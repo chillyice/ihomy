@@ -27,10 +27,20 @@
           {{ $t('games.autoSeries') }}
         </el-button>
         <el-button size="small" round @click="wishOpen = true">{{ $t('wish.gameWish') }}</el-button>
+        <el-button size="small" round @click="exportSaves">
+          <el-icon><Download /></el-icon>
+          {{ $t('games.saves.export') }}
+        </el-button>
+        <el-button size="small" round @click="pickSaveFile">
+          <el-icon><Upload /></el-icon>
+          {{ $t('games.saves.import') }}
+        </el-button>
         <el-button type="primary" size="small" round @click="openImport">
           <el-icon><Plus /></el-icon>
           {{ $t('games.import') }}
         </el-button>
+        <!-- 存档文件选择器:浏览器不允许脚本直接开文件对话框,只能点隐藏 input -->
+        <input ref="saveFileInput" type="file" accept="application/json,.json" class="game-save-input" @change="onSaveFilePicked" />
       </div>
     </PageToolbar>
 
@@ -256,6 +266,8 @@ import {
   MagicStick,
   Collection,
   Promotion,
+  Download,
+  Upload,
 } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
@@ -276,6 +288,9 @@ import { GAME_ENTRIES, gameFeatureId } from '@/utils/games/gameEntries'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
 import { UNSERIES, inGameSeries, normalizeGameSeries, seriesOptionsOf } from '@/utils/games/gameSeries'
 import { lastRoomGame, rememberRoomGame } from '@/utils/gameRoom'
+import { downloadBlob } from '@/utils/download'
+import { getWebVersion } from '@/utils/platform'
+import { applySaveFile, buildSaveFile, parseSaveFile, saveFileName, saveStorage } from '@/utils/games/saveFile'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -292,6 +307,7 @@ const desktopFileAccept = desktopAccept()
 const canVault = computed(() => userStore.isOwner || userStore.hasPerm('vault:manage'))
 
 const games = ref([])
+const saveFileInput = ref(null)
 const loading = ref(false)
 // 从小游戏返回时恢复上次所在的分类:进分类时记住,回本页直接落在对应分类列表
 const CAT_REMEMBER_KEY = 'ihomy:games:cat:v1'
@@ -506,6 +522,56 @@ const onFilePicked = (e) => {
     importForm.name = f.name.replace(/\.[^.]+$/, '')
   }
   e.target.value = ''
+}
+
+/** 本机小游戏存档打包下载(模拟器日志/小院存档在服务器,不在此列) */
+const exportSaves = () => {
+  const built = buildSaveFile({ storage: saveStorage(), appVersion: getWebVersion() })
+  if (!built) {
+    ElMessage.warning(t('games.saves.exportEmpty'))
+    return
+  }
+  const blob = new Blob([JSON.stringify(built.file, null, 2)], { type: 'application/json' })
+  downloadBlob(blob, saveFileName())
+  ElMessage.success(t('games.saves.exportDone', { n: built.count }))
+}
+
+const pickSaveFile = () => {
+  const input = saveFileInput.value
+  if (!input) return
+  input.value = ''
+  input.click()
+}
+
+const onSaveFilePicked = async (e) => {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  let text
+  try {
+    text = await file.text()
+  } catch (err) {
+    ElMessage.error(t('games.saves.readFailed'))
+    return
+  }
+  const parsed = parseSaveFile(text)
+  if (!parsed.ok) {
+    ElMessage.error(t(`games.saves.err.${parsed.reason}`))
+    return
+  }
+  try {
+    await ElMessageBox.confirm(t('games.saves.confirm', { n: parsed.count }), t('games.saves.importTitle'), {
+      type: 'warning',
+    })
+  } catch (err) {
+    return
+  }
+  try {
+    const written = applySaveFile(parsed.file, saveStorage())
+    ElMessage.success(t('games.saves.importDone', { n: written }))
+  } catch (err) {
+    ElMessage.error(t('games.saves.writeFailed'))
+  }
 }
 
 const submitImport = async () => {
@@ -818,6 +884,9 @@ onMounted(() => {
   padding: 40px 0;
   color: var(--color-text-secondary, #999);
   font-size: 13px;
+}
+.game-save-input {
+  display: none;
 }
 .game-file-input {
   width: 100%;
