@@ -458,7 +458,14 @@ export const homesteadApi = {
   tool: (toolCode, opId) => request.post('/game/homestead/tool', { toolCode }, homesteadOp(opId)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   craftGear: (gearCode, opId) => request.post('/game/homestead/gear', { gearCode }, homesteadOp(opId)),
-  enhanceGear: (gearId, opId) => request.post('/game/homestead/gear/enhance', { gearId }, homesteadOp(opId)),
+  // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
+  enhanceGear: (gearId, charm, opId) => request.post('/game/homestead/gear/enhance', { gearId, charm: !!charm }, homesteadOp(opId)),
+  // 工具按技能强化(一门技能一件工具),护符口径同装备
+  enhanceTool: (skill, charm, opId) => request.post('/game/homestead/tool/enhance', { skill, charm: !!charm }, homesteadOp(opId)),
+  // 磨损修复:ownerType=GEAR|TOOL,ownerId 装备实例 id 或工具编码
+  repairEnhance: (ownerType, ownerId, opId) => request.post('/game/homestead/enhance/repair', { ownerType, ownerId }, homesteadOp(opId)),
+  // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
+  ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),
   lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
   rerollGear: (gearId, opId) => request.post('/game/homestead/gear/reroll', { gearId }, homesteadOp(opId)),
@@ -472,9 +479,13 @@ export const homesteadApi = {
   applyLoadout: (index, opId) => request.post('/game/homestead/loadout/apply', { index }, homesteadOp(opId)),
   buyLoadout: (index, opId) => request.post('/game/homestead/loadout/buy', { index }, homesteadOp(opId)),
   startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
-  exchange: (shopCode, opId) => request.post('/game/homestead/shop/exchange', { shopCode }, homesteadOp(opId)),
+  // 兑换可一次换多份,积分合计在服务端一次结算
+  exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),
   building: (buildingCode, opId) => request.post('/game/homestead/building', { buildingCode }, homesteadOp(opId)),
-  consume: (itemCode, qty, opId) => request.post('/game/homestead/consume', { itemCode, qty }, homesteadOp(opId)),
+  // from:'BAG'(默认)背包 / 'CARRY' 随身行囊
+  consume: (itemCode, qty, opId, from) => request.post('/game/homestead/consume', { itemCode, qty, from: from || null }, homesteadOp(opId)),
+  // 整袋全量提交(空列表=清空),服务端按差额守恒:背包扣数、卸下原数回背包
+  carry: (bag, slots, opId) => request.put('/game/homestead/carry', { bag, slots: slots || [] }, homesteadOp(opId)),
   ranking: () => request.get('/game/homestead/ranking'),
 }
 

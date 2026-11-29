@@ -177,9 +177,14 @@ public class HomesteadService {
                 profile.player.setActionProgressMs(0L);
                 profile.player.setLastSettleAt(now());
                 playerMapper.updateProgress(profile.player);
+                battleDrink(profile, userId, action);
             }
         }
-        return snapshot(profile, settle);
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        if (!profile.battleCarry.isEmpty()) {
+            out.put("carryUsed", new LinkedHashMap<>(profile.battleCarry));
+        }
+        return out;
     }
 
     /** 收工:结算后置为空闲(空闲时间不入账,last_settle_at 每读一次就前移) */
@@ -1261,6 +1266,8 @@ public class HomesteadService {
         List<HomesteadCarry> carry;
         /** 本次请求自动续用消耗的份数(FOOD/DRINK → 份数),用于结算摘要 */
         final Map<String, Integer> autoCarryUsed = new LinkedHashMap<>();
+        /** 本次开战自动喝掉的随身品(DRINK 份数 / item / bp),只随开工回执下发 */
+        final Map<String, Object> battleCarry = new LinkedHashMap<>();
         /** 最近若干趟探险(含在途那一趟) */
         List<HomesteadExpedition> trips;
         /** 稀有硬保底计数(物品编码 → 行;没有行等价于 0 次) */
@@ -2190,6 +2197,84 @@ public class HomesteadService {
         return out;
     }
 
+    /**
+     * 开战补给(§11.6 战斗侧):切到战斗动作时,随身有「战斗向」饮品且当前没有战斗加成,就先喝 1 份。
+     * 先 POWER 再 HEAL、袋内按格位取第一份,按行囊品质吃 carryBp;加成槽满或已到 24 小时上限就静默跳过,
+     * 不挡开工。引擎没有 HP 模型,「掉到一半再吃 HEAL 食物」那半条不落地(计划 §17 差异记录)。
+     */
+    private void battleDrink(Profile profile, Long userId, ActionDef action) {
+        if (action.battle() == null || profile.carry.isEmpty()) {
+            return;
+        }
+        long nowMs = Instant.now().toEpochMilli();
+        String skillKind = skillKind(action.skill());
+        boolean covered = profile.buffs.stream().anyMatch(buff -> buff.getExpireAt() != null
+                && toMillis(buff.getExpireAt()) > nowMs
+                && (EffectKind.POWER.equals(buff.getKind()) || EffectKind.HEAL.equals(buff.getKind()))
+                && HomesteadBonus.matches(buff.getTarget(), action.skill(), skillKind));
+        if (covered) {
+            return;
+        }
+        HomesteadCarry picked = null;
+        ItemDef.BuffDef pickedBuff = null;
+        for (String kind : List.of(EffectKind.POWER, EffectKind.HEAL)) {
+            for (HomesteadCarry row : profile.carry) {
+                if (!ItemDef.CAT_DRINK.equals(row.getBag()) || nz(row.getQty()) <= 0) {
+                    continue;
+                }
+                ItemDef item = content.item(row.getItemCode());
+                ItemDef.BuffDef buff = item == null ? null : item.buff();
+                if (buff == null || !kind.equals(buff.kind())
+                        || !HomesteadBonus.matches(buff.target(), action.skill(), skillKind)) {
+                    continue;
+                }
+                if (picked == null || nzInt(row.getSlot()) < nzInt(picked.getSlot())) {
+                    picked = row;
+                    pickedBuff = buff;
+                }
+            }
+            if (picked != null) {
+                break;
+            }
+        }
+        if (picked == null) {
+            return;
+        }
+        HomesteadBuff existing = activeBuffOf(profile, picked.getItemCode(), nowMs);
+        if (existing == null) {
+            long activeKinds = profile.buffs.stream()
+                    .filter(buff -> buff.getExpireAt() != null && toMillis(buff.getExpireAt()) > nowMs)
+                    .count();
+            if (activeKinds >= HomesteadConst.MAX_ACTIVE_BUFFS) {
+                return;
+            }
+        }
+        long unitMs = pickedBuff.minutes() * 60_000L;
+        long base = existing == null ? nowMs : Math.max(nowMs, toMillis(existing.getExpireAt()));
+        if (base + unitMs - nowMs > BUFF_CAP_MS) {
+            return;
+        }
+        int bp = HomesteadCarryRules.scaleBp(pickedBuff.bp(), carryBonusBp(profile, picked.getBag()));
+        takeCarry(profile, picked.getItemCode(), 1);
+        if (existing == null) {
+            HomesteadBuff fresh = new HomesteadBuff();
+            fresh.setUserId(userId);
+            fresh.setItemCode(picked.getItemCode());
+            fresh.setKind(pickedBuff.kind());
+            fresh.setTarget(pickedBuff.target());
+            fresh.setBp(bp);
+            fresh.setExpireAt(fromMillis(base + unitMs));
+            buffMapper.insert(fresh);
+            profile.buffs.add(fresh);
+        } else {
+            existing.setExpireAt(fromMillis(base + unitMs));
+            buffMapper.updateById(existing);
+        }
+        profile.battleCarry.put("DRINK", 1);
+        profile.battleCarry.put("item", picked.getItemCode());
+        profile.battleCarry.put("bp", bp);
+    }
+
     /** 行囊里第一份「同类同目标」且还有货的随身品(先食盒后水囊,袋内按格位升序;排掉本次已续走的份数) */
     private HomesteadCarry pickCarry(Profile profile, String kind, String target, Map<Long, Long> took) {
         for (String bag : List.of(ItemDef.CAT_FOOD, ItemDef.CAT_DRINK)) {
@@ -2667,7 +2752,38 @@ public class HomesteadService {
         out.put("rerollCoins", HomesteadConst.REROLL_COINS);
         out.put("rerollItem", REROLL_ITEM);
         out.put("rerollQty", HomesteadConst.REROLL_RARE_QTY);
+        out.put("enhance", enhanceView());
         return out;
+    }
+
+    /**
+     * 强化曲线下发:成功率/下一手成本/修具石枚数与护符、升品常数都在内容表唯一一份,
+     * 前端只按这份数据排版(别再在界面里硬编码曲线)。
+     */
+    private Map<String, Object> enhanceView() {
+        Map<String, Object> view = new LinkedHashMap<>();
+        EnhanceDef def = content.enhance();
+        List<Map<String, Object>> levels = new ArrayList<>();
+        if (def != null) {
+            for (EnhanceDef.Level level : def.levels()) {
+                Map<String, Object> one = new LinkedHashMap<>();
+                one.put("level", level.level());
+                one.put("successBp", level.successBp());
+                one.put("coins", level.coins());
+                one.put("materials", amountViews(level.materials()));
+                one.put("repairCost", level.repairCost());
+                levels.add(one);
+            }
+            view.put("decayActions", def.decayActions());
+        }
+        view.put("levels", levels);
+        view.put("charmItem", CHARM_ITEM);
+        view.put("repairItem", REPAIR_ITEM);
+        view.put("ascendCoins", HomesteadConst.ASCEND_COINS);
+        view.put("ascendItem", HomesteadConst.ASCEND_ITEM);
+        view.put("ascendQty", HomesteadConst.ASCEND_QTY);
+        view.put("ascendMaterials", HomesteadConst.ASCEND_MATERIALS);
+        return view;
     }
 
     private Map<String, Object> lootView(ExpeditionDef.Loot loot) {

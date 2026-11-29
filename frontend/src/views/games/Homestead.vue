@@ -42,6 +42,22 @@
       </el-button>
     </template>
 
+    <template #head>
+      <!-- 文字 / 图形切换(计划 §12.4):偏好跨设备同步,Alt+T 与 Esc 也在页面内 -->
+      <el-button
+        class="hs-mode-btn"
+        size="small"
+        round
+        :type="textMode ? 'primary' : 'default'"
+        :title="textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on')"
+        :aria-label="textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on')"
+        :aria-pressed="textMode"
+        @click="setTextMode(!textMode)"
+      >
+        {{ textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on') }}
+      </el-button>
+    </template>
+
     <template #rules="{ page }">
       <ul v-if="page === 0">
         <li>{{ $t('games.homestead.rules.play1') }}</li>
@@ -220,8 +236,8 @@
       </el-dialog>
     </template>
 
-    <div class="hs-wrap" :data-pane="pane">
-      <nav class="hs-tabs" role="tablist">
+    <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
+      <nav v-if="!textMode" class="hs-tabs" role="tablist">
         <button
           v-for="tab in TABS"
           :key="tab.value"
@@ -241,6 +257,21 @@
         <p>{{ $t('games.homestead.loadFailed') }}</p>
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
+
+      <!-- 文字模式:与图形模式共用同一份 state / 轮询 / 接口,只换渲染层 -->
+      <TextMode
+        v-else-if="textMode"
+        class="hs-text"
+        :blocks="textBlocks"
+        :log-rows="textLogRows"
+        :log-title="$t('games.homestead.textMode.log')"
+        :log-empty="$t('games.homestead.textMode.emptyLog')"
+        :placeholder="$t('games.homestead.textMode.placeholder')"
+        :help="$t('games.homestead.textMode.help')"
+        @run="runTextCommand"
+        @pick="onTextPick"
+        @exit="setTextMode(false)"
+      />
 
       <div v-else class="hs-grid" :class="{ 'is-solo': !withRail }">
         <!-- 左:工作门类(11 门),等级环 + 正在做的高亮;只有工作与工具两页要用到 -->
@@ -289,8 +320,7 @@
                 </el-button>
               </div>
               <p v-if="combat" class="hs-now-battle">
-                {{ $t('games.homestead.battleKind.' + combat.kind) }} ·
-                {{ $t('games.homestead.battleEnemy', { p: combat.enemy }) }} ·
+                {{ $t('games.homestead.battleKind.' + combat.kind) }} · {{ $t('games.homestead.battleEnemy', { p: combat.enemy }) }} ·
                 {{ $t('games.homestead.battleWin', { p: combatWinPercent }) }}
               </p>
               <div class="hs-progress" :style="progressStyle">
@@ -358,6 +388,17 @@
 
           <!-- ============ 物品 ============ -->
           <template v-else-if="pane === 'BAG'">
+            <CarryDock
+              v-if="carryBags.length"
+              :bags="carryBags"
+              :carryables="carryables"
+              :auto-used-text="carryAutoText"
+              :busy="busy"
+              @pack="packCarry"
+              @unpack="unpackCarry"
+              @use="useCarry"
+            />
+
             <section v-if="marketOrders.length" class="hs-market">
               <h2 class="hs-pane-title">
                 <span>{{ $t('games.homestead.market.title') }}</span>
@@ -391,14 +432,23 @@
                   </div>
                   <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
                   <div class="hs-item-acts">
-                    <button type="button" class="hs-mini" :disabled="busy" @click="sellItem(item.code, 1)">
-                      {{ $t('games.homestead.sellOne') }}
+                    <button type="button" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
+                      {{ $t('games.homestead.sell') }}
                     </button>
-                    <button type="button" class="hs-mini" :disabled="busy" @click="sellItem(item.code, item.qty)">
-                      {{ $t('games.homestead.sellAll') }}
+                    <button v-if="item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
+                      {{ $t('games.homestead.use') }}
                     </button>
-                    <button v-if="item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="eatItem(item.code)">
-                      {{ $t('games.homestead.consume') }}
+                  </div>
+                  <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+                    <QtyPicker
+                      v-model="qtyValue"
+                      :max="qtyMax"
+                      :unit-price="qtyPanel.mode === 'SELL' ? item.price : 0"
+                      :unit="$t('games.homestead.coins')"
+                      :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
+                    />
+                    <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty">
+                      {{ qtyPanel.mode === 'SELL' ? $t('games.homestead.sell') : $t('games.homestead.use') }}
                     </button>
                   </div>
                 </div>
@@ -423,6 +473,47 @@
                 <p class="hs-tool-sub">{{ tool.subText }}</p>
                 <i class="hs-steps"><b v-for="step in tool.max" :key="step" :class="{ 'is-on': step <= tool.tier }"></b></i>
                 <p v-if="tool.effectText" class="hs-tool-effect">{{ tool.effectText }}</p>
+                <!-- 工具强化:与装备同一张曲线表,按本门场地等级修正成功率 -->
+                <div v-if="tool.tier > 0" class="hs-tool-enhance">
+                  <span class="hs-tool-cost">
+                    {{ $t('games.homestead.enhance.level', { n: tool.enhance, max: tool.maxEnhance }) }}
+                    <em v-if="tool.wornText"> · {{ tool.wornText }}</em>
+                    <em v-else-if="tool.rateText"> · {{ tool.rateText }}</em>
+                  </span>
+                  <span class="hs-tool-acts">
+                    <button
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || !tool.canEnhance"
+                      :title="tool.rateText"
+                      @click="enhanceToolRow(tool)"
+                    >
+                      {{ $t('games.homestead.gear.enhance') }}
+                    </button>
+                    <button
+                      v-if="tool.canEnhance && tool.enhanceRate > 0 && tool.enhanceRate < 10000"
+                      type="button"
+                      class="hs-mini"
+                      :class="{ 'is-charm': isCharm('TOOL:' + tool.code) }"
+                      :disabled="busy || !charmQty"
+                      :title="$t('games.homestead.enhance.charmHint', { n: charmQty })"
+                      :aria-pressed="isCharm('TOOL:' + tool.code)"
+                      @click="toggleCharm('TOOL:' + tool.code)"
+                    >
+                      {{ $t('games.homestead.enhance.charm', { n: charmQty }) }}
+                    </button>
+                    <button
+                      v-if="tool.wornDown > 0"
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || !tool.canRepair"
+                      :title="tool.repairHint"
+                      @click="repairTool(tool)"
+                    >
+                      {{ $t('games.homestead.enhance.repair') }}
+                    </button>
+                  </span>
+                </div>
                 <div class="hs-tool-foot">
                   <span class="hs-tool-cost">
                     {{ tool.costText }}
@@ -589,6 +680,7 @@
                         ? $t('games.homestead.gear.enhanceLevel', { n: row.enhance, max: row.max })
                         : $t('games.homestead.gear.noEnhance')
                     }}
+                    <template v-if="row.wornText"> · {{ row.wornText }}</template>
                     <template v-if="row.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(row.wornSlot) }) }}</template>
                   </p>
                   <p v-if="row.affixText" class="hs-inst-affix">{{ row.affixText }}</p>
@@ -596,12 +688,52 @@
                   <p v-if="row.enhanceCostText" class="hs-inst-cost">
                     {{ row.enhanceCostText }}
                     <em v-if="row.enhanceLackText">{{ $t('games.homestead.costLack', { list: row.enhanceLackText }) }}</em>
+                    <em v-else-if="row.rateText" class="hs-rate">{{ row.rateText }}</em>
                   </p>
                   <p v-if="row.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
                   <p v-else-if="row.rerollHint" class="hs-inst-cost">{{ row.rerollHint }}</p>
                   <div class="hs-inst-acts">
-                    <button type="button" class="hs-mini is-main" :disabled="busy || !row.canEnhance" @click="enhanceGear(row)">
+                    <button
+                      type="button"
+                      class="hs-mini is-main"
+                      :disabled="busy || !row.canEnhance"
+                      :title="row.rateText"
+                      @click="enhanceGear(row)"
+                    >
                       {{ $t('games.homestead.gear.enhance') }}
+                    </button>
+                    <!-- 护符:失败只掉 1 级而不是归零;成功不消耗,所以只在不满成功率时出现 -->
+                    <button
+                      v-if="row.canEnhance && row.enhanceRate > 0 && row.enhanceRate < 10000"
+                      type="button"
+                      class="hs-mini"
+                      :class="{ 'is-charm': isCharm(row.id) }"
+                      :disabled="busy || !charmQty"
+                      :title="$t('games.homestead.enhance.charmHint', { n: charmQty })"
+                      :aria-pressed="isCharm(row.id)"
+                      @click="toggleCharm(row.id)"
+                    >
+                      {{ $t('games.homestead.enhance.charm', { n: charmQty }) }}
+                    </button>
+                    <button
+                      v-if="row.wornDown > 0"
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || !row.canRepair"
+                      :title="row.repairHint"
+                      @click="repairGear(row)"
+                    >
+                      {{ $t('games.homestead.enhance.repair') }}
+                    </button>
+                    <button
+                      v-if="!row.ascendTop"
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || !row.ascendBase"
+                      :title="$t('games.homestead.enhance.ascendHint')"
+                      @click="openAscend(row)"
+                    >
+                      {{ $t('games.homestead.enhance.ascend') }}
                     </button>
                     <button
                       type="button"
@@ -626,6 +758,32 @@
                     >
                       {{ $t('games.homestead.gear.dismantle') }}
                     </button>
+                  </div>
+                  <!-- 升品:挑两件同部位同品质的垫子,花费由内容表下发 -->
+                  <div v-if="ascendPanel === row.id" class="hs-ascend">
+                    <p class="hs-ascend-cost">{{ ascendCostText }}</p>
+                    <p v-if="!ascendPads.length" class="hs-empty">{{ $t('games.homestead.enhance.ascendNone') }}</p>
+                    <div v-else class="hs-ascend-list">
+                      <button
+                        v-for="pad in ascendPads"
+                        :key="pad.id"
+                        type="button"
+                        class="hs-filter-chip"
+                        :class="{ 'is-on': ascendPick.includes(pad.id) }"
+                        :aria-pressed="ascendPick.includes(pad.id)"
+                        @click="togglePad(pad.id)"
+                      >
+                        {{ pad.name }} · +{{ pad.enhance }}
+                      </button>
+                    </div>
+                    <div class="hs-ascend-acts">
+                      <button type="button" class="hs-mini is-main" :disabled="busy || ascendPick.length !== 2" @click="confirmAscend(row)">
+                        {{ $t('games.homestead.enhance.ascend') }}
+                      </button>
+                      <button type="button" class="hs-mini" @click="ascendPanel = 0">
+                        {{ $t('common.cancel') }}
+                      </button>
+                    </div>
                   </div>
                 </article>
               </div>
@@ -740,7 +898,13 @@
                 <p v-if="row.desc" class="hs-craft-line">{{ row.desc }}</p>
                 <div class="hs-craft-foot">
                   <span>{{ row.ok ? '' : $t('games.homestead.explore.notEnough') }}</span>
-                  <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="exchange(row)">
+                  <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="openShopQty(row)">
+                    {{ $t('games.homestead.explore.exchange') }}
+                  </button>
+                </div>
+                <div v-if="shopPanel === row.code" class="hs-qty-panel">
+                  <QtyPicker v-model="shopQty" :max="shopMax(row)" :unit-price="row.points" :unit="$t('games.homestead.points')" />
+                  <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmExchange(row)">
                     {{ $t('games.homestead.explore.exchange') }}
                   </button>
                 </div>
@@ -809,12 +973,18 @@
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Trophy } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
+import QtyPicker from '@/components/games/QtyPicker.vue'
+import CarryDock from '@/components/games/CarryDock.vue'
+import TextMode from '@/components/games/TextMode.vue'
 import { homesteadApi } from '@/api'
+import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
+import { readPref, syncPref, writePref } from '@/utils/userPref'
+import { actionLines, bagLines, carryLines, diffEntry, logLine, parseCommand, skillLines, workLines } from '@/utils/games/homesteadText'
 import {
   actionBonus,
   actionState,
@@ -1241,6 +1411,46 @@ const bagGroups = computed(() =>
 )
 const itemKinds = computed(() => bagGroups.value.reduce((sum, group) => sum + group.rows.length, 0))
 
+// ---------- 随身行囊 ----------
+/** 两袋(食盒/水囊)的容量、增幅与格内物品;名字与增幅文案在这里拼好,组件只管排版 */
+const carryBags = computed(() =>
+  (state.value?.carry?.bags || []).map((bag) => {
+    const gear = bag.gearCode ? gearMap.value[bag.gearCode] : null
+    return {
+      bag: bag.bag,
+      label: t('games.homestead.carry.' + (bag.bag === 'DRINK' ? 'skin' : 'box')),
+      cap: Number(bag.cap) || 1,
+      gearName: gear ? pickName(gear, locale.value) : '',
+      bonusText: Number(bag.bonusBp) > 0 ? t('games.homestead.carry.bonus', { p: bpToPercent(bag.bonusBp) }) : '',
+      slots: (bag.slots || []).map((slot) => ({
+        slot: Number(slot.slot) || 0,
+        code: slot.code,
+        qty: Number(slot.qty) || 0,
+        name: itemName(slot.code),
+      })),
+    }
+  }),
+)
+/** 能往行囊里装的:内容表标了 carry 的随身物(食盒只吃食、水囊只饮品) */
+const carryables = computed(() =>
+  (state.value?.items || [])
+    .filter((row) => itemMap.value[row.code]?.carry)
+    .map((row) => ({
+      code: row.code,
+      name: itemName(row.code),
+      category: itemMap.value[row.code]?.category || '',
+      qty: Number(row.qty) || 0,
+    })),
+)
+/** 本次请求结算时自动续用了几份(服务端只在动作进行中返回非零) */
+const carryAutoText = computed(() => {
+  const used = state.value?.carry?.autoUsed || {}
+  const parts = ['FOOD', 'DRINK']
+    .filter((bag) => Number(used[bag]) > 0)
+    .map((bag) => `${t('games.homestead.carry.' + (bag === 'DRINK' ? 'skin' : 'box'))} ×${Number(used[bag])}`)
+  return parts.length ? t('games.homestead.carry.autoUsed', { list: parts.join(listSep.value) }) : ''
+})
+
 // ---------- 工具 ----------
 /** 花费文案 + 缺口文案(工具/装备/场地共用) */
 function costTextOf(step) {
@@ -1269,8 +1479,16 @@ const toolRows = computed(() =>
       const step = steps[tier] || null
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(tool.skill) >= (Number(tool.requireLevel) || 1)
+      const row = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
+      const enhance = Number(row.enhance) || 0
+      const wornLevel = Number(row.wornLevel) || 0
+      const wornDown = Math.max(0, wornLevel - enhance)
+      const rate = Number(row.enhanceRate) || 0
+      const maxEnhance = (enhanceMeta.value.levels || []).length
+      const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
       return {
         code: tool.code,
+        skill: tool.skill,
         name: pickName(tool, locale.value),
         subText: pickDesc(tool, locale.value),
         tier,
@@ -1282,6 +1500,16 @@ const toolRows = computed(() =>
         levelOk,
         requireLevel: Number(tool.requireLevel) || 1,
         effectText: effectsText(tool.effects),
+        enhance,
+        maxEnhance,
+        enhanceRate: rate,
+        rateText: rate > 0 && enhance < maxEnhance ? t('games.homestead.enhance.rate', { p: Math.round(rate / 100) }) : '',
+        wornDown,
+        wornText: wornDown > 0 ? t('games.homestead.enhance.worn', { n: enhance, was: wornLevel }) : '',
+        canEnhance: tier > 0 && enhance < maxEnhance,
+        repairCost,
+        canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
+        repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
       }
     }),
 )
@@ -1350,49 +1578,123 @@ function dismantleTextOf(def, quality) {
   return rows.join(listSep.value)
 }
 
+// ---------- 强化 / 磨损修复 / 升品(曲线由服务端下发,界面不写死数值) ----------
+const enhanceMeta = computed(() => content.value?.enhance || { levels: [], charmItem: '', repairItem: '' })
+const charmCode = computed(() => enhanceMeta.value.charmItem || '')
+const charmQty = computed(() => (charmCode.value ? inventory.value[charmCode.value] || 0 : 0))
+const repairStoneCode = computed(() => enhanceMeta.value.repairItem || '')
+const repairStoneQty = computed(() => (repairStoneCode.value ? inventory.value[repairStoneCode.value] || 0 : 0))
+/** 护符开关按装备实例记:开着只是在失败时多消耗一枚护符,成功不扣 */
+const charmIds = ref([])
+const isCharm = (id) => charmIds.value.includes(id)
+function toggleCharm(id) {
+  charmIds.value = isCharm(id) ? charmIds.value.filter((one) => one !== id) : [...charmIds.value, id]
+}
+/** 磨损欠账:wornLevel 是「曾经到过的最高级」,与当前 enhance 的差就是要修的级数 */
+function repairCostOf(enhance) {
+  const levels = enhanceMeta.value.levels || []
+  if (!levels.length) return 0
+  const level = Math.min(Math.max(Number(enhance) + 1, 1), levels.length)
+  return Number(levels[level - 1]?.repairCost) || 0
+}
+
+const gearInstRows = computed(() =>
+  (state.value?.gear || []).map((row) => {
+    const def = gearMap.value[row.code] || {}
+    const rarity = rarityMap.value[row.quality] || {}
+    const max = (def.steps || []).length
+    const enhance = Number(row.enhance) || 0
+    const wornLevel = Number(row.wornLevel) || 0
+    const wornDown = Math.max(0, wornLevel - enhance)
+    const rate = Number(row.enhanceRate) || 0
+    const step = max > enhance ? def.steps?.[enhance] : null
+    const gap = costGap(step, coins.value, inventory.value)
+    const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
+    const rerollable = (Number(rarity.affixes) || 0) > 0
+    const rerollOk =
+      rerollable && !row.locked && coins.value >= rerollCoins.value && (inventory.value[content.value?.rerollItem] || 0) >= rerollQty.value
+    const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
+    const ascRarities = content.value?.rarities || []
+    const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
+    const ascendTop = qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
+    return {
+      id: row.id,
+      code: row.code,
+      name: pickName(def, locale.value),
+      family: def.slot,
+      slotName: slotName(def.slot),
+      quality: row.quality,
+      qualityText: pickName(rarity, locale.value),
+      power: Number(row.power) || 0,
+      enhance,
+      max,
+      wornLevel,
+      wornDown,
+      enhanceRate: rate,
+      rateText: rate > 0 && max > enhance ? t('games.homestead.enhance.rate', { p: Math.round(rate / 100) }) : '',
+      wornText: wornDown > 0 ? t('games.homestead.enhance.worn', { n: enhance, was: wornLevel }) : '',
+      repairCost,
+      canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
+      repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
+      wornSlot: row.wornSlot || null,
+      locked: !!row.locked,
+      canWear: levelOk,
+      canEnhance: !!step && gap.ok,
+      enhanceCostText: step ? costTextOf(step) : '',
+      enhanceLackText: step ? lackTextOf(gap) : '',
+      affixText: (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
+      setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
+      dismantleText: dismantleTextOf(def, row.quality),
+      canReroll: rerollOk,
+      rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
+      // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
+      ascendTop,
+      ascendBase: !ascendTop && !row.locked && !row.wornSlot,
+    }
+  }),
+)
+
 const gearRows = computed(() =>
-  (state.value?.gear || [])
-    .map((row) => {
-      const def = gearMap.value[row.code] || {}
-      const rarity = rarityMap.value[row.quality] || {}
-      const max = (def.steps || []).length
-      const enhance = Number(row.enhance) || 0
-      const step = max > enhance ? def.steps?.[enhance] : null
-      const gap = costGap(step, coins.value, inventory.value)
-      const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
-      const rerollable = (Number(rarity.affixes) || 0) > 0
-      const rerollOk =
-        rerollable &&
-        !row.locked &&
-        coins.value >= rerollCoins.value &&
-        (inventory.value[content.value?.rerollItem] || 0) >= rerollQty.value
-      return {
-        id: row.id,
-        code: row.code,
-        name: pickName(def, locale.value),
-        family: def.slot,
-        slotName: slotName(def.slot),
-        quality: row.quality,
-        qualityText: pickName(rarity, locale.value),
-        power: Number(row.power) || 0,
-        enhance,
-        max,
-        wornSlot: row.wornSlot || null,
-        locked: !!row.locked,
-        canWear: levelOk,
-        canEnhance: !!step && gap.ok,
-        enhanceCostText: step ? costTextOf(step) : '',
-        enhanceLackText: step ? lackTextOf(gap) : '',
-        affixText: (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
-        setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
-        dismantleText: dismantleTextOf(def, row.quality),
-        canReroll: rerollOk,
-        rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
-      }
-    })
+  gearInstRows.value
     .filter((row) => filterFamily.value === 'ALL' || row.family === filterFamily.value)
     .sort((a, b) => b.power - a.power || a.id - b.id),
 )
+
+// 升品面板:一次只开一件,垫子从同部位同品质里选两件
+const ascendPanel = ref(0)
+const ascendPick = ref([])
+const ascendPads = computed(() => {
+  if (!ascendPanel.value) return []
+  const base = gearInstRows.value.find((row) => row.id === ascendPanel.value)
+  if (!base) return []
+  return gearInstRows.value
+    .filter((row) => row.id !== base.id && row.family === base.family && row.quality === base.quality && !row.wornSlot && !row.locked)
+    .slice(0, 12)
+})
+function openAscend(row) {
+  ascendPanel.value = ascendPanel.value === row.id ? 0 : row.id
+  ascendPick.value = []
+}
+function togglePad(id) {
+  if (ascendPick.value.includes(id)) ascendPick.value = ascendPick.value.filter((one) => one !== id)
+  else if (ascendPick.value.length < 2) ascendPick.value = [...ascendPick.value, id]
+}
+const ascendCostText = computed(() => {
+  const meta = enhanceMeta.value
+  if (!meta.ascendCoins && !meta.ascendItem) return ''
+  return t('games.homestead.enhance.ascendCost', {
+    coins: compact(meta.ascendCoins),
+    item: itemName(meta.ascendItem),
+    qty: Number(meta.ascendQty) || 0,
+  })
+})
+function confirmAscend(row) {
+  if (ascendPick.value.length !== 2) return
+  const ids = [...ascendPick.value]
+  ascendPanel.value = 0
+  ascendPick.value = []
+  runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
+}
 
 const craftRows = computed(() =>
   (content.value?.equipment || [])
@@ -1669,7 +1971,20 @@ const opKey = () =>
 
 function applyState(res) {
   if (!res) return
+  // 文字模式的日志流:只记这两次请求之间的进项(物品/经验/铜板/升级),第一次加载不记
+  if (textMode.value && prevSnapshot) {
+    pushTextLog(
+      diffEntry(prevSnapshot, res, {
+        itemName,
+        isRare: (code) => itemMap.value[code]?.category === 'RARE',
+        skillName: (code) => pickName(skillMap.value[code], locale.value),
+        coinUnit: t('games.homestead.coins'),
+        xpUnit: t('games.homestead.bonus.xp'),
+      }),
+    )
+  }
   state.value = res
+  prevSnapshot = res
   anchorAt.value = Date.now()
   nowTick.value = anchorAt.value
   // 内容表按 contentVersion 复用:服务端换了内容(扩表/调数值)就悄悄再拉一次
@@ -1681,18 +1996,27 @@ function applyState(res) {
   syncLoadoutNames(res.loadouts)
   if (res.offline && res.offline.completions > 0) {
     offlineInfo.value = res.offline
-    offlineOpen.value = true
+    // 文字模式不弹窗:离线收益已经在日志流里以进项体现
+    if (!textMode.value) offlineOpen.value = true
   }
   // 本次请求新结算完的探险:只弹最近一趟,其余在手记列表里翻
   const fresh = res.expedition?.fresh || []
   if (fresh.length && !reportOpen.value) {
     const latest = fresh[fresh.length - 1]
-    if (latest?.report) openReport(latest.report)
+    if (latest?.report) {
+      if (textMode.value) {
+        pushTextLog({
+          text: `${pickName(regionMap.value[latest.report.region], locale.value)} · ${t('games.homestead.explore.reportPoints', { n: latest.report.points })}`,
+        })
+      } else {
+        openReport(latest.report)
+      }
+    }
   }
   // 兑换开箱结果只出现在兑换那一次响应里
   if (res.opened) {
     openedInfo.value = res.opened
-    openedOpen.value = true
+    if (!textMode.value) openedOpen.value = true
   }
 }
 
@@ -1760,24 +2084,79 @@ async function runOp(call) {
   }
 }
 
-const startAction = (code) => {
+const startAction = async (code) => {
   const def = actionMap.value[code]
   if (!def) return
   const next = actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
   if (next !== 'READY') return
-  runOp((key) => homesteadApi.action(code, key))
+  const res = await runOp((key) => homesteadApi.action(code, key))
+  // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
+  const drink = res?.carryUsed?.item
+  if (!drink) return
+  const text = t('games.homestead.carry.battleDrink', { item: itemName(drink) })
+  if (textMode.value) pushTextLog({ text })
+  else ElMessage.info(text)
 }
 const stopAction = () => runOp((key) => homesteadApi.stop(key))
 const sellItem = (code, qty) => {
   if (qty > 0) runOp((key) => homesteadApi.sell(code, qty, key))
 }
-const eatItem = (code) => runOp((key) => homesteadApi.consume(code, 1, key))
+const eatItem = (code, qty = 1) => runOp((key) => homesteadApi.consume(code, qty, key))
+
+// ---------- 数量选择(卖 / 用 / 兑换共用一处状态,同时只开一个面板) ----------
+const qtyPanel = ref(null)
+const qtyValue = ref(1)
+const shopPanel = ref('')
+const shopQty = ref(1)
+
+function openQty(item, mode) {
+  if (qtyPanel.value?.code === item.code && qtyPanel.value?.mode === mode) {
+    qtyPanel.value = null
+    return
+  }
+  qtyPanel.value = { code: item.code, mode }
+  qtyValue.value = 1
+}
+/** 卖最多全卖,用最多一次 99 份(服务端口径一致) */
+const qtyMax = computed(() => {
+  const panel = qtyPanel.value
+  if (!panel) return 1
+  const row = (state.value?.items || []).find((one) => one.code === panel.code)
+  const have = Math.max(1, Number(row?.qty) || 1)
+  return panel.mode === 'USE' ? Math.min(have, USE_MAX) : have
+})
+function confirmQty() {
+  const panel = qtyPanel.value
+  if (!panel) return
+  const count = clampQty(qtyValue.value, { max: qtyMax.value })
+  if (panel.mode === 'SELL') sellItem(panel.code, count)
+  else eatItem(panel.code, count)
+  qtyPanel.value = null
+}
+
+function openShopQty(row) {
+  shopPanel.value = shopPanel.value === row.code ? '' : row.code
+  shopQty.value = 1
+}
+/** 兑换上限 = 探险积分够买几份(单价 0 不限制,服务端仍会拦) */
+const shopMax = (row) => affordableQty(points.value, Number(row.points) || 0)
+function confirmExchange(row) {
+  const count = clampQty(shopQty.value, { max: shopMax(row) })
+  shopPanel.value = ''
+  runOp((key) => homesteadApi.exchange(row.code, count, key))
+}
+/** 随身行囊:整袋全量提交(差额守恒),取用走 /consume 的 CARRY 来源 */
+const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
+const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
 const craftTool = (code) => runOp((key) => homesteadApi.tool(code, key))
 const upgradeBuilding = (code) => runOp((key) => homesteadApi.building(code, key))
 
 // ---------- 装备 ----------
 const craftGear = (code) => runOp((key) => homesteadApi.craftGear(code, key))
-const enhanceGear = (row) => runOp((key) => homesteadApi.enhanceGear(row.id, key))
+const enhanceGear = (row) => runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key))
+const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
+const enhanceToolRow = (tool) => runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key))
+const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
 /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
 const wearGear = (row) => runOp((key) => homesteadApi.wear('', row.id, key))
 const unwearSlot = (slot) => runOp((key) => homesteadApi.wear(slot.code, null, key))
@@ -1808,7 +2187,6 @@ async function dismantleGear(row) {
 
 // ---------- 探险 ----------
 const dispatch = (row) => runOp((key) => homesteadApi.startExpedition(row.code, key))
-const exchange = (row) => runOp((key) => homesteadApi.exchange(row.code, key))
 function openReport(report) {
   if (!report) return
   reportInfo.value = report
@@ -1835,6 +2213,253 @@ async function openRanking() {
 
 const goBack = () => router.push('/games')
 
+// ---------- 随身行囊:装/卸的格位算术只此一处(组件与文字命令共用) ----------
+function packCarry(bagCode, code, qty = 1) {
+  const bag = carryBags.value.find((one) => one.bag === bagCode)
+  if (!bag || !code) return false
+  const slots = bag.slots.map((slot) => ({ slot: slot.slot, code: slot.code, qty: Number(slot.qty) }))
+  const same = slots.find((slot) => slot.code === code)
+  if (same) {
+    same.qty += qty
+  } else {
+    if (slots.length >= bag.cap) return false
+    const used = new Set(slots.map((slot) => slot.slot))
+    let slot = 1
+    while (used.has(slot)) slot++
+    slots.push({ slot, code, qty })
+  }
+  submitCarry(bagCode, slots)
+  return true
+}
+function unpackCarry(bagCode, slotNo) {
+  const bag = carryBags.value.find((one) => one.bag === bagCode)
+  if (!bag || !bag.slots.some((slot) => slot.slot === slotNo)) return false
+  const slots = bag.slots.filter((slot) => slot.slot !== slotNo).map((slot, i) => ({ slot: i + 1, code: slot.code, qty: Number(slot.qty) }))
+  submitCarry(bagCode, slots)
+  return true
+}
+
+// ---------- 文字模式(计划 §12.4) ----------
+// 同一份 state、同一轮询、同一批接口,只换渲染层:排版与命令解析全在 utils/games/homesteadText.js。
+// 本机键按站点惯例带 ihomy: 前缀;同步到账号的键是点分小写(服务端校验键格式)
+const TEXT_LOCAL_KEY = 'ihomy:homestead:text:v1'
+const TEXT_SERVER_KEY = 'homestead.text.v1'
+const TEXT_LOG_MAX = 120
+const route = useRoute()
+/** ?mode=text 深链只决定初始状态,优先级高于偏好;后续切换只写偏好、不改 URL */
+const textDeepLink = String(route.query.mode || '').toLowerCase() === 'text'
+const textMode = ref(false)
+const textLog = ref([])
+/** 上一次快照:用来算「这两次请求之间进了什么货」,第一次加载不出日志 */
+let prevSnapshot = null
+/** 进页时的标题,离页时原样还回去(路由守卫下一次导航还会再设) */
+let titleBeforeText = ''
+
+const clockNow = () => new Date().toTimeString().slice(0, 8)
+function pushTextLog(entry) {
+  if (!entry || !entry.text) return
+  textLog.value.push({ time: clockNow(), ...entry })
+  if (textLog.value.length > TEXT_LOG_MAX) textLog.value.splice(0, textLog.value.length - TEXT_LOG_MAX)
+}
+
+/** html.ht-mode 关掉光影与装饰层;标签页标题在文字模式下只留 ihomy */
+function applyTextChrome(on) {
+  const root = globalThis.document?.documentElement
+  if (root) root.classList.toggle('ht-mode', !!on)
+  globalThis.document?.title && (globalThis.document.title = on ? 'ihomy' : t('games.homestead.title'))
+}
+function setTextMode(on) {
+  const next = !!on
+  if (next === textMode.value) return
+  textMode.value = next
+  applyTextChrome(next)
+  writePref(TEXT_LOCAL_KEY, TEXT_SERVER_KEY, next ? '1' : '0')
+}
+
+const textBlocks = computed(() => {
+  if (!textMode.value) return []
+  const groups = []
+  for (const row of skills.value) {
+    const title = t('games.homestead.textMode.kind.' + row.kind)
+    let group = groups.find((one) => one.title === title)
+    if (!group) {
+      group = { title, rows: [] }
+      groups.push(group)
+    }
+    const raw = (state.value?.skills || []).find((one) => one.code === row.code) || {}
+    group.rows.push({
+      name: row.name,
+      level: row.level,
+      xp: Number(raw.xp) || 0,
+      need: Number(raw.xpToNext) || 0,
+      maxed: row.maxed,
+    })
+  }
+  const workRows = currentAction.value
+    ? workLines({
+        name: pickName(currentAction.value, locale.value),
+        progressText: remainingSec.value + 's',
+        done: Math.round(progress.value.ratio * 100),
+        total: 100,
+        detail: t('games.homestead.actionMeta', { s: perText(currentPerMs.value), xp: currentXp.value }),
+      })
+    : [t('games.homestead.textMode.idle')]
+  const pct = Math.round(progress.value.ratio * 100)
+  const actionTextRows = actionLines(
+    actionRows.value.map((row, i) => ({
+      index: i + 1,
+      name: row.name,
+      timeText: row.per + 's',
+      xpText: row.xp + 'xp',
+      locked: row.state === 'LOCKED' || row.state === 'BUILDING',
+      lockedText: t('games.homestead.textMode.locked', { n: row.level }),
+      running: row.current,
+    })),
+    { running: t('games.homestead.textMode.running'), lockedPrefix: '' },
+  )
+  const bagRows = (state.value?.items || [])
+    .map((row) => ({ name: itemName(row.code), qty: Number(row.qty) || 0 }))
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 40)
+  const carryTitle = carryBags.value
+    .map((bag) => bag.bonusText)
+    .filter(Boolean)
+    .join(' ')
+  return [
+    { key: 'skills', title: t('games.homestead.textMode.skills'), rows: skillLines(groups).map((text) => ({ text })) },
+    {
+      key: 'work',
+      title: t('games.homestead.textMode.work'),
+      rows: workRows.map((text, i) => ({
+        text,
+        bar: i === 0 ? { pct } : null,
+        action: i === 0 && currentAction.value ? { type: 'stop' } : null,
+      })),
+    },
+    {
+      key: 'actions',
+      title: t('games.homestead.textMode.actions'),
+      rows: actionTextRows.map((text, i) => {
+        const row = actionRows.value[i]
+        return { text, action: row && row.state === 'READY' ? { type: 'action', code: row.code } : null }
+      }),
+    },
+    { key: 'bag', title: t('games.homestead.textMode.bag'), rows: bagLines(bagRows).map((text) => ({ text })) },
+    {
+      key: 'carry',
+      title: t('games.homestead.textMode.carry'),
+      rows: carryLines(
+        carryBags.value.map((bag) => ({
+          label: bag.label,
+          short: bag.bag === 'DRINK' ? '饮' : '食',
+          cap: bag.cap,
+          slots: bag.slots,
+        })),
+        { empty: t('games.homestead.carry.empty'), bonusText: carryTitle },
+      ).map((text) => ({ text })),
+    },
+  ]
+})
+const textLogRows = computed(() => textLog.value.map((entry) => ({ text: logLine(entry), tone: entry.tone })))
+
+/** 点文字行:动作行点一下就等于按 1–9(锁住的没动作) */
+function onTextPick(action) {
+  if (!action) return
+  if (action.type === 'stop') stopAction()
+  else if (action.type === 'action') startAction(action.code)
+}
+
+function textNoItem(name) {
+  pushTextLog({ text: t('games.homestead.textMode.noItem', { name }), tone: 'warn' })
+}
+
+/** 提示符命令:买/卖/用/装/卸/做/停,校验与图形模式共用同一批接口 */
+function runTextCommand(text) {
+  const cmd = parseCommand(text)
+  if (!cmd) return
+  if (cmd.kind === 'UNKNOWN') {
+    pushTextLog({ text: t('games.homestead.textMode.unknown') + ': ' + cmd.raw, tone: 'warn' })
+    return
+  }
+  if (cmd.kind === 'STOP') {
+    stopAction()
+    return
+  }
+  if (cmd.kind === 'START') {
+    const row = actionRows.value.find((one) => one.name === cmd.name)
+    if (!row) return textNoItem(cmd.name)
+    startAction(row.code)
+    return
+  }
+  if (cmd.kind === 'UNPACK') {
+    const bag = cmd.bag ? carryBags.value.find((one) => one.bag === cmd.bag) : null
+    const target = bag && bag.slots.some((slot) => slot.slot === cmd.slot)
+    if (!target) {
+      pushTextLog({ text: t('games.homestead.textMode.noItem', { name: t('games.homestead.textMode.carry') }), tone: 'warn' })
+      return
+    }
+    unpackCarry(cmd.bag, cmd.slot)
+    return
+  }
+  const bagRow = (state.value?.items || []).find((row) => itemName(row.code) === cmd.name)
+  if (cmd.kind === 'SELL') {
+    if (!bagRow) return textNoItem(cmd.name)
+    sellItem(bagRow.code, clampQty(cmd.qty, { max: Number(bagRow.qty) || 1 }))
+    return
+  }
+  if (cmd.kind === 'USE') {
+    if (!bagRow) return textNoItem(cmd.name)
+    eatItem(bagRow.code, clampQty(cmd.qty, { max: Math.min(Number(bagRow.qty) || 1, USE_MAX) }))
+    return
+  }
+  if (cmd.kind === 'PACK') {
+    const item = carryables.value.find((row) => row.name === cmd.name)
+    if (!item) return textNoItem(cmd.name)
+    const bagCode = item.category === 'DRINK' ? 'DRINK' : 'FOOD'
+    const count = clampQty(cmd.qty, { max: Number(item.qty) || 1 })
+    if (!packCarry(bagCode, item.code, count)) {
+      const label = t('games.homestead.carry.' + (bagCode === 'DRINK' ? 'skin' : 'box'))
+      pushTextLog({ text: t('games.homestead.textMode.noRoom', { bag: label }), tone: 'warn' })
+    }
+    return
+  }
+  if (cmd.kind === 'BUY') {
+    const row = shopRows.value.find((one) => one.name === cmd.name)
+    if (!row) return textNoItem(cmd.name)
+    runOp((key) => homesteadApi.exchange(row.code, clampQty(cmd.qty, { max: shopMax(row) }), key))
+  }
+}
+
+/** Alt+T 切文字/图形;文字模式下 1–9 选动作、空格暂停/继续(焦点在输入框时不接管) */
+function onTextHotkey(event) {
+  const el = event.target
+  const tag = el && el.tagName ? el.tagName : ''
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el?.isContentEditable
+  if (event.altKey && !event.ctrlKey && !event.metaKey && String(event.key || '').toLowerCase() === 't') {
+    if (typing) return
+    event.preventDefault()
+    setTextMode(!textMode.value)
+    return
+  }
+  if (!textMode.value || typing || event.altKey || event.ctrlKey || event.metaKey) return
+  if (/^[1-9]$/.test(event.key)) {
+    const row = actionRows.value[Number(event.key) - 1]
+    if (row && row.state === 'READY') {
+      event.preventDefault()
+      startAction(row.code)
+    }
+    return
+  }
+  if (event.code === 'Space') {
+    event.preventDefault()
+    if (currentAction.value) stopAction()
+    else {
+      const ready = actionRows.value.find((row) => row.state === 'READY')
+      if (ready) startAction(ready.code)
+    }
+  }
+}
+
 // ---------- 生命周期 ----------
 let tickTimer = 0
 let pollTimer = 0
@@ -1847,12 +2472,22 @@ const onVisibility = () => {
   if (document.visibilityState === 'visible') refreshState()
 }
 
-onMounted(() => {
+onMounted(async () => {
   loadState()
   tickTimer = window.setInterval(tick, TICK_MS)
   pollTimer = window.setInterval(refreshState, POLL_MS)
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('focus', refreshState)
+  window.addEventListener('keydown', onTextHotkey)
+  titleBeforeText = document.title
+  textMode.value = textDeepLink || readPref(TEXT_LOCAL_KEY) === '1'
+  applyTextChrome(textMode.value)
+  // 跨设备同步:服务端偏好优先(深链除外);游客在 syncPref 内部被挡掉,只留本机
+  const remote = await syncPref(TEXT_LOCAL_KEY, TEXT_SERVER_KEY)
+  if (remote != null && !textDeepLink) {
+    textMode.value = remote === '1'
+    applyTextChrome(textMode.value)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -1860,6 +2495,10 @@ onBeforeUnmount(() => {
   window.clearInterval(pollTimer)
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('focus', refreshState)
+  window.removeEventListener('keydown', onTextHotkey)
+  // 离页时把 ht-mode 与标题盖回去(路由守卫会在下一次导航再设标题)
+  document.documentElement.classList.remove('ht-mode')
+  if (document.title === 'ihomy') document.title = titleBeforeText || t('games.homestead.title')
 })
 </script>
 
@@ -1879,6 +2518,17 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* 文字/图形切换:文字按钮,不能套 .gs-icon-btn(那个是正方形图标键) */
+.hs-mode-btn {
+  flex: 0 0 auto;
+}
+.hs-wrap.is-text {
+  gap: 0;
+}
+.hs-text {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .hs-tab {
   flex: 1 1 0;
@@ -2409,6 +3059,15 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   gap: 4px;
 }
+/* 数量面板:开在物品卡里,行内展开不再弹二次框 */
+.hs-qty-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-border);
+}
 
 /* --- 工具 / 场地(同一张紧凑卡) --- */
 .hs-tools,
@@ -2511,6 +3170,25 @@ onBeforeUnmount(() => {
   display: block;
   font-style: normal;
   color: var(--color-danger);
+}
+/* 工具强化行:成功率和磨损都不是「缺料」,别沿用红色 */
+.hs-tool-enhance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-border);
+}
+.hs-tool-enhance .hs-tool-cost em {
+  display: inline;
+  color: var(--gs-accent);
+}
+.hs-tool-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .hs-mini {
   height: 22px;
@@ -2855,6 +3533,35 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 2px;
+}
+/* 成功率是中性信息,不沿用缺料的红色 */
+.hs-inst-cost em.hs-rate {
+  color: var(--gs-accent);
+}
+/* 护符开关:开着表示「失败只掉 1 级」,用描边而不是实心,和主按钮区分 */
+.hs-mini.is-charm {
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 10%);
+  color: var(--gs-accent);
+}
+.hs-ascend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-border);
+}
+.hs-ascend-cost {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+}
+.hs-ascend-list,
+.hs-ascend-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 /* 制造图鉴 */

@@ -171,6 +171,12 @@ html.morning-open .sun-light-layer {
   display: none;
 }
 
+/* 小院文字模式(计划 §12.4):纯文本页不需要光影与桌沿小物 */
+html.ht-mode .sun-light-layer,
+html.ht-mode [data-desk-layer] {
+  display: none;
+}
+
 /* 暗色模式:夜色深蓝 */
 html.dark {
   --color-primary: #e8dcc8;
