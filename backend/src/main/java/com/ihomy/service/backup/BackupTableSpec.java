@@ -77,6 +77,10 @@ public final class BackupTableSpec {
         if ("sys_user_pref".equals(table)) {
             return new FamilyFilter("`user_id` IN (SELECT `id` FROM `sys_user` WHERE `family_id` = ?)", 1);
         }
+        // 小院慢生活任务三表只有 user_id(没有 family_id 冗余列),按成员所属家庭过滤,否则单家庭导出会整表跳过
+        if (Set.of("game_homestead_quest_state", "game_homestead_quest_meta", "game_homestead_quest_exchange").contains(table)) {
+            return new FamilyFilter("`user_id` IN (SELECT `id` FROM `sys_user` WHERE `family_id` = ?)", 1);
+        }
         if ("sys_user_group_member".equals(table)) {
             return new FamilyFilter("`group_id` IN (SELECT `id` FROM `sys_user_group` WHERE `family_id` = ?)", 1);
         }
