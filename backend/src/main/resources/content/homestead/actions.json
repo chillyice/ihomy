@@ -1794,8 +1794,8 @@
       ],
       "yields": [
         {
-          "item": "BRAVE_WINE",
-          "qty": 1
+          "item": "IMMORTAL_BREW",
+          "qty": 3
         }
       ],
       "rares": [
@@ -1826,7 +1826,7 @@
       "yields": [
         {
           "item": "FIRE_BREW",
-          "qty": 1
+          "qty": 20
         }
       ]
     },
@@ -2064,7 +2064,7 @@
       ],
       "yields": [
         {
-          "item": "BUTTER_TEA",
+          "item": "MILK_SKIN",
           "qty": 1
         }
       ]
@@ -2115,7 +2115,7 @@
       "yields": [
         {
           "item": "JADE_MILK",
-          "qty": 2
+          "qty": 5
         }
       ]
     },
@@ -2144,7 +2144,7 @@
       "yields": [
         {
           "item": "JADE_MILK",
-          "qty": 3
+          "qty": 6
         }
       ]
     },
@@ -2167,10 +2167,6 @@
         }
       ],
       "yields": [
-        {
-          "item": "MILK_TEA",
-          "qty": 2
-        },
         {
           "item": "BUTTER_TEA",
           "qty": 1
@@ -2409,17 +2405,17 @@
       "inputs": [
         {
           "item": "BROCADE",
-          "qty": 3
+          "qty": 7
         },
         {
           "item": "LINEN_CLOTH",
-          "qty": 5
+          "qty": 11
         }
       ],
       "yields": [
         {
           "item": "SILKWORM_ROBE",
-          "qty": 2
+          "qty": 1
         }
       ],
       "rares": [
@@ -2450,7 +2446,7 @@
       "yields": [
         {
           "item": "SILKWORM_ROBE",
-          "qty": 3
+          "qty": 2
         }
       ]
     },
@@ -2722,7 +2718,7 @@
       "xp": 554,
       "inputs": [
         {
-          "item": "REDWOOD_CABINET",
+          "item": "BLACK_EBONY",
           "qty": 2
         },
         {
@@ -2732,8 +2728,8 @@
       ],
       "yields": [
         {
-          "item": "LU_BAN_LOCK",
-          "qty": 2
+          "item": "MECHANISM_BOX",
+          "qty": 1
         }
       ],
       "rares": [
@@ -2764,7 +2760,7 @@
       "yields": [
         {
           "item": "LU_BAN_LOCK",
-          "qty": 3
+          "qty": 2
         }
       ]
     },
@@ -2797,7 +2793,7 @@
         },
         {
           "item": "ARROW",
-          "qty": 4
+          "qty": 10
         }
       ],
       "require_building": "WORKSHOP",
@@ -4374,7 +4370,7 @@
       "inputs": [
         {
           "item": "LINEN_CLOTH",
-          "qty": 2
+          "qty": 1
         }
       ],
       "yields": [
@@ -4566,7 +4562,7 @@
       "yields": [
         {
           "item": "MITHRIL_INGOT",
-          "qty": 9
+          "qty": 7
         }
       ]
     },

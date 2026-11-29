@@ -25,7 +25,7 @@ class HomesteadContentTest {
     @Test
     void loadsAllSevenFiles() {
         assertEquals(17, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3 + 精炼 3");
-        assertEquals(232, CONTENT.items().size());
+        assertEquals(233, CONTENT.items().size());
         assertEquals(204, CONTENT.actions().size());
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
         assertEquals(49, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊 + 3 件任务装备");

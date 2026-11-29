@@ -504,7 +504,7 @@
       "name": "柴火饭",
       "name_en": "Wood-fire Rice",
       "category": "FOOD",
-      "sell_price": 12,
+      "sell_price": 15,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -518,7 +518,7 @@
       "name": "溪鱼汤",
       "name_en": "Fish Soup",
       "category": "FOOD",
-      "sell_price": 30,
+      "sell_price": 19,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -532,7 +532,7 @@
       "name": "菌菇煲",
       "name_en": "Mushroom Stew",
       "category": "FOOD",
-      "sell_price": 66,
+      "sell_price": 44,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -546,7 +546,7 @@
       "name": "蜜渍果",
       "name_en": "Honeyed Fruit",
       "category": "FOOD",
-      "sell_price": 130,
+      "sell_price": 74,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -560,7 +560,7 @@
       "name": "百草宴",
       "name_en": "Herbal Feast",
       "category": "FOOD",
-      "sell_price": 280,
+      "sell_price": 226,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -574,7 +574,7 @@
       "name": "佛跳墙",
       "name_en": "Buddha Jumps Over the Wall",
       "category": "FOOD",
-      "sell_price": 640,
+      "sell_price": 874,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -588,7 +588,7 @@
       "name": "八珍席",
       "name_en": "Eight Treasure Banquet",
       "category": "FOOD",
-      "sell_price": 1450,
+      "sell_price": 1596,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -602,7 +602,7 @@
       "name": "御膳",
       "name_en": "Imperial Dish",
       "category": "FOOD",
-      "sell_price": 3300,
+      "sell_price": 4294,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -616,7 +616,7 @@
       "name": "仙宴",
       "name_en": "Immortal Banquet",
       "category": "FOOD",
-      "sell_price": 7600,
+      "sell_price": 11020,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -630,7 +630,7 @@
       "name": "行军干粮",
       "name_en": "Field Ration",
       "category": "FOOD",
-      "sell_price": 260,
+      "sell_price": 2326,
       "buff": {
         "kind": "HEAL",
         "target": "COMBAT",
@@ -644,7 +644,7 @@
       "name": "药膳",
       "name_en": "Medicinal Meal",
       "category": "FOOD",
-      "sell_price": 700,
+      "sell_price": 6262,
       "buff": {
         "kind": "HEAL",
         "target": "COMBAT",
@@ -658,7 +658,7 @@
       "name": "九珍炖",
       "name_en": "Nine Treasure Stew",
       "category": "FOOD",
-      "sell_price": 6200,
+      "sell_price": 48431,
       "buff": {
         "kind": "HEAL",
         "target": "COMBAT",
@@ -672,7 +672,7 @@
       "name": "壮行宴",
       "name_en": "Feast of Valor",
       "category": "FOOD",
-      "sell_price": 15000,
+      "sell_price": 75924,
       "buff": {
         "kind": "HEAL",
         "target": "COMBAT",
@@ -706,7 +706,7 @@
       "name": "莓子酿",
       "name_en": "Berry Wine",
       "category": "DRINK",
-      "sell_price": 16,
+      "sell_price": 17,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -720,7 +720,7 @@
       "name": "薄荷露",
       "name_en": "Mint Dew",
       "category": "DRINK",
-      "sell_price": 36,
+      "sell_price": 23,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -734,7 +734,7 @@
       "name": "清泉酿",
       "name_en": "Spring Brew",
       "category": "DRINK",
-      "sell_price": 75,
+      "sell_price": 25,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -748,7 +748,7 @@
       "name": "陈年酿",
       "name_en": "Aged Wine",
       "category": "DRINK",
-      "sell_price": 170,
+      "sell_price": 122,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -762,7 +762,7 @@
       "name": "参茸酒",
       "name_en": "Ginseng Brew",
       "category": "DRINK",
-      "sell_price": 400,
+      "sell_price": 380,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -776,7 +776,7 @@
       "name": "花雕",
       "name_en": "Hua Diao",
       "category": "DRINK",
-      "sell_price": 940,
+      "sell_price": 1110,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -790,7 +790,7 @@
       "name": "女儿红",
       "name_en": "Nu'er Hong",
       "category": "DRINK",
-      "sell_price": 2100,
+      "sell_price": 2413,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -804,7 +804,7 @@
       "name": "龙涎酿",
       "name_en": "Dragon Brew",
       "category": "DRINK",
-      "sell_price": 4700,
+      "sell_price": 7998,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -818,7 +818,7 @@
       "name": "仙醪",
       "name_en": "Immortal Brew",
       "category": "DRINK",
-      "sell_price": 10500,
+      "sell_price": 9715,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -832,7 +832,7 @@
       "name": "壮行酒",
       "name_en": "Wine of Valor",
       "category": "DRINK",
-      "sell_price": 420,
+      "sell_price": 220,
       "buff": {
         "kind": "POWER",
         "target": "COMBAT",
@@ -846,7 +846,7 @@
       "name": "烈火酿",
       "name_en": "Fire Brew",
       "category": "DRINK",
-      "sell_price": 3600,
+      "sell_price": 1889,
       "buff": {
         "kind": "POWER",
         "target": "COMBAT",
@@ -880,7 +880,7 @@
       "name": "鲜酪",
       "name_en": "Fresh Cheese",
       "category": "FOOD",
-      "sell_price": 24,
+      "sell_price": 34,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -894,7 +894,7 @@
       "name": "黄油",
       "name_en": "Butter",
       "category": "FOOD",
-      "sell_price": 48,
+      "sell_price": 129,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -908,7 +908,7 @@
       "name": "熟成酪",
       "name_en": "Aged Cheese",
       "category": "FOOD",
-      "sell_price": 100,
+      "sell_price": 130,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -922,7 +922,7 @@
       "name": "奶糕",
       "name_en": "Cream Cake",
       "category": "FOOD",
-      "sell_price": 190,
+      "sell_price": 302,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -936,7 +936,7 @@
       "name": "绒酪",
       "name_en": "Cashmere Cheese",
       "category": "FOOD",
-      "sell_price": 380,
+      "sell_price": 296,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -950,7 +950,7 @@
       "name": "酥油",
       "name_en": "Ghee",
       "category": "FOOD",
-      "sell_price": 900,
+      "sell_price": 514,
       "buff": {
         "kind": "YIELD",
         "target": "ALL",
@@ -960,11 +960,25 @@
       "carry": true
     },
     {
+      "code": "MILK_SKIN",
+      "name": "奶皮子",
+      "name_en": "Milk Skin",
+      "category": "FOOD",
+      "sell_price": 999,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 900,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
       "code": "MILK_TEA",
       "name": "奶茶",
       "name_en": "Milk Tea",
       "category": "DRINK",
-      "sell_price": 2100,
+      "sell_price": 152,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -978,7 +992,7 @@
       "name": "酥油茶",
       "name_en": "Butter Tea",
       "category": "DRINK",
-      "sell_price": 4900,
+      "sell_price": 492,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -992,7 +1006,7 @@
       "name": "玉乳饮",
       "name_en": "Jade Milk",
       "category": "DRINK",
-      "sell_price": 11000,
+      "sell_price": 1539,
       "buff": {
         "kind": "HEAL",
         "target": "COMBAT",
@@ -1026,63 +1040,63 @@
       "name": "亚麻布",
       "name_en": "Linen Cloth",
       "category": "PRODUCT",
-      "sell_price": 18
+      "sell_price": 51
     },
     {
       "code": "WOOL_CLOTH",
       "name": "羊毛呢",
       "name_en": "Wool Cloth",
       "category": "PRODUCT",
-      "sell_price": 42
+      "sell_price": 76
     },
     {
       "code": "SILK_BOLT",
       "name": "绢帛",
       "name_en": "Silk Bolt",
       "category": "PRODUCT",
-      "sell_price": 95
+      "sell_price": 388
     },
     {
       "code": "PADDED_COAT",
       "name": "棉袍",
       "name_en": "Padded Coat",
       "category": "PRODUCT",
-      "sell_price": 180
+      "sell_price": 484
     },
     {
       "code": "BROCADE",
       "name": "云锦",
       "name_en": "Brocade",
       "category": "PRODUCT",
-      "sell_price": 350
+      "sell_price": 1640
     },
     {
       "code": "SHU_BROCADE",
       "name": "蜀锦",
       "name_en": "Shu Brocade",
       "category": "PRODUCT",
-      "sell_price": 820
+      "sell_price": 1990
     },
     {
       "code": "MERMAID_SILK",
       "name": "鲛绡",
       "name_en": "Mermaid Silk",
       "category": "PRODUCT",
-      "sell_price": 1900
+      "sell_price": 5325
     },
     {
       "code": "DRAGON_SATIN",
       "name": "龙绸",
       "name_en": "Dragon Satin",
       "category": "PRODUCT",
-      "sell_price": 4400
+      "sell_price": 10894
     },
     {
       "code": "SILKWORM_ROBE",
       "name": "天蚕衣",
       "name_en": "Silkworm Robe",
       "category": "PRODUCT",
-      "sell_price": 10200
+      "sell_price": 21199
     },
     {
       "code": "GOLD_SILK",
@@ -1109,63 +1123,63 @@
       "name": "木盆",
       "name_en": "Wooden Basin",
       "category": "PRODUCT",
-      "sell_price": 16
+      "sell_price": 15
     },
     {
       "code": "WOODEN_STOOL",
       "name": "木凳",
       "name_en": "Wooden Stool",
       "category": "PRODUCT",
-      "sell_price": 36
+      "sell_price": 38
     },
     {
       "code": "STONE_MILL",
       "name": "石磨",
       "name_en": "Stone Mill",
       "category": "PRODUCT",
-      "sell_price": 80
+      "sell_price": 61
     },
     {
       "code": "WOODEN_BOX",
       "name": "木匣",
       "name_en": "Wooden Box",
       "category": "PRODUCT",
-      "sell_price": 180
+      "sell_price": 179
     },
     {
       "code": "REDWOOD_CABINET",
       "name": "红木柜",
       "name_en": "Redwood Cabinet",
       "category": "PRODUCT",
-      "sell_price": 390
+      "sell_price": 446
     },
     {
       "code": "CARVED_SHELF",
       "name": "雕花架",
       "name_en": "Carved Shelf",
       "category": "PRODUCT",
-      "sell_price": 900
+      "sell_price": 1112
     },
     {
       "code": "SANDALWOOD_SCREEN",
       "name": "紫檀屏",
       "name_en": "Sandalwood Screen",
       "category": "PRODUCT",
-      "sell_price": 2100
+      "sell_price": 1319
     },
     {
       "code": "MECHANISM_BOX",
       "name": "机关匣",
       "name_en": "Mechanism Box",
       "category": "PRODUCT",
-      "sell_price": 4800
+      "sell_price": 6612
     },
     {
       "code": "LU_BAN_LOCK",
       "name": "鲁班锁",
       "name_en": "Lu Ban Lock",
       "category": "PRODUCT",
-      "sell_price": 11000
+      "sell_price": 8208
     },
     {
       "code": "LU_BAN_RULER",
@@ -1676,7 +1690,7 @@
       "name": "断弦",
       "name_en": "Broken String",
       "category": "MATERIAL",
-      "sell_price": 20
+      "sell_price": 28
     },
     {
       "code": "COPPER_DROSS",
@@ -1755,21 +1769,21 @@
       "name": "箭矢",
       "name_en": "Arrows",
       "category": "SUPPLY",
-      "sell_price": 4
+      "sell_price": 31
     },
     {
       "code": "LAMP_OIL",
       "name": "灯油",
       "name_en": "Lamp Oil",
       "category": "SUPPLY",
-      "sell_price": 5
+      "sell_price": 3
     },
     {
       "code": "TALISMAN_PAPER",
       "name": "符纸",
       "name_en": "Talisman Paper",
       "category": "SUPPLY",
-      "sell_price": 6
+      "sell_price": 28
     },
     {
       "code": "POTION",
