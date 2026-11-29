@@ -123,6 +123,12 @@
           :busy="busy"
           :active="!tending && !reading"
           :review="review"
+          :trade="trade"
+          :failed="failed"
+          @exchange="exchange"
+          @check="refresh"
+          @resume="resumeTrade"
+          @acknowledge="acknowledgeTrade"
           @claimed="refresh"
           @visit="visitPlot"
           @guide="openGuide"
@@ -144,7 +150,7 @@
           :read-only="readOnly"
           :in-field="inField"
           :place="bookOpen ? place : ''"
-          :crop-form="plot?.form"
+          :crop-form="plot?.form || crop?.form"
           :busy="busy"
           :cost-hint="costHint"
           :first-shoot="firstShoot"
@@ -161,6 +167,8 @@
           :receipt="potReceipt"
           :harvest-error="harvestError"
           :seed-available="homeReview || !!crop"
+          :packets="preview ? [] : seedPackets"
+          @seed="selectSeed"
           @advance="advance"
           @harvest="harvest"
           @water="water"
@@ -243,6 +251,12 @@ const {
   selectPlot,
   world,
   crop,
+  seedPackets,
+  selectSeed,
+  trade,
+  exchange,
+  resumeTrade,
+  acknowledgeTrade,
   mail,
   letters,
   busy,
@@ -578,9 +592,9 @@ function goBack() {
 useAppBack(goBack)
 
 function cycleFocus(event) {
-  const buttons = Array.from(room.value.querySelectorAll('button:not(:disabled), summary')).filter(
-    (el) => !el.closest('[inert]') && el.getClientRects().length > 0,
-  )
+  const buttons = Array.from(
+    room.value.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled), summary'),
+  ).filter((el) => !el.closest('[inert]') && el.getClientRects().length > 0)
   const first = buttons[0]
   const last = buttons.at(-1)
   const target = event.shiftKey && event.target === first ? last : !event.shiftKey && event.target === last ? first : null

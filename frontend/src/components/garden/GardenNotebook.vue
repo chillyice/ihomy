@@ -9,6 +9,16 @@
         <button v-for="tab in tabs" :key="tab" :aria-pressed="tab === page" @click="page = tab">{{ t('garden.book.' + tab) }}</button>
       </nav>
       <div class="entries">
+        <GardenStore
+          v-if="page === 'store' && !review"
+          :world="world"
+          :trade="trade"
+          :disabled="busy || failed"
+          @exchange="(...args) => emit('exchange', ...args)"
+          @check="emit('check')"
+          @resume="emit('resume')"
+          @acknowledge="emit('acknowledge')"
+        />
         <GardenTaskSlip
           v-if="page === 'tasks' && active"
           :world="world"
@@ -34,12 +44,17 @@
             <span class="arrow" aria-hidden="true">›</span>
           </button>
         </section>
-        <p v-if="page !== 'tasks' && !groups.length" class="empty">{{ t(page === 'own' ? 'garden.noPot' : 'garden.book.noFamily') }}</p>
+        <p v-if="page !== 'tasks' && page !== 'store' && !groups.length" class="empty">
+          {{ t(page === 'own' ? 'garden.noPot' : 'garden.book.noFamily') }}
+        </p>
       </div>
       <button class="guide-link" @click="emit('guide', $event.currentTarget)">
         {{ t('garden.guide.title') }} <span aria-hidden="true">›</span>
       </button>
-      <details v-if="Number.isFinite(world.inventoryCap) || items.length" class="stores">
+      <button v-if="!review" class="guide-link" :aria-pressed="page === 'store'" @click="page = 'store'">
+        {{ t('garden.book.store') }} <span>{{ world.inventoryUsed }} / {{ world.inventoryCap }}</span>
+      </button>
+      <details v-else-if="Number.isFinite(world.inventoryCap) || items.length" class="stores">
         <summary>
           {{ t('garden.book.store') }}
           <small v-if="Number.isFinite(world.inventoryCap)">{{ world.inventoryUsed }} / {{ world.inventoryCap }}</small>
@@ -55,8 +70,16 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GardenTaskSlip from './GardenTaskSlip.vue'
-const props = defineProps({ world: { type: Object, required: true }, busy: Boolean, active: Boolean, review: Object })
-const emit = defineEmits(['visit', 'back', 'claimed', 'guide'])
+import GardenStore from './GardenStore.vue'
+const props = defineProps({
+  world: { type: Object, required: true },
+  busy: Boolean,
+  active: Boolean,
+  review: Object,
+  trade: Object,
+  failed: Boolean,
+})
+const emit = defineEmits(['visit', 'back', 'claimed', 'guide', 'exchange', 'check', 'acknowledge', 'resume'])
 const { t } = useI18n()
 const page = ref('tasks')
 const close = ref(null)
@@ -66,7 +89,7 @@ const tabs = computed(() =>
     : ['tasks', 'own', 'family'],
 )
 watch(tabs, (available) => {
-  if (!available.includes(page.value)) page.value = 'own'
+  if (page.value !== 'store' && !available.includes(page.value)) page.value = 'own'
 })
 const groups = computed(() => {
   const byOwner = new Map()

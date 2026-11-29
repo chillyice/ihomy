@@ -3,7 +3,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { gardenApi } from '@/api'
 import { useWindowsill } from './useWindowsill'
 
-vi.mock('@/api', () => ({ gardenApi: { panorama: vi.fn(), entry: vi.fn(), water: vi.fn(), sun: vi.fn(), harvest: vi.fn(), sow: vi.fn() } }))
+vi.mock('@/api', () => ({
+  gardenApi: {
+    panorama: vi.fn(),
+    entry: vi.fn(),
+    water: vi.fn(),
+    sun: vi.fn(),
+    harvest: vi.fn(),
+    sow: vi.fn(),
+    sell: vi.fn(),
+    buySeed: vi.fn(),
+  },
+}))
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode: () => null, nextSibling: () => null })
 let app
 let plot
@@ -100,6 +111,76 @@ it('retries an unconfirmed action with the same key and ignores an older panoram
 function emptyPot() {
   Object.assign(plot, { prepared: true, cropCode: null, plantedAt: null, stage: null, harvestable: false, lastWateredAt: null })
 }
+
+it('keeps one purchase intent through a lost reply and a reload, then reads before replaying', async () => {
+  const mint = { code: 'MINT', name: 'Mint', seedPrice: 10, packCount: 0 }
+  let coins = 20
+  gardenApi.panorama.mockImplementation(async () => ({
+    ...snapshot(),
+    unlockedCrops: [{ ...mint }],
+    player: { coins },
+    inventoryUsed: mint.packCount,
+  }))
+  let garden = mount()
+  await garden.refresh()
+  gardenApi.buySeed.mockImplementationOnce(async () => {
+    mint.packCount++
+    coins -= 10
+    throw Error('reply lost')
+  })
+  await Promise.all([garden.exchange('buy', 'MINT', 1), garden.exchange('buy', 'MINT', 1)])
+  expect(garden.trade.checked).toBe(true)
+  expect(garden.world.value.player.coins).toBe(10)
+  app.unmount()
+  garden = mount()
+  await garden.refresh()
+  expect(garden.trade.receipt).toBeNull()
+  gardenApi.panorama.mockRejectedValueOnce(Error('offline'))
+  await garden.resumeTrade()
+  expect(gardenApi.buySeed).toHaveBeenCalledTimes(1)
+  const confirmation = { alreadyDone: true, itemCode: 'SEED_MINT', qty: 1, coinsSpent: 10, walletCoins: 10, inventoryUsed: 1 }
+  gardenApi.buySeed.mockResolvedValueOnce(confirmation)
+  await garden.resumeTrade()
+  expect(gardenApi.buySeed.mock.calls[1]).toEqual(gardenApi.buySeed.mock.calls[0])
+  expect(garden.trade.receipt).toMatchObject(confirmation)
+  expect(garden.trade.pending).toBeNull()
+  gardenApi.buySeed.mockRejectedValueOnce({ code: 1008 })
+  await garden.exchange('buy', 'MINT', 1)
+  expect(garden.trade.error).toBe('funds')
+  expect(gardenApi.buySeed.mock.calls[2][2]).not.toBe(gardenApi.buySeed.mock.calls[0][2])
+})
+
+it('sells fruit from a full store and uses the chosen pack in the second pot', async () => {
+  const fruit = { itemCode: 'CATGRASS', cropCode: 'CATGRASS', itemType: 'FRUIT', qty: 10 }
+  const mint = { code: 'MINT', name: 'Mint', packCount: 1 }
+  const pot = { ...plot, id: 8, slotNo: 1, prepared: true, cropCode: null, plantedAt: null }
+  gardenApi.panorama.mockImplementation(async () => ({
+    ...snapshot(),
+    plots: [...snapshot().plots, { ...pot }],
+    player: { coins: 10 - fruit.qty },
+    fruits: [{ ...fruit }],
+    inventoryUsed: fruit.qty + 2,
+    inventoryCap: 12,
+    unlockedCrops: [...snapshot().unlockedCrops, { ...mint }],
+  }))
+  const garden = mount()
+  await garden.refresh()
+  gardenApi.sell.mockImplementationOnce(async () => {
+    fruit.qty -= 3
+    return { qty: 3, coinsGranted: 3, walletCoins: 3, inventoryUsed: 9 }
+  })
+  await garden.exchange('sell', 'CATGRASS', 11)
+  await garden.exchange('sell', 'CATGRASS', 3)
+  expect(gardenApi.sell).toHaveBeenCalledTimes(1)
+  expect(garden.world.value).toMatchObject({ player: { coins: 3 }, inventoryUsed: 9, fruits: [{ qty: 7 }] })
+  garden.selectPlot(8)
+  garden.selectSeed('MINT')
+  garden.selectPlot(null)
+  garden.selectPlot(8)
+  expect(garden.crop.value.code).toBe('MINT')
+  for (const step of [8, 2, 3, 4, 5]) await garden.advance(step)
+  expect(gardenApi.sow).toHaveBeenCalledWith(1, 'MINT', expect.any(String), 'WINDOWSILL')
+})
 
 it('slides only a watered personal sill pot and reuses its pending sun key until the server confirms', async () => {
   const garden = mount()

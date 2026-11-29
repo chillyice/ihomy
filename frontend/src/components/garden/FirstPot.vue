@@ -10,6 +10,15 @@
           {{ t(fromTask ? 'garden.hand.toTask' : place ? 'garden.book.back' : 'gardenEntry.sill') }}
         </button>
       </header>
+      <label v-if="!readOnly && packets.length && [0, 1, 2, 8].includes(step)" class="packet-picker">
+        {{ t('garden.trade.choosePacket') }}
+        <select :value="cropCode" :disabled="busy" @change="emit('seed', $event.target.value)">
+          <option v-if="!packets.some((p) => p.code === cropCode)" value="" disabled>{{ t('garden.trade.choosePacket') }}</option>
+          <option v-for="p in packets" :key="p.code" :value="p.code">
+            {{ t('garden.trade.packetStock', { crop: p.name, qty: p.packCount }) }}
+          </option>
+        </select>
+      </label>
       <CatgrassStudy v-if="observing" :stage="growth" :cut="cut" :dry="thirsty" :label="stageLabel" />
       <div v-if="enteredBench" v-show="!observing" class="pot-stage">
         <iframe v-if="status !== 'error'" ref="frame" :key="attempt" :src="gameUrl.href" :title="title" tabindex="-1" />
@@ -123,6 +132,7 @@ const props = defineProps({
   alreadyWatered: Boolean,
   harvestError: String,
   seedAvailable: Boolean,
+  packets: { type: Array, default: () => [] },
   receipt: Object,
   cycle: String,
   readOnly: Boolean,
@@ -133,7 +143,7 @@ const props = defineProps({
   prepKey: { type: String, required: true },
   weather: Object,
 })
-const emit = defineEmits(['advance', 'harvest', 'water', 'sun', 'back', 'tasks', 'replay', 'sample', 'observed', 'guide'])
+const emit = defineEmits(['advance', 'harvest', 'water', 'sun', 'back', 'tasks', 'replay', 'sample', 'observed', 'guide', 'seed'])
 const sunMode = ref(false)
 watch(
   () => [props.canSun, props.retrySun, props.cycle],
@@ -506,6 +516,21 @@ h2 {
 .pot-place {
   color: #64644b;
   font-size: 13px;
+}
+.packet-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 0 18px 8px;
+}
+.packet-picker select {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  background: #f7ecd4;
+  border: 1px solid #b7a481;
+  border-radius: 6px;
 }
 footer {
   flex-wrap: wrap;

@@ -62,6 +62,8 @@ export const gardenApi = {
   tasks: () => request.get('/garden/tasks', { isBackgroundRead: () => true }),
   claimTask: (code) => request.post('/garden/tasks/' + encodeURIComponent(code) + '/claim'),
   harvest: (id, key) => gardenWrite('plot/' + id + '/harvest', null, key),
+  sell: (itemCode, qty, key) => gardenWrite('sell', { itemCode, qty }, key),
+  buySeed: (cropCode, qty, key) => gardenWrite('shop/buy', { cropCode, qty }, key),
 }
 
 // 博客
@@ -458,8 +460,7 @@ export const homesteadApi = {
   craftGear: (gearCode, opId) => request.post('/game/homestead/gear', { gearCode }, homesteadOp(opId)),
   enhanceGear: (gearId, opId) => request.post('/game/homestead/gear/enhance', { gearId }, homesteadOp(opId)),
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),
-  lockGear: (gearId, locked, opId) =>
-    request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
+  lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
   rerollGear: (gearId, opId) => request.post('/game/homestead/gear/reroll', { gearId }, homesteadOp(opId)),
   // 一键最优:focus 为 SPEED / XP / RARE / YIELD,留空按综合战力
   autoGear: (focus, opId) =>

@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gardenApi } from '@/api'
 import { ulid } from '@/utils/tools/generatorTool'
 
@@ -43,15 +43,23 @@ export function useWindowsill(props, inside, review = null) {
     )
   })
   const startedWith = ref(null)
+  const seedPackets = computed(() => (world.value?.unlockedCrops || []).filter((c) => c.packCount > 0))
+  function selectSeed(code) {
+    const p = plot.value
+    if (!p?.mine || p.cropCode || busy.value || reconciling.value || ![0, 1, 2, 8].includes(step.value)) return
+    if (!seedPackets.value.some((c) => c.code === code)) return
+    startedWith.value = code
+    put('seed:' + p.id, code)
+  }
   const crop = computed(() => {
     const data = world.value
     const seasonal = { SUMMER: 'MINT', WINTER: 'SNAKE_PLANT' }[data?.world?.season] || 'CATGRASS'
     const firstSeed = letters.value.find((l) => l.type === 'FIRST')?.seed?.cropCode
     const crops = data?.unlockedCrops || []
-    const target = plot.value?.cropCode || startedWith.value || firstSeed
+    const target = plot.value?.cropCode || startedWith.value || seedPackets.value.find((c) => c.code === firstSeed)?.code
     if (target) return crops.find((c) => c.code === target)
     const inSeason = crops.find((c) => c.code === seasonal)
-    return inSeason?.packCount ? inSeason : crops.find((c) => c.firstPot && c.packCount > 0) || inSeason
+    return inSeason?.packCount ? inSeason : seedPackets.value.find((c) => c.firstPot) || seedPackets.value[0] || inSeason
   })
   const prefix = 'ihomy:garden:windowsill:v1:' + props.member + ':' + props.family + ':'
   const sessionValues = new Map()
@@ -75,6 +83,75 @@ export function useWindowsill(props, inside, review = null) {
     }
   }
   const draft = ref(0)
+  const trade = reactive({ pending: null, checked: false, receipt: null, error: '' })
+  function savedIntent() {
+    try {
+      return JSON.parse(get('trade'))
+    } catch {
+      return null
+    }
+  }
+  trade.pending = savedIntent()
+  function finishTrade() {
+    if (savedIntent()?.key === trade.pending?.key) put('trade', null)
+    trade.pending = null
+  }
+  async function exchange(kind, code, qty) {
+    if (props.preview || !alive || !inside.value || busy.value || reconciling.value || failed.value || trade.pending) return
+    trade.pending = savedIntent()
+    if (trade.pending) {
+      trade.checked = false
+      await refresh()
+      return
+    }
+    const data = world.value
+    const buy = kind === 'buy'
+    const item = buy
+      ? data?.unlockedCrops?.find((c) => c.code === code)
+      : data?.fruits?.find((f) => f.itemType === 'FRUIT' && f.itemCode === code)
+    if (!item || !Number.isSafeInteger(qty) || qty < 1 || (buy ? qty !== 1 : qty > item.qty)) return
+    const intent = { kind, code, qty, key: ulid(), packsOrFruit: buy ? item.packCount : item.qty, coins: data.player.coins }
+    trade.pending = intent
+    put('trade', JSON.stringify(intent))
+    await submitTrade(intent)
+  }
+  async function resumeTrade() {
+    if (!trade.pending || props.preview || !inside.value || !alive || busy.value || reconciling.value) return
+    reconciling.value = true
+    try {
+      if (await refresh()) await submitTrade(trade.pending)
+    } finally {
+      reconciling.value = false
+    }
+  }
+  async function submitTrade(intent) {
+    const { kind, code, qty, key } = intent
+    trade.checked = false
+    trade.receipt = null
+    trade.error = ''
+    reconciling.value = busy.value = true
+    epoch++
+    try {
+      const result = await (kind === 'buy' ? api.buySeed : api.sell)(code, qty, key)
+      finishTrade()
+      trade.receipt = { ...result, kind, code }
+    } catch (error) {
+      const response = error?.response?.data || error
+      if ([400, 401, 403, 404, 409, 1008].includes(response?.code)) {
+        finishTrade()
+        trade.error = response.code === 1008 ? 'funds' : response.message
+      }
+      // Without a receipt a family stock change cannot identify this member's transaction.
+      // Reconcile first. An explicit retry uses the saved request, including its original key.
+    } finally {
+      busy.value = false
+      try {
+        await refresh()
+      } finally {
+        reconciling.value = false
+      }
+    }
+  }
   const step = computed(() => {
     const p = plot.value
     if (!p) return -1
@@ -147,14 +224,16 @@ export function useWindowsill(props, inside, review = null) {
       const data = await api.panorama()
       if (!alive || ticket !== epoch) return
       world.value = data
+      if (trade.pending) trade.checked = true
       restoreDraft()
       failed.value = false
+      return data
     } catch (error) {
       if (!alive || ticket !== epoch) return
       // Concurrent visits can briefly contend while the server prepares a family's plots.
       if (allowRetry !== false && (error?.code === 500 || error?.response?.status === 500)) {
         await new Promise((resolve) => setTimeout(resolve, 350))
-        if (alive && ticket === epoch) await refresh(false)
+        if (alive && ticket === epoch) return refresh(false)
       } else failed.value = true
     }
   }
@@ -335,6 +414,14 @@ export function useWindowsill(props, inside, review = null) {
     water,
     failed,
     crop,
+    seedPackets,
+    selectSeed,
+    trade,
+    exchange,
+    resumeTrade,
+    acknowledgeTrade: () => {
+      if (trade.checked && !failed.value && !busy.value && !reconciling.value) finishTrade()
+    },
     receipt,
     harvestError,
     openMail,
