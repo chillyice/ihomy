@@ -85,12 +85,13 @@ class HomesteadBattleTest {
     @Test
     void lossGivesThirtyPercentXpAndNoLoot() {
         ActionDef rite = CONTENT.action("HUNT_RITE");
-        // 1 级无战力:评分 4 对 931,抖动怎么掷都赢不了
+        // 1 级无战力:评分 4 对 931,抖动怎么掷都赢不了;高阶战斗动作要扣箭矢
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in(rite, 1, 0, rite.baseMs(), Map.of(), 13L), CONTENT);
+                in(rite, 1, 0, rite.baseMs(), Map.of("ARROW", 10L), 13L), CONTENT);
         assertEquals(1, r.completions());
         assertEquals(1, r.battles());
         assertEquals(0, r.wins());
+        assertEquals(1L, r.consumed().getOrDefault("ARROW", 0L), "高阶战斗动作扣弹药");
         assertTrue(r.gained().isEmpty(), "输了不给战利品与修具石");
         assertEquals(rite.xp() * HomesteadConst.BATTLE_LOSS_XP_BP / HomesteadConst.BP_BASE, r.xpGained());
         assertFalse(r.xpGained() <= 0, "输了也给保底经验");

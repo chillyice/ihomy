@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活技能表:采集 6 门(拾柴/采撷/垂钓/捡石/牧养/田作)+ 加工 5 门(灶台/酒瓮/乳酪/缝纫/木作)+ 战斗 3 门(狩猎/守夜/驱邪)。xp_to_next 由 round(50 × 等级^1.5) 预生成,索引 0 = 1→2 级;上限 150 由内容表驱动,Java 不写死。",
+  "comment": "小院慢生活技能表:采集 6 门(拾柴/采撷/垂钓/捡石/牧养/田作)+ 加工 5 门(灶台/酒瓮/乳酪/缝纫/木作)+ 战斗 3 门(狩猎/守夜/驱邪)+ 精炼 3 门(炼丹/精工/拆解)。xp_to_next 由 round(50 × 等级^1.5) 预生成,索引 0 = 1→2 级;上限 150 由内容表驱动,Java 不写死。",
   "max_level": 150,
   "xp_to_next": [
     50,
@@ -278,6 +278,33 @@
       "icon": "🧿",
       "desc": "净宅破煞、收妖渡幽，桃木剑与朱砂镇到九幽。",
       "desc_en": "Purify houses, capture demons and seal the nine nethers."
+    },
+    {
+      "code": "ALCHEMY",
+      "name": "炼丹",
+      "name_en": "Alchemy",
+      "kind": "REFINE",
+      "icon": "⚗️",
+      "desc": "采草入炉、文武火候，从止血散炼到太一丹。",
+      "desc_en": "Herbs into the furnace, gentle and fierce fire, from powders to the Taiyi pill."
+    },
+    {
+      "code": "SMITH",
+      "name": "精工",
+      "name_en": "Smithing",
+      "kind": "REFINE",
+      "icon": "🔨",
+      "desc": "磨石、淬火、锻星纹钢，一锤一淬淬到天工石。",
+      "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone."
+    },
+    {
+      "code": "SALVAGE",
+      "name": "拆解",
+      "name_en": "Salvage",
+      "kind": "REFINE",
+      "icon": "🪚",
+      "desc": "拆旧木、熔铜渣、拆古机，旧物也能变成秘银锭。",
+      "desc_en": "Break old wood, melt dross and strip ancient machines down to mithril."
     }
   ]
 }

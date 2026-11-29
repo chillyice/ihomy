@@ -64,6 +64,8 @@ public final class HomesteadConst {
     public static final String SOURCE_DROP = "DROP";
     /** 打造出来的装备固定品质 */
     public static final String QUALITY_COMMON = "COMMON";
+    /** 传说品质只能掉落,升品到史诗也就是 EPIC 封顶 */
+    public static final String QUALITY_LEGENDARY = "LEGENDARY";
 
     /** 同时生效的料理 buff 上限(条) */
     public static final int MAX_ACTIVE_BUFFS = 3;
@@ -130,4 +132,10 @@ public final class HomesteadConst {
     /** 词缀重铸:铜板 + 稀有材质(内容表里的 RARE 类物品)数量 */
     public static final long REROLL_COINS = 3_000L;
     public static final int REROLL_RARE_QTY = 2;
+
+    /** 升品:同家族 3 件同品质(基底 + 2 件垫子)→ 高一档,上限 EPIC;收磨石 ×3 + 铜板 */
+    public static final long ASCEND_COINS = 3_000L;
+    public static final String ASCEND_ITEM = "WHETSTONE";
+    public static final int ASCEND_QTY = 3;
+    public static final int ASCEND_MATERIALS = 2;
 }

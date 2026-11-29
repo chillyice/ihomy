@@ -24,18 +24,18 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(14, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3");
-        assertEquals(161, CONTENT.items().size());
-        assertEquals(168, CONTENT.actions().size());
-        assertEquals(14, CONTENT.tools().size(), "一技能一件工具");
+        assertEquals(17, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3 + 精炼 3");
+        assertEquals(231, CONTENT.items().size());
+        assertEquals(204, CONTENT.actions().size());
+        assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
         assertEquals(44, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(4, CONTENT.gearSets().size());
         assertEquals(12, CONTENT.affixPool().size());
         assertEquals(11, CONTENT.dropGear().size(), "每家族一件掉落专属");
-        assertEquals(17, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 工坊/精炼");
+        assertEquals(20, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼");
         assertEquals(6, CONTENT.regions().size());
-        assertEquals(7, CONTENT.shops().size());
+        assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
     }
@@ -305,7 +305,8 @@ class HomesteadContentTest {
                             ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
-                            EffectKind.TARGET_COMBAT).contains(buff.target()),
+                            EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE).contains(buff.target())
+                            || CONTENT.skill(buff.target()) != null,
                     "buff 目标非法:" + item.code());
         }
         assertTrue(consumables >= 30, "料理种类偏少:" + consumables);

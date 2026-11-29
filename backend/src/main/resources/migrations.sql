@@ -4436,4 +4436,47 @@ PREPARE hs_add_battles_stmt FROM @hs_add_battles;
 EXECUTE hs_add_battles_stmt;
 DEALLOCATE PREPARE hs_add_battles_stmt;
 
+-- ------------------------------------------------------------
+-- V15.56 小院慢生活 P3 强化三轴(概率强化 / 磨损 / 修具石修复):
+--   tool 与 gear 各补 wear / worn_level(幂等补列);
+--   新表 enhance_stat 只存掷点序号 attempt_seq(强化/洗练/重铸共用,失败也 +1)。
+-- ------------------------------------------------------------
+
+SET @hs_add_tool_wear := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_tool` ADD COLUMN `enhance` INT NOT NULL DEFAULT 0 COMMENT ''强化等级(0–10)'' AFTER `tier`, ADD COLUMN `wear` INT NOT NULL DEFAULT 0 COMMENT ''磨损计数'' AFTER `enhance`, ADD COLUMN `worn_level` INT NOT NULL DEFAULT 0 COMMENT ''磨损欠账'' AFTER `wear`',
+    'SELECT ''skip: tool wear already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_tool' AND COLUMN_NAME = 'wear'
+);
+PREPARE hs_add_tool_wear_stmt FROM @hs_add_tool_wear;
+EXECUTE hs_add_tool_wear_stmt;
+DEALLOCATE PREPARE hs_add_tool_wear_stmt;
+
+SET @hs_add_gear_wear := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_gear` ADD COLUMN `wear` INT NOT NULL DEFAULT 0 COMMENT ''磨损计数'' AFTER `enhance`, ADD COLUMN `worn_level` INT NOT NULL DEFAULT 0 COMMENT ''磨损欠账'' AFTER `wear`',
+    'SELECT ''skip: gear wear already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_gear' AND COLUMN_NAME = 'wear'
+);
+PREPARE hs_add_gear_wear_stmt FROM @hs_add_gear_wear;
+EXECUTE hs_add_gear_wear_stmt;
+DEALLOCATE PREPARE hs_add_gear_wear_stmt;
+
+CREATE TABLE IF NOT EXISTS `game_homestead_enhance_stat` (
+  `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
+  `owner_type`     VARCHAR(8)  NOT NULL COMMENT '对象类型(GEAR 装备实例 / TOOL 工具)',
+  `owner_id`       VARCHAR(24) NOT NULL COMMENT '对象标识(装备实例 id / 工具编码)',
+  `attempt_seq`    BIGINT      NOT NULL DEFAULT 0 COMMENT '掷点序号(强化/洗练/重铸共用,每次 +1;失败也 +1)',
+  `total_attempts` BIGINT      NOT NULL DEFAULT 0 COMMENT '累计尝试次数',
+  `total_fails`    BIGINT      NOT NULL DEFAULT 0 COMMENT '累计失败次数',
+  `created_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_owner` (`user_id`, `owner_type`, `owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活强化掷点序列(可复算)';
+
+
 

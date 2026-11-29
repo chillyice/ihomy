@@ -3507,6 +3507,9 @@ CREATE TABLE `game_homestead_tool` (
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
   `tool_code`  VARCHAR(24) NOT NULL COMMENT '工具编码(T_<技能编码>,一门技能一件)',
   `tier`       INT         NOT NULL DEFAULT 0 COMMENT '阶数(0=未制造,9=最高)',
+  `enhance`    INT         NOT NULL DEFAULT 0 COMMENT '强化等级(0–10,与 enhance.json 长度对齐;升阶不清零)',
+  `wear`       INT         NOT NULL DEFAULT 0 COMMENT '磨损计数(0–decay_actions,到阈值掉 1 级强化)',
+  `worn_level` INT         NOT NULL DEFAULT 0 COMMENT '磨损欠账(0=无;>0=掉级前等级,修复补到它为止)',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -3521,6 +3524,8 @@ CREATE TABLE `game_homestead_gear` (
   `quality`    VARCHAR(16)  NOT NULL DEFAULT 'COMMON' COMMENT '品质(COMMON/FINE/RARE/EPIC/LEGENDARY,打造固定 COMMON)',
   `affixes`    VARCHAR(255) NOT NULL DEFAULT '' COMMENT '词缀(SPEED:ALL:120,XP:FARM:80;打造装为空串)',
   `enhance`    INT          NOT NULL DEFAULT 0 COMMENT '强化等级(0–10,档数与倍率见 content/homestead/enhance.json)',
+  `wear`       INT          NOT NULL DEFAULT 0 COMMENT '磨损计数(0–decay_actions,到阈值掉 1 级强化)',
+  `worn_level` INT          NOT NULL DEFAULT 0 COMMENT '磨损欠账(0=无;>0=掉级前等级,修复补到它为止)',
   `locked`     TINYINT      NOT NULL DEFAULT 0 COMMENT '锁定(1=防误分解/重铸)',
   `reroll_seq` INT          NOT NULL DEFAULT 0 COMMENT '词缀重铸累计次数(确定性掷点序号,换词缀必变)',
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '获得时间',
@@ -3606,6 +3611,21 @@ CREATE TABLE `game_homestead_rare_stat` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_item` (`user_id`, `item_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活稀有保底计数';
+
+DROP TABLE IF EXISTS `game_homestead_enhance_stat`;
+CREATE TABLE `game_homestead_enhance_stat` (
+  `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
+  `owner_type`     VARCHAR(8)  NOT NULL COMMENT '对象类型(GEAR 装备实例 / TOOL 工具)',
+  `owner_id`       VARCHAR(24) NOT NULL COMMENT '对象标识(装备实例 id / 工具编码)',
+  `attempt_seq`    BIGINT      NOT NULL DEFAULT 0 COMMENT '掷点序号(强化/洗练/重铸共用,每次 +1;失败也 +1)',
+  `total_attempts` BIGINT      NOT NULL DEFAULT 0 COMMENT '累计尝试次数',
+  `total_fails`    BIGINT      NOT NULL DEFAULT 0 COMMENT '累计失败次数',
+  `created_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_owner` (`user_id`, `owner_type`, `owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活强化掷点序列(可复算)';
 
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (

@@ -3,13 +3,14 @@
  * 小院慢生活 · 内容表一次性生成器(仅初稿,不是运行时依赖)
  *
  * 依据 docs/设计想法/功能/小院慢生活-内容扩展计划.md §5–§9 生成:
- *   - items.json    :每门技能 9 档产物 + 2 件稀有; FOOD/DRINK 带 buff 与 carry
+ *   - items.json    :每门技能 9 档产物 + 2–3 件稀有;FOOD/DRINK 带 buff 与 carry;弹药/强化配套/增幅道具
  *   - actions.json :每门技能 12 个动作(B1..B9 / M1 / M2 / W),稀有只挂 B3/B7/M1 之一
  *   - tools.json   :一技能一件,T_<SKILL>,9 阶,效果按阶累加(min_tier 控制起始阶)
  *   - enhance.json :0→+10 共用强化表(成功率/成本/修具石枚数)
  *   - equipment.json:保留原 44 件蓝本,把强化档由 5 级续写到 10 级
+ *   - buildings.json / expeditions.json:只补缺失场地与商店条目(手写内容原样保留)
  *
- * 战斗/精炼(COMBAT / REFINE)的内容分阶段补:P2 已补 3 门战斗(狩猎/守夜/驱邪),精炼留到 P3。
+ * 战斗/精炼(COMBAT / REFINE)的内容分阶段补:P2 已补 3 门战斗(狩猎/守夜/驱邪),P3 补 3 门精炼(炼丹/精工/拆解)。
  * 生成后先跑 HomesteadContent 装载校验与相关单测;数值微调请改脚本再重跑,不要手改产物再重跑。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,20 +26,20 @@ const write = (name, value) => writeFileSync(join(DIR, name), JSON.stringify(val
 // ---------------------------------------------------------------- 档位时间表(计划 §5)
 
 const BANDS = [
-  { key: 'B1', lv: 1, gather: [3, 6], process: [5, 8], combat: [8, 24] },
-  { key: 'B2', lv: 13, gather: [5, 13], process: [8, 17], combat: [12, 47] },
-  { key: 'B3', lv: 25, gather: [8, 27], process: [12, 33], combat: [18, 92] },
-  { key: 'B4', lv: 37, gather: [11, 46], process: [16, 54], combat: [24, 151] },
-  { key: 'B5', lv: 50, gather: [15, 75], process: [22, 88], combat: [32, 240] },
-  { key: 'B6', lv: 62, gather: [19, 114], process: [28, 134], combat: [40, 360] },
-  { key: 'B7', lv: 75, gather: [24, 168], process: [35, 196], combat: [50, 525] },
-  { key: 'B8', lv: 88, gather: [30, 240], process: [44, 282], combat: [62, 744] },
-  { key: 'B9', lv: 100, gather: [36, 338], process: [54, 406], combat: [76, 1072] },
-  { key: 'M1', lv: 120, gather: [44, 462], process: [66, 554], combat: [92, 1449] },
-  { key: 'M2', lv: 140, gather: [52, 624], process: [78, 748], combat: [108, 1944] },
+  { key: 'B1', lv: 1, gather: [3, 6], process: [5, 8], combat: [8, 24], refine: [10, 27] },
+  { key: 'B2', lv: 13, gather: [5, 13], process: [8, 17], combat: [12, 47], refine: [15, 53] },
+  { key: 'B3', lv: 25, gather: [8, 27], process: [12, 33], combat: [18, 92], refine: [22, 101] },
+  { key: 'B4', lv: 37, gather: [11, 46], process: [16, 54], combat: [24, 151], refine: [30, 171] },
+  { key: 'B5', lv: 50, gather: [15, 75], process: [22, 88], combat: [32, 240], refine: [40, 270] },
+  { key: 'B6', lv: 62, gather: [19, 114], process: [28, 134], combat: [40, 360], refine: [52, 421] },
+  { key: 'B7', lv: 75, gather: [24, 168], process: [35, 196], combat: [50, 525], refine: [66, 624] },
+  { key: 'B8', lv: 88, gather: [30, 240], process: [44, 282], combat: [62, 744], refine: [82, 886] },
+  { key: 'B9', lv: 100, gather: [36, 338], process: [54, 406], combat: [76, 1072], refine: [100, 1270] },
+  { key: 'M1', lv: 120, gather: [44, 462], process: [66, 554], combat: [92, 1449], refine: [120, 1704] },
+  { key: 'M2', lv: 140, gather: [52, 624], process: [78, 748], combat: [108, 1944], refine: [140, 2268] },
 ];
-/** 工坊动作:70 级 + 本技能场地 5 级;采集 20s/150xp、加工 30s/180xp、战斗 60s/700xp */
-const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180], combat: [60, 700] };
+/** 工坊动作:70 级 + 本技能场地 5 级;采集 20s/150xp、加工 30s/180xp、战斗 60s/700xp、精炼 60s/700xp */
+const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180], combat: [60, 700], refine: [60, 700] };
 
 // ---------------------------------------------------------------- 物品与动作表
 
@@ -371,6 +372,7 @@ const SKILLS = [
     workshop: {
       inputs: [['AGED_WINE', 1], ['HUA_DIAO', 1]],
       yields: [['BRAVE_WINE', 2], ['FIRE_BREW', 1]],
+      supply: ['LAMP_OIL', 4],
     },
   },
   {
@@ -473,6 +475,7 @@ const SKILLS = [
     workshop: {
       inputs: [['FLAX', 5], ['SILK_LEAF', 4]],
       yields: [['LINEN_CLOTH', 2], ['SILK_BOLT', 1]],
+      supply: ['TALISMAN_PAPER', 4],
     },
   },
   {
@@ -524,6 +527,7 @@ const SKILLS = [
     workshop: {
       inputs: [['WOODEN_BOX', 1], ['STONE_MILL', 1]],
       yields: [['WOODEN_STOOL', 3], ['WOODEN_BASIN', 2]],
+      supply: ['ARROW', 4],
     },
   },
   // ---- 战斗(计划 §6.3):补给链在 P3 接上,现在动作不耗材;胜负由战力档判定 ----
@@ -626,19 +630,196 @@ const SKILLS = [
     battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
     workshop: { inputs: [], yields: [['NINE_NETHER_PEARL', 3]] },
   },
+  // ---- 精炼(计划 §6.4):3 门,动作耗材;9 档产物只归本门,同时是本门工具升阶材料 ----
+  {
+    code: 'ALCHEMY', kind: 'REFINE', tier: [
+      ['STOP_BLEED', '止血散', 'Bleed-Stopping Powder', 'PRODUCT', 20],
+      ['EYE_DEW', '明目露', 'Bright-Eye Dew', 'PRODUCT', 32],
+      ['LIGHT_BODY', '轻身散', 'Light-Body Powder', 'PRODUCT', 75],
+      ['CALM_OINTMENT', '凝神膏', 'Calming Ointment', 'PRODUCT', 170],
+      ['POISON_VENOM', '淬毒液', 'Venom Essence', 'PRODUCT', 400],
+      ['REJUVENATE_PILL', '回春丹', 'Rejuvenation Pill', 'PRODUCT', 950],
+      ['BARRIER_PILL', '破障丹', 'Barrier-Breaking Pill', 'PRODUCT', 2300],
+      ['NINE_TURN_PILL', '九转丹', 'Nine-Turn Pill', 'PRODUCT', 5400],
+      ['TAIYI_PILL', '太一丹', 'Taiyi Pill', 'PRODUCT', 12500],
+    ],
+    rares: [
+      ['HERB_ESSENCE', '灵草精华', 'Herb Essence', 'RARE', 25, 2, 140],
+      ['NINE_TURN_CINNABAR', '九转丹砂', 'Nine-Turn Cinnabar', 'EPIC', 75, 12, 470],
+      ['TAIYI_TRUE_WATER', '太一真水', 'Taiyi True Water', 'LEGEND', 120, 300, 3500],
+    ],
+    actions: [
+      ['GRIND_STOP_BLEED', '研止血散', 'Grind Bleed-Stopping Powder'],
+      ['BREW_EYE_DEW', '熬明目露', 'Brew Bright-Eye Dew'],
+      ['MIX_LIGHT_BODY', '配轻身散', 'Mix Light-Body Powder'],
+      ['REFINE_CALM_OINTMENT', '炼凝神膏', 'Refine Calming Ointment'],
+      ['STEEP_VENOM', '淬毒液', 'Steep Venom Essence'],
+      ['MAKE_REJUVENATE', '制回春丹', 'Make Rejuvenation Pills'],
+      ['MAKE_BARRIER_PILL', '炼破障丹', 'Refine Barrier-Breaking Pills'],
+      ['CAST_NINE_TURN', '炼九转丹', 'Refine Nine-Turn Pills'],
+      ['CAST_TAIYI', '炼太一丹', 'Refine Taiyi Pills'],
+      ['PHILOSOPHER_STONE', '贤者之石', "Philosopher's Stone"],
+      ['NINE_TURN_RITE', '丹成九转', 'Nine-Turn Rite'],
+      ['TRANSMUTE_GOLD', '点石成金', 'Transmute Gold'],
+    ],
+    inputs: [
+      [['WILD_BERRY', 3], ['RABBIT_FUR', 1]],
+      [['MINT', 3], ['NIGHT_DEW', 2]],
+      [['MUSHROOM', 2], ['PHEASANT_FEATHER', 2]],
+      [['WILD_HONEY', 2], ['DEER_ANTLER', 1]],
+      [['GINSENG', 1], ['WOLF_FANG', 2]],
+      [['DENDROBIUM', 2], ['BEAR_GALL', 1]],
+      [['LINGZHI', 1], ['TIGER_BONE', 1]],
+      [['SNOW_LOTUS', 1], ['LEOPARD_HIDE', 1]],
+      [['DRAGON_GRASS', 1], ['JIAO_SINEW', 1]],
+      null, null, null,
+    ],
+    // 熟练两段:九转丹砂炼出贤者之酿,再以贤者之酿成就太一金丹
+    mastery: [
+      { inputs: [['TAIYI_PILL', 2], ['SOUL_FIRE', 2]], yields: [['PHILOSOPHER_ELIXIR', 1]] },
+      { inputs: [['PHILOSOPHER_ELIXIR', 1], ['SOUL_FIRE', 4]], yields: [['TAIYI_GOLD', 1]] },
+    ],
+    // 只有熟练动作才出的两味大丹(与灶台的九珍炖/壮行宴同规格)
+    extra: [
+      ['PHILOSOPHER_ELIXIR', '贤者之酿', "Philosopher's Elixir", 'PRODUCT', 48000],
+      ['TAIYI_GOLD', '太一金丹', 'Taiyi Golden Pill', 'PRODUCT', 92000],
+    ],
+    // 点石成金:把回春丹点成通用药剂,战斗补给(驱邪精英战)从这里来
+    // 点石成金:草药与碎石熬成成批药剂(战斗耗材的自产线)
+    workshop: {
+      inputs: [['MINT', 2], ['WILD_BERRY', 4]],
+      yields: [['POTION', 10]],
+    },
+  },
+  {
+    code: 'SMITH', kind: 'REFINE', tier: [
+      ['ROUGH_GRIND', '粗砺石', 'Coarse Whetstone', 'MATERIAL', 18],
+      ['IRON_SAND', '精铁砂', 'Fine Iron Sand', 'MATERIAL', 110],
+      ['QUENCH_OIL', '淬火油', 'Quenching Oil', 'MATERIAL', 200],
+      ['BLADE_PASTE', '磨刃膏', 'Blade Paste', 'MATERIAL', 610],
+      ['STAR_STEEL', '星纹钢', 'Star-Veined Steel', 'MATERIAL', 1315],
+      ['DARK_IRON', '玄铁锭', 'Dark Iron Ingot', 'MATERIAL', 4500],
+      ['COLD_IRON', '寒铁', 'Cold Iron', 'MATERIAL', 5850],
+      ['METEOR_CORE', '陨星核', 'Meteor Core', 'MATERIAL', 17300],
+      ['HEAVEN_STONE', '天工石', 'Heavenwork Stone', 'MATERIAL', 35000],
+    ],
+    rares: [
+      ['STAR_VEIN_IRON', '星纹铁', 'Star-Vein Iron', 'RARE', 25, 2, 150],
+      ['METEOR_CRYSTAL', '天外陨晶', 'Meteoric Crystal', 'EPIC', 75, 12, 500],
+      ['HEAVEN_ESSENCE', '天工精髓', 'Heavenwork Essence', 'LEGEND', 120, 300, 3700],
+    ],
+    actions: [
+      ['GRIND_ROUGH', '磨粗砺石', 'Grind a Coarse Whetstone'],
+      ['SIFT_IRON_SAND', '筛精铁砂', 'Sift Fine Iron Sand'],
+      ['MIX_QUENCH_OIL', '调淬火油', 'Mix Quenching Oil'],
+      ['MAKE_BLADE_PASTE', '制磨刃膏', 'Make Blade Paste'],
+      ['FORGE_STAR_STEEL', '锻星纹钢', 'Forge Star-Veined Steel'],
+      ['SMELT_DARK_IRON', '炼玄铁锭', 'Smelt Dark Iron'],
+      ['TEMPER_COLD_IRON', '淬寒铁', 'Temper Cold Iron'],
+      ['TAKE_METEOR_CORE', '取陨星核', 'Take the Meteor Core'],
+      ['CAST_HEAVEN_STONE', '铸天工石', 'Cast Heavenwork Stone'],
+      ['DIVINE_WEAPON', '神兵', 'Divine Weapon'],
+      ['HUNDRED_FORGINGS', '百炼成钢', 'A Hundred Forgings'],
+      ['QUENCH_MASTER', '淬火', 'Master Quenching'],
+    ],
+    inputs: [
+      [['PEBBLE', 4]],
+      [['WHETSTONE', 3], ['PINE_TWIG', 2]],
+      [['INKSTONE', 2], ['DRY_WOOD', 3]],
+      [['JADE_ORE', 2], ['WOLF_FANG', 2]],
+      [['QUARTZ', 2], ['REDWOOD', 1], ['DEMON_CRYSTAL', 1]],
+      [['INK_JADE', 2], ['SUNKEN_WOOD', 1], ['SOUL_NAIL', 1]],
+      [['METEOR_IRON', 1], ['AGARWOOD', 1], ['PURE_LOTUS', 1]],
+      [['STAR_CORE_STONE', 1], ['BLACK_EBONY', 2], ['QILIN_LAMP', 1]],
+      [['IRON_BIRCH', 2], ['QILIN_HORN', 2], ['NINE_NETHER_PEARL', 1]],
+      null, null, null,
+    ],
+    // 熟练两段:天工石锻神兵刃,再百炼成精钢
+    mastery: [
+      { inputs: [['HEAVEN_STONE', 1], ['DRAGON_SCALE', 1]], yields: [['DIVINE_EDGE', 1]] },
+      { inputs: [['DIVINE_EDGE', 1], ['DRAGON_SCALE', 2]], yields: [['MYRIAD_STEEL', 1]] },
+    ],
+    extra: [
+      ['DIVINE_EDGE', '神兵刃', 'Divine Edge', 'MATERIAL', 75000],
+      ['MYRIAD_STEEL', '百炼精钢', 'Myriad-Forged Steel', 'MATERIAL', 160000],
+    ],
+    // 淬火:一手护符 5 个 + 淬石 2 个(计划 §9.7),强化/洗练的材料出口
+    workshop: {
+      inputs: [['QUENCH_OIL', 2], ['BLADE_PASTE', 4]],
+      yields: [['FORGE_CHARM', 5], ['QUENCH_STONE', 2]],
+    },
+  },
+  {
+    code: 'SALVAGE', kind: 'REFINE', tier: [
+      ['WOOD_SCRAP', '碎木料', 'Wood Scraps', 'MATERIAL', 8],
+      ['OLD_NAIL', '旧铁钉', 'Old Iron Nails', 'MATERIAL', 16],
+      ['RAG_SCRAP', '破布片', 'Torn Cloth', 'MATERIAL', 17],
+      ['BROKEN_STRING', '断弦', 'Broken String', 'MATERIAL', 20],
+      ['COPPER_DROSS', '铜渣', 'Copper Dross', 'MATERIAL', 38],
+      ['PARTS_CRATE', '零件箱', 'Parts Crate', 'MATERIAL', 86],
+      ['COPPER_INGOT', '铜锭', 'Copper Ingot', 'MATERIAL', 185],
+      ['SILVER_INGOT', '银锭', 'Silver Ingot', 'MATERIAL', 430],
+      ['MITHRIL_INGOT', '秘银锭', 'Mithril Ingot', 'MATERIAL', 1000],
+    ],
+    rares: [
+      ['MITHRIL_DUST', '秘银屑', 'Mithril Dust', 'RARE', 25, 2, 160],
+      ['SPIRIT_IRON_INGOT', '灵铁锭', 'Spirit Iron Ingot', 'EPIC', 75, 12, 520],
+      ['ANCIENT_CORE', '古机芯', 'Ancient Mechanism Core', 'LEGEND', 120, 300, 3800],
+    ],
+    actions: [
+      ['SALVAGE_WOOD', '拆木器', 'Break Down Woodwork'],
+      ['SALVAGE_IRON', '拆铁件', 'Break Down Ironwork'],
+      ['SALVAGE_CLOTH', '拆织物', 'Break Down Cloth'],
+      ['SALVAGE_ROPE', '拆绳索', 'Break Down Rope'],
+      ['MELT_DROSS', '熔铜渣', 'Melt Copper Dross'],
+      ['OPEN_PARTS', '开零件箱', 'Open a Parts Crate'],
+      ['SMELT_COPPER', '炼铜锭', 'Smelt Copper Ingots'],
+      ['SMELT_SILVER', '提银锭', 'Refine Silver Ingots'],
+      ['TEAR_ANCIENT', '拆古机', 'Tear Down an Ancient Machine'],
+      ['RESTORE_TREASURE', '还原秘宝', 'Restore a Hidden Treasure'],
+      ['ALL_THINGS_FLOW', '万物流转', 'All Things Flow'],
+      ['WASTE_NOT', '物尽其用', 'Waste Nothing'],
+    ],
+    // 拆解吃的是别门的成品;产出值约为投入卖价的 4–6 成,不许出现「拆了更赚」
+    inputs: [
+      [['WOODEN_BASIN', 1]],
+      [['WOODEN_STOOL', 1]],
+      [['LINEN_CLOTH', 2]],
+      [['WOOL_CLOTH', 1]],
+      [['STONE_MILL', 1]],
+      [['WOODEN_BOX', 1]],
+      [['REDWOOD_CABINET', 1]],
+      [['CARVED_SHELF', 1]],
+      [['SANDALWOOD_SCREEN', 1]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['MECHANISM_BOX', 1]], yields: [['MITHRIL_INGOT', 4]] },
+      { inputs: [['LU_BAN_LOCK', 1]], yields: [['MITHRIL_INGOT', 9]] },
+    ],
+    workshop: {
+      inputs: [['WOODEN_STOOL', 2], ['LINEN_CLOTH', 1]],
+      yields: [['WOOD_SCRAP', 3], ['OLD_NAIL', 2], ['RAG_SCRAP', 2]],
+    },
+  },
 ];
 
-// 稀有挂点:每个技能最多 2 件,B3 挂 RARE,B7 挂 EPIC(若有),M1 挂 LEGEND(若有)
+// 稀有挂点:每技能最多 3 件,B3 挂 RARE,B7 挂 EPIC,M1 挂 LEGEND
 function rareFor(skill, bandIndex) {
-  const [rare, second] = skill.rares;
+  const [rare, second, third] = skill.rares;
   if (bandIndex === 2) {
     return rare;
   }
   if (bandIndex === 6 && second && second[3] === 'EPIC') {
     return second;
   }
-  if (bandIndex === 9 && second && second[3] === 'LEGEND') {
-    return second;
+  if (bandIndex === 9) {
+    if (third) {
+      return third;
+    }
+    if (second && second[3] === 'LEGEND') {
+      return second;
+    }
   }
   return null;
 }
@@ -655,6 +836,55 @@ const itemDef = (row) => {
   return item;
 };
 
+/**
+ * 弹药耗材(计划 §7.1):战斗动作的固定消耗,缺了就打不了。
+ * 产出挂在木作/酒瓮/缝纫/炼金的工坊动作上(§6.4 的补给链),探险商店另作兜底。
+ */
+const SUPPLIES = [
+  ['ARROW', '箭矢', 'Arrows', 'SUPPLY', 4],
+  ['LAMP_OIL', '灯油', 'Lamp Oil', 'SUPPLY', 5],
+  ['TALISMAN_PAPER', '符纸', 'Talisman Paper', 'SUPPLY', 6],
+  ['POTION', '药剂', 'Elixir', 'SUPPLY', 12],
+];
+
+/** 强化配套(计划 §9.7):淬石洗练、护符保级;只从精工淬火与兑换所来,不上架 */
+const FORGE_ITEMS = [
+  ['QUENCH_STONE', '淬石', 'Quench Stone', 'PRODUCT', 120],
+  ['FORGE_CHARM', '护符', 'Forge Charm', 'PRODUCT', 300],
+];
+
+/**
+ * 增幅道具(计划 §7.4):24 件 —— 17 门技能各 1 件专属 + 7 件通用/战斗向。
+ * 结构 {kind,target,bp,minutes},target 允许 GATHER/PROCESS/COMBAT/REFINE/ALL 或技能码。
+ * 只从探险商店换(稀有不可作输入,合成通道留给 P5 兑换所)。
+ */
+const BOOSTERS = [
+  ['WOOD_RESIN_INCENSE', '松香熏香', 'Resin Incense', 'BOOSTER', 0, ['SPEED', 'WOOD', 1200, 30]],
+  ['FORAGE_HERB_SACHET', '百草香囊', 'Herb Sachet', 'BOOSTER', 0, ['YIELD', 'FORAGE', 600, 30]],
+  ['FISHING_BAIT_BOX', '鱼饵香盒', 'Bait Aroma Box', 'BOOSTER', 0, ['YIELD', 'FISHING', 600, 30]],
+  ['STONE_SALT_CHARM', '岩盐护符', 'Rock-Salt Charm', 'BOOSTER', 0, ['RARE', 'STONE', 1200, 45]],
+  ['RANCH_GRASS_SMOKE', '牧草烟熏', 'Pasture Smoke', 'BOOSTER', 0, ['YIELD', 'RANCH', 800, 30]],
+  ['FARM_CHAFF_CAKE', '谷壳香饼', 'Chaff Incense Cake', 'BOOSTER', 0, ['SPEED', 'FARM', 1200, 30]],
+  ['COOKING_MUSHROOM_SAUCE', '菌香酱', 'Mushroom Sauce', 'BOOSTER', 0, ['XP', 'COOKING', 1500, 30]],
+  ['BREWING_YEAST_SACHET', '酒曲香囊', 'Yeast Sachet', 'BOOSTER', 0, ['SPEED', 'BREWING', 1200, 30]],
+  ['DAIRY_MILK_INCENSE', '奶香熏盏', 'Milk Incense', 'BOOSTER', 0, ['XP', 'DAIRY', 1500, 30]],
+  ['SEWING_GOLD_NEEDLE', '金线针包', 'Gold-Thread Needle Kit', 'BOOSTER', 0, ['YIELD', 'SEWING', 700, 30]],
+  ['CRAFT_LUBAN_SEAL', '鲁班香篆', 'Lu Ban Incense Seal', 'BOOSTER', 0, ['SPEED', 'CRAFT', 1200, 30]],
+  ['HUNT_WIND_WHISTLE', '猎风哨子', 'Wind Whistle', 'BOOSTER', 0, ['SPEED', 'HUNT', 1200, 30]],
+  ['WARD_CALM_INCENSE', '守夜安神香', 'Night-Watch Incense', 'BOOSTER', 0, ['RARE', 'WARD', 1200, 45]],
+  ['EXORCISE_CINNABAR_SEAL', '朱砂香篆', 'Cinnabar Incense', 'BOOSTER', 0, ['XP', 'EXORCISE', 1500, 30]],
+  ['ALCHEMY_SPIRIT_OINTMENT', '灵犀膏', 'Spirit Ointment', 'BOOSTER', 0, ['XP', 'ALCHEMY', 2500, 30]],
+  ['SMITH_EDGE_OIL', '磨刃油', 'Edge Oil', 'BOOSTER', 0, ['SPEED', 'SMITH', 1500, 30]],
+  ['SALVAGE_DUST_POWDER', '拆解香粉', 'Salvage Dust', 'BOOSTER', 0, ['YIELD', 'SALVAGE', 1000, 30]],
+  ['BATTLE_BRAVE_WINE', '战意酒', 'War-Spirit Wine', 'BOOSTER', 0, ['POWER', 'COMBAT', 80, 20]],
+  ['AWAKEN_INCENSE', '醒神香', 'Waking Incense', 'BOOSTER', 0, ['XP', 'ALL', 1000, 30]],
+  ['CALM_INCENSE', '安神香', 'Calming Incense', 'BOOSTER', 0, ['SPEED', 'ALL', 800, 30]],
+  ['WEALTH_INCENSE', '聚财香', 'Fortune Incense', 'BOOSTER', 0, ['YIELD', 'ALL', 600, 45]],
+  ['LUCK_INCENSE', '鸿运香', 'Lucky Incense', 'BOOSTER', 0, ['RARE', 'ALL', 800, 45]],
+  ['IRONWALL_PASTE', '铁壁膏', 'Ironwall Salve', 'BOOSTER', 0, ['HEAL', 'COMBAT', 800, 30]],
+  ['GALE_PILL', '疾风丸', 'Gale Pill', 'BOOSTER', 0, ['SPEED', 'ALL', 1200, 20]],
+];
+
 function buildItems() {
   const items = [];
   for (const skill of SKILLS) {
@@ -663,6 +893,12 @@ function buildItems() {
     }
     if (skill.combat) {
       for (const row of skill.combat) {
+        items.push(itemDef(row));
+      }
+    }
+    // extra:只有熟练动作才产出的高阶物(精炼两门)
+    if (skill.extra) {
+      for (const row of skill.extra) {
         items.push(itemDef(row));
       }
     }
@@ -678,9 +914,22 @@ function buildItems() {
     code: 'REPAIR_STONE', name: '修具石', name_en: 'Repair Stone',
     category: 'REPAIR', sell_price: 0,
   });
+  // 弹药耗材(计划 §7.1):只作战斗动作的 inputs,不卖钱、不能吃
+  for (const row of SUPPLIES) {
+    items.push(itemDef(row));
+  }
+  // 强化配套(计划 §9.7):淬石洗练、护符保级,都不上架商店
+  for (const row of FORGE_ITEMS) {
+    items.push(itemDef(row));
+  }
+  // 增幅道具(计划 §7.4):消耗 → 限时加成,只从探险商店换
+  for (const row of BOOSTERS) {
+    items.push(itemDef(row));
+  }
   return {
     comment: '小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / '
-      + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)。'
+      + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)/ '
+      + 'SUPPLY 弹药耗材(箭矢/灯油/符纸/药剂,战斗动作的固定消耗)/ BOOSTER 增幅道具(探险商店换)。'
       + 'FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。',
     items,
   };
@@ -689,7 +938,9 @@ function buildItems() {
 function buildActions() {
   const actions = [];
   for (const skill of SKILLS) {
-    const table = skill.kind === 'GATHER' ? 'gather' : skill.kind === 'COMBAT' ? 'combat' : 'process';
+    const table = skill.kind === 'GATHER' ? 'gather'
+      : skill.kind === 'COMBAT' ? 'combat'
+        : skill.kind === 'REFINE' ? 'refine' : 'process';
     const [lastTierItem] = skill.tier[skill.tier.length - 1];
     for (let i = 0; i < BANDS.length; i++) {
       const band = BANDS[i];
@@ -699,7 +950,7 @@ function buildActions() {
         code, skill: skill.code, name, name_en: nameEn,
         level: band.lv, seconds, xp,
       };
-      if (skill.kind === 'PROCESS') {
+      if (skill.kind === 'PROCESS' || skill.kind === 'REFINE') {
         const inputs = i >= 9 ? skill.mastery[i - 9].inputs : skill.inputs[i];
         action.inputs = inputs.map(([item, qty]) => ({ item, qty }));
         const yields = i >= 9 ? skill.mastery[i - 9].yields : [[skill.tier[i][0], 1]];
@@ -714,6 +965,10 @@ function buildActions() {
           power: skill.battle.powers[i],
           kind: i >= 9 ? 'BOSS' : i >= 6 ? 'ELITE' : 'NORMAL',
         };
+        // 弹药从 B7(75 级)起才扣:补给在 70 级工坊才产出,低档战斗不设门槛
+        if (band.lv >= WORKSHOP.lv) {
+          action.inputs = COMBAT_SUPPLY[skill.code].map(([item, qty]) => ({ item, qty }));
+        }
       }
       const rare = rareFor(skill, i);
       if (rare) {
@@ -729,28 +984,41 @@ function buildActions() {
       seconds: WORKSHOP[table][0],
       xp: WORKSHOP[table][1],
       inputs: skill.workshop.inputs.map(([item, qty]) => ({ item, qty })),
-      yields: skill.workshop.yields.map(([item, qty]) => ({ item, qty })),
+      yields: [
+        ...skill.workshop.yields,
+        ...(skill.workshop.supply ? [skill.workshop.supply] : []),
+      ].map(([item, qty]) => ({ item, qty })),
       require_building: BUILDING_OF[skill.code],
       require_building_level: 5,
     };
     if (skill.kind === 'COMBAT') {
       workshopAction.battle = { power: skill.battle.wPower, kind: 'BOSS' };
+      workshopAction.inputs = COMBAT_SUPPLY[skill.code].map(([item, qty]) => ({ item, qty }));
     }
     actions.push(workshopAction);
   }
   return {
-    comment: '小院慢生活动作表:14 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
+    comment: '小院慢生活动作表:17 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
       + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
+      + '战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。'
       + '生成器:scripts/homestead-content-gen.mjs。',
     actions,
   };
 }
+
+/** 弹药链(计划 §6.3/§7.1):每门战斗技能吃什么耗材 */
+const COMBAT_SUPPLY = {
+  HUNT: [['ARROW', 1]],
+  WARD: [['LAMP_OIL', 1]],
+  EXORCISE: [['TALISMAN_PAPER', 1], ['POTION', 1]],
+};
 
 const BUILDING_OF = {
   WOOD: 'LUMBER_YARD', FORAGE: 'HERB_SHED', FISHING: 'FISH_POND', STONE: 'STONE_SHOP',
   RANCH: 'BARN', FARM: 'THRESHING_FLOOR', COOKING: 'STOVE_HOUSE', BREWING: 'WINE_CELLAR',
   DAIRY: 'DAIRY_HOUSE', SEWING: 'DYE_WORKS', CRAFT: 'WORKSHOP',
   HUNT: 'HUNTING_LODGE', WARD: 'WATCHTOWER', EXORCISE: 'ALTAR',
+  ALCHEMY: 'ALCHEMY_LAB', SMITH: 'SMITHY', SALVAGE: 'SALVAGE_SHED',
 };
 
 const TOOL_NAMES = {
@@ -759,6 +1027,7 @@ const TOOL_NAMES = {
   COOKING: ['铁锅', 'Iron Wok'], BREWING: ['酒勺', 'Brewing Ladle'], DAIRY: ['奶桶', 'Milk Pail'],
   SEWING: ['织梭', 'Weaving Shuttle'], CRAFT: ['刨刀', 'Carving Plane'],
   HUNT: ['猎弓', 'Hunting Bow'], WARD: ['守夜灯', 'Watch Lantern'], EXORCISE: ['桃木剑', 'Peach Wood Sword'],
+  ALCHEMY: ['丹炉', 'Alchemy Cauldron'], SMITH: ['铁砧', 'Anvil'], SALVAGE: ['撬棍', 'Crowbar'],
 };
 
 function buildTools() {
@@ -912,27 +1181,132 @@ function combatBuildingSteps(tier) {
   ];
 }
 
-/** 战斗场地是后加的:已存在就不动,缺失才追加(保留手写内容) */
+// ---------------------------------------------------------------- 精炼场地(计划 §10)
+
+const REFINE_BUILDINGS = [
+  {
+    code: 'ALCHEMY_LAB', name: '炼丹房', name_en: 'Alchemy Lab', icon: '⚗️',
+    desc: '炉火三昼夜不停的炼丹房，五级后能点石成金。',
+    desc_en: 'A lab whose furnace never cools; level 5 unlocks transmuting gold.',
+    skill: 'ALCHEMY', unlock: 'TRANSMUTE_GOLD',
+    tier: ['STOP_BLEED', 'EYE_DEW', 'LIGHT_BODY'],
+  },
+  {
+    code: 'SMITHY', name: '精工坊', name_en: 'Smithy', icon: '🔨',
+    desc: '一锤一淬的精工坊，五级后能淬火出护符与淬石。',
+    desc_en: 'A smithy of hammer and quench; level 5 turns out charms and quench stones.',
+    skill: 'SMITH', unlock: 'QUENCH_MASTER',
+    tier: ['ROUGH_GRIND', 'IRON_SAND', 'QUENCH_OIL'],
+  },
+  {
+    code: 'SALVAGE_SHED', name: '拆解棚', name_en: 'Salvage Shed', icon: '🪚',
+    desc: '旧物堆到梁上的拆解棚，五级后能物尽其用。',
+    desc_en: 'A shed of salvaged odds and ends; level 5 wastes nothing.',
+    skill: 'SALVAGE', unlock: 'WASTE_NOT',
+    tier: ['WOOD_SCRAP', 'OLD_NAIL', 'RAG_SCRAP'],
+    efficiency: 200,
+  },
+];
+
+/** 后加场地(战斗/精炼)统一规格:已存在就不动,缺失才追加,保留手写内容 */
 function buildBuildings() {
   const file = read('buildings.json');
   const known = new Set(file.buildings.map((b) => b.code));
+  const defs = [
+    ...COMBAT_BUILDINGS.map((d) => ({ ...d, target: 'COMBAT' })),
+    ...REFINE_BUILDINGS.map((d) => ({ ...d, target: 'REFINE' })),
+  ];
   let added = 0;
-  for (const def of COMBAT_BUILDINGS) {
+  for (const def of defs) {
     if (known.has(def.code)) {
       continue;
+    }
+    const effects = [
+      { kind: 'SPEED', target: def.target, bp: 250 },
+      { kind: 'XP', target: def.target, bp: 180 },
+    ];
+    if (def.efficiency) {
+      effects.push({ kind: 'EFFICIENCY', target: def.target, bp: def.efficiency });
     }
     file.buildings.push({
       code: def.code, name: def.name, name_en: def.name_en, icon: def.icon,
       desc: def.desc, desc_en: def.desc_en,
       max_level: 10,
-      effects: [
-        { kind: 'SPEED', target: 'COMBAT', bp: 250 },
-        { kind: 'XP', target: 'COMBAT', bp: 180 },
-      ],
+      effects,
       steps: combatBuildingSteps(def.tier),
       skill: def.skill,
       unlock_action: def.unlock,
     });
+    added++;
+  }
+  return { file, added };
+}
+
+// ---------------------------------------------------------------- 积分商店扩容(计划 §7.1/§7.4)
+
+/**
+ * 增幅道具定价:按效果强弱分档(消耗品,30 分钟一回)。
+ * 单技能小步加成最便宜,全技能向与战斗向最贵;探险一趟 10 分钟约 24–40 积分。
+ */
+function boosterPoints(buff) {
+  const [kind, target] = buff;
+  const all = target === 'ALL';
+  if (kind === 'POWER') {
+    return 150;
+  }
+  if (kind === 'HEAL') {
+    return 120;
+  }
+  if (kind === 'RARE') {
+    return all ? 140 : 80;
+  }
+  if (kind === 'XP') {
+    return all ? 120 : 60;
+  }
+  if (kind === 'YIELD') {
+    return all ? 120 : 55;
+  }
+  return all ? 130 : 50;
+}
+
+/** 弹药兜底:工坊产出之外的第二条补给线,便宜量足(计划 §7.1) */
+const SHOP_SUPPLIES = [
+  ['ITEM_ARROW', 'ARROW', 10, 24, '补一束箭矢，进山打猎不缺弹药。', 'Restock a bundle of arrows.'],
+  ['ITEM_LAMP_OIL', 'LAMP_OIL', 10, 30, '灯油只管够，守夜时灯火不熄。', 'Keep the watch-lamp burning.'],
+  ['ITEM_TALISMAN_PAPER', 'TALISMAN_PAPER', 10, 36, '黄纸一沓，镇邪用得上。', 'A stack of talisman paper.'],
+  ['ITEM_POTION', 'POTION', 3, 30, '现成的药剂，打硬仗前先备着。', 'Ready-made elixirs for a hard fight.'],
+];
+
+/** 商店是手写档:只补缺失条目,不动已有宝箱与兑换(计划 §7.4 只从探险商店换) */
+function buildShops(items) {
+  const byCode = new Map(items.items.map((i) => [i.code, i]));
+  const file = read('expeditions.json');
+  const known = new Set(file.shop.map((s) => s.code));
+  let added = 0;
+  for (const [code, item, qty, points, desc, descEn] of SHOP_SUPPLIES) {
+    if (known.has(code)) {
+      continue;
+    }
+    const def = byCode.get(item);
+    file.shop.push({
+      code, kind: 'ITEM', name: def.name, name_en: def.name_en, desc, desc_en: descEn,
+      points, item, qty,
+    });
+    known.add(code);
+    added++;
+  }
+  for (const [item, name, nameEn, , , buff] of BOOSTERS) {
+    const code = `ITEM_${item}`;
+    if (known.has(code)) {
+      continue;
+    }
+    file.shop.push({
+      code, kind: 'ITEM', name, name_en: nameEn,
+      desc: `${name}，用后 ${buff[3]} 分钟内见效。`,
+      desc_en: `${nameEn}; effective for ${buff[3]} minutes after use.`,
+      points: boosterPoints(buff), item, qty: 1,
+    });
+    known.add(code);
     added++;
   }
   return { file, added };
@@ -994,6 +1368,19 @@ function main() {
     }
   }
 
+  const shops = buildShops(items);
+  for (const row of shops.file.shop) {
+    if (row.kind === 'ITEM' && !codes.has(row.item)) {
+      throw new Error(`商店 ${row.code} 指向未知物品 ${row.item}`);
+    }
+  }
+  // 增幅道具都要能换到,否则内容里就是死物
+  for (const [item] of BOOSTERS) {
+    if (!shops.file.shop.some((s) => s.item === item)) {
+      throw new Error(`增幅道具 ${item} 没有获取途径`);
+    }
+  }
+
   write('items.json', items);
   write('actions.json', actions);
   write('tools.json', tools);
@@ -1002,7 +1389,11 @@ function main() {
   if (buildings.added > 0) {
     write('buildings.json', buildings.file);
   }
+  if (shops.added > 0) {
+    write('expeditions.json', shops.file);
+  }
   console.log('[homestead-gen] buildings added=%d total=%d', buildings.added, buildings.file.buildings.length);
+  console.log('[homestead-gen] shop added=%d total=%d', shops.added, shops.file.shop.length);
 
   const byCategory = {};
   for (const item of items.items) {

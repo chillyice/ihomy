@@ -222,7 +222,7 @@ public final class HomesteadEngine {
 
         int guard = 0;
         while (remaining > 0 && guard++ < HomesteadConst.MAX_COMPLETIONS_PER_SETTLE) {
-            HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(in.bonus(), skillKind, in.buffs(), cursor);
+            HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(in.bonus(), action.skill(), skillKind, in.buffs(), cursor);
             long perItem = msPerItem(action.baseMs(), level, eff.speedBp(), action.level(), combat);
             if (remaining < perItem) {
                 break;

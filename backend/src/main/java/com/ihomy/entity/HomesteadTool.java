@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 小院慢生活工具档(game_homestead_tool):一人一工具一行,0 阶 = 徒手。
  * 每阶 +8% 动作速度(引擎常量 TOOL_STEP_BP),升阶花费在 content/homestead/tools.json。
+ * 强化(enhance)与磨损(wear / worn_level)与装备共用 enhance.json 的同一张曲线表。
  */
 @Data
 @TableName("game_homestead_tool")
@@ -19,6 +20,12 @@ public class HomesteadTool {
     private Long userId;
     private String toolCode;
     private Integer tier;
+    /** 强化等级(0–10,与 enhance.json 长度对齐;升阶不清零) */
+    private Integer enhance;
+    /** 磨损计数(0–decay_actions;到阈值掉 1 级强化) */
+    private Integer wear;
+    /** 磨损欠账(0=无欠账;>0=掉级前的原始等级,修复补到它为止) */
+    private Integer wornLevel;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活动作表:14 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活动作表:17 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。生成器:scripts/homestead-content-gen.mjs。",
   "actions": [
     {
       "code": "PICK_TWIG",
@@ -1856,6 +1856,10 @@
         {
           "item": "FIRE_BREW",
           "qty": 1
+        },
+        {
+          "item": "LAMP_OIL",
+          "qty": 4
         }
       ],
       "require_building": "WINE_CELLAR",
@@ -2476,6 +2480,10 @@
         {
           "item": "SILK_BOLT",
           "qty": 1
+        },
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 4
         }
       ],
       "require_building": "DYE_WORKS",
@@ -2786,6 +2794,10 @@
         {
           "item": "WOODEN_BASIN",
           "qty": 2
+        },
+        {
+          "item": "ARROW",
+          "qty": 4
         }
       ],
       "require_building": "WORKSHOP",
@@ -2928,7 +2940,13 @@
       "battle": {
         "power": 428,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BIND_JIAO",
@@ -2947,7 +2965,13 @@
       "battle": {
         "power": 534,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SLAY_DRAGON",
@@ -2966,7 +2990,13 @@
       "battle": {
         "power": 637,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BEAST_KING",
@@ -2986,6 +3016,12 @@
         "power": 770,
         "kind": "BOSS"
       },
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ],
       "rares": [
         {
           "item": "DRAGON_SCALE_SHARD",
@@ -3010,7 +3046,13 @@
       "battle": {
         "power": 931,
         "kind": "BOSS"
-      }
+      },
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "PIERCE_CLOUD",
@@ -3020,7 +3062,12 @@
       "level": 70,
       "seconds": 60,
       "xp": 700,
-      "inputs": [],
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ],
       "yields": [
         {
           "item": "DRAGON_SCALE",
@@ -3172,6 +3219,12 @@
         "power": 428,
         "kind": "ELITE"
       },
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ],
       "rares": [
         {
           "item": "HOUSE_GUARD_BELL",
@@ -3196,7 +3249,13 @@
       "battle": {
         "power": 534,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "ETERNAL_LIGHT",
@@ -3215,7 +3274,13 @@
       "battle": {
         "power": 637,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "WARD_RITE",
@@ -3234,7 +3299,13 @@
       "battle": {
         "power": 770,
         "kind": "BOSS"
-      }
+      },
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "TEN_THOUSAND_LIGHTS",
@@ -3253,7 +3324,13 @@
       "battle": {
         "power": 931,
         "kind": "BOSS"
-      }
+      },
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "ETERNAL_LAMP",
@@ -3263,7 +3340,12 @@
       "level": 70,
       "seconds": 60,
       "xp": 700,
-      "inputs": [],
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ],
       "yields": [
         {
           "item": "ETERNAL_WICK",
@@ -3415,6 +3497,16 @@
         "power": 428,
         "kind": "ELITE"
       },
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ],
       "rares": [
         {
           "item": "NINE_NETHER_HEART",
@@ -3439,7 +3531,17 @@
       "battle": {
         "power": 534,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "PURGE_EVIL",
@@ -3458,7 +3560,17 @@
       "battle": {
         "power": 637,
         "kind": "ELITE"
-      }
+      },
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "TAIYI_CLEANSE",
@@ -3477,7 +3589,17 @@
       "battle": {
         "power": 770,
         "kind": "BOSS"
-      }
+      },
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "LUOTIAN_RITE",
@@ -3496,7 +3618,17 @@
       "battle": {
         "power": 931,
         "kind": "BOSS"
-      }
+      },
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEAL_NINE_NETHER",
@@ -3506,7 +3638,16 @@
       "level": 70,
       "seconds": 60,
       "xp": 700,
-      "inputs": [],
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ],
       "yields": [
         {
           "item": "NINE_NETHER_PEARL",
@@ -3519,6 +3660,950 @@
         "power": 451,
         "kind": "BOSS"
       }
+    },
+    {
+      "code": "GRIND_STOP_BLEED",
+      "skill": "ALCHEMY",
+      "name": "研止血散",
+      "name_en": "Grind Bleed-Stopping Powder",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 3
+        },
+        {
+          "item": "RABBIT_FUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "STOP_BLEED",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BREW_EYE_DEW",
+      "skill": "ALCHEMY",
+      "name": "熬明目露",
+      "name_en": "Brew Bright-Eye Dew",
+      "level": 13,
+      "seconds": 15,
+      "xp": 53,
+      "inputs": [
+        {
+          "item": "MINT",
+          "qty": 3
+        },
+        {
+          "item": "NIGHT_DEW",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "EYE_DEW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MIX_LIGHT_BODY",
+      "skill": "ALCHEMY",
+      "name": "配轻身散",
+      "name_en": "Mix Light-Body Powder",
+      "level": 25,
+      "seconds": 22,
+      "xp": 101,
+      "inputs": [
+        {
+          "item": "MUSHROOM",
+          "qty": 2
+        },
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "LIGHT_BODY",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "REFINE_CALM_OINTMENT",
+      "skill": "ALCHEMY",
+      "name": "炼凝神膏",
+      "name_en": "Refine Calming Ointment",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "WILD_HONEY",
+          "qty": 2
+        },
+        {
+          "item": "DEER_ANTLER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "CALM_OINTMENT",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "STEEP_VENOM",
+      "skill": "ALCHEMY",
+      "name": "淬毒液",
+      "name_en": "Steep Venom Essence",
+      "level": 50,
+      "seconds": 40,
+      "xp": 270,
+      "inputs": [
+        {
+          "item": "GINSENG",
+          "qty": 1
+        },
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "POISON_VENOM",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_REJUVENATE",
+      "skill": "ALCHEMY",
+      "name": "制回春丹",
+      "name_en": "Make Rejuvenation Pills",
+      "level": 62,
+      "seconds": 52,
+      "xp": 421,
+      "inputs": [
+        {
+          "item": "DENDROBIUM",
+          "qty": 2
+        },
+        {
+          "item": "BEAR_GALL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "REJUVENATE_PILL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BARRIER_PILL",
+      "skill": "ALCHEMY",
+      "name": "炼破障丹",
+      "name_en": "Refine Barrier-Breaking Pills",
+      "level": 75,
+      "seconds": 66,
+      "xp": 624,
+      "inputs": [
+        {
+          "item": "LINGZHI",
+          "qty": 1
+        },
+        {
+          "item": "TIGER_BONE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BARRIER_PILL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "NINE_TURN_CINNABAR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CAST_NINE_TURN",
+      "skill": "ALCHEMY",
+      "name": "炼九转丹",
+      "name_en": "Refine Nine-Turn Pills",
+      "level": 88,
+      "seconds": 82,
+      "xp": 886,
+      "inputs": [
+        {
+          "item": "SNOW_LOTUS",
+          "qty": 1
+        },
+        {
+          "item": "LEOPARD_HIDE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "NINE_TURN_PILL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CAST_TAIYI",
+      "skill": "ALCHEMY",
+      "name": "炼太一丹",
+      "name_en": "Refine Taiyi Pills",
+      "level": 100,
+      "seconds": 100,
+      "xp": 1270,
+      "inputs": [
+        {
+          "item": "DRAGON_GRASS",
+          "qty": 1
+        },
+        {
+          "item": "JIAO_SINEW",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "TAIYI_PILL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PHILOSOPHER_STONE",
+      "skill": "ALCHEMY",
+      "name": "贤者之石",
+      "name_en": "Philosopher's Stone",
+      "level": 120,
+      "seconds": 120,
+      "xp": 1704,
+      "inputs": [
+        {
+          "item": "TAIYI_PILL",
+          "qty": 2
+        },
+        {
+          "item": "SOUL_FIRE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "PHILOSOPHER_ELIXIR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "TAIYI_TRUE_WATER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "NINE_TURN_RITE",
+      "skill": "ALCHEMY",
+      "name": "丹成九转",
+      "name_en": "Nine-Turn Rite",
+      "level": 140,
+      "seconds": 140,
+      "xp": 2268,
+      "inputs": [
+        {
+          "item": "PHILOSOPHER_ELIXIR",
+          "qty": 1
+        },
+        {
+          "item": "SOUL_FIRE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "TAIYI_GOLD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TRANSMUTE_GOLD",
+      "skill": "ALCHEMY",
+      "name": "点石成金",
+      "name_en": "Transmute Gold",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "MINT",
+          "qty": 2
+        },
+        {
+          "item": "WILD_BERRY",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POTION",
+          "qty": 10
+        }
+      ],
+      "require_building": "ALCHEMY_LAB",
+      "require_building_level": 5
+    },
+    {
+      "code": "GRIND_ROUGH",
+      "skill": "SMITH",
+      "name": "磨粗砺石",
+      "name_en": "Grind a Coarse Whetstone",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "PEBBLE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "ROUGH_GRIND",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SIFT_IRON_SAND",
+      "skill": "SMITH",
+      "name": "筛精铁砂",
+      "name_en": "Sift Fine Iron Sand",
+      "level": 13,
+      "seconds": 15,
+      "xp": 53,
+      "inputs": [
+        {
+          "item": "WHETSTONE",
+          "qty": 3
+        },
+        {
+          "item": "PINE_TWIG",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "IRON_SAND",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MIX_QUENCH_OIL",
+      "skill": "SMITH",
+      "name": "调淬火油",
+      "name_en": "Mix Quenching Oil",
+      "level": 25,
+      "seconds": 22,
+      "xp": 101,
+      "inputs": [
+        {
+          "item": "INKSTONE",
+          "qty": 2
+        },
+        {
+          "item": "DRY_WOOD",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "QUENCH_OIL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BLADE_PASTE",
+      "skill": "SMITH",
+      "name": "制磨刃膏",
+      "name_en": "Make Blade Paste",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "JADE_ORE",
+          "qty": 2
+        },
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BLADE_PASTE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FORGE_STAR_STEEL",
+      "skill": "SMITH",
+      "name": "锻星纹钢",
+      "name_en": "Forge Star-Veined Steel",
+      "level": 50,
+      "seconds": 40,
+      "xp": 270,
+      "inputs": [
+        {
+          "item": "QUARTZ",
+          "qty": 2
+        },
+        {
+          "item": "REDWOOD",
+          "qty": 1
+        },
+        {
+          "item": "DEMON_CRYSTAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "STAR_STEEL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SMELT_DARK_IRON",
+      "skill": "SMITH",
+      "name": "炼玄铁锭",
+      "name_en": "Smelt Dark Iron",
+      "level": 62,
+      "seconds": 52,
+      "xp": 421,
+      "inputs": [
+        {
+          "item": "INK_JADE",
+          "qty": 2
+        },
+        {
+          "item": "SUNKEN_WOOD",
+          "qty": 1
+        },
+        {
+          "item": "SOUL_NAIL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "DARK_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TEMPER_COLD_IRON",
+      "skill": "SMITH",
+      "name": "淬寒铁",
+      "name_en": "Temper Cold Iron",
+      "level": 75,
+      "seconds": 66,
+      "xp": 624,
+      "inputs": [
+        {
+          "item": "METEOR_IRON",
+          "qty": 1
+        },
+        {
+          "item": "AGARWOOD",
+          "qty": 1
+        },
+        {
+          "item": "PURE_LOTUS",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "COLD_IRON",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_METEOR_CORE",
+      "skill": "SMITH",
+      "name": "取陨星核",
+      "name_en": "Take the Meteor Core",
+      "level": 88,
+      "seconds": 82,
+      "xp": 886,
+      "inputs": [
+        {
+          "item": "STAR_CORE_STONE",
+          "qty": 1
+        },
+        {
+          "item": "BLACK_EBONY",
+          "qty": 2
+        },
+        {
+          "item": "QILIN_LAMP",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "METEOR_CORE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CAST_HEAVEN_STONE",
+      "skill": "SMITH",
+      "name": "铸天工石",
+      "name_en": "Cast Heavenwork Stone",
+      "level": 100,
+      "seconds": 100,
+      "xp": 1270,
+      "inputs": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 2
+        },
+        {
+          "item": "QILIN_HORN",
+          "qty": 2
+        },
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "HEAVEN_STONE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DIVINE_WEAPON",
+      "skill": "SMITH",
+      "name": "神兵",
+      "name_en": "Divine Weapon",
+      "level": 120,
+      "seconds": 120,
+      "xp": 1704,
+      "inputs": [
+        {
+          "item": "HEAVEN_STONE",
+          "qty": 1
+        },
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "DIVINE_EDGE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "HEAVEN_ESSENCE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HUNDRED_FORGINGS",
+      "skill": "SMITH",
+      "name": "百炼成钢",
+      "name_en": "A Hundred Forgings",
+      "level": 140,
+      "seconds": 140,
+      "xp": 2268,
+      "inputs": [
+        {
+          "item": "DIVINE_EDGE",
+          "qty": 1
+        },
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "MYRIAD_STEEL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "QUENCH_MASTER",
+      "skill": "SMITH",
+      "name": "淬火",
+      "name_en": "Master Quenching",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "QUENCH_OIL",
+          "qty": 2
+        },
+        {
+          "item": "BLADE_PASTE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "FORGE_CHARM",
+          "qty": 5
+        },
+        {
+          "item": "QUENCH_STONE",
+          "qty": 2
+        }
+      ],
+      "require_building": "SMITHY",
+      "require_building_level": 5
+    },
+    {
+      "code": "SALVAGE_WOOD",
+      "skill": "SALVAGE",
+      "name": "拆木器",
+      "name_en": "Break Down Woodwork",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "WOODEN_BASIN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOOD_SCRAP",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SALVAGE_IRON",
+      "skill": "SALVAGE",
+      "name": "拆铁件",
+      "name_en": "Break Down Ironwork",
+      "level": 13,
+      "seconds": 15,
+      "xp": 53,
+      "inputs": [
+        {
+          "item": "WOODEN_STOOL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "OLD_NAIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SALVAGE_CLOTH",
+      "skill": "SALVAGE",
+      "name": "拆织物",
+      "name_en": "Break Down Cloth",
+      "level": 25,
+      "seconds": 22,
+      "xp": 101,
+      "inputs": [
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "RAG_SCRAP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SALVAGE_ROPE",
+      "skill": "SALVAGE",
+      "name": "拆绳索",
+      "name_en": "Break Down Rope",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "WOOL_CLOTH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BROKEN_STRING",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MELT_DROSS",
+      "skill": "SALVAGE",
+      "name": "熔铜渣",
+      "name_en": "Melt Copper Dross",
+      "level": 50,
+      "seconds": 40,
+      "xp": 270,
+      "inputs": [
+        {
+          "item": "STONE_MILL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "COPPER_DROSS",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OPEN_PARTS",
+      "skill": "SALVAGE",
+      "name": "开零件箱",
+      "name_en": "Open a Parts Crate",
+      "level": 62,
+      "seconds": 52,
+      "xp": 421,
+      "inputs": [
+        {
+          "item": "WOODEN_BOX",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "PARTS_CRATE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SMELT_COPPER",
+      "skill": "SALVAGE",
+      "name": "炼铜锭",
+      "name_en": "Smelt Copper Ingots",
+      "level": 75,
+      "seconds": 66,
+      "xp": 624,
+      "inputs": [
+        {
+          "item": "REDWOOD_CABINET",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "COPPER_INGOT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "SPIRIT_IRON_INGOT",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SMELT_SILVER",
+      "skill": "SALVAGE",
+      "name": "提银锭",
+      "name_en": "Refine Silver Ingots",
+      "level": 88,
+      "seconds": 82,
+      "xp": 886,
+      "inputs": [
+        {
+          "item": "CARVED_SHELF",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILVER_INGOT",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TEAR_ANCIENT",
+      "skill": "SALVAGE",
+      "name": "拆古机",
+      "name_en": "Tear Down an Ancient Machine",
+      "level": 100,
+      "seconds": 100,
+      "xp": 1270,
+      "inputs": [
+        {
+          "item": "SANDALWOOD_SCREEN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "MITHRIL_INGOT",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RESTORE_TREASURE",
+      "skill": "SALVAGE",
+      "name": "还原秘宝",
+      "name_en": "Restore a Hidden Treasure",
+      "level": 120,
+      "seconds": 120,
+      "xp": 1704,
+      "inputs": [
+        {
+          "item": "MECHANISM_BOX",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "MITHRIL_INGOT",
+          "qty": 4
+        }
+      ],
+      "rares": [
+        {
+          "item": "ANCIENT_CORE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "ALL_THINGS_FLOW",
+      "skill": "SALVAGE",
+      "name": "万物流转",
+      "name_en": "All Things Flow",
+      "level": 140,
+      "seconds": 140,
+      "xp": 2268,
+      "inputs": [
+        {
+          "item": "LU_BAN_LOCK",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "MITHRIL_INGOT",
+          "qty": 9
+        }
+      ]
+    },
+    {
+      "code": "WASTE_NOT",
+      "skill": "SALVAGE",
+      "name": "物尽其用",
+      "name_en": "Waste Nothing",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "WOODEN_STOOL",
+          "qty": 2
+        },
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOOD_SCRAP",
+          "qty": 3
+        },
+        {
+          "item": "OLD_NAIL",
+          "qty": 2
+        },
+        {
+          "item": "RAG_SCRAP",
+          "qty": 2
+        }
+      ],
+      "require_building": "SALVAGE_SHED",
+      "require_building_level": 5
     }
   ]
 }

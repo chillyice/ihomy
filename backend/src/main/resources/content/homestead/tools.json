@@ -1610,6 +1610,351 @@
           ]
         }
       ]
+    },
+    {
+      "code": "T_ALCHEMY",
+      "action": null,
+      "skill": "ALCHEMY",
+      "name": "丹炉",
+      "name_en": "Alchemy Cauldron",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STOP_BLEED",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "CALM_OINTMENT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "POISON_VENOM",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "REJUVENATE_PILL",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "BARRIER_PILL",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "NINE_TURN_PILL",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "TAIYI_PILL",
+              "qty": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_SMITH",
+      "action": null,
+      "skill": "SMITH",
+      "name": "铁砧",
+      "name_en": "Anvil",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "BLADE_PASTE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "DARK_IRON",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "COLD_IRON",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "METEOR_CORE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "HEAVEN_STONE",
+              "qty": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_SALVAGE",
+      "action": null,
+      "skill": "SALVAGE",
+      "name": "撬棍",
+      "name_en": "Crowbar",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "BROKEN_STRING",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "COPPER_DROSS",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "PARTS_CRATE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "COPPER_INGOT",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "SILVER_INGOT",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "MITHRIL_INGOT",
+              "qty": 15
+            }
+          ]
+        }
+      ]
     }
   ]
 }

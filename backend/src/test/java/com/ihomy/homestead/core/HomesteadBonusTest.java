@@ -163,13 +163,18 @@ class HomesteadBonusTest {
                 new HomesteadBonus.BuffSpan("SPEED", "ALL", 1000, NOW + 60_000),
                 new HomesteadBonus.BuffSpan("XP", "GATHER", 500, NOW + 60_000),
                 new HomesteadBonus.BuffSpan("RARE", "ALL", 300, NOW - 1));
-        HomesteadBonus.Bonus gather = HomesteadBonus.withBuffs(HomesteadBonus.NONE, "GATHER", buffs, NOW);
+        HomesteadBonus.Bonus gather = HomesteadBonus.withBuffs(HomesteadBonus.NONE, "FORAGE", "GATHER", buffs, NOW);
         assertEquals(1000, gather.speedBp());
         assertEquals(500, gather.xpBp());
         assertEquals(0, gather.rareBp(), "过期 buff 不应生效");
-        HomesteadBonus.Bonus process = HomesteadBonus.withBuffs(HomesteadBonus.NONE, "PROCESS", buffs, NOW);
+        HomesteadBonus.Bonus process = HomesteadBonus.withBuffs(HomesteadBonus.NONE, "COOKING", "PROCESS", buffs, NOW);
         assertEquals(1000, process.speedBp());
         assertEquals(0, process.xpBp(), "GATHER 经验 buff 不应作用到加工");
+        // 增幅道具按技能码定向:只作用于本技能动作
+        List<HomesteadBonus.BuffSpan> perSkill = List.of(
+                new HomesteadBonus.BuffSpan("SPEED", "ALCHEMY", 1200, NOW + 60_000));
+        assertEquals(1200, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "ALCHEMY", "REFINE", perSkill, NOW).speedBp());
+        assertEquals(0, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "SMITH", "REFINE", perSkill, NOW).speedBp());
     }
 
     @Test

@@ -2614,6 +2614,476 @@
       ],
       "skill": "EXORCISE",
       "unlock_action": "SEAL_NINE_NETHER"
+    },
+    {
+      "code": "ALCHEMY_LAB",
+      "name": "炼丹房",
+      "name_en": "Alchemy Lab",
+      "icon": "⚗️",
+      "desc": "炉火三昼夜不停的炼丹房，五级后能点石成金。",
+      "desc_en": "A lab whose furnace never cools; level 5 unlocks transmuting gold.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "REFINE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "REFINE",
+          "bp": 180
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "STOP_BLEED",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "STOP_BLEED",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "STOP_BLEED",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 4
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 6
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 8
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 3
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 4
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 6
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 5
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 8
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 6
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 10
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "ALCHEMY",
+      "unlock_action": "TRANSMUTE_GOLD"
+    },
+    {
+      "code": "SMITHY",
+      "name": "精工坊",
+      "name_en": "Smithy",
+      "icon": "🔨",
+      "desc": "一锤一淬的精工坊，五级后能淬火出护符与淬石。",
+      "desc_en": "A smithy of hammer and quench; level 5 turns out charms and quench stones.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "REFINE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "REFINE",
+          "bp": 180
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 4
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 6
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 8
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 3
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 4
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 6
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 5
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 8
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 6
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 10
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "SMITH",
+      "unlock_action": "QUENCH_MASTER"
+    },
+    {
+      "code": "SALVAGE_SHED",
+      "name": "拆解棚",
+      "name_en": "Salvage Shed",
+      "icon": "🪚",
+      "desc": "旧物堆到梁上的拆解棚，五级后能物尽其用。",
+      "desc_en": "A shed of salvaged odds and ends; level 5 wastes nothing.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "REFINE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "REFINE",
+          "bp": 180
+        },
+        {
+          "kind": "EFFICIENCY",
+          "target": "REFINE",
+          "bp": 200
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 4
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 6
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 8
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 3
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 4
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 6
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 5
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 8
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 6
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 10
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "SALVAGE",
+      "unlock_action": "WASTE_NOT"
     }
   ]
 }

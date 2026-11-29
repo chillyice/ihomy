@@ -352,9 +352,9 @@ public final class HomesteadBonus {
 
     /**
      * 把某时刻仍生效的 buff 折进静态加成。
-     * 同维直接相加(target ALL 与对应类别都算),最终统一封顶。
+     * 同维直接相加(target ALL / 类别 / 技能码都算),最终统一封顶。
      */
-    public static Bonus withBuffs(Bonus base, String skillKind, List<BuffSpan> buffs, long at) {
+    public static Bonus withBuffs(Bonus base, String skillCode, String skillKind, List<BuffSpan> buffs, long at) {
         Bonus out = base == null ? NONE : base;
         if (buffs == null || buffs.isEmpty()) {
             return out.capped();
@@ -368,7 +368,7 @@ public final class HomesteadBonus {
             if (buff == null || buff.expireAt() <= at) {
                 continue;
             }
-            if (!matches(buff.target(), null, skillKind)) {
+            if (!matches(buff.target(), skillCode, skillKind)) {
                 continue;
             }
             switch (buff.kind()) {

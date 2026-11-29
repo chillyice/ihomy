@@ -8,12 +8,16 @@ import com.ihomy.dto.HomesteadBuildingDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
 import com.ihomy.dto.HomesteadGearDTO;
+import com.ihomy.dto.HomesteadGearAscendDTO;
+import com.ihomy.dto.HomesteadGearEnhanceDTO;
 import com.ihomy.dto.HomesteadGearIdDTO;
 import com.ihomy.dto.HomesteadGearLockDTO;
 import com.ihomy.dto.HomesteadLoadoutDTO;
+import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadShopDTO;
 import com.ihomy.dto.HomesteadToolDTO;
+import com.ihomy.dto.HomesteadToolEnhanceDTO;
 import com.ihomy.dto.HomesteadWearDTO;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
@@ -106,13 +110,40 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getGearCode(), opId));
     }
 
-    @Operation(summary = "强化装备")
+    @Operation(summary = "强化装备(概率,失败归零)")
     @PostMapping("/gear/enhance")
-    public Result<Map<String, Object>> enhanceGear(@RequestBody @Valid HomesteadGearIdDTO dto,
+    public Result<Map<String, Object>> enhanceGear(@RequestBody @Valid HomesteadGearEnhanceDTO dto,
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(), opId));
+    }
+
+    @Operation(summary = "强化工具(概率,失败归零)")
+    @PostMapping("/tool/enhance")
+    public Result<Map<String, Object>> enhanceTool(@RequestBody @Valid HomesteadToolEnhanceDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.enhanceTool(
+                user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(), opId));
+    }
+
+    @Operation(summary = "修复磨损掉的强化等级")
+    @PostMapping("/enhance/repair")
+    public Result<Map<String, Object>> repairEnhance(@RequestBody @Valid HomesteadRepairDTO dto,
+                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.repairEnhance(
+                user.getUserId(), user.getFamilyId(), dto.getOwnerType(), dto.getOwnerId(), opId));
+    }
+
+    @Operation(summary = "升品(同家族 3 件同品质合成高一档)")
+    @PostMapping("/gear/ascend")
+    public Result<Map<String, Object>> ascendGear(@RequestBody @Valid HomesteadGearAscendDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.ascendGear(
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.getMaterialIds(), opId));
     }
 
     @Operation(summary = "分解装备换材料")
@@ -202,7 +233,7 @@ public class HomesteadController {
                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.exchange(
-                user.getUserId(), user.getFamilyId(), dto.getShopCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getShopCode(), dto.qtyOrOne(), opId));
     }
 
     @Operation(summary = "建造或升级场地")

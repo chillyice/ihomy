@@ -209,6 +209,14 @@ function netIncome() {
             `${action.code} 投入产出比 ${ratio.toFixed(2)} 不在 1.6–2.2`,
           );
       }
+      // 拆解必须「拆了不如留着卖」:整件回收率只到 3–9 成(工坊动作是供用品产出,不在此列)
+      if (skill.code === "SALVAGE" && inp > 0 && !action.require_building) {
+        const ratio = out / inp;
+        if (ratio < 0.3 || ratio > 0.9)
+          yellow.push(
+            `${action.code} 拆解回收率 ${(ratio * 100).toFixed(0)}% 不在 30–90%`,
+          );
+      }
     }
     console.log(`  ${skill.code.padEnd(8)} ${line.join(" ")}`);
   }

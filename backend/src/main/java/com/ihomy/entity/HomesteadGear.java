@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
 /**
  * 小院慢生活装备实例(game_homestead_gear):同一蓝本可有多件,一行一个实例。
  * 蓝本(效果/配方/战力)在 content/homestead/equipment.json;quality 决定效果倍率与词缀条数,
- * affixes 是掷出来的绝对值(SPEED:ALL:120,XP:FARM:80),enhance 0–5 每级 +50%,locked 防误分解。
+ * affixes 是掷出来的绝对值(SPEED:ALL:120,XP:FARM:80),enhance 0–10 每级 +30%(见 enhance.json),
+ * locked 防误分解;wear / worn_level 记磨损与欠账(与工具同一套口径)。
  */
 @Data
 @TableName("game_homestead_gear")
@@ -24,6 +25,10 @@ public class HomesteadGear {
     /** 词缀紧凑串(打造装为空串) */
     private String affixes;
     private Integer enhance;
+    /** 磨损计数(0–decay_actions;到阈值掉 1 级强化) */
+    private Integer wear;
+    /** 磨损欠账(0=无欠账;>0=掉级前的原始等级,修复补到它为止) */
+    private Integer wornLevel;
     /** 1 = 锁定(不能分解 / 重铸) */
     private Integer locked;
     /** 词缀重铸累计次数(确定性掷点序号,每次重铸 +1 保证结果必变) */

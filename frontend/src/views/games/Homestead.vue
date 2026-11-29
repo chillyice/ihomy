@@ -852,7 +852,7 @@ const TABS = [
   { value: 'EXPLORE', key: 'games.homestead.tabExplore' },
   { value: 'YARD', key: 'games.homestead.tabYard' },
 ]
-const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'REPAIR']
+const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR']
 
 const router = useRouter()
 const { t, te, locale } = useI18n()

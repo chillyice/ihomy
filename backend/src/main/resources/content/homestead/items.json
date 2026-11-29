@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)/ SUPPLY 弹药耗材(箭矢/灯油/符纸/药剂,战斗动作的固定消耗)/ BOOSTER 增幅道具(探险商店换)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。",
   "items": [
     {
       "code": "PINE_TWIG",
@@ -1437,11 +1437,672 @@
       "expected_hours": 12
     },
     {
+      "code": "STOP_BLEED",
+      "name": "止血散",
+      "name_en": "Bleed-Stopping Powder",
+      "category": "PRODUCT",
+      "sell_price": 20
+    },
+    {
+      "code": "EYE_DEW",
+      "name": "明目露",
+      "name_en": "Bright-Eye Dew",
+      "category": "PRODUCT",
+      "sell_price": 32
+    },
+    {
+      "code": "LIGHT_BODY",
+      "name": "轻身散",
+      "name_en": "Light-Body Powder",
+      "category": "PRODUCT",
+      "sell_price": 75
+    },
+    {
+      "code": "CALM_OINTMENT",
+      "name": "凝神膏",
+      "name_en": "Calming Ointment",
+      "category": "PRODUCT",
+      "sell_price": 170
+    },
+    {
+      "code": "POISON_VENOM",
+      "name": "淬毒液",
+      "name_en": "Venom Essence",
+      "category": "PRODUCT",
+      "sell_price": 400
+    },
+    {
+      "code": "REJUVENATE_PILL",
+      "name": "回春丹",
+      "name_en": "Rejuvenation Pill",
+      "category": "PRODUCT",
+      "sell_price": 950
+    },
+    {
+      "code": "BARRIER_PILL",
+      "name": "破障丹",
+      "name_en": "Barrier-Breaking Pill",
+      "category": "PRODUCT",
+      "sell_price": 2300
+    },
+    {
+      "code": "NINE_TURN_PILL",
+      "name": "九转丹",
+      "name_en": "Nine-Turn Pill",
+      "category": "PRODUCT",
+      "sell_price": 5400
+    },
+    {
+      "code": "TAIYI_PILL",
+      "name": "太一丹",
+      "name_en": "Taiyi Pill",
+      "category": "PRODUCT",
+      "sell_price": 12500
+    },
+    {
+      "code": "PHILOSOPHER_ELIXIR",
+      "name": "贤者之酿",
+      "name_en": "Philosopher's Elixir",
+      "category": "PRODUCT",
+      "sell_price": 48000
+    },
+    {
+      "code": "TAIYI_GOLD",
+      "name": "太一金丹",
+      "name_en": "Taiyi Golden Pill",
+      "category": "PRODUCT",
+      "sell_price": 92000
+    },
+    {
+      "code": "HERB_ESSENCE",
+      "name": "灵草精华",
+      "name_en": "Herb Essence",
+      "category": "RARE",
+      "sell_price": 140,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "NINE_TURN_CINNABAR",
+      "name": "九转丹砂",
+      "name_en": "Nine-Turn Cinnabar",
+      "category": "RARE",
+      "sell_price": 470,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "TAIYI_TRUE_WATER",
+      "name": "太一真水",
+      "name_en": "Taiyi True Water",
+      "category": "RARE",
+      "sell_price": 3500,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
+    },
+    {
+      "code": "ROUGH_GRIND",
+      "name": "粗砺石",
+      "name_en": "Coarse Whetstone",
+      "category": "MATERIAL",
+      "sell_price": 18
+    },
+    {
+      "code": "IRON_SAND",
+      "name": "精铁砂",
+      "name_en": "Fine Iron Sand",
+      "category": "MATERIAL",
+      "sell_price": 110
+    },
+    {
+      "code": "QUENCH_OIL",
+      "name": "淬火油",
+      "name_en": "Quenching Oil",
+      "category": "MATERIAL",
+      "sell_price": 200
+    },
+    {
+      "code": "BLADE_PASTE",
+      "name": "磨刃膏",
+      "name_en": "Blade Paste",
+      "category": "MATERIAL",
+      "sell_price": 610
+    },
+    {
+      "code": "STAR_STEEL",
+      "name": "星纹钢",
+      "name_en": "Star-Veined Steel",
+      "category": "MATERIAL",
+      "sell_price": 1315
+    },
+    {
+      "code": "DARK_IRON",
+      "name": "玄铁锭",
+      "name_en": "Dark Iron Ingot",
+      "category": "MATERIAL",
+      "sell_price": 4500
+    },
+    {
+      "code": "COLD_IRON",
+      "name": "寒铁",
+      "name_en": "Cold Iron",
+      "category": "MATERIAL",
+      "sell_price": 5850
+    },
+    {
+      "code": "METEOR_CORE",
+      "name": "陨星核",
+      "name_en": "Meteor Core",
+      "category": "MATERIAL",
+      "sell_price": 17300
+    },
+    {
+      "code": "HEAVEN_STONE",
+      "name": "天工石",
+      "name_en": "Heavenwork Stone",
+      "category": "MATERIAL",
+      "sell_price": 35000
+    },
+    {
+      "code": "DIVINE_EDGE",
+      "name": "神兵刃",
+      "name_en": "Divine Edge",
+      "category": "MATERIAL",
+      "sell_price": 75000
+    },
+    {
+      "code": "MYRIAD_STEEL",
+      "name": "百炼精钢",
+      "name_en": "Myriad-Forged Steel",
+      "category": "MATERIAL",
+      "sell_price": 160000
+    },
+    {
+      "code": "STAR_VEIN_IRON",
+      "name": "星纹铁",
+      "name_en": "Star-Vein Iron",
+      "category": "RARE",
+      "sell_price": 150,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "METEOR_CRYSTAL",
+      "name": "天外陨晶",
+      "name_en": "Meteoric Crystal",
+      "category": "RARE",
+      "sell_price": 500,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "HEAVEN_ESSENCE",
+      "name": "天工精髓",
+      "name_en": "Heavenwork Essence",
+      "category": "RARE",
+      "sell_price": 3700,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
+    },
+    {
+      "code": "WOOD_SCRAP",
+      "name": "碎木料",
+      "name_en": "Wood Scraps",
+      "category": "MATERIAL",
+      "sell_price": 8
+    },
+    {
+      "code": "OLD_NAIL",
+      "name": "旧铁钉",
+      "name_en": "Old Iron Nails",
+      "category": "MATERIAL",
+      "sell_price": 16
+    },
+    {
+      "code": "RAG_SCRAP",
+      "name": "破布片",
+      "name_en": "Torn Cloth",
+      "category": "MATERIAL",
+      "sell_price": 17
+    },
+    {
+      "code": "BROKEN_STRING",
+      "name": "断弦",
+      "name_en": "Broken String",
+      "category": "MATERIAL",
+      "sell_price": 20
+    },
+    {
+      "code": "COPPER_DROSS",
+      "name": "铜渣",
+      "name_en": "Copper Dross",
+      "category": "MATERIAL",
+      "sell_price": 38
+    },
+    {
+      "code": "PARTS_CRATE",
+      "name": "零件箱",
+      "name_en": "Parts Crate",
+      "category": "MATERIAL",
+      "sell_price": 86
+    },
+    {
+      "code": "COPPER_INGOT",
+      "name": "铜锭",
+      "name_en": "Copper Ingot",
+      "category": "MATERIAL",
+      "sell_price": 185
+    },
+    {
+      "code": "SILVER_INGOT",
+      "name": "银锭",
+      "name_en": "Silver Ingot",
+      "category": "MATERIAL",
+      "sell_price": 430
+    },
+    {
+      "code": "MITHRIL_INGOT",
+      "name": "秘银锭",
+      "name_en": "Mithril Ingot",
+      "category": "MATERIAL",
+      "sell_price": 1000
+    },
+    {
+      "code": "MITHRIL_DUST",
+      "name": "秘银屑",
+      "name_en": "Mithril Dust",
+      "category": "RARE",
+      "sell_price": 160,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "SPIRIT_IRON_INGOT",
+      "name": "灵铁锭",
+      "name_en": "Spirit Iron Ingot",
+      "category": "RARE",
+      "sell_price": 520,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "ANCIENT_CORE",
+      "name": "古机芯",
+      "name_en": "Ancient Mechanism Core",
+      "category": "RARE",
+      "sell_price": 3800,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
+    },
+    {
       "code": "REPAIR_STONE",
       "name": "修具石",
       "name_en": "Repair Stone",
       "category": "REPAIR",
       "sell_price": 0
+    },
+    {
+      "code": "ARROW",
+      "name": "箭矢",
+      "name_en": "Arrows",
+      "category": "SUPPLY",
+      "sell_price": 4
+    },
+    {
+      "code": "LAMP_OIL",
+      "name": "灯油",
+      "name_en": "Lamp Oil",
+      "category": "SUPPLY",
+      "sell_price": 5
+    },
+    {
+      "code": "TALISMAN_PAPER",
+      "name": "符纸",
+      "name_en": "Talisman Paper",
+      "category": "SUPPLY",
+      "sell_price": 6
+    },
+    {
+      "code": "POTION",
+      "name": "药剂",
+      "name_en": "Elixir",
+      "category": "SUPPLY",
+      "sell_price": 12
+    },
+    {
+      "code": "QUENCH_STONE",
+      "name": "淬石",
+      "name_en": "Quench Stone",
+      "category": "PRODUCT",
+      "sell_price": 120
+    },
+    {
+      "code": "FORGE_CHARM",
+      "name": "护符",
+      "name_en": "Forge Charm",
+      "category": "PRODUCT",
+      "sell_price": 300
+    },
+    {
+      "code": "WOOD_RESIN_INCENSE",
+      "name": "松香熏香",
+      "name_en": "Resin Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "WOOD",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "FORAGE_HERB_SACHET",
+      "name": "百草香囊",
+      "name_en": "Herb Sachet",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "FORAGE",
+        "bp": 600,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "FISHING_BAIT_BOX",
+      "name": "鱼饵香盒",
+      "name_en": "Bait Aroma Box",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "FISHING",
+        "bp": 600,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "STONE_SALT_CHARM",
+      "name": "岩盐护符",
+      "name_en": "Rock-Salt Charm",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "RARE",
+        "target": "STONE",
+        "bp": 1200,
+        "minutes": 45
+      }
+    },
+    {
+      "code": "RANCH_GRASS_SMOKE",
+      "name": "牧草烟熏",
+      "name_en": "Pasture Smoke",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "RANCH",
+        "bp": 800,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "FARM_CHAFF_CAKE",
+      "name": "谷壳香饼",
+      "name_en": "Chaff Incense Cake",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "COOKING_MUSHROOM_SAUCE",
+      "name": "菌香酱",
+      "name_en": "Mushroom Sauce",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "XP",
+        "target": "COOKING",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "BREWING_YEAST_SACHET",
+      "name": "酒曲香囊",
+      "name_en": "Yeast Sachet",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "BREWING",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "DAIRY_MILK_INCENSE",
+      "name": "奶香熏盏",
+      "name_en": "Milk Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "XP",
+        "target": "DAIRY",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "SEWING_GOLD_NEEDLE",
+      "name": "金线针包",
+      "name_en": "Gold-Thread Needle Kit",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "SEWING",
+        "bp": 700,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "CRAFT_LUBAN_SEAL",
+      "name": "鲁班香篆",
+      "name_en": "Lu Ban Incense Seal",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "CRAFT",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "HUNT_WIND_WHISTLE",
+      "name": "猎风哨子",
+      "name_en": "Wind Whistle",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "HUNT",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "WARD_CALM_INCENSE",
+      "name": "守夜安神香",
+      "name_en": "Night-Watch Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "RARE",
+        "target": "WARD",
+        "bp": 1200,
+        "minutes": 45
+      }
+    },
+    {
+      "code": "EXORCISE_CINNABAR_SEAL",
+      "name": "朱砂香篆",
+      "name_en": "Cinnabar Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "XP",
+        "target": "EXORCISE",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "ALCHEMY_SPIRIT_OINTMENT",
+      "name": "灵犀膏",
+      "name_en": "Spirit Ointment",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "XP",
+        "target": "ALCHEMY",
+        "bp": 2500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "SMITH_EDGE_OIL",
+      "name": "磨刃油",
+      "name_en": "Edge Oil",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "SMITH",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "SALVAGE_DUST_POWDER",
+      "name": "拆解香粉",
+      "name_en": "Salvage Dust",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "SALVAGE",
+        "bp": 1000,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "BATTLE_BRAVE_WINE",
+      "name": "战意酒",
+      "name_en": "War-Spirit Wine",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "POWER",
+        "target": "COMBAT",
+        "bp": 80,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "AWAKEN_INCENSE",
+      "name": "醒神香",
+      "name_en": "Waking Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 1000,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "CALM_INCENSE",
+      "name": "安神香",
+      "name_en": "Calming Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "WEALTH_INCENSE",
+      "name": "聚财香",
+      "name_en": "Fortune Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 600,
+        "minutes": 45
+      }
+    },
+    {
+      "code": "LUCK_INCENSE",
+      "name": "鸿运香",
+      "name_en": "Lucky Incense",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 45
+      }
+    },
+    {
+      "code": "IRONWALL_PASTE",
+      "name": "铁壁膏",
+      "name_en": "Ironwall Salve",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 800,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "GALE_PILL",
+      "name": "疾风丸",
+      "name_en": "Gale Pill",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 1200,
+        "minutes": 20
+      }
     }
   ]
 }

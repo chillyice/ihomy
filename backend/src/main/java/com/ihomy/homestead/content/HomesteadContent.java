@@ -311,6 +311,12 @@ public class HomesteadContent {
                             + " 必须带 buff 且 carry=true");
                 }
             }
+            if (ItemDef.CAT_BOOSTER.equals(item.category()) && item.buff() == null) {
+                throw new IllegalStateException("homestead content 非法:增幅道具 " + item.code() + " 必须带 buff");
+            }
+            if (ItemDef.CAT_SUPPLY.equals(item.category()) && (item.buff() != null || item.carryable())) {
+                throw new IllegalStateException("homestead content 非法:弹药耗材 " + item.code() + " 不应带 buff/carry");
+            }
             if (ItemDef.CAT_REPAIR.equals(item.category()) && (item.buff() != null || item.rareDrop())) {
                 throw new IllegalStateException("homestead content 非法:修具石 " + item.code() + " 不应带 buff/稀有标记");
             }
@@ -347,6 +353,10 @@ public class HomesteadContent {
             }
             if (skill.kind().equals(SkillDef.KIND_PROCESS) && !action.consumesMaterials()) {
                 throw new IllegalStateException("homestead content 非法:加工动作 " + action.code() + " 应消耗材料");
+            }
+            // 精炼同样是把料变成料,空手精炼没有意义
+            if (skill.kind().equals(SkillDef.KIND_REFINE) && !action.consumesMaterials()) {
+                throw new IllegalStateException("homestead content 非法:精炼动作 " + action.code() + " 应消耗材料");
             }
             // 战斗动作必须登记敌人战力档,否则结算退化成白拿战利品
             if (skill.kind().equals(SkillDef.KIND_COMBAT)) {
@@ -387,13 +397,13 @@ public class HomesteadContent {
                             + " 等级低于稀有物门槛 " + rareItem.code());
                 }
             }
-            // 双产出只允许工坊 M/W 动作(灶台/酒瓮/乳酪),其余动作的主产物只能 1 条
-            if (action.yields().size() > 2) {
-                throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 2 条");
+            // 工坊动作除主产物外还能带用品/弹药(最多 3 条),其余动作的主产物只能 1 条
+            if (action.yields().size() > 3) {
+                throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 3 条");
             }
-            if (action.yields().size() == 2 && !action.needsBuilding()) {
+            if (action.yields().size() >= 2 && !action.needsBuilding()) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code()
-                        + " 双产出只允许工坊动作");
+                        + " 多产出只允许工坊动作");
             }
             if (action.needsBuilding()) {
                 BuildingDef building = buildingByCode.get(action.requireBuilding());
@@ -538,16 +548,21 @@ public class HomesteadContent {
     private void validateNewRules() {
         Map<String, Set<String>> yieldOwners = new HashMap<>();
         Set<String> repairCodes = new HashSet<>();
+        Set<String> supplyCodes = new HashSet<>();
         for (ItemDef item : items) {
             if (ItemDef.CAT_REPAIR.equals(item.category())) {
                 repairCodes.add(item.code());
+            } else if (ItemDef.CAT_SUPPLY.equals(item.category())) {
+                supplyCodes.add(item.code());
             }
         }
+        Set<String> consumed = new HashSet<>();
         for (ActionDef action : actions) {
             for (ActionDef.ItemAmount yield : action.yields()) {
                 yieldOwners.computeIfAbsent(yield.item(), k -> new HashSet<>()).add(action.skill());
             }
             for (ActionDef.ItemAmount input : action.inputs()) {
+                consumed.add(input.item());
                 ItemDef item = itemByCode.get(input.item());
                 if (item != null && item.rareDrop()) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code()
@@ -569,6 +584,12 @@ public class HomesteadContent {
             if (entry.getValue().size() > 1) {
                 throw new IllegalStateException("homestead content 非法:物品 " + entry.getKey()
                         + " 被多门技能产出 " + entry.getValue());
+            }
+        }
+        // 弹药没人吃就是死物(内容里每件耗材都要挂到至少一个动作的消耗上)
+        for (String code : supplyCodes) {
+            if (!consumed.contains(code)) {
+                throw new IllegalStateException("homestead content 非法:弹药耗材 " + code + " 没有任何动作消耗");
             }
         }
         if (!isNewEra()) {
@@ -631,9 +652,10 @@ public class HomesteadContent {
                 rareBudget.merge(item.rarity(), 1, Integer::sum);
             }
         }
-        if (rareBudget.getOrDefault("RARE", 0) > 14
-                || rareBudget.getOrDefault("EPIC", 0) > 10
-                || rareBudget.getOrDefault("LEGEND", 0) > 6) {
+        // 稀有预算:17 门技能各自最多 3 件(P3 增 3 门精炼后放宽一档)
+        if (rareBudget.getOrDefault("RARE", 0) > 18
+                || rareBudget.getOrDefault("EPIC", 0) > 12
+                || rareBudget.getOrDefault("LEGEND", 0) > 9) {
             throw new IllegalStateException("homestead content 非法:稀有总量超预算 " + rareBudget);
         }
         validateEnhance();

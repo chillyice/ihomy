@@ -14,7 +14,7 @@ public class HomesteadConsumeDTO {
     private String itemCode;
 
     @Min(value = 1, message = "至少吃 1 份")
-    @Max(value = 5, message = "一次最多吃 5 份")
+    @Max(value = 99, message = "一次最多吃 99 份")
     private Integer qty = 1;
 
     public int qtyOrOne() {
