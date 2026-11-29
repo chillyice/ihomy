@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活物品表:MATERIAL 采集原料 / PRODUCT 加工成品 / RARE 稀有特产(确定性掷点掉落)。部分成品带 buff(kind=SPEED/XP/YIELD/RARE,target=GATHER/PROCESS/ALL),使用后按分钟计时,同维叠加有上限。",
+  "comment": "小院慢生活物品表:MATERIAL 采集原料 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。",
   "items": [
     {
       "code": "PINE_TWIG",
@@ -37,6 +37,54 @@
       "sell_price": 95
     },
     {
+      "code": "SUNKEN_WOOD",
+      "name": "阴沉木",
+      "name_en": "Sunken Wood",
+      "category": "MATERIAL",
+      "sell_price": 235
+    },
+    {
+      "code": "AGARWOOD",
+      "name": "沉香",
+      "name_en": "Agarwood",
+      "category": "MATERIAL",
+      "sell_price": 580
+    },
+    {
+      "code": "BLACK_EBONY",
+      "name": "乌木",
+      "name_en": "Black Ebony",
+      "category": "MATERIAL",
+      "sell_price": 1450
+    },
+    {
+      "code": "IRON_BIRCH",
+      "name": "铁桦木",
+      "name_en": "Iron Birch",
+      "category": "MATERIAL",
+      "sell_price": 3600
+    },
+    {
+      "code": "PINE_RESIN",
+      "name": "松脂",
+      "name_en": "Pine Resin",
+      "category": "RARE",
+      "sell_price": 60,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "DRAGON_AMBER",
+      "name": "龙涎香",
+      "name_en": "Ambergris",
+      "category": "RARE",
+      "sell_price": 420,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
       "code": "WILD_BERRY",
       "name": "野莓",
       "name_en": "Wild Berry",
@@ -70,6 +118,54 @@
       "name_en": "Wild Ginseng",
       "category": "MATERIAL",
       "sell_price": 80
+    },
+    {
+      "code": "DENDROBIUM",
+      "name": "石斛",
+      "name_en": "Dendrobium",
+      "category": "MATERIAL",
+      "sell_price": 200
+    },
+    {
+      "code": "LINGZHI",
+      "name": "灵芝",
+      "name_en": "Lingzhi",
+      "category": "MATERIAL",
+      "sell_price": 500
+    },
+    {
+      "code": "SNOW_LOTUS",
+      "name": "雪莲",
+      "name_en": "Snow Lotus",
+      "category": "MATERIAL",
+      "sell_price": 1250
+    },
+    {
+      "code": "DRAGON_GRASS",
+      "name": "龙涎草",
+      "name_en": "Dragon Grass",
+      "category": "MATERIAL",
+      "sell_price": 3100
+    },
+    {
+      "code": "FOUR_LEAF",
+      "name": "四叶草",
+      "name_en": "Four-leaf Clover",
+      "category": "RARE",
+      "sell_price": 70,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "NINE_LEAF_GANODERMA",
+      "name": "九叶灵芝",
+      "name_en": "Nine-leaf Ganoderma",
+      "category": "RARE",
+      "sell_price": 3200,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
     },
     {
       "code": "STREAM_FISH",
@@ -107,6 +203,54 @@
       "sell_price": 100
     },
     {
+      "code": "KOI",
+      "name": "锦鲤",
+      "name_en": "Koi",
+      "category": "MATERIAL",
+      "sell_price": 250
+    },
+    {
+      "code": "EEL",
+      "name": "鳗鲡",
+      "name_en": "Eel",
+      "category": "MATERIAL",
+      "sell_price": 620
+    },
+    {
+      "code": "SHARK",
+      "name": "鲛鱼",
+      "name_en": "Shark",
+      "category": "MATERIAL",
+      "sell_price": 1550
+    },
+    {
+      "code": "DRAGON_FISH",
+      "name": "龙鱼",
+      "name_en": "Dragon Fish",
+      "category": "MATERIAL",
+      "sell_price": 3900
+    },
+    {
+      "code": "PEARL",
+      "name": "珍珠",
+      "name_en": "Pearl",
+      "category": "RARE",
+      "sell_price": 90,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "NIGHT_PEARL",
+      "name": "夜明珠",
+      "name_en": "Night Pearl",
+      "category": "RARE",
+      "sell_price": 500,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
       "code": "PEBBLE",
       "name": "卵石",
       "name_en": "Pebble",
@@ -142,9 +286,57 @@
       "sell_price": 115
     },
     {
+      "code": "QUARTZ",
+      "name": "石英",
+      "name_en": "Quartz",
+      "category": "MATERIAL",
+      "sell_price": 290
+    },
+    {
+      "code": "INK_JADE",
+      "name": "墨玉",
+      "name_en": "Ink Jade",
+      "category": "MATERIAL",
+      "sell_price": 720
+    },
+    {
+      "code": "METEOR_IRON",
+      "name": "陨铁",
+      "name_en": "Meteor Iron",
+      "category": "MATERIAL",
+      "sell_price": 1800
+    },
+    {
+      "code": "STAR_CORE_STONE",
+      "name": "星髓石",
+      "name_en": "Star Core Stone",
+      "category": "MATERIAL",
+      "sell_price": 4500
+    },
+    {
+      "code": "AGATE",
+      "name": "雨花石",
+      "name_en": "Agate",
+      "category": "RARE",
+      "sell_price": 80,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "STAR_DUST",
+      "name": "星屑",
+      "name_en": "Star Dust",
+      "category": "RARE",
+      "sell_price": 460,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
       "code": "MILK",
       "name": "鲜奶",
-      "name_en": "Milk",
+      "name_en": "Fresh Milk",
       "category": "MATERIAL",
       "sell_price": 6
     },
@@ -172,9 +364,57 @@
     {
       "code": "CASHMERE",
       "name": "绒线",
-      "name_en": "Cashmere",
+      "name_en": "Cashmere Yarn",
       "category": "MATERIAL",
       "sell_price": 88
+    },
+    {
+      "code": "CAMEL_WOOL",
+      "name": "驼绒",
+      "name_en": "Camel Wool",
+      "category": "MATERIAL",
+      "sell_price": 220
+    },
+    {
+      "code": "MUSK",
+      "name": "麝香",
+      "name_en": "Musk",
+      "category": "MATERIAL",
+      "sell_price": 550
+    },
+    {
+      "code": "FERRET_DOWN",
+      "name": "雪貂绒",
+      "name_en": "Ferret Down",
+      "category": "MATERIAL",
+      "sell_price": 1380
+    },
+    {
+      "code": "QILIN_HORN",
+      "name": "麒麟角",
+      "name_en": "Qilin Horn",
+      "category": "MATERIAL",
+      "sell_price": 3450
+    },
+    {
+      "code": "AMBER",
+      "name": "琥珀",
+      "name_en": "Amber",
+      "category": "RARE",
+      "sell_price": 75,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "GOLDEN_EGG",
+      "name": "金蛋",
+      "name_en": "Golden Egg",
+      "category": "RARE",
+      "sell_price": 480,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
     },
     {
       "code": "BEAN",
@@ -212,169 +452,574 @@
       "sell_price": 68
     },
     {
-      "code": "RICE_MEAL",
-      "name": "柴火饭",
-      "name_en": "Firewood Rice",
-      "category": "PRODUCT",
-      "sell_price": 12
+      "code": "RICE",
+      "name": "稻米",
+      "name_en": "Rice",
+      "category": "MATERIAL",
+      "sell_price": 170
     },
     {
-      "code": "FISH_SOUP",
-      "name": "溪鱼汤",
-      "name_en": "Fish Soup",
-      "category": "PRODUCT",
-      "sell_price": 30,
+      "code": "SESAME",
+      "name": "芝麻",
+      "name_en": "Sesame",
+      "category": "MATERIAL",
+      "sell_price": 430
+    },
+    {
+      "code": "COTTON",
+      "name": "棉花",
+      "name_en": "Cotton",
+      "category": "MATERIAL",
+      "sell_price": 1080
+    },
+    {
+      "code": "IMMORTAL_PEACH",
+      "name": "仙桃",
+      "name_en": "Immortal Peach",
+      "category": "MATERIAL",
+      "sell_price": 2700
+    },
+    {
+      "code": "OLD_COIN",
+      "name": "古铜钱",
+      "name_en": "Old Coin",
+      "category": "RARE",
+      "sell_price": 65,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "FIVE_COLOR_COTTON",
+      "name": "五彩棉",
+      "name_en": "Five-color Cotton",
+      "category": "RARE",
+      "sell_price": 440,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "RICE_MEAL",
+      "name": "柴火饭",
+      "name_en": "Wood-fire Rice",
+      "category": "FOOD",
+      "sell_price": 12,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
         "bp": 600,
         "minutes": 20
-      }
+      },
+      "carry": true
+    },
+    {
+      "code": "FISH_SOUP",
+      "name": "溪鱼汤",
+      "name_en": "Fish Soup",
+      "category": "FOOD",
+      "sell_price": 30,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 20
+      },
+      "carry": true
     },
     {
       "code": "MUSHROOM_STEW",
       "name": "菌菇煲",
       "name_en": "Mushroom Stew",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 66,
       "buff": {
         "kind": "XP",
         "target": "ALL",
-        "bp": 800,
-        "minutes": 30
-      }
+        "bp": 1000,
+        "minutes": 25
+      },
+      "carry": true
     },
     {
       "code": "HONEY_FRUIT",
       "name": "蜜渍果",
       "name_en": "Honeyed Fruit",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 130,
       "buff": {
-        "kind": "YIELD",
+        "kind": "XP",
         "target": "ALL",
-        "bp": 500,
-        "minutes": 30
-      }
+        "bp": 1200,
+        "minutes": 25
+      },
+      "carry": true
     },
     {
       "code": "HERBAL_FEAST",
       "name": "百草宴",
       "name_en": "Herbal Feast",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 280,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
         "bp": 1500,
         "minutes": 20
-      }
+      },
+      "carry": true
+    },
+    {
+      "code": "BUDDHA_JUMP",
+      "name": "佛跳墙",
+      "name_en": "Buddha Jumps Over the Wall",
+      "category": "FOOD",
+      "sell_price": 640,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 1500,
+        "minutes": 25
+      },
+      "carry": true
+    },
+    {
+      "code": "EIGHT_TREASURE",
+      "name": "八珍席",
+      "name_en": "Eight Treasure Banquet",
+      "category": "FOOD",
+      "sell_price": 1450,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 1500,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "IMPERIAL_DISH",
+      "name": "御膳",
+      "name_en": "Imperial Dish",
+      "category": "FOOD",
+      "sell_price": 3300,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 1800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "IMMORTAL_BANQUET",
+      "name": "仙宴",
+      "name_en": "Immortal Banquet",
+      "category": "FOOD",
+      "sell_price": 7600,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 2000,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "FIELD_RATION",
+      "name": "行军干粮",
+      "name_en": "Field Ration",
+      "category": "FOOD",
+      "sell_price": 260,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 800,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "HERBAL_MEAL",
+      "name": "药膳",
+      "name_en": "Medicinal Meal",
+      "category": "FOOD",
+      "sell_price": 700,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 1200,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "NINE_TREASURE_STEW",
+      "name": "九珍炖",
+      "name_en": "Nine Treasure Stew",
+      "category": "FOOD",
+      "sell_price": 6200,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 1800,
+        "minutes": 40
+      },
+      "carry": true
+    },
+    {
+      "code": "FEAST_OF_VALOR",
+      "name": "壮行宴",
+      "name_en": "Feast of Valor",
+      "category": "FOOD",
+      "sell_price": 15000,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 2500,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "STAR_SHARD",
+      "name": "星辉碎屑",
+      "name_en": "Star Shard",
+      "category": "RARE",
+      "sell_price": 100,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "CHEF_SCROLL",
+      "name": "食神谱",
+      "name_en": "Chef God Scroll",
+      "category": "RARE",
+      "sell_price": 3200,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
     },
     {
       "code": "BERRY_WINE",
       "name": "莓子酿",
       "name_en": "Berry Wine",
-      "category": "PRODUCT",
-      "sell_price": 16
+      "category": "DRINK",
+      "sell_price": 16,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 500,
+        "minutes": 20
+      },
+      "carry": true
     },
     {
       "code": "MINT_DEW",
       "name": "薄荷露",
       "name_en": "Mint Dew",
-      "category": "PRODUCT",
+      "category": "DRINK",
       "sell_price": 36,
       "buff": {
         "kind": "XP",
-        "target": "PROCESS",
-        "bp": 900,
-        "minutes": 30
-      }
+        "target": "ALL",
+        "bp": 600,
+        "minutes": 25
+      },
+      "carry": true
     },
     {
-      "code": "MUSHROOM_SAUCE",
-      "name": "菌香酱",
-      "name_en": "Mushroom Sauce",
-      "category": "PRODUCT",
-      "sell_price": 75
+      "code": "SPRING_BREW",
+      "name": "清泉酿",
+      "name_en": "Spring Brew",
+      "category": "DRINK",
+      "sell_price": 75,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 20
+      },
+      "carry": true
     },
     {
       "code": "AGED_WINE",
       "name": "陈年酿",
       "name_en": "Aged Wine",
-      "category": "PRODUCT",
+      "category": "DRINK",
       "sell_price": 170,
       "buff": {
-        "kind": "RARE",
+        "kind": "XP",
         "target": "ALL",
-        "bp": 350,
-        "minutes": 45
-      }
+        "bp": 800,
+        "minutes": 25
+      },
+      "carry": true
     },
     {
       "code": "GINSENG_BREW",
       "name": "参茸酒",
       "name_en": "Ginseng Brew",
-      "category": "PRODUCT",
-      "sell_price": 360,
+      "category": "DRINK",
+      "sell_price": 400,
       "buff": {
-        "kind": "XP",
+        "kind": "RARE",
         "target": "ALL",
-        "bp": 1800,
+        "bp": 800,
+        "minutes": 25
+      },
+      "carry": true
+    },
+    {
+      "code": "HUA_DIAO",
+      "name": "花雕",
+      "name_en": "Hua Diao",
+      "category": "DRINK",
+      "sell_price": 940,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 1000,
+        "minutes": 25
+      },
+      "carry": true
+    },
+    {
+      "code": "NU_ER_HONG",
+      "name": "女儿红",
+      "name_en": "Nu'er Hong",
+      "category": "DRINK",
+      "sell_price": 2100,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 1200,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "DRAGON_BREW",
+      "name": "龙涎酿",
+      "name_en": "Dragon Brew",
+      "category": "DRINK",
+      "sell_price": 4700,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 1300,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "IMMORTAL_BREW",
+      "name": "仙醪",
+      "name_en": "Immortal Brew",
+      "category": "DRINK",
+      "sell_price": 10500,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 1500,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "BRAVE_WINE",
+      "name": "壮行酒",
+      "name_en": "Wine of Valor",
+      "category": "DRINK",
+      "sell_price": 420,
+      "buff": {
+        "kind": "POWER",
+        "target": "COMBAT",
+        "bp": 600,
         "minutes": 20
-      }
+      },
+      "carry": true
+    },
+    {
+      "code": "FIRE_BREW",
+      "name": "烈火酿",
+      "name_en": "Fire Brew",
+      "category": "DRINK",
+      "sell_price": 3600,
+      "buff": {
+        "kind": "POWER",
+        "target": "COMBAT",
+        "bp": 1200,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "WINE_YEAST_CRYSTAL",
+      "name": "酒曲晶",
+      "name_en": "Wine Yeast Crystal",
+      "category": "RARE",
+      "sell_price": 95,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "IMMORTAL_DEW",
+      "name": "醉仙露",
+      "name_en": "Immortal Dew",
+      "category": "RARE",
+      "sell_price": 3100,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
     },
     {
       "code": "FRESH_CHEESE",
       "name": "鲜酪",
       "name_en": "Fresh Cheese",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 24,
       "buff": {
         "kind": "YIELD",
-        "target": "PROCESS",
-        "bp": 600,
+        "target": "ALL",
+        "bp": 500,
         "minutes": 30
-      }
+      },
+      "carry": true
     },
     {
       "code": "BUTTER",
       "name": "黄油",
       "name_en": "Butter",
-      "category": "PRODUCT",
-      "sell_price": 48
+      "category": "FOOD",
+      "sell_price": 48,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 600,
+        "minutes": 30
+      },
+      "carry": true
     },
     {
       "code": "AGED_CHEESE",
       "name": "熟成酪",
       "name_en": "Aged Cheese",
-      "category": "PRODUCT",
-      "sell_price": 100
+      "category": "FOOD",
+      "sell_price": 100,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
     },
     {
       "code": "CREAM_CAKE",
       "name": "奶糕",
       "name_en": "Cream Cake",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 190,
       "buff": {
-        "kind": "SPEED",
-        "target": "PROCESS",
-        "bp": 900,
-        "minutes": 30
-      }
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 45
+      },
+      "carry": true
     },
     {
       "code": "CASHMERE_CHEESE",
       "name": "绒酪",
       "name_en": "Cashmere Cheese",
-      "category": "PRODUCT",
+      "category": "FOOD",
       "sell_price": 380,
       "buff": {
-        "kind": "RARE",
+        "kind": "YIELD",
         "target": "ALL",
-        "bp": 500,
+        "bp": 1000,
         "minutes": 45
-      }
+      },
+      "carry": true
+    },
+    {
+      "code": "GHEE",
+      "name": "酥油",
+      "name_en": "Ghee",
+      "category": "FOOD",
+      "sell_price": 900,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 1200,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "MILK_TEA",
+      "name": "奶茶",
+      "name_en": "Milk Tea",
+      "category": "DRINK",
+      "sell_price": 2100,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "BUTTER_TEA",
+      "name": "酥油茶",
+      "name_en": "Butter Tea",
+      "category": "DRINK",
+      "sell_price": 4900,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "JADE_MILK",
+      "name": "玉乳饮",
+      "name_en": "Jade Milk",
+      "category": "DRINK",
+      "sell_price": 11000,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 1000,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "MILK_GOLD",
+      "name": "奶酥金",
+      "name_en": "Milk Gold",
+      "category": "RARE",
+      "sell_price": 85,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "SNOW_MILK_CRYSTAL",
+      "name": "雪域乳晶",
+      "name_en": "Snow Milk Crystal",
+      "category": "RARE",
+      "sell_price": 470,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
     },
     {
       "code": "LINEN_CLOTH",
@@ -412,6 +1057,54 @@
       "sell_price": 350
     },
     {
+      "code": "SHU_BROCADE",
+      "name": "蜀锦",
+      "name_en": "Shu Brocade",
+      "category": "PRODUCT",
+      "sell_price": 820
+    },
+    {
+      "code": "MERMAID_SILK",
+      "name": "鲛绡",
+      "name_en": "Mermaid Silk",
+      "category": "PRODUCT",
+      "sell_price": 1900
+    },
+    {
+      "code": "DRAGON_SATIN",
+      "name": "龙绸",
+      "name_en": "Dragon Satin",
+      "category": "PRODUCT",
+      "sell_price": 4400
+    },
+    {
+      "code": "SILKWORM_ROBE",
+      "name": "天蚕衣",
+      "name_en": "Silkworm Robe",
+      "category": "PRODUCT",
+      "sell_price": 10200
+    },
+    {
+      "code": "GOLD_SILK",
+      "name": "金蚕丝",
+      "name_en": "Golden Silk",
+      "category": "RARE",
+      "sell_price": 105,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "TENCEL_COCOON",
+      "name": "天蚕茧",
+      "name_en": "Tencel Cocoon",
+      "category": "RARE",
+      "sell_price": 3300,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
+    },
+    {
       "code": "WOODEN_BASIN",
       "name": "木盆",
       "name_en": "Wooden Basin",
@@ -447,60 +1140,52 @@
       "sell_price": 390
     },
     {
-      "code": "PINE_RESIN",
-      "name": "松脂",
-      "name_en": "Pine Resin",
-      "category": "RARE",
-      "sell_price": 25
+      "code": "CARVED_SHELF",
+      "name": "雕花架",
+      "name_en": "Carved Shelf",
+      "category": "PRODUCT",
+      "sell_price": 900
     },
     {
-      "code": "FOUR_LEAF",
-      "name": "四叶草",
-      "name_en": "Four-leaf Clover",
-      "category": "RARE",
-      "sell_price": 60
+      "code": "SANDALWOOD_SCREEN",
+      "name": "紫檀屏",
+      "name_en": "Sandalwood Screen",
+      "category": "PRODUCT",
+      "sell_price": 2100
     },
     {
-      "code": "PEARL",
-      "name": "珍珠",
-      "name_en": "Pearl",
-      "category": "RARE",
-      "sell_price": 120
+      "code": "MECHANISM_BOX",
+      "name": "机关匣",
+      "name_en": "Mechanism Box",
+      "category": "PRODUCT",
+      "sell_price": 4800
     },
     {
-      "code": "AGATE",
-      "name": "雨花石",
-      "name_en": "River Agate",
-      "category": "RARE",
-      "sell_price": 80
+      "code": "LU_BAN_LOCK",
+      "name": "鲁班锁",
+      "name_en": "Lu Ban Lock",
+      "category": "PRODUCT",
+      "sell_price": 11000
     },
     {
-      "code": "AMBER",
-      "name": "琥珀",
-      "name_en": "Amber",
+      "code": "LU_BAN_RULER",
+      "name": "鲁班尺",
+      "name_en": "Lu Ban Ruler",
       "category": "RARE",
-      "sell_price": 150
+      "sell_price": 110,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
     },
     {
-      "code": "STAR_SHARD",
-      "name": "星屑",
-      "name_en": "Star Shard",
+      "code": "HEAVEN_CRAFT_SCROLL",
+      "name": "天工图谱",
+      "name_en": "Heaven Craft Scroll",
       "category": "RARE",
-      "sell_price": 220
-    },
-    {
-      "code": "OLD_COIN",
-      "name": "古钱",
-      "name_en": "Old Coin",
-      "category": "RARE",
-      "sell_price": 300
-    },
-    {
-      "code": "GOLDEN_EGG",
-      "name": "金蛋",
-      "name_en": "Golden Egg",
-      "category": "RARE",
-      "sell_price": 420
+      "sell_price": 3400,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
     }
   ]
 }

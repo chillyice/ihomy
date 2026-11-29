@@ -26,10 +26,10 @@ public final class HomesteadConst {
     public static final int SPEED_BASE_BP = 10000;
     /** 每级技能加速 1%(100 级 +99%) */
     public static final int LEVEL_STEP_BP = 100;
-    /** 工具最高阶(steps 数量,1 阶即已制造) */
-    public static final int MAX_TOOL_TIER = 5;
-    /** 装备最高强化等级(0→5) */
-    public static final int MAX_GEAR_TIER = 5;
+    /** 工具最高阶(steps 数量,1 阶即已制造;一技能一件的 9 阶模型) */
+    public static final int MAX_TOOL_TIER = 9;
+    /** 装备最高强化等级(0→10,与 enhance.json 的 10 行对齐) */
+    public static final int MAX_GEAR_TIER = 10;
 
     /**
      * 12 个穿戴格(顺序即界面顺序)。戒指家族占两格,同一件实例只能穿在一格。

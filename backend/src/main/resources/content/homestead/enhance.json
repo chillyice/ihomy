@@ -1,0 +1,136 @@
+{
+  "comment": "强化曲线:装备与工具共用 0→+10。失败归零,护符只掉 1 级;material 是单次尝试成本,repair_cost 是磨损掉一级要的修具石枚数。生成器:scripts/homestead-content-gen.mjs。",
+  "decay_actions": 6000,
+  "gear_multiplier": {
+    "base": 10,
+    "step": 3
+  },
+  "tool_per_level": {
+    "speed_bp": 100,
+    "xp_bp": 40,
+    "yield_bp": 15,
+    "rare_bp": 15
+  },
+  "levels": [
+    {
+      "level": 1,
+      "success_bp": 10000,
+      "coins": 200,
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 5
+        }
+      ],
+      "repair_cost": 2
+    },
+    {
+      "level": 2,
+      "success_bp": 8800,
+      "coins": 350,
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 6
+        }
+      ],
+      "repair_cost": 2
+    },
+    {
+      "level": 3,
+      "success_bp": 7600,
+      "coins": 600,
+      "materials": [
+        {
+          "item": "REDWOOD",
+          "qty": 4
+        }
+      ],
+      "repair_cost": 3
+    },
+    {
+      "level": 4,
+      "success_bp": 6600,
+      "coins": 1000,
+      "materials": [
+        {
+          "item": "REDWOOD",
+          "qty": 5
+        }
+      ],
+      "repair_cost": 3
+    },
+    {
+      "level": 5,
+      "success_bp": 5700,
+      "coins": 1800,
+      "materials": [
+        {
+          "item": "AGARWOOD",
+          "qty": 3
+        }
+      ],
+      "repair_cost": 4
+    },
+    {
+      "level": 6,
+      "success_bp": 4900,
+      "coins": 3000,
+      "materials": [
+        {
+          "item": "AGARWOOD",
+          "qty": 4
+        }
+      ],
+      "repair_cost": 4
+    },
+    {
+      "level": 7,
+      "success_bp": 4200,
+      "coins": 5000,
+      "materials": [
+        {
+          "item": "BLACK_EBONY",
+          "qty": 3
+        }
+      ],
+      "repair_cost": 5
+    },
+    {
+      "level": 8,
+      "success_bp": 3600,
+      "coins": 8000,
+      "materials": [
+        {
+          "item": "BLACK_EBONY",
+          "qty": 4
+        }
+      ],
+      "repair_cost": 5
+    },
+    {
+      "level": 9,
+      "success_bp": 3000,
+      "coins": 12000,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 3
+        }
+      ],
+      "repair_cost": 6
+    },
+    {
+      "level": 10,
+      "success_bp": 2500,
+      "coins": 18000,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 4
+        }
+      ],
+      "repair_cost": 6
+    }
+  ]
+}

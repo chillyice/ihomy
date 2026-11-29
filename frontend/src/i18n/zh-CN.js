@@ -1659,7 +1659,7 @@ export default {
       bag: '物品',
       kinds: '{n} 种',
       bagEmpty: '物品栏还是空的，先去采点素材。',
-      category: { MATERIAL: '素材', PRODUCT: '成品', RARE: '特产' },
+      category: { MATERIAL: '素材', PRODUCT: '成品', RARE: '特产', FOOD: '料理', DRINK: '饮品' },
       sellPrice: '每个 {n}',
       sellOne: '卖 1',
       sellAll: '全卖',

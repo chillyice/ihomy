@@ -3,13 +3,18 @@ package com.ihomy.homestead.content;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 动作条目(content/homestead/actions.json)。
- * inputs 为空即采集(可无限挂);加工动作材料耗尽会自动停。
- * rare 是确定性概率掉落:每次完成用 mix64(seed ^ 动作 ^ 次数) 掷点,命中给 rare.qty;
- * chanceBp 是基础掉率(基点,320 = 3.2%),实际掉率再加工具/装备/建筑/buff 的稀有加成。
+ * inputs 为空即采集(可无限挂);加工/战斗/精炼动作材料耗尽会自动停。
+ * <p>
+ * 稀有掉落用 {@code rares[]}(最多 3 条,单条旧字段 rare 仍兼容):
+ * 每条只登记物品编码与数量,掉率由物品的 {@code expected_hours} 按动作裸耗时反算成 ppm(计划 §7.2);
+ * 显式 {@code chancePpm}/{@code chanceBp} 仅用于旧内容与单测。
+ * <p>
+ * byproduct 是加工动作的副产物(25% 概率多出一份上一档材料);battle 是战斗动作的敌人战力档。
  * require_building 不为空时,还要对应场地达到 require_building_level 级才能开工。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -24,13 +29,31 @@ public record ActionDef(
         @JsonProperty("inputs") List<ItemAmount> inputs,
         @JsonProperty("yields") List<ItemAmount> yields,
         @JsonProperty("rare") RareDrop rare,
+        @JsonProperty("rares") List<RareDrop> rareList,
+        @JsonProperty("byproduct") ItemAmount byproduct,
+        @JsonProperty("battle") BattleDef battle,
         @JsonProperty("require_building") String requireBuilding,
         @JsonProperty("require_building_level") Integer requireBuildingLevel) {
 
     public ActionDef {
         inputs = inputs == null ? List.of() : List.copyOf(inputs);
         yields = yields == null ? List.of() : List.copyOf(yields);
+        rareList = rareList == null ? List.of() : List.copyOf(rareList);
         requireBuildingLevel = requireBuildingLevel == null ? 0 : requireBuildingLevel;
+    }
+
+    /** 兼容旧字段:单条 rare + 新 rares 合并(最多 3 条) */
+    public List<RareDrop> rares() {
+        if (rareList.isEmpty()) {
+            return rare == null ? List.of() : List.of(rare);
+        }
+        if (rare == null) {
+            return rareList;
+        }
+        List<RareDrop> merged = new ArrayList<>(rareList.size() + 1);
+        merged.add(rare);
+        merged.addAll(rareList);
+        return List.copyOf(merged);
     }
 
     /** 是否加工类(需要材料) */
@@ -58,10 +81,19 @@ public record ActionDef(
     public record RareDrop(
             @JsonProperty("item") String item,
             @JsonProperty("qty") long qty,
-            @JsonProperty("chanceBp") Integer chanceBp) {
+            @JsonProperty("chanceBp") Integer chanceBp,
+            @JsonProperty("chancePpm") Integer chancePpm,
+            @JsonProperty("expectedHours") Double expectedHours) {
 
         public RareDrop {
             chanceBp = chanceBp == null ? 0 : chanceBp;
+            chancePpm = chancePpm == null ? 0 : chancePpm;
+            expectedHours = expectedHours == null ? 0.0 : expectedHours;
         }
+    }
+
+    /** 战斗档:敌人战力(胜负判定见计划 §6.3) */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BattleDef(@JsonProperty("power") int power) {
     }
 }

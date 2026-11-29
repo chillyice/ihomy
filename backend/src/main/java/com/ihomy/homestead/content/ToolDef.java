@@ -7,8 +7,9 @@ import java.util.List;
 
 /**
  * 工具条目(content/homestead/tools.json)。
- * 一个动作一件工具(66 件):steps[0] = 从无到有(制造),steps[1..4] = 1→5 阶强化。
- * 工具只作用于自己的动作;effects 按阶数线性叠加(kind=SPEED/XP/YIELD/RARE/EFFICIENCY,单位基点)。
+ * 新模型:一技能一件(tool_code = T_&lt;SKILL&gt;),action 为空,steps[0..8] = 1→9 阶;
+ * 老模型:一动作一件,action 指向动作,steps[0..4] = 1→5 阶(内容升级后废弃)。
+ * effects 按阶数线性叠加,min_tier 表示从第几阶开始计(如「5 阶起多收」)。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ToolDef(
@@ -33,6 +34,11 @@ public record ToolDef(
         return tier >= 0 && tier < steps.size() ? steps.get(tier) : null;
     }
 
+    /** 是否一技能一件的新模型(没有绑定单个动作) */
+    public boolean perSkill() {
+        return action == null || action.isBlank();
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ToolStep(
             @JsonProperty("coins") long coins,
@@ -43,10 +49,15 @@ public record ToolDef(
         }
     }
 
-    /** 工具效果(每阶数值,只作用于工具自己的动作) */
+    /** 工具效果(每阶数值,min_tier 起生效:第 min_tier 阶算 1 份) */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ToolEffect(
             @JsonProperty("kind") String kind,
-            @JsonProperty("bp") int bp) {
+            @JsonProperty("bp") int bp,
+            @JsonProperty("min_tier") Integer minTier) {
+
+        public ToolEffect {
+            minTier = minTier == null || minTier < 1 ? 1 : minTier;
+        }
     }
 }

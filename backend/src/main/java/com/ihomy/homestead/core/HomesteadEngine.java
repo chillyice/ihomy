@@ -3,6 +3,7 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.SkillDef;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -16,8 +17,16 @@ import java.util.Map;
  * 约定:整数毫秒 / 基点倍率,不取时钟(now 由调用方给),不用浮点,不用随机数生成器。
  * <p>
  * 「概率」全部是确定性掷点:每次完成用 {@code mix64(seed ^ actionHash ^ (seq+1)*GOLDEN)}
- * 切三段比特分别判省料 / 多收 / 稀有,同一玩家同一动作同一次数永远得到同一结果,
+ * 派生各条目自己的掷点,分别判省料 / 多收 / 稀有,同一玩家同一动作同一次数永远得到同一结果,
  * 因此离线补算、重连补算与单测都能精确复现(刷新页面不会重掷)。
+ * <p>
+ * 数量口径(计划 §5.6):产出与省料都走「整除必得 + 余数掷点」,长期均值严格等于基础量 ×(1+倍率),
+ * 不落小数、不留进位状态;每条目各掷一次(条目序号参与哈希错位)。
+ * <p>
+ * 稀有口径(计划 §7.2):掉率用 ppm(百万分之一)表达,21 位切片掷点;带 {@code expectedHours} 的稀有
+ * 另有 2 倍期望次数的硬保底(计数由调用方传入、结算后回传,引擎不读库)。
+ * <p>
+ * 熟练加成(计划 §4.5):等级超过动作门槛后,每级再 +1% 该动作速度,封顶 +100%;战斗动作不吃。
  * <p>
  * 一次结算只推进「当前一个动作」:挂机时长先按加成上限封顶(默认 24h,仓房/鞋可放宽),
  * 之后逐次完成——每次按当时等级与生效中的料理 buff 重算单次耗时/加成,材料耗尽停在 MATERIALS。
@@ -25,6 +34,13 @@ import java.util.Map;
 public final class HomesteadEngine {
 
     private static final long GOLDEN = 0x9E3779B97F4A7C15L;
+    /** 条目掷点派生盐:多收 / 省料 / 稀有各自一套,互不相关(包内可见,单测同口径) */
+    static final long SALT_YIELD = 0xD1B54A32D192ED03L;
+    static final long SALT_SAVE = 0x94D049BB133111EBL;
+    static final long SALT_RARE = 0xBF58476D1CE4E5B9L;
+    /** 稀有掷点切片宽度(21 位,约 210 万档) */
+    public static final int RARE_BITS = 21;
+    public static final long RARE_SPAN = 1L << RARE_BITS;
 
     private HomesteadEngine() {
     }
@@ -42,13 +58,33 @@ public final class HomesteadEngine {
             HomesteadBonus.Bonus bonus,
             List<HomesteadBonus.BuffSpan> buffs,
             long capMs,
-            long seed) {
+            long seed,
+            Map<String, Long> rareSince) {
 
         public SettleInput {
             materials = materials == null ? Map.of() : Map.copyOf(materials);
             bonus = bonus == null ? HomesteadBonus.NONE : bonus;
             buffs = buffs == null ? List.of() : List.copyOf(buffs);
             capMs = capMs > 0 ? capMs : HomesteadConst.OFFLINE_CAP_MS;
+            rareSince = rareSince == null ? Map.of() : Map.copyOf(rareSince);
+        }
+
+        /** 不带稀有保底计数的写法 */
+        public SettleInput(ActionDef action, int level, long xp, long actionSeq, long progressMs,
+                           long lastSettleAt, long now, Map<String, Long> materials,
+                           HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
+                           long capMs, long seed) {
+            this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
+                    bonus, buffs, capMs, seed, Map.of());
+        }
+
+        /** 不带掷点种子的写法(旧调用方/单测) */
+        public SettleInput(ActionDef action, int level, long xp, long actionSeq, long progressMs,
+                           long lastSettleAt, long now, Map<String, Long> materials,
+                           HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
+                           long capMs) {
+            this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
+                    bonus, buffs, capMs, 0L, Map.of());
         }
 
         /** 口袋写法:上限取静态加成的 capMs,不做掷点扰动(seed=0) */
@@ -80,7 +116,8 @@ public final class HomesteadEngine {
             long elapsedMs,
             boolean capped,
             long progressMs,
-            String stopReason) {
+            String stopReason,
+            Map<String, Long> rareSinceAfter) {
 
         /** 是否停下来了(材料耗尽) */
         public boolean stopped() {
@@ -88,16 +125,31 @@ public final class HomesteadEngine {
         }
     }
 
-    /** 当前速度倍率(基点):10000 + (等级-1)×100 + 各项加成 */
+    /** 基础速度倍率(基点):10000 + (等级-1)×100 + 各项加成(不含熟练加成与动作信息) */
     public static long speedBp(int level, int bonusBp) {
+        return speedBp(level, bonusBp, level, false);
+    }
+
+    /**
+     * 当前速度倍率(基点):基础 + 熟练加成。
+     * 熟练加成 = 100 × min(等级 − 动作门槛, 100),只对非战斗动作生效。
+     */
+    public static long speedBp(int level, int bonusBp, int actionLevel, boolean combat) {
+        long mastery = combat ? 0L : 100L * Math.min(Math.max(0, level - actionLevel), 100);
         return HomesteadConst.SPEED_BASE_BP
                 + (long) Math.max(0, level - 1) * HomesteadConst.LEVEL_STEP_BP
+                + mastery
                 + Math.max(0, bonusBp);
     }
 
-    /** 单次动作耗时:ceil(baseMs × 10000 / speedBp),至少 1ms */
+    /** 单次动作耗时:ceil(baseMs × 10000 / speedBp),至少 1ms(不含动作门槛,即无熟练加成) */
     public static long msPerItem(long baseMs, int level, int bonusBp) {
-        long speedBp = speedBp(level, bonusBp);
+        return msPerItem(baseMs, level, bonusBp, level, false);
+    }
+
+    /** 单次动作耗时(含熟练加成) */
+    public static long msPerItem(long baseMs, int level, int bonusBp, int actionLevel, boolean combat) {
+        long speedBp = speedBp(level, bonusBp, actionLevel, combat);
         long ms = (baseMs * HomesteadConst.SPEED_BASE_BP + speedBp - 1) / speedBp;
         return Math.max(1L, ms);
     }
@@ -105,7 +157,7 @@ public final class HomesteadEngine {
     /**
      * 结算。
      *
-     * @param in      输入(当前动作/等级/经验/动作次数/余量/上次结算时刻/现在/库存/加成/buff/上限/掷点种子)
+     * @param in      输入(当前动作/等级/经验/动作次数/余量/上次结算时刻/现在/库存/加成/buff/上限/掷点种子/保底计数)
      * @param content 内容表(取经验曲线与满级)
      */
     public static SettleResult settle(SettleInput in, HomesteadContent content) {
@@ -141,8 +193,10 @@ public final class HomesteadEngine {
         });
         Map<String, Long> consumed = new LinkedHashMap<>();
         Map<String, Long> gained = new LinkedHashMap<>();
+        Map<String, Long> rareSince = new HashMap<>(in.rareSince());
 
         String skillKind = skillKindOf(content, action.skill());
+        boolean combat = SkillDef.KIND_COMBAT.equals(skillKind);
         int actionHash = actionHash(action.code());
         long completions = 0;
         long xpGained = 0;
@@ -156,7 +210,7 @@ public final class HomesteadEngine {
         int guard = 0;
         while (remaining > 0 && guard++ < HomesteadConst.MAX_COMPLETIONS_PER_SETTLE) {
             HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(in.bonus(), skillKind, in.buffs(), cursor);
-            long perItem = msPerItem(action.baseMs(), level, eff.speedBp());
+            long perItem = msPerItem(action.baseMs(), level, eff.speedBp(), action.level(), combat);
             if (remaining < perItem) {
                 break;
             }
@@ -166,30 +220,54 @@ public final class HomesteadEngine {
                 break;
             }
 
-            long roll = roll(in.seed(), actionHash, seq);
-            boolean savedMaterials = action.consumesMaterials()
-                    && rollBp(roll, 29) < eff.efficiencyBp();
-            if (!savedMaterials) {
-                for (ActionDef.ItemAmount input : action.inputs()) {
-                    stock.merge(input.item(), -input.qty(), Long::sum);
-                    consumed.merge(input.item(), input.qty(), Long::sum);
+            long baseRoll = roll(in.seed(), actionHash, seq);
+
+            // 省料:每条输入各掷一次,整除必免 + 余数掷点(计划 §5.6)
+            List<ActionDef.ItemAmount> inputs = action.inputs();
+            if (!inputs.isEmpty()) {
+                for (int i = 0; i < inputs.size(); i++) {
+                    ActionDef.ItemAmount input = inputs.get(i);
+                    long saved = extraUnits(input.qty(), eff.efficiencyBp(), baseRoll, SALT_SAVE, i);
+                    long use = Math.max(0L, input.qty() - saved);
+                    if (use > 0) {
+                        stock.merge(input.item(), -use, Long::sum);
+                        consumed.merge(input.item(), use, Long::sum);
+                    }
                 }
             }
 
+            // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
             List<ActionDef.ItemAmount> yields = action.yields();
-            boolean bonusYield = !yields.isEmpty() && rollBp(roll, 13) < eff.yieldBp();
             for (int i = 0; i < yields.size(); i++) {
                 ActionDef.ItemAmount output = yields.get(i);
-                long qty = output.qty() + (bonusYield && i == 0 ? 1 : 0);
+                long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
                 gained.merge(output.item(), qty, Long::sum);
             }
 
-            ActionDef.RareDrop rare = action.rare();
-            if (rare != null && rare.chanceBp() > 0) {
-                int chance = Math.min(HomesteadConst.MAX_CHANCE_BP, rare.chanceBp() + eff.rareBp());
-                if (rollBp(roll, 0) < chance) {
-                    gained.merge(rare.item(), rare.qty(), Long::sum);
+            // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
+            int rareIndex = 0;
+            for (ActionDef.RareDrop rare : action.rares()) {
+                if (rare == null || rare.item() == null || rare.item().isBlank()) {
+                    continue;
                 }
+                int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
+                if (ppm <= 0) {
+                    continue;
+                }
+                String code = rare.item();
+                long since = rareSince.getOrDefault(code, 0L) + 1;
+                long hardPity = hardPity(rare, action.baseMs());
+                boolean hit = hardPity > 0 && since >= hardPity;
+                if (!hit) {
+                    long draw = derived(baseRoll, SALT_RARE, rareIndex);
+                    hit = rareHit(draw, ppm);
+                }
+                if (hit) {
+                    gained.merge(code, Math.max(1L, rare.qty()), Long::sum);
+                    since = 0;
+                }
+                rareSince.put(code, since);
+                rareIndex++;
             }
 
             seq++;
@@ -224,7 +302,43 @@ public final class HomesteadEngine {
                 elapsed,
                 capped,
                 stopReason != null ? 0 : remaining,
-                stopReason);
+                stopReason,
+                Map.copyOf(rareSince));
+    }
+
+    /**
+     * 整除必得 + 余数掷点:返回 qty 上多出(或多省)的整数件数。
+     * 长期均值严格等于 qty × bp / 10000,不落小数、不残留进位。
+     */
+    public static long extraUnits(long qty, int bp, long baseRoll, long salt, int index) {
+        if (qty <= 0 || bp <= 0) {
+            return 0L;
+        }
+        long raw = qty * bp;
+        long extra = raw / HomesteadConst.BP_BASE;
+        long frac = raw % HomesteadConst.BP_BASE;
+        if (frac > 0) {
+            long draw = Long.remainderUnsigned(derived(baseRoll, salt, index), HomesteadConst.BP_BASE);
+            if (draw < frac) {
+                extra++;
+            }
+        }
+        return extra;
+    }
+
+    /** 稀有掷点:21 位切片与 ppm 比较(整数,不放大到浮点) */
+    public static boolean rareHit(long draw, int ppm) {
+        long slice = Long.remainderUnsigned(draw, RARE_SPAN);
+        return slice * 1_000_000L < (long) ppm * RARE_SPAN;
+    }
+
+    /** 硬保底次数 = 2 × 期望完成次数(仅带 expectedHours 的稀有启用;未知返回 0 = 不保底) */
+    public static long hardPity(ActionDef.RareDrop rare, long baseMs) {
+        if (rare == null || rare.expectedHours() <= 0 || baseMs <= 0) {
+            return 0L;
+        }
+        double expected = 3_600_000.0 * rare.expectedHours() / baseMs;
+        return 2L * Math.max(1L, Math.round(expected));
     }
 
     /** 每次完成的经验(含经验加成,至少 1) */
@@ -251,9 +365,9 @@ public final class HomesteadEngine {
         return mix64(seed ^ actionHash ^ (seq + 1) * GOLDEN);
     }
 
-    /** 从 64 位掷点里切出一段当 0–9999 的基点概率 */
-    private static int rollBp(long roll, int shift) {
-        return (int) Long.remainderUnsigned(roll >>> shift, HomesteadConst.BP_BASE);
+    /** 条目掷点:同一 baseRoll 按 (盐, 序号) 错位派生,互不相关 */
+    static long derived(long baseRoll, long salt, int index) {
+        return mix64(baseRoll ^ salt * (index + 1L));
     }
 
     /** splitmix64 收尾:雪崩好、无状态、跨 JVM 一致 */
@@ -275,7 +389,7 @@ public final class HomesteadEngine {
         return hash == 0 ? 1 : hash;
     }
 
-    /** 动作所属技能的类别(有加成按 GATHER/PROCESS 分类,查不到按 ALL) */
+    /** 动作所属技能的类别(有加成按 GATHER/PROCESS/COMBAT/REFINE 分类,查不到按 ALL) */
     private static String skillKindOf(HomesteadContent content, String skillCode) {
         var skill = content == null ? null : content.skill(skillCode);
         return skill == null || skill.kind() == null ? "ALL" : skill.kind();

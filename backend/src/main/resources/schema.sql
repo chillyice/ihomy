@@ -3445,7 +3445,8 @@ CREATE TABLE `family_house_share` (
 --     player 一人一行;skill / item / tool / building 按 user_id + 编码各一行;
 --     gear 是「装备实例」(同一蓝本可有多件,带品质/词缀/强化/锁定);wear 一人一部位一行(12 格,穿的是实例 id);
 --     loadout 换装预设(前 2 套免费,第 3–5 套铜板解锁);expedition 探险(每天 3 趟,与挂机并行);
---     buff 一人最多 3 条(到期删除);meta 是全局键值(当前只放存档重置守卫)。
+--     rare_stat 稀有硬保底计数(一人一物一行,由结算回写);buff 一人最多 3 条(到期删除);
+--     meta 是全局键值(当前只放存档重置守卫)。
 --     家庭榜指数不落列:读取时由 HomesteadIndex 现算(等级×1000 + 铜板 + 库存半价),
 --     避免内容调价后留下陈旧分数,也杜绝客户端上报。时间列一律毫秒精度(离线补算锚点)。
 -- ------------------------------------------------------------
@@ -3478,7 +3479,7 @@ CREATE TABLE `game_homestead_skill` (
   `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
   `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码(11 门,见 content/homestead/skills.json)',
-  `level`      INT         NOT NULL DEFAULT 1 COMMENT '当前等级(1–100)',
+  `level`      INT         NOT NULL DEFAULT 1 COMMENT '当前等级(1–150)',
   `xp`         BIGINT      NOT NULL DEFAULT 0 COMMENT '当前等级内经验(满级后不再增长)',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -3502,8 +3503,8 @@ DROP TABLE IF EXISTS `game_homestead_tool`;
 CREATE TABLE `game_homestead_tool` (
   `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
-  `tool_code`  VARCHAR(24) NOT NULL COMMENT '工具编码(T_<动作编码>,每个动作一件)',
-  `tier`       INT         NOT NULL DEFAULT 0 COMMENT '阶数(0=未制造,5=最高)',
+  `tool_code`  VARCHAR(24) NOT NULL COMMENT '工具编码(T_<技能编码>,一门技能一件)',
+  `tier`       INT         NOT NULL DEFAULT 0 COMMENT '阶数(0=未制造,9=最高)',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -3517,7 +3518,7 @@ CREATE TABLE `game_homestead_gear` (
   `gear_code`  VARCHAR(24)  NOT NULL COMMENT '装备蓝本编码(见 content/homestead/equipment.json,同一蓝本可多件)',
   `quality`    VARCHAR(16)  NOT NULL DEFAULT 'COMMON' COMMENT '品质(COMMON/FINE/RARE/EPIC/LEGENDARY,打造固定 COMMON)',
   `affixes`    VARCHAR(255) NOT NULL DEFAULT '' COMMENT '词缀(SPEED:ALL:120,XP:FARM:80;打造装为空串)',
-  `enhance`    INT          NOT NULL DEFAULT 0 COMMENT '强化等级(0–5,每级效果 +50%)',
+  `enhance`    INT          NOT NULL DEFAULT 0 COMMENT '强化等级(0–10,档数与倍率见 content/homestead/enhance.json)',
   `locked`     TINYINT      NOT NULL DEFAULT 0 COMMENT '锁定(1=防误分解/重铸)',
   `reroll_seq` INT          NOT NULL DEFAULT 0 COMMENT '词缀重铸累计次数(确定性掷点序号,换词缀必变)',
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '获得时间',
@@ -3591,6 +3592,18 @@ CREATE TABLE `game_homestead_expedition` (
   PRIMARY KEY (`id`),
   KEY `idx_user_status` (`user_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活探险(每天 3 趟,与挂机并行)';
+
+DROP TABLE IF EXISTS `game_homestead_rare_stat`;
+CREATE TABLE `game_homestead_rare_stat` (
+  `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
+  `item_code`  VARCHAR(24) NOT NULL COMMENT '稀有物编码(见 content/homestead/items.json)',
+  `since`      BIGINT      NOT NULL DEFAULT 0 COMMENT '距上次命中的完成次数(硬保底计数,命中归零)',
+  `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_item` (`user_id`, `item_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活稀有保底计数';
 
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (

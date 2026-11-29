@@ -5,8 +5,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 物品条目(content/homestead/items.json)。
- * category:MATERIAL(采集原料)/ PRODUCT(加工成品)/ RARE(稀有特产)。
- * buff 只挂在部分成品上:使用后给一段时间加成(kind=SPEED/XP/YIELD/RARE,target=GATHER/PROCESS/ALL)。
+ * category:MATERIAL(采集原料)/ PRODUCT(加工成品)/ RARE(稀有特产)/
+ *          FOOD(食物)/ DRINK(饮品)/ REPAIR(修具石)。
+ * buff 只挂在部分成品上:使用后给一段时间加成(kind=SPEED/XP/YIELD/RARE/POWER/HEAL 等)。
+ * carry=true 只有 FOOD/DRINK 允许,表示可以装进随身格(计划 §11.6)。
+ * expected_hours / min_level 只对稀有物有意义,装载时按来源动作耗时反算 ppm。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ItemDef(
@@ -15,15 +18,41 @@ public record ItemDef(
         @JsonProperty("name_en") String nameEn,
         @JsonProperty("category") String category,
         @JsonProperty("sell_price") long sellPrice,
-        @JsonProperty("buff") BuffDef buff) {
+        @JsonProperty("buff") BuffDef buff,
+        @JsonProperty("rarity") String rarity,
+        @JsonProperty("min_level") Integer minLevel,
+        @JsonProperty("expected_hours") Double expectedHours,
+        @JsonProperty("uses") String uses,
+        @JsonProperty("carry") Boolean carry) {
 
     public static final String CAT_MATERIAL = "MATERIAL";
     public static final String CAT_PRODUCT = "PRODUCT";
     public static final String CAT_RARE = "RARE";
+    public static final String CAT_FOOD = "FOOD";
+    public static final String CAT_DRINK = "DRINK";
+    public static final String CAT_REPAIR = "REPAIR";
+    public static final String CAT_SUPPLY = "SUPPLY";
+    public static final String CAT_BOOSTER = "BOOSTER";
+
+    public ItemDef {
+        minLevel = minLevel == null ? 0 : minLevel;
+        expectedHours = expectedHours == null ? 0.0 : expectedHours;
+        carry = carry != null && carry;
+    }
 
     /** 是否是可以吃/喝的料理 */
     public boolean consumable() {
         return buff != null;
+    }
+
+    /** 是否可装进随身格(只有 FOOD/DRINK) */
+    public boolean carryable() {
+        return carry && (CAT_FOOD.equals(category) || CAT_DRINK.equals(category));
+    }
+
+    /** 是否稀有物(带 expected_hours 的三档) */
+    public boolean rareDrop() {
+        return expectedHours > 0;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -37,5 +66,7 @@ public record ItemDef(
         public static final String KIND_XP = "XP";
         public static final String KIND_YIELD = "YIELD";
         public static final String KIND_RARE = "RARE";
+        public static final String KIND_POWER = "POWER";
+        public static final String KIND_HEAL = "HEAL";
     }
 }

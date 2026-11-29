@@ -1701,7 +1701,7 @@ export default {
       bag: 'Items',
       kinds: '{n} kinds',
       bagEmpty: 'Your item pouch is empty; gather something first.',
-      category: { MATERIAL: 'Materials', PRODUCT: 'Products', RARE: 'Rare finds' },
+      category: { MATERIAL: 'Materials', PRODUCT: 'Products', RARE: 'Rare finds', FOOD: 'Dishes', DRINK: 'Drinks' },
       sellPrice: 'each {n}',
       sellOne: 'Sell 1',
       sellAll: 'Sell all',

@@ -5,7 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 技能条目(content/homestead/skills.json)。
- * kind:GATHER(采集,动作不需要材料)/ PROCESS(加工,动作消耗材料)。
+ * kind:GATHER(采集,野外动作不耗材)/ PROCESS(加工,动作消耗材料)/
+ *      COMBAT(战斗,消耗补给并自动判定)/ REFINE(精炼,消耗材料或装备)。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SkillDef(
@@ -19,4 +20,6 @@ public record SkillDef(
 
     public static final String KIND_GATHER = "GATHER";
     public static final String KIND_PROCESS = "PROCESS";
+    public static final String KIND_COMBAT = "COMBAT";
+    public static final String KIND_REFINE = "REFINE";
 }

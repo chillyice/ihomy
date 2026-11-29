@@ -24,9 +24,9 @@ class HomesteadContentTest {
     @Test
     void loadsAllSevenFiles() {
         assertEquals(11, CONTENT.skills().size());
-        assertEquals(63, CONTENT.items().size());
-        assertEquals(66, CONTENT.actions().size());
-        assertEquals(66, CONTENT.tools().size());
+        assertEquals(127, CONTENT.items().size());
+        assertEquals(132, CONTENT.actions().size());
+        assertEquals(11, CONTENT.tools().size(), "一技能一件工具");
         assertEquals(44, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(4, CONTENT.gearSets().size());
@@ -35,7 +35,7 @@ class HomesteadContentTest {
         assertEquals(14, CONTENT.buildings().size());
         assertEquals(6, CONTENT.regions().size());
         assertEquals(7, CONTENT.shops().size());
-        assertEquals(100, CONTENT.maxLevel());
+        assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
     }
 
@@ -152,11 +152,12 @@ class HomesteadContentTest {
     }
 
     @Test
-    void everyActionHasItsOwnToolAndEverySkillHasSixActions() {
+    void everySkillHasTwelveActionsAndOneTool() {
         Set<String> toolCodes = new HashSet<>();
         CONTENT.tools().forEach(tool -> {
             assertTrue(toolCodes.add(tool.code()), "工具编码重复:" + tool.code());
-            assertNotNull(CONTENT.action(tool.action()), "工具指向不存在的动作:" + tool.code());
+            assertTrue(tool.perSkill(), "工具应一技能一件:" + tool.code());
+            assertNotNull(CONTENT.skill(tool.skill()), "工具指向不存在的技能:" + tool.code());
             assertEquals(HomesteadConst.MAX_TOOL_TIER, tool.steps().size(), "工具档数不符:" + tool.code());
             assertTrue(tool.requireLevel() > 0, "工具缺等级门槛:" + tool.code());
             assertTrue(!tool.effects().isEmpty(), "工具缺效果:" + tool.code());
@@ -165,13 +166,13 @@ class HomesteadContentTest {
             }
             assertNull(tool.nextStep(HomesteadConst.MAX_TOOL_TIER));
         });
-        assertEquals(CONTENT.actions().size(), CONTENT.tools().size(), "一个动作一件工具");
-        for (ActionDef action : CONTENT.actions()) {
-            assertNotNull(CONTENT.toolOfAction(action.code()), "缺少对应工具:" + action.code());
-        }
+        assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "一技能一件工具");
         for (SkillDef skill : CONTENT.skills()) {
-            assertEquals(6, CONTENT.actionsOf(skill.code()).size(), "每技能应有 6 个动作:" + skill.code());
-            assertEquals(6, CONTENT.toolsOfSkill(skill.code()).size(), "每技能应有 6 件工具:" + skill.code());
+            assertEquals(12, CONTENT.actionsOf(skill.code()).size(), "每技能应有 12 个动作:" + skill.code());
+            assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "每技能应有 1 件工具:" + skill.code());
+        }
+        for (ActionDef action : CONTENT.actions()) {
+            assertNotNull(CONTENT.toolForAction(action), "缺少对应工具:" + action.code());
         }
     }
 
@@ -241,10 +242,10 @@ class HomesteadContentTest {
         CONTENT.actions().forEach(a -> {
             a.inputs().forEach(i -> assertNotNull(CONTENT.item(i.item())));
             a.yields().forEach(y -> assertNotNull(CONTENT.item(y.item())));
-            if (a.rare() != null) {
-                assertNotNull(CONTENT.item(a.rare().item()));
-                assertTrue(a.rare().chanceBp() > 0, "稀有掉落应有概率:" + a.code());
-            }
+            a.rares().forEach(rare -> {
+                assertNotNull(CONTENT.item(rare.item()), "稀有掉落引用未知物品:" + a.code());
+                assertTrue(rare.chancePpm() > 0 || rare.chanceBp() > 0, "稀有掉落应有概率:" + a.code());
+            });
         });
         CONTENT.tools().forEach(t -> t.steps().forEach(s ->
                 s.materials().forEach(m -> assertNotNull(CONTENT.item(m.item())))));
@@ -262,12 +263,14 @@ class HomesteadContentTest {
             assertTrue(buff.bp() > 0, "buff 数值应为正:" + item.code());
             assertTrue(buff.minutes() > 0, "buff 时长应为正:" + item.code());
             assertTrue(Set.of(ItemDef.BuffDef.KIND_SPEED, ItemDef.BuffDef.KIND_XP,
-                            ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE).contains(buff.kind()),
+                            ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
+                            ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
-            assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS)
-                    .contains(buff.target()), "buff 目标非法:" + item.code());
+            assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
+                            EffectKind.TARGET_COMBAT).contains(buff.target()),
+                    "buff 目标非法:" + item.code());
         }
-        assertTrue(consumables >= 8, "料理种类偏少:" + consumables);
+        assertTrue(consumables >= 30, "料理种类偏少:" + consumables);
     }
 
     @Test

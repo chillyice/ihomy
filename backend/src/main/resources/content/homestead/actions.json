@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活动作表:11 技能 × 6 个动作。前 5 个基础档门槛 1/15/35/60/85,第 6 个是工坊动作(70 级 + 对应建筑 5 级)。rare.chanceBp 是每次完成的基础掉率(基点,320=3.2%),实际掉率再加装备/建筑/buff 的稀有加成,封顶 50%,掷点口径 mix64(seed^动作^次数),离线可复算。",
+  "comment": "小院慢生活动作表:11 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。生成器:scripts/homestead-content-gen.mjs。",
   "actions": [
     {
       "code": "PICK_TWIG",
@@ -14,101 +14,178 @@
           "item": "PINE_TWIG",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "GATHER_WOOD",
       "skill": "WOOD",
       "name": "拾干柴",
       "name_en": "Gather Firewood",
-      "level": 15,
+      "level": 13,
       "seconds": 5,
-      "xp": 16,
+      "xp": 13,
       "yields": [
         {
           "item": "DRY_WOOD",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "FELL_PINE",
       "skill": "WOOD",
       "name": "伐松木",
       "name_en": "Fell Pine",
-      "level": 35,
-      "seconds": 9,
-      "xp": 40,
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "PINE_LOG",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "FELL_CAMPHOR",
       "skill": "WOOD",
       "name": "伐香樟",
       "name_en": "Fell Camphor",
-      "level": 60,
-      "seconds": 15,
-      "xp": 85,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "FELL_REDWOOD",
       "skill": "WOOD",
       "name": "伐红杉",
       "name_en": "Fell Redwood",
-      "level": 85,
-      "seconds": 22,
-      "xp": 150,
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "REDWOOD",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "RECOVER_SUNKEN",
+      "skill": "WOOD",
+      "name": "捞阴沉木",
+      "name_en": "Recover Sunken Wood",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "SUNKEN_WOOD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SEEK_AGARWOOD",
+      "skill": "WOOD",
+      "name": "寻沉香",
+      "name_en": "Seek Agarwood",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "AGARWOOD",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "DRAGON_AMBER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CARVE_EBONY",
+      "skill": "WOOD",
+      "name": "凿乌木",
+      "name_en": "Carve Ebony",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "BLACK_EBONY",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FELL_IRONBIRCH",
+      "skill": "WOOD",
+      "name": "伐铁桦",
+      "name_en": "Fell Iron Birch",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "ANCIENT_HEART",
+      "skill": "WOOD",
+      "name": "千年树心",
+      "name_en": "Ancient Heartwood",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "GODWOOD_RITE",
+      "skill": "WOOD",
+      "name": "神木祭",
+      "name_en": "Godwood Rite",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "SORT_TIMBER",
       "skill": "WOOD",
-      "name": "理木场",
+      "name": "理木换料",
       "name_en": "Sort Timber",
       "level": 70,
-      "seconds": 12,
-      "xp": 110,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "CAMPHOR_WOOD",
@@ -125,11 +202,6 @@
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "PINE_RESIN",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "LUMBER_YARD",
       "require_building_level": 5
     },
@@ -139,108 +211,185 @@
       "name": "摘野莓",
       "name_en": "Pick Berries",
       "level": 1,
-      "seconds": 4,
-      "xp": 7,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "WILD_BERRY",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "PICK_MINT",
       "skill": "FORAGE",
       "name": "采薄荷",
-      "name_en": "Pick Mint",
-      "level": 15,
-      "seconds": 6,
-      "xp": 17,
+      "name_en": "Gather Mint",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "MINT",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "PICK_MUSHROOM",
       "skill": "FORAGE",
-      "name": "寻菌子",
-      "name_en": "Find Mushrooms",
-      "level": 35,
-      "seconds": 9,
-      "xp": 42,
+      "name": "拔菌子",
+      "name_en": "Pick Mushrooms",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "MUSHROOM",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "GATHER_HONEY",
       "skill": "FORAGE",
       "name": "取野蜜",
-      "name_en": "Harvest Honey",
-      "level": 60,
-      "seconds": 14,
-      "xp": 88,
+      "name_en": "Collect Honey",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "WILD_HONEY",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "DIG_GINSENG",
       "skill": "FORAGE",
       "name": "挖山参",
       "name_en": "Dig Ginseng",
-      "level": 85,
-      "seconds": 20,
-      "xp": 155,
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "GINSENG",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "PICK_DENDROBIUM",
+      "skill": "FORAGE",
+      "name": "采石斛",
+      "name_en": "Pick Dendrobium",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "DENDROBIUM",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SEEK_LINGZHI",
+      "skill": "FORAGE",
+      "name": "寻灵芝",
+      "name_en": "Seek Lingzhi",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "LINGZHI",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CLIMB_SNOWLOTUS",
+      "skill": "FORAGE",
+      "name": "攀雪莲",
+      "name_en": "Climb for Snow Lotus",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "SNOW_LOTUS",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_DRAGONGRASS",
+      "skill": "FORAGE",
+      "name": "得龙涎草",
+      "name_en": "Take Dragon Grass",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "DRAGON_GRASS",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HERB_GATHERING",
+      "skill": "FORAGE",
+      "name": "百草集",
+      "name_en": "Hundred Herbs",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "DRAGON_GRASS",
+          "qty": 2
+        }
       ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "NINE_LEAF_GANODERMA",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "IMMORTAL_HERB_FEAST",
+      "skill": "FORAGE",
+      "name": "仙草宴",
+      "name_en": "Immortal Herb Feast",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "DRAGON_GRASS",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "DRY_HERBS",
       "skill": "FORAGE",
-      "name": "晒药棚",
+      "name": "晾草药",
       "name_en": "Dry Herbs",
       "level": 70,
-      "seconds": 11,
-      "xp": 105,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "GINSENG",
@@ -261,11 +410,6 @@
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "FOUR_LEAF",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "HERB_SHED",
       "require_building_level": 5
     },
@@ -275,108 +419,185 @@
       "name": "钓溪鱼",
       "name_en": "Catch Stream Fish",
       "level": 1,
-      "seconds": 5,
-      "xp": 8,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "STREAM_FISH",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "CATCH_SHRIMP",
       "skill": "FISHING",
       "name": "捞河虾",
       "name_en": "Catch Shrimp",
-      "level": 15,
-      "seconds": 7,
-      "xp": 18,
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "RIVER_SHRIMP",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "CATCH_ROCKFISH",
       "skill": "FISHING",
       "name": "钓石斑",
       "name_en": "Catch Rock Fish",
-      "level": 35,
-      "seconds": 11,
-      "xp": 45,
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "ROCK_FISH",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CATCH_SILVER",
       "skill": "FISHING",
       "name": "钓银鳞",
       "name_en": "Catch Silver Fish",
-      "level": 60,
-      "seconds": 16,
-      "xp": 92,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "SILVER_FISH",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "CATCH_STURGEON",
       "skill": "FISHING",
-      "name": "守鲟鱼",
-      "name_en": "Catch Sturgeon",
-      "level": 85,
-      "seconds": 24,
-      "xp": 160,
+      "name": "搏鲟鱼",
+      "name_en": "Land a Sturgeon",
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "STURGEON",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "CATCH_KOI",
+      "skill": "FISHING",
+      "name": "钓锦鲤",
+      "name_en": "Catch a Koi",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "KOI",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "NIGHT_EEL",
+      "skill": "FISHING",
+      "name": "夜钓鳗鲡",
+      "name_en": "Night Eel Fishing",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "EEL",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "NIGHT_PEARL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DEEP_SHARK",
+      "skill": "FISHING",
+      "name": "深海鲛鱼",
+      "name_en": "Deep Sea Shark",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "SHARK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DRAGON_FISH_LEGEND",
+      "skill": "FISHING",
+      "name": "龙鱼传说",
+      "name_en": "Legend of the Dragon Fish",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "DRAGON_FISH",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FISH_KING",
+      "skill": "FISHING",
+      "name": "鱼王出水",
+      "name_en": "Fish King",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "DRAGON_FISH",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "FISH_GOD_RITE",
+      "skill": "FISHING",
+      "name": "渔神祭",
+      "name_en": "Fisher God Rite",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "DRAGON_FISH",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "SALT_CATCH",
       "skill": "FISHING",
-      "name": "鱼塘腌晒",
+      "name": "盐渍鱼获",
       "name_en": "Salt the Catch",
       "level": 70,
-      "seconds": 13,
-      "xp": 115,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "STURGEON",
@@ -393,122 +614,194 @@
           "qty": 3
         }
       ],
-      "rare": {
-        "item": "PEARL",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "FISH_POND",
       "require_building_level": 5
     },
     {
       "code": "PICK_PEBBLE",
       "skill": "STONE",
-      "name": "捡卵石",
+      "name": "拾卵石",
       "name_en": "Pick Pebbles",
       "level": 1,
-      "seconds": 4,
-      "xp": 7,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "PEBBLE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "PICK_BLUESTONE",
       "skill": "STONE",
       "name": "捡青石",
-      "name_en": "Pick Bluestone",
-      "level": 15,
-      "seconds": 7,
-      "xp": 18,
+      "name_en": "Gather Bluestone",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "BLUESTONE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "POLISH_WHETSTONE",
       "skill": "STONE",
-      "name": "磨磨石",
-      "name_en": "Polish Whetstone",
-      "level": 35,
-      "seconds": 10,
-      "xp": 44,
+      "name": "磨砺石",
+      "name_en": "Polish a Whetstone",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "WHETSTONE",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEEK_INKSTONE",
       "skill": "STONE",
-      "name": "寻砚石",
+      "name": "采砚石",
       "name_en": "Seek Inkstone",
-      "level": 60,
-      "seconds": 15,
-      "xp": 90,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "INKSTONE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "MINE_JADE",
       "skill": "STONE",
-      "name": "采玉矿",
+      "name": "凿玉矿",
       "name_en": "Mine Jade",
-      "level": 85,
-      "seconds": 23,
-      "xp": 158,
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "JADE_ORE",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "DIG_QUARTZ",
+      "skill": "STONE",
+      "name": "掘石英",
+      "name_en": "Dig Quartz",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "QUARTZ",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_INK_JADE",
+      "skill": "STONE",
+      "name": "取墨玉",
+      "name_en": "Take Ink Jade",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "INK_JADE",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "STAR_DUST",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DIG_METEOR",
+      "skill": "STONE",
+      "name": "挖陨铁",
+      "name_en": "Dig Meteor Iron",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "METEOR_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MINE_STARSTONE",
+      "skill": "STONE",
+      "name": "采星髓",
+      "name_en": "Mine Star Core",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "STAR_CORE_STONE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "JADE_HEART",
+      "skill": "STONE",
+      "name": "玉髓之心",
+      "name_en": "Heart of Jade",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "STAR_CORE_STONE",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "MOUNTAIN_RITE",
+      "skill": "STONE",
+      "name": "山神祭",
+      "name_en": "Mountain God Rite",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "STAR_CORE_STONE",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "CUT_JADE",
       "skill": "STONE",
-      "name": "石作坊",
+      "name": "切玉",
       "name_en": "Cut Jade",
       "level": 70,
-      "seconds": 13,
-      "xp": 112,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "JADE_ORE",
@@ -525,11 +818,6 @@
           "qty": 3
         }
       ],
-      "rare": {
-        "item": "AGATE",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "STONE_SHOP",
       "require_building_level": 5
     },
@@ -539,108 +827,185 @@
       "name": "挤羊奶",
       "name_en": "Milk the Goat",
       "level": 1,
-      "seconds": 5,
-      "xp": 8,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "MILK",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "COLLECT_EGG",
       "skill": "RANCH",
       "name": "捡禽蛋",
       "name_en": "Collect Eggs",
-      "level": 15,
-      "seconds": 6,
-      "xp": 17,
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "EGG",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "SHEAR_WOOL",
       "skill": "RANCH",
       "name": "剪羊毛",
       "name_en": "Shear Wool",
-      "level": 35,
-      "seconds": 10,
-      "xp": 44,
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "WOOL",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CHURN_CREAM",
       "skill": "RANCH",
       "name": "打奶油",
       "name_en": "Churn Cream",
-      "level": 60,
-      "seconds": 16,
-      "xp": 92,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "CREAM",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "COMB_CASHMERE",
       "skill": "RANCH",
       "name": "梳绒线",
       "name_en": "Comb Cashmere",
-      "level": 85,
-      "seconds": 22,
-      "xp": 156,
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "CASHMERE",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "COMB_CAMEL",
+      "skill": "RANCH",
+      "name": "剪驼绒",
+      "name_en": "Comb Camel Wool",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "CAMEL_WOOL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_MUSK",
+      "skill": "RANCH",
+      "name": "取麝香",
+      "name_en": "Take Musk",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "MUSK",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "GOLDEN_EGG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "COLLECT_FERRET",
+      "skill": "RANCH",
+      "name": "收雪貂绒",
+      "name_en": "Collect Ferret Down",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "FERRET_DOWN",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "QILIN_HORN_ACTION",
+      "skill": "RANCH",
+      "name": "得麒麟角",
+      "name_en": "Take a Qilin Horn",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "QILIN_HORN",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HERD_BLESSING",
+      "skill": "RANCH",
+      "name": "牧神祝福",
+      "name_en": "Herder Blessing",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "QILIN_HORN",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "HERD_FEAST",
+      "skill": "RANCH",
+      "name": "百畜宴",
+      "name_en": "Herd Feast",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "QILIN_HORN",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "RUN_FODDER",
       "skill": "RANCH",
-      "name": "畜棚喂料",
-      "name_en": "Run Fodder",
+      "name": "配饲料",
+      "name_en": "Mix Fodder",
       "level": 70,
-      "seconds": 12,
-      "xp": 110,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "WHEAT",
@@ -657,122 +1022,194 @@
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "GOLDEN_EGG",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "BARN",
       "require_building_level": 5
     },
     {
       "code": "SOW_BEAN",
       "skill": "FARM",
-      "name": "点豆子",
+      "name": "种豆",
       "name_en": "Sow Beans",
       "level": 1,
-      "seconds": 5,
-      "xp": 8,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "BEAN",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 320
-      }
+      ]
     },
     {
       "code": "HARVEST_WHEAT",
       "skill": "FARM",
-      "name": "割麦子",
+      "name": "收麦",
       "name_en": "Harvest Wheat",
-      "level": 15,
-      "seconds": 7,
-      "xp": 18,
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "WHEAT",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 290
-      }
+      ]
     },
     {
       "code": "PULL_FLAX",
       "skill": "FARM",
       "name": "拔亚麻",
       "name_en": "Pull Flax",
-      "level": 35,
-      "seconds": 10,
-      "xp": 44,
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "FLAX",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 260
-      }
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "REAP_BARLEY",
       "skill": "FARM",
-      "name": "收大麦",
+      "name": "割大麦",
       "name_en": "Reap Barley",
-      "level": 60,
-      "seconds": 15,
-      "xp": 90,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "BARLEY",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 230
-      }
+      ]
     },
     {
       "code": "PICK_SILK_LEAF",
       "skill": "FARM",
       "name": "采桑叶",
       "name_en": "Pick Mulberry Leaves",
-      "level": 85,
-      "seconds": 21,
-      "xp": 154,
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
       "yields": [
         {
           "item": "SILK_LEAF",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "HARVEST_RICE",
+      "skill": "FARM",
+      "name": "收稻米",
+      "name_en": "Harvest Rice",
+      "level": 62,
+      "seconds": 19,
+      "xp": 114,
+      "yields": [
+        {
+          "item": "RICE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PRESS_SESAME",
+      "skill": "FARM",
+      "name": "榨芝麻",
+      "name_en": "Press Sesame",
+      "level": 75,
+      "seconds": 24,
+      "xp": 168,
+      "yields": [
+        {
+          "item": "SESAME",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "FIVE_COLOR_COTTON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PICK_COTTON",
+      "skill": "FARM",
+      "name": "摘棉花",
+      "name_en": "Pick Cotton",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "COTTON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PICK_PEACH",
+      "skill": "FARM",
+      "name": "摘仙桃",
+      "name_en": "Pick an Immortal Peach",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "yields": [
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FIVE_GRAIN",
+      "skill": "FARM",
+      "name": "五谷丰",
+      "name_en": "Five Grain Harvest",
+      "level": 120,
+      "seconds": 44,
+      "xp": 462,
+      "yields": [
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "EARTH_RITE",
+      "skill": "FARM",
+      "name": "社日祭",
+      "name_en": "Earth God Rite",
+      "level": 140,
+      "seconds": 52,
+      "xp": 624,
+      "yields": [
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "THRESH_GRAIN",
       "skill": "FARM",
-      "name": "打谷场",
+      "name": "脱粒",
       "name_en": "Thresh Grain",
       "level": 70,
-      "seconds": 12,
-      "xp": 108,
+      "seconds": 20,
+      "xp": 150,
       "inputs": [
         {
           "item": "BARLEY",
@@ -789,22 +1226,17 @@
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 280
-      },
       "require_building": "THRESHING_FLOOR",
       "require_building_level": 5
     },
     {
       "code": "COOK_RICE",
       "skill": "COOKING",
-      "name": "柴火饭",
-      "name_en": "Cook Firewood Rice",
+      "name": "焖柴火饭",
+      "name_en": "Steam Wood-fire Rice",
       "level": 1,
-      "seconds": 6,
-      "xp": 10,
+      "seconds": 5,
+      "xp": 8,
       "inputs": [
         {
           "item": "BEAN",
@@ -816,21 +1248,16 @@
           "item": "RICE_MEAL",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 220
-      }
+      ]
     },
     {
       "code": "COOK_SOUP",
       "skill": "COOKING",
-      "name": "溪鱼汤",
+      "name": "煮溪鱼汤",
       "name_en": "Cook Fish Soup",
-      "level": 15,
-      "seconds": 9,
-      "xp": 22,
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
       "inputs": [
         {
           "item": "STREAM_FISH",
@@ -846,21 +1273,16 @@
           "item": "FISH_SOUP",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 210
-      }
+      ]
     },
     {
       "code": "COOK_STEW",
       "skill": "COOKING",
-      "name": "菌菇煲",
-      "name_en": "Cook Mushroom Stew",
-      "level": 35,
-      "seconds": 14,
-      "xp": 50,
+      "name": "炖菌菇煲",
+      "name_en": "Braise Mushroom Stew",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
       "inputs": [
         {
           "item": "MUSHROOM",
@@ -877,20 +1299,21 @@
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "COOK_HONEY_FRUIT",
       "skill": "COOKING",
-      "name": "蜜渍果",
-      "name_en": "Make Honeyed Fruit",
-      "level": 60,
-      "seconds": 18,
-      "xp": 95,
+      "name": "熬蜜渍果",
+      "name_en": "Simmer Honeyed Fruit",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
       "inputs": [
         {
           "item": "WILD_BERRY",
@@ -906,21 +1329,16 @@
           "item": "HONEY_FRUIT",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 190
-      }
+      ]
     },
     {
       "code": "COOK_FEAST",
       "skill": "COOKING",
-      "name": "百草宴",
-      "name_en": "Cook Herbal Feast",
-      "level": 85,
-      "seconds": 26,
-      "xp": 165,
+      "name": "烹百草宴",
+      "name_en": "Cook an Herbal Feast",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
       "inputs": [
         {
           "item": "GINSENG",
@@ -940,57 +1358,207 @@
           "item": "HERBAL_FEAST",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 180
-      }
+      ]
     },
     {
-      "code": "PREP_BANQUET",
+      "code": "BRAISE_BUDDHA",
       "skill": "COOKING",
-      "name": "灶房备宴",
-      "name_en": "Prepare a Banquet",
-      "level": 70,
-      "seconds": 16,
-      "xp": 120,
+      "name": "煨佛跳墙",
+      "name_en": "Braise Buddha Jumps Over the Wall",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
       "inputs": [
         {
-          "item": "FISH_SOUP",
+          "item": "DENDROBIUM",
+          "qty": 2
+        },
+        {
+          "item": "WILD_HONEY",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUDDHA_JUMP",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "EIGHT_TREASURE_SEAT",
+      "skill": "COOKING",
+      "name": "摆八珍席",
+      "name_en": "Lay the Eight Treasure Banquet",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "LINGZHI",
           "qty": 1
         },
         {
-          "item": "MUSHROOM_STEW",
+          "item": "RICE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "EIGHT_TREASURE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_IMPERIAL",
+      "skill": "COOKING",
+      "name": "制御膳",
+      "name_en": "Prepare an Imperial Dish",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "SNOW_LOTUS",
+          "qty": 1
+        },
+        {
+          "item": "KOI",
+          "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "IMPERIAL_DISH",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HOLD_IMMORTAL",
+      "skill": "COOKING",
+      "name": "办仙宴",
+      "name_en": "Hold an Immortal Banquet",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "DRAGON_GRASS",
+          "qty": 1
+        },
+        {
+          "item": "IMMORTAL_PEACH",
           "qty": 1
         }
       ],
       "yields": [
         {
-          "item": "HONEY_FRUIT",
+          "item": "IMMORTAL_BANQUET",
           "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SEVEN_STAR",
+      "skill": "COOKING",
+      "name": "七星宴",
+      "name_en": "Seven Star Banquet",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "IMMORTAL_BANQUET",
+          "qty": 2
         },
         {
-          "item": "RICE_MEAL",
+          "item": "QILIN_HORN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "NINE_TREASURE_STEW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "CHEF_SCROLL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "GRANDMASTER_FEAST",
+      "skill": "COOKING",
+      "name": "宗师宴",
+      "name_en": "Grandmaster Feast",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "IMMORTAL_BANQUET",
+          "qty": 3
+        },
+        {
+          "item": "QILIN_HORN",
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "STAR_SHARD",
-        "qty": 1,
-        "chanceBp": 200
-      },
+      "yields": [
+        {
+          "item": "FEAST_OF_VALOR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_BANQUET",
+      "skill": "COOKING",
+      "name": "备宴",
+      "name_en": "Prepare Banquet Supplies",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "HERBAL_FEAST",
+          "qty": 1
+        },
+        {
+          "item": "IMPERIAL_DISH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "FIELD_RATION",
+          "qty": 1
+        },
+        {
+          "item": "HERBAL_MEAL",
+          "qty": 1
+        }
+      ],
       "require_building": "STOVE_HOUSE",
       "require_building_level": 5
     },
     {
       "code": "BREW_BERRY",
       "skill": "BREWING",
-      "name": "莓子酿",
+      "name": "酿莓子酒",
       "name_en": "Brew Berry Wine",
       "level": 1,
-      "seconds": 10,
-      "xp": 12,
+      "seconds": 5,
+      "xp": 8,
       "inputs": [
         {
           "item": "WILD_BERRY",
@@ -1002,21 +1570,16 @@
           "item": "BERRY_WINE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 220
-      }
+      ]
     },
     {
       "code": "BREW_MINT",
       "skill": "BREWING",
-      "name": "薄荷露",
-      "name_en": "Brew Mint Dew",
-      "level": 15,
-      "seconds": 14,
-      "xp": 26,
+      "name": "蒸薄荷露",
+      "name_en": "Distill Mint Dew",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
       "inputs": [
         {
           "item": "MINT",
@@ -1028,51 +1591,47 @@
           "item": "MINT_DEW",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 210
-      }
+      ]
     },
     {
-      "code": "BREW_SAUCE",
+      "code": "BREW_SPRING",
       "skill": "BREWING",
-      "name": "菌香酱",
-      "name_en": "Brew Mushroom Sauce",
-      "level": 35,
-      "seconds": 18,
-      "xp": 55,
+      "name": "酿清泉酿",
+      "name_en": "Brew Spring Wine",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
       "inputs": [
         {
-          "item": "MUSHROOM",
-          "qty": 3
+          "item": "MINT",
+          "qty": 2
         },
         {
-          "item": "STREAM_FISH",
+          "item": "DRY_WOOD",
           "qty": 1
         }
       ],
       "yields": [
         {
-          "item": "MUSHROOM_SAUCE",
+          "item": "SPRING_BREW",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BREW_AGED",
       "skill": "BREWING",
-      "name": "陈年酿",
-      "name_en": "Brew Aged Wine",
-      "level": 60,
-      "seconds": 26,
-      "xp": 110,
+      "name": "窖陈年酿",
+      "name_en": "Cellar Aged Wine",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
       "inputs": [
         {
           "item": "BERRY_WINE",
@@ -1088,21 +1647,16 @@
           "item": "AGED_WINE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 190
-      }
+      ]
     },
     {
       "code": "BREW_GINSENG",
       "skill": "BREWING",
-      "name": "参茸酒",
-      "name_en": "Brew Ginseng Wine",
-      "level": 85,
-      "seconds": 34,
-      "xp": 180,
+      "name": "浸参茸酒",
+      "name_en": "Steep Ginseng Wine",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
       "inputs": [
         {
           "item": "GINSENG",
@@ -1118,42 +1672,192 @@
           "item": "GINSENG_BREW",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 180
-      }
+      ]
     },
     {
-      "code": "BLEND_WINE",
+      "code": "SEAL_HUADIAO",
       "skill": "BREWING",
-      "name": "酒窖勾调",
-      "name_en": "Blend in the Cellar",
-      "level": 70,
-      "seconds": 20,
-      "xp": 130,
+      "name": "封花雕",
+      "name_en": "Seal Hua Diao",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
       "inputs": [
         {
           "item": "AGED_WINE",
+          "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "HUA_DIAO",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BURY_NUERHONG",
+      "skill": "BREWING",
+      "name": "埋女儿红",
+      "name_en": "Bury Nu'er Hong",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "GINSENG_BREW",
+          "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "NU_ER_HONG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_DRAGONBREW",
+      "skill": "BREWING",
+      "name": "取龙涎酿",
+      "name_en": "Draw Dragon Brew",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "HUA_DIAO",
+          "qty": 1
+        },
+        {
+          "item": "DRAGON_GRASS",
           "qty": 1
         }
       ],
       "yields": [
         {
-          "item": "BERRY_WINE",
-          "qty": 3
+          "item": "DRAGON_BREW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_IMMORTAL_BREW",
+      "skill": "BREWING",
+      "name": "成仙醪",
+      "name_en": "Finish Immortal Brew",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "NU_ER_HONG",
+          "qty": 1
         },
         {
-          "item": "MINT_DEW",
+          "item": "IMMORTAL_PEACH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "IMMORTAL_BREW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CENTURY_CELLAR",
+      "skill": "BREWING",
+      "name": "百年窖",
+      "name_en": "Century Cellar",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "DRAGON_BREW",
+          "qty": 2
+        },
+        {
+          "item": "BARLEY",
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 200
-      },
+      "yields": [
+        {
+          "item": "BRAVE_WINE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "IMMORTAL_DEW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DRUNK_IMMORTAL",
+      "skill": "BREWING",
+      "name": "醉仙酿",
+      "name_en": "Drunken Immortal Brew",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "IMMORTAL_BREW",
+          "qty": 2
+        },
+        {
+          "item": "SESAME",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "FIRE_BREW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BLEND_WINE",
+      "skill": "BREWING",
+      "name": "调酒",
+      "name_en": "Blend Wine",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "AGED_WINE",
+          "qty": 1
+        },
+        {
+          "item": "HUA_DIAO",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BRAVE_WINE",
+          "qty": 2
+        },
+        {
+          "item": "FIRE_BREW",
+          "qty": 1
+        }
+      ],
       "require_building": "WINE_CELLAR",
       "require_building_level": 5
     },
@@ -1163,8 +1867,8 @@
       "name": "点鲜酪",
       "name_en": "Set Fresh Cheese",
       "level": 1,
-      "seconds": 8,
-      "xp": 12,
+      "seconds": 5,
+      "xp": 8,
       "inputs": [
         {
           "item": "MILK",
@@ -1176,21 +1880,16 @@
           "item": "FRESH_CHEESE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 220
-      }
+      ]
     },
     {
       "code": "CHURN_BUTTER",
       "skill": "DAIRY",
       "name": "打黄油",
       "name_en": "Churn Butter",
-      "level": 15,
-      "seconds": 11,
-      "xp": 26,
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
       "inputs": [
         {
           "item": "CREAM",
@@ -1202,21 +1901,16 @@
           "item": "BUTTER",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 210
-      }
+      ]
     },
     {
       "code": "AGE_CHEESE",
       "skill": "DAIRY",
       "name": "熟成酪",
       "name_en": "Age the Cheese",
-      "level": 35,
-      "seconds": 16,
-      "xp": 58,
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
       "inputs": [
         {
           "item": "FRESH_CHEESE",
@@ -1229,20 +1923,21 @@
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BAKE_CREAM_CAKE",
       "skill": "DAIRY",
-      "name": "烤奶糕",
-      "name_en": "Bake Cream Cake",
-      "level": 60,
-      "seconds": 22,
-      "xp": 112,
+      "name": "蒸奶糕",
+      "name_en": "Steam Cream Cake",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
       "inputs": [
         {
           "item": "BUTTER",
@@ -1262,21 +1957,16 @@
           "item": "CREAM_CAKE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 190
-      }
+      ]
     },
     {
       "code": "MAKE_CASHMERE_CHEESE",
       "skill": "DAIRY",
-      "name": "绒酪",
+      "name": "制绒酪",
       "name_en": "Make Cashmere Cheese",
-      "level": 85,
-      "seconds": 30,
-      "xp": 178,
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
       "inputs": [
         {
           "item": "CASHMERE",
@@ -1292,42 +1982,196 @@
           "item": "CASHMERE_CHEESE",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 180
-      }
+      ]
     },
     {
-      "code": "PRESS_WHEEL",
+      "code": "RENDER_GHEE",
       "skill": "DAIRY",
-      "name": "乳坊压酪",
-      "name_en": "Press a Wheel",
-      "level": 70,
-      "seconds": 18,
-      "xp": 128,
+      "name": "炼酥油",
+      "name_en": "Render Ghee",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
       "inputs": [
         {
-          "item": "AGED_CHEESE",
+          "item": "BUTTER",
+          "qty": 2
+        },
+        {
+          "item": "MILK",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "GHEE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BOIL_MILK_TEA",
+      "skill": "DAIRY",
+      "name": "煮奶茶",
+      "name_en": "Boil Milk Tea",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "MILK",
+          "qty": 2
+        },
+        {
+          "item": "SILK_LEAF",
           "qty": 1
         }
       ],
       "yields": [
         {
-          "item": "FRESH_CHEESE",
+          "item": "MILK_TEA",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "SNOW_MILK_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "DRY_BUTTER_TEA",
+      "skill": "DAIRY",
+      "name": "晾酥油茶",
+      "name_en": "Brew Butter Tea",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "GHEE",
+          "qty": 1
+        },
+        {
+          "item": "MILK",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUTTER_TEA",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SET_JADE_MILK",
+      "skill": "DAIRY",
+      "name": "凝玉乳饮",
+      "name_en": "Set Jade Milk",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "CASHMERE_CHEESE",
+          "qty": 1
+        },
+        {
+          "item": "GHEE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "JADE_MILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MILK_RITE",
+      "skill": "DAIRY",
+      "name": "乳神祭",
+      "name_en": "Milk God Rite",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "GHEE",
+          "qty": 2
+        },
+        {
+          "item": "QILIN_HORN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "JADE_MILK",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "SNOW_FEAST",
+      "skill": "DAIRY",
+      "name": "雪域奶宴",
+      "name_en": "Snowland Milk Feast",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "GHEE",
           "qty": 3
+        },
+        {
+          "item": "BUTTER",
+          "qty": 2
+        },
+        {
+          "item": "QILIN_HORN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "JADE_MILK",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "PRESS_WHEEL",
+      "skill": "DAIRY",
+      "name": "压轮",
+      "name_en": "Press the Wheel",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "AGED_CHEESE",
+          "qty": 1
         },
         {
           "item": "BUTTER",
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 200
-      },
+      "yields": [
+        {
+          "item": "MILK_TEA",
+          "qty": 2
+        },
+        {
+          "item": "BUTTER_TEA",
+          "qty": 1
+        }
+      ],
       "require_building": "DAIRY_HOUSE",
       "require_building_level": 5
     },
@@ -1337,8 +2181,8 @@
       "name": "织亚麻布",
       "name_en": "Weave Linen",
       "level": 1,
-      "seconds": 9,
-      "xp": 12,
+      "seconds": 5,
+      "xp": 8,
       "inputs": [
         {
           "item": "FLAX",
@@ -1350,21 +2194,16 @@
           "item": "LINEN_CLOTH",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 220
-      }
+      ]
     },
     {
       "code": "WEAVE_WOOL",
       "skill": "SEWING",
-      "name": "织羊毛呢",
-      "name_en": "Weave Wool Cloth",
-      "level": 15,
-      "seconds": 13,
-      "xp": 27,
+      "name": "纺羊毛呢",
+      "name_en": "Spin Wool Cloth",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
       "inputs": [
         {
           "item": "WOOL",
@@ -1376,21 +2215,16 @@
           "item": "WOOL_CLOTH",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 210
-      }
+      ]
     },
     {
       "code": "WEAVE_SILK",
       "skill": "SEWING",
-      "name": "缫绢帛",
+      "name": "织绢帛",
       "name_en": "Weave Silk",
-      "level": 35,
-      "seconds": 18,
-      "xp": 58,
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
       "inputs": [
         {
           "item": "SILK_LEAF",
@@ -1403,20 +2237,21 @@
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEW_COAT",
       "skill": "SEWING",
       "name": "缝棉袍",
       "name_en": "Sew a Padded Coat",
-      "level": 60,
-      "seconds": 24,
-      "xp": 115,
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
       "inputs": [
         {
           "item": "WOOL_CLOTH",
@@ -1432,21 +2267,16 @@
           "item": "PADDED_COAT",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 190
-      }
+      ]
     },
     {
       "code": "WEAVE_BROCADE",
       "skill": "SEWING",
-      "name": "织云锦",
-      "name_en": "Weave Brocade",
-      "level": 85,
-      "seconds": 32,
-      "xp": 182,
+      "name": "绣云锦",
+      "name_en": "Embroider Brocade",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
       "inputs": [
         {
           "item": "SILK_BOLT",
@@ -1462,21 +2292,172 @@
           "item": "BROCADE",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "WEAVE_SHU",
+      "skill": "SEWING",
+      "name": "织蜀锦",
+      "name_en": "Weave Shu Brocade",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "SILK_BOLT",
+          "qty": 2
+        },
+        {
+          "item": "SILK_LEAF",
+          "qty": 4
+        }
       ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 180
-      }
+      "yields": [
+        {
+          "item": "SHU_BROCADE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CUT_MERMAID_SILK",
+      "skill": "SEWING",
+      "name": "裁鲛绡",
+      "name_en": "Cut Mermaid Silk",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "BROCADE",
+          "qty": 1
+        },
+        {
+          "item": "SILK_BOLT",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "MERMAID_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "EMBROIDER_DRAGON",
+      "skill": "SEWING",
+      "name": "绣龙绸",
+      "name_en": "Embroider Dragon Satin",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "MERMAID_SILK",
+          "qty": 1
+        },
+        {
+          "item": "SILK_LEAF",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRAGON_SATIN",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SEW_SILKWORM_ROBE",
+      "skill": "SEWING",
+      "name": "缝天蚕衣",
+      "name_en": "Sew a Silkworm Robe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "DRAGON_SATIN",
+          "qty": 1
+        },
+        {
+          "item": "CASHMERE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILKWORM_ROBE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PATCHWORK_ROBE",
+      "skill": "SEWING",
+      "name": "百衲衣",
+      "name_en": "Patchwork Robe",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "BROCADE",
+          "qty": 3
+        },
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILKWORM_ROBE",
+          "qty": 2
+        }
+      ],
+      "rares": [
+        {
+          "item": "TENCEL_COCOON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "WEDDING_DRESS",
+      "skill": "SEWING",
+      "name": "嫁衣",
+      "name_en": "Wedding Dress",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "DRAGON_SATIN",
+          "qty": 2
+        },
+        {
+          "item": "SHU_BROCADE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILKWORM_ROBE",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "DYE_CLOTH",
       "skill": "SEWING",
-      "name": "染坊上色",
-      "name_en": "Dye the Cloth",
+      "name": "染布",
+      "name_en": "Dye Cloth",
       "level": 70,
-      "seconds": 20,
-      "xp": 132,
+      "seconds": 30,
+      "xp": 180,
       "inputs": [
         {
           "item": "FLAX",
@@ -1497,11 +2478,6 @@
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "AMBER",
-        "qty": 1,
-        "chanceBp": 200
-      },
       "require_building": "DYE_WORKS",
       "require_building_level": 5
     },
@@ -1509,10 +2485,10 @@
       "code": "CRAFT_BASIN",
       "skill": "CRAFT",
       "name": "箍木盆",
-      "name_en": "Make a Basin",
+      "name_en": "Hoop a Basin",
       "level": 1,
-      "seconds": 8,
-      "xp": 12,
+      "seconds": 5,
+      "xp": 8,
       "inputs": [
         {
           "item": "PINE_TWIG",
@@ -1524,21 +2500,16 @@
           "item": "WOODEN_BASIN",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 220
-      }
+      ]
     },
     {
       "code": "CRAFT_STOOL",
       "skill": "CRAFT",
-      "name": "打木凳",
+      "name": "做木凳",
       "name_en": "Make a Stool",
-      "level": 15,
-      "seconds": 12,
-      "xp": 27,
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
       "inputs": [
         {
           "item": "DRY_WOOD",
@@ -1550,21 +2521,16 @@
           "item": "WOODEN_STOOL",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 210
-      }
+      ]
     },
     {
       "code": "CRAFT_MILL",
       "skill": "CRAFT",
       "name": "凿石磨",
       "name_en": "Carve a Stone Mill",
-      "level": 35,
-      "seconds": 18,
-      "xp": 58,
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
       "inputs": [
         {
           "item": "BLUESTONE",
@@ -1581,20 +2547,21 @@
           "qty": 1
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 200
-      }
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CRAFT_BOX",
       "skill": "CRAFT",
-      "name": "做木匣",
-      "name_en": "Make a Wooden Box",
-      "level": 60,
-      "seconds": 22,
-      "xp": 110,
+      "name": "打木匣",
+      "name_en": "Build a Wooden Box",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
       "inputs": [
         {
           "item": "CAMPHOR_WOOD",
@@ -1610,21 +2577,16 @@
           "item": "WOODEN_BOX",
           "qty": 1
         }
-      ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 190
-      }
+      ]
     },
     {
       "code": "CRAFT_CABINET",
       "skill": "CRAFT",
-      "name": "打红木柜",
+      "name": "制红木柜",
       "name_en": "Make a Redwood Cabinet",
-      "level": 85,
-      "seconds": 30,
-      "xp": 180,
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
       "inputs": [
         {
           "item": "REDWOOD",
@@ -1640,21 +2602,172 @@
           "item": "REDWOOD_CABINET",
           "qty": 1
         }
+      ]
+    },
+    {
+      "code": "CARVE_SHELF",
+      "skill": "CRAFT",
+      "name": "雕花架",
+      "name_en": "Carve a Shelf",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "SUNKEN_WOOD",
+          "qty": 2
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 1
+        }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 180
-      }
+      "yields": [
+        {
+          "item": "CARVED_SHELF",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BUILD_SCREEN",
+      "skill": "CRAFT",
+      "name": "装紫檀屏",
+      "name_en": "Assemble a Sandalwood Screen",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "AGARWOOD",
+          "qty": 1
+        },
+        {
+          "item": "CAMPHOR_WOOD",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "SANDALWOOD_SCREEN",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "BUILD_MECHANISM",
+      "skill": "CRAFT",
+      "name": "造机关匣",
+      "name_en": "Build a Mechanism Box",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "BLACK_EBONY",
+          "qty": 2
+        },
+        {
+          "item": "QUARTZ",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "MECHANISM_BOX",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SOLVE_LUBAN_LOCK",
+      "skill": "CRAFT",
+      "name": "解鲁班锁",
+      "name_en": "Solve the Lu Ban Lock",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 1
+        },
+        {
+          "item": "INK_JADE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "LU_BAN_LOCK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "LU_BAN_RITE",
+      "skill": "CRAFT",
+      "name": "鲁班祭",
+      "name_en": "Lu Ban Rite",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "REDWOOD_CABINET",
+          "qty": 2
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "LU_BAN_LOCK",
+          "qty": 2
+        }
+      ],
+      "rares": [
+        {
+          "item": "HEAVEN_CRAFT_SCROLL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HEAVEN_WORKSHOP",
+      "skill": "CRAFT",
+      "name": "天工坊",
+      "name_en": "Heavenly Workshop",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 2
+        },
+        {
+          "item": "QUARTZ",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "LU_BAN_LOCK",
+          "qty": 3
+        }
+      ]
     },
     {
       "code": "REPAIR_BENCH",
       "skill": "CRAFT",
-      "name": "木工坊",
-      "name_en": "Repair the Bench",
+      "name": "修工作台",
+      "name_en": "Repair the Workbench",
       "level": 70,
-      "seconds": 18,
-      "xp": 126,
+      "seconds": 30,
+      "xp": 180,
       "inputs": [
         {
           "item": "WOODEN_BOX",
@@ -1675,11 +2788,6 @@
           "qty": 2
         }
       ],
-      "rare": {
-        "item": "OLD_COIN",
-        "qty": 1,
-        "chanceBp": 200
-      },
       "require_building": "WORKSHOP",
       "require_building_level": 5
     }

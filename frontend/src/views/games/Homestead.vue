@@ -328,8 +328,8 @@
                 <p class="hs-card-line">{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}</p>
                 <p v-if="row.inputsText" class="hs-card-line">{{ $t('games.homestead.actionIn', { list: row.inputsText }) }}</p>
                 <p class="hs-card-line">{{ $t('games.homestead.actionOut', { list: row.outputsText }) }}</p>
-                <p v-if="row.rareText" class="hs-card-line is-rare">
-                  {{ $t('games.homestead.actionRare', { p: row.rarePercent, list: row.rareText }) }}
+                <p v-for="(rare, ri) in row.rareRows" :key="ri" class="hs-card-line is-rare">
+                  {{ $t('games.homestead.actionRare', { p: rare.percent, list: rare.text }) }}
                 </p>
                 <p v-if="row.missingText" class="hs-card-line is-warn">
                   {{ $t('games.homestead.actionMissing', { list: row.missingText }) }}
@@ -412,7 +412,7 @@
                     {{ tool.maxed ? $t('games.homestead.toolMaxed') : $t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) }}
                   </b>
                 </div>
-                <p class="hs-tool-sub">{{ tool.actionName }}</p>
+                <p class="hs-tool-sub">{{ tool.subText }}</p>
                 <i class="hs-steps"><b v-for="step in tool.max" :key="step" :class="{ 'is-on': step <= tool.tier }"></b></i>
                 <p v-if="tool.effectText" class="hs-tool-effect">{{ tool.effectText }}</p>
                 <div class="hs-tool-foot">
@@ -842,7 +842,7 @@ const TABS = [
   { value: 'EXPLORE', key: 'games.homestead.tabExplore' },
   { value: 'YARD', key: 'games.homestead.tabYard' },
 ]
-const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'RARE']
+const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE']
 
 const router = useRouter()
 const { t, te, locale } = useI18n()
@@ -903,11 +903,16 @@ const buildingMap = computed(() => byCode(content.value?.buildings))
 const rarityMap = computed(() => byCode(content.value?.rarities))
 const setMap = computed(() => byCode(content.value?.sets))
 const regionMap = computed(() => byCode(content.value?.regions))
-const toolByAction = computed(() => {
+/** 工具索引:一门技能一件(tool.skill);旧内容按单个动作(tool.action),两种键都建 */
+const toolIndex = computed(() => {
   const out = {}
-  for (const tool of content.value?.tools || []) out[tool.action] = tool
+  for (const tool of content.value?.tools || []) {
+    if (tool.action) out['action:' + tool.action] = tool
+    if (tool.skill) out['skill:' + tool.skill] = tool
+  }
   return out
 })
+const toolOf = (action) => (action ? toolIndex.value['action:' + action.code] || toolIndex.value['skill:' + action.skill] || null : null)
 const gearFamilies = computed(() => content.value?.gearFamilies || [])
 const loadoutFree = computed(() => Number(content.value?.loadoutFree) || 2)
 const rerollCoins = computed(() => Number(content.value?.rerollCoins) || 0)
@@ -990,7 +995,7 @@ const skills = computed(() =>
 const skillRows = skills
 
 const currentAction = computed(() => (currentCode.value ? actionMap.value[currentCode.value] || null : null))
-const currentTool = computed(() => (currentCode.value ? toolByAction.value[currentCode.value] || null : null))
+const currentTool = computed(() => toolOf(currentAction.value))
 const currentTier = computed(() => (currentTool.value ? tierByTool.value[currentTool.value.code] || 0 : 0))
 const workingSkill = computed(() => currentAction.value?.skill || '')
 const activeSkill = computed(() => selectedSkill.value || workingSkill.value || skills.value[0]?.code || '')
@@ -1001,7 +1006,7 @@ const currentIcon = computed(() => {
 
 /** 某一门工作吃到的加成:从服务端给的总量里换掉「当前动作的工具」那一份 */
 const bonusOf = (actionCode) => {
-  const tool = toolByAction.value[actionCode] || null
+  const tool = toolOf(actionMap.value[actionCode])
   return actionBonus(bonus.value, currentTool.value, currentTier.value, tool, tool ? tierByTool.value[tool.code] || 0 : 0)
 }
 const xpText = (baseXp, xpBp) => {
@@ -1098,8 +1103,9 @@ const actionRows = computed(() =>
     const missing = inputs.filter((need) => (inventory.value[need.item] || 0) < need.qty)
     const amountText = (need) => `${itemName(need.item)} ×${need.qty}`
     const state_ = actionState(def, level, inventory.value, buildingLevel(def.requireBuilding))
-    const tool = toolByAction.value[def.code]
+    const tool = toolOf(def)
     const tier = tool ? tierByTool.value[tool.code] || 0 : 0
+    const rares = def.rares || (def.rare ? [def.rare] : [])
     let tagText = ''
     if (state_ === 'LOCKED') tagText = t('games.homestead.actionLocked', { n: def.level })
     else if (state_ === 'BUILDING') {
@@ -1120,8 +1126,10 @@ const actionRows = computed(() =>
       current: currentCode.value === def.code,
       inputsText: inputs.map(amountText).join(listSep.value),
       outputsText: (def.yields || []).map(amountText).join(listSep.value),
-      rarePercent: def.rare ? chancePercent(Math.min(5000, Number(def.rare.chanceBp) + own.rareBp)) : 0,
-      rareText: def.rare ? amountText(def.rare) : '',
+      rareRows: rares.map((rare) => ({
+        percent: chancePercent(Math.min(5000, Number(rare.chanceBp) + own.rareBp)),
+        text: amountText(rare),
+      })),
       missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
       toolText: tool ? t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
     }
@@ -1227,45 +1235,31 @@ function lackTextOf(gap) {
   return rows.join(listSep.value)
 }
 
+/** 工具面板:一门技能只有一件工具,按当前技能取(不再按动作逐个列) */
 const toolRows = computed(() =>
-  activeActions.value.map((actionDef) => {
-    const tool = toolByAction.value[actionDef.code]
-    if (!tool) {
+  (content.value?.tools || [])
+    .filter((tool) => (tool.skill || actionMap.value[tool.action]?.skill) === activeSkill.value)
+    .map((tool) => {
+      const tier = tierByTool.value[tool.code] || 0
+      const steps = tool.steps || []
+      const step = steps[tier] || null
+      const gap = costGap(step, coins.value, inventory.value)
+      const levelOk = levelOf(tool.skill) >= (Number(tool.requireLevel) || 1)
       return {
-        code: actionDef.code,
-        name: '',
-        actionName: pickName(actionDef, locale.value),
-        tier: 0,
-        max: 0,
-        maxed: true,
-        ok: false,
-        costText: '',
-        lackText: '',
-        levelOk: true,
-        requireLevel: 1,
-        effectText: '',
+        code: tool.code,
+        name: pickName(tool, locale.value),
+        subText: pickDesc(tool, locale.value),
+        tier,
+        max: steps.length,
+        maxed: gap.maxed,
+        ok: gap.ok && levelOk,
+        costText: costTextOf(step),
+        lackText: lackTextOf(gap),
+        levelOk,
+        requireLevel: Number(tool.requireLevel) || 1,
+        effectText: effectsText(tool.effects),
       }
-    }
-    const tier = tierByTool.value[tool.code] || 0
-    const steps = tool.steps || []
-    const step = steps[tier] || null
-    const gap = costGap(step, coins.value, inventory.value)
-    const levelOk = levelOf(tool.skill) >= (Number(tool.requireLevel) || 1)
-    return {
-      code: tool.code,
-      name: pickName(tool, locale.value),
-      actionName: pickName(actionDef, locale.value),
-      tier,
-      max: steps.length,
-      maxed: gap.maxed,
-      ok: gap.ok && levelOk,
-      costText: costTextOf(step),
-      lackText: lackTextOf(gap),
-      levelOk,
-      requireLevel: Number(tool.requireLevel) || 1,
-      effectText: effectsText(tool.effects),
-    }
-  }),
+    }),
 )
 
 // ---------- 装备 ----------

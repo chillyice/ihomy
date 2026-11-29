@@ -1,0 +1,828 @@
+#!/usr/bin/env node
+/**
+ * 小院慢生活 · 内容表一次性生成器(仅初稿,不是运行时依赖)
+ *
+ * 依据 docs/设计想法/功能/小院慢生活-内容扩展计划.md §5–§9 生成:
+ *   - items.json    :每门技能 9 档产物 + 2 件稀有; FOOD/DRINK 带 buff 与 carry
+ *   - actions.json :每门技能 12 个动作(B1..B9 / M1 / M2 / W),稀有只挂 B3/B7/M1 之一
+ *   - tools.json   :一技能一件,T_<SKILL>,9 阶,效果按阶累加(min_tier 控制起始阶)
+ *   - enhance.json :0→+10 共用强化表(成功率/成本/修具石枚数)
+ *   - equipment.json:保留原 44 件蓝本,把强化档由 5 级续写到 10 级
+ *
+ * 战斗/精炼(COMBAT / REFINE)的内容留到 P2 再补,本脚本只产出采集 6 + 加工 5。
+ * 生成后先跑 HomesteadContent 装载校验与相关单测;数值微调请改脚本再重跑,不要手改产物再重跑。
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = join(ROOT, 'backend/src/main/resources/content/homestead');
+
+const read = (name) => JSON.parse(readFileSync(join(DIR, name), 'utf8'));
+const write = (name, value) => writeFileSync(join(DIR, name), JSON.stringify(value, null, 2) + '\n', 'utf8');
+
+// ---------------------------------------------------------------- 档位时间表(计划 §5)
+
+const BANDS = [
+  { key: 'B1', lv: 1, gather: [3, 6], process: [5, 8] },
+  { key: 'B2', lv: 13, gather: [5, 13], process: [8, 17] },
+  { key: 'B3', lv: 25, gather: [8, 27], process: [12, 33] },
+  { key: 'B4', lv: 37, gather: [11, 46], process: [16, 54] },
+  { key: 'B5', lv: 50, gather: [15, 75], process: [22, 88] },
+  { key: 'B6', lv: 62, gather: [19, 114], process: [28, 134] },
+  { key: 'B7', lv: 75, gather: [24, 168], process: [35, 196] },
+  { key: 'B8', lv: 88, gather: [30, 240], process: [44, 282] },
+  { key: 'B9', lv: 100, gather: [36, 338], process: [54, 406] },
+  { key: 'M1', lv: 120, gather: [44, 462], process: [66, 554] },
+  { key: 'M2', lv: 140, gather: [52, 624], process: [78, 748] },
+];
+/** 工坊动作:70 级 + 本技能场地 5 级;采集 20s/150xp、加工 30s/180xp */
+const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180] };
+
+// ---------------------------------------------------------------- 物品与动作表
+
+/**
+ * tier: 9 档主产物(category / sell / buff / carry)
+ * rares: [RARE, EPIC|LEGEND];min_level 与来源动作对齐(25 / 75 / 120)
+ * actions: 12 个动作(code, name, name_en),顺序 B1..B9 / M1 / M2 / W
+ * inputs: 加工动作的投入(按档位,数组下标 0..11 对应 12 个动作)
+ * workshopInputs / workshopYields: W 动作自己一套(采集是转换,加工是战斗向分支)
+ */
+const SKILLS = [
+  {
+    code: 'WOOD', kind: 'GATHER', tier: [
+      ['PINE_TWIG', '松枝', 'Pine Twig', 'MATERIAL', 2],
+      ['DRY_WOOD', '干柴', 'Dry Firewood', 'MATERIAL', 5],
+      ['PINE_LOG', '松木', 'Pine Log', 'MATERIAL', 14],
+      ['CAMPHOR_WOOD', '香樟木', 'Camphor Wood', 'MATERIAL', 38],
+      ['REDWOOD', '红杉木', 'Redwood', 'MATERIAL', 95],
+      ['SUNKEN_WOOD', '阴沉木', 'Sunken Wood', 'MATERIAL', 235],
+      ['AGARWOOD', '沉香', 'Agarwood', 'MATERIAL', 580],
+      ['BLACK_EBONY', '乌木', 'Black Ebony', 'MATERIAL', 1450],
+      ['IRON_BIRCH', '铁桦木', 'Iron Birch', 'MATERIAL', 3600],
+    ],
+    rares: [
+      ['PINE_RESIN', '松脂', 'Pine Resin', 'RARE', 25, 2, 60],
+      ['DRAGON_AMBER', '龙涎香', 'Ambergris', 'EPIC', 75, 12, 420],
+    ],
+    actions: [
+      ['PICK_TWIG', '捡松枝', 'Pick Pine Twigs'],
+      ['GATHER_WOOD', '拾干柴', 'Gather Firewood'],
+      ['FELL_PINE', '伐松木', 'Fell Pine'],
+      ['FELL_CAMPHOR', '伐香樟', 'Fell Camphor'],
+      ['FELL_REDWOOD', '伐红杉', 'Fell Redwood'],
+      ['RECOVER_SUNKEN', '捞阴沉木', 'Recover Sunken Wood'],
+      ['SEEK_AGARWOOD', '寻沉香', 'Seek Agarwood'],
+      ['CARVE_EBONY', '凿乌木', 'Carve Ebony'],
+      ['FELL_IRONBIRCH', '伐铁桦', 'Fell Iron Birch'],
+      ['ANCIENT_HEART', '千年树心', 'Ancient Heartwood'],
+      ['GODWOOD_RITE', '神木祭', 'Godwood Rite'],
+      ['SORT_TIMBER', '理木换料', 'Sort Timber'],
+    ],
+    workshop: {
+      inputs: [['CAMPHOR_WOOD', 2]],
+      yields: [['PINE_LOG', 3], ['DRY_WOOD', 2]],
+    },
+  },
+  {
+    code: 'FORAGE', kind: 'GATHER', tier: [
+      ['WILD_BERRY', '野莓', 'Wild Berry', 'MATERIAL', 3],
+      ['MINT', '薄荷', 'Mint', 'MATERIAL', 4],
+      ['MUSHROOM', '菌子', 'Mushroom', 'MATERIAL', 9],
+      ['WILD_HONEY', '野蜜', 'Wild Honey', 'MATERIAL', 30],
+      ['GINSENG', '山参', 'Wild Ginseng', 'MATERIAL', 80],
+      ['DENDROBIUM', '石斛', 'Dendrobium', 'MATERIAL', 200],
+      ['LINGZHI', '灵芝', 'Lingzhi', 'MATERIAL', 500],
+      ['SNOW_LOTUS', '雪莲', 'Snow Lotus', 'MATERIAL', 1250],
+      ['DRAGON_GRASS', '龙涎草', 'Dragon Grass', 'MATERIAL', 3100],
+    ],
+    rares: [
+      ['FOUR_LEAF', '四叶草', 'Four-leaf Clover', 'RARE', 25, 2, 70],
+      ['NINE_LEAF_GANODERMA', '九叶灵芝', 'Nine-leaf Ganoderma', 'LEGEND', 120, 300, 3200],
+    ],
+    actions: [
+      ['PICK_BERRY', '摘野莓', 'Pick Berries'],
+      ['PICK_MINT', '采薄荷', 'Gather Mint'],
+      ['PICK_MUSHROOM', '拔菌子', 'Pick Mushrooms'],
+      ['GATHER_HONEY', '取野蜜', 'Collect Honey'],
+      ['DIG_GINSENG', '挖山参', 'Dig Ginseng'],
+      ['PICK_DENDROBIUM', '采石斛', 'Pick Dendrobium'],
+      ['SEEK_LINGZHI', '寻灵芝', 'Seek Lingzhi'],
+      ['CLIMB_SNOWLOTUS', '攀雪莲', 'Climb for Snow Lotus'],
+      ['TAKE_DRAGONGRASS', '得龙涎草', 'Take Dragon Grass'],
+      ['HERB_GATHERING', '百草集', 'Hundred Herbs'],
+      ['IMMORTAL_HERB_FEAST', '仙草宴', 'Immortal Herb Feast'],
+      ['DRY_HERBS', '晾草药', 'Dry Herbs'],
+    ],
+    workshop: {
+      inputs: [['GINSENG', 1], ['MINT', 3]],
+      yields: [['WILD_HONEY', 1], ['MUSHROOM', 2]],
+    },
+  },
+  {
+    code: 'FISHING', kind: 'GATHER', tier: [
+      ['STREAM_FISH', '溪鱼', 'Stream Fish', 'MATERIAL', 4],
+      ['RIVER_SHRIMP', '河虾', 'River Shrimp', 'MATERIAL', 7],
+      ['ROCK_FISH', '石斑', 'Rock Fish', 'MATERIAL', 16],
+      ['SILVER_FISH', '银鳞鱼', 'Silver Fish', 'MATERIAL', 42],
+      ['STURGEON', '鲟鱼', 'Sturgeon', 'MATERIAL', 100],
+      ['KOI', '锦鲤', 'Koi', 'MATERIAL', 250],
+      ['EEL', '鳗鲡', 'Eel', 'MATERIAL', 620],
+      ['SHARK', '鲛鱼', 'Shark', 'MATERIAL', 1550],
+      ['DRAGON_FISH', '龙鱼', 'Dragon Fish', 'MATERIAL', 3900],
+    ],
+    rares: [
+      ['PEARL', '珍珠', 'Pearl', 'RARE', 25, 2, 90],
+      ['NIGHT_PEARL', '夜明珠', 'Night Pearl', 'EPIC', 75, 12, 500],
+    ],
+    actions: [
+      ['CATCH_MINNOW', '钓溪鱼', 'Catch Stream Fish'],
+      ['CATCH_SHRIMP', '捞河虾', 'Catch Shrimp'],
+      ['CATCH_ROCKFISH', '钓石斑', 'Catch Rock Fish'],
+      ['CATCH_SILVER', '钓银鳞', 'Catch Silver Fish'],
+      ['CATCH_STURGEON', '搏鲟鱼', 'Land a Sturgeon'],
+      ['CATCH_KOI', '钓锦鲤', 'Catch a Koi'],
+      ['NIGHT_EEL', '夜钓鳗鲡', 'Night Eel Fishing'],
+      ['DEEP_SHARK', '深海鲛鱼', 'Deep Sea Shark'],
+      ['DRAGON_FISH_LEGEND', '龙鱼传说', 'Legend of the Dragon Fish'],
+      ['FISH_KING', '鱼王出水', 'Fish King'],
+      ['FISH_GOD_RITE', '渔神祭', 'Fisher God Rite'],
+      ['SALT_CATCH', '盐渍鱼获', 'Salt the Catch'],
+    ],
+    workshop: {
+      inputs: [['STURGEON', 1]],
+      yields: [['SILVER_FISH', 2], ['RIVER_SHRIMP', 3]],
+    },
+  },
+  {
+    code: 'STONE', kind: 'GATHER', tier: [
+      ['PEBBLE', '卵石', 'Pebble', 'MATERIAL', 2],
+      ['BLUESTONE', '青石', 'Bluestone', 'MATERIAL', 6],
+      ['WHETSTONE', '磨石', 'Whetstone', 'MATERIAL', 18],
+      ['INKSTONE', '砚石', 'Inkstone', 'MATERIAL', 45],
+      ['JADE_ORE', '玉矿', 'Jade Ore', 'MATERIAL', 115],
+      ['QUARTZ', '石英', 'Quartz', 'MATERIAL', 290],
+      ['INK_JADE', '墨玉', 'Ink Jade', 'MATERIAL', 720],
+      ['METEOR_IRON', '陨铁', 'Meteor Iron', 'MATERIAL', 1800],
+      ['STAR_CORE_STONE', '星髓石', 'Star Core Stone', 'MATERIAL', 4500],
+    ],
+    rares: [
+      ['AGATE', '雨花石', 'Agate', 'RARE', 25, 2, 80],
+      ['STAR_DUST', '星屑', 'Star Dust', 'EPIC', 75, 12, 460],
+    ],
+    actions: [
+      ['PICK_PEBBLE', '拾卵石', 'Pick Pebbles'],
+      ['PICK_BLUESTONE', '捡青石', 'Gather Bluestone'],
+      ['POLISH_WHETSTONE', '磨砺石', 'Polish a Whetstone'],
+      ['SEEK_INKSTONE', '采砚石', 'Seek Inkstone'],
+      ['MINE_JADE', '凿玉矿', 'Mine Jade'],
+      ['DIG_QUARTZ', '掘石英', 'Dig Quartz'],
+      ['TAKE_INK_JADE', '取墨玉', 'Take Ink Jade'],
+      ['DIG_METEOR', '挖陨铁', 'Dig Meteor Iron'],
+      ['MINE_STARSTONE', '采星髓', 'Mine Star Core'],
+      ['JADE_HEART', '玉髓之心', 'Heart of Jade'],
+      ['MOUNTAIN_RITE', '山神祭', 'Mountain God Rite'],
+      ['CUT_JADE', '切玉', 'Cut Jade'],
+    ],
+    workshop: {
+      inputs: [['JADE_ORE', 1]],
+      yields: [['INKSTONE', 2], ['WHETSTONE', 3]],
+    },
+  },
+  {
+    code: 'RANCH', kind: 'GATHER', tier: [
+      ['MILK', '鲜奶', 'Fresh Milk', 'MATERIAL', 6],
+      ['EGG', '禽蛋', 'Egg', 'MATERIAL', 9],
+      ['WOOL', '羊毛', 'Wool', 'MATERIAL', 20],
+      ['CREAM', '奶油', 'Cream', 'MATERIAL', 34],
+      ['CASHMERE', '绒线', 'Cashmere Yarn', 'MATERIAL', 88],
+      ['CAMEL_WOOL', '驼绒', 'Camel Wool', 'MATERIAL', 220],
+      ['MUSK', '麝香', 'Musk', 'MATERIAL', 550],
+      ['FERRET_DOWN', '雪貂绒', 'Ferret Down', 'MATERIAL', 1380],
+      ['QILIN_HORN', '麒麟角', 'Qilin Horn', 'MATERIAL', 3450],
+    ],
+    rares: [
+      ['AMBER', '琥珀', 'Amber', 'RARE', 25, 2, 75],
+      ['GOLDEN_EGG', '金蛋', 'Golden Egg', 'EPIC', 75, 12, 480],
+    ],
+    actions: [
+      ['MILK_GOAT', '挤羊奶', 'Milk the Goat'],
+      ['COLLECT_EGG', '捡禽蛋', 'Collect Eggs'],
+      ['SHEAR_WOOL', '剪羊毛', 'Shear Wool'],
+      ['CHURN_CREAM', '打奶油', 'Churn Cream'],
+      ['COMB_CASHMERE', '梳绒线', 'Comb Cashmere'],
+      ['COMB_CAMEL', '剪驼绒', 'Comb Camel Wool'],
+      ['TAKE_MUSK', '取麝香', 'Take Musk'],
+      ['COLLECT_FERRET', '收雪貂绒', 'Collect Ferret Down'],
+      ['QILIN_HORN_ACTION', '得麒麟角', 'Take a Qilin Horn'],
+      ['HERD_BLESSING', '牧神祝福', 'Herder Blessing'],
+      ['HERD_FEAST', '百畜宴', 'Herd Feast'],
+      ['RUN_FODDER', '配饲料', 'Mix Fodder'],
+    ],
+    workshop: {
+      inputs: [['WHEAT', 3]],
+      yields: [['MILK', 2], ['EGG', 2]],
+    },
+  },
+  {
+    code: 'FARM', kind: 'GATHER', tier: [
+      ['BEAN', '豆子', 'Bean', 'MATERIAL', 4],
+      ['WHEAT', '麦子', 'Wheat', 'MATERIAL', 6],
+      ['FLAX', '亚麻', 'Flax', 'MATERIAL', 9],
+      ['BARLEY', '大麦', 'Barley', 'MATERIAL', 20],
+      ['SILK_LEAF', '桑叶', 'Mulberry Leaf', 'MATERIAL', 68],
+      ['RICE', '稻米', 'Rice', 'MATERIAL', 170],
+      ['SESAME', '芝麻', 'Sesame', 'MATERIAL', 430],
+      ['COTTON', '棉花', 'Cotton', 'MATERIAL', 1080],
+      ['IMMORTAL_PEACH', '仙桃', 'Immortal Peach', 'MATERIAL', 2700],
+    ],
+    rares: [
+      ['OLD_COIN', '古铜钱', 'Old Coin', 'RARE', 25, 2, 65],
+      ['FIVE_COLOR_COTTON', '五彩棉', 'Five-color Cotton', 'EPIC', 75, 12, 440],
+    ],
+    actions: [
+      ['SOW_BEAN', '种豆', 'Sow Beans'],
+      ['HARVEST_WHEAT', '收麦', 'Harvest Wheat'],
+      ['PULL_FLAX', '拔亚麻', 'Pull Flax'],
+      ['REAP_BARLEY', '割大麦', 'Reap Barley'],
+      ['PICK_SILK_LEAF', '采桑叶', 'Pick Mulberry Leaves'],
+      ['HARVEST_RICE', '收稻米', 'Harvest Rice'],
+      ['PRESS_SESAME', '榨芝麻', 'Press Sesame'],
+      ['PICK_COTTON', '摘棉花', 'Pick Cotton'],
+      ['PICK_PEACH', '摘仙桃', 'Pick an Immortal Peach'],
+      ['FIVE_GRAIN', '五谷丰', 'Five Grain Harvest'],
+      ['EARTH_RITE', '社日祭', 'Earth God Rite'],
+      ['THRESH_GRAIN', '脱粒', 'Thresh Grain'],
+    ],
+    workshop: {
+      inputs: [['BARLEY', 2]],
+      yields: [['WHEAT', 3], ['BEAN', 2]],
+    },
+  },
+
+  {
+    code: 'COOKING', kind: 'PROCESS', tier: [
+      ['RICE_MEAL', '柴火饭', 'Wood-fire Rice', 'FOOD', 12, ['SPEED', 'ALL', 600, 20]],
+      ['FISH_SOUP', '溪鱼汤', 'Fish Soup', 'FOOD', 30, ['SPEED', 'ALL', 800, 20]],
+      ['MUSHROOM_STEW', '菌菇煲', 'Mushroom Stew', 'FOOD', 66, ['XP', 'ALL', 1000, 25]],
+      ['HONEY_FRUIT', '蜜渍果', 'Honeyed Fruit', 'FOOD', 130, ['XP', 'ALL', 1200, 25]],
+      ['HERBAL_FEAST', '百草宴', 'Herbal Feast', 'FOOD', 280, ['SPEED', 'ALL', 1500, 20]],
+      ['BUDDHA_JUMP', '佛跳墙', 'Buddha Jumps Over the Wall', 'FOOD', 640, ['XP', 'ALL', 1500, 25]],
+      ['EIGHT_TREASURE', '八珍席', 'Eight Treasure Banquet', 'FOOD', 1450, ['SPEED', 'ALL', 1500, 30]],
+      ['IMPERIAL_DISH', '御膳', 'Imperial Dish', 'FOOD', 3300, ['XP', 'ALL', 1800, 30]],
+      ['IMMORTAL_BANQUET', '仙宴', 'Immortal Banquet', 'FOOD', 7600, ['SPEED', 'ALL', 2000, 30]],
+    ],
+    combat: [
+      ['FIELD_RATION', '行军干粮', 'Field Ration', 'FOOD', 260, ['HEAL', 'COMBAT', 800, 20]],
+      ['HERBAL_MEAL', '药膳', 'Medicinal Meal', 'FOOD', 700, ['HEAL', 'COMBAT', 1200, 30]],
+      ['NINE_TREASURE_STEW', '九珍炖', 'Nine Treasure Stew', 'FOOD', 6200, ['HEAL', 'COMBAT', 1800, 40]],
+      ['FEAST_OF_VALOR', '壮行宴', 'Feast of Valor', 'FOOD', 15000, ['HEAL', 'COMBAT', 2500, 45]],
+    ],
+    rares: [
+      ['STAR_SHARD', '星辉碎屑', 'Star Shard', 'RARE', 25, 2, 100],
+      ['CHEF_SCROLL', '食神谱', 'Chef God Scroll', 'LEGEND', 120, 300, 3200],
+    ],
+    actions: [
+      ['COOK_RICE', '焖柴火饭', 'Steam Wood-fire Rice'],
+      ['COOK_SOUP', '煮溪鱼汤', 'Cook Fish Soup'],
+      ['COOK_STEW', '炖菌菇煲', 'Braise Mushroom Stew'],
+      ['COOK_HONEY_FRUIT', '熬蜜渍果', 'Simmer Honeyed Fruit'],
+      ['COOK_FEAST', '烹百草宴', 'Cook an Herbal Feast'],
+      ['BRAISE_BUDDHA', '煨佛跳墙', 'Braise Buddha Jumps Over the Wall'],
+      ['EIGHT_TREASURE_SEAT', '摆八珍席', 'Lay the Eight Treasure Banquet'],
+      ['MAKE_IMPERIAL', '制御膳', 'Prepare an Imperial Dish'],
+      ['HOLD_IMMORTAL', '办仙宴', 'Hold an Immortal Banquet'],
+      ['SEVEN_STAR', '七星宴', 'Seven Star Banquet'],
+      ['GRANDMASTER_FEAST', '宗师宴', 'Grandmaster Feast'],
+      ['PREP_BANQUET', '备宴', 'Prepare Banquet Supplies'],
+    ],
+    inputs: [
+      [['BEAN', 2]],
+      [['STREAM_FISH', 2], ['PINE_TWIG', 1]],
+      [['MUSHROOM', 2], ['DRY_WOOD', 1]],
+      [['WILD_BERRY', 3], ['WILD_HONEY', 1]],
+      [['GINSENG', 1], ['MUSHROOM', 3], ['WHEAT', 2]],
+      [['DENDROBIUM', 2], ['WILD_HONEY', 2]],
+      [['LINGZHI', 1], ['RICE', 2]],
+      [['SNOW_LOTUS', 1], ['KOI', 2], ['RICE', 3]],
+      [['DRAGON_GRASS', 1], ['IMMORTAL_PEACH', 1]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['IMMORTAL_BANQUET', 2], ['QILIN_HORN', 1]], yields: [['NINE_TREASURE_STEW', 1]] },
+      { inputs: [['IMMORTAL_BANQUET', 3], ['QILIN_HORN', 2]], yields: [['FEAST_OF_VALOR', 1]] },
+    ],
+    workshop: {
+      inputs: [['HERBAL_FEAST', 1], ['IMPERIAL_DISH', 1]],
+      yields: [['FIELD_RATION', 1], ['HERBAL_MEAL', 1]],
+    },
+  },
+  {
+    code: 'BREWING', kind: 'PROCESS', tier: [
+      ['BERRY_WINE', '莓子酿', 'Berry Wine', 'DRINK', 16, ['SPEED', 'ALL', 500, 20]],
+      ['MINT_DEW', '薄荷露', 'Mint Dew', 'DRINK', 36, ['XP', 'ALL', 600, 25]],
+      ['SPRING_BREW', '清泉酿', 'Spring Brew', 'DRINK', 75, ['SPEED', 'ALL', 700, 20]],
+      ['AGED_WINE', '陈年酿', 'Aged Wine', 'DRINK', 170, ['XP', 'ALL', 800, 25]],
+      ['GINSENG_BREW', '参茸酒', 'Ginseng Brew', 'DRINK', 400, ['RARE', 'ALL', 800, 25]],
+      ['HUA_DIAO', '花雕', 'Hua Diao', 'DRINK', 940, ['RARE', 'ALL', 1000, 25]],
+      ['NU_ER_HONG', '女儿红', "Nu'er Hong", 'DRINK', 2100, ['RARE', 'ALL', 1200, 30]],
+      ['DRAGON_BREW', '龙涎酿', 'Dragon Brew', 'DRINK', 4700, ['RARE', 'ALL', 1300, 30]],
+      ['IMMORTAL_BREW', '仙醪', 'Immortal Brew', 'DRINK', 10500, ['RARE', 'ALL', 1500, 30]],
+    ],
+    combat: [
+      ['BRAVE_WINE', '壮行酒', 'Wine of Valor', 'DRINK', 420, ['POWER', 'COMBAT', 600, 20]],
+      ['FIRE_BREW', '烈火酿', 'Fire Brew', 'DRINK', 3600, ['POWER', 'COMBAT', 1200, 30]],
+    ],
+    rares: [
+      ['WINE_YEAST_CRYSTAL', '酒曲晶', 'Wine Yeast Crystal', 'RARE', 25, 2, 95],
+      ['IMMORTAL_DEW', '醉仙露', 'Immortal Dew', 'LEGEND', 120, 300, 3100],
+    ],
+    actions: [
+      ['BREW_BERRY', '酿莓子酒', 'Brew Berry Wine'],
+      ['BREW_MINT', '蒸薄荷露', 'Distill Mint Dew'],
+      ['BREW_SPRING', '酿清泉酿', 'Brew Spring Wine'],
+      ['BREW_AGED', '窖陈年酿', 'Cellar Aged Wine'],
+      ['BREW_GINSENG', '浸参茸酒', 'Steep Ginseng Wine'],
+      ['SEAL_HUADIAO', '封花雕', 'Seal Hua Diao'],
+      ['BURY_NUERHONG', '埋女儿红', "Bury Nu'er Hong"],
+      ['TAKE_DRAGONBREW', '取龙涎酿', 'Draw Dragon Brew'],
+      ['MAKE_IMMORTAL_BREW', '成仙醪', 'Finish Immortal Brew'],
+      ['CENTURY_CELLAR', '百年窖', 'Century Cellar'],
+      ['DRUNK_IMMORTAL', '醉仙酿', 'Drunken Immortal Brew'],
+      ['BLEND_WINE', '调酒', 'Blend Wine'],
+    ],
+    inputs: [
+      [['WILD_BERRY', 3]],
+      [['MINT', 3]],
+      [['MINT', 2], ['DRY_WOOD', 1]],
+      [['BERRY_WINE', 2], ['WILD_HONEY', 1]],
+      [['GINSENG', 2], ['BARLEY', 2]],
+      [['AGED_WINE', 2], ['RICE', 2]],
+      [['GINSENG_BREW', 2], ['RICE', 3]],
+      [['HUA_DIAO', 1], ['DRAGON_GRASS', 1]],
+      [['NU_ER_HONG', 1], ['IMMORTAL_PEACH', 1]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['DRAGON_BREW', 2], ['BARLEY', 2]], yields: [['BRAVE_WINE', 1]] },
+      { inputs: [['IMMORTAL_BREW', 2], ['SESAME', 2]], yields: [['FIRE_BREW', 1]] },
+    ],
+    workshop: {
+      inputs: [['AGED_WINE', 1], ['HUA_DIAO', 1]],
+      yields: [['BRAVE_WINE', 2], ['FIRE_BREW', 1]],
+    },
+  },
+  {
+    code: 'DAIRY', kind: 'PROCESS', tier: [
+      ['FRESH_CHEESE', '鲜酪', 'Fresh Cheese', 'FOOD', 24, ['YIELD', 'ALL', 500, 30]],
+      ['BUTTER', '黄油', 'Butter', 'FOOD', 48, ['YIELD', 'ALL', 600, 30]],
+      ['AGED_CHEESE', '熟成酪', 'Aged Cheese', 'FOOD', 100, ['YIELD', 'ALL', 800, 30]],
+      ['CREAM_CAKE', '奶糕', 'Cream Cake', 'FOOD', 190, ['YIELD', 'ALL', 800, 45]],
+      ['CASHMERE_CHEESE', '绒酪', 'Cashmere Cheese', 'FOOD', 380, ['YIELD', 'ALL', 1000, 45]],
+      ['GHEE', '酥油', 'Ghee', 'FOOD', 900, ['YIELD', 'ALL', 1200, 45]],
+      ['MILK_TEA', '奶茶', 'Milk Tea', 'DRINK', 2100, ['SPEED', 'ALL', 700, 30]],
+      ['BUTTER_TEA', '酥油茶', 'Butter Tea', 'DRINK', 4900, ['SPEED', 'ALL', 800, 30]],
+      ['JADE_MILK', '玉乳饮', 'Jade Milk', 'DRINK', 11000, ['HEAL', 'COMBAT', 1000, 30]],
+    ],
+    rares: [
+      ['MILK_GOLD', '奶酥金', 'Milk Gold', 'RARE', 25, 2, 85],
+      ['SNOW_MILK_CRYSTAL', '雪域乳晶', 'Snow Milk Crystal', 'EPIC', 75, 12, 470],
+    ],
+    actions: [
+      ['SET_CHEESE', '点鲜酪', 'Set Fresh Cheese'],
+      ['CHURN_BUTTER', '打黄油', 'Churn Butter'],
+      ['AGE_CHEESE', '熟成酪', 'Age the Cheese'],
+      ['BAKE_CREAM_CAKE', '蒸奶糕', 'Steam Cream Cake'],
+      ['MAKE_CASHMERE_CHEESE', '制绒酪', 'Make Cashmere Cheese'],
+      ['RENDER_GHEE', '炼酥油', 'Render Ghee'],
+      ['BOIL_MILK_TEA', '煮奶茶', 'Boil Milk Tea'],
+      ['DRY_BUTTER_TEA', '晾酥油茶', 'Brew Butter Tea'],
+      ['SET_JADE_MILK', '凝玉乳饮', 'Set Jade Milk'],
+      ['MILK_RITE', '乳神祭', 'Milk God Rite'],
+      ['SNOW_FEAST', '雪域奶宴', 'Snowland Milk Feast'],
+      ['PRESS_WHEEL', '压轮', 'Press the Wheel'],
+    ],
+    inputs: [
+      [['MILK', 3]],
+      [['CREAM', 2]],
+      [['FRESH_CHEESE', 2]],
+      [['BUTTER', 1], ['WHEAT', 2], ['EGG', 2]],
+      [['CASHMERE', 1], ['CREAM', 2]],
+      [['BUTTER', 2], ['MILK', 2]],
+      [['MILK', 2], ['SILK_LEAF', 1]],
+      [['GHEE', 1], ['MILK', 2]],
+      [['CASHMERE_CHEESE', 1], ['GHEE', 1]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['GHEE', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 2]] },
+      { inputs: [['GHEE', 3], ['BUTTER', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 3]] },
+    ],
+    workshop: {
+      inputs: [['AGED_CHEESE', 1], ['BUTTER', 1]],
+      yields: [['MILK_TEA', 2], ['BUTTER_TEA', 1]],
+    },
+  },
+  {
+    code: 'SEWING', kind: 'PROCESS', tier: [
+      ['LINEN_CLOTH', '亚麻布', 'Linen Cloth', 'PRODUCT', 18],
+      ['WOOL_CLOTH', '羊毛呢', 'Wool Cloth', 'PRODUCT', 42],
+      ['SILK_BOLT', '绢帛', 'Silk Bolt', 'PRODUCT', 95],
+      ['PADDED_COAT', '棉袍', 'Padded Coat', 'PRODUCT', 180],
+      ['BROCADE', '云锦', 'Brocade', 'PRODUCT', 350],
+      ['SHU_BROCADE', '蜀锦', 'Shu Brocade', 'PRODUCT', 820],
+      ['MERMAID_SILK', '鲛绡', 'Mermaid Silk', 'PRODUCT', 1900],
+      ['DRAGON_SATIN', '龙绸', 'Dragon Satin', 'PRODUCT', 4400],
+      ['SILKWORM_ROBE', '天蚕衣', 'Silkworm Robe', 'PRODUCT', 10200],
+    ],
+    rares: [
+      ['GOLD_SILK', '金蚕丝', 'Golden Silk', 'RARE', 25, 2, 105],
+      ['TENCEL_COCOON', '天蚕茧', 'Tencel Cocoon', 'LEGEND', 120, 300, 3300],
+    ],
+    actions: [
+      ['WEAVE_LINEN', '织亚麻布', 'Weave Linen'],
+      ['WEAVE_WOOL', '纺羊毛呢', 'Spin Wool Cloth'],
+      ['WEAVE_SILK', '织绢帛', 'Weave Silk'],
+      ['SEW_COAT', '缝棉袍', 'Sew a Padded Coat'],
+      ['WEAVE_BROCADE', '绣云锦', 'Embroider Brocade'],
+      ['WEAVE_SHU', '织蜀锦', 'Weave Shu Brocade'],
+      ['CUT_MERMAID_SILK', '裁鲛绡', 'Cut Mermaid Silk'],
+      ['EMBROIDER_DRAGON', '绣龙绸', 'Embroider Dragon Satin'],
+      ['SEW_SILKWORM_ROBE', '缝天蚕衣', 'Sew a Silkworm Robe'],
+      ['PATCHWORK_ROBE', '百衲衣', 'Patchwork Robe'],
+      ['WEDDING_DRESS', '嫁衣', 'Wedding Dress'],
+      ['DYE_CLOTH', '染布', 'Dye Cloth'],
+    ],
+    inputs: [
+      [['FLAX', 3]],
+      [['WOOL', 2]],
+      [['SILK_LEAF', 3]],
+      [['WOOL_CLOTH', 2], ['LINEN_CLOTH', 2]],
+      [['SILK_BOLT', 2], ['CASHMERE', 1]],
+      [['SILK_BOLT', 2], ['SILK_LEAF', 4]],
+      [['BROCADE', 1], ['SILK_BOLT', 3]],
+      [['MERMAID_SILK', 1], ['SILK_LEAF', 6]],
+      [['DRAGON_SATIN', 1], ['CASHMERE', 3]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['BROCADE', 3], ['LINEN_CLOTH', 5]], yields: [['SILKWORM_ROBE', 2]] },
+      { inputs: [['DRAGON_SATIN', 2], ['SHU_BROCADE', 2]], yields: [['SILKWORM_ROBE', 3]] },
+    ],
+    workshop: {
+      inputs: [['FLAX', 5], ['SILK_LEAF', 4]],
+      yields: [['LINEN_CLOTH', 2], ['SILK_BOLT', 1]],
+    },
+  },
+  {
+    code: 'CRAFT', kind: 'PROCESS', tier: [
+      ['WOODEN_BASIN', '木盆', 'Wooden Basin', 'PRODUCT', 16],
+      ['WOODEN_STOOL', '木凳', 'Wooden Stool', 'PRODUCT', 36],
+      ['STONE_MILL', '石磨', 'Stone Mill', 'PRODUCT', 80],
+      ['WOODEN_BOX', '木匣', 'Wooden Box', 'PRODUCT', 180],
+      ['REDWOOD_CABINET', '红木柜', 'Redwood Cabinet', 'PRODUCT', 390],
+      ['CARVED_SHELF', '雕花架', 'Carved Shelf', 'PRODUCT', 900],
+      ['SANDALWOOD_SCREEN', '紫檀屏', 'Sandalwood Screen', 'PRODUCT', 2100],
+      ['MECHANISM_BOX', '机关匣', 'Mechanism Box', 'PRODUCT', 4800],
+      ['LU_BAN_LOCK', '鲁班锁', 'Lu Ban Lock', 'PRODUCT', 11000],
+    ],
+    rares: [
+      ['LU_BAN_RULER', '鲁班尺', 'Lu Ban Ruler', 'RARE', 25, 2, 110],
+      ['HEAVEN_CRAFT_SCROLL', '天工图谱', 'Heaven Craft Scroll', 'LEGEND', 120, 300, 3400],
+    ],
+    actions: [
+      ['CRAFT_BASIN', '箍木盆', 'Hoop a Basin'],
+      ['CRAFT_STOOL', '做木凳', 'Make a Stool'],
+      ['CRAFT_MILL', '凿石磨', 'Carve a Stone Mill'],
+      ['CRAFT_BOX', '打木匣', 'Build a Wooden Box'],
+      ['CRAFT_CABINET', '制红木柜', 'Make a Redwood Cabinet'],
+      ['CARVE_SHELF', '雕花架', 'Carve a Shelf'],
+      ['BUILD_SCREEN', '装紫檀屏', 'Assemble a Sandalwood Screen'],
+      ['BUILD_MECHANISM', '造机关匣', 'Build a Mechanism Box'],
+      ['SOLVE_LUBAN_LOCK', '解鲁班锁', 'Solve the Lu Ban Lock'],
+      ['LU_BAN_RITE', '鲁班祭', 'Lu Ban Rite'],
+      ['HEAVEN_WORKSHOP', '天工坊', 'Heavenly Workshop'],
+      ['REPAIR_BENCH', '修工作台', 'Repair the Workbench'],
+    ],
+    inputs: [
+      [['PINE_TWIG', 4]],
+      [['DRY_WOOD', 4]],
+      [['BLUESTONE', 3], ['PINE_LOG', 1]],
+      [['CAMPHOR_WOOD', 2], ['WHETSTONE', 1]],
+      [['REDWOOD', 2], ['INKSTONE', 1]],
+      [['SUNKEN_WOOD', 2], ['JADE_ORE', 1]],
+      [['AGARWOOD', 1], ['CAMPHOR_WOOD', 3]],
+      [['BLACK_EBONY', 2], ['QUARTZ', 2]],
+      [['IRON_BIRCH', 1], ['INK_JADE', 1]],
+      null, null, null,
+    ],
+    mastery: [
+      { inputs: [['REDWOOD_CABINET', 2], ['JADE_ORE', 3]], yields: [['LU_BAN_LOCK', 2]] },
+      { inputs: [['IRON_BIRCH', 2], ['QUARTZ', 3]], yields: [['LU_BAN_LOCK', 3]] },
+    ],
+    workshop: {
+      inputs: [['WOODEN_BOX', 1], ['STONE_MILL', 1]],
+      yields: [['WOODEN_STOOL', 3], ['WOODEN_BASIN', 2]],
+    },
+  },
+];
+
+// 稀有挂点:每个技能最多 2 件,B3 挂 RARE,B7 挂 EPIC(若有),M1 挂 LEGEND(若有)
+function rareFor(skill, bandIndex) {
+  const [rare, second] = skill.rares;
+  if (bandIndex === 2) {
+    return rare;
+  }
+  if (bandIndex === 6 && second && second[3] === 'EPIC') {
+    return second;
+  }
+  if (bandIndex === 9 && second && second[3] === 'LEGEND') {
+    return second;
+  }
+  return null;
+}
+
+const itemDef = (row) => {
+  const [code, name, nameEn, category, sell, buff] = row;
+  const item = { code, name, name_en: nameEn, category, sell_price: sell };
+  if (buff) {
+    item.buff = { kind: buff[0], target: buff[1], bp: buff[2], minutes: buff[3] };
+  }
+  if (category === 'FOOD' || category === 'DRINK') {
+    item.carry = true;
+  }
+  return item;
+};
+
+function buildItems() {
+  const items = [];
+  for (const skill of SKILLS) {
+    for (const row of skill.tier) {
+      items.push(itemDef(row));
+    }
+    if (skill.combat) {
+      for (const row of skill.combat) {
+        items.push(itemDef(row));
+      }
+    }
+    for (const [code, name, nameEn, rarity, minLevel, expectedHours, sell] of skill.rares) {
+      items.push({
+        code, name, name_en: nameEn, category: 'RARE', sell_price: sell,
+        rarity, min_level: minLevel, expected_hours: expectedHours,
+      });
+    }
+  }
+  return {
+    comment: '小院慢生活物品表:MATERIAL 采集原料 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / '
+      + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)。FOOD/DRINK 带 buff 且 carry=true。'
+      + '生成器:scripts/homestead-content-gen.mjs。',
+    items,
+  };
+}
+
+function buildActions() {
+  const actions = [];
+  for (const skill of SKILLS) {
+    const table = skill.kind === 'GATHER' ? 'gather' : 'process';
+    const [lastTierItem] = skill.tier[skill.tier.length - 1];
+    for (let i = 0; i < BANDS.length; i++) {
+      const band = BANDS[i];
+      const [code, name, nameEn] = skill.actions[i];
+      const [seconds, xp] = band[table];
+      const action = {
+        code, skill: skill.code, name, name_en: nameEn,
+        level: band.lv, seconds, xp,
+      };
+      if (skill.kind === 'PROCESS') {
+        const inputs = i >= 9 ? skill.mastery[i - 9].inputs : skill.inputs[i];
+        action.inputs = inputs.map(([item, qty]) => ({ item, qty }));
+        const yields = i >= 9 ? skill.mastery[i - 9].yields : [[skill.tier[i][0], 1]];
+        action.yields = yields.map(([item, qty]) => ({ item, qty }));
+      } else {
+        const yields = i >= 9 ? [[lastTierItem, i === 9 ? 2 : 3]] : [[skill.tier[i][0], 1]];
+        action.yields = yields.map(([item, qty]) => ({ item, qty }));
+      }
+      const rare = rareFor(skill, i);
+      if (rare) {
+        action.rares = [{ item: rare[0], qty: 1 }];
+      }
+      actions.push(action);
+    }
+    // W:工坊动作(70 级 + 场地 5 级)
+    const [wCode, wName, wNameEn] = skill.actions[11];
+    actions.push({
+      code: wCode, skill: skill.code, name: wName, name_en: wNameEn,
+      level: WORKSHOP.lv,
+      seconds: WORKSHOP[table][0],
+      xp: WORKSHOP[table][1],
+      inputs: skill.workshop.inputs.map(([item, qty]) => ({ item, qty })),
+      yields: skill.workshop.yields.map(([item, qty]) => ({ item, qty })),
+      require_building: BUILDING_OF[skill.code],
+      require_building_level: 5,
+    });
+  }
+  return {
+    comment: '小院慢生活动作表:11 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
+      + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
+      + '生成器:scripts/homestead-content-gen.mjs。',
+    actions,
+  };
+}
+
+const BUILDING_OF = {
+  WOOD: 'LUMBER_YARD', FORAGE: 'HERB_SHED', FISHING: 'FISH_POND', STONE: 'STONE_SHOP',
+  RANCH: 'BARN', FARM: 'THRESHING_FLOOR', COOKING: 'STOVE_HOUSE', BREWING: 'WINE_CELLAR',
+  DAIRY: 'DAIRY_HOUSE', SEWING: 'DYE_WORKS', CRAFT: 'WORKSHOP',
+};
+
+const TOOL_NAMES = {
+  WOOD: ['拾柴斧', 'Wood Axe'], FORAGE: ['采撷篮', 'Foraging Basket'], FISHING: ['钓竿', 'Fishing Rod'],
+  STONE: ['石镐', 'Stone Pick'], RANCH: ['牧杖', "Herder's Crook"], FARM: ['锄头', 'Hoe'],
+  COOKING: ['铁锅', 'Iron Wok'], BREWING: ['酒勺', 'Brewing Ladle'], DAIRY: ['奶桶', 'Milk Pail'],
+  SEWING: ['织梭', 'Weaving Shuttle'], CRAFT: ['刨刀', 'Carving Plane'],
+};
+
+function buildTools() {
+  const tools = SKILLS.map((skill) => {
+    const [name, nameEn] = TOOL_NAMES[skill.code];
+    const steps = Array.from({ length: 9 }, (_, i) => ({
+      coins: [200, 400, 700, 1200, 2000, 3200, 5000, 8000, 12500][i],
+      materials: [{ item: skill.tier[i][0], qty: [2, 3, 4, 5, 6, 8, 10, 12, 15][i] }],
+    }));
+    return {
+      code: `T_${skill.code}`,
+      action: null,
+      skill: skill.code,
+      name, name_en: nameEn,
+      desc: '本技能唯一的一件工具,升到 9 阶再谈强化。',
+      desc_en: 'The single tool for this skill. Tier it up, then enhance.',
+      require_level: 1,
+      effects: [
+        { kind: 'SPEED', bp: 400, min_tier: 1 },
+        { kind: 'XP', bp: 150, min_tier: 1 },
+        { kind: 'YIELD', bp: 50, min_tier: 5 },
+        { kind: 'RARE', bp: 50, min_tier: 7 },
+      ],
+      steps,
+    };
+  });
+  return {
+    comment: '小院慢生活工具表:一技能一件(T_<SKILL>),1→9 阶;效果按阶累加,min_tier 表示从第几阶开始计。'
+      + '9 阶合计 +36% 速度 / +13.5% 经验 / +2.5% 多收 / +1.5% 稀有。生成器:scripts/homestead-content-gen.mjs。',
+    tools,
+  };
+}
+
+/** 强化表:成功率 100/88/76/66/57/49/42/36/30/25%,修复 2..6 枚 */
+function buildEnhance() {
+  const success = [10000, 8800, 7600, 6600, 5700, 4900, 4200, 3600, 3000, 2500];
+  const repair = [2, 2, 3, 3, 4, 4, 5, 5, 6, 6];
+  const coins = [200, 350, 600, 1000, 1800, 3000, 5000, 8000, 12000, 18000];
+  const mats = [
+    ['PINE_LOG', 5], ['PINE_LOG', 6], ['REDWOOD', 4], ['REDWOOD', 5], ['AGARWOOD', 3],
+    ['AGARWOOD', 4], ['BLACK_EBONY', 3], ['BLACK_EBONY', 4], ['IRON_BIRCH', 3], ['IRON_BIRCH', 4],
+  ];
+  return {
+    comment: '强化曲线:装备与工具共用 0→+10。失败归零,护符只掉 1 级;material 是单次尝试成本,'
+      + 'repair_cost 是磨损掉一级要的修具石枚数。生成器:scripts/homestead-content-gen.mjs。',
+    decay_actions: 6000,
+    gear_multiplier: { base: 10, step: 3 },
+    tool_per_level: { speed_bp: 100, xp_bp: 40, yield_bp: 15, rare_bp: 15 },
+    levels: success.map((bp, i) => ({
+      level: i + 1,
+      success_bp: bp,
+      coins: coins[i],
+      materials: [{ item: mats[i][0], qty: mats[i][1] }],
+      repair_cost: repair[i],
+    })),
+  };
+}
+
+/**
+ * 旧装备手写档里引用过、但本次物品目录已改名的编码。
+ * 只做编码对齐,数值原样保留;新内容不再使用这些老名字。
+ */
+const LEGACY_ITEM_ALIAS = {
+  MUSHROOM_SAUCE: 'MUSHROOM_STEW',
+};
+const aliasMats = (arr) => (arr || []).map((m) => ({
+  item: LEGACY_ITEM_ALIAS[m.item] || m.item, qty: m.qty,
+}));
+
+/**
+ * 采集没有耗材,省料(EFFICIENCY)对采集动作没有意义(装载器硬拦)。
+ * 旧装备里指向采集的省料改写成「额外产出」(YIELD),数值原样保留。
+ */
+const GATHER_TARGETS = new Set([
+  'GATHER', ...SKILLS.filter((s) => s.kind === 'GATHER').map((s) => s.code),
+]);
+const normEffects = (effects) => (effects || []).map((e) => (
+  e.kind === 'EFFICIENCY' && GATHER_TARGETS.has(e.target) ? { ...e, kind: 'YIELD' } : e
+));
+
+/** 装备强化档 5 → 10:保留原 5 手,续写 5 手(铜板 ×1.6、材料数量 +2) */
+function extendEquipment(existing) {
+  const out = {
+    ...existing,
+    slots: existing.slots.map((gear) => {
+      const steps = gear.steps.map((step) => ({ ...step, materials: aliasMats(step.materials) }));
+      if (steps.length < 10) {
+        let coins = steps[steps.length - 1].coins;
+        let materials = steps[steps.length - 1].materials;
+        while (steps.length < 10) {
+          coins = Math.round(coins * 1.6);
+          materials = materials.map((m) => ({ item: m.item, qty: m.qty + 2 }));
+          steps.push({ coins, materials });
+        }
+      }
+      return {
+        ...gear,
+        effects: normEffects(gear.effects),
+        craft: gear.craft ? { ...gear.craft, materials: aliasMats(gear.craft.materials) } : gear.craft,
+        dismantle: gear.dismantle ? aliasMats(gear.dismantle) : gear.dismantle,
+        steps,
+      };
+    }),
+  };
+  out.comment = (existing.comment || '')
+    + ' 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。';
+  return out;
+}
+
+// ---------------------------------------------------------------- 主流程
+
+function main() {
+  const items = buildItems();
+  const actions = buildActions();
+  const tools = buildTools();
+  const enhance = buildEnhance();
+
+  // 自检:物品不重复、动作引用的物品都存在
+  const codes = new Set();
+  for (const item of items.items) {
+    if (codes.has(item.code)) {
+      throw new Error(`物品编码重复:${item.code}`);
+    }
+    codes.add(item.code);
+  }
+  for (const action of actions.actions) {
+    for (const row of [...(action.inputs || []), ...action.yields]) {
+      if (!codes.has(row.item)) {
+        throw new Error(`动作 ${action.code} 引用未知物品 ${row.item}`);
+      }
+    }
+    for (const rare of action.rares || []) {
+      if (!codes.has(rare.item)) {
+        throw new Error(`动作 ${action.code} 稀有物品不存在 ${rare.item}`);
+      }
+    }
+  }
+  for (const tool of tools.tools) {
+    if (!actions.actions.some((a) => a.skill === tool.skill)) {
+      throw new Error(`工具 ${tool.code} 的技能没有动作`);
+    }
+    for (const step of tool.steps) {
+      for (const mat of step.materials) {
+        if (!codes.has(mat.item)) {
+          throw new Error(`工具 ${tool.code} 引用未知物品 ${mat.item}`);
+        }
+      }
+    }
+  }
+
+  const equipment = extendEquipment(read('equipment.json'));
+  for (const gear of equipment.slots) {
+    const mats = [
+      ...(gear.craft ? gear.craft.materials : []),
+      ...(gear.dismantle || []),
+      ...gear.steps.flatMap((step) => step.materials),
+    ];
+    for (const mat of mats) {
+      if (!codes.has(mat.item)) {
+        throw new Error(`装备 ${gear.code} 引用未知物品 ${mat.item}`);
+      }
+    }
+  }
+
+  write('items.json', items);
+  write('actions.json', actions);
+  write('tools.json', tools);
+  write('enhance.json', enhance);
+  write('equipment.json', equipment);
+
+  const byCategory = {};
+  for (const item of items.items) {
+    byCategory[item.category] = (byCategory[item.category] || 0) + 1;
+  }
+  const byRarity = {};
+  for (const item of items.items.filter((i) => i.rarity)) {
+    byRarity[item.rarity] = (byRarity[item.rarity] || 0) + 1;
+  }
+  console.log('[homestead-gen] items=%d %j', items.items.length, byCategory);
+  console.log('[homestead-gen] rares=%j', byRarity);
+  console.log('[homestead-gen] actions=%d tools=%d enhance=%d',
+    actions.actions.length, tools.tools.length, enhance.levels.length);
+}
+
+main();

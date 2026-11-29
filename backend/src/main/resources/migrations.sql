@@ -4401,3 +4401,22 @@ DELETE FROM `game_homestead_loadout`    WHERE @hs_reset17 = 1;
 INSERT IGNORE INTO `game_homestead_meta` (`k`, `v`)
 VALUES ('reset_v17', DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s'));
 
+-- ------------------------------------------------------------
+-- V15.54 小院慢生活内容扩版(150 级 / 11 技能×12 动作 / 9 阶工具 / 强化 0→+10 / 稀有 ppm+保底):
+--   新增 rare_stat 稀有硬保底计数(一人一物一行,结算回写 since);
+--   内容表的物品/工具编码整体换代,旧存档里的库存与工具行保留但读不到(内容找不到即忽略),
+--   一次性清档留到产品确认后由 reset_v18 执行,本次不动玩家进度。
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `game_homestead_rare_stat` (
+  `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
+  `item_code`  VARCHAR(24) NOT NULL COMMENT '稀有物编码(见 content/homestead/items.json)',
+  `since`      BIGINT      NOT NULL DEFAULT 0 COMMENT '距上次命中的完成次数(硬保底计数,命中归零)',
+  `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_item` (`user_id`, `item_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活稀有保底计数';
+
+

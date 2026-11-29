@@ -58,6 +58,8 @@ public class HomesteadContent {
     private final Map<String, ExpeditionDef.Region> regionByCode;
     private final List<ExpeditionDef.Shop> shops;
     private final Map<String, ExpeditionDef.Shop> shopByCode;
+    /** 强化曲线表(enhance.json);内容未升级时为 null,老口径按 5 级继续可跑 */
+    private final EnhanceDef enhance;
     private final String contentVersion;
 
     public HomesteadContent() {
@@ -67,8 +69,11 @@ public class HomesteadContent {
         ExpeditionsFile expeditionsFile;
         try {
             skillsFile = load(mapper, "skills.json", SkillsFile.class);
-            this.items = List.copyOf(load(mapper, "items.json", ItemsFile.class).items());
-            this.actions = List.copyOf(load(mapper, "actions.json", ActionsFile.class).actions());
+            List<ItemDef> rawItems = List.copyOf(load(mapper, "items.json", ItemsFile.class).items());
+            this.items = rawItems;
+            this.actions = List.copyOf(resolveRares(
+                    load(mapper, "actions.json", ActionsFile.class).actions(),
+                    index(rawItems, ItemDef::code, "item")));
             this.tools = List.copyOf(load(mapper, "tools.json", ToolsFile.class).tools());
             equipmentFile = load(mapper, "equipment.json", EquipmentFile.class);
             this.equipment = List.copyOf(equipmentFile.slots());
@@ -79,6 +84,7 @@ public class HomesteadContent {
             expeditionsFile = load(mapper, "expeditions.json", ExpeditionsFile.class);
             this.regions = List.copyOf(expeditionsFile.regions());
             this.shops = List.copyOf(expeditionsFile.shop());
+            this.enhance = loadOptional(mapper, "enhance.json", EnhanceDef.class);
         } catch (Exception e) {
             throw new IllegalStateException("homestead content 加载失败:检查 resources/content/homestead/*.json", e);
         }
@@ -120,7 +126,9 @@ public class HomesteadContent {
         Map<String, ToolDef> perAction = new HashMap<>();
         Map<String, List<ToolDef>> toolBySkillMap = new HashMap<>();
         for (ToolDef tool : tools) {
-            perAction.put(tool.action(), tool);
+            if (!tool.perSkill()) {
+                perAction.put(tool.action(), tool);
+            }
             toolBySkillMap.computeIfAbsent(tool.skill(), k -> new ArrayList<>()).add(tool);
         }
         this.toolByAction = Map.copyOf(perAction);
@@ -199,6 +207,58 @@ public class HomesteadContent {
         }
     }
 
+    /** 可选内容文件:不存在返回 null(enhance.json 随内容升级一起上线) */
+    private <T> T loadOptional(ObjectMapper mapper, String name, Class<T> type) throws Exception {
+        ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
+        if (!resource.exists()) {
+            return null;
+        }
+        try (var in = resource.getInputStream()) {
+            return mapper.readValue(in, type);
+        }
+    }
+
+    /**
+     * 稀有掉率统一成 ppm:显式 chancePpm 优先,旧 chanceBp 折算,其余按物品 expected_hours
+     * 与动作裸耗时反算(chancePpm = round(1e6 × actionMs / (3.6e6 × expectedHours)))。
+     * 动作耗时改动后掉率自动跟着变,「期望挂机时长」守恒。
+     */
+    private static List<ActionDef> resolveRares(List<ActionDef> raw, Map<String, ItemDef> itemMap) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        List<ActionDef> out = new ArrayList<>(raw.size());
+        for (ActionDef action : raw) {
+            List<ActionDef.RareDrop> resolved = new ArrayList<>();
+            for (ActionDef.RareDrop rare : action.rares()) {
+                if (rare == null || rare.item() == null || rare.item().isBlank()) {
+                    continue;
+                }
+                ItemDef rareItem = itemMap.get(rare.item());
+                int ppm = rare.chancePpm() > 0
+                        ? rare.chancePpm()
+                        : Math.min(1_000_000, rare.chanceBp() * 100);
+                if (ppm <= 0) {
+                    if (rareItem != null && rareItem.expectedHours() > 0 && action.seconds() > 0) {
+                        double expected = 3_600_000.0 * rareItem.expectedHours();
+                        ppm = (int) Math.max(1L, Math.round(1_000_000.0 * action.baseMs() / expected));
+                        ppm = Math.min(1_000_000, ppm);
+                    }
+                }
+                // 保底次数按「期望时长」折算成完成次数;动作没写就沿用物品的期望时长
+                double hours = rare.expectedHours() > 0
+                        ? rare.expectedHours()
+                        : (rareItem == null ? 0 : rareItem.expectedHours());
+                resolved.add(new ActionDef.RareDrop(rare.item(), rare.qty(), rare.chanceBp(), ppm, hours));
+            }
+            out.add(new ActionDef(action.code(), action.skill(), action.name(), action.nameEn(),
+                    action.level(), action.seconds(), action.xp(), action.inputs(), action.yields(),
+                    null, resolved.isEmpty() ? null : resolved, action.byproduct(), action.battle(),
+                    action.requireBuilding(), action.requireBuildingLevel()));
+        }
+        return List.copyOf(out);
+    }
+
     private static <T> Map<String, T> index(List<T> list, Function<T, String> codeOf, String what) {
         Map<String, T> map = new HashMap<>();
         for (T item : list) {
@@ -218,7 +278,8 @@ public class HomesteadContent {
         if (maxLevel < 2) {
             throw new IllegalStateException("homestead content 非法:max_level 至少 2");
         }
-        Set<String> kinds = Set.of(SkillDef.KIND_GATHER, SkillDef.KIND_PROCESS);
+        Set<String> kinds = Set.of(SkillDef.KIND_GATHER, SkillDef.KIND_PROCESS,
+                SkillDef.KIND_COMBAT, SkillDef.KIND_REFINE);
         for (SkillDef skill : skills) {
             if (!kinds.contains(skill.kind())) {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " kind=" + skill.kind());
@@ -227,7 +288,9 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有动作");
             }
         }
-        Set<String> categories = Set.of(ItemDef.CAT_MATERIAL, ItemDef.CAT_PRODUCT, ItemDef.CAT_RARE);
+        Set<String> categories = Set.of(ItemDef.CAT_MATERIAL, ItemDef.CAT_PRODUCT, ItemDef.CAT_RARE,
+                ItemDef.CAT_FOOD, ItemDef.CAT_DRINK, ItemDef.CAT_REPAIR,
+                ItemDef.CAT_SUPPLY, ItemDef.CAT_BOOSTER);
         for (ItemDef item : items) {
             if (!categories.contains(item.category())) {
                 throw new IllegalStateException("homestead content 非法:物品 " + item.code() + " category=" + item.category());
@@ -240,6 +303,26 @@ public class HomesteadContent {
                         item.buff().bp(), 0);
                 if (item.buff().minutes() <= 0) {
                     throw new IllegalStateException("homestead content 非法:物品 " + item.code() + " buff minutes 非法");
+                }
+            }
+            if (ItemDef.CAT_FOOD.equals(item.category()) || ItemDef.CAT_DRINK.equals(item.category())) {
+                if (item.buff() == null || !item.carryable()) {
+                    throw new IllegalStateException("homestead content 非法:食物/饮品 " + item.code()
+                            + " 必须带 buff 且 carry=true");
+                }
+            }
+            if (ItemDef.CAT_REPAIR.equals(item.category()) && (item.buff() != null || item.rareDrop())) {
+                throw new IllegalStateException("homestead content 非法:修具石 " + item.code() + " 不应带 buff/稀有标记");
+            }
+            if (item.rareDrop()) {
+                if (!ItemDef.CAT_RARE.equals(item.category()) || item.rarity() == null) {
+                    throw new IllegalStateException("homestead content 非法:稀有物 " + item.code()
+                            + " 应为 RARE 类且标注 rarity");
+                }
+                double band = expectedBandHours(item.rarity());
+                if (band > 0 && Math.abs(item.expectedHours() - band) > band * 0.1) {
+                    throw new IllegalStateException("homestead content 非法:稀有物 " + item.code()
+                            + " expected_hours 与档位不一致");
                 }
             }
         }
@@ -267,14 +350,36 @@ public class HomesteadContent {
             }
             requireItems(action.inputs(), "动作 " + action.code() + " 输入");
             requireItems(action.yields(), "动作 " + action.code() + " 产出");
-            if (action.rare() != null) {
-                if (itemByCode.get(action.rare().item()) == null) {
+            if (action.rares().size() > 3) {
+                throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有槽超过 3 条");
+            }
+            for (ActionDef.RareDrop rare : action.rares()) {
+                if (rare == null) {
+                    continue;
+                }
+                ItemDef rareItem = itemByCode.get(rare.item());
+                if (rareItem == null) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有物品不存在");
                 }
-                if (action.rare().chanceBp() < 1 || action.rare().chanceBp() > HomesteadConst.BP_BASE
-                        || action.rare().qty() < 1) {
+                if (!ItemDef.CAT_RARE.equals(rareItem.category()) || rare.qty() < 1) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " rare 参数越界");
                 }
+                int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : rare.chanceBp() * 100;
+                if (ppm < 1 || ppm > 1_000_000) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有掉率越界");
+                }
+                if (rareItem.expectedHours() > 0 && action.level() < rareItem.minLevel()) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                            + " 等级低于稀有物门槛 " + rareItem.code());
+                }
+            }
+            // 双产出只允许工坊 M/W 动作(灶台/酒瓮/乳酪),其余动作的主产物只能 1 条
+            if (action.yields().size() > 2) {
+                throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 2 条");
+            }
+            if (action.yields().size() == 2 && !action.needsBuilding()) {
+                throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                        + " 双产出只允许工坊动作");
             }
             if (action.needsBuilding()) {
                 BuildingDef building = buildingByCode.get(action.requireBuilding());
@@ -304,25 +409,39 @@ public class HomesteadContent {
             if (!skillByCode.containsKey(tool.skill())) {
                 throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 指向未知技能 " + tool.skill());
             }
-            ActionDef action = actionByCode.get(tool.action());
-            if (action == null) {
-                throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 指向未知动作 " + tool.action());
-            }
-            if (!action.skill().equals(tool.skill())) {
-                throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 技能与动作不一致");
-            }
-            if (tool.requireLevel() != action.level()) {
-                throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 门槛应等于动作门槛");
-            }
-            if (tool.steps().size() != HomesteadConst.MAX_TOOL_TIER) {
-                throw new IllegalStateException("homestead content 非法:工具 " + tool.code()
-                        + " steps 应为 " + HomesteadConst.MAX_TOOL_TIER + " 阶");
+            if (tool.perSkill()) {
+                // 新模型:一技能一件,tier 1..9,不再绑定单个动作
+                if (tool.steps().size() != HomesteadConst.MAX_TOOL_TIER) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code()
+                            + " steps 应为 " + HomesteadConst.MAX_TOOL_TIER + " 阶");
+                }
+                if (tool.requireLevel() != 1) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 门槛应为 1");
+                }
+            } else {
+                ActionDef action = actionByCode.get(tool.action());
+                if (action == null) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 指向未知动作 " + tool.action());
+                }
+                if (!action.skill().equals(tool.skill())) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 技能与动作不一致");
+                }
+                if (tool.requireLevel() != action.level()) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 门槛应等于动作门槛");
+                }
+                if (tool.steps().size() != HomesteadConst.MAX_TOOL_TIER) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code()
+                            + " steps 应为 " + HomesteadConst.MAX_TOOL_TIER + " 阶");
+                }
             }
             if (tool.effects().isEmpty()) {
                 throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 没有效果");
             }
             for (ToolDef.ToolEffect effect : tool.effects()) {
                 validateEffect("工具 " + tool.code(), effect.kind(), EffectKind.TARGET_ALL, effect.bp(), 0);
+                if (effect.minTier() > tool.steps().size()) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " min_tier 越界");
+                }
             }
             for (ToolDef.ToolStep step : tool.steps()) {
                 if (step.coins() < 0) {
@@ -331,16 +450,200 @@ public class HomesteadContent {
                 requireItems(step.materials(), "工具 " + tool.code());
             }
         }
-        // 动作 ↔ 工具一一对应
-        for (ActionDef action : actions) {
-            if (!toolByAction.containsKey(action.code())) {
-                throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 没有对应工具");
+        // 动作 ↔ 工具:老模型一一对应;新模型一技能一件
+        boolean perSkillTools = !tools.isEmpty() && tools.stream().allMatch(ToolDef::perSkill);
+        if (perSkillTools) {
+            Set<String> toolSkills = new HashSet<>();
+            for (ToolDef tool : tools) {
+                if (!toolSkills.add(tool.skill())) {
+                    throw new IllegalStateException("homestead content 非法:技能 " + tool.skill() + " 有多件工具");
+                }
+            }
+            for (SkillDef skill : skills) {
+                if (!toolSkills.contains(skill.code())) {
+                    throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有工具");
+                }
+            }
+        } else {
+            for (ActionDef action : actions) {
+                if (!toolByAction.containsKey(action.code())) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 没有对应工具");
+                }
             }
         }
 
         validateGear();
         validateBuildings();
         validateExpeditions();
+        validateNewRules();
+    }
+
+    /** 新内容口径(物品带 rarity/FOOD 或提供 enhance.json)才执行,老内容保持可加载 */
+    private boolean isNewEra() {
+        return enhance != null || items.stream().anyMatch(i -> i.rareDrop()
+                || ItemDef.CAT_FOOD.equals(i.category()) || ItemDef.CAT_DRINK.equals(i.category())
+                || ItemDef.CAT_REPAIR.equals(i.category()));
+    }
+
+    /** 稀有档位的期望挂机时长(2h / 12h / 300h;未知返回 0 = 不校验) */
+    private static double expectedBandHours(String rarity) {
+        if (rarity == null) {
+            return 0;
+        }
+        return switch (rarity) {
+            case "RARE" -> 2.0;
+            case "EPIC" -> 12.0;
+            case "LEGEND" -> 300.0;
+            default -> 0;
+        };
+    }
+
+    /**
+     * 新内容硬规则(计划 §7.1/§7.2/§9.4/§13.2):
+     * 产出独占、稀有只许可选用途、修具石白名单、采集不许有省料效果、强化表自洽。
+     */
+    private void validateNewRules() {
+        Map<String, Set<String>> yieldOwners = new HashMap<>();
+        Set<String> repairCodes = new HashSet<>();
+        for (ItemDef item : items) {
+            if (ItemDef.CAT_REPAIR.equals(item.category())) {
+                repairCodes.add(item.code());
+            }
+        }
+        for (ActionDef action : actions) {
+            for (ActionDef.ItemAmount yield : action.yields()) {
+                yieldOwners.computeIfAbsent(yield.item(), k -> new HashSet<>()).add(action.skill());
+            }
+            for (ActionDef.ItemAmount input : action.inputs()) {
+                ItemDef item = itemByCode.get(input.item());
+                if (item != null && item.rareDrop()) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                            + " 把稀有物 " + item.code() + " 当输入(稀有只能可选用途)");
+                }
+                if (repairCodes.contains(input.item())) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                            + " 消耗修具石(只允许战斗掉落/探险/任务兑换产出)");
+                }
+            }
+            for (ActionDef.ItemAmount yield : action.yields()) {
+                if (repairCodes.contains(yield.item())) {
+                    throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                            + " 产出修具石(只允许战斗掉落/探险/任务兑换产出)");
+                }
+            }
+        }
+        for (Map.Entry<String, Set<String>> entry : yieldOwners.entrySet()) {
+            if (entry.getValue().size() > 1) {
+                throw new IllegalStateException("homestead content 非法:物品 " + entry.getKey()
+                        + " 被多门技能产出 " + entry.getValue());
+            }
+        }
+        if (!isNewEra()) {
+            return;
+        }
+        for (ToolDef tool : tools) {
+            for (ToolDef.ToolStep step : tool.steps()) {
+                for (ActionDef.ItemAmount amount : step.materials()) {
+                    if (repairCodes.contains(amount.item())) {
+                        throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 配方含修具石");
+                    }
+                }
+            }
+        }
+        for (EquipmentDef gear : equipment) {
+            for (EquipmentDef.EquipmentStep step : gear.steps()) {
+                for (ActionDef.ItemAmount amount : step.materials()) {
+                    if (repairCodes.contains(amount.item())) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 配方含修具石");
+                    }
+                }
+            }
+        }
+        for (BuildingDef building : buildings) {
+            for (BuildingDef.BuildingStep step : building.steps()) {
+                for (ActionDef.ItemAmount amount : step.materials()) {
+                    if (repairCodes.contains(amount.item())) {
+                        throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " 配方含修具石");
+                    }
+                }
+            }
+        }
+        // 采集技能的任何效果不得使用省料(EFFICIENCY 只对耗材动作有意义)
+        for (ToolDef tool : tools) {
+            for (ToolDef.ToolEffect effect : tool.effects()) {
+                if (EffectKind.EFFICIENCY.equals(effect.kind())) {
+                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 不应有 EFFICIENCY");
+                }
+            }
+        }
+        for (EquipmentDef gear : equipment) {
+            for (EquipmentDef.EffectDef effect : gear.effects()) {
+                if (EffectKind.EFFICIENCY.equals(effect.kind()) && targetsGather(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                            + " 的省料效果指向采集");
+                }
+            }
+        }
+        for (BuildingDef building : buildings) {
+            for (BuildingDef.EffectDef effect : building.effects()) {
+                if (EffectKind.EFFICIENCY.equals(effect.kind()) && targetsGather(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:场地 " + building.code()
+                            + " 的省料效果指向采集");
+                }
+            }
+        }
+        Map<String, Integer> rareBudget = new HashMap<>();
+        for (ItemDef item : items) {
+            if (item.rareDrop()) {
+                rareBudget.merge(item.rarity(), 1, Integer::sum);
+            }
+        }
+        if (rareBudget.getOrDefault("RARE", 0) > 14
+                || rareBudget.getOrDefault("EPIC", 0) > 10
+                || rareBudget.getOrDefault("LEGEND", 0) > 6) {
+            throw new IllegalStateException("homestead content 非法:稀有总量超预算 " + rareBudget);
+        }
+        validateEnhance();
+    }
+
+    /** 目标是否属于采集(家族 GATHER 或某个 GATHER 技能) */
+    private boolean targetsGather(String target) {
+        if (EffectKind.TARGET_GATHER.equals(target)) {
+            return true;
+        }
+        SkillDef skill = target == null ? null : skillByCode.get(target);
+        return skill != null && SkillDef.KIND_GATHER.equals(skill.kind());
+    }
+
+    private void validateEnhance() {
+        if (enhance == null) {
+            return;
+        }
+        if (enhance.levels().size() != 10) {
+            throw new IllegalStateException("homestead content 非法:enhance.json 应为 10 级");
+        }
+        if (enhance.decayActions() < 1) {
+            throw new IllegalStateException("homestead content 非法:enhance decay_actions 必须为正");
+        }
+        int lastBp = Integer.MAX_VALUE;
+        for (int i = 0; i < enhance.levels().size(); i++) {
+            EnhanceDef.Level level = enhance.levels().get(i);
+            if (level.level() != i + 1) {
+                throw new IllegalStateException("homestead content 非法:enhance 第 " + (i + 1) + " 行 level 不连续");
+            }
+            if (level.successBp() < 1 || level.successBp() > HomesteadConst.BP_BASE
+                    || level.successBp() > lastBp) {
+                throw new IllegalStateException("homestead content 非法:enhance 成功率必须递减且在 0–100%");
+            }
+            if (i == 0 && level.successBp() != HomesteadConst.BP_BASE) {
+                throw new IllegalStateException("homestead content 非法:enhance 0→1 必须 100%");
+            }
+            if (level.coins() < 0 || level.repairCost() < 1) {
+                throw new IllegalStateException("homestead content 非法:enhance 成本/修复枚数非法");
+            }
+            requireItems(level.materials(), "enhance +" + level.level());
+            lastBp = level.successBp();
+        }
     }
 
     private void validateGear() {
@@ -585,13 +888,18 @@ public class HomesteadContent {
 
     private void validateEffect(String where, String kind, String target, int bp, int hours) {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
-                EffectKind.EFFICIENCY, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS);
+                EffectKind.EFFICIENCY, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
+                EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }
         if (!EffectKind.TARGET_ALL.equals(target) && !EffectKind.TARGET_GATHER.equals(target)
-                && !EffectKind.TARGET_PROCESS.equals(target) && !skillByCode.containsKey(target)) {
+                && !EffectKind.TARGET_PROCESS.equals(target) && !EffectKind.TARGET_COMBAT.equals(target)
+                && !EffectKind.TARGET_REFINE.equals(target) && !skillByCode.containsKey(target)) {
             throw new IllegalStateException("homestead content 非法:" + where + " target 未知 " + target);
+        }
+        if (EffectKind.HEAL.equals(kind) && !EffectKind.TARGET_COMBAT.equals(target)) {
+            throw new IllegalStateException("homestead content 非法:" + where + " HEAL 只能配战斗");
         }
         switch (kind) {
             case EffectKind.OFFLINE_CAP -> {
@@ -622,11 +930,15 @@ public class HomesteadContent {
     private String computeVersion() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            List<String> names = List.of("actions.json", "buildings.json", "equipment.json", "expeditions.json",
-                    "items.json", "skills.json", "tools.json");
+            List<String> names = List.of("actions.json", "buildings.json", "enhance.json", "equipment.json",
+                    "expeditions.json", "items.json", "skills.json", "tools.json");
             for (String name : names.stream().sorted().toList()) {
+                ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
+                if (!resource.exists()) {
+                    continue;
+                }
                 byte[] bytes;
-                try (var in = new ClassPathResource("content/homestead/" + name).getInputStream()) {
+                try (var in = resource.getInputStream()) {
                     bytes = in.readAllBytes();
                 }
                 digest.update(name.getBytes(StandardCharsets.UTF_8));
@@ -685,6 +997,21 @@ public class HomesteadContent {
 
     public ToolDef toolOfAction(String actionCode) {
         return actionCode == null ? null : toolByAction.get(actionCode);
+    }
+
+    /**
+     * 动作对应的工具:一技能一件的新模型取该技能唯一那件;老模型取绑定该动作的那件。
+     * 加成聚合与状态展示共用这一个口径,避免两处各写一套判断。
+     */
+    public ToolDef toolForAction(ActionDef action) {
+        if (action == null) {
+            return null;
+        }
+        List<ToolDef> bySkill = toolsOfSkill(action.skill());
+        if (bySkill.size() == 1 && bySkill.get(0).perSkill()) {
+            return bySkill.get(0);
+        }
+        return toolOfAction(action.code());
     }
 
     public List<ToolDef> toolsOfSkill(String skillCode) {
@@ -760,6 +1087,16 @@ public class HomesteadContent {
 
     public String contentVersion() {
         return contentVersion;
+    }
+
+    /** 强化曲线表(内容未升级时为 null) */
+    public EnhanceDef enhance() {
+        return enhance;
+    }
+
+    /** 强化上限(表驱动;未提供表时退回老常量) */
+    public int maxEnhance() {
+        return enhance == null ? HomesteadConst.MAX_GEAR_TIER : enhance.maxLevel();
     }
 
     /** 物品卖价(未知物品按 0,调用方先校验存在性) */

@@ -1,5 +1,5 @@
 {
-  "comment": "装备蓝本(11 家族 × 4 件 = 44 件):3 件打造档 + 1 件掉落专属。rarities 品质倍率与词缀条数,affixes 词缀池,sets 套装 2/4/6 件加成。effects 在强化 0、品质普通时为基准,品质倍率与每级 +50% 强化在 HomesteadBonus 里乘算。",
+  "comment": "装备蓝本(11 家族 × 4 件 = 44 件):3 件打造档 + 1 件掉落专属。rarities 品质倍率与词缀条数,affixes 词缀池,sets 套装 2/4/6 件加成。effects 在强化 0、品质普通时为基准,品质倍率与每级 +50% 强化在 HomesteadBonus 里乘算。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。",
   "slots": [
     {
       "code": "STRAW_HAT",
@@ -118,6 +118,91 @@
             {
               "item": "SILK_LEAF",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 4320,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 23
+            },
+            {
+              "item": "MINT",
+              "qty": 13
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 6912,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 25
+            },
+            {
+              "item": "MINT",
+              "qty": 15
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 11059,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 27
+            },
+            {
+              "item": "MINT",
+              "qty": 17
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 17694,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 29
+            },
+            {
+              "item": "MINT",
+              "qty": 19
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 28310,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 31
+            },
+            {
+              "item": "MINT",
+              "qty": 21
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 14
             }
           ]
         }
@@ -242,6 +327,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 37440,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 10
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 59904,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 12
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 95846,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 14
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 153354,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 16
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 245366,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 18
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -362,6 +532,91 @@
             {
               "item": "GINSENG_BREW",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 23
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 14
             }
           ]
         }
@@ -486,6 +741,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 4320,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "FLAX",
+              "qty": 18
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 6912,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "FLAX",
+              "qty": 20
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 11059,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "FLAX",
+              "qty": 22
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 17694,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "FLAX",
+              "qty": 24
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 28310,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "FLAX",
+              "qty": 26
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -570,7 +910,7 @@
               "qty": 8
             },
             {
-              "item": "MUSHROOM_SAUCE",
+              "item": "MUSHROOM_STEW",
               "qty": 2
             }
           ]
@@ -606,6 +946,91 @@
             {
               "item": "BROCADE",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 37440,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 10
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "BROCADE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 59904,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 12
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "BROCADE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 95846,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 14
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "BROCADE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 153354,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 16
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "BROCADE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 245366,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 18
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "BROCADE",
+              "qty": 14
             }
           ]
         }
@@ -735,6 +1160,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 18
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 20
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 22
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 24
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 18
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 26
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -855,6 +1365,91 @@
             {
               "item": "REDWOOD",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 4320,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 8
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 6912,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 10
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 11059,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 12
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 17694,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 14
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 28310,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 18
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 16
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 14
             }
           ]
         }
@@ -979,6 +1574,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 37440,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "STONE_MILL",
+              "qty": 5
+            },
+            {
+              "item": "GINSENG",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 59904,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "STONE_MILL",
+              "qty": 7
+            },
+            {
+              "item": "GINSENG",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 95846,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "STONE_MILL",
+              "qty": 9
+            },
+            {
+              "item": "GINSENG",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 153354,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "STONE_MILL",
+              "qty": 11
+            },
+            {
+              "item": "GINSENG",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 245366,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "STONE_MILL",
+              "qty": 13
+            },
+            {
+              "item": "GINSENG",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1101,6 +1781,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 8
+            },
+            {
+              "item": "STURGEON",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 10
+            },
+            {
+              "item": "STURGEON",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 12
+            },
+            {
+              "item": "STURGEON",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 14
+            },
+            {
+              "item": "STURGEON",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 23
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 16
+            },
+            {
+              "item": "STURGEON",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1221,6 +1986,91 @@
             {
               "item": "JADE_ORE",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 4320,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 23
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 6912,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 25
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 11059,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 27
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 17694,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 29
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 28310,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 31
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 14
             }
           ]
         }
@@ -1350,6 +2200,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 37440,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "CREAM",
+              "qty": 13
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 59904,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 17
+            },
+            {
+              "item": "CREAM",
+              "qty": 15
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 95846,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 19
+            },
+            {
+              "item": "CREAM",
+              "qty": 17
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 153354,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 21
+            },
+            {
+              "item": "CREAM",
+              "qty": 19
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 245366,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 23
+            },
+            {
+              "item": "CREAM",
+              "qty": 21
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1477,6 +2412,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 13
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 13
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 15
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 17
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 19
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 21
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1597,6 +2617,91 @@
             {
               "item": "HERBAL_FEAST",
               "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 4320,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 10
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 18
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 6912,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 12
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 20
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 11059,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 14
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 22
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 17694,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 16
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 24
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 28310,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 18
+            },
+            {
+              "item": "PEBBLE",
+              "qty": 26
+            },
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 14
             }
           ]
         }
@@ -1726,6 +2831,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 37440,
+          "materials": [
+            {
+              "item": "AMBER",
+              "qty": 10
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 13
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 59904,
+          "materials": [
+            {
+              "item": "AMBER",
+              "qty": 12
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 15
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 95846,
+          "materials": [
+            {
+              "item": "AMBER",
+              "qty": 14
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 17
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 153354,
+          "materials": [
+            {
+              "item": "AMBER",
+              "qty": 16
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 19
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 245366,
+          "materials": [
+            {
+              "item": "AMBER",
+              "qty": 18
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 21
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1853,6 +3043,91 @@
               "qty": 4
             }
           ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 8
+            },
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 10
+            },
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 14
+            }
+          ]
         }
       ]
     },
@@ -1966,6 +3241,71 @@
             {
               "item": "PINE_RESIN",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 23
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 25
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 27
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 29
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 31
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 15
             }
           ]
         }
@@ -2083,6 +3423,71 @@
               "qty": 10
             }
           ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 10
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 12
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 14
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 16
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 18
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 20
+            }
+          ]
         }
       ]
     },
@@ -2196,6 +3601,71 @@
             {
               "item": "BROCADE",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 10
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 18
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
             }
           ]
         }
@@ -2313,6 +3783,71 @@
               "qty": 5
             }
           ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 28
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 30
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 32
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 34
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 36
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 15
+            }
+          ]
         }
       ]
     },
@@ -2330,7 +3865,7 @@
       "desc_en": "A mantle of blue stone plates.",
       "effects": [
         {
-          "kind": "EFFICIENCY",
+          "kind": "YIELD",
           "target": "STONE",
           "bp": 450
         },
@@ -2426,6 +3961,71 @@
             {
               "item": "WOOL_CLOTH",
               "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 18
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 20
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 22
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 26
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 18
             }
           ]
         }
@@ -2541,6 +4141,71 @@
             {
               "item": "BROCADE",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 18
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 20
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
             }
           ]
         }
@@ -2659,6 +4324,71 @@
               "qty": 8
             }
           ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 18
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 20
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 22
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 24
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 26
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 18
+            }
+          ]
         }
       ]
     },
@@ -2773,6 +4503,71 @@
             {
               "item": "WOOL_CLOTH",
               "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 12
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 14
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 16
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 18
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 20
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 20
             }
           ]
         }
@@ -2891,6 +4686,71 @@
               "qty": 10
             }
           ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 18
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 20
+            }
+          ]
         }
       ]
     },
@@ -3004,6 +4864,71 @@
             {
               "item": "PINE_RESIN",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 12
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 14
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 18
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 20
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 15
             }
           ]
         }
@@ -3121,6 +5046,71 @@
               "qty": 10
             }
           ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "WOODEN_BOX",
+              "qty": 7
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "WOODEN_BOX",
+              "qty": 9
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "WOODEN_BOX",
+              "qty": 11
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "WOODEN_BOX",
+              "qty": 13
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "WOODEN_BOX",
+              "qty": 15
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 20
+            }
+          ]
         }
       ]
     },
@@ -3234,6 +5224,71 @@
             {
               "item": "CAMPHOR_WOOD",
               "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 7
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 9
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 20
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 11
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 22
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 13
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 15
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 26
             }
           ]
         }
@@ -3351,6 +5406,71 @@
               "qty": 21
             }
           ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "WHEAT",
+              "qty": 23
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 23
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "WHEAT",
+              "qty": 25
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 25
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "WHEAT",
+              "qty": 27
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 27
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "WHEAT",
+              "qty": 29
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 29
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "WHEAT",
+              "qty": 31
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 31
+            }
+          ]
         }
       ]
     },
@@ -3464,6 +5584,71 @@
             {
               "item": "WOOL_CLOTH",
               "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "AGED_WINE",
+              "qty": 7
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "AGED_WINE",
+              "qty": 9
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "AGED_WINE",
+              "qty": 11
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "AGED_WINE",
+              "qty": 13
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "AGED_WINE",
+              "qty": 15
+            },
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 18
             }
           ]
         }
@@ -3581,6 +5766,71 @@
               "qty": 5
             }
           ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 7
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 9
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 11
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 13
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 15
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
+            }
+          ]
         }
       ]
     },
@@ -3694,6 +5944,71 @@
             {
               "item": "PINE_RESIN",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 4608,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 12
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 7373,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 14
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 11797,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 16
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 18875,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 18
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 30200,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 20
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 15
             }
           ]
         }
@@ -3811,6 +6126,71 @@
               "qty": 5
             }
           ]
+        },
+        {
+          "coins": 38880,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 10
+            },
+            {
+              "item": "PEARL",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 62208,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 12
+            },
+            {
+              "item": "PEARL",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 99533,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 14
+            },
+            {
+              "item": "PEARL",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 159253,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 16
+            },
+            {
+              "item": "PEARL",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 254805,
+          "materials": [
+            {
+              "item": "AGED_CHEESE",
+              "qty": 18
+            },
+            {
+              "item": "PEARL",
+              "qty": 15
+            }
+          ]
         }
       ]
     },
@@ -3926,6 +6306,71 @@
               "qty": 5
             }
           ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 7
+            },
+            {
+              "item": "AMBER",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 9
+            },
+            {
+              "item": "AMBER",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 11
+            },
+            {
+              "item": "AMBER",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 13
+            },
+            {
+              "item": "AMBER",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 15
+            },
+            {
+              "item": "AMBER",
+              "qty": 15
+            }
+          ]
         }
       ]
     },
@@ -4029,6 +6474,71 @@
               "qty": 10
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 5
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 7
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 9
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 11
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "PEARL",
+              "qty": 13
+            },
+            {
+              "item": "STREAM_FISH",
+              "qty": 20
+            }
+          ]
         }
       ]
     },
@@ -4130,6 +6640,71 @@
             {
               "item": "WHETSTONE",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 10
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 12
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 14
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 16
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "BLUESTONE",
+              "qty": 18
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 15
             }
           ]
         }
@@ -4236,6 +6811,71 @@
               "qty": 3
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 15
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 17
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 19
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 21
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "WOOL",
+              "qty": 23
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 13
+            }
+          ]
         }
       ]
     },
@@ -4337,6 +6977,71 @@
             {
               "item": "CAMPHOR_WOOD",
               "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 12
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 14
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 18
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 20
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 13
             }
           ]
         }
@@ -4442,6 +7147,71 @@
               "qty": 3
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "BARLEY",
+              "qty": 18
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "BARLEY",
+              "qty": 20
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "BARLEY",
+              "qty": 22
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "BARLEY",
+              "qty": 24
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "BARLEY",
+              "qty": 26
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 13
+            }
+          ]
         }
       ]
     },
@@ -4543,6 +7313,71 @@
             {
               "item": "PEARL",
               "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 12
+            },
+            {
+              "item": "PEARL",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 14
+            },
+            {
+              "item": "PEARL",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 16
+            },
+            {
+              "item": "PEARL",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 18
+            },
+            {
+              "item": "PEARL",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 20
+            },
+            {
+              "item": "PEARL",
+              "qty": 13
             }
           ]
         }
@@ -4648,6 +7483,71 @@
               "qty": 3
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 18
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 20
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 22
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 24
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 26
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 13
+            }
+          ]
         }
       ]
     },
@@ -4751,6 +7651,71 @@
               "qty": 3
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 7
+            },
+            {
+              "item": "PEARL",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 9
+            },
+            {
+              "item": "PEARL",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 11
+            },
+            {
+              "item": "PEARL",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 13
+            },
+            {
+              "item": "PEARL",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "WOOL_CLOTH",
+              "qty": 15
+            },
+            {
+              "item": "PEARL",
+              "qty": 13
+            }
+          ]
         }
       ]
     },
@@ -4852,6 +7817,71 @@
             {
               "item": "FOUR_LEAF",
               "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 18
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 13
             }
           ]
         }
@@ -4958,6 +7988,71 @@
               "qty": 5
             }
           ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "FLAX",
+              "qty": 12
+            },
+            {
+              "item": "MUSHROOM",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "FLAX",
+              "qty": 14
+            },
+            {
+              "item": "MUSHROOM",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "FLAX",
+              "qty": 16
+            },
+            {
+              "item": "MUSHROOM",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "FLAX",
+              "qty": 18
+            },
+            {
+              "item": "MUSHROOM",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "FLAX",
+              "qty": 20
+            },
+            {
+              "item": "MUSHROOM",
+              "qty": 15
+            }
+          ]
         }
       ]
     },
@@ -5059,6 +8154,71 @@
             {
               "item": "STAR_SHARD",
               "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 86400,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 10
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 138240,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 12
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 221184,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 14
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 353894,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 16
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 566230,
+          "materials": [
+            {
+              "item": "PINE_RESIN",
+              "qty": 18
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 13
             }
           ]
         }

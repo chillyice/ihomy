@@ -14,6 +14,7 @@ import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadLoadout;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadTool;
 import com.ihomy.entity.HomesteadWear;
@@ -40,6 +41,7 @@ import com.ihomy.mapper.HomesteadGearMapper;
 import com.ihomy.mapper.HomesteadItemMapper;
 import com.ihomy.mapper.HomesteadLoadoutMapper;
 import com.ihomy.mapper.HomesteadPlayerMapper;
+import com.ihomy.mapper.HomesteadRareStatMapper;
 import com.ihomy.mapper.HomesteadSkillMapper;
 import com.ihomy.mapper.HomesteadToolMapper;
 import com.ihomy.mapper.HomesteadWearMapper;
@@ -118,6 +120,7 @@ public class HomesteadService {
     private final HomesteadBuffMapper buffMapper;
     private final HomesteadLoadoutMapper loadoutMapper;
     private final HomesteadExpeditionMapper expeditionMapper;
+    private final HomesteadRareStatMapper rareStatMapper;
     private final StringRedisTemplate redis;
     private final PointsService pointsService;
     private final ObjectMapper objectMapper;
@@ -201,7 +204,7 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 制造 / 升级工具:每个动作一件,tier 0→5,配方逐阶换更高档材料 */
+    /** 制造 / 升级工具:一门技能一件,tier 0→9,配方逐阶换更高档材料 */
     @Transactional
     public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, String opId) {
         Profile profile = load(userId, familyId);
@@ -271,7 +274,7 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 强化某一件实例:0→5,每级效果 +50%,材料逐阶换更高档 */
+    /** 强化某一件实例:0→+10,每级效果 +30%,材料逐阶换更高档(成功率/磨损在 P3 接上) */
     @Transactional
     public Map<String, Object> enhanceGear(Long userId, Long familyId, Long gearId, String opId) {
         Profile profile = load(userId, familyId);
@@ -279,7 +282,7 @@ public class HomesteadService {
         HomesteadGear row = requireGear(profile, gearId);
         EquipmentDef def = requireGearDef(row);
         int enhance = nzInt(row.getEnhance());
-        if (enhance >= HomesteadConst.MAX_GEAR_TIER) {
+        if (enhance >= content.maxEnhance()) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备已经强化到顶了");
         }
         EquipmentDef.EquipmentStep step = def.nextStep(enhance);
@@ -789,6 +792,8 @@ public class HomesteadService {
         List<HomesteadLoadout> loadouts;
         /** 最近若干趟探险(含在途那一趟) */
         List<HomesteadExpedition> trips;
+        /** 稀有硬保底计数(物品编码 → 行;没有行等价于 0 次) */
+        final Map<String, HomesteadRareStat> rareStats = new LinkedHashMap<>();
         /** 本次请求新结算完的探险(前端据此弹「探险手记」) */
         final List<HomesteadExpedition> settledTrips = new ArrayList<>();
         /** 本次请求兑换开出的东西(前端据此弹开箱结果) */
@@ -833,6 +838,9 @@ public class HomesteadService {
                 new LambdaQueryWrapper<HomesteadBuff>().eq(HomesteadBuff::getUserId, userId)));
         profile.loadouts = new ArrayList<>(loadoutMapper.selectList(
                 new LambdaQueryWrapper<HomesteadLoadout>().eq(HomesteadLoadout::getUserId, userId)));
+        rareStatMapper.selectList(new LambdaQueryWrapper<HomesteadRareStat>()
+                        .eq(HomesteadRareStat::getUserId, userId))
+                .forEach(row -> profile.rareStats.put(row.getItemCode(), row));
         profile.trips = new ArrayList<>(expeditionMapper.selectList(
                 new LambdaQueryWrapper<HomesteadExpedition>()
                         .eq(HomesteadExpedition::getUserId, userId)
@@ -922,6 +930,8 @@ public class HomesteadService {
         } else {
             HomesteadSkill skill = skillOf(profile, action.skill());
             HomesteadBonus.Bonus base = bonusOf(profile, action);
+            Map<String, Long> rareSince = new HashMap<>();
+            profile.rareStats.forEach((code, row) -> rareSince.put(code, nz(row.getSince())));
             HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                     action,
                     skill.getLevel(),
@@ -934,7 +944,8 @@ public class HomesteadService {
                     base,
                     activeBuffSpans(profile, nowMs),
                     base.capMs(),
-                    nz(profile.player.getUserId()));
+                    nz(profile.player.getUserId()),
+                    rareSince);
             settle = HomesteadEngine.settle(input, content);
             if (settle.completions() > 0) {
                 applyItems(profile, settle.gained(), settle.consumed());
@@ -943,6 +954,7 @@ public class HomesteadService {
                 skillMapper.updateById(skill);
                 profile.player.setTotalActions(nz(profile.player.getTotalActions()) + settle.completions());
                 awardLevelUps(profile.player.getUserId(), familyId, settle.levelUps());
+                persistRareSince(profile, action, settle);
             }
             profile.player.setActionSeq(settle.actionSeqAfter());
             profile.player.setActionProgressMs(settle.progressMs());
@@ -955,6 +967,33 @@ public class HomesteadService {
         profile.player.setLastSettleAt(nowAt);
         playerMapper.updateProgress(profile.player);
         return settle;
+    }
+
+    /**
+     * 把本次结算后的稀有保底计数回写(只有这次动作真有稀有挂点时才写)。
+     * 计数跨结算累计,否则「离线一晚上」分段重读会让硬保底永远攒不满。
+     */
+    private void persistRareSince(Profile profile, ActionDef action,
+                                  HomesteadEngine.SettleResult settle) {
+        for (ActionDef.RareDrop rare : action.rares()) {
+            String code = rare == null ? null : rare.item();
+            Long since = code == null ? null : settle.rareSinceAfter().get(code);
+            if (since == null) {
+                continue;
+            }
+            HomesteadRareStat row = profile.rareStats.get(code);
+            if (row == null) {
+                row = new HomesteadRareStat();
+                row.setUserId(profile.player.getUserId());
+                row.setItemCode(code);
+                row.setSince(since);
+                rareStatMapper.insert(row);
+                profile.rareStats.put(code, row);
+            } else if (!since.equals(row.getSince())) {
+                row.setSince(since);
+                rareStatMapper.updateById(row);
+            }
+        }
     }
 
     /**
@@ -1513,6 +1552,9 @@ public class HomesteadService {
             view.put("nameEn", def.nameEn());
             view.put("category", def.category());
             view.put("sellPrice", def.sellPrice());
+            view.put("rarity", def.rarity());
+            view.put("carry", def.carryable());
+            view.put("expectedHours", def.expectedHours());
             if (def.buff() == null) {
                 view.put("buff", null);
             } else {
@@ -1539,15 +1581,19 @@ public class HomesteadService {
             view.put("xp", def.xp());
             view.put("inputs", amountViews(def.inputs()));
             view.put("yields", amountViews(def.yields()));
-            if (def.rare() == null) {
-                view.put("rare", null);
-            } else {
+            List<Map<String, Object>> rares = new ArrayList<>();
+            for (ActionDef.RareDrop drop : def.rares()) {
                 Map<String, Object> rare = new LinkedHashMap<>();
-                rare.put("item", def.rare().item());
-                rare.put("qty", def.rare().qty());
-                rare.put("chanceBp", def.rare().chanceBp());
-                view.put("rare", rare);
+                rare.put("item", drop.item());
+                rare.put("qty", drop.qty());
+                rare.put("chanceBp", drop.chanceBp());
+                rare.put("chancePpm", drop.chancePpm());
+                rare.put("expectedHours", drop.expectedHours());
+                rares.add(rare);
             }
+            // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
+            view.put("rare", rares.isEmpty() ? null : rares.get(0));
+            view.put("rares", rares);
             view.put("requireBuilding", def.requireBuilding());
             view.put("requireBuildingLevel", def.requireBuildingLevel());
             actions.add(view);
@@ -2091,7 +2137,7 @@ public class HomesteadService {
     }
 
     private int toolTier(Profile profile, ActionDef action) {
-        ToolDef def = content.toolOfAction(action.code());
+        ToolDef def = content.toolForAction(action);
         return def == null ? 0 : toolTier(profile, def.code());
     }
 

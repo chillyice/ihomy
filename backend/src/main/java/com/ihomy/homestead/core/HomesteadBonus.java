@@ -43,7 +43,16 @@ public final class HomesteadBonus {
                         int rareBp,
                         int efficiencyBp,
                         long sellBonusBp,
-                        int extraCapHours) {
+                        int extraCapHours,
+                        int powerBp,
+                        int taskSpeedBp,
+                        int taskDamageBp) {
+
+        /** 旧口径(无战斗/任务维度),保留给单测与探险等不关心新维度的调用方 */
+        public Bonus(int speedBp, int xpBp, int yieldBp, int rareBp, int efficiencyBp,
+                     long sellBonusBp, int extraCapHours) {
+            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, sellBonusBp, extraCapHours, 0, 0, 0);
+        }
 
         /** 离线补算上限:基础 24 小时 + 鞋/仓房加成 */
         public long capMs() {
@@ -59,7 +68,10 @@ public final class HomesteadBonus {
                     clamp(rareBp, HomesteadConst.MAX_CHANCE_BP),
                     clamp(efficiencyBp, HomesteadConst.MAX_CHANCE_BP),
                     Math.max(0, sellBonusBp),
-                    Math.max(0, extraCapHours));
+                    Math.max(0, extraCapHours),
+                    Math.max(0, powerBp),
+                    Math.max(0, taskSpeedBp),
+                    Math.max(0, taskDamageBp));
         }
 
         /** 卖货折价:行情算完的铜板再乘卖价加成,向下取整 */
@@ -79,7 +91,10 @@ public final class HomesteadBonus {
                     yieldBp + other.yieldBp, rareBp + other.rareBp,
                     efficiencyBp + other.efficiencyBp,
                     sellBonusBp + other.sellBonusBp,
-                    extraCapHours + other.extraCapHours);
+                    extraCapHours + other.extraCapHours,
+                    powerBp + other.powerBp,
+                    taskSpeedBp + other.taskSpeedBp,
+                    taskDamageBp + other.taskDamageBp);
         }
 
         private static int clamp(int value, int max) {
@@ -88,7 +103,7 @@ public final class HomesteadBonus {
     }
 
     /** 无任何加成 */
-    public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0, 0L, 0);
+    public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0, 0L, 0, 0, 0, 0);
 
     /** 掉落实例上的一条词缀(绝对值,不吃品质与强化) */
     public record Affix(String kind, String target, int bp) {
@@ -141,27 +156,32 @@ public final class HomesteadBonus {
         int yield = 0;
         int rare = 0;
         int efficiency = 0;
+        int power = 0;
+        int taskSpeed = 0;
+        int taskDamage = 0;
         long sell = 0L;
         int capHours = 0;
 
-        // 1) 工具:只作用于自己的动作
-        ToolDef tool = action == null ? null : content.toolOfAction(action.code());
+        // 1) 工具:一技能一件(新模型)或一动作一件(旧模型),min_tier 起按阶累加
+        ToolDef tool = action == null ? null : content.toolForAction(action);
         if (tool != null && toolTier > 0) {
             for (ToolDef.ToolEffect effect : tool.effects()) {
-                int value = Math.max(0, effect.bp()) * toolTier;
+                long tiers = Math.max(0, toolTier - effect.minTier() + 1L);
+                int value = (int) Math.min(Integer.MAX_VALUE, (long) Math.max(0, effect.bp()) * tiers);
                 switch (effect.kind()) {
                     case EffectKind.SPEED -> speed += value;
                     case EffectKind.XP -> xp += value;
                     case EffectKind.YIELD -> yield += value;
                     case EffectKind.RARE -> rare += value;
                     case EffectKind.EFFICIENCY -> efficiency += value;
+                    case EffectKind.POWER -> power += value;
                     default -> {
                     }
                 }
             }
         }
 
-        // 2) 装备:蓝本值 × 品质倍率 × (10 + 5×强化)/10;词缀直接相加
+        // 2) 装备:蓝本值 × 品质倍率 × (10 + 3×强化)/10;词缀直接相加
         if (worn != null) {
             for (WornGear wornGear : worn) {
                 if (wornGear == null) {
@@ -171,7 +191,7 @@ public final class HomesteadBonus {
                 if (gear == null) {
                     continue;
                 }
-                int enhance = enhanceOf(wornGear);
+                int enhance = enhanceOf(content, wornGear);
                 int qualityBp = qualityBp(content, wornGear.quality());
                 for (EquipmentDef.EffectDef effect : gear.effects()) {
                     if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
@@ -185,6 +205,9 @@ public final class HomesteadBonus {
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
+                        case EffectKind.POWER -> power += value;
+                        case EffectKind.TASK_SPEED -> taskSpeed += value;
+                        case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.OFFLINE_CAP -> capHours += hours;
                         case EffectKind.SELL_BONUS -> sell += value;
                         default -> {
@@ -202,6 +225,9 @@ public final class HomesteadBonus {
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
+                        case EffectKind.POWER -> power += value;
+                        case EffectKind.TASK_SPEED -> taskSpeed += value;
+                        case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.SELL_BONUS -> sell += value;
                         default -> {
                         }
@@ -224,6 +250,9 @@ public final class HomesteadBonus {
                     case EffectKind.YIELD -> yield += value;
                     case EffectKind.RARE -> rare += value;
                     case EffectKind.EFFICIENCY -> efficiency += value;
+                    case EffectKind.POWER -> power += value;
+                    case EffectKind.TASK_SPEED -> taskSpeed += value;
+                    case EffectKind.TASK_DAMAGE -> taskDamage += value;
                     case EffectKind.OFFLINE_CAP -> capHours += hours;
                     case EffectKind.SELL_BONUS -> sell += value;
                     default -> {
@@ -252,6 +281,9 @@ public final class HomesteadBonus {
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
+                        case EffectKind.POWER -> power += value;
+                        case EffectKind.TASK_SPEED -> taskSpeed += value;
+                        case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.OFFLINE_CAP -> capHours += Math.max(0, hours);
                         case EffectKind.SELL_BONUS -> sell += value;
                         default -> {
@@ -260,7 +292,8 @@ public final class HomesteadBonus {
                 }
             }
         }
-        return new Bonus(speed, xp, yield, rare, efficiency, sell, capHours).capped();
+        return new Bonus(speed, xp, yield, rare, efficiency, sell, capHours,
+                power, taskSpeed, taskDamage).capped();
     }
 
     /** 当前穿戴已触发(件数够)的套装档位,按内容表顺序 */
@@ -300,7 +333,7 @@ public final class HomesteadBonus {
         return counts;
     }
 
-    /** 穿戴总战力:每件蓝本战力 × 品质倍率 × (10 + 5×强化)/10,至少 1;探险判定用 */
+    /** 穿戴总战力:每件蓝本战力 × 品质倍率 × (10 + 3×强化)/10,至少 1;探险判定用 */
     public static int powerOf(HomesteadContent content, List<WornGear> worn) {
         if (content == null || worn == null || worn.isEmpty()) {
             return 0;
@@ -311,7 +344,7 @@ public final class HomesteadBonus {
             if (gear == null) {
                 continue;
             }
-            int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), enhanceOf(wornGear));
+            int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), enhanceOf(content, wornGear));
             total += Math.max(1, value);
         }
         return total;
@@ -330,6 +363,7 @@ public final class HomesteadBonus {
         int xp = 0;
         int yield = 0;
         int rare = 0;
+        int power = 0;
         for (BuffSpan buff : buffs) {
             if (buff == null || buff.expireAt() <= at) {
                 continue;
@@ -342,14 +376,15 @@ public final class HomesteadBonus {
                 case EffectKind.XP -> xp += Math.max(0, buff.bp());
                 case EffectKind.YIELD -> yield += Math.max(0, buff.bp());
                 case EffectKind.RARE -> rare += Math.max(0, buff.bp());
+                case EffectKind.POWER -> power += Math.max(0, buff.bp());
                 default -> {
                 }
             }
         }
-        if (speed == 0 && xp == 0 && yield == 0 && rare == 0) {
+        if (speed == 0 && xp == 0 && yield == 0 && rare == 0 && power == 0) {
             return out.capped();
         }
-        return out.plus(new Bonus(speed, xp, yield, rare, 0, 0L, 0)).capped();
+        return out.plus(new Bonus(speed, xp, yield, rare, 0, 0L, 0, power, 0, 0)).capped();
     }
 
     /** 品质倍率(未知/空按 100%) */
@@ -358,17 +393,21 @@ public final class HomesteadBonus {
         return rarity == null ? HomesteadConst.BP_BASE : Math.max(1, rarity.multBp());
     }
 
-    private static int enhanceOf(WornGear wornGear) {
-        return Math.max(0, Math.min(wornGear.enhance(), HomesteadConst.MAX_GEAR_TIER));
+    private static int enhanceOf(HomesteadContent content, WornGear wornGear) {
+        int max = content == null ? HomesteadConst.MAX_GEAR_TIER : content.maxEnhance();
+        return Math.max(0, Math.min(wornGear.enhance(), max));
     }
 
-    /** 蓝本值 → 品质 × 强化后的值(整数向下取整) */
+    /**
+     * 蓝本值 → 品质 × 强化后的值(整数向下取整)。
+     * 强化系数 (10 + 3n)/10:n = 0–10,+10 = 4.0×(计划 §9.5)。
+     */
     private static int scaled(int base, int qualityBp, int enhance) {
         if (base <= 0) {
             return 0;
         }
         long byQuality = (long) base * qualityBp / HomesteadConst.BP_BASE;
-        return (int) (byQuality * (10 + 5L * enhance) / 10);
+        return (int) (byQuality * (10 + 3L * enhance) / 10);
     }
 
     /**
@@ -379,7 +418,8 @@ public final class HomesteadBonus {
         if (target == null || EffectKind.TARGET_ALL.equals(target)) {
             return true;
         }
-        if (EffectKind.TARGET_GATHER.equals(target) || EffectKind.TARGET_PROCESS.equals(target)) {
+        if (EffectKind.TARGET_GATHER.equals(target) || EffectKind.TARGET_PROCESS.equals(target)
+                || EffectKind.TARGET_COMBAT.equals(target) || EffectKind.TARGET_REFINE.equals(target)) {
             return target.equals(skillKind);
         }
         return target.equals(skillCode);

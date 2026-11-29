@@ -1,6 +1,7 @@
 package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.HomesteadContent;
 import org.junit.jupiter.api.Test;
 
@@ -9,22 +10,20 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 结算引擎:产出与经验、升级换档、材料耗尽自停、24h 封顶、时钟回拨、
- * 确定性掷点(稀有/多收/省料)、buff 到期分段、100 级封顶、整数确定性。
+ * 确定性掷点(稀有 ppm/多收/省料)、buff 到期分段、150 级封顶、
+ * 熟练加成(门槛差封顶/战斗不吃)、数量「整除必得 + 余数掷点」、稀有硬保底、整数确定性。
  * 全部用内容表里的真实条目,避免单测自带一套假数值。
  */
 class HomesteadEngineTest {
 
     private static final long T0 = 1_700_000_000_000L;
     private static final HomesteadContent CONTENT = new HomesteadContent();
-    /** 一次完成在掷点里的切片位置(与引擎一致) */
-    private static final int SHIFT_RARE = 0;
-    private static final int SHIFT_YIELD = 13;
-    private static final int SHIFT_EFFICIENCY = 29;
 
     private HomesteadEngine.SettleInput in(String actionCode, int level, long xp, int tier,
                                           long seq, long progressMs, long elapsedMs,
@@ -84,7 +83,7 @@ class HomesteadEngineTest {
         assertEquals(HomesteadConst.STOP_MATERIALS, r.stopReason());
         assertEquals(0, r.progressMs());
         assertEquals(Map.of("BEAN", 4L), r.consumed());
-        assertEquals(Map.of("RICE_MEAL", 2L), r.gained());
+        assertEquals(2L, r.gained().getOrDefault("RICE_MEAL", 0L));
         assertEquals(100_000, r.elapsedMs());
     }
 
@@ -123,13 +122,18 @@ class HomesteadEngineTest {
 
     @Test
     void rareDropsFollowDeterministicRolls() {
-        // 稀有次数必须精确等于「掷点落在 320bp 内」的次数(离线重算可复现)
+        // 稀有次数必须精确等于「21 位切片掷点落在 ppm 内」的次数(离线重算可复现)
+        ActionDef action = CONTENT.action("FELL_PINE");
+        ActionDef.RareDrop rare = action.rares().get(0);
+        assertEquals("PINE_RESIN", rare.item());
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 1, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+                in("FELL_PINE", 25, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
         long n = r.completions();
-        assertTrue(n >= 200);
-        long expect = hits("PICK_TWIG", 0, n, SHIFT_RARE, 320);
-        assertEquals(expect, r.gained().getOrDefault("PINE_RESIN", 0L));
+        assertTrue(n >= 60);
+        long pity = HomesteadEngine.hardPity(rare, action.baseMs());
+        assertTrue(pity > n, "这个窗口不该触发保底,考的是逐次掷点");
+        assertEquals(rareHits("FELL_PINE", 0, n, rare.chancePpm(), 0),
+                r.gained().getOrDefault(rare.item(), 0L));
     }
 
     @Test
@@ -139,7 +143,7 @@ class HomesteadEngineTest {
                 CONTENT.action("PICK_TWIG"), 1, 0, 0, 0, T0, T0 + 300_000, Map.of(), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
-        long extra = hits("PICK_TWIG", 0, n, SHIFT_YIELD, 5000);
+        long extra = extras("PICK_TWIG", 0, n, 1, 5000, HomesteadEngine.SALT_YIELD, 0);
         assertEquals(n + extra, r.gained().getOrDefault("PINE_TWIG", 0L));
     }
 
@@ -151,10 +155,72 @@ class HomesteadEngineTest {
                 Map.of("BEAN", 100L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
-        long saved = hits("COOK_RICE", 0, n, SHIFT_EFFICIENCY, 5000);
+        long saved = extras("COOK_RICE", 0, n, 2, 5000, HomesteadEngine.SALT_SAVE, 0);
         // 柴火饭每次 2 颗豆:省料的那几次不扣
-        assertEquals(2 * (n - saved), r.consumed().getOrDefault("BEAN", 0L));
+        assertEquals(2 * n - saved, r.consumed().getOrDefault("BEAN", 0L));
         assertEquals(n, r.gained().getOrDefault("RICE_MEAL", 0L));
+    }
+
+    @Test
+    void quantityRoundingIsIntegerPlusRemainder() {
+        long anyRoll = HomesteadEngine.roll(0, HomesteadEngine.actionHash("PICK_TWIG"), 0);
+        // 整除必得:2×50% 恒为 1 件、4×25% 恒为 1 件,与掷点无关
+        assertEquals(1, HomesteadEngine.extraUnits(2, 5000, anyRoll, HomesteadEngine.SALT_YIELD, 0));
+        assertEquals(1, HomesteadEngine.extraUnits(4, 2500, anyRoll, HomesteadEngine.SALT_YIELD, 0));
+        assertEquals(2, HomesteadEngine.extraUnits(2, 10000, anyRoll, HomesteadEngine.SALT_YIELD, 0));
+        // 余数掷点:1×50% 只能是 0 或 1,同一输入永远同一结果
+        long extra = HomesteadEngine.extraUnits(1, 5000, anyRoll, HomesteadEngine.SALT_YIELD, 0);
+        assertTrue(extra == 0 || extra == 1);
+        assertEquals(extra,
+                HomesteadEngine.extraUnits(1, 5000, anyRoll, HomesteadEngine.SALT_YIELD, 0));
+        // 不同条目各掷一次(序号参与派生,不会整批同进同出)
+        assertNotEquals(
+                HomesteadEngine.derived(anyRoll, HomesteadEngine.SALT_YIELD, 0),
+                HomesteadEngine.derived(anyRoll, HomesteadEngine.SALT_YIELD, 1));
+    }
+
+    @Test
+    void masteryBonusKicksInAboveActionLevel() {
+        // 玩家等级 = 动作门槛:没有熟练加成,与不带门槛的算法一致
+        assertEquals(HomesteadEngine.msPerItem(3000, 5, 0),
+                HomesteadEngine.msPerItem(3000, 5, 0, 5, false));
+        // 门槛差 100 级封顶 +100%:100 级基础 + 10000bp 熟练 = 30000bp,3000ms → 1000ms
+        assertEquals(1000, HomesteadEngine.msPerItem(3000, 101, 0, 1, false));
+        assertEquals(34900, HomesteadEngine.speedBp(150, 0, 1, false));
+        // 战斗动作不吃熟练加成:150 级只拿等级基础 14900bp
+        assertEquals(24900, HomesteadEngine.speedBp(150, 0, 1, true));
+        assertEquals(HomesteadEngine.msPerItem(3000, 150, 0),
+                HomesteadEngine.msPerItem(3000, 150, 0, 1, true));
+    }
+
+    @Test
+    void masterySpeedsSettlementAtHigherLevel() {
+        // 6 级打 1 级动作:等级基础 500 + 熟练 500 = 11000bp,3000ms → 2728ms
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in("PICK_TWIG", 6, 0, 0, 0, 0, 3000, Map.of()), CONTENT);
+        assertEquals(1, r.completions());
+        assertEquals(272, r.progressMs());
+    }
+
+    @Test
+    void hardPityEndsLongDrought() {
+        // 合成动作:3 秒一次、期望 0.0001 小时 → 期望不到 1 次,pity 取 2 次
+        ActionDef.RareDrop pityRare =
+                new ActionDef.RareDrop("PINE_RESIN", 1, 0, 1, 0.0001);
+        assertEquals(2, HomesteadEngine.hardPity(pityRare, 3000));
+        assertEquals(0, HomesteadEngine.hardPity(
+                new ActionDef.RareDrop("PINE_RESIN", 1, 320, 0, 0.0), 3000));
+        ActionDef pityAction = new ActionDef(
+                "TEST_PITY", "WOOD", "试掷", "Pity Test", 1, 3, 6,
+                List.of(), List.of(new ActionDef.ItemAmount("PINE_TWIG", 1)),
+                null, List.of(pityRare), null, null, null, 0);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                new HomesteadEngine.SettleInput(pityAction, 1, 0, 0, 0, T0, T0 + 18_000, Map.of()),
+                CONTENT);
+        assertEquals(6, r.completions());
+        assertTrue(r.gained().getOrDefault("PINE_RESIN", 0L) >= 3,
+                "2 倍期望次数的硬保底必须兑现");
+        assertTrue(r.rareSinceAfter().getOrDefault("PINE_RESIN", 0L) <= 1);
     }
 
     @Test
@@ -181,12 +247,12 @@ class HomesteadEngineTest {
 
     @Test
     void toolTierShortensActionTime() {
-        // 柴刀 5 阶 = +3000bp:3000 × 10000 / 13000 向上取整 = 2308
-        assertEquals(2308, HomesteadEngine.msPerItem(3000, 1, 3000));
+        // 工具每阶 +400bp:5 阶 = 2000bp,3000 × 10000 / 12000 向上取整 = 2500
+        assertEquals(2500, HomesteadEngine.msPerItem(3000, 1, 2000));
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 1, 0, 5, 0, 0, 3000, Map.of()), CONTENT);
         assertEquals(1, r.completions());
-        assertEquals(692, r.progressMs());
+        assertEquals(500, r.progressMs());
     }
 
     @Test
@@ -224,10 +290,10 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void levelStopsAtOneHundred() {
+    void levelStopsAtMaxLevel() {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 100, 999_999, 0, 0, 0, 0, Map.of()), CONTENT);
-        assertEquals(100, r.levelAfter());
+                in("PICK_TWIG", 150, 999_999, 0, 0, 0, 0, Map.of()), CONTENT);
+        assertEquals(150, r.levelAfter());
         assertEquals(999_999, r.xpAfter());
         assertEquals(0, r.levelUps());
     }
@@ -248,14 +314,26 @@ class HomesteadEngineTest {
         assertTrue(withBarn.completions() > withoutBarn.completions());
     }
 
-    /** 与引擎同口径的掷点计数(seq 从 1 数到 upto) */
-    private static long hits(String actionCode, long seed, long upto, int shift, int chanceBp) {
+    /** 与引擎同口径:逐次完成时某条产出多出的件数合计(seq 从 1 数到 upto) */
+    private static long extras(String actionCode, long seed, long upto, long qty, int bp,
+                               long salt, int index) {
+        int hash = HomesteadEngine.actionHash(actionCode);
+        long sum = 0;
+        for (long seq = 1; seq <= upto; seq++) {
+            long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
+            sum += HomesteadEngine.extraUnits(qty, bp, baseRoll, salt, index);
+        }
+        return sum;
+    }
+
+    /** 与引擎同口径:单条稀有的命中次数(21 位切片,ppm) */
+    private static long rareHits(String actionCode, long seed, long upto, int ppm, int index) {
         int hash = HomesteadEngine.actionHash(actionCode);
         long n = 0;
         for (long seq = 1; seq <= upto; seq++) {
-            long roll = HomesteadEngine.roll(seed, hash, seq - 1);
-            int bp = (int) Long.remainderUnsigned(roll >>> shift, 10_000);
-            if (bp < chanceBp) {
+            long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
+            long draw = HomesteadEngine.derived(baseRoll, HomesteadEngine.SALT_RARE, index);
+            if (HomesteadEngine.rareHit(draw, ppm)) {
                 n++;
             }
         }
