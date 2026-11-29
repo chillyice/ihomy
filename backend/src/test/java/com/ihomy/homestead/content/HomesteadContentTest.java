@@ -25,28 +25,46 @@ class HomesteadContentTest {
     @Test
     void loadsAllSevenFiles() {
         assertEquals(17, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3 + 精炼 3");
-        assertEquals(231, CONTENT.items().size());
+        assertEquals(232, CONTENT.items().size());
         assertEquals(204, CONTENT.actions().size());
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
-        assertEquals(46, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊(食盒/水囊)");
+        assertEquals(49, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊 + 3 件任务装备");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(4, CONTENT.gearSets().size());
         assertEquals(12, CONTENT.affixPool().size());
-        assertEquals(13, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊");
-        assertEquals(20, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼");
-        assertEquals(6, CONTENT.regions().size());
+        assertEquals(13, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
+        assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
+        assertEquals(10, CONTENT.regions().size());
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
+        assertEquals(6, CONTENT.questContent().board().slots(), "任务板六格");
+        assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
     }
 
     @Test
     void equipmentCoversElevenFamiliesWithFourEach() {
         Map<String, Integer> perFamily = new HashMap<>();
         Map<String, Integer> craftedPerFamily = new HashMap<>();
+        Map<String, Integer> taskPerFamily = new HashMap<>();
         Set<String> codes = new HashSet<>();
         CONTENT.equipment().forEach(gear -> {
             assertTrue(codes.add(gear.code()), "装备编码重复:" + gear.code());
+            if (HomesteadConst.TASK_SLOTS.contains(gear.slot())) {
+                // 任务件:只挂任务三格,不打造、无技能/套装/战力,只给 TASK_SPEED / TASK_DAMAGE
+                assertEquals(HomesteadConst.SOURCE_TASK, gear.source(), "任务件来源非法:" + gear.code());
+                assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
+                assertNull(gear.craft(), "任务件不打造:" + gear.code());
+                assertNull(gear.skill(), "任务件不挂技能:" + gear.code());
+                assertNull(gear.set(), "任务件不属套装:" + gear.code());
+                assertEquals(0, gear.power(), "任务件不给战力:" + gear.code());
+                assertTrue(!gear.effects().isEmpty(), "任务件缺效果:" + gear.code());
+                gear.effects().forEach(effect -> assertTrue(
+                        EffectKind.TASK_SPEED.equals(effect.kind()) || EffectKind.TASK_DAMAGE.equals(effect.kind()),
+                        "任务件效果非法:" + gear.code()));
+                taskPerFamily.merge(gear.slot(), 1, Integer::sum);
+                return;
+            }
             if (HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())) {
                 // 行囊件:只给容量与随身增幅,不打造、无战力/效果/套装
                 assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
@@ -93,6 +111,9 @@ class HomesteadContentTest {
                         .filter(gear -> HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot()))
                         .count(),
                 "行囊蓝本件数不符");
+        assertEquals(HomesteadConst.TASK_SLOTS.size(), taskPerFamily.size(), "任务格应有对应蓝本");
+        HomesteadConst.TASK_SLOTS.forEach(slot ->
+                assertEquals(1, taskPerFamily.getOrDefault(slot, 0), "任务格件数不符:" + slot));
     }
 
     @Test
@@ -281,7 +302,14 @@ class HomesteadContentTest {
             assertEquals(10, building.maxLevel(), "场地上限应为 10:" + building.code());
             assertEquals(building.maxLevel(), building.steps().size(), "场地档数应等于上限:" + building.code());
             assertNull(building.nextStep(building.maxLevel()));
-            assertTrue(!building.effects().isEmpty(), "场地缺效果:" + building.code());
+            if (HomesteadConst.TASK_DESK.equals(building.code())) {
+                // 任务台只降冷却/加并行,不加属性也不解锁动作
+                assertTrue(building.effects().isEmpty(), "任务台不加属性:" + building.code());
+                assertNull(building.skill(), "任务台不挂技能:" + building.code());
+                assertNull(building.unlockAction(), "任务台不解锁动作:" + building.code());
+            } else {
+                assertTrue(!building.effects().isEmpty(), "场地缺效果:" + building.code());
+            }
             building.steps().forEach(step -> step.materials()
                     .forEach(material -> assertNotNull(CONTENT.item(material.item()))));
             if (building.unlockAction() != null) {

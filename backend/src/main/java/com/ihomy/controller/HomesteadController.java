@@ -14,6 +14,8 @@ import com.ihomy.dto.HomesteadGearEnhanceDTO;
 import com.ihomy.dto.HomesteadGearIdDTO;
 import com.ihomy.dto.HomesteadGearLockDTO;
 import com.ihomy.dto.HomesteadLoadoutDTO;
+import com.ihomy.dto.HomesteadQuestExchangeDTO;
+import com.ihomy.dto.HomesteadQuestSlotDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadShopDTO;
@@ -36,7 +38,8 @@ import java.util.Map;
 
 /**
  * 小院慢生活接口:读状态(顺带离线结算)、内容表、切动作、收工、卖物品、工具制造/升阶、
- * 装备打造/强化/穿戴/分解/锁定/重铸/一键最优、换装预设、探险派遣、积分兑换、场地升级、吃料理、家庭榜。
+ * 装备打造/强化/穿戴/分解/锁定/重铸/一键最优、换装预设、探险派遣、积分兑换、场地升级、吃料理、
+ * 任务板接取/领奖/放弃/刷新/屏蔽、庭院访客、凭证兑换、家庭榜。
  * 登录即可,无新权限码;写操作都是游戏内高频交互,与其它小游戏的奖励端点口径一致不记操作日志。
  * 写操作支持 Idempotency-Key 请求头(前端每次点击生成一个),重放不会二次入账。
  */
@@ -275,6 +278,68 @@ public class HomesteadController {
         return Result.success(homesteadService.consume(
                 user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.qtyOrOne(),
                 dto.fromCarry(), opId));
+    }
+
+    @Operation(summary = "接取一格任务")
+    @PostMapping("/quest/accept")
+    public Result<Map<String, Object>> acceptQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.acceptQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "领取任务奖励")
+    @PostMapping("/quest/claim")
+    public Result<Map<String, Object>> claimQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.claimQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "放弃已接的任务")
+    @PostMapping("/quest/abandon")
+    public Result<Map<String, Object>> abandonQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.abandonQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "花铜板刷新一格任务内容")
+    @PostMapping("/quest/refresh")
+    public Result<Map<String, Object>> refreshQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.refreshQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "给一格挂屏蔽牌")
+    @PostMapping("/quest/block")
+    public Result<Map<String, Object>> blockQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.blockQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "领取今天的庭院访客赠礼")
+    @PostMapping("/quest/visitor")
+    public Result<Map<String, Object>> claimVisitor(@RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.claimVisitor(
+                user.getUserId(), user.getFamilyId(), opId));
+    }
+
+    @Operation(summary = "任务凭证兑换所")
+    @PostMapping("/quest/exchange")
+    public Result<Map<String, Object>> exchangeQuest(@RequestBody @Valid HomesteadQuestExchangeDTO dto,
+                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.exchangeQuest(
+                user.getUserId(), user.getFamilyId(), dto.getCode(), opId));
     }
 
     @Operation(summary = "家庭小院指数榜")

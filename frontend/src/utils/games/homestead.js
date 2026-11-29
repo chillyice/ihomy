@@ -225,3 +225,15 @@ export function slotFamily(slot) {
 export function fitsSlot(slot, family) {
   return !!slot && !!family && slotFamily(slot) === family
 }
+
+/** 任务进度比例(0–1):目标为 0 视为还没开始,超额完成按 1 封顶 */
+export function questRatio(progress, target) {
+  const need = Number(target) || 0
+  if (need <= 0) return 0
+  return Math.min(1, Math.max(0, (Number(progress) || 0) / need))
+}
+
+/** 任务还差多少:超额完成返回 0(交付任务的材料随时可卖,进度会随库存回退) */
+export function questRemaining(progress, target) {
+  return Math.max(0, (Number(target) || 0) - (Number(progress) || 0))
+}

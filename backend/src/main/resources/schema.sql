@@ -3446,6 +3446,8 @@ CREATE TABLE `family_house_share` (
 --     gear 是「装备实例」(同一蓝本可有多件,带品质/词缀/强化/锁定);wear 一人一部位一行(12 格,穿的是实例 id);
 --     loadout 换装预设(前 2 套免费,第 3–5 套铜板解锁);expedition 探险(每天 3 趟,与挂机并行);
 --     rare_stat 稀有硬保底计数(一人一物一行,由结算回写);buff 一人最多 3 条(到期删除);
+--     quest_state 任务格状态(板面内容按 (用户, 轮次, 格位) 现算,接取时才快照)、
+--     quest_meta 屏蔽牌与访客赠礼、quest_exchange 兑换所周限购;
 --     meta 是全局键值(当前只放存档重置守卫)。
 --     家庭榜指数不落列:读取时由 HomesteadIndex 现算(等级×1000 + 铜板 + 库存半价),
 --     避免内容调价后留下陈旧分数,也杜绝客户端上报。时间列一律毫秒精度(离线补算锚点)。
@@ -3469,6 +3471,7 @@ CREATE TABLE `game_homestead_player` (
   `expedition_date`    DATE        DEFAULT NULL COMMENT '上次派遣探险的日期(按自然日重置次数)',
   `expedition_used`    INT         NOT NULL DEFAULT 0 COMMENT '当天已派遣探险次数',
   `shop_seq`           BIGINT      NOT NULL DEFAULT 0 COMMENT '积分商店兑换累计次数(确定性掷点序号)',
+  `task_token`         INT         NOT NULL DEFAULT 0 COMMENT '任务凭证(兑换所货币,只落本列,不进背包)',
   `content_version`    CHAR(64)    DEFAULT NULL COMMENT '落库时的内容版本',
   `created_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -3640,6 +3643,58 @@ CREATE TABLE `game_homestead_carry` (
   UNIQUE KEY `uk_user_bag_slot` (`user_id`, `bag`, `slot`),
   UNIQUE KEY `uk_user_bag_item` (`user_id`, `bag`, `item_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活随身格(食盒/水囊)';
+
+DROP TABLE IF EXISTS `game_homestead_quest_state`;
+CREATE TABLE `game_homestead_quest_state` (
+  `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
+  `slot`           INT         NOT NULL COMMENT '任务格位(0–5,顺序即界面顺序)',
+  `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中 / COOLDOWN 冷却',
+  `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(每 6 小时一轮,过轮即过期)',
+  `nonce`          INT         NOT NULL DEFAULT 0 COMMENT '刷新次数(并入确定性种子,付费换内容)',
+  `quest_code`     VARCHAR(24) DEFAULT NULL COMMENT '任务模板编码(Q_DELIVER_C 等,见 quests.json)',
+  `type`           VARCHAR(12) DEFAULT NULL COMMENT '任务类型(DELIVER/PRACTICE/HUNT/REFINE)',
+  `rarity`         VARCHAR(12) DEFAULT NULL COMMENT '任务品质(COMMON/FINE/RARE/EPIC)',
+  `skill`          VARCHAR(16) DEFAULT NULL COMMENT '目标技能编码',
+  `action_code`    VARCHAR(32) DEFAULT NULL COMMENT '目标动作编码',
+  `item_code`      VARCHAR(24) DEFAULT NULL COMMENT '交付物编码(仅 DELIVER)',
+  `target`         INT         NOT NULL DEFAULT 0 COMMENT '目标值(次数/件数/累计伤害)',
+  `hits`           INT         NOT NULL DEFAULT 0 COMMENT '讨伐场数(仅 HUNT,奖励按它折算)',
+  `minutes`        INT         NOT NULL DEFAULT 0 COMMENT '模板时长(分钟)',
+  `coins`          BIGINT      NOT NULL DEFAULT 0 COMMENT '奖励铜板(接取时锁定)',
+  `tokens`         INT         NOT NULL DEFAULT 0 COMMENT '奖励任务凭证',
+  `progress`       INT         NOT NULL DEFAULT 0 COMMENT '已完成进度(结算累计,不跨格共享)',
+  `blocked`        TINYINT     NOT NULL DEFAULT 0 COMMENT '此格已用屏蔽牌(不再出杂务)',
+  `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT '冷却结束时刻(领取/放弃后开始计时)',
+  `accepted_at`    DATETIME(3) DEFAULT NULL COMMENT '接取时刻',
+  `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_slot` (`user_id`, `slot`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务格状态(板面内容不落库,接取时快照)';
+
+DROP TABLE IF EXISTS `game_homestead_quest_meta`;
+CREATE TABLE `game_homestead_quest_meta` (
+  `id`           BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`      BIGINT NOT NULL COMMENT '用户ID',
+  `blocks`       INT    NOT NULL DEFAULT 0 COMMENT '持有的屏蔽牌数(上限 3,买来未用时留在这里)',
+  `visitor_date` DATE   DEFAULT NULL COMMENT '上次领取访客赠礼的日期(等于今天即已领)',
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务元数据(屏蔽牌/访客赠礼)';
+
+DROP TABLE IF EXISTS `game_homestead_quest_exchange`;
+CREATE TABLE `game_homestead_quest_exchange` (
+  `id`            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`       BIGINT      NOT NULL COMMENT '用户ID',
+  `exchange_code` VARCHAR(24) NOT NULL COMMENT '兑换所条目编码(QEX_BADGE 等)',
+  `week_key`      VARCHAR(12) NOT NULL DEFAULT '' COMMENT '统计周(ISO 周键,如 2026-W48;跨周自动清零)',
+  `used`          INT         NOT NULL DEFAULT 0 COMMENT '本周已兑换次数(对照 quests.json 的 week 限购)',
+  `updated_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_code` (`user_id`, `exchange_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活凭证兑换所每周限购计数';
 
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (

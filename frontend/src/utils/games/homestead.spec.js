@@ -17,6 +17,8 @@ import {
   msPerItem,
   pickName,
   progressOf,
+  questRatio,
+  questRemaining,
   sellCoinsWithBonus,
   slotFamily,
   speedBp,
@@ -234,5 +236,18 @@ describe('homestead display helpers', () => {
     expect(fitsSlot('HEAD', 'RING')).toBe(false)
     expect(fitsSlot('', 'HEAD')).toBe(false)
     expect(fitsSlot('HEAD', '')).toBe(false)
+  })
+
+  it('quest progress stays inside 0..1 and honors overshoot', () => {
+    expect(questRatio(0, 10)).toBe(0)
+    expect(questRatio(5, 10)).toBe(0.5)
+    expect(questRatio(12, 10)).toBe(1)
+    expect(questRatio(5, 0)).toBe(0)
+    expect(questRatio('3', '12')).toBe(0.25)
+    // 交付任务的进度跟着库存走:卖光材料就当没攒
+    expect(questRatio(-2, 10)).toBe(0)
+    expect(questRemaining(4, 10)).toBe(6)
+    expect(questRemaining(12, 10)).toBe(0)
+    expect(questRemaining(0, 0)).toBe(0)
   })
 })

@@ -8357,6 +8357,195 @@
           "materials": []
         }
       ]
+    },
+    {
+      "code": "TASK_BADGE",
+      "slot": "TASK_BADGE",
+      "skill": null,
+      "require_level": 1,
+      "source": "TASK",
+      "power": 0,
+      "set": null,
+      "name": "任务腰牌",
+      "name_en": "Quest Badge",
+      "desc": "接任务时别在腰间的小木牌，做活更快。",
+      "desc_en": "A wooden badge worn while on quests; work goes faster.",
+      "effects": [
+        {
+          "kind": "TASK_SPEED",
+          "target": "ALL",
+          "bp": 200
+        }
+      ],
+      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "steps": [
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        }
+      ]
+    },
+    {
+      "code": "TASK_BANNER",
+      "slot": "TASK_BANNER",
+      "skill": null,
+      "require_level": 1,
+      "source": "TASK",
+      "power": 0,
+      "set": null,
+      "name": "任务令旗",
+      "name_en": "Quest Banner",
+      "desc": "插在任务板边的令旗，讨伐时出手更重。",
+      "desc_en": "A banner by the quest board; hunts hit harder.",
+      "effects": [
+        {
+          "kind": "TASK_DAMAGE",
+          "target": "ALL",
+          "bp": 250
+        }
+      ],
+      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "steps": [
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        }
+      ]
+    },
+    {
+      "code": "TASK_BRACER",
+      "slot": "TASK_BRACER",
+      "skill": null,
+      "require_level": 1,
+      "source": "TASK",
+      "power": 0,
+      "set": null,
+      "name": "任务护腕",
+      "name_en": "Quest Bracer",
+      "desc": "做粗活时护住手腕的布护腕，进度更顺。",
+      "desc_en": "A cloth bracer for rough work; quests move along.",
+      "effects": [
+        {
+          "kind": "TASK_SPEED",
+          "target": "ALL",
+          "bp": 150
+        }
+      ],
+      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "steps": [
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        },
+        {
+          "coins": 0,
+          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+        }
+      ]
     }
   ],
   "rarities": [

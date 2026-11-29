@@ -927,8 +927,153 @@
             </div>
           </template>
 
+          <!-- ============ 任务 ============ -->
+          <template v-else-if="pane === 'QUEST'">
+            <header class="hs-now">
+              <div class="hs-now-top">
+                <span class="hs-now-icon" aria-hidden="true">📜</span>
+                <div class="hs-now-text">
+                  <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
+                  <span class="hs-now-sub">
+                    {{ $t('games.homestead.quest.parallelLine', { active: questInfo.active, n: questInfo.parallel }) }} ·
+                    {{ $t('games.homestead.quest.epochIn', { time: questResetText }) }}
+                  </span>
+                </div>
+                <span class="hs-quest-token">🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span>
+              </div>
+              <p class="hs-now-sub">
+                {{
+                  $t('games.homestead.quest.bonusLine', {
+                    s: bpToPercent(questInfo.taskSpeedBp),
+                    d: bpToPercent(questInfo.taskDamageBp),
+                    r: bpToPercent(questInfo.setBonusBp),
+                  })
+                }}
+              </p>
+            </header>
+
+            <h2 class="hs-pane-title">
+              <span>{{ $t('games.homestead.quest.taskGear') }}</span>
+              <em>{{ $t('games.homestead.quest.taskGearHint', { n: bpToPercent(questInfo.setRewardBp) }) }}</em>
+            </h2>
+            <div class="hs-taskgear">
+              <div v-for="row in taskGearRows" :key="row.slot" class="hs-taskgear-slot">
+                <b>{{ row.slotName }}</b>
+                <template v-if="row.worn">
+                  <span class="hs-taskgear-worn">{{ row.worn.name }} +{{ row.worn.enhance }}</span>
+                  <button type="button" class="hs-mini" :disabled="busy" @click="unwearTaskGear(row)">
+                    {{ $t('games.homestead.quest.unwear') }}
+                  </button>
+                </template>
+                <template v-else>
+                  <span class="hs-taskgear-empty">{{ $t('games.homestead.quest.noGear') }}</span>
+                  <button
+                    v-for="gear in row.owned"
+                    :key="gear.id"
+                    type="button"
+                    class="hs-mini"
+                    :disabled="busy"
+                    @click="wearTaskGear(gear.id)"
+                  >
+                    {{ gear.name }} +{{ gear.enhance }}
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            <h2 class="hs-pane-title">
+              <span>{{ $t('games.homestead.quest.boardTitle') }}</span>
+              <em>{{ $t('games.homestead.quest.boardHint') }}</em>
+            </h2>
+            <div class="hs-quest-grid">
+              <article v-for="row in questSlotRows" :key="row.slot" class="hs-quest" :class="'is-' + row.tone">
+                <header class="hs-quest-head">
+                  <span class="hs-quest-index">{{ row.slot + 1 }}</span>
+                  <b class="hs-quest-name">{{ row.name }}</b>
+                  <span v-if="row.rarity" class="hs-quest-rarity" :class="'is-' + String(row.rarity).toLowerCase()">
+                    {{ $t('games.homestead.quest.rarity.' + row.rarity) }}
+                  </span>
+                </header>
+                <p class="hs-quest-target">{{ row.targetText }}</p>
+                <p v-if="row.rewardText" class="hs-quest-line">{{ row.rewardText }}</p>
+                <p v-if="row.materialText" class="hs-quest-line">{{ row.materialText }}</p>
+                <div v-if="row.total > 0" class="hs-quest-bar">
+                  <i :style="{ width: Math.round(row.ratio * 100) + '%' }"></i>
+                  <span>{{ row.progress }}/{{ row.total }}</span>
+                </div>
+                <div class="hs-quest-foot">
+                  <span v-if="row.note" class="hs-quest-note">{{ row.note }}</span>
+                  <template v-if="row.state === 'IDLE'">
+                    <button type="button" class="hs-mini is-main" :disabled="busy" @click="acceptQuest(row.slot)">
+                      {{ $t('games.homestead.quest.accept') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || coins < questInfo.refreshCoins"
+                      @click="refreshQuest(row.slot)"
+                    >
+                      {{ $t('games.homestead.quest.refresh', { n: questInfo.refreshCoins }) }}
+                    </button>
+                    <button
+                      v-if="!row.blocked && questInfo.blocks < questInfo.blockMax"
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || questInfo.taskToken < row.blockCost"
+                      @click="blockQuest(row.slot)"
+                    >
+                      {{ $t('games.homestead.quest.block', { n: row.blockCost }) }}
+                    </button>
+                  </template>
+                  <template v-else-if="row.state === 'ACTIVE' || row.state === 'QUEUED'">
+                    <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claimQuest(row.slot)">
+                      {{ $t('games.homestead.quest.claim') }}
+                    </button>
+                    <button type="button" class="hs-mini" :disabled="busy" @click="abandonQuest(row.slot)">
+                      {{ $t('games.homestead.quest.abandon') }}
+                    </button>
+                  </template>
+                </div>
+              </article>
+            </div>
+
+            <h2 class="hs-pane-title">
+              <span>{{ $t('games.homestead.quest.visitor') }}</span>
+              <em>{{ $t('games.homestead.quest.visitorHint', { min: questInfo.visitor.min, max: questInfo.visitor.max }) }}</em>
+            </h2>
+            <div class="hs-visitor">
+              <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item">
+                {{ itemName(gift.item) }} ×{{ gift.qty }}
+              </span>
+              <button type="button" class="hs-mini is-main" :disabled="busy || questInfo.visitor.claimed" @click="claimVisitorRow">
+                {{ questInfo.visitor.claimed ? $t('games.homestead.quest.visitorClaimed') : $t('games.homestead.quest.visitorClaim') }}
+              </button>
+            </div>
+
+            <h2 class="hs-pane-title">
+              <span>{{ $t('games.homestead.quest.exchange') }}</span>
+              <em>{{ $t('games.homestead.quest.exchangeHint') }}</em>
+            </h2>
+            <div class="hs-shop-grid">
+              <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
+                <header class="hs-shop-head">
+                  <b>{{ row.name }}</b>
+                  <em>{{ $t('games.homestead.quest.tokenCost', { n: row.tokens }) }}</em>
+                </header>
+                <p class="hs-craft-line">{{ row.desc }}</p>
+                <p class="hs-craft-line">{{ row.remainText }}</p>
+                <div class="hs-craft-foot">
+                  <span>{{ row.note }}</span>
+                  <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="exchangeQuestRow(row)">
+                    {{ $t('games.homestead.quest.exchangeAction') }}
+                  </button>
+                </div>
+              </article>
+            </div>
+          </template>
+
           <!-- ============ 场地 ============ -->
-          <template v-else>
+          <template v-else-if="pane === 'YARD'">
             <h2 class="hs-pane-title">
               <span>{{ $t('games.homestead.yard.title') }}</span>
               <em>{{ $t('games.homestead.yard.hint') }}</em>
@@ -984,7 +1129,17 @@ import TextMode from '@/components/games/TextMode.vue'
 import { homesteadApi } from '@/api'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
-import { actionLines, bagLines, carryLines, diffEntry, logLine, parseCommand, skillLines, workLines } from '@/utils/games/homesteadText'
+import {
+  actionLines,
+  bagLines,
+  carryLines,
+  diffEntry,
+  logLine,
+  parseCommand,
+  questLines,
+  skillLines,
+  workLines,
+} from '@/utils/games/homesteadText'
 import {
   actionBonus,
   actionState,
@@ -1002,6 +1157,8 @@ import {
   pickDesc,
   pickName,
   progressOf,
+  questRatio,
+  questRemaining,
   sellCoinsWithBonus,
   slotFamily,
   xpRatio,
@@ -1020,6 +1177,7 @@ const TABS = [
   { value: 'TOOLS', key: 'games.homestead.tabTools' },
   { value: 'GEAR', key: 'games.homestead.tabGear' },
   { value: 'EXPLORE', key: 'games.homestead.tabExplore' },
+  { value: 'QUEST', key: 'games.homestead.tabQuest' },
   { value: 'YARD', key: 'games.homestead.tabYard' },
 ]
 const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR']
@@ -1776,6 +1934,180 @@ const expResetText = computed(() => {
   return `${pad2(hours)}:${pad2(minutes)}`
 })
 
+// ---------- 任务板 ----------
+// 板面内容由服务端按 (账号, 轮次, 格位) 现算,这里只渲染 /state 给的 quest 段:
+// 进度条按 progress/target 画,DELIVER 的 progress 是库存里现存的件数(卖了就会退)。
+const questInfo = computed(
+  () =>
+    state.value?.quest || {
+      enabled: false,
+      slots: [],
+      exchange: [],
+      visitor: { min: 1, max: 3, claimed: true, gift: [] },
+      taskGear: [],
+      blockCosts: [],
+      taskSpeedBp: 0,
+      taskDamageBp: 0,
+      setBonusBp: 0,
+      setRewardBp: 0,
+    },
+)
+const questResetText = computed(() => {
+  const resetAt = Number(questInfo.value.nextEpochAt) || 0
+  const serverNow = Number(state.value?.serverNow) || 0
+  if (!resetAt || !serverNow) return '—'
+  const left = Math.max(0, resetAt - serverNow - elapsedMs.value)
+  const hours = Math.floor(left / 3600000)
+  const minutes = Math.floor((left % 3600000) / 60000)
+  if (hours > 0) return `${pad2(hours)}:${pad2(minutes)}`
+  return `${pad2(minutes)}:${pad2(Math.floor((left % 60000) / 1000))}`
+})
+const questCooldownText = (ms) => {
+  const left = countdownParts(Math.max(0, Number(ms) || 0))
+  return t('games.homestead.quest.cooldownNote', { m: left.minutes, s: pad2(left.seconds) })
+}
+function questTargetText(quest) {
+  const minutes = t('games.homestead.quest.minutes', { n: Number(quest.minutes) || 0 })
+  if (quest.type === 'DELIVER') {
+    return t('games.homestead.quest.targetDeliver', { name: itemName(quest.item), n: quest.target }) + ' · ' + minutes
+  }
+  if (quest.type === 'HUNT') {
+    const dmg = t('games.homestead.quest.targetHunt', { n: compact(quest.target) })
+    const hits = t('games.homestead.quest.targetHits', { n: quest.hits })
+    return dmg + ' · ' + hits + ' · ' + minutes
+  }
+  const name = pickName(actionMap.value[quest.action], locale.value)
+  return t('games.homestead.quest.targetCount', { name, n: quest.target }) + ' · ' + minutes
+}
+const questSlotRows = computed(() => {
+  const info = questInfo.value
+  const costs = info.blockCosts || []
+  const blockCost = Number(costs[Math.min(Number(info.blocks) || 0, Math.max(0, costs.length - 1))]) || 0
+  return (info.slots || []).map((slot, index) => {
+    const row = {
+      slot: Number(slot.slot ?? index),
+      state: String(slot.state || 'IDLE'),
+      blocked: !!slot.blocked,
+      blockCost,
+      tone: 'idle',
+      name: '—',
+      rarity: '',
+      targetText: '',
+      rewardText: '',
+      materialText: '',
+      progress: 0,
+      total: 0,
+      ratio: 0,
+      claimable: false,
+      note: '',
+    }
+    if (row.state === 'COOLDOWN') {
+      row.tone = 'cooldown'
+      row.name = t('games.homestead.quest.cooldownName')
+      row.note = questCooldownText(Number(slot.cooldownRemainingMs) - elapsedMs.value)
+      return row
+    }
+    const quest = slot.quest || null
+    if (!quest) return row
+    const progress = Number(quest.progress) || 0
+    const total = Number(quest.target) || 0
+    row.name = t('games.homestead.quest.type.' + quest.type)
+    row.rarity = quest.rarity || ''
+    row.progress = progress
+    row.total = total
+    row.ratio = questRatio(progress, total)
+    row.claimable = !!quest.claimable
+    row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
+    row.targetText = questTargetText(quest)
+    row.rewardText = t('games.homestead.quest.rewardLine', {
+      coins: compact(quest.coins),
+      tokens: quest.tokens,
+    })
+    const mats = (quest.materials || []).map((one) => `${itemName(one.item)} ×${one.qty}`)
+    row.materialText = mats.length ? t('games.homestead.quest.materialLine', { list: mats.join(' · ') }) : ''
+    if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
+    else if (row.claimable) row.note = t('games.homestead.quest.claimable')
+    else if (row.blocked) row.note = t('games.homestead.quest.blockedNote')
+    else if (questRemaining(progress, total) > 0) {
+      row.note = t('games.homestead.quest.remainHint', { n: questRemaining(progress, total) })
+    }
+    return row
+  })
+})
+const taskGearRows = computed(() => {
+  const gearRows = state.value?.gear || []
+  return (questInfo.value.taskGear || []).map((slot) => {
+    const wornRow = slot.gearId ? gearRows.find((one) => one.id === slot.gearId) : null
+    const owned = gearRows
+      .filter((one) => {
+        const def = gearMap.value[one.code]
+        return def && def.slot === slot.slot && !one.wornSlot
+      })
+      .map((one) => ({
+        id: one.id,
+        name: pickName(gearMap.value[one.code], locale.value),
+        enhance: Number(one.enhance) || 0,
+      }))
+    return {
+      slot: slot.slot,
+      slotName: t('games.homestead.quest.gearSlot.' + slot.slot),
+      worn: wornRow
+        ? {
+            id: wornRow.id,
+            name: pickName(gearMap.value[wornRow.code], locale.value),
+            enhance: Number(wornRow.enhance) || 0,
+          }
+        : null,
+      owned,
+    }
+  })
+})
+const exchangeRows = computed(() =>
+  (questInfo.value.exchange || []).map((row) => {
+    const gearDef = row.kind === 'GEAR' ? gearMap.value[row.item] : null
+    const itemDef = row.kind === 'ITEM' ? itemMap.value[row.item] : null
+    let name = t('games.homestead.quest.kinds.' + row.kind)
+    if (gearDef || itemDef) name = pickName(gearDef || itemDef, locale.value)
+    let desc = t('games.homestead.quest.fixedDesc', { name: itemName(row.item), qty: row.qty })
+    if (row.kind === 'PACK') desc = t('games.homestead.quest.packDesc', { n: row.materials })
+    else if (row.kind === 'SYNTH') {
+      desc = t('games.homestead.quest.synthDesc', {
+        item: itemName(row.item),
+        qty: row.qty,
+        n: Math.max(1, Number(row.materials) || 0),
+      })
+    } else if (gearDef) {
+      desc = (gearDef.effects || []).map(effectText).join(' · ')
+    }
+    const soldOut = Number(row.remaining) === 0
+    const ok = !soldOut && !!row.affordable && !row.owned
+    let note = ''
+    if (row.owned) note = t('games.homestead.quest.owned')
+    else if (soldOut) note = t('games.homestead.quest.soldOut')
+    else if (!row.affordable) note = t('games.homestead.quest.notEnough')
+    return {
+      code: row.code,
+      tokens: Number(row.tokens) || 0,
+      name,
+      desc,
+      soldOut,
+      ok,
+      note,
+      remainText:
+        Number(row.remaining) < 0 ? t('games.homestead.quest.unlimited') : t('games.homestead.quest.remain', { n: row.remaining }),
+    }
+  }),
+)
+const acceptQuest = (slot) => runOp((key) => homesteadApi.questAccept(slot, key))
+const claimQuest = (slot) => runOp((key) => homesteadApi.questClaim(slot, key))
+const abandonQuest = (slot) => runOp((key) => homesteadApi.questAbandon(slot, key))
+const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
+const blockQuest = (slot) => runOp((key) => homesteadApi.questBlock(slot, key))
+const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
+const exchangeQuestRow = (row) => runOp((key) => homesteadApi.questExchange(row.code, key))
+const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
+const unwearTaskGear = (row) => runOp((key) => homesteadApi.wear(row.slot, null, key))
+
 /** 区域的派遣条件:余次 → 在途 → 技能 → 战力 → 路费,顺序与后端校验一致 */
 const regionRows = computed(() =>
   (content.value?.regions || []).map((def) => {
@@ -2325,6 +2657,16 @@ const textBlocks = computed(() => {
     .map((bag) => bag.bonusText)
     .filter(Boolean)
     .join(' ')
+  const questRows = questLines(
+    questSlotRows.value.map((row) => ({
+      index: row.slot + 1,
+      name: row.name,
+      meta: row.targetText,
+      progress: row.progress,
+      total: row.total,
+      note: row.note,
+    })),
+  )
   return [
     { key: 'skills', title: t('games.homestead.textMode.skills'), rows: skillLines(groups).map((text) => ({ text })) },
     {
@@ -2357,6 +2699,21 @@ const textBlocks = computed(() => {
         })),
         { empty: t('games.homestead.carry.empty'), bonusText: carryTitle },
       ).map((text) => ({ text })),
+    },
+    {
+      key: 'quest',
+      title: t('games.homestead.textMode.quest'),
+      rows: [
+        {
+          text:
+            '  ' +
+            t('games.homestead.textMode.questToken', {
+              n: compact(questInfo.value.taskToken || 0),
+              time: questResetText.value,
+            }),
+        },
+        ...questRows.map((text) => ({ text })),
+      ],
     },
   ]
 })
@@ -3975,6 +4332,172 @@ onBeforeUnmount(() => {
   padding: 6px 0;
 }
 
+/* 任务板 */
+.hs-quest-token {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: rgb(var(--color-card-rgb) / 55%);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hs-taskgear {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.hs-taskgear-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(var(--color-card-rgb) / 35%);
+  font-size: 12px;
+}
+.hs-taskgear-worn {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hs-taskgear-empty {
+  flex: 1 1 auto;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.hs-quest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 5px;
+}
+.hs-quest {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(var(--color-card-rgb) / 40%);
+}
+.hs-quest.is-claim {
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 8%);
+}
+.hs-quest.is-cooldown {
+  opacity: 0.72;
+}
+.hs-quest-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+}
+.hs-quest-index {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: rgb(var(--color-card-rgb) / 60%);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hs-quest-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hs-quest-rarity {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.hs-quest-rarity.is-common {
+  color: var(--color-text-secondary);
+}
+.hs-quest-rarity.is-fine {
+  color: var(--color-green);
+}
+.hs-quest-rarity.is-rare {
+  color: var(--gs-accent);
+}
+.hs-quest-rarity.is-epic {
+  color: var(--color-warning);
+}
+.hs-quest-target {
+  font-size: 12px;
+  font-weight: 600;
+}
+.hs-quest-line {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.hs-quest-bar {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(var(--color-brand-rgb) / 14%);
+}
+.hs-quest-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gs-accent);
+  opacity: 0.55;
+}
+.hs-quest-bar span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.hs-quest-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+}
+.hs-quest-note {
+  flex: 1 1 auto;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.hs-visitor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(var(--color-card-rgb) / 40%);
+  font-size: 12px;
+}
+.hs-visitor-item {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hs-shop-item.is-sold {
+  opacity: 0.72;
+}
+
 /* --- 中等宽度(容器 <780):门类变顶部横条,主区整块纵向滚动 ---
    断点按游戏区实际宽度定而不是视口:站点内容列最宽 836px,写 979 的话桌面永远进不了两栏 */
 @container (max-width: 779px) {
@@ -4004,7 +4527,8 @@ onBeforeUnmount(() => {
   .hs-craft-grid,
   .hs-region-grid,
   .hs-shop-grid,
-  .hs-set-grid {
+  .hs-set-grid,
+  .hs-quest-grid {
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
 }
@@ -4042,7 +4566,9 @@ onBeforeUnmount(() => {
   .hs-set-grid,
   .hs-loadout-grid,
   .hs-tools,
-  .hs-yard-grid {
+  .hs-yard-grid,
+  .hs-quest-grid,
+  .hs-taskgear {
     grid-template-columns: 1fr;
   }
 }

@@ -126,6 +126,20 @@ export function logLine(entry) {
   return `${entry.time || ''}  ${mark}${entry.text}`
 }
 
+/**
+ * 任务板:每格一行「[序] 名称 目标 [bar] 状态」;rows = [{ index, name, meta, progress, total, note }]
+ * 进度条只在有目标时画(冷却/已领的格子只写状态)
+ */
+export function questLines(rows) {
+  return (rows || []).map((row) => {
+    const parts = ['  ' + `[${String(row.index).padStart(2, ' ')}] ` + padWide(row.name, 16)]
+    if (row.meta) parts.push(padWide(row.meta, 14))
+    if ((Number(row.total) || 0) > 0) parts.push(bar(row.progress, row.total, 12))
+    if (row.note) parts.push(row.note)
+    return parts.join(' ').replace(/\s+$/, '')
+  })
+}
+
 function qtyMap(rows) {
   const out = {}
   for (const row of rows || []) out[row.code] = (out[row.code] || 0) + (Number(row.qty) || 0)

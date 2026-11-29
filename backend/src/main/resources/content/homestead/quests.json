@@ -1,0 +1,255 @@
+{
+  "comment": "任务模式内容:任务板规则 / 16 个模板(四类 × 四档)/ 凭证兑换所 / 访客赠礼池。模板只写时长与奖励系数,具体动作、目标次数与奖励铜板由 QuestBoard 按玩家等级现算(纯函数,内容不落库)。reward_bp 是「奖励 = 目标动作产出 × 系数」的万分比,1200 = 12%,整周任务收益因此天然低于同期挂机产出的 15%。",
+  "board": {
+    "slots": 6,
+    "epoch_hours": 6,
+    "parallel_base": 2,
+    "parallel_desk_level": 5,
+    "parallel_desk_slots": 3,
+    "cooldown_minutes": 30,
+    "cooldown_step_bp": 400,
+    "cooldown_minutes_min": 18,
+    "epic_bp_base": 200,
+    "epic_bp_max": 1200,
+    "refresh_coins": 200,
+    "block_costs": [3, 6, 12],
+    "block_max": 3,
+    "reward_set_bonus_bp": 500
+  },
+  "templates": [
+    {
+      "code": "Q_DELIVER_C",
+      "type": "DELIVER",
+      "rarity": "COMMON",
+      "minutes": 30,
+      "min_level": 1,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+    },
+    {
+      "code": "Q_DELIVER_F",
+      "type": "DELIVER",
+      "rarity": "FINE",
+      "minutes": 60,
+      "min_level": 15,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+    },
+    {
+      "code": "Q_DELIVER_R",
+      "type": "DELIVER",
+      "rarity": "RARE",
+      "minutes": 90,
+      "min_level": 35,
+      "tokens": 2,
+      "reward_bp": 1200,
+      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+    },
+    {
+      "code": "Q_DELIVER_E",
+      "type": "DELIVER",
+      "rarity": "EPIC",
+      "minutes": 120,
+      "min_level": 60,
+      "tokens": 3,
+      "reward_bp": 1200,
+      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+    },
+    {
+      "code": "Q_PRACTICE_C",
+      "type": "PRACTICE",
+      "rarity": "COMMON",
+      "minutes": 30,
+      "min_level": 1,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+    },
+    {
+      "code": "Q_PRACTICE_F",
+      "type": "PRACTICE",
+      "rarity": "FINE",
+      "minutes": 60,
+      "min_level": 15,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+    },
+    {
+      "code": "Q_PRACTICE_R",
+      "type": "PRACTICE",
+      "rarity": "RARE",
+      "minutes": 90,
+      "min_level": 35,
+      "tokens": 2,
+      "reward_bp": 1200,
+      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+    },
+    {
+      "code": "Q_PRACTICE_E",
+      "type": "PRACTICE",
+      "rarity": "EPIC",
+      "minutes": 120,
+      "min_level": 60,
+      "tokens": 3,
+      "reward_bp": 1200,
+      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+    },
+    {
+      "code": "Q_HUNT_C",
+      "type": "HUNT",
+      "rarity": "COMMON",
+      "minutes": 20,
+      "min_level": 1,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+    },
+    {
+      "code": "Q_HUNT_F",
+      "type": "HUNT",
+      "rarity": "FINE",
+      "minutes": 40,
+      "min_level": 15,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+    },
+    {
+      "code": "Q_HUNT_R",
+      "type": "HUNT",
+      "rarity": "RARE",
+      "minutes": 60,
+      "min_level": 35,
+      "tokens": 2,
+      "reward_bp": 1200,
+      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+    },
+    {
+      "code": "Q_HUNT_E",
+      "type": "HUNT",
+      "rarity": "EPIC",
+      "minutes": 90,
+      "min_level": 60,
+      "tokens": 3,
+      "reward_bp": 1200,
+      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+    },
+    {
+      "code": "Q_REFINE_C",
+      "type": "REFINE",
+      "rarity": "COMMON",
+      "minutes": 30,
+      "min_level": 1,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+    },
+    {
+      "code": "Q_REFINE_F",
+      "type": "REFINE",
+      "rarity": "FINE",
+      "minutes": 60,
+      "min_level": 15,
+      "tokens": 1,
+      "reward_bp": 1200,
+      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+    },
+    {
+      "code": "Q_REFINE_R",
+      "type": "REFINE",
+      "rarity": "RARE",
+      "minutes": 90,
+      "min_level": 35,
+      "tokens": 2,
+      "reward_bp": 1200,
+      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+    },
+    {
+      "code": "Q_REFINE_E",
+      "type": "REFINE",
+      "rarity": "EPIC",
+      "minutes": 120,
+      "min_level": 60,
+      "tokens": 3,
+      "reward_bp": 1200,
+      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+    }
+  ],
+  "exchange": [
+    {
+      "code": "QEX_BADGE",
+      "kind": "GEAR",
+      "item": "TASK_BADGE",
+      "tokens": 40,
+      "week": 1
+    },
+    {
+      "code": "QEX_BANNER",
+      "kind": "GEAR",
+      "item": "TASK_BANNER",
+      "tokens": 40,
+      "week": 1
+    },
+    {
+      "code": "QEX_BRACER",
+      "kind": "GEAR",
+      "item": "TASK_BRACER",
+      "tokens": 40,
+      "week": 1
+    },
+    {
+      "code": "QEX_STONE",
+      "kind": "ITEM",
+      "item": "REPAIR_STONE",
+      "qty": 1,
+      "tokens": 5,
+      "week": 5
+    },
+    {
+      "code": "QEX_CHARM",
+      "kind": "ITEM",
+      "item": "FORGE_CHARM",
+      "qty": 1,
+      "tokens": 12,
+      "week": 3
+    },
+    {
+      "code": "QEX_PACK",
+      "kind": "PACK",
+      "pool": "RARE",
+      "materials": 4,
+      "tokens": 10,
+      "week": 3
+    },
+    {
+      "code": "QEX_SYNTH",
+      "kind": "SYNTH",
+      "item": "RARE_SHARD",
+      "qty": 5,
+      "pool": "RARE",
+      "materials": 1,
+      "week": 0
+    }
+  ],
+  "visitor": {
+    "min": 1,
+    "max": 3,
+    "pool": [
+      "PINE_LOG",
+      "WILD_HONEY",
+      "GINSENG",
+      "INKSTONE",
+      "STURGEON",
+      "CREAM",
+      "RICE",
+      "SILK_BOLT",
+      "BROCADE",
+      "BARLEY",
+      "WOOL",
+      "PEBBLE"
+    ]
+  }
+}

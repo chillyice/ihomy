@@ -57,7 +57,10 @@ public final class HomesteadConst {
             Map.entry("FEET", "FEET"),
             Map.entry("RING_A", "RING"),
             Map.entry("RING_B", "RING"),
-            Map.entry("CHARM", "CHARM"));
+            Map.entry("CHARM", "CHARM"),
+            Map.entry("TASK_BADGE", "TASK_BADGE"),
+            Map.entry("TASK_BANNER", "TASK_BANNER"),
+            Map.entry("TASK_BRACER", "TASK_BRACER"));
 
     /** 行囊家族码(蓝本按此家族计数;两个袋位独立,不占 12 格) */
     public static final String CARRY_FAMILY = "CARRY";
@@ -76,9 +79,22 @@ public final class HomesteadConst {
     /** 行囊品质档 → 随身品增幅基点(+0/2/4/6/8%) */
     public static final int[] CARRY_BP_BY_QUALITY = {0, 200, 400, 600, 800};
 
-    /** 装备来源:打造 / 探险与宝箱掉落 */
+    /** 任务装备三个独立格(腰牌/令旗/护腕;不占主线 12 格,只对任务生效) */
+    public static final List<String> TASK_SLOTS = List.of("TASK_BADGE", "TASK_BANNER", "TASK_BRACER");
+    /** 任务装备家族数(= 3 件蓝本,一件一格) */
+    public static final int TASK_BLUEPRINTS = 3;
+    /** 任务台场地编码(第 21 栋;冷却/并行/EPIC 权重都读它的等级) */
+    public static final String TASK_DESK = "TASK_DESK";
+    /** 任务凭证物品编码:不进背包,只落玩家列,兑换所直接花 */
+    public static final String TASK_TOKEN_ITEM = "TASK_TOKEN";
+    /** 稀有碎片:5 片在兑换所合成 1 件 RARE(等价「用时间换确定性」) */
+    public static final String RARE_SHARD_ITEM = "RARE_SHARD";
+    public static final int RARE_SHARD_SYNTH_QTY = 5;
+
+    /** 装备来源:打造 / 探险与宝箱掉落 / 任务与兑换所(不打造,不进探险池) */
     public static final String SOURCE_CRAFT = "CRAFT";
     public static final String SOURCE_DROP = "DROP";
+    public static final String SOURCE_TASK = "TASK";
     /** 打造出来的装备固定品质 */
     public static final String QUALITY_COMMON = "COMMON";
     /** 传说品质只能掉落,升品到史诗也就是 EPIC 封顶 */
@@ -105,7 +121,7 @@ public final class HomesteadConst {
     /** 赶集日:溢价幅度(15000 = 原价 1.5 倍) */
     public static final int MARKET_BONUS_BP = 15_000;
     /** 赶集日:当天共享的收购额度(件,两单共用;用完就回到原价,次日 0 点换货) */
-    public static final int MARKET_QUOTA = 40;
+    public static final int MARKET_QUOTA = 60;
 
     /** 动作停止原因(写入结算结果,前端据此提示) */
     public static final String STOP_MATERIALS = "MATERIALS";

@@ -10,6 +10,7 @@ import {
   logLine,
   padWide,
   parseCommand,
+  questLines,
   skillLines,
   textWidth,
   workLines,
@@ -136,9 +137,19 @@ describe('homesteadText 排版纯函数', () => {
     expect(diffEntry(next, next)).toBeNull()
     expect(diffEntry(null, next)).toBeNull()
     // 稀有但没升级时标 rare
-    const rareOnly = diffEntry(prev, { ...prev, items: [{ code: 'WOOD', qty: 10 }, { code: 'RESIN', qty: 2 }] }, {
-      isRare: (code) => code === 'RESIN',
-    })
+    const rareOnly = diffEntry(
+      prev,
+      {
+        ...prev,
+        items: [
+          { code: 'WOOD', qty: 10 },
+          { code: 'RESIN', qty: 2 },
+        ],
+      },
+      {
+        isRare: (code) => code === 'RESIN',
+      },
+    )
     expect(rareOnly.tone).toBe('rare')
   })
 
@@ -158,5 +169,20 @@ describe('homesteadText 排版纯函数', () => {
     expect(parseCommand('做 伐松木')).toMatchObject({ kind: 'START', name: '伐松木', qty: 1 })
     // 数量夹到 9999,避免手滑打出一长串
     expect(parseCommand('卖 干柴 99999').qty).toBe(9999)
+  })
+
+  it('任务行:序号 / 目标 / 进度条 / 状态', () => {
+    const lines = questLines([
+      { index: 1, name: '交付松木', meta: '30 分', progress: 3, total: 10, note: '进行中' },
+      { index: 6, name: '捉虫', meta: '20 分', progress: 0, total: 0, note: '可接取' },
+    ])
+    expect(lines[0].startsWith('  [ 1] 交付松木')).toBe(true)
+    expect(lines[0]).toContain(bar(3, 10, 12))
+    expect(lines[0].endsWith('进行中')).toBe(true)
+    // 没有目标的格子不画进度条(只有序号带的方括号,没有百分比)
+    expect(lines[1]).not.toContain('%')
+    expect(lines[1].startsWith('  [ 6] 捉虫')).toBe(true)
+    expect(lines[1].endsWith('可接取')).toBe(true)
+    expect(questLines([])).toEqual([])
   })
 })

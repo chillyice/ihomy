@@ -60,6 +60,8 @@ public class HomesteadContent {
     private final Map<String, ExpeditionDef.Shop> shopByCode;
     /** 强化曲线表(enhance.json);内容未升级时为 null,老口径按 5 级继续可跑 */
     private final EnhanceDef enhance;
+    /** 任务模式内容(quests.json);缺失时任务相关接口整体关闭 */
+    private final QuestDef.QuestsFile quests;
     private final String contentVersion;
 
     public HomesteadContent() {
@@ -85,6 +87,7 @@ public class HomesteadContent {
             this.regions = List.copyOf(expeditionsFile.regions());
             this.shops = List.copyOf(expeditionsFile.shop());
             this.enhance = loadOptional(mapper, "enhance.json", EnhanceDef.class);
+            this.quests = loadOptional(mapper, "quests.json", QuestDef.QuestsFile.class);
         } catch (Exception e) {
             throw new IllegalStateException("homestead content 加载失败:检查 resources/content/homestead/*.json", e);
         }
@@ -137,7 +140,8 @@ public class HomesteadContent {
 
         List<EquipmentDef> drops = new ArrayList<>();
         for (EquipmentDef gear : equipment) {
-            if (!gear.craftable()) {
+            // 任务装备只走兑换所与 EPIC 任务奖励,不进探险与宝箱掉落池
+            if (HomesteadConst.SOURCE_DROP.equals(gear.source())) {
                 drops.add(gear);
             }
         }
@@ -146,9 +150,11 @@ public class HomesteadContent {
         validate();
         this.contentVersion = computeVersion();
         log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} tools, {} gear ({} drop-only), "
-                        + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, maxLevel={}, content_version={}",
+                        + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, {} quests, "
+                        + "maxLevel={}, content_version={}",
                 skills.size(), items.size(), actions.size(), tools.size(), equipment.size(), dropGear.size(),
                 rarities.size(), gearSets.size(), affixPool.size(), buildings.size(), regions.size(), shops.size(),
+                quests == null ? 0 : quests.templates().size(),
                 maxLevel, contentVersion);
     }
 
@@ -519,6 +525,7 @@ public class HomesteadContent {
         validateBuildings();
         validateExpeditions();
         validateNewRules();
+        validateQuests();
     }
 
     /** 新内容口径(物品带 rarity/FOOD 或提供 enhance.json)才执行,老内容保持可加载 */
@@ -744,11 +751,12 @@ public class HomesteadContent {
         }
 
         int expectedGear = HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
-                + HomesteadConst.CARRY_BLUEPRINTS;
+                + HomesteadConst.CARRY_BLUEPRINTS + HomesteadConst.TASK_BLUEPRINTS;
         if (equipment.size() != expectedGear) {
             throw new IllegalStateException("homestead content 非法:装备数量应为 " + expectedGear + " 件(主线 "
                     + HomesteadConst.GEAR_FAMILIES.size() + " 家族 × " + HomesteadConst.GEAR_PER_FAMILY
-                    + " + 行囊 " + HomesteadConst.CARRY_BLUEPRINTS + ")");
+                    + " + 行囊 " + HomesteadConst.CARRY_BLUEPRINTS
+                    + " + 任务 " + HomesteadConst.TASK_BLUEPRINTS + ")");
         }
         Map<String, Integer> perFamily = new LinkedHashMap<>();
         Map<String, Integer> craftedPerFamily = new LinkedHashMap<>();
@@ -756,11 +764,13 @@ public class HomesteadContent {
             String family = HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())
                     ? HomesteadConst.CARRY_FAMILY : gear.slot();
             boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
-            if (!carry && !HomesteadConst.GEAR_FAMILIES.contains(family)) {
+            boolean task = HomesteadConst.TASK_SLOTS.contains(family);
+            if (!carry && !task && !HomesteadConst.GEAR_FAMILIES.contains(family)) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 部位未知 " + gear.slot());
             }
             perFamily.merge(family, 1, Integer::sum);
-            if (!HomesteadConst.SOURCE_CRAFT.equals(gear.source()) && !HomesteadConst.SOURCE_DROP.equals(gear.source())) {
+            if (!HomesteadConst.SOURCE_CRAFT.equals(gear.source()) && !HomesteadConst.SOURCE_DROP.equals(gear.source())
+                    && !HomesteadConst.SOURCE_TASK.equals(gear.source())) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " source 未知 " + gear.source());
             }
             if (HomesteadConst.SOURCE_CRAFT.equals(gear.source())) {
@@ -769,9 +779,34 @@ public class HomesteadContent {
                 }
                 craftedPerFamily.merge(family, 1, Integer::sum);
             } else if (gear.craft() != null) {
-                throw new IllegalStateException("homestead content 非法:掉落装备 " + gear.code() + " 不应有制造配方");
+                throw new IllegalStateException("homestead content 非法:掉落/任务装备 " + gear.code() + " 不应有制造配方");
             }
-            if (carry) {
+            if (task) {
+                // 任务装备独立于主线:不绑技能、没有战力、不进套装,只挂任务速度/伤害两条效果
+                if (!HomesteadConst.SOURCE_TASK.equals(gear.source())) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " source 应为 "
+                            + HomesteadConst.SOURCE_TASK);
+                }
+                if (gear.skill() != null) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不应绑定技能");
+                }
+                if (gear.power() != 0) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不应有战力");
+                }
+                if (gear.set() != null) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不参与套装");
+                }
+                if (gear.effects().isEmpty()) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 没有效果");
+                }
+                for (EquipmentDef.EffectDef effect : gear.effects()) {
+                    if (!EffectKind.TASK_SPEED.equals(effect.kind()) && !EffectKind.TASK_DAMAGE.equals(effect.kind())) {
+                        throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code()
+                                + " 效果只能用 TASK_SPEED/TASK_DAMAGE,实际 " + effect.kind());
+                    }
+                    validateEffect("装备 " + gear.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
+                }
+            } else if (carry) {
                 // 行囊只走品阶一条轴:不绑技能、没有战力、没有效果、不进套装
                 if (gear.skill() != null) {
                     throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应绑定技能");
@@ -829,10 +864,17 @@ public class HomesteadContent {
         }
         Set<String> families = new HashSet<>(HomesteadConst.GEAR_FAMILIES);
         families.add(HomesteadConst.CARRY_FAMILY);
+        families.addAll(HomesteadConst.TASK_SLOTS);
         if (!perFamily.keySet().equals(families)) {
             throw new IllegalStateException("homestead content 非法:装备家族不全 " + perFamily.keySet());
         }
         perFamily.forEach((family, count) -> {
+            if (HomesteadConst.TASK_SLOTS.contains(family)) {
+                if (count != 1) {
+                    throw new IllegalStateException("homestead content 非法:任务装备家族 " + family + " 应为 1 件");
+                }
+                return;
+            }
             boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
             int want = carry ? HomesteadConst.CARRY_BLUEPRINTS : HomesteadConst.GEAR_PER_FAMILY;
             int wantCrafted = carry ? 0 : HomesteadConst.GEAR_PER_FAMILY - 1;
@@ -850,7 +892,8 @@ public class HomesteadContent {
             if (building.maxLevel() < 1 || building.steps().size() != building.maxLevel()) {
                 throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " max_level/steps 不一致");
             }
-            if (building.effects().isEmpty()) {
+            // 任务台这类「只开放规则、不挂加成」的场地没有效果,其余场地必须有
+            if (building.effects().isEmpty() && building.skill() != null) {
                 throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " 没有效果");
             }
             for (BuildingDef.EffectDef effect : building.effects()) {
@@ -899,8 +942,9 @@ public class HomesteadContent {
             }
             for (String code : region.gearPool()) {
                 EquipmentDef gear = equipmentByCode.get(code);
-                if (gear == null || gear.craftable()) {
-                    throw new IllegalStateException("homestead content 非法:区域 " + region.code() + " 装备池指向非掉落装备 " + code);
+                if (gear == null || !HomesteadConst.SOURCE_DROP.equals(gear.source())) {
+                    throw new IllegalStateException("homestead content 非法:区域 " + region.code()
+                            + " 装备池只能引用探险掉落装备 " + code);
                 }
             }
             if (region.events().isEmpty()) {
@@ -946,6 +990,166 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:商店 " + shop.code() + " kind=" + shop.kind());
             } else if (itemByCode.get(shop.item()) == null) {
                 throw new IllegalStateException("homestead content 非法:商店 " + shop.code() + " 指向未知物品");
+            }
+        }
+    }
+
+    /**
+     * 任务模式自洽(计划 §11.5):四类 × 四档模板各一条、时长随档位递增、凭证 0–3 枚、
+     * 奖励系数 8%–15%、兑换所条目可解析、访客池物品存在。缺失 quests.json 时整体跳过。
+     */
+    private void validateQuests() {
+        if (quests == null) {
+            return;
+        }
+        QuestDef.Board board = quests.board();
+        if (board == null) {
+            throw new IllegalStateException("homestead content 非法:quests.json 缺少 board");
+        }
+        if (board.epochHours() < 1 || board.epochHours() > 24) {
+            throw new IllegalStateException("homestead content 非法:任务板 epoch_hours 越界");
+        }
+        if (board.parallelBase() < 1 || board.parallelDeskSlots() < board.parallelBase()) {
+            throw new IllegalStateException("homestead content 非法:任务并行上限非法");
+        }
+        if (board.cooldownMinutesMin() < 1 || board.cooldownMinutesMin() > board.cooldownMinutes()) {
+            throw new IllegalStateException("homestead content 非法:任务冷却下限非法");
+        }
+        if (board.blockCosts().size() != board.blockMax() || board.blockMax() < 1) {
+            throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位与上限不一致");
+        }
+        for (int i = 0; i < board.blockCosts().size(); i++) {
+            if (board.blockCosts().get(i) < 1
+                    || (i > 0 && board.blockCosts().get(i) <= board.blockCosts().get(i - 1))) {
+                throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位必须递增");
+            }
+        }
+        if (board.epicBpMax() < board.epicBpBase() || board.epicBpMax() > 2000) {
+            throw new IllegalStateException("homestead content 非法:任务 EPIC 权重越界");
+        }
+        Set<String> types = Set.of(QuestDef.TYPE_DELIVER, QuestDef.TYPE_PRACTICE,
+                QuestDef.TYPE_HUNT, QuestDef.TYPE_REFINE);
+        Map<String, Map<String, QuestDef.Template>> byType = new HashMap<>();
+        for (QuestDef.Template template : quests.templates()) {
+            if (!types.contains(template.type())) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code() + " type=" + template.type());
+            }
+            if (!rarityByCode.containsKey(template.rarity())) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code()
+                        + " rarity=" + template.rarity());
+            }
+            if (template.minutes() < 10 || template.minutes() > 240) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code() + " minutes 越界");
+            }
+            if (template.minLevel() < 1 || template.minLevel() > maxLevel) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code() + " min_level 越界");
+            }
+            if (template.tokens() < 0 || template.tokens() > 3) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code() + " tokens 越界");
+            }
+            if (template.rewardBp() < 800 || template.rewardBp() > 1500) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.code()
+                        + " reward_bp 应落在 8%–15%");
+            }
+            requireItems(template.materials(), "任务模板 " + template.code() + " 材料");
+            Map<String, QuestDef.Template> slots = byType.computeIfAbsent(template.type(), k -> new HashMap<>());
+            if (slots.put(template.rarity(), template) != null) {
+                throw new IllegalStateException("homestead content 非法:任务模板 " + template.type()
+                        + " / " + template.rarity() + " 重复");
+            }
+        }
+        if (!byType.keySet().equals(types) || byType.values().stream().anyMatch(m -> m.size() != rarityByCode.size() - 1)) {
+            // 四类各四档(COMMON/FINE/RARE/EPIC;LEGENDARY 只给高难区域手动发)
+            throw new IllegalStateException("homestead content 非法:任务模板应为四类 × 四档,实际 " + byType);
+        }
+        for (Map.Entry<String, Map<String, QuestDef.Template>> entry : byType.entrySet()) {
+            int lastMinutes = 0;
+            for (String rarity : new String[]{"COMMON", "FINE", "RARE", "EPIC"}) {
+                QuestDef.Template template = entry.getValue().get(rarity);
+                if (template == null) {
+                    throw new IllegalStateException("homestead content 非法:任务模板缺档 " + entry.getKey() + "/" + rarity);
+                }
+                if (template.minutes() <= lastMinutes) {
+                    throw new IllegalStateException("homestead content 非法:任务模板 " + entry.getKey()
+                            + " 时长未随档位递增");
+                }
+                lastMinutes = template.minutes();
+            }
+        }
+
+        Set<String> exchangeCodes = new HashSet<>();
+        Set<String> gearOffers = new HashSet<>();
+        for (QuestDef.Exchange exchange : quests.exchange()) {
+            if (exchange.code() == null || exchange.code().isBlank()) {
+                throw new IllegalStateException("homestead content 非法:兑换所条目缺少 code");
+            }
+            if (!exchangeCodes.add(exchange.code())) {
+                throw new IllegalStateException("homestead content 非法:兑换所 code 重复 " + exchange.code());
+            }
+            switch (exchange.kind()) {
+                case "GEAR" -> {
+                    EquipmentDef gear = equipmentByCode.get(exchange.item());
+                    if (gear == null || !HomesteadConst.SOURCE_TASK.equals(gear.source())) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 只能上架任务装备 " + exchange.item());
+                    }
+                    if (!HomesteadConst.TASK_SLOTS.contains(gear.slot())) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 装备部位不是任务格 " + gear.slot());
+                    }
+                    gearOffers.add(gear.slot());
+                }
+                case "ITEM" -> {
+                    if (itemByCode.get(exchange.item()) == null) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 引用未知物品 " + exchange.item());
+                    }
+                }
+                case "PACK" -> {
+                    if (!rarityByCode.containsKey(exchange.pool())) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 材料包品质未知 " + exchange.pool());
+                    }
+                    if (exchange.materials() < 1) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 材料包件数应为正");
+                    }
+                }
+                case "SYNTH" -> {
+                    ItemDef source = itemByCode.get(exchange.item());
+                    if (source == null) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 引用未知合成料 " + exchange.item());
+                    }
+                    if (!rarityByCode.containsKey(exchange.pool())) {
+                        throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                                + " 合成产物品质未知 " + exchange.pool());
+                    }
+                }
+                default -> throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                        + " kind=" + exchange.kind());
+            }
+            if (exchange.tokens() > 0 && exchange.week() < 1) {
+                throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
+                        + " 用凭证兑换必须限制每周次数");
+            }
+        }
+        if (!gearOffers.equals(new HashSet<>(HomesteadConst.TASK_SLOTS))) {
+            throw new IllegalStateException("homestead content 非法:兑换所应能换齐三件任务装备,实际 " + gearOffers);
+        }
+
+        QuestDef.Visitor visitor = quests.visitor();
+        if (visitor != null) {
+            if (visitor.min() < 1 || visitor.max() > 6 || visitor.min() > visitor.max()) {
+                throw new IllegalStateException("homestead content 非法:访客每日赠礼件数越界");
+            }
+            if (visitor.pool().isEmpty()) {
+                throw new IllegalStateException("homestead content 非法:访客赠礼池为空");
+            }
+            for (String code : visitor.pool()) {
+                if (itemByCode.get(code) == null) {
+                    throw new IllegalStateException("homestead content 非法:访客赠礼池引用未知物品 " + code);
+                }
             }
         }
     }
@@ -1012,7 +1216,7 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "buildings.json", "enhance.json", "equipment.json",
-                    "expeditions.json", "items.json", "skills.json", "tools.json");
+                    "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -1173,6 +1377,11 @@ public class HomesteadContent {
     /** 强化曲线表(内容未升级时为 null) */
     public EnhanceDef enhance() {
         return enhance;
+    }
+
+    /** 任务模式内容(quests.json;缺失时为 null,任务接口整体关闭) */
+    public QuestDef.QuestsFile questContent() {
+        return quests;
     }
 
     /** 强化上限(表驱动;未提供表时退回老常量) */

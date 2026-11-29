@@ -14,6 +14,7 @@
  *       逐件核对 2h / 12h / 300h(§7.2),偏差 >10% 报红
  *   [5] 战斗:敌人战力随档单调、胜率公式与 1 万次抖动模拟一致、修具石掉率
  *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
+ *   [6] 任务:每档奖励系数(= 净产出百分比,目标 ≤15%)、凭证收支、兑换类型与访客池合法
  *
  * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
@@ -490,12 +491,116 @@ function battleReport() {
   }
 }
 
+// ---------------- [6] 任务板与经济 ----------------
+function questReport() {
+  const quests = read("quests.json");
+  const board = quests.board;
+  console.log("\n[6] 任务板与经济(奖励系数即「净产出的百分之几」,与动作档位无关)");
+  const cooldown = (level) => {
+    const factor = Math.max(0, BP - (board.cooldown_step_bp || 0) * level);
+    return Math.max(
+      board.cooldown_minutes_min,
+      Math.floor((board.cooldown_minutes * factor) / BP),
+    );
+  };
+  console.log(
+    `  板面 ${board.slots} 格 · ${board.epoch_hours}h 一轮 · 并行 ${board.parallel_base}→${board.parallel_desk_slots}(任务台 ${board.parallel_desk_level} 级) · ` +
+      `冷却 ${board.cooldown_minutes} 分(10 级 ${cooldown(10)} 分) · 屏蔽牌 ${board.block_costs.join("/")} 张·上限 ${board.block_max}`,
+  );
+  const epic = [0, 2, 5, 8, 10].map((lv) => {
+    const level = Math.min(10, Math.max(0, lv));
+    const bp =
+      board.epic_bp_base +
+      ((board.epic_bp_max - board.epic_bp_base) * level) / 10;
+    return `${lv}级 ${(bp / 100).toFixed(1)}%`;
+  });
+  console.log(`  EPIC 权重:${epic.join(" / ")}`);
+
+  const KIND_POOL = {
+    DELIVER: ["GATHER", "PROCESS"],
+    PRACTICE: ["GATHER", "PROCESS"],
+    HUNT: ["COMBAT"],
+    REFINE: ["REFINE"],
+  };
+  const netPerHour = (action) =>
+    ((valueOf(action.yields) + valueOf(action.inputs, -1)) * 3600) /
+    Math.max(1, action.seconds);
+  const pickAction = (template) => {
+    const kinds = KIND_POOL[template.type] || [];
+    const pool = actions.filter((action) => kinds.includes(skillKind.get(action.skill)));
+    const under = pool.filter((action) => action.level <= Math.max(1, template.min_level));
+    const list = (under.length ? under : pool).sort((a, b) => a.level - b.level);
+    // 与 QuestBoard 同口径:净产出不为正的档不进任务池(拆解类动作要付材料)
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (netPerHour(list[i]) > 0) return list[i];
+    }
+    return null;
+  };
+
+  let worstRewardBp = 0;
+  let tokenPerHourSum = 0;
+  for (const template of quests.templates) {
+    const action = pickAction(template);
+    if (!action) {
+      red.push(`任务模板 ${template.code} 找不到可代表 ${template.type} 的动作`);
+      continue;
+    }
+    const net = netPerHour(action);
+    if (net <= 0) {
+      red.push(`任务模板 ${template.code} 的代表动作 ${action.code} 净产出不为正`);
+      continue;
+    }
+    const coinsPerHour = (net * template.reward_bp) / BP;
+    const tokensPerHour = (template.tokens * 60) / template.minutes;
+    worstRewardBp = Math.max(worstRewardBp, template.reward_bp);
+    tokenPerHourSum += tokensPerHour;
+    console.log(
+      `  ${template.code.padEnd(18)} ${template.type.padEnd(9)}${template.rarity.padEnd(6)} ${String(template.minutes).padStart(3)} 分 · ` +
+        `动作 ${action.code.padEnd(14)} 净 ${net.toFixed(0).padStart(5)}/h 奖励 ${coinsPerHour.toFixed(0).padStart(5)}/h(${(template.reward_bp / 100).toFixed(0)}%) 凭证 ${tokensPerHour.toFixed(1)}/h`,
+    );
+  }
+  // 三格同动作会短时叠加到 3 倍,但板面随机 + 目标量小,周均按单档系数看
+  if (worstRewardBp > 1500) {
+    red.push(
+      `任务奖励系数上限 ${(worstRewardBp / 100).toFixed(1)}% > 15%(周均口径,三格并行会短时叠加)`,
+    );
+  }
+
+  const avgTokenPerHour = tokenPerHourSum / Math.max(1, quests.templates.length);
+  const weeklyTokens = avgTokenPerHour * board.parallel_desk_slots * 168;
+  const weeklyCost = quests.exchange.reduce(
+    (acc, entry) => acc + (entry.week > 0 ? entry.week : 1) * (entry.tokens || 0),
+    0,
+  );
+  console.log(
+    `  凭证:满负荷 ${weeklyTokens.toFixed(0)} 张/周(3 格 × 168h,模板均值 ${avgTokenPerHour.toFixed(2)}/h);兑换所每周消耗上限合计 ${weeklyCost} 张`,
+  );
+  if (weeklyCost > weeklyTokens) {
+    red.push(
+      `兑换所每周凭证消耗 ${weeklyCost} 张超过满负荷产出 ${weeklyTokens.toFixed(0)} 张`,
+    );
+  }
+  for (const entry of quests.exchange) {
+    if (!["GEAR", "ITEM", "PACK", "SYNTH"].includes(entry.kind)) {
+      red.push(`兑换项 ${entry.code} 的类型 ${entry.kind} 未开通`);
+    }
+  }
+  const pool = new Set(quests.visitor.pool);
+  for (const code of pool) {
+    if (!ITEM.has(code)) red.push(`访客赠礼池引用了不存在的物品 ${code}`);
+  }
+  console.log(
+    `  访客:每日 ${quests.visitor.min}–${quests.visitor.max} 件,池 ${pool.size} 种;三件套奖励 +${(board.reward_set_bonus_bp / 100).toFixed(1)}%`,
+  );
+}
+
 checkBandTable();
 if (!onlyTable) {
   timeAccount();
   netIncome();
   rareHours();
   battleReport();
+  questReport();
 }
 
 if (yellow.length) {

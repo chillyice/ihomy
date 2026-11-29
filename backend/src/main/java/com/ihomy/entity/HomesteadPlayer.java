@@ -42,6 +42,8 @@ public class HomesteadPlayer {
     private Integer expeditionUsed;
     /** 积分商店:兑换累计次数(确定性掷点序号) */
     private Long shopSeq;
+    /** 任务凭证(兑换所货币;不进背包,任务领取与兑换直接加减本列) */
+    private Integer taskToken;
     private String contentVersion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

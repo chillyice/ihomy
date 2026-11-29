@@ -4496,5 +4496,72 @@ CREATE TABLE IF NOT EXISTS `game_homestead_carry` (
   UNIQUE KEY `uk_user_bag_item` (`user_id`, `bag`, `item_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活随身格(食盒/水囊)';
 
+-- ------------------------------------------------------------
+-- V15.60 小院慢生活任务与支线(计划 §11.5):
+--   任务板 6 格、四类任务、凭证兑换所与访客赠礼。
+--   player 增 task_token(凭证只落列不进背包);
+--   quest_state 记每格状态(内容按 用户/轮次/格位/刷新次数 现算,接取时快照);
+--   quest_meta 记屏蔽牌与访客赠礼;quest_exchange 记兑换所每周限购。
+-- ------------------------------------------------------------
 
+SET @hs_add_task_token := (
+  SELECT IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_player'
+        AND COLUMN_NAME = 'task_token') = 0,
+    'ALTER TABLE `game_homestead_player` ADD COLUMN `task_token` INT NOT NULL DEFAULT 0 COMMENT ''任务凭证(兑换所货币,只落本列,不进背包)'' AFTER `shop_seq`',
+    'DO 0'
+  )
+);
+PREPARE hs_add_task_token_stmt FROM @hs_add_task_token;
+EXECUTE hs_add_task_token_stmt;
+DEALLOCATE PREPARE hs_add_task_token_stmt;
 
+CREATE TABLE IF NOT EXISTS `game_homestead_quest_state` (
+  `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
+  `slot`           INT         NOT NULL COMMENT '任务格位(0–5,顺序即界面顺序)',
+  `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中 / COOLDOWN 冷却',
+  `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(每 6 小时一轮,过轮即过期)',
+  `nonce`          INT         NOT NULL DEFAULT 0 COMMENT '刷新次数(并入确定性种子,付费换内容)',
+  `quest_code`     VARCHAR(24) DEFAULT NULL COMMENT '任务模板编码(Q_DELIVER_C 等,见 quests.json)',
+  `type`           VARCHAR(12) DEFAULT NULL COMMENT '任务类型(DELIVER/PRACTICE/HUNT/REFINE)',
+  `rarity`         VARCHAR(12) DEFAULT NULL COMMENT '任务品质(COMMON/FINE/RARE/EPIC)',
+  `skill`          VARCHAR(16) DEFAULT NULL COMMENT '目标技能编码',
+  `action_code`    VARCHAR(32) DEFAULT NULL COMMENT '目标动作编码',
+  `item_code`      VARCHAR(24) DEFAULT NULL COMMENT '交付物编码(仅 DELIVER)',
+  `target`         INT         NOT NULL DEFAULT 0 COMMENT '目标值(次数/件数/累计伤害)',
+  `hits`           INT         NOT NULL DEFAULT 0 COMMENT '讨伐场数(仅 HUNT,奖励按它折算)',
+  `minutes`        INT         NOT NULL DEFAULT 0 COMMENT '模板时长(分钟)',
+  `coins`          BIGINT      NOT NULL DEFAULT 0 COMMENT '奖励铜板(接取时锁定)',
+  `tokens`         INT         NOT NULL DEFAULT 0 COMMENT '奖励任务凭证',
+  `progress`       INT         NOT NULL DEFAULT 0 COMMENT '已完成进度(结算累计,不跨格共享)',
+  `blocked`        TINYINT     NOT NULL DEFAULT 0 COMMENT '此格已用屏蔽牌(不再出杂务)',
+  `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT '冷却结束时刻(领取/放弃后开始计时)',
+  `accepted_at`    DATETIME(3) DEFAULT NULL COMMENT '接取时刻',
+  `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_slot` (`user_id`, `slot`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务格状态(板面内容不落库,接取时快照)';
+
+CREATE TABLE IF NOT EXISTS `game_homestead_quest_meta` (
+  `id`           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`      BIGINT   NOT NULL COMMENT '用户ID',
+  `blocks`       INT      NOT NULL DEFAULT 0 COMMENT '持有的屏蔽牌数(上限 3,买来未用时留在这里)',
+  `visitor_date` DATE     DEFAULT NULL COMMENT '上次领取访客赠礼的日期(等于今天即已领)',
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活任务元数据(屏蔽牌/访客赠礼)';
+
+CREATE TABLE IF NOT EXISTS `game_homestead_quest_exchange` (
+  `id`            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`       BIGINT      NOT NULL COMMENT '用户ID',
+  `exchange_code` VARCHAR(24) NOT NULL COMMENT '兑换所条目编码(QEX_BADGE 等)',
+  `week_key`      VARCHAR(12) NOT NULL DEFAULT '' COMMENT '统计周(ISO 周键,如 2026-W48;跨周自动清零)',
+  `used`          INT         NOT NULL DEFAULT 0 COMMENT '本周已兑换次数(对照 quests.json 的 week 限购)',
+  `updated_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_code` (`user_id`, `exchange_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活凭证兑换所每周限购计数';

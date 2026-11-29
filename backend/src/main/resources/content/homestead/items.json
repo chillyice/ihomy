@@ -2103,6 +2103,16 @@
         "bp": 1200,
         "minutes": 20
       }
+    },
+    {
+      "code": "RARE_SHARD",
+      "name": "稀有碎片",
+      "name_en": "Rare Shard",
+      "category": "RARE",
+      "sell_price": 0,
+      "rarity": "RARE",
+      "desc": "任务兑换所里攒下的碎片，五片能换一件稀有收获。",
+      "desc_en": "Shards saved up at the quest exchange; five of them buy one rare find."
     }
   ]
 }

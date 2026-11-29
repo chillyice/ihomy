@@ -3084,6 +3084,30 @@
       ],
       "skill": "SALVAGE",
       "unlock_action": "WASTE_NOT"
+    },
+    {
+      "code": "TASK_DESK",
+      "name": "任务台",
+      "name_en": "Quest Desk",
+      "icon": "📋",
+      "desc": "贴满纸条的任务台，等级越高任务冷却越短、能同时接的任务越多。",
+      "desc_en": "A desk of pinned notes; higher levels shorten cooldowns and allow more parallel quests.",
+      "max_level": 10,
+      "effects": [],
+      "steps": [
+        { "coins": 400, "materials": [] },
+        { "coins": 1600, "materials": [] },
+        { "coins": 3600, "materials": [] },
+        { "coins": 6400, "materials": [] },
+        { "coins": 10000, "materials": [] },
+        { "coins": 14400, "materials": [] },
+        { "coins": 19600, "materials": [] },
+        { "coins": 25600, "materials": [] },
+        { "coins": 32400, "materials": [] },
+        { "coins": 40000, "materials": [] }
+      ],
+      "skill": null,
+      "unlock_action": null
     }
   ]
 }
