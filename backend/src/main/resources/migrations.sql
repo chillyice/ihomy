@@ -4592,3 +4592,40 @@ DELETE FROM `game_homestead_player`         WHERE @hs_reset18 = 1;
 
 INSERT IGNORE INTO `game_homestead_meta` (`k`, `v`)
 VALUES ('reset_v18', DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s'));
+
+-- ------------------------------------------------------------
+-- V15.62 小院慢生活装备体系收口(与 schema.sql 同结构):
+--   装备加「洗练分配」、工具加「加冕」、玩家档加「已加冕套装」;三列都幂等补。
+-- ------------------------------------------------------------
+SET @add_homestead_refine := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_gear` ADD COLUMN `refine` VARCHAR(32) NOT NULL DEFAULT '''' COMMENT ''洗练分配(atk:def:hp:powerBp;空串=按部位权重)'' AFTER `reroll_seq`',
+    'SELECT ''skip: homestead gear refine already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_gear' AND COLUMN_NAME = 'refine'
+);
+PREPARE add_homestead_refine_stmt FROM @add_homestead_refine;
+EXECUTE add_homestead_refine_stmt;
+DEALLOCATE PREPARE add_homestead_refine_stmt;
+
+SET @add_homestead_crowned := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_tool` ADD COLUMN `crowned` TINYINT NOT NULL DEFAULT 0 COMMENT ''已加冕(1=满阶加冕;+2% 速度、磨损阈值 ×2)'' AFTER `worn_level`',
+    'SELECT ''skip: homestead tool crowned already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_tool' AND COLUMN_NAME = 'crowned'
+);
+PREPARE add_homestead_crowned_stmt FROM @add_homestead_crowned;
+EXECUTE add_homestead_crowned_stmt;
+DEALLOCATE PREPARE add_homestead_crowned_stmt;
+
+SET @add_homestead_crowned_sets := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_player` ADD COLUMN `crowned_sets` VARCHAR(255) NOT NULL DEFAULT '''' COMMENT ''已加冕的套装编码(逗号分隔;档位 3/6/9、效果 ×1.5、磨损阈值 ×2)'' AFTER `task_token`',
+    'SELECT ''skip: homestead player crowned_sets already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_player' AND COLUMN_NAME = 'crowned_sets'
+);
+PREPARE add_homestead_crowned_sets_stmt FROM @add_homestead_crowned_sets;
+EXECUTE add_homestead_crowned_sets_stmt;
+DEALLOCATE PREPARE add_homestead_crowned_sets_stmt;

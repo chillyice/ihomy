@@ -33,6 +33,8 @@ public class HomesteadGear {
     private Integer locked;
     /** 词缀重铸累计次数(确定性掷点序号,每次重铸 +1 保证结果必变) */
     private Integer rerollSeq;
+    /** 洗练分配(atk:def:hp:powerBp;空串=没洗过,按部位权重推导) */
+    private String refine;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

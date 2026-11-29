@@ -469,6 +469,7 @@
                   <b class="hs-tool-tier">
                     {{ tool.maxed ? $t('games.homestead.toolMaxed') : $t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) }}
                   </b>
+                  <b v-if="tool.crowned" class="hs-tool-crown">{{ $t('games.homestead.gear.crowned') }}</b>
                 </div>
                 <p class="hs-tool-sub">{{ tool.subText }}</p>
                 <i class="hs-steps"><b v-for="step in tool.max" :key="step" :class="{ 'is-on': step <= tool.tier }"></b></i>
@@ -513,6 +514,13 @@
                       {{ $t('games.homestead.enhance.repair') }}
                     </button>
                   </span>
+                </div>
+                <!-- 加冕:满阶后一次性投入,永久提速 2% 且磨损阈值翻倍;不加冕也能正常玩 -->
+                <div v-if="tool.canCrown" class="hs-tool-foot hs-tool-crown-row">
+                  <span class="hs-tool-cost">{{ crownToolCostText }}</span>
+                  <button type="button" class="hs-mini" :disabled="busy || !tool.crownOk" @click="crownTool(tool)">
+                    {{ $t('games.homestead.gear.crownTool') }}
+                  </button>
                 </div>
                 <div class="hs-tool-foot">
                   <span class="hs-tool-cost">
@@ -631,6 +639,17 @@
                     <b>{{ row.name }}</b>
                     <span>{{ $t('games.homestead.gear.setPieces', { n: row.pieces }) }}</span>
                   </header>
+                  <!-- 加冕:穿够九件后一次性投入,该套档位换成 3/6/9、效果 ×1.5、磨损阈值 ×2 -->
+                  <p v-if="row.crowned" class="hs-set-crown">{{ $t('games.homestead.gear.crowned') }}</p>
+                  <div v-else-if="row.canCrown" class="hs-set-crown-act">
+                    <p class="hs-set-crown-cost">{{ crownSetCostText }}</p>
+                    <button type="button" class="hs-mini is-main" :disabled="busy || !row.crownOk" @click="crownSet(row)">
+                      {{ $t('games.homestead.gear.crownSet') }}
+                    </button>
+                  </div>
+                  <p v-else-if="row.pieces > 0" class="hs-set-crown-cost">
+                    {{ $t('games.homestead.gear.crownNeed', { n: crownMeta.setPieces, have: row.pieces }) }}
+                  </p>
                   <p v-for="step in row.steps" :key="step.pieces" class="hs-set-step" :class="{ 'is-on': step.active }">
                     <i>{{ step.pieces }}</i>
                     <span>{{ step.text }}</span>
@@ -684,6 +703,7 @@
                     <template v-if="row.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(row.wornSlot) }) }}</template>
                   </p>
                   <p v-if="row.affixText" class="hs-inst-affix">{{ row.affixText }}</p>
+                  <p v-if="row.attrsText" class="hs-inst-attrs">{{ row.attrsText }}</p>
                   <p v-if="row.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</p>
                   <p v-if="row.enhanceCostText" class="hs-inst-cost">
                     {{ row.enhanceCostText }}
@@ -692,6 +712,7 @@
                   </p>
                   <p v-if="row.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
                   <p v-else-if="row.rerollHint" class="hs-inst-cost">{{ row.rerollHint }}</p>
+                  <p v-if="row.canRefine" class="hs-inst-cost">{{ refineCostText }}</p>
                   <div class="hs-inst-acts">
                     <button
                       type="button"
@@ -745,6 +766,15 @@
                     </button>
                     <button type="button" class="hs-mini" :disabled="busy || !row.canReroll" @click="rerollGear(row)">
                       {{ $t('games.homestead.gear.reroll') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="hs-mini"
+                      :disabled="busy || !row.canRefine"
+                      :title="refineCostText"
+                      @click="refineGear(row)"
+                    >
+                      {{ $t('games.homestead.gear.refine') }}
                     </button>
                     <button type="button" class="hs-mini" :disabled="busy" @click="toggleLock(row)">
                       {{ row.locked ? $t('games.homestead.gear.unlock') : $t('games.homestead.gear.lock') }}
@@ -1265,6 +1295,36 @@ const rerollCostText = computed(() =>
     qty: rerollQty.value,
   }),
 )
+// 洗练与加冕的花费都由 /content 的 costs 下发,界面不写死数值
+const costMeta = computed(() => content.value?.costs || {})
+const refineItem = computed(() => costMeta.value.refineItem || 'QUENCH_STONE')
+const refineQty = computed(() => Number(costMeta.value.refineQty) || 1)
+const refineCostText = computed(() => t('games.homestead.gear.refineCost', { item: itemName(refineItem.value), qty: refineQty.value }))
+const crownMeta = computed(() => ({
+  toolItem: costMeta.value.crownToolItem || 'METEOR_CRYSTAL',
+  toolQty: Number(costMeta.value.crownToolQty) || 0,
+  toolCoins: Number(costMeta.value.crownToolCoins) || 0,
+  toolSpeedBp: Number(costMeta.value.crownToolSpeedBp) || 0,
+  setItem: costMeta.value.crownSetItem || 'HEAVEN_ESSENCE',
+  setQty: Number(costMeta.value.crownSetQty) || 0,
+  setCoins: Number(costMeta.value.crownSetCoins) || 0,
+  setPieces: Number(costMeta.value.crownSetPieces) || 9,
+  wearFactor: Number(costMeta.value.crownWearFactor) || 2,
+}))
+const crownToolCostText = computed(() =>
+  t('games.homestead.gear.crownToolCost', {
+    item: itemName(crownMeta.value.toolItem),
+    qty: crownMeta.value.toolQty,
+    coins: compact(crownMeta.value.toolCoins),
+  }),
+)
+const crownSetCostText = computed(() =>
+  t('games.homestead.gear.crownSetCost', {
+    item: itemName(crownMeta.value.setItem),
+    qty: crownMeta.value.setQty,
+    coins: compact(crownMeta.value.setCoins),
+  }),
+)
 
 const itemName = (code) => pickName(itemMap.value[code], locale.value)
 const skillName = (code) => pickName(skillMap.value[code], locale.value)
@@ -1668,6 +1728,14 @@ const toolRows = computed(() =>
         repairCost,
         canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
         repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
+        crowned: !!row.crowned,
+        // 加冕:升到最高阶之后一次性投入,永久 +2% 速度并把磨损阈值翻倍
+        canCrown: gap.maxed && !row.crowned,
+        crownOk:
+          gap.maxed &&
+          !row.crowned &&
+          coins.value >= crownMeta.value.toolCoins &&
+          (inventory.value[crownMeta.value.toolItem] || 0) >= crownMeta.value.toolQty,
       }
     }),
 )
@@ -1704,6 +1772,13 @@ const setRows = computed(() =>
       code: row.code,
       name: pickName(def, locale.value),
       pieces: Number(row.pieces) || 0,
+      battle: !!row.battle,
+      crowned: !!row.crowned,
+      canCrown: !!row.canCrown,
+      crownOk:
+        !!row.canCrown &&
+        coins.value >= crownMeta.value.setCoins &&
+        (inventory.value[crownMeta.value.setItem] || 0) >= crownMeta.value.setQty,
       steps: (row.steps || []).map((step) => ({
         pieces: Number(step.pieces) || 0,
         active: !!step.active,
@@ -1727,6 +1802,16 @@ function syncLoadoutNames(rows) {
   for (const row of rows || []) {
     if (!loadoutNames.value[row.index] && row.name) loadoutNames.value[row.index] = row.name
   }
+}
+
+/** 三维展示:攻/防/血都由服务端按件算好,界面只拼一行 */
+function attrsTextOf(attrs) {
+  if (!attrs) return ''
+  const atk = Number(attrs.atk) || 0
+  const def = Number(attrs.def) || 0
+  const hp = Number(attrs.hp) || 0
+  if (!atk && !def && !hp) return ''
+  return t('games.homestead.gear.attrsShort', { atk, def, hp })
 }
 
 /** 分解产出按品质倍率折算,和后端 HomesteadLoot.dismantle 同一口径(只用于预览) */
@@ -1771,6 +1856,8 @@ const gearInstRows = computed(() =>
     const rerollable = (Number(rarity.affixes) || 0) > 0
     const rerollOk =
       rerollable && !row.locked && coins.value >= rerollCoins.value && (inventory.value[content.value?.rerollItem] || 0) >= rerollQty.value
+    // 洗练只重掷三维与战力档,锁着或本身没属性时不给点
+    const refineOk = !row.locked && (Number(row.power) || 0) > 0 && (inventory.value[refineItem.value] || 0) >= refineQty.value
     const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
     const ascRarities = content.value?.rarities || []
     const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
@@ -1801,10 +1888,13 @@ const gearInstRows = computed(() =>
       enhanceCostText: step ? costTextOf(step) : '',
       enhanceLackText: step ? lackTextOf(gap) : '',
       affixText: (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
+      attrsText: attrsTextOf(row.attrs),
       setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
       dismantleText: dismantleTextOf(def, row.quality),
       canReroll: rerollOk,
       rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
+      canRefine: refineOk,
+      refined: !!row.refine,
       // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
       ascendTop,
       ascendBase: !ascendTop && !row.locked && !row.wornSlot,
@@ -2495,6 +2585,9 @@ const unwearSlot = (slot) => runOp((key) => homesteadApi.wear(slot.code, null, k
 const unwearInstance = (row) => runOp((key) => homesteadApi.wear(row.wornSlot, null, key))
 const toggleLock = (row) => runOp((key) => homesteadApi.lockGear(row.id, !row.locked, key))
 const rerollGear = (row) => runOp((key) => homesteadApi.rerollGear(row.id, key))
+const refineGear = (row) => runOp((key) => homesteadApi.refineGear(row.id, key))
+const crownTool = (tool) => runOp((key) => homesteadApi.crownTool(tool.code, key))
+const crownSet = (row) => runOp((key) => homesteadApi.crownSet(row.code, key))
 const autoWear = (focus) => runOp((key) => homesteadApi.autoGear(focus, key))
 const saveLoadout = (index) => runOp((key) => homesteadApi.saveLoadout(index, (loadoutNames.value[index] || '').trim(), key))
 const applyLoadout = (index) => runOp((key) => homesteadApi.applyLoadout(index, key))
@@ -3547,6 +3640,17 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 4px;
 }
+/* 工具加冕:满阶后多出的一行(花费 + 按钮),与「制造/升级」行同布局 */
+.hs-tool-crown-row {
+  align-items: center;
+  padding-top: 4px;
+  border-top: 1px dashed var(--color-border);
+}
+.hs-tool-crown {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--gs-accent);
+}
 .hs-mini {
   height: 22px;
   padding: 0 7px;
@@ -3770,6 +3874,25 @@ onBeforeUnmount(() => {
   color: var(--color-brand-text);
   font-weight: 600;
 }
+/* 加冕态:名字下方一行「已加冕」/花费,按钮与说明同一行 */
+.hs-set-crown {
+  margin: 0;
+  font-size: 10px;
+  color: var(--gs-accent);
+  font-weight: 600;
+}
+.hs-set-crown-act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hs-set-crown-cost {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--color-text-tertiary);
+}
 
 /* 部位筛选 */
 .hs-filter {
@@ -3862,6 +3985,7 @@ onBeforeUnmount(() => {
 }
 .hs-inst-meta,
 .hs-inst-affix,
+.hs-inst-attrs,
 .hs-inst-set,
 .hs-inst-cost {
   margin: 0;
@@ -3873,6 +3997,10 @@ onBeforeUnmount(() => {
 }
 .hs-inst-affix {
   color: var(--gs-accent);
+}
+.hs-inst-attrs {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .hs-inst-set {
   color: var(--color-text-secondary);

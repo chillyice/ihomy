@@ -469,6 +469,11 @@ export const homesteadApi = {
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),
   lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
   rerollGear: (gearId, opId) => request.post('/game/homestead/gear/reroll', { gearId }, homesteadOp(opId)),
+  // 洗练:重掷三维分配与战力档(95%–105%),不改品质/词缀/强化
+  refineGear: (gearId, opId) => request.post('/game/homestead/gear/refine', { gearId }, homesteadOp(opId)),
+  // 加冕:工具满阶后一次性 +2% 速度、磨损阈值 ×2;套装穿够九件后档位 3/6/9、效果 ×1.5
+  crownTool: (toolCode, opId) => request.post('/game/homestead/tool/crown', { toolCode }, homesteadOp(opId)),
+  crownSet: (setCode, opId) => request.post('/game/homestead/gear/set/crown', { setCode }, homesteadOp(opId)),
   // 一键最优:focus 为 SPEED / XP / RARE / YIELD,留空按综合战力
   autoGear: (focus, opId) =>
     request.post('/game/homestead/gear/auto', null, { params: focus ? { focus } : undefined, ...homesteadOp(opId) }),

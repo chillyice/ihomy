@@ -44,6 +44,8 @@ public class HomesteadPlayer {
     private Long shopSeq;
     /** 任务凭证(兑换所货币;不进背包,任务领取与兑换直接加减本列) */
     private Integer taskToken;
+    /** 已加冕的套装编码(逗号分隔;加冕后档位 3/6/9、效果 ×1.5、磨损阈值 ×2) */
+    private String crownedSets;
     private String contentVersion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

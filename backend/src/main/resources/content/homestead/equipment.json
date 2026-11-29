@@ -8815,6 +8815,128 @@
           ]
         }
       ]
+    },
+    {
+      "code": "HUNT",
+      "name": "猎风套",
+      "name_en": "Huntwind Set",
+      "battle": true,
+      "members": [
+        "FOREST_CROWN",
+        "THORN_GLOVES",
+        "TRAVEL_BOOTS",
+        "WOOL_CLOAK",
+        "FISH_BONE_NECKLACE",
+        "PEBBLE_PADS",
+        "CLOTH_APRON",
+        "WOOD_BRACELET",
+        "STRAW_ROPE_BELT",
+        "CHEESE_RING",
+        "PINE_CHARM"
+      ],
+      "steps": [
+        {
+          "pieces": 3,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 400
+            }
+          ]
+        },
+        {
+          "pieces": 6,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 900
+            },
+            {
+              "kind": "SPEED",
+              "target": "ALL",
+              "bp": 200
+            }
+          ]
+        },
+        {
+          "pieces": 9,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 1600
+            },
+            {
+              "kind": "YIELD",
+              "target": "ALL",
+              "bp": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "WARD",
+      "name": "守夜套",
+      "name_en": "Nightward Set",
+      "battle": true,
+      "members": [
+        "EMBROIDERED_HOOD",
+        "SILVER_BRACERS",
+        "CLOUD_SHOES",
+        "BROCADE_GREATCLOAK",
+        "DEEPSEA_PENDANT",
+        "JADE_PAULDRON",
+        "BROCADE_ROBE",
+        "CAMPHOR_WRISTRAP",
+        "GINSENG_GIRDLE",
+        "CREAM_SIGNET",
+        "STAR_BELL"
+      ],
+      "steps": [
+        {
+          "pieces": 3,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 300
+            }
+          ]
+        },
+        {
+          "pieces": 6,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 700
+            },
+            {
+              "kind": "EFFICIENCY",
+              "target": "ALL",
+              "bp": 400
+            }
+          ]
+        },
+        {
+          "pieces": 9,
+          "effects": [
+            {
+              "kind": "POWER",
+              "target": "ALL",
+              "bp": 1400
+            },
+            {
+              "kind": "RARE",
+              "target": "ALL",
+              "bp": 300
+            }
+          ]
+        }
+      ]
     }
   ]
 }

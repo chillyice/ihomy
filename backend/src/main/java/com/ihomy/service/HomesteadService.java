@@ -666,6 +666,114 @@ public class HomesteadService {
     }
 
     /**
+     * 洗练:消耗 1 枚精工淬石,重掷三维分配(atk/def/hp 权重)与战力档(95%–105%)。
+     * 不改品质、不改词缀、不动强化;序号沿用 rerollSeq,洗练/重铸/升品共用同一条确定性序号。
+     */
+    @Transactional
+    public Map<String, Object> refineGear(Long userId, Long familyId, Long gearId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        HomesteadGear row = requireGear(profile, gearId);
+        EquipmentDef def = requireGearDef(row);
+        if (nzInt(row.getLocked()) > 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件装备锁着呢,先解锁再洗练");
+        }
+        if (def.power() <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件没有可洗练的属性");
+        }
+        Map<String, Long> need = checkCost(profile, 0L,
+                List.of(new ActionDef.ItemAmount(HomesteadConst.REFINE_ITEM, HomesteadConst.REFINE_QTY)));
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), need);
+            int seq = nzInt(row.getRerollSeq());
+            int atk = 1_500 + (int) Long.remainderUnsigned(
+                    HomesteadLoot.base(userId, "REFINE:A:" + row.getId(), seq) >>> 8, 4_001);
+            int defBp = 1_500 + (int) Long.remainderUnsigned(
+                    HomesteadLoot.base(userId, "REFINE:D:" + row.getId(), seq) >>> 8, 4_001);
+            int hp = 1_500 + (int) Long.remainderUnsigned(
+                    HomesteadLoot.base(userId, "REFINE:H:" + row.getId(), seq) >>> 8, 4_001);
+            int sum = atk + defBp + hp;
+            atk = atk * HomesteadConst.BP_BASE / sum;
+            defBp = defBp * HomesteadConst.BP_BASE / sum;
+            hp = HomesteadConst.BP_BASE - atk - defBp;
+            int powerBp = HomesteadConst.REFINE_POWER_MIN_BP + (int) Long.remainderUnsigned(
+                    HomesteadLoot.base(userId, "REFINE:P:" + row.getId(), seq) >>> 8,
+                    HomesteadConst.REFINE_POWER_MAX_BP - HomesteadConst.REFINE_POWER_MIN_BP + 1);
+            row.setRefine(new HomesteadBonus.Refine(atk, defBp, hp, powerBp).format());
+            row.setRerollSeq(seq + 1);
+            gearMapper.updateById(row);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 工具加冕:满阶工具一次性投入 天外陨晶 ×2 + 铜板,永久 +2% 速度并把磨损阈值 ×2。
+     * 不加冕也能玩满,加冕只是长尾维护的减负。
+     */
+    @Transactional
+    public Map<String, Object> crownTool(Long userId, Long familyId, String toolCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        ToolDef def = content.tool(toolCode);
+        if (def == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这件工具");
+        }
+        HomesteadTool row = toolRow(profile, toolCode);
+        if (row == null || nzInt(row.getTier()) < HomesteadConst.MAX_TOOL_TIER) {
+            throw new BizException(ResultCode.BAD_REQUEST, "先把这件工具升到满阶再加冕");
+        }
+        if (nzInt(row.getCrowned()) > 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经加冕过了");
+        }
+        Map<String, Long> need = checkCost(profile, HomesteadConst.CROWN_TOOL_COINS,
+                List.of(new ActionDef.ItemAmount(HomesteadConst.CROWN_TOOL_ITEM, HomesteadConst.CROWN_TOOL_QTY)));
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), need);
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.CROWN_TOOL_COINS));
+            row.setCrowned(1);
+            toolMapper.updateById(row);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 套装加冕:穿够 9 件后一次性投入 天工精髓 ×1 + 铜板,该套档位换成 3/6/9、效果 ×1.5,磨损阈值 ×2。
+     * 一件蓝本可同时计入家族套与战斗套,加冕互不影响。
+     */
+    @Transactional
+    public Map<String, Object> crownSet(Long userId, Long familyId, String setCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        GearSetDef set = content.gearSet(setCode);
+        if (set == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这套套装");
+        }
+        java.util.Set<String> crowned = crownedSets(profile);
+        if (crowned.contains(set.code())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这套已经加冕过了");
+        }
+        List<HomesteadBonus.WornGear> worn = wornList(profile);
+        int pieces = HomesteadBonus.setCounts(content, worn).getOrDefault(set.code(), 0);
+        if (pieces < HomesteadConst.CROWN_SET_PIECES) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    "先把这套穿够 " + HomesteadConst.CROWN_SET_PIECES + " 件再加冕");
+        }
+        Map<String, Long> need = checkCost(profile, HomesteadConst.CROWN_SET_COINS,
+                List.of(new ActionDef.ItemAmount(HomesteadConst.CROWN_SET_ITEM, HomesteadConst.CROWN_SET_QTY)));
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), need);
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.CROWN_SET_COINS));
+            java.util.LinkedHashSet<String> next = new java.util.LinkedHashSet<>(crowned);
+            next.add(set.code());
+            profile.player.setCrownedSets(String.join(",", next));
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
      * 升品:同家族 3 件同品质合成高一档(基底 1 件 + 垫子 2 件,净损 2 件),上限 EPIC。
      * 基底保留强化 / 磨损,词缀按新品质重掷(品质高一档词缀条数也变多);
      * 锁定或穿在身上的都不能参与,垫子必须是同一部位家族、同一品质。
@@ -2378,12 +2486,16 @@ public class HomesteadService {
             return;
         }
         int add = (int) Math.min(Integer.MAX_VALUE, completions);
+        java.util.Set<String> crownedSets = crownedSets(profile);
         ToolDef toolDef = content.toolForAction(action);
         if (toolDef != null) {
             HomesteadTool tool = toolRow(profile, toolDef.code());
             if (tool != null) {
+                // 加冕工具的磨损阈值 ×2(掉级速度减半)
+                int toolThreshold = nzInt(tool.getCrowned()) > 0
+                        ? threshold * HomesteadConst.CROWN_WEAR_FACTOR : threshold;
                 HomesteadEnhance.WearStep step = HomesteadEnhance.wearAfter(nzInt(tool.getWear()),
-                        nzInt(tool.getEnhance()), nzInt(tool.getWornLevel()), add, threshold);
+                        nzInt(tool.getEnhance()), nzInt(tool.getWornLevel()), add, toolThreshold);
                 if (changed(step, tool.getWear(), tool.getEnhance(), tool.getWornLevel())) {
                     tool.setWear(step.wear());
                     tool.setEnhance(step.enhance());
@@ -2407,8 +2519,11 @@ public class HomesteadService {
             if (def == null || !gearAffects(def, skillCode, kind)) {
                 continue;
             }
+            // 加冕套装件的磨损阈值 ×2
+            int gearThreshold = def.set() != null && crownedSets.contains(def.set())
+                    ? threshold * HomesteadConst.CROWN_WEAR_FACTOR : threshold;
             HomesteadEnhance.WearStep step = HomesteadEnhance.wearAfter(nzInt(gear.getWear()),
-                    nzInt(gear.getEnhance()), nzInt(gear.getWornLevel()), add, threshold);
+                    nzInt(gear.getEnhance()), nzInt(gear.getWornLevel()), add, gearThreshold);
             if (changed(step, gear.getWear(), gear.getEnhance(), gear.getWornLevel())) {
                 gear.setWear(step.wear());
                 gear.setEnhance(step.enhance());
@@ -2670,6 +2785,9 @@ public class HomesteadService {
             view.put("enhance", enhance);
             view.put("wear", row == null ? 0 : nzInt(row.getWear()));
             view.put("wornLevel", row == null ? 0 : nzInt(row.getWornLevel()));
+            boolean crowned = row != null && nzInt(row.getCrowned()) > 0;
+            view.put("crowned", crowned);
+            view.put("canCrown", !crowned && tier >= HomesteadConst.MAX_TOOL_TIER);
             view.put("enhanceRate", content.enhance() == null || tier <= 0
                     ? 0
                     : HomesteadEnhance.successBp(content.enhance(), enhance, tier,
@@ -2740,9 +2858,10 @@ public class HomesteadService {
         out.put("gear", gear);
         out.put("wear", wear);
         out.put("power", power);
+        out.put("attrs", attrView(HomesteadBonus.attrsOf(content, worn)));
         // 当前动作是战斗时下发战力对照(评分/敌人战力/胜率下限),前端据此显示「能不能打」
         out.put("combat", combatView(profile, current, bonus, power));
-        out.put("sets", setViews(worn));
+        out.put("sets", setViews(profile, worn));
         out.put("loadouts", loadoutViews(profile));
         out.put("expedition", expeditionView(profile, nowMs));
         out.put("opened", profile.lastExchange);
@@ -2790,21 +2909,37 @@ public class HomesteadService {
         }
         view.put("affixes", affixes);
         view.put("power", HomesteadBonus.powerOf(content, List.of(worn(row))));
+        view.put("attrs", attrView(HomesteadBonus.attrsOfInstance(content, worn(row))));
+        view.put("refine", row.getRefine() == null ? "" : row.getRefine());
         view.put("wornSlot", wornSlotOf(profile, row.getId()));
         return view;
     }
 
-    /** 套装进度:件数是当前穿戴的,active 标出已触发的档位 */
-    private List<Map<String, Object>> setViews(List<HomesteadBonus.WornGear> worn) {
+    /** 三维属性下发视图(atk / def / hp) */
+    private static Map<String, Object> attrView(EquipmentDef.Attrs attrs) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("atk", attrs == null ? 0 : attrs.atk());
+        out.put("def", attrs == null ? 0 : attrs.def());
+        out.put("hp", attrs == null ? 0 : attrs.hp());
+        return out;
+    }
+
+    /** 套装进度:件数是当前穿戴的,active 标出已触发的档位(加冕套按 3/6/9 档) */
+    private List<Map<String, Object>> setViews(Profile profile, List<HomesteadBonus.WornGear> worn) {
         Map<String, Integer> counts = HomesteadBonus.setCounts(content, worn);
+        java.util.Set<String> crowned = crownedSets(profile);
         List<Map<String, Object>> out = new ArrayList<>();
         for (GearSetDef set : content.gearSets()) {
             int pieces = counts.getOrDefault(set.code(), 0);
+            boolean isCrowned = crowned.contains(set.code());
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("code", set.code());
             view.put("pieces", pieces);
+            view.put("battle", set.battle());
+            view.put("crowned", isCrowned);
+            view.put("canCrown", !isCrowned && pieces >= HomesteadConst.CROWN_SET_PIECES);
             List<Map<String, Object>> steps = new ArrayList<>();
-            for (GearSetDef.SetStep step : set.steps()) {
+            for (GearSetDef.SetStep step : isCrowned ? set.crownedSteps() : set.steps()) {
                 Map<String, Object> one = new LinkedHashMap<>();
                 one.put("pieces", step.pieces());
                 one.put("active", pieces >= step.pieces());
@@ -2898,7 +3033,34 @@ public class HomesteadService {
             }
         }
         int toolTier = action == null ? 0 : toolTier(profile, action);
-        return HomesteadBonus.resolve(content, action, toolTier, wornList(profile), levels);
+        HomesteadBonus.Bonus bonus = HomesteadBonus.resolve(content, action, toolTier,
+                wornList(profile), levels, crownedSets(profile));
+        // 工具加冕:满阶后一次性 +2% 速度(只作用于该工具对应的技能)
+        if (action != null) {
+            ToolDef toolDef = content.toolForAction(action);
+            HomesteadTool toolRow = toolDef == null ? null : toolRow(profile, toolDef.code());
+            if (toolDef != null && toolRow != null && nzInt(toolRow.getCrowned()) > 0
+                    && toolDef.skill() != null && toolDef.skill().equals(action.skill())) {
+                bonus = bonus.plus(new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP, 0, 0, 0, 0,
+                        0L, 0, 0, 0, 0)).capped();
+            }
+        }
+        return bonus;
+    }
+
+    /** 玩家档里已加冕的套装编码(逗号分隔,空串=无) */
+    private static java.util.Set<String> crownedSets(Profile profile) {
+        String raw = profile.player == null ? null : profile.player.getCrownedSets();
+        if (raw == null || raw.isBlank()) {
+            return java.util.Set.of();
+        }
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            if (!part.isBlank()) {
+                out.add(part.trim());
+            }
+        }
+        return out;
     }
 
     /** 穿戴实例 → 引擎口径(自动跳过已不存在的实例与内容表里被删的蓝本) */
@@ -2928,7 +3090,8 @@ public class HomesteadService {
 
     private HomesteadBonus.WornGear worn(HomesteadGear row) {
         return new HomesteadBonus.WornGear(row.getGearCode(), row.getQuality(),
-                nzInt(row.getEnhance()), HomesteadLoot.parseAffixes(row.getAffixes()));
+                nzInt(row.getEnhance()), HomesteadLoot.parseAffixes(row.getAffixes()),
+                row.getRefine() == null ? "" : row.getRefine());
     }
 
     private List<HomesteadBonus.BuffSpan> activeBuffSpans(Profile profile, long nowMs) {
@@ -3523,6 +3686,9 @@ public class HomesteadService {
             view.put("code", def.code());
             view.put("name", def.name());
             view.put("nameEn", def.nameEn());
+            view.put("battle", def.battle());
+            view.put("members", def.members());
+            view.put("crownedPieces", HomesteadConst.CROWN_SET_PIECES);
             List<Map<String, Object>> steps = new ArrayList<>();
             for (GearSetDef.SetStep step : def.steps()) {
                 Map<String, Object> one = new LinkedHashMap<>();
@@ -3531,9 +3697,19 @@ public class HomesteadService {
                 steps.add(one);
             }
             view.put("steps", steps);
+            List<Map<String, Object>> crowned = new ArrayList<>();
+            for (GearSetDef.SetStep step : def.crownedSteps()) {
+                Map<String, Object> one = new LinkedHashMap<>();
+                one.put("pieces", step.pieces());
+                one.put("effects", effectViews(step.effects()));
+                crowned.add(one);
+            }
+            view.put("crownedSteps", crowned);
             sets.add(view);
         }
         out.put("sets", sets);
+
+        out.put("costs", costView());
 
         List<Map<String, Object>> regions = new ArrayList<>();
         for (ExpeditionDef.Region def : content.regions()) {
@@ -3661,8 +3837,29 @@ public class HomesteadService {
         return view;
     }
 
-    private Map<String, Object> lootView(ExpeditionDef.Loot loot) {
+    /**
+     * 洗练与加冕的花费口径(唯一一份):前端只按此渲染按钮上的花费,
+     * 服务端真正扣费仍读 HomesteadConst,不读前端传值。
+     */
+    private Map<String, Object> costView() {
         Map<String, Object> view = new LinkedHashMap<>();
+        view.put("refineItem", HomesteadConst.REFINE_ITEM);
+        view.put("refineQty", HomesteadConst.REFINE_QTY);
+        view.put("refinePowerMinBp", HomesteadConst.REFINE_POWER_MIN_BP);
+        view.put("refinePowerMaxBp", HomesteadConst.REFINE_POWER_MAX_BP);
+        view.put("crownToolItem", HomesteadConst.CROWN_TOOL_ITEM);
+        view.put("crownToolQty", HomesteadConst.CROWN_TOOL_QTY);
+        view.put("crownToolCoins", HomesteadConst.CROWN_TOOL_COINS);
+        view.put("crownToolSpeedBp", HomesteadConst.CROWN_TOOL_SPEED_BP);
+        view.put("crownSetItem", HomesteadConst.CROWN_SET_ITEM);
+        view.put("crownSetQty", HomesteadConst.CROWN_SET_QTY);
+        view.put("crownSetCoins", HomesteadConst.CROWN_SET_COINS);
+        view.put("crownSetPieces", HomesteadConst.CROWN_SET_PIECES);
+        view.put("crownWearFactor", HomesteadConst.CROWN_WEAR_FACTOR);
+        return view;
+    }
+
+    private Map<String, Object> lootView(ExpeditionDef.Loot loot) {        Map<String, Object> view = new LinkedHashMap<>();
         view.put("item", loot.item());
         view.put("qty", loot.qty());
         view.put("weight", loot.weight());

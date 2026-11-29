@@ -113,17 +113,62 @@ public final class HomesteadBonus {
     }
 
     /**
-     * 已穿的一件装备(蓝本编码 + 品质 + 强化等级 0–5 + 词缀)。
+     * 已穿的一件装备(蓝本编码 + 品质 + 强化等级 0–10 + 词缀 + 洗练分配)。
      * 品质用编码,倍率从内容表取(未知按 100%);打造成的实例固定 COMMON、无词缀。
+     * refine 是洗练落库串 {@code atk:def:hp:powerBp}(空串 = 没洗过,按部位权重分配)。
      */
-    public record WornGear(String code, String quality, int enhance, List<Affix> affixes) {
+    public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine) {
 
         public WornGear {
             affixes = affixes == null ? List.of() : List.copyOf(affixes);
+            refine = refine == null ? "" : refine;
+        }
+
+        /** 旧口径:没洗练 */
+        public WornGear(String code, String quality, int enhance, List<Affix> affixes) {
+            this(code, quality, enhance, affixes, "");
         }
 
         public static WornGear plain(String code, int enhance) {
-            return new WornGear(code, HomesteadConst.QUALITY_COMMON, enhance, List.of());
+            return new WornGear(code, HomesteadConst.QUALITY_COMMON, enhance, List.of(), "");
+        }
+    }
+
+    /** 洗练分配:三维权重(和为 10000)+ 战力档位(9500–10500);没洗过按部位权重与 100% */
+    public record Refine(int atkBp, int defBp, int hpBp, int powerBp) {
+
+        public static final Refine NONE = new Refine(0, 0, 0, HomesteadConst.BP_BASE);
+
+        public boolean applied() {
+            return atkBp > 0 || defBp > 0 || hpBp > 0;
+        }
+
+        /** 解析落库串,坏数据按 NONE(不抛异常) */
+        public static Refine parse(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return NONE;
+            }
+            String[] parts = raw.split(":");
+            if (parts.length != 4) {
+                return NONE;
+            }
+            try {
+                int atk = Integer.parseInt(parts[0].trim());
+                int def = Integer.parseInt(parts[1].trim());
+                int hp = Integer.parseInt(parts[2].trim());
+                int power = Integer.parseInt(parts[3].trim());
+                if (atk < 0 || def < 0 || hp < 0 || atk + def + hp <= 0) {
+                    return NONE;
+                }
+                return new Refine(atk, def, hp, Math.max(1, power));
+            } catch (NumberFormatException ignored) {
+                return NONE;
+            }
+        }
+
+        /** 落库串(atk:def:hp:powerBp) */
+        public String format() {
+            return atkBp + ":" + defBp + ":" + hpBp + ":" + powerBp;
         }
     }
 
@@ -153,6 +198,16 @@ public final class HomesteadBonus {
                                 int toolTier,
                                 List<WornGear> worn,
                                 Map<String, Integer> buildingLevels) {
+        return resolve(content, action, toolTier, worn, buildingLevels, java.util.Set.of());
+    }
+
+    /** 同 {@link #resolve} 五参版;crownedSets 是已加冕的套装编码(档位换成 3/6/9、效果 ×1.5) */
+    public static Bonus resolve(HomesteadContent content,
+                                ActionDef action,
+                                int toolTier,
+                                List<WornGear> worn,
+                                Map<String, Integer> buildingLevels,
+                                java.util.Set<String> crownedSets) {
         if (content == null) {
             return NONE;
         }
@@ -245,8 +300,8 @@ public final class HomesteadBonus {
             }
         }
 
-        // 3) 套装:按穿齐件数折进,吃多档
-        for (GearSetDef.SetStep step : setSteps(content, worn)) {
+        // 3) 套装:按穿齐件数折进,吃多档(加冕套用 3/6/9 档、效果 ×1.5)
+        for (GearSetDef.SetStep step : setSteps(content, worn, crownedSets)) {
             for (EquipmentDef.EffectDef effect : step.effects()) {
                 if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
                     continue;
@@ -307,6 +362,12 @@ public final class HomesteadBonus {
 
     /** 当前穿戴已触发(件数够)的套装档位,按内容表顺序 */
     public static List<GearSetDef.SetStep> setSteps(HomesteadContent content, List<WornGear> worn) {
+        return setSteps(content, worn, java.util.Set.of());
+    }
+
+    /** 同 {@link #setSteps} 两参版;已加冕的套装改用 3/6/9 档位与 ×1.5 效果 */
+    public static List<GearSetDef.SetStep> setSteps(HomesteadContent content, List<WornGear> worn,
+                                                    java.util.Set<String> crownedSets) {
         Map<String, Integer> counts = setCounts(content, worn);
         if (counts.isEmpty()) {
             return List.of();
@@ -317,7 +378,8 @@ public final class HomesteadBonus {
             if (pieces <= 0) {
                 continue;
             }
-            for (GearSetDef.SetStep step : set.steps()) {
+            boolean crowned = crownedSets != null && crownedSets.contains(set.code());
+            for (GearSetDef.SetStep step : crowned ? set.crownedSteps() : set.steps()) {
                 if (pieces >= step.pieces()) {
                     active.add(step);
                 }
@@ -326,23 +388,34 @@ public final class HomesteadBonus {
         return active;
     }
 
-    /** 穿戴的各套装件数(仅含有穿戴的套装,按内容表顺序) */
+    /**
+     * 穿戴的各套装件数(仅含有穿戴的套装,按内容表顺序)。
+     * 家族套按蓝本 set 归属一件计一次;战斗套(members 非空)按蓝本编码计,可与家族套重叠。
+     */
     public static Map<String, Integer> setCounts(HomesteadContent content, List<WornGear> worn) {
         if (content == null || worn == null || worn.isEmpty()) {
             return Map.of();
         }
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (WornGear wornGear : worn) {
-            EquipmentDef gear = wornGear == null ? null : content.gear(wornGear.code());
-            if (gear == null || gear.set() == null) {
-                continue;
+        for (GearSetDef set : content.gearSets()) {
+            int pieces = 0;
+            for (WornGear wornGear : worn) {
+                EquipmentDef gear = wornGear == null ? null : content.gear(wornGear.code());
+                if (gear == null) {
+                    continue;
+                }
+                if (set.byMembers() ? set.members().contains(gear.code()) : set.code().equals(gear.set())) {
+                    pieces++;
+                }
             }
-            counts.merge(gear.set(), 1, Integer::sum);
+            if (pieces > 0) {
+                counts.put(set.code(), pieces);
+            }
         }
         return counts;
     }
 
-    /** 穿戴总战力:每件蓝本战力 × 品质倍率 × (10 + 3×强化)/10,至少 1;探险判定用 */
+    /** 穿戴总战力:每件蓝本战力 × 品质倍率 × (10 + 3×强化)/10 × 洗练战力档,至少 1;探险判定用 */
     public static int powerOf(HomesteadContent content, List<WornGear> worn) {
         if (content == null || worn == null || worn.isEmpty()) {
             return 0;
@@ -353,10 +426,115 @@ public final class HomesteadBonus {
             if (gear == null) {
                 continue;
             }
-            int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), enhanceOf(content, wornGear));
-            total += Math.max(1, value);
+            total += instancePower(content, wornGear);
         }
         return total;
+    }
+
+    /**
+     * 一件实例的洗练战力(品质/强化/洗练档都已折进去,单位与蓝本 power 一致)。
+     * 有洗练档时乘 powerBp(9500–10500),形成「洗得好一点/差一点」的小幅浮动。
+     */
+    public static int instancePower(HomesteadContent content, WornGear wornGear) {
+        if (content == null || wornGear == null) {
+            return 0;
+        }
+        EquipmentDef gear = content.gear(wornGear.code());
+        if (gear == null) {
+            return 0;
+        }
+        int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), enhanceOf(content, wornGear));
+        Refine refine = Refine.parse(wornGear.refine());
+        if (refine.applied()) {
+            value = Math.max(0, value * refine.powerBp() / HomesteadConst.BP_BASE);
+        }
+        return Math.max(1, value);
+    }
+
+    /** 一件实例的三维属性(atk/def/hp),折叠回它的洗练战力 */
+    public static EquipmentDef.Attrs attrsOfInstance(HomesteadContent content, WornGear wornGear) {
+        if (content == null || wornGear == null) {
+            return EquipmentDef.Attrs.ZERO;
+        }
+        EquipmentDef gear = content.gear(wornGear.code());
+        if (gear == null) {
+            return EquipmentDef.Attrs.ZERO;
+        }
+        Refine refine = Refine.parse(wornGear.refine());
+        int[] weights = refine.applied()
+                ? new int[]{refine.atkBp(), refine.defBp(), refine.hpBp()}
+                : slotWeights(gear.slot());
+        if (gear.attrs() != null && !gear.attrs().isZero() && !refine.applied()) {
+            // 蓝本显式写了 attrs:按品质/强化缩放三维(不再按部位权重推导)
+            int qualityBp = qualityBp(content, wornGear.quality());
+            int enhance = enhanceOf(content, wornGear);
+            return new EquipmentDef.Attrs(
+                    scaled(gear.attrs().atk(), qualityBp, enhance),
+                    scaled(gear.attrs().def(), qualityBp, enhance),
+                    scaled(gear.attrs().hp(), qualityBp, enhance));
+        }
+        return splitPower(instancePower(content, wornGear), weights);
+    }
+
+    /** 穿戴三维总和(角色面板/战斗详情展示用;折叠后与 {@link #powerOf} 同口径) */
+    public static EquipmentDef.Attrs attrsOf(HomesteadContent content, List<WornGear> worn) {
+        EquipmentDef.Attrs total = EquipmentDef.Attrs.ZERO;
+        if (content == null || worn == null) {
+            return total;
+        }
+        for (WornGear wornGear : worn) {
+            total = total.plus(attrsOfInstance(content, wornGear));
+        }
+        return total;
+    }
+
+    /**
+     * 按部位权重把战力拆成 atk/def/hp,保证 {@code atk×3+def×2+hp/5 == power}。
+     * 先按权重取整,再把余数依次补到 atk(3)/def(2)/hp(5 → 1),零碎点不会丢失。
+     */
+    public static EquipmentDef.Attrs splitPower(int power, int[] weightsBp) {
+        int budget = Math.max(0, power);
+        if (budget == 0) {
+            return EquipmentDef.Attrs.ZERO;
+        }
+        int[] w = weightsBp == null || weightsBp.length != 3 ? new int[]{3000, 3000, 4000} : weightsBp;
+        int sum = Math.max(1, w[0] + w[1] + w[2]);
+        int atk = budget * w[0] / sum / 3;
+        int def = budget * w[1] / sum / 2;
+        int hp = budget * w[2] / sum * 5;
+        int rem = budget - (atk * 3 + def * 2 + hp / 5);
+        while (rem >= 3) {
+            atk++;
+            rem -= 3;
+        }
+        while (rem >= 2) {
+            def++;
+            rem -= 2;
+        }
+        while (rem >= 1) {
+            hp += 5;
+            rem--;
+        }
+        return new EquipmentDef.Attrs(atk, def, hp);
+    }
+
+    /** 部位的三维预算权重(atk/def/hp 的和为 10000);未知部位按均衡分配 */
+    public static int[] slotWeights(String slot) {
+        String code = slot == null ? "" : slot.toUpperCase(java.util.Locale.ROOT);
+        return switch (code) {
+            case "HEAD" -> new int[]{1000, 4000, 5000};
+            case "NECK" -> new int[]{2000, 2000, 6000};
+            case "SHOULDER" -> new int[]{1000, 4000, 5000};
+            case "BODY" -> new int[]{500, 4500, 5000};
+            case "CLOAK" -> new int[]{1000, 3000, 6000};
+            case "WRIST" -> new int[]{3000, 3000, 4000};
+            case "HANDS" -> new int[]{5000, 2000, 3000};
+            case "WAIST" -> new int[]{1500, 3500, 5000};
+            case "FEET" -> new int[]{1500, 2500, 6000};
+            case "RING" -> new int[]{4000, 2000, 4000};
+            case "CHARM" -> new int[]{4000, 2000, 4000};
+            default -> new int[]{3000, 3000, 4000};
+        };
     }
 
     /**

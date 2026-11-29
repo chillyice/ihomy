@@ -16,6 +16,10 @@ import java.util.List;
  * effects 是强化 0 级、品质普通时的基础值:品质倍率 × 每强化一级 +50%(整数向下取整);词缀不吃强化。
  * kind:SPEED / XP / YIELD / RARE / EFFICIENCY / OFFLINE_CAP / SELL_BONUS;
  * target:GATHER / PROCESS / ALL / 技能码(定向到具体工作,如 FARM、FISHING)。
+ * <p>
+ * attrs(atk/def/hp)是战力的三维分解,折叠口径 {@code atk×3 + def×2 + hp/5 = power};
+ * 蓝本不写 attrs 时按部位权重从 power 推导(唯一口径 {@code HomesteadBonus.baseAttrs}),
+ * 品质与强化倍率同时作用于三维,洗练只改三维内部分配。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EquipmentDef(
@@ -25,6 +29,7 @@ public record EquipmentDef(
         @JsonProperty("require_level") int requireLevel,
         @JsonProperty("source") String source,
         @JsonProperty("power") int power,
+        @JsonProperty("attrs") Attrs attrs,
         @JsonProperty("set") String set,
         @JsonProperty("name") String name,
         @JsonProperty("name_en") String nameEn,
@@ -40,6 +45,31 @@ public record EquipmentDef(
         dismantle = dismantle == null ? List.of() : List.copyOf(dismantle);
         steps = steps == null ? List.of() : List.copyOf(steps);
         source = source == null || source.isBlank() ? "CRAFT" : source;
+        attrs = attrs == null ? Attrs.ZERO : attrs;
+    }
+
+    /** 三维属性(战力的分解);蓝本不写时由部位权重从 power 推导 */
+    public record Attrs(@JsonProperty("atk") int atk,
+                        @JsonProperty("def") int def,
+                        @JsonProperty("hp") int hp) {
+
+        public static final Attrs ZERO = new Attrs(0, 0, 0);
+
+        /** 折叠战力:atk×3 + def×2 + hp/5(向下取整) */
+        public int power() {
+            return atk * 3 + def * 2 + hp / 5;
+        }
+
+        public boolean isZero() {
+            return atk <= 0 && def <= 0 && hp <= 0;
+        }
+
+        public Attrs plus(Attrs other) {
+            if (other == null) {
+                return this;
+            }
+            return new Attrs(atk + other.atk, def + other.def, hp + other.hp);
+        }
     }
 
     /** 强化到下一级的花费(level 为当前强化等级,0 起) */

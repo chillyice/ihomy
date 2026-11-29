@@ -30,7 +30,7 @@ class HomesteadContentTest {
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
         assertEquals(49, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊 + 3 件任务装备");
         assertEquals(5, CONTENT.rarities().size());
-        assertEquals(4, CONTENT.gearSets().size());
+        assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(12, CONTENT.affixPool().size());
         assertEquals(13, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
         assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
@@ -132,8 +132,23 @@ class HomesteadContentTest {
                 pieces = step.pieces();
                 assertTrue(!step.effects().isEmpty(), "套装档位缺效果:" + set.code());
             }
-            long members = CONTENT.equipment().stream().filter(g -> set.code().equals(g.set())).count();
-            assertTrue(members >= pieces, "套装成员不足:" + set.code());
+            if (set.byMembers()) {
+                // 战斗套按成员名单计数:同件蓝本可同时计入家族套,所以不能按 gear.set() 找成员
+                assertTrue(set.battle(), "成员名单套只能是战斗套:" + set.code());
+                assertTrue(set.members().size() > pieces, "战斗套成员不足:" + set.code());
+                set.members().forEach(code -> assertNotNull(CONTENT.gear(code), "战斗套引用未知装备:" + code));
+                assertEquals(HomesteadConst.CROWN_SET_PIECES, set.crownedSteps().get(set.crownedSteps().size() - 1).pieces(),
+                        "加冕套最高档应为九件:" + set.code());
+                int crownedFloor = 0;
+                for (GearSetDef.SetStep step : set.crownedSteps()) {
+                    assertTrue(step.pieces() > crownedFloor, "加冕档位应递增:" + set.code());
+                    crownedFloor = step.pieces();
+                    assertTrue(!step.effects().isEmpty(), "加冕档位缺效果:" + set.code());
+                }
+            } else {
+                long members = CONTENT.equipment().stream().filter(g -> set.code().equals(g.set())).count();
+                assertTrue(members >= pieces, "套装成员不足:" + set.code());
+            }
         }
         assertTrue(CONTENT.affixPool().size() > 0);
         CONTENT.affixPool().forEach(affix -> assertTrue(affix.target() != null && !affix.target().isBlank()));

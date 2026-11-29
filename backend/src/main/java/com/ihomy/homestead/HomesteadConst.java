@@ -171,4 +171,26 @@ public final class HomesteadConst {
     public static final String ASCEND_ITEM = "WHETSTONE";
     public static final int ASCEND_QTY = 3;
     public static final int ASCEND_MATERIALS = 2;
+
+    // ---------------------------------------------------------------- 洗练与加冕
+
+    /** 洗练:消耗精工淬石 ×1;重掷三维权重与战力档(95%–105%),不改品质/词缀/强化 */
+    public static final String REFINE_ITEM = "QUENCH_STONE";
+    public static final int REFINE_QTY = 1;
+    public static final int REFINE_POWER_MIN_BP = 9_500;
+    public static final int REFINE_POWER_MAX_BP = 10_500;
+
+    /** 工具加冕:满阶工具 + 天外陨晶 ×2 + 铜板;追加 +2% 速度、磨损阈值 ×2 */
+    public static final String CROWN_TOOL_ITEM = "METEOR_CRYSTAL";
+    public static final int CROWN_TOOL_QTY = 2;
+    public static final long CROWN_TOOL_COINS = 50_000L;
+    public static final int CROWN_TOOL_SPEED_BP = 200;
+
+    /** 套装加冕:穿够 9 件(或该套最高档) + 天工精髓 ×1 + 铜板;档位 3/6/9、效果 ×1.5、磨损阈值 ×2 */
+    public static final String CROWN_SET_ITEM = "HEAVEN_ESSENCE";
+    public static final int CROWN_SET_QTY = 1;
+    public static final long CROWN_SET_COINS = 80_000L;
+    public static final int CROWN_SET_PIECES = 9;
+    /** 加冕装备/工具的磨损阈值倍率 */
+    public static final int CROWN_WEAR_FACTOR = 2;
 }

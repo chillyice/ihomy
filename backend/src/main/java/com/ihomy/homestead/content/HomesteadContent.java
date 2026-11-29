@@ -748,6 +748,35 @@ public class HomesteadContent {
                     validateEffect("套装 " + set.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
                 }
             }
+            if (set.byMembers()) {
+                if (!set.battle()) {
+                    throw new IllegalStateException("homestead content 非法:按蓝本编码判定的套装 " + set.code()
+                            + " 必须标 battle=true");
+                }
+                java.util.Set<String> seenMembers = new HashSet<>();
+                for (String member : set.members()) {
+                    EquipmentDef gear = equipmentByCode.get(member);
+                    if (gear == null) {
+                        throw new IllegalStateException("homestead content 非法:套装 " + set.code()
+                                + " 成员 " + member + " 不是装备蓝本");
+                    }
+                    if (!seenMembers.add(member)) {
+                        throw new IllegalStateException("homestead content 非法:套装 " + set.code()
+                                + " 成员重复 " + member);
+                    }
+                    if (gear.set() == null) {
+                        throw new IllegalStateException("homestead content 非法:套装 " + set.code()
+                                + " 成员 " + member + " 属于行囊/任务件,不能进战斗套");
+                    }
+                }
+                if (set.members().size() < 9) {
+                    throw new IllegalStateException("homestead content 非法:战斗套装 " + set.code()
+                            + " 成员至少 9 件(3/6/9 档)");
+                }
+            } else if (set.battle()) {
+                throw new IllegalStateException("homestead content 非法:套装 " + set.code()
+                        + " 标了 battle 但没有 members");
+            }
         }
 
         int expectedGear = HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
@@ -793,6 +822,9 @@ public class HomesteadContent {
                 if (gear.power() != 0) {
                     throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不应有战力");
                 }
+                if (!gear.attrs().isZero()) {
+                    throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不应有 attrs");
+                }
                 if (gear.set() != null) {
                     throw new IllegalStateException("homestead content 非法:任务装备 " + gear.code() + " 不参与套装");
                 }
@@ -814,6 +846,9 @@ public class HomesteadContent {
                 if (gear.power() != 0) {
                     throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应有战力");
                 }
+                if (!gear.attrs().isZero()) {
+                    throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应有 attrs");
+                }
                 if (!gear.effects().isEmpty()) {
                     throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应有效果");
                 }
@@ -827,6 +862,15 @@ public class HomesteadContent {
                 }
                 if (gear.power() < 1) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " power 非法");
+                }
+                if (!gear.attrs().isZero()) {
+                    if (gear.attrs().atk() < 0 || gear.attrs().def() < 0 || gear.attrs().hp() < 0) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " attrs 为负");
+                    }
+                    if (gear.attrs().power() != gear.power()) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                                + " attrs 折叠战力 " + gear.attrs().power() + " 与 power " + gear.power() + " 不一致");
+                    }
                 }
                 if (gear.set() == null || !setCodes.contains(gear.set())) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 套装未知 " + gear.set());

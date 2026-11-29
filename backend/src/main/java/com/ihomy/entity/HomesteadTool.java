@@ -26,6 +26,8 @@ public class HomesteadTool {
     private Integer wear;
     /** 磨损欠账(0=无欠账;>0=掉级前的原始等级,修复补到它为止) */
     private Integer wornLevel;
+    /** 1 = 已加冕(满阶后一次性,+2% 速度、磨损阈值 ×2) */
+    private Integer crowned;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -18,6 +18,7 @@ import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadSellDTO;
+import com.ihomy.dto.HomesteadSetCrownDTO;
 import com.ihomy.dto.HomesteadShopDTO;
 import com.ihomy.dto.HomesteadToolDTO;
 import com.ihomy.dto.HomesteadToolEnhanceDTO;
@@ -178,6 +179,33 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.rerollGear(
                 user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+    }
+
+    @Operation(summary = "洗练装备三维(重掷属性分配与战力档)")
+    @PostMapping("/gear/refine")
+    public Result<Map<String, Object>> refineGear(@RequestBody @Valid HomesteadGearIdDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.refineGear(
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+    }
+
+    @Operation(summary = "工具加冕(满阶一次性,提速与耐磨)")
+    @PostMapping("/tool/crown")
+    public Result<Map<String, Object>> crownTool(@RequestBody @Valid HomesteadToolDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.crownTool(
+                user.getUserId(), user.getFamilyId(), dto.getToolCode(), opId));
+    }
+
+    @Operation(summary = "套装加冕(穿够九件一次性,档位与效果提升)")
+    @PostMapping("/gear/set/crown")
+    public Result<Map<String, Object>> crownSet(@RequestBody @Valid HomesteadSetCrownDTO dto,
+                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.crownSet(
+                user.getUserId(), user.getFamilyId(), dto.getSetCode(), opId));
     }
 
     @Operation(summary = "一键最优穿戴(按追求方向)")
