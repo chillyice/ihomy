@@ -1839,6 +1839,14 @@ export default {
       qtyValue: 'Quantity',
       qtyTotal: 'Total {n} {unit}',
       qtyAll: 'All',
+      dock: {
+        title: 'Dock',
+        attrs: 'Attributes',
+        empty: 'Nothing here yet',
+        jumpGear: 'Open gear',
+        taskSpeed: 'Task speed',
+        taskDamage: 'Task damage',
+      },
       carry: {
         title: 'Travel Pouch',
         hint: 'The lunchbox holds food and the water skin holds drinks, one kind per slot; expiring buffs refill from here first.',

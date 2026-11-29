@@ -1,0 +1,143 @@
+<template>
+  <header class="hs-now">
+    <div class="hs-now-top">
+      <span class="hs-now-icon" aria-hidden="true">📜</span>
+      <div class="hs-now-text">
+        <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
+        <span class="hs-now-sub">
+          {{ $t('games.homestead.quest.parallelLine', { active: questInfo.active, n: questInfo.parallel }) }} ·
+          {{ $t('games.homestead.quest.epochIn', { time: questResetText }) }}
+        </span>
+      </div>
+      <span class="hs-quest-token">🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span>
+    </div>
+    <p class="hs-now-sub">
+      {{
+        $t('games.homestead.quest.bonusLine', {
+          s: bpToPercent(questInfo.taskSpeedBp),
+          d: bpToPercent(questInfo.taskDamageBp),
+          r: bpToPercent(questInfo.setBonusBp),
+        })
+      }}
+    </p>
+  </header>
+
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.quest.taskGear') }}</span>
+    <em>{{ $t('games.homestead.quest.taskGearHint', { n: bpToPercent(questInfo.setRewardBp) }) }}</em>
+  </h2>
+  <TaskGearStrip v-bind="{ busy, slotName, taskGearRows, unwearTaskGear, wearTaskGear }" />
+
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.quest.boardTitle') }}</span>
+    <em>{{ $t('games.homestead.quest.boardHint') }}</em>
+  </h2>
+  <div class="hs-quest-grid">
+    <article v-for="row in questSlotRows" :key="row.slot" class="hs-quest" :class="'is-' + row.tone">
+      <header class="hs-quest-head">
+        <span class="hs-quest-index">{{ row.slot + 1 }}</span>
+        <b class="hs-quest-name">{{ row.name }}</b>
+        <span v-if="row.rarity" class="hs-quest-rarity" :class="'is-' + String(row.rarity).toLowerCase()">
+          {{ $t('games.homestead.quest.rarity.' + row.rarity) }}
+        </span>
+      </header>
+      <p class="hs-quest-target">{{ row.targetText }}</p>
+      <p v-if="row.rewardText" class="hs-quest-line">{{ row.rewardText }}</p>
+      <p v-if="row.materialText" class="hs-quest-line">{{ row.materialText }}</p>
+      <div v-if="row.total > 0" class="hs-quest-bar">
+        <i :style="{ width: Math.round(row.ratio * 100) + '%' }"></i>
+        <span>{{ row.progress }}/{{ row.total }}</span>
+      </div>
+      <div class="hs-quest-foot">
+        <span v-if="row.note" class="hs-quest-note">{{ row.note }}</span>
+        <template v-if="row.state === 'IDLE'">
+          <button type="button" class="hs-mini is-main" :disabled="busy" @click="acceptQuest(row.slot)">
+            {{ $t('games.homestead.quest.accept') }}
+          </button>
+          <button type="button" class="hs-mini" :disabled="busy || coins < questInfo.refreshCoins" @click="refreshQuest(row.slot)">
+            {{ $t('games.homestead.quest.refresh', { n: questInfo.refreshCoins }) }}
+          </button>
+          <button
+            v-if="!row.blocked && questInfo.blocks < questInfo.blockMax"
+            type="button"
+            class="hs-mini"
+            :disabled="busy || questInfo.taskToken < row.blockCost"
+            @click="blockQuest(row.slot)"
+          >
+            {{ $t('games.homestead.quest.block', { n: row.blockCost }) }}
+          </button>
+        </template>
+        <template v-else-if="row.state === 'ACTIVE' || row.state === 'QUEUED'">
+          <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claimQuest(row.slot)">
+            {{ $t('games.homestead.quest.claim') }}
+          </button>
+          <button type="button" class="hs-mini" :disabled="busy" @click="abandonQuest(row.slot)">
+            {{ $t('games.homestead.quest.abandon') }}
+          </button>
+        </template>
+      </div>
+    </article>
+  </div>
+
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.quest.visitor') }}</span>
+    <em>{{ $t('games.homestead.quest.visitorHint', { min: questInfo.visitor.min, max: questInfo.visitor.max }) }}</em>
+  </h2>
+  <div class="hs-visitor">
+    <span v-for="gift in questInfo.visitor.gift" :key="gift.item" class="hs-visitor-item"> {{ itemName(gift.item) }} ×{{ gift.qty }} </span>
+    <button type="button" class="hs-mini is-main" :disabled="busy || questInfo.visitor.claimed" @click="claimVisitorRow">
+      {{ questInfo.visitor.claimed ? $t('games.homestead.quest.visitorClaimed') : $t('games.homestead.quest.visitorClaim') }}
+    </button>
+  </div>
+
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.quest.exchange') }}</span>
+    <em>{{ $t('games.homestead.quest.exchangeHint') }}</em>
+  </h2>
+  <div class="hs-shop-grid">
+    <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
+      <header class="hs-shop-head">
+        <b>{{ row.name }}</b>
+        <em>{{ $t('games.homestead.quest.tokenCost', { n: row.tokens }) }}</em>
+      </header>
+      <p class="hs-craft-line">{{ row.desc }}</p>
+      <p class="hs-craft-line">{{ row.remainText }}</p>
+      <div class="hs-craft-foot">
+        <span>{{ row.note }}</span>
+        <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="exchangeQuestRow(row)">
+          {{ $t('games.homestead.quest.exchangeAction') }}
+        </button>
+      </div>
+    </article>
+  </div>
+</template>
+
+<script setup>
+// 任务页:任务板、任务装备、访客、凭证兑换。委托内容不落库,只落每格状态。
+import TaskGearStrip from './TaskGearStrip.vue'
+
+defineProps({
+  abandonQuest: null,
+  acceptQuest: null,
+  blockQuest: null,
+  bpToPercent: null,
+  busy: null,
+  claimQuest: null,
+  claimVisitorRow: null,
+  coins: null,
+  compact: null,
+  exchangeQuestRow: null,
+  exchangeRows: null,
+  index: null,
+  itemName: null,
+  pane: null,
+  questInfo: null,
+  questResetText: null,
+  questSlotRows: null,
+  refreshQuest: null,
+  slotName: null,
+  taskGearRows: null,
+  unwearTaskGear: null,
+  wearTaskGear: null,
+})
+</script>

@@ -1797,6 +1797,14 @@ export default {
       qtyValue: '数量',
       qtyTotal: '合计 {n} {unit}',
       qtyAll: '全部',
+      dock: {
+        title: '行囊',
+        attrs: '属性',
+        empty: '这里还是空的',
+        jumpGear: '去穿戴',
+        taskSpeed: '任务提速',
+        taskDamage: '任务伤害',
+      },
       carry: {
         title: '随身行囊',
         hint: '食盒只装吃的，水囊只装喝的，一格叠一种；干活时同类加成到期会先从这里续上。',
