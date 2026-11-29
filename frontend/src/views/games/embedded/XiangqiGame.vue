@@ -74,6 +74,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
+import { useUndoHotkey } from '@/composables/useUndoHotkey'
 
 const router = useRouter()
 const { t, locale } = useI18n()
@@ -922,6 +923,9 @@ function undoMove() {
   statusText.value = tt('redTurnUndo')
   draw()
 }
+
+// Ctrl/⌘+Z = 悔棋(与悔棋按钮同一动作);电脑思考中或无棋可悔时静默返回
+useUndoHotkey(undoMove)
 
 const LEVEL_KEYS = { 1: 'lv1', 3: 'lv3', 4: 'lv4' }
 const levelName = () => tt(LEVEL_KEYS[level.value])

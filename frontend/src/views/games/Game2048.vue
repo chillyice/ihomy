@@ -166,6 +166,7 @@ import GameShell from '@/components/games/GameShell.vue'
 import GameScoreShare from '@/components/games/GameScoreShare.vue'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
+import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { BOARD_SIZES, createGame, hasWon, isGameOver, isValidTiles, move, spawnTile } from '@/utils/games/game2048'
 import { seededRng } from '@/utils/games/seededRng'
 
@@ -455,6 +456,9 @@ const undo = () => {
   achieved.value = last.achieved
   saveState()
 }
+
+// Ctrl/⌘+Z = 撤销(与按钮同一动作);对战与房间局不给撤销,不抢这个键
+useUndoHotkey(undo, { enabled: () => !matchId.value && !play.active })
 
 const grantReward = async () => {
   if (matchId.value || play.active) return

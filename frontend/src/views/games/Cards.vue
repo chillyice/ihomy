@@ -68,6 +68,7 @@ import GameShell from '@/components/games/GameShell.vue'
 import { recordDoing } from '@/utils/lastDoing'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
+import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { DIFFICULTIES } from '@/utils/games/spider'
 import KlondikeBoard from './cards/KlondikeBoard.vue'
 import SpiderBoard from './cards/SpiderBoard.vue'
@@ -190,6 +191,11 @@ watch(
   },
   { immediate: true },
 )
+
+// Ctrl/⌘+Z = 撤销(与外壳上的撤销键同一动作);房间局不给撤销,开局弹窗里也不抢
+useUndoHotkey(() => board.value?.undo?.(), {
+  enabled: () => !inRoom.value && !setupOpen.value && !!board.value?.canUndo,
+})
 
 onMounted(() => sunLight?.suspendEffects())
 onBeforeUnmount(() => sunLight?.restoreEffects())

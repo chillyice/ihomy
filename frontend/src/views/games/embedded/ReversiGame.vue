@@ -119,6 +119,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
+import { useUndoHotkey } from '@/composables/useUndoHotkey'
 
 const router = useRouter()
 const { t, locale } = useI18n()
@@ -589,6 +590,9 @@ function onKeydown(e) {
   if (e.key === 'u' || e.key === 'U') undo()
   else if (e.key === 'r' || e.key === 'R') startGame()
 }
+
+// Ctrl/⌘+Z = 悔棋(与 U 键、悔棋按钮同一动作);没得悔或还没开局就不抢
+useUndoHotkey(undo, { enabled: () => !undoDisabled.value })
 
 onMounted(() => {
   sunLight?.suspendEffects()

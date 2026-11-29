@@ -287,6 +287,7 @@ import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import GameShell from '@/components/games/GameShell.vue'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
+import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { seededRng } from '@/utils/games/seededRng'
 import {
   CELLS,
@@ -1327,6 +1328,9 @@ const applyUndo = () => {
   board.value = last.board
   notes.value = last.notes
 }
+
+// Ctrl/⌘+Z = 撤销(与工具区的撤销键同一动作);生成题面时不抢
+useUndoHotkey(undo, { enabled: () => !generating.value })
 
 const useHint = () => {
   if (won.value || generating.value) return

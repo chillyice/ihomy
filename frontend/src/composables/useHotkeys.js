@@ -33,8 +33,9 @@ export function hotkeyAction(e) {
 /** 有 EP 弹窗/确认框打开时不抢焦点(避免与「确认删除」等操作打架) */
 export function isBlockingOverlayOpen() {
   if (typeof document === 'undefined') return false
+  // .el-overlay 是 position:fixed,offsetParent 恒为 null,只能按「有没有渲染出盒子」判可见(关闭时是 display:none)
   return Array.from(document.querySelectorAll('.el-overlay')).some(
-    (el) => el.offsetParent !== null && !!el.querySelector('.el-overlay-dialog, .el-message-box'),
+    (el) => el.getClientRects().length > 0 && !!el.querySelector('.el-overlay-dialog, .el-message-box'),
   )
 }
 
