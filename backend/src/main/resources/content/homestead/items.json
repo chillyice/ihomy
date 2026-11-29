@@ -501,10 +501,10 @@
     },
     {
       "code": "RICE_MEAL",
-      "name": "柴火饭",
-      "name_en": "Wood-fire Rice",
+      "name": "豆面饼",
+      "name_en": "Bean flatbread",
       "category": "FOOD",
-      "sell_price": 15,
+      "sell_price": 29,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -518,7 +518,7 @@
       "name": "溪鱼汤",
       "name_en": "Fish Soup",
       "category": "FOOD",
-      "sell_price": 19,
+      "sell_price": 81,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -532,7 +532,7 @@
       "name": "菌菇煲",
       "name_en": "Mushroom Stew",
       "category": "FOOD",
-      "sell_price": 44,
+      "sell_price": 105,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -546,7 +546,7 @@
       "name": "蜜渍果",
       "name_en": "Honeyed Fruit",
       "category": "FOOD",
-      "sell_price": 74,
+      "sell_price": 135,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -706,7 +706,7 @@
       "name": "莓子酿",
       "name_en": "Berry Wine",
       "category": "DRINK",
-      "sell_price": 17,
+      "sell_price": 20,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -720,7 +720,7 @@
       "name": "薄荷露",
       "name_en": "Mint Dew",
       "category": "DRINK",
-      "sell_price": 23,
+      "sell_price": 43,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -734,7 +734,7 @@
       "name": "清泉酿",
       "name_en": "Spring Brew",
       "category": "DRINK",
-      "sell_price": 25,
+      "sell_price": 44,
       "buff": {
         "kind": "SPEED",
         "target": "ALL",
@@ -748,7 +748,7 @@
       "name": "陈年酿",
       "name_en": "Aged Wine",
       "category": "DRINK",
-      "sell_price": 122,
+      "sell_price": 170,
       "buff": {
         "kind": "XP",
         "target": "ALL",
@@ -776,7 +776,7 @@
       "name": "花雕",
       "name_en": "Hua Diao",
       "category": "DRINK",
-      "sell_price": 1110,
+      "sell_price": 1299,
       "buff": {
         "kind": "RARE",
         "target": "ALL",
@@ -832,7 +832,7 @@
       "name": "壮行酒",
       "name_en": "Wine of Valor",
       "category": "DRINK",
-      "sell_price": 220,
+      "sell_price": 280,
       "buff": {
         "kind": "POWER",
         "target": "COMBAT",
@@ -960,20 +960,6 @@
       "carry": true
     },
     {
-      "code": "MILK_SKIN",
-      "name": "奶皮子",
-      "name_en": "Milk Skin",
-      "category": "FOOD",
-      "sell_price": 999,
-      "buff": {
-        "kind": "YIELD",
-        "target": "ALL",
-        "bp": 900,
-        "minutes": 30
-      },
-      "carry": true
-    },
-    {
       "code": "MILK_TEA",
       "name": "奶茶",
       "name_en": "Milk Tea",
@@ -988,15 +974,15 @@
       "carry": true
     },
     {
-      "code": "BUTTER_TEA",
-      "name": "酥油茶",
-      "name_en": "Butter Tea",
-      "category": "DRINK",
-      "sell_price": 492,
+      "code": "MILK_SKIN",
+      "name": "奶皮子",
+      "name_en": "Milk Skin",
+      "category": "FOOD",
+      "sell_price": 999,
       "buff": {
-        "kind": "SPEED",
+        "kind": "YIELD",
         "target": "ALL",
-        "bp": 800,
+        "bp": 900,
         "minutes": 30
       },
       "carry": true
@@ -1011,6 +997,20 @@
         "kind": "HEAL",
         "target": "COMBAT",
         "bp": 1000,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "BUTTER_TEA",
+      "name": "酥油茶",
+      "name_en": "Butter Tea",
+      "category": "DRINK",
+      "sell_price": 492,
+      "buff": {
+        "kind": "SPEED",
+        "target": "ALL",
+        "bp": 800,
         "minutes": 30
       },
       "carry": true
@@ -1758,6 +1758,91 @@
       "expected_hours": 300
     },
     {
+      "code": "SMALL_TIMBER",
+      "name": "小径原木",
+      "name_en": "Small timber",
+      "category": "MATERIAL",
+      "sell_price": 4
+    },
+    {
+      "code": "WHEAT_FLOUR",
+      "name": "麦粉",
+      "name_en": "Wheat flour",
+      "category": "MATERIAL",
+      "sell_price": 22
+    },
+    {
+      "code": "MALT",
+      "name": "麦芽",
+      "name_en": "Malt",
+      "category": "MATERIAL",
+      "sell_price": 22
+    },
+    {
+      "code": "IRON_ORE",
+      "name": "铁矿石",
+      "name_en": "Iron ore",
+      "category": "MATERIAL",
+      "sell_price": 4
+    },
+    {
+      "code": "COAL",
+      "name": "煤块",
+      "name_en": "Coal",
+      "category": "MATERIAL",
+      "sell_price": 6
+    },
+    {
+      "code": "IRON_INGOT",
+      "name": "铁锭",
+      "name_en": "Iron ingot",
+      "category": "MATERIAL",
+      "sell_price": 12
+    },
+    {
+      "code": "STEEL_INGOT",
+      "name": "钢锭",
+      "name_en": "Steel ingot",
+      "category": "MATERIAL",
+      "sell_price": 32
+    },
+    {
+      "code": "WOOD_PLANK",
+      "name": "木板",
+      "name_en": "Wooden board",
+      "category": "MATERIAL",
+      "sell_price": 7
+    },
+    {
+      "code": "WOODEN_BUCKET",
+      "name": "木桶",
+      "name_en": "Wooden bucket",
+      "category": "MATERIAL",
+      "sell_price": 40
+    },
+    {
+      "code": "BEAN_MEAL",
+      "name": "豆粉",
+      "name_en": "Bean flour",
+      "category": "MATERIAL",
+      "sell_price": 15
+    },
+    {
+      "code": "BERRY_MASH",
+      "name": "果浆",
+      "name_en": "Fruit pulp",
+      "category": "MATERIAL",
+      "sell_price": 11
+    },
+    {
+      "code": "RARE_SHARD",
+      "name": "稀有碎片",
+      "name_en": "Rare shard",
+      "category": "RARE",
+      "sell_price": 0,
+      "rarity": "RARE"
+    },
+    {
       "code": "REPAIR_STONE",
       "name": "修具石",
       "name_en": "Repair Stone",
@@ -2117,16 +2202,6 @@
         "bp": 1200,
         "minutes": 20
       }
-    },
-    {
-      "code": "RARE_SHARD",
-      "name": "稀有碎片",
-      "name_en": "Rare Shard",
-      "category": "RARE",
-      "sell_price": 0,
-      "rarity": "RARE",
-      "desc": "任务兑换所里攒下的碎片，五片能换一件稀有收获。",
-      "desc_en": "Shards saved up at the quest exchange; five of them buy one rare find."
     }
   ]
 }

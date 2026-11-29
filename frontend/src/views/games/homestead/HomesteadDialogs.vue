@@ -119,39 +119,12 @@
   </el-dialog>
 
   <!-- 家庭小院指数榜:指数全在服务端算,这里只展示 -->
-  <el-dialog
-    :model-value="rankOpen"
-    @update:model-value="$emit('update:rankOpen', $event)"
-    class="dialog-sm"
-    :append-to-body="!isFullscreen"
-    :title="$t('games.homestead.ranking.title')"
-    :lock-scroll="false"
-  >
-    <p class="hs-dialog-note">{{ $t('games.homestead.ranking.hint') }}</p>
-    <div v-if="rankLoading" class="hs-rank-loading"><el-skeleton :rows="4" animated /></div>
-    <p v-else-if="rankFailed" class="hs-dialog-note is-warn">{{ $t('games.homestead.ranking.failed') }}</p>
-    <p v-else-if="!rankRows.length" class="hs-dialog-note">{{ $t('games.homestead.ranking.empty') }}</p>
-    <ol v-else class="hs-rank">
-      <li v-for="(row, i) in rankRows" :key="row.userId" class="hs-rank-row" :class="{ 'is-me': row.isMe }">
-        <span class="hs-rank-no">{{ row.rank || i + 1 }}</span>
-        <span class="hs-rank-name">
-          {{ row.name }}
-          <em v-if="row.isMe">{{ $t('games.homestead.ranking.me') }}</em>
-        </span>
-        <b class="hs-rank-score">{{ compact(row.score) }}</b>
-      </li>
-    </ol>
-    <template #footer>
-      <el-button :loading="rankLoading" @click="openRanking">{{ $t('games.homestead.ranking.refresh') }}</el-button>
-      <el-button type="primary" @click="$emit('update:rankOpen', false)">{{ $t('games.rulesAck') }}</el-button>
-    </template>
-  </el-dialog>
 </template>
 
 <script setup>
 // 页面级弹窗:离线结算 / 探险手记 / 开箱结果 / 家庭小院指数榜。
 // 开关状态由页面持有(update:* 事件写回),弹窗只负责展示。
-defineEmits(['update:offlineOpen', 'update:reportOpen', 'update:openedOpen', 'update:rankOpen'])
+defineEmits(['update:offlineOpen', 'update:reportOpen', 'update:openedOpen'])
 defineProps({
   compact: null,
   index: null,
@@ -162,15 +135,10 @@ defineProps({
   offlineOpen: null,
   offlineTime: null,
   offlineXpRows: null,
-  openRanking: null,
   openedOpen: null,
   openedRows: null,
   points: null,
   power: null,
-  rankFailed: null,
-  rankLoading: null,
-  rankOpen: null,
-  rankRows: null,
   reportGear: null,
   reportInfo: null,
   reportItems: null,

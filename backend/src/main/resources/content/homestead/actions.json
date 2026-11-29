@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活动作表:17 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活动作表:17 门技能的常规动作与工坊配方(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。生成器:scripts/homestead-content-gen.mjs。",
   "actions": [
     {
       "code": "PICK_TWIG",
@@ -12,6 +12,22 @@
       "yields": [
         {
           "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CUT_SMALL_LOG",
+      "skill": "WOOD",
+      "name": "伐小径木",
+      "name_en": "Cut small timber",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SMALL_TIMBER",
           "qty": 1
         }
       ]
@@ -98,6 +114,33 @@
       ]
     },
     {
+      "code": "SORT_TIMBER",
+      "skill": "WOOD",
+      "name": "理木换料",
+      "name_en": "Sort Timber",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "CAMPHOR_WOOD",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "PINE_LOG",
+          "qty": 3
+        },
+        {
+          "item": "DRY_WOOD",
+          "qty": 2
+        }
+      ],
+      "require_building": "LUMBER_YARD",
+      "require_building_level": 5
+    },
+    {
       "code": "SEEK_AGARWOOD",
       "skill": "WOOD",
       "name": "寻沉香",
@@ -177,33 +220,6 @@
           "qty": 3
         }
       ]
-    },
-    {
-      "code": "SORT_TIMBER",
-      "skill": "WOOD",
-      "name": "理木换料",
-      "name_en": "Sort Timber",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "CAMPHOR_WOOD",
-          "qty": 2
-        }
-      ],
-      "yields": [
-        {
-          "item": "PINE_LOG",
-          "qty": 3
-        },
-        {
-          "item": "DRY_WOOD",
-          "qty": 2
-        }
-      ],
-      "require_building": "LUMBER_YARD",
-      "require_building_level": 5
     },
     {
       "code": "PICK_BERRY",
@@ -302,6 +318,37 @@
       ]
     },
     {
+      "code": "DRY_HERBS",
+      "skill": "FORAGE",
+      "name": "晾草药",
+      "name_en": "Dry Herbs",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "GINSENG",
+          "qty": 1
+        },
+        {
+          "item": "MINT",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "WILD_HONEY",
+          "qty": 1
+        },
+        {
+          "item": "MUSHROOM",
+          "qty": 2
+        }
+      ],
+      "require_building": "HERB_SHED",
+      "require_building_level": 5
+    },
+    {
       "code": "SEEK_LINGZHI",
       "skill": "FORAGE",
       "name": "寻灵芝",
@@ -381,37 +428,6 @@
           "qty": 3
         }
       ]
-    },
-    {
-      "code": "DRY_HERBS",
-      "skill": "FORAGE",
-      "name": "晾草药",
-      "name_en": "Dry Herbs",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "GINSENG",
-          "qty": 1
-        },
-        {
-          "item": "MINT",
-          "qty": 3
-        }
-      ],
-      "yields": [
-        {
-          "item": "WILD_HONEY",
-          "qty": 1
-        },
-        {
-          "item": "MUSHROOM",
-          "qty": 2
-        }
-      ],
-      "require_building": "HERB_SHED",
-      "require_building_level": 5
     },
     {
       "code": "CATCH_MINNOW",
@@ -510,6 +526,33 @@
       ]
     },
     {
+      "code": "SALT_CATCH",
+      "skill": "FISHING",
+      "name": "盐渍鱼获",
+      "name_en": "Salt the Catch",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "STURGEON",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILVER_FISH",
+          "qty": 2
+        },
+        {
+          "item": "RIVER_SHRIMP",
+          "qty": 3
+        }
+      ],
+      "require_building": "FISH_POND",
+      "require_building_level": 5
+    },
+    {
       "code": "NIGHT_EEL",
       "skill": "FISHING",
       "name": "夜钓鳗鲡",
@@ -591,33 +634,6 @@
       ]
     },
     {
-      "code": "SALT_CATCH",
-      "skill": "FISHING",
-      "name": "盐渍鱼获",
-      "name_en": "Salt the Catch",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "STURGEON",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "SILVER_FISH",
-          "qty": 2
-        },
-        {
-          "item": "RIVER_SHRIMP",
-          "qty": 3
-        }
-      ],
-      "require_building": "FISH_POND",
-      "require_building_level": 5
-    },
-    {
       "code": "PICK_PEBBLE",
       "skill": "STONE",
       "name": "拾卵石",
@@ -633,6 +649,22 @@
       ]
     },
     {
+      "code": "MINE_IRON_ORE",
+      "skill": "STONE",
+      "name": "采铁矿",
+      "name_en": "Mine iron ore",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "IRON_ORE",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "PICK_BLUESTONE",
       "skill": "STONE",
       "name": "捡青石",
@@ -643,6 +675,22 @@
       "yields": [
         {
           "item": "BLUESTONE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MINE_COAL",
+      "skill": "STONE",
+      "name": "采煤",
+      "name_en": "Mine coal",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "COAL",
           "qty": 1
         }
       ]
@@ -712,6 +760,33 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "CUT_JADE",
+      "skill": "STONE",
+      "name": "切玉",
+      "name_en": "Cut Jade",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "JADE_ORE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "INKSTONE",
+          "qty": 2
+        },
+        {
+          "item": "WHETSTONE",
+          "qty": 3
+        }
+      ],
+      "require_building": "STONE_SHOP",
+      "require_building_level": 5
     },
     {
       "code": "TAKE_INK_JADE",
@@ -793,33 +868,6 @@
           "qty": 3
         }
       ]
-    },
-    {
-      "code": "CUT_JADE",
-      "skill": "STONE",
-      "name": "切玉",
-      "name_en": "Cut Jade",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "JADE_ORE",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "INKSTONE",
-          "qty": 2
-        },
-        {
-          "item": "WHETSTONE",
-          "qty": 3
-        }
-      ],
-      "require_building": "STONE_SHOP",
-      "require_building_level": 5
     },
     {
       "code": "MILK_GOAT",
@@ -918,6 +966,33 @@
       ]
     },
     {
+      "code": "RUN_FODDER",
+      "skill": "RANCH",
+      "name": "配饲料",
+      "name_en": "Mix Fodder",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "WHEAT",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "MILK",
+          "qty": 2
+        },
+        {
+          "item": "EGG",
+          "qty": 2
+        }
+      ],
+      "require_building": "BARN",
+      "require_building_level": 5
+    },
+    {
       "code": "TAKE_MUSK",
       "skill": "RANCH",
       "name": "取麝香",
@@ -997,33 +1072,6 @@
           "qty": 3
         }
       ]
-    },
-    {
-      "code": "RUN_FODDER",
-      "skill": "RANCH",
-      "name": "配饲料",
-      "name_en": "Mix Fodder",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "WHEAT",
-          "qty": 3
-        }
-      ],
-      "yields": [
-        {
-          "item": "MILK",
-          "qty": 2
-        },
-        {
-          "item": "EGG",
-          "qty": 2
-        }
-      ],
-      "require_building": "BARN",
-      "require_building_level": 5
     },
     {
       "code": "SOW_BEAN",
@@ -1122,6 +1170,33 @@
       ]
     },
     {
+      "code": "THRESH_GRAIN",
+      "skill": "FARM",
+      "name": "脱粒",
+      "name_en": "Thresh Grain",
+      "level": 70,
+      "seconds": 20,
+      "xp": 150,
+      "inputs": [
+        {
+          "item": "BARLEY",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "WHEAT",
+          "qty": 3
+        },
+        {
+          "item": "BEAN",
+          "qty": 2
+        }
+      ],
+      "require_building": "THRESHING_FLOOR",
+      "require_building_level": 5
+    },
+    {
       "code": "PRESS_SESAME",
       "skill": "FARM",
       "name": "榨芝麻",
@@ -1203,44 +1278,17 @@
       ]
     },
     {
-      "code": "THRESH_GRAIN",
-      "skill": "FARM",
-      "name": "脱粒",
-      "name_en": "Thresh Grain",
-      "level": 70,
-      "seconds": 20,
-      "xp": 150,
-      "inputs": [
-        {
-          "item": "BARLEY",
-          "qty": 2
-        }
-      ],
-      "yields": [
-        {
-          "item": "WHEAT",
-          "qty": 3
-        },
-        {
-          "item": "BEAN",
-          "qty": 2
-        }
-      ],
-      "require_building": "THRESHING_FLOOR",
-      "require_building_level": 5
-    },
-    {
       "code": "COOK_RICE",
       "skill": "COOKING",
-      "name": "焖柴火饭",
-      "name_en": "Steam Wood-fire Rice",
+      "name": "烙豆面饼",
+      "name_en": "Cook bean flatbread",
       "level": 1,
       "seconds": 5,
       "xp": 8,
       "inputs": [
         {
-          "item": "BEAN",
-          "qty": 2
+          "item": "BEAN_MEAL",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1266,6 +1314,10 @@
         {
           "item": "PINE_TWIG",
           "qty": 1
+        },
+        {
+          "item": "FRESH_CHEESE",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1290,6 +1342,10 @@
         },
         {
           "item": "DRY_WOOD",
+          "qty": 1
+        },
+        {
+          "item": "FRESH_CHEESE",
           "qty": 1
         }
       ],
@@ -1322,6 +1378,10 @@
         {
           "item": "WILD_HONEY",
           "qty": 1
+        },
+        {
+          "item": "FRESH_CHEESE",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1351,6 +1411,10 @@
         {
           "item": "WHEAT",
           "qty": 2
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1376,6 +1440,10 @@
         {
           "item": "WILD_HONEY",
           "qty": 2
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1384,6 +1452,41 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "PREP_BANQUET",
+      "skill": "COOKING",
+      "name": "备宴",
+      "name_en": "Prepare Banquet Supplies",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "HERBAL_FEAST",
+          "qty": 1
+        },
+        {
+          "item": "IMPERIAL_DISH",
+          "qty": 1
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "FIELD_RATION",
+          "qty": 1
+        },
+        {
+          "item": "HERBAL_MEAL",
+          "qty": 1
+        }
+      ],
+      "require_building": "STOVE_HOUSE",
+      "require_building_level": 5
     },
     {
       "code": "EIGHT_TREASURE_SEAT",
@@ -1401,6 +1504,10 @@
         {
           "item": "RICE",
           "qty": 2
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1430,6 +1537,10 @@
         {
           "item": "RICE",
           "qty": 3
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1455,6 +1566,10 @@
         {
           "item": "IMMORTAL_PEACH",
           "qty": 1
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1479,6 +1594,10 @@
         },
         {
           "item": "QILIN_HORN",
+          "qty": 1
+        },
+        {
+          "item": "WHEAT_FLOUR",
           "qty": 1
         }
       ],
@@ -1511,6 +1630,10 @@
         {
           "item": "QILIN_HORN",
           "qty": 2
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1519,37 +1642,6 @@
           "qty": 1
         }
       ]
-    },
-    {
-      "code": "PREP_BANQUET",
-      "skill": "COOKING",
-      "name": "备宴",
-      "name_en": "Prepare Banquet Supplies",
-      "level": 70,
-      "seconds": 30,
-      "xp": 180,
-      "inputs": [
-        {
-          "item": "HERBAL_FEAST",
-          "qty": 1
-        },
-        {
-          "item": "IMPERIAL_DISH",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "FIELD_RATION",
-          "qty": 1
-        },
-        {
-          "item": "HERBAL_MEAL",
-          "qty": 1
-        }
-      ],
-      "require_building": "STOVE_HOUSE",
-      "require_building_level": 5
     },
     {
       "code": "BREW_BERRY",
@@ -1561,8 +1653,8 @@
       "xp": 8,
       "inputs": [
         {
-          "item": "WILD_BERRY",
-          "qty": 3
+          "item": "BERRY_MASH",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1584,6 +1676,10 @@
         {
           "item": "MINT",
           "qty": 3
+        },
+        {
+          "item": "BERRY_MASH",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1608,6 +1704,10 @@
         },
         {
           "item": "DRY_WOOD",
+          "qty": 1
+        },
+        {
+          "item": "BERRY_MASH",
           "qty": 1
         }
       ],
@@ -1640,6 +1740,10 @@
         {
           "item": "WILD_HONEY",
           "qty": 1
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1665,6 +1769,10 @@
         {
           "item": "BARLEY",
           "qty": 2
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1690,6 +1798,10 @@
         {
           "item": "RICE",
           "qty": 2
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1698,6 +1810,45 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "BLEND_WINE",
+      "skill": "BREWING",
+      "name": "调酒",
+      "name_en": "Blend Wine",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "AGED_WINE",
+          "qty": 1
+        },
+        {
+          "item": "HUA_DIAO",
+          "qty": 1
+        },
+        {
+          "item": "MALT",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BRAVE_WINE",
+          "qty": 2
+        },
+        {
+          "item": "FIRE_BREW",
+          "qty": 1
+        },
+        {
+          "item": "LAMP_OIL",
+          "qty": 4
+        }
+      ],
+      "require_building": "WINE_CELLAR",
+      "require_building_level": 5
     },
     {
       "code": "BURY_NUERHONG",
@@ -1715,6 +1866,10 @@
         {
           "item": "RICE",
           "qty": 3
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1739,6 +1894,10 @@
         },
         {
           "item": "DRAGON_GRASS",
+          "qty": 1
+        },
+        {
+          "item": "MALT",
           "qty": 1
         }
       ],
@@ -1765,6 +1924,10 @@
         {
           "item": "IMMORTAL_PEACH",
           "qty": 1
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1790,6 +1953,10 @@
         {
           "item": "BARLEY",
           "qty": 2
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1821,6 +1988,10 @@
         {
           "item": "SESAME",
           "qty": 2
+        },
+        {
+          "item": "MALT",
+          "qty": 1
         }
       ],
       "yields": [
@@ -1829,41 +2000,6 @@
           "qty": 20
         }
       ]
-    },
-    {
-      "code": "BLEND_WINE",
-      "skill": "BREWING",
-      "name": "调酒",
-      "name_en": "Blend Wine",
-      "level": 70,
-      "seconds": 30,
-      "xp": 180,
-      "inputs": [
-        {
-          "item": "AGED_WINE",
-          "qty": 1
-        },
-        {
-          "item": "HUA_DIAO",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "BRAVE_WINE",
-          "qty": 2
-        },
-        {
-          "item": "FIRE_BREW",
-          "qty": 1
-        },
-        {
-          "item": "LAMP_OIL",
-          "qty": 4
-        }
-      ],
-      "require_building": "WINE_CELLAR",
-      "require_building_level": 5
     },
     {
       "code": "SET_CHEESE",
@@ -1887,6 +2023,69 @@
       ]
     },
     {
+      "code": "MILL_FLOUR",
+      "skill": "DAIRY",
+      "name": "磨麦粉",
+      "name_en": "Mill flour",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "WHEAT",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MILL_BEANS",
+      "skill": "DAIRY",
+      "name": "磨豆粉",
+      "name_en": "Mill bean flour",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "BEAN",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BEAN_MEAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PRESS_BERRIES",
+      "skill": "DAIRY",
+      "name": "压果浆",
+      "name_en": "Press berries",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BERRY_MASH",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CHURN_BUTTER",
       "skill": "DAIRY",
       "name": "打黄油",
@@ -1903,6 +2102,27 @@
       "yields": [
         {
           "item": "BUTTER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_MALT",
+      "skill": "DAIRY",
+      "name": "制麦芽",
+      "name_en": "Prepare malt",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "WHEAT",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "MALT",
           "qty": 1
         }
       ]
@@ -2012,6 +2232,33 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "PRESS_WHEEL",
+      "skill": "DAIRY",
+      "name": "压轮",
+      "name_en": "Press the Wheel",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "AGED_CHEESE",
+          "qty": 1
+        },
+        {
+          "item": "BUTTER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUTTER_TEA",
+          "qty": 1
+        }
+      ],
+      "require_building": "DAIRY_HOUSE",
+      "require_building_level": 5
     },
     {
       "code": "BOIL_MILK_TEA",
@@ -2147,33 +2394,6 @@
           "qty": 6
         }
       ]
-    },
-    {
-      "code": "PRESS_WHEEL",
-      "skill": "DAIRY",
-      "name": "压轮",
-      "name_en": "Press the Wheel",
-      "level": 70,
-      "seconds": 30,
-      "xp": 180,
-      "inputs": [
-        {
-          "item": "AGED_CHEESE",
-          "qty": 1
-        },
-        {
-          "item": "BUTTER",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "BUTTER_TEA",
-          "qty": 1
-        }
-      ],
-      "require_building": "DAIRY_HOUSE",
-      "require_building_level": 5
     },
     {
       "code": "WEAVE_LINEN",
@@ -2320,6 +2540,41 @@
       ]
     },
     {
+      "code": "DYE_CLOTH",
+      "skill": "SEWING",
+      "name": "染布",
+      "name_en": "Dye Cloth",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "FLAX",
+          "qty": 5
+        },
+        {
+          "item": "SILK_LEAF",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 2
+        },
+        {
+          "item": "SILK_BOLT",
+          "qty": 1
+        },
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 4
+        }
+      ],
+      "require_building": "DYE_WORKS",
+      "require_building_level": 5
+    },
+    {
       "code": "CUT_MERMAID_SILK",
       "skill": "SEWING",
       "name": "裁鲛绡",
@@ -2451,41 +2706,6 @@
       ]
     },
     {
-      "code": "DYE_CLOTH",
-      "skill": "SEWING",
-      "name": "染布",
-      "name_en": "Dye Cloth",
-      "level": 70,
-      "seconds": 30,
-      "xp": 180,
-      "inputs": [
-        {
-          "item": "FLAX",
-          "qty": 5
-        },
-        {
-          "item": "SILK_LEAF",
-          "qty": 4
-        }
-      ],
-      "yields": [
-        {
-          "item": "LINEN_CLOTH",
-          "qty": 2
-        },
-        {
-          "item": "SILK_BOLT",
-          "qty": 1
-        },
-        {
-          "item": "TALISMAN_PAPER",
-          "qty": 4
-        }
-      ],
-      "require_building": "DYE_WORKS",
-      "require_building_level": 5
-    },
-    {
       "code": "CRAFT_BASIN",
       "skill": "CRAFT",
       "name": "箍木盆",
@@ -2502,6 +2722,48 @@
       "yields": [
         {
           "item": "WOODEN_BASIN",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SAW_PLANK",
+      "skill": "CRAFT",
+      "name": "锯木板",
+      "name_en": "Saw boards",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "SMALL_TIMBER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOOD_PLANK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "COOPER_BUCKET",
+      "skill": "CRAFT",
+      "name": "箍木桶",
+      "name_en": "Cooper a bucket",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "WOOD_PLANK",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOODEN_BUCKET",
           "qty": 1
         }
       ]
@@ -2632,6 +2894,41 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "REPAIR_BENCH",
+      "skill": "CRAFT",
+      "name": "修工作台",
+      "name_en": "Repair the Workbench",
+      "level": 70,
+      "seconds": 30,
+      "xp": 180,
+      "inputs": [
+        {
+          "item": "WOODEN_BOX",
+          "qty": 1
+        },
+        {
+          "item": "STONE_MILL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOODEN_STOOL",
+          "qty": 3
+        },
+        {
+          "item": "WOODEN_BASIN",
+          "qty": 2
+        },
+        {
+          "item": "ARROW",
+          "qty": 10
+        }
+      ],
+      "require_building": "WORKSHOP",
+      "require_building_level": 5
     },
     {
       "code": "BUILD_SCREEN",
@@ -2765,41 +3062,6 @@
       ]
     },
     {
-      "code": "REPAIR_BENCH",
-      "skill": "CRAFT",
-      "name": "修工作台",
-      "name_en": "Repair the Workbench",
-      "level": 70,
-      "seconds": 30,
-      "xp": 180,
-      "inputs": [
-        {
-          "item": "WOODEN_BOX",
-          "qty": 1
-        },
-        {
-          "item": "STONE_MILL",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "WOODEN_STOOL",
-          "qty": 3
-        },
-        {
-          "item": "WOODEN_BASIN",
-          "qty": 2
-        },
-        {
-          "item": "ARROW",
-          "qty": 10
-        }
-      ],
-      "require_building": "WORKSHOP",
-      "require_building_level": 5
-    },
-    {
       "code": "HUNT_RABBIT",
       "skill": "HUNT",
       "name": "猎野兔",
@@ -2917,6 +3179,33 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "PIERCE_CLOUD",
+      "skill": "HUNT",
+      "name": "一箭穿云",
+      "name_en": "Piercing Arrow",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "ARROW",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 3
+        }
+      ],
+      "require_building": "HUNTING_LODGE",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
       }
     },
     {
@@ -3051,33 +3340,6 @@
       ]
     },
     {
-      "code": "PIERCE_CLOUD",
-      "skill": "HUNT",
-      "name": "一箭穿云",
-      "name_en": "Piercing Arrow",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "ARROW",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "DRAGON_SCALE",
-          "qty": 3
-        }
-      ],
-      "require_building": "HUNTING_LODGE",
-      "require_building_level": 5,
-      "battle": {
-        "power": 451,
-        "kind": "BOSS"
-      }
-    },
-    {
       "code": "NIGHT_PATROL",
       "skill": "WARD",
       "name": "巡更",
@@ -3195,6 +3457,33 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "ETERNAL_LAMP",
+      "skill": "WARD",
+      "name": "长明灯",
+      "name_en": "Eternal Lamp",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "ETERNAL_WICK",
+          "qty": 3
+        }
+      ],
+      "require_building": "WATCHTOWER",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
       }
     },
     {
@@ -3329,33 +3618,6 @@
       ]
     },
     {
-      "code": "ETERNAL_LAMP",
-      "skill": "WARD",
-      "name": "长明灯",
-      "name_en": "Eternal Lamp",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "LAMP_OIL",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "ETERNAL_WICK",
-          "qty": 3
-        }
-      ],
-      "require_building": "WATCHTOWER",
-      "require_building_level": 5,
-      "battle": {
-        "power": 451,
-        "kind": "BOSS"
-      }
-    },
-    {
       "code": "CLEAN_HOUSE",
       "skill": "EXORCISE",
       "name": "净宅",
@@ -3473,6 +3735,37 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "SEAL_NINE_NETHER",
+      "skill": "EXORCISE",
+      "name": "九幽封",
+      "name_en": "Seal the Nine Nethers",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "TALISMAN_PAPER",
+          "qty": 1
+        },
+        {
+          "item": "POTION",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 3
+        }
+      ],
+      "require_building": "ALTAR",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
       }
     },
     {
@@ -3625,37 +3918,6 @@
           "qty": 1
         }
       ]
-    },
-    {
-      "code": "SEAL_NINE_NETHER",
-      "skill": "EXORCISE",
-      "name": "九幽封",
-      "name_en": "Seal the Nine Nethers",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "TALISMAN_PAPER",
-          "qty": 1
-        },
-        {
-          "item": "POTION",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "NINE_NETHER_PEARL",
-          "qty": 3
-        }
-      ],
-      "require_building": "ALTAR",
-      "require_building_level": 5,
-      "battle": {
-        "power": 451,
-        "kind": "BOSS"
-      }
     },
     {
       "code": "GRIND_STOP_BLEED",
@@ -3814,6 +4076,33 @@
       ]
     },
     {
+      "code": "TRANSMUTE_GOLD",
+      "skill": "ALCHEMY",
+      "name": "点石成金",
+      "name_en": "Transmute Gold",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "MINT",
+          "qty": 2
+        },
+        {
+          "item": "WILD_BERRY",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POTION",
+          "qty": 10
+        }
+      ],
+      "require_building": "ALCHEMY_LAB",
+      "require_building_level": 5
+    },
+    {
       "code": "MAKE_BARRIER_PILL",
       "skill": "ALCHEMY",
       "name": "炼破障丹",
@@ -3951,33 +4240,6 @@
       ]
     },
     {
-      "code": "TRANSMUTE_GOLD",
-      "skill": "ALCHEMY",
-      "name": "点石成金",
-      "name_en": "Transmute Gold",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "MINT",
-          "qty": 2
-        },
-        {
-          "item": "WILD_BERRY",
-          "qty": 4
-        }
-      ],
-      "yields": [
-        {
-          "item": "POTION",
-          "qty": 10
-        }
-      ],
-      "require_building": "ALCHEMY_LAB",
-      "require_building_level": 5
-    },
-    {
       "code": "GRIND_ROUGH",
       "skill": "SMITH",
       "name": "磨粗砺石",
@@ -3994,6 +4256,31 @@
       "yields": [
         {
           "item": "ROUGH_GRIND",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SMELT_IRON",
+      "skill": "SMITH",
+      "name": "冶炼铁锭",
+      "name_en": "Smelt iron",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "IRON_ORE",
+          "qty": 2
+        },
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "IRON_INGOT",
           "qty": 1
         }
       ]
@@ -4019,6 +4306,31 @@
       "yields": [
         {
           "item": "IRON_SAND",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_STEEL",
+      "skill": "SMITH",
+      "name": "冶炼钢锭",
+      "name_en": "Smelt steel",
+      "level": 13,
+      "seconds": 15,
+      "xp": 53,
+      "inputs": [
+        {
+          "item": "IRON_INGOT",
+          "qty": 2
+        },
+        {
+          "item": "COAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "STEEL_INGOT",
           "qty": 1
         }
       ]
@@ -4136,6 +4448,37 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "QUENCH_MASTER",
+      "skill": "SMITH",
+      "name": "淬火",
+      "name_en": "Master Quenching",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "QUENCH_OIL",
+          "qty": 2
+        },
+        {
+          "item": "BLADE_PASTE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "FORGE_CHARM",
+          "qty": 5
+        },
+        {
+          "item": "QUENCH_STONE",
+          "qty": 2
+        }
+      ],
+      "require_building": "SMITHY",
+      "require_building_level": 5
     },
     {
       "code": "TEMPER_COLD_IRON",
@@ -4287,37 +4630,6 @@
       ]
     },
     {
-      "code": "QUENCH_MASTER",
-      "skill": "SMITH",
-      "name": "淬火",
-      "name_en": "Master Quenching",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "QUENCH_OIL",
-          "qty": 2
-        },
-        {
-          "item": "BLADE_PASTE",
-          "qty": 4
-        }
-      ],
-      "yields": [
-        {
-          "item": "FORGE_CHARM",
-          "qty": 5
-        },
-        {
-          "item": "QUENCH_STONE",
-          "qty": 2
-        }
-      ],
-      "require_building": "SMITHY",
-      "require_building_level": 5
-    },
-    {
       "code": "SALVAGE_WOOD",
       "skill": "SALVAGE",
       "name": "拆木器",
@@ -4335,6 +4647,783 @@
         {
           "item": "WOOD_SCRAP",
           "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_PINE_RESIN",
+      "skill": "SALVAGE",
+      "name": "拆解松脂",
+      "name_en": "Salvage Pine Resin",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_DRAGON_AMBER",
+      "skill": "SALVAGE",
+      "name": "拆解龙涎香",
+      "name_en": "Salvage Ambergris",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "DRAGON_AMBER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_FOUR_LEAF",
+      "skill": "SALVAGE",
+      "name": "拆解四叶草",
+      "name_en": "Salvage Four-leaf Clover",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_NINE_LEAF_GANODERMA",
+      "skill": "SALVAGE",
+      "name": "拆解九叶灵芝",
+      "name_en": "Salvage Nine-leaf Ganoderma",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "NINE_LEAF_GANODERMA",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_PEARL",
+      "skill": "SALVAGE",
+      "name": "拆解珍珠",
+      "name_en": "Salvage Pearl",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_NIGHT_PEARL",
+      "skill": "SALVAGE",
+      "name": "拆解夜明珠",
+      "name_en": "Salvage Night Pearl",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "NIGHT_PEARL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_AGATE",
+      "skill": "SALVAGE",
+      "name": "拆解雨花石",
+      "name_en": "Salvage Agate",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_STAR_DUST",
+      "skill": "SALVAGE",
+      "name": "拆解星屑",
+      "name_en": "Salvage Star Dust",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "STAR_DUST",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_AMBER",
+      "skill": "SALVAGE",
+      "name": "拆解琥珀",
+      "name_en": "Salvage Amber",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_GOLDEN_EGG",
+      "skill": "SALVAGE",
+      "name": "拆解金蛋",
+      "name_en": "Salvage Golden Egg",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "GOLDEN_EGG",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_OLD_COIN",
+      "skill": "SALVAGE",
+      "name": "拆解古铜钱",
+      "name_en": "Salvage Old Coin",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_FIVE_COLOR_COTTON",
+      "skill": "SALVAGE",
+      "name": "拆解五彩棉",
+      "name_en": "Salvage Five-color Cotton",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "FIVE_COLOR_COTTON",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_STAR_SHARD",
+      "skill": "SALVAGE",
+      "name": "拆解星辉碎屑",
+      "name_en": "Salvage Star Shard",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_CHEF_SCROLL",
+      "skill": "SALVAGE",
+      "name": "拆解食神谱",
+      "name_en": "Salvage Chef God Scroll",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "CHEF_SCROLL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_WINE_YEAST_CRYSTAL",
+      "skill": "SALVAGE",
+      "name": "拆解酒曲晶",
+      "name_en": "Salvage Wine Yeast Crystal",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_IMMORTAL_DEW",
+      "skill": "SALVAGE",
+      "name": "拆解醉仙露",
+      "name_en": "Salvage Immortal Dew",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "IMMORTAL_DEW",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_MILK_GOLD",
+      "skill": "SALVAGE",
+      "name": "拆解奶酥金",
+      "name_en": "Salvage Milk Gold",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_SNOW_MILK_CRYSTAL",
+      "skill": "SALVAGE",
+      "name": "拆解雪域乳晶",
+      "name_en": "Salvage Snow Milk Crystal",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "SNOW_MILK_CRYSTAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_GOLD_SILK",
+      "skill": "SALVAGE",
+      "name": "拆解金蚕丝",
+      "name_en": "Salvage Golden Silk",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_TENCEL_COCOON",
+      "skill": "SALVAGE",
+      "name": "拆解天蚕茧",
+      "name_en": "Salvage Tencel Cocoon",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "TENCEL_COCOON",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_LU_BAN_RULER",
+      "skill": "SALVAGE",
+      "name": "拆解鲁班尺",
+      "name_en": "Salvage Lu Ban Ruler",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_HEAVEN_CRAFT_SCROLL",
+      "skill": "SALVAGE",
+      "name": "拆解天工图谱",
+      "name_en": "Salvage Heaven Craft Scroll",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "HEAVEN_CRAFT_SCROLL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_BEAST_KING_TOOTH",
+      "skill": "SALVAGE",
+      "name": "拆解兽王牙",
+      "name_en": "Salvage Beast King Tooth",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_DRAGON_SCALE_SHARD",
+      "skill": "SALVAGE",
+      "name": "拆解龙鳞片",
+      "name_en": "Salvage Dragon Scale Shard",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "DRAGON_SCALE_SHARD",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_ETERNAL_WICK_CORE",
+      "skill": "SALVAGE",
+      "name": "拆解长明灯芯",
+      "name_en": "Salvage Eternal Lamp Core",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_HOUSE_GUARD_BELL",
+      "skill": "SALVAGE",
+      "name": "拆解镇宅铃",
+      "name_en": "Salvage House Guard Bell",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "HOUSE_GUARD_BELL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_SOUL_CALM_JADE",
+      "skill": "SALVAGE",
+      "name": "拆解镇魂玉",
+      "name_en": "Salvage Soul Calming Jade",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_NINE_NETHER_HEART",
+      "skill": "SALVAGE",
+      "name": "拆解九幽心",
+      "name_en": "Salvage Nine Nether Heart",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "NINE_NETHER_HEART",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_HERB_ESSENCE",
+      "skill": "SALVAGE",
+      "name": "拆解灵草精华",
+      "name_en": "Salvage Herb Essence",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_NINE_TURN_CINNABAR",
+      "skill": "SALVAGE",
+      "name": "拆解九转丹砂",
+      "name_en": "Salvage Nine-Turn Cinnabar",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "NINE_TURN_CINNABAR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_TAIYI_TRUE_WATER",
+      "skill": "SALVAGE",
+      "name": "拆解太一真水",
+      "name_en": "Salvage Taiyi True Water",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "TAIYI_TRUE_WATER",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_STAR_VEIN_IRON",
+      "skill": "SALVAGE",
+      "name": "拆解星纹铁",
+      "name_en": "Salvage Star-Vein Iron",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_METEOR_CRYSTAL",
+      "skill": "SALVAGE",
+      "name": "拆解天外陨晶",
+      "name_en": "Salvage Meteoric Crystal",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_HEAVEN_ESSENCE",
+      "skill": "SALVAGE",
+      "name": "拆解天工精髓",
+      "name_en": "Salvage Heavenwork Essence",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "HEAVEN_ESSENCE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_MITHRIL_DUST",
+      "skill": "SALVAGE",
+      "name": "拆解秘银屑",
+      "name_en": "Salvage Mithril Dust",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_SPIRIT_IRON_INGOT",
+      "skill": "SALVAGE",
+      "name": "拆解灵铁锭",
+      "name_en": "Salvage Spirit Iron Ingot",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "SPIRIT_IRON_INGOT",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "code": "RECYCLE_ANCIENT_CORE",
+      "skill": "SALVAGE",
+      "name": "拆解古机芯",
+      "name_en": "Salvage Ancient Mechanism Core",
+      "level": 1,
+      "seconds": 10,
+      "xp": 27,
+      "inputs": [
+        {
+          "item": "ANCIENT_CORE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RARE_SHARD",
+          "qty": 3
         }
       ]
     },
@@ -4448,6 +5537,41 @@
           "qty": 1
         }
       ]
+    },
+    {
+      "code": "WASTE_NOT",
+      "skill": "SALVAGE",
+      "name": "物尽其用",
+      "name_en": "Waste Nothing",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [
+        {
+          "item": "WOODEN_STOOL",
+          "qty": 2
+        },
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "WOOD_SCRAP",
+          "qty": 3
+        },
+        {
+          "item": "OLD_NAIL",
+          "qty": 2
+        },
+        {
+          "item": "RAG_SCRAP",
+          "qty": 2
+        }
+      ],
+      "require_building": "SALVAGE_SHED",
+      "require_building_level": 5
     },
     {
       "code": "SMELT_COPPER",
@@ -4565,41 +5689,6 @@
           "qty": 7
         }
       ]
-    },
-    {
-      "code": "WASTE_NOT",
-      "skill": "SALVAGE",
-      "name": "物尽其用",
-      "name_en": "Waste Nothing",
-      "level": 70,
-      "seconds": 60,
-      "xp": 700,
-      "inputs": [
-        {
-          "item": "WOODEN_STOOL",
-          "qty": 2
-        },
-        {
-          "item": "LINEN_CLOTH",
-          "qty": 1
-        }
-      ],
-      "yields": [
-        {
-          "item": "WOOD_SCRAP",
-          "qty": 3
-        },
-        {
-          "item": "OLD_NAIL",
-          "qty": 2
-        },
-        {
-          "item": "RAG_SCRAP",
-          "qty": 2
-        }
-      ],
-      "require_building": "SALVAGE_SHED",
-      "require_building_level": 5
     }
   ]
 }

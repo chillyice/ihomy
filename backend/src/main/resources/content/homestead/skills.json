@@ -182,12 +182,12 @@
     },
     {
       "code": "STONE",
-      "name": "捡石",
-      "name_en": "Stonecraft",
+      "name": "挖矿",
+      "name_en": "Mining",
       "kind": "GATHER",
       "icon": "🪨",
-      "desc": "卵石、青石、磨石、砚石到玉矿，河滩与山壁都翻一遍。",
-      "desc_en": "Pebbles, bluestone, whetstone, inkstone and jade."
+      "desc": "采集石料、铁矿与煤，为木作和冶炼备料。",
+      "desc_en": "Quarry stone and mine iron ore and coal for the workshops."
     },
     {
       "code": "RANCH",
@@ -227,12 +227,12 @@
     },
     {
       "code": "DAIRY",
-      "name": "乳酪",
-      "name_en": "Dairy",
+      "name": "食材加工",
+      "name_en": "Food preparation",
       "kind": "PROCESS",
       "icon": "🧈",
-      "desc": "鲜酪、黄油、熟成酪与奶糕，奶香从早到晚。",
-      "desc_en": "Cheese, butter, aged wheels and cream cakes."
+      "desc": "磨豆、压果浆、加工乳品，给灶台和酒坊备料。",
+      "desc_en": "Mill beans, press fruit and prepare dairy for cooking and brewing."
     },
     {
       "code": "SEWING",
@@ -290,7 +290,7 @@
     },
     {
       "code": "SMITH",
-      "name": "精工",
+      "name": "冶炼锻造",
       "name_en": "Smithing",
       "kind": "REFINE",
       "icon": "🔨",

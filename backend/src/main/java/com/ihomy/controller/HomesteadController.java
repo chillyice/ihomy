@@ -44,7 +44,7 @@ import java.util.Map;
  * 登录即可,无新权限码;写操作都是游戏内高频交互,与其它小游戏的奖励端点口径一致不记操作日志。
  * 写操作支持 Idempotency-Key 请求头(前端每次点击生成一个),重放不会二次入账。
  */
-@Tag(name = "小院慢生活")
+@Tag(name = "瓦舍炊烟")
 @RestController
 @RequestMapping("/game/homestead")
 @RequiredArgsConstructor

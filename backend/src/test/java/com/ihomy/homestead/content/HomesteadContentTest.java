@@ -25,14 +25,14 @@ class HomesteadContentTest {
     @Test
     void loadsAllSevenFiles() {
         assertEquals(17, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3 + 精炼 3");
-        assertEquals(233, CONTENT.items().size());
-        assertEquals(204, CONTENT.actions().size());
+        assertEquals(244, CONTENT.items().size());
+        assertEquals(252, CONTENT.actions().size());
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
-        assertEquals(49, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊 + 3 件任务装备");
+        assertEquals(53, CONTENT.equipment().size(), "48 件常规装备 + 2 件行囊 + 3 件任务装备");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(12, CONTENT.affixPool().size());
-        assertEquals(13, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
+        assertEquals(14, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
         assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
@@ -43,7 +43,7 @@ class HomesteadContentTest {
     }
 
     @Test
-    void equipmentCoversElevenFamiliesWithFourEach() {
+    void equipmentCoversAllFamiliesWithFourEach() {
         Map<String, Integer> perFamily = new HashMap<>();
         Map<String, Integer> craftedPerFamily = new HashMap<>();
         Map<String, Integer> taskPerFamily = new HashMap<>();
@@ -80,6 +80,7 @@ class HomesteadContentTest {
             assertTrue(HomesteadConst.GEAR_FAMILIES.contains(gear.slot()), "部位非法:" + gear.code());
             perFamily.merge(gear.slot(), 1, Integer::sum);
             if (gear.craftable()) {
+                assertNotNull(CONTENT.skill(gear.craftSkill()));
                 craftedPerFamily.merge(gear.slot(), 1, Integer::sum);
                 assertNotNull(gear.craft(), "打造装缺配方:" + gear.code());
                 gear.craft().materials().forEach(material -> assertNotNull(CONTENT.item(material.item())));
@@ -206,10 +207,11 @@ class HomesteadContentTest {
     }
 
     @Test
-    void everySkillHasTwelveActionsAndOneTool() {
+    void everySkillHasCoreActionsAndOneTool() {
         Set<String> toolCodes = new HashSet<>();
         CONTENT.tools().forEach(tool -> {
             assertTrue(toolCodes.add(tool.code()), "工具编码重复:" + tool.code());
+            assertNotNull(CONTENT.skill(tool.craftSkill()));
             assertTrue(tool.perSkill(), "工具应一技能一件:" + tool.code());
             assertNotNull(CONTENT.skill(tool.skill()), "工具指向不存在的技能:" + tool.code());
             assertEquals(HomesteadConst.MAX_TOOL_TIER, tool.steps().size(), "工具档数不符:" + tool.code());
@@ -222,7 +224,7 @@ class HomesteadContentTest {
         });
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "一技能一件工具");
         for (SkillDef skill : CONTENT.skills()) {
-            assertEquals(12, CONTENT.actionsOf(skill.code()).size(), "每技能应有 12 个动作:" + skill.code());
+            assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
             assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "每技能应有 1 件工具:" + skill.code());
         }
         for (ActionDef action : CONTENT.actions()) {
@@ -347,6 +349,49 @@ class HomesteadContentTest {
         });
         CONTENT.tools().forEach(t -> t.steps().forEach(s ->
                 s.materials().forEach(m -> assertNotNull(CONTENT.item(m.item())))));
+    }
+
+    @Test
+    void everyItemCanBeObtainedAndHasANonSaleUse() {
+        Set<String> reachable = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE));
+        CONTENT.shops().forEach(shop -> {
+            if (shop.item() != null) reachable.add(shop.item());
+            shop.pool().forEach(loot -> reachable.add(loot.item()));
+        });
+        int previousSize;
+        do {
+            previousSize = reachable.size();
+            for (ActionDef action : CONTENT.actions()) {
+                if (action.inputs().stream().allMatch(amount -> reachable.contains(amount.item()))) {
+                    action.yields().forEach(amount -> reachable.add(amount.item()));
+                    action.rares().forEach(drop -> reachable.add(drop.item()));
+                }
+            }
+        } while (reachable.size() > previousSize);
+
+        Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
+                HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM"));
+        CONTENT.actions().forEach(action -> action.inputs().forEach(material -> used.add(material.item())));
+        CONTENT.tools().forEach(tool -> tool.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
+        CONTENT.buildings().forEach(building -> building.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
+        CONTENT.equipment().stream().filter(EquipmentDef::craftable)
+                .forEach(gear -> gear.craft().materials().forEach(m -> used.add(m.item())));
+        CONTENT.enhance().levels().forEach(level -> level.materials().forEach(m -> used.add(m.item())));
+        CONTENT.regions().forEach(region -> region.supplies().forEach(m -> used.add(m.item())));
+        for (ItemDef item : CONTENT.items()) {
+            assertTrue(reachable.contains(item.code()), "缺少来源: " + item.code());
+            assertTrue(item.consumable() || used.contains(item.code()), "缺少用途: " + item.code());
+        }
+    }
+
+    @Test
+    void mealsAndDrinksUsePreparedIngredients() {
+        Set<String> prepared = new HashSet<>();
+        CONTENT.actionsOf("DAIRY").forEach(action -> action.yields().forEach(m -> prepared.add(m.item())));
+        for (String trade : Set.of("COOKING", "BREWING")) {
+            CONTENT.actionsOf(trade).forEach(action -> assertTrue(
+                    action.inputs().stream().anyMatch(m -> prepared.contains(m.item())), action.code()));
+        }
     }
 
     @Test

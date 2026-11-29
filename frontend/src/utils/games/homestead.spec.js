@@ -17,6 +17,7 @@ import {
   msPerItem,
   pickName,
   progressOf,
+  snapshotAnchor,
   questRatio,
   questRemaining,
   sellCoinsWithBonus,
@@ -249,5 +250,16 @@ describe('homestead display helpers', () => {
     expect(questRemaining(4, 10)).toBe(6)
     expect(questRemaining(12, 10)).toBe(0)
     expect(questRemaining(0, 0)).toBe(0)
+  })
+})
+
+describe('work clock reconciliation', () => {
+  it('retains the server phase through delayed reads and maps the next action to its own duration', () => {
+    const start = snapshotAnchor(null, 10000, 40, 80)
+    const at = snapshotAnchor({ at: start, serverNow: 10000 }, 11200, 1200, 1500)
+    expect(at).toBe(1260)
+    const state = { player: { actionCode: 'SMELT_IRON', progressMs: 100 }, msPerItem: 2000 }
+    expect(progressOf(state, 1560 - at)).toEqual({ ratio: 0.2, remainingMs: 1600, due: 0 })
+    expect(snapshotAnchor({ at, serverNow: 11200 }, 500, 1600, 1700)).toBe(1650)
   })
 })

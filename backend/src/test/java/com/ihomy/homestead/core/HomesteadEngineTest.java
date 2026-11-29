@@ -76,13 +76,13 @@ class HomesteadEngineTest {
 
     @Test
     void stopsWhenMaterialsRunOut() {
-        // 柴火饭:每次耗 2 豆,库存 5 → 只能做 2 次,余下时间不入账
+        // 柴火饭:每次耗 1 份豆粉,库存 2 → 只能做 2 次,余下时间不入账
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("COOK_RICE", 1, 0, 0, 0, 0, 100_000, Map.of("BEAN", 5L)), CONTENT);
+                in("COOK_RICE", 1, 0, 0, 0, 0, 100_000, Map.of("BEAN_MEAL", 2L)), CONTENT);
         assertEquals(2, r.completions());
         assertEquals(HomesteadConst.STOP_MATERIALS, r.stopReason());
         assertEquals(0, r.progressMs());
-        assertEquals(Map.of("BEAN", 4L), r.consumed());
+        assertEquals(Map.of("BEAN_MEAL", 2L), r.consumed());
         assertEquals(2L, r.gained().getOrDefault("RICE_MEAL", 0L));
         assertEquals(100_000, r.elapsedMs());
     }
@@ -152,12 +152,12 @@ class HomesteadEngineTest {
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 5000, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
-                Map.of("BEAN", 100L), bonus);
+                Map.of("BEAN_MEAL", 100L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
-        long saved = extras("COOK_RICE", 0, n, 2, 5000, HomesteadEngine.SALT_SAVE, 0);
-        // 柴火饭每次 2 颗豆:省料的那几次不扣
-        assertEquals(2 * n - saved, r.consumed().getOrDefault("BEAN", 0L));
+        long saved = extras("COOK_RICE", 0, n, 1, 5000, HomesteadEngine.SALT_SAVE, 0);
+        assertTrue(n > 0);
+        assertEquals(n - saved, r.consumed().getOrDefault("BEAN_MEAL", 0L));
         assertEquals(n, r.gained().getOrDefault("RICE_MEAL", 0L));
     }
 

@@ -26,6 +26,7 @@ public record EquipmentDef(
         @JsonProperty("code") String code,
         @JsonProperty("slot") String slot,
         @JsonProperty("skill") String skill,
+        @JsonProperty("craft_skill") String craftSkill,
         @JsonProperty("require_level") int requireLevel,
         @JsonProperty("source") String source,
         @JsonProperty("power") int power,

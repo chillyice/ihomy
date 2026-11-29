@@ -9,39 +9,15 @@
       $t('games.homestead.rules.pageGear'),
       $t('games.homestead.rules.pageNum'),
     ]"
+    default-wide
     body-align="stretch"
     @back="goBack"
   >
-    <template #stats>
-      <span class="gh-chip"
-        ><span>{{ $t('games.homestead.coins') }}</span
-        ><b>{{ compact(coins) }}</b></span
-      >
-      <span class="gh-chip"
-        ><span>{{ $t('games.homestead.points') }}</span
-        ><b>{{ compact(points) }}</b></span
-      >
-      <span class="gh-chip"
-        ><span>{{ $t('games.homestead.power') }}</span
-        ><b>{{ power }}</b></span
-      >
-      <span class="gh-chip"
-        ><span>{{ $t('games.homestead.index') }}</span
-        ><b>{{ compact(index) }}</b></span
-      >
-      <span class="gh-chip"
-        ><span>{{ $t('games.homestead.speed') }}</span
-        ><b>{{ currentCode ? speedPercent + '%' : '—' }}</b></span
-      >
-    </template>
-
-    <template #actions>
-      <el-button size="small" round :title="$t('games.homestead.ranking.title')" @click="openRanking">
-        <el-icon><Trophy /></el-icon>
-        <span class="hs-btn-label">{{ $t('games.homestead.ranking.title') }}</span>
-      </el-button>
-    </template>
-
+    <template #titleExtra
+      ><span class="hs-purse"
+        >{{ $t('games.homestead.coins') }} <b>{{ compact(coins) }}</b></span
+      ></template
+    >
     <template #head>
       <!-- 文字 / 图形切换(计划 §12.4):偏好跨设备同步,Alt+T 与 Esc 也在页面内 -->
       <el-button
@@ -85,7 +61,7 @@
       <ul v-else>
         <li>{{ $t('games.homestead.rules.num1') }}</li>
         <li>{{ $t('games.homestead.rules.num2') }}</li>
-        <li>{{ $t('games.homestead.rules.num3') }}</li>
+        <li>{{ $t('games.homestead.workshop.progressHint') }}</li>
         <li>{{ $t('games.homestead.rules.num4') }}</li>
       </ul>
     </template>
@@ -95,7 +71,6 @@
         v-model:offline-open="offlineOpen"
         v-model:report-open="reportOpen"
         v-model:opened-open="openedOpen"
-        v-model:rank-open="rankOpen"
         v-bind="{
           offlineInfo,
           offlineTime,
@@ -108,67 +83,34 @@
           reportItems,
           reportGear,
           openedRows,
-          rankLoading,
-          rankFailed,
-          rankRows,
-          openRanking,
           compact,
           power,
           index,
           points,
         }"
       />
-      <!-- 窄屏右栏:同一份五段组件,抽屉里滚动 -->
-      <el-drawer v-model="dockOpen" class="hs-dock-drawer" direction="rtl" size="300px" :append-to-body="!isFullscreen">
-        <template #header>
-          <span class="hs-dock-drawer-title">{{ $t('games.homestead.dock.title') }}</span>
+      <el-dialog
+        :model-value="!!guide"
+        class="dialog-md"
+        :title="guide?.name"
+        :append-to-body="!isFullscreen"
+        @update:model-value="guideCode = ''"
+      >
+        <template v-if="guide">
+          <p>{{ $t('games.homestead.category.' + guide.category) }}</p>
+          <h3>{{ $t('games.homestead.guide.uses') }}</h3>
+          <ul>
+            <li v-for="line in guide.uses" :key="line">{{ line }}</li>
+          </ul>
+          <h3>{{ $t('games.homestead.guide.sources') }}</h3>
+          <ul>
+            <li v-for="line in guide.sources" :key="line">{{ line }}</li>
+          </ul>
         </template>
-        <SideDock
-          v-bind="{
-            bagGroups,
-            itemKinds,
-            compact,
-            carryBags,
-            carryables,
-            carryAutoText,
-            busy,
-            packCarry,
-            unpackCarry,
-            useCarry,
-            taskGearRows,
-            wearTaskGear,
-            unwearTaskGear,
-            slotRows,
-            attrsNow,
-            power,
-            questInfo,
-            bpToPercent,
-          }"
-          @open-qty="onDockQty"
-          @open-pane="openDockPane"
-        />
-      </el-drawer>
+      </el-dialog>
     </template>
 
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
-      <nav v-if="!textMode" class="hs-tabs" role="tablist">
-        <button
-          v-for="tab in TABS"
-          :key="tab.value"
-          type="button"
-          class="hs-tab"
-          role="tab"
-          :class="{ 'is-on': pane === tab.value }"
-          :aria-selected="pane === tab.value"
-          @click="pane = tab.value"
-        >
-          {{ $t(tab.key) }}
-        </button>
-        <button type="button" class="hs-tab hs-dock-btn" :aria-label="$t('games.homestead.dock.title')" @click="dockOpen = true">
-          {{ $t('games.homestead.dock.title') }}
-        </button>
-      </nav>
-
       <div v-if="loading" class="hs-state"><el-skeleton :rows="6" animated /></div>
       <div v-else-if="loadError" class="hs-state">
         <p>{{ $t('games.homestead.loadFailed') }}</p>
@@ -190,16 +132,17 @@
         @exit="setTextMode(false)"
       />
 
-      <div v-else class="hs-grid" :class="{ 'is-solo': !withRail }">
-        <!-- 左栏技能门类(工作/工具两页才有) -->
-        <SkillRail v-if="withRail" v-bind="{ skillRows, activeSkill, workingSkill, selectedSkill }" @select="selectedSkill = $event" />
-
-        <section class="hs-main">
-          <WorkPane
-            v-if="pane === 'WORK'"
+      <div v-else class="hs-grid">
+        <SkillRail
+          :skill-rows="skillRows"
+          :selected="pane === 'WORK' ? activeSkill : pane"
+          :working-skill="workingSkill"
+          @select="navigate"
+        />
+        <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
+          <CurrentWork
+            v-if="currentAction || pane === 'WORK'"
             v-bind="{
-              actionRows,
-              bonusChips,
               bpToPercent,
               buffRows,
               busy,
@@ -216,10 +159,53 @@
               pickName,
               progressStyle,
               remainingSec,
-              startAction,
               stopAction,
             }"
           />
+          <template v-if="pane === 'WORK'">
+            <div class="hs-work-heading">
+              <h2>{{ skillRows.find((row) => row.code === activeSkill)?.name }}</h2>
+              <span>{{ $t('games.homestead.level', { n: skillRows.find((row) => row.code === activeSkill)?.level }) }}</span>
+            </div>
+            <div v-if="sections.length > 1" class="hs-work-choices">
+              <button
+                v-for="part in sections"
+                :key="part.key"
+                class="hs-filter-chip"
+                :aria-pressed="part.key === section"
+                :class="{ 'is-on': part.key === section }"
+                @click="section = part.key"
+              >
+                {{ part.name }}
+              </button>
+            </div>
+            <WorkshopPane
+              :item-name="itemName"
+              @inspect="inspectItem"
+              v-if="section === 'craft'"
+              :tools="tradeTools"
+              :gear="tradeGear"
+              v-bind="{ busy, craftTool, craftGear }"
+            />
+            <WorkPane
+              v-else
+              :key="section"
+              :action-rows="visibleActions"
+              v-bind="{ busy, startAction, stopAction }"
+              @inspect="inspectItem"
+            />
+          </template>
+          <template v-else-if="pane === 'ENHANCE'">
+            <h2 class="hs-work-heading">{{ $t('games.homestead.gear.enhance') }}</h2>
+            <WorkshopPane
+              :item-name="itemName"
+              @inspect="inspectItem"
+              enhancing
+              :tools="ownedTools"
+              :gear="gearInstRows"
+              v-bind="{ busy, charmQty, isCharm, toggleCharm, enhanceToolRow, enhanceGear, repairTool, repairGear }"
+            />
+          </template>
           <BagPane
             v-else-if="pane === 'BAG'"
             v-bind="{
@@ -245,13 +231,12 @@
               useCarry,
             }"
             v-model:qty-value="qtyValue"
-          />
-          <ToolPane
-            v-else-if="pane === 'TOOLS'"
-            v-bind="{ busy, charmQty, craftTool, crownTool, crownToolCostText, enhanceToolRow, isCharm, repairTool, toggleCharm, toolRows }"
+            @inspect="inspectItem"
           />
           <GearPane
             v-else-if="pane === 'GEAR'"
+            :attribute-summary="attributeSummary"
+            :tools="ownedTools"
             v-bind="{
               AUTO_FOCUS,
               applyLoadout,
@@ -262,22 +247,19 @@
               autoWear,
               busy,
               buyLoadout,
-              charmQty,
               coins,
               compact,
               confirmAscend,
-              craftGear,
-              craftRows,
               crownMeta,
               crownSet,
+              crownTool,
+              crownToolCostText,
               crownSetCostText,
               dismantleGear,
-              enhanceGear,
               filterFamily,
               gearFamilies,
               gearRows,
               index,
-              isCharm,
               loadoutFree,
               loadoutNames,
               loadoutRows,
@@ -285,7 +267,6 @@
               power,
               refineCostText,
               refineGear,
-              repairGear,
               rerollCostText,
               rerollGear,
               saveLoadout,
@@ -293,7 +274,6 @@
               setRows,
               slotName,
               slotRows,
-              toggleCharm,
               toggleLock,
               togglePad,
               unwearInstance,
@@ -357,33 +337,6 @@
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding }" />
         </section>
-
-        <!-- 右栏常驻五段:桌面够宽时是第三列,窄屏由顶部「行囊」键拉出抽屉 -->
-        <SideDock
-          v-if="!textMode"
-          v-bind="{
-            bagGroups,
-            itemKinds,
-            compact,
-            carryBags,
-            carryables,
-            carryAutoText,
-            busy,
-            packCarry,
-            unpackCarry,
-            useCarry,
-            taskGearRows,
-            wearTaskGear,
-            unwearTaskGear,
-            slotRows,
-            attrsNow,
-            power,
-            questInfo,
-            bpToPercent,
-          }"
-          @open-qty="onDockQty"
-          @open-pane="pane = $event"
-        />
       </div>
     </div>
   </GameShell>
@@ -391,30 +344,33 @@
 
 <script setup>
 // 小院慢生活(放置):页面只做外壳与页签编排,状态与展示行全部来自 useHomestead。
-import { Trophy } from '@element-plus/icons-vue'
+import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import TextMode from '@/components/games/TextMode.vue'
 import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
-import ToolPane from './homestead/ToolPane.vue'
+import WorkshopPane from './homestead/WorkshopPane.vue'
+import CurrentWork from './homestead/CurrentWork.vue'
 import GearPane from './homestead/GearPane.vue'
 import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
-import SideDock from './homestead/SideDock.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const {
+  attributeSummary,
   AUTO_FOCUS,
-  openRanking,
   loadState,
   pickName,
   bpToPercent,
   dismantleGear,
-  TABS,
+  guideCode,
+  guide,
+  inspectItem,
+  gearInstRows,
   locale,
   shellEl,
   isFullscreen,
@@ -431,20 +387,13 @@ const {
   openedOpen,
   loadoutNames,
   setLoadoutName,
-  rankOpen,
-  rankLoading,
-  rankFailed,
-  rankRows,
   coins,
   points,
   power,
-  attrsNow,
   combat,
   combatWinPercent,
   index,
-  currentCode,
   compact,
-  withRail,
   gearFamilies,
   loadoutFree,
   rerollCostText,
@@ -466,9 +415,7 @@ const {
   currentYieldText,
   currentMaterialsOut,
   remainingSec,
-  speedPercent,
   progressStyle,
-  bonusChips,
   buffRows,
   actionRows,
   market,
@@ -572,75 +519,70 @@ const {
   runTextCommand,
 } = useHomestead()
 
-/** 右栏「卖/用」:跳到物品页并直接展开该物品的数量选择器 */
-const dockOpen = ref(false)
-const onDockQty = (item, mode) => {
-  pane.value = 'BAG'
-  openQty(item, mode)
-  dockOpen.value = false
+const { t } = useI18n()
+const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
+const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
+const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
+const section = ref('work')
+const categories = {
+  STONE: { primary: 'mining', other: 'stone', codes: ['MINE_IRON_ORE', 'MINE_COAL', 'MINE_JADE', 'DIG_METEOR', 'MINE_STARSTONE'] },
+  CRAFT: { primary: 'components', other: 'furniture', codes: ['SAW_PLANK', 'COOPER_BUCKET', 'CRAFT_BASIN', 'CRAFT_BOX'] },
+  DAIRY: { primary: 'milling', other: 'dairy', codes: ['MILL_BEANS', 'PRESS_BERRIES', 'MILL_FLOUR', 'MAKE_MALT'] },
+  SMITH: {
+    primary: 'metals',
+    other: 'finishing',
+    codes: ['SMELT_IRON', 'MAKE_STEEL', 'SIFT_IRON_SAND', 'FORGE_STAR_STEEL', 'SMELT_DARK_IRON', 'TEMPER_COLD_IRON', 'HUNDRED_FORGINGS'],
+  },
 }
-/** 抽屉里的「去穿戴/换页」:收起抽屉再显示主区,否则点完看不到结果 */
-const openDockPane = (next) => {
-  pane.value = next
-  dockOpen.value = false
+const sections = computed(() => {
+  const group = categories[activeSkill.value]
+  const parts = [{ key: 'work', name: group ? t('games.homestead.workshop.' + group.primary) : t('games.homestead.tabWork') }]
+  if (group) parts.push({ key: 'other', name: t('games.homestead.workshop.' + group.other) })
+  if (activeSkill.value === 'SALVAGE') parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
+  if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
+  return parts
+})
+const visibleActions = computed(() => {
+  const group = categories[activeSkill.value]
+  return actionRows.value.filter((row) =>
+    group
+      ? group.codes.includes(row.code) === (section.value === 'work')
+      : row.code.startsWith('RECYCLE_') === (section.value === 'recycle'),
+  )
+})
+function navigate(code) {
+  if (skillRows.value.some((s) => s.code === code)) {
+    selectedSkill.value = code
+    pane.value = 'WORK'
+  } else pane.value = code
 }
+watch([activeSkill, pane], () => {
+  section.value = 'work'
+})
 </script>
 
 <style>
-/* 页面结构:六个页签(工作/物品/工具/装备/探险/场地)常驻顶部;
-   工作与工具两页左侧挂技能门类栏,其余四页整幅铺开(12 槽网格与区域卡都需要宽度)。 */
+.hs-purse {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.hs-purse b {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
 .hs-wrap {
+  --gs-accent: var(--color-green);
   display: flex;
   flex-direction: column;
-  gap: var(--gs-gap);
   width: 100%;
   height: 100%;
   min-height: 0;
-}
-.hs-tabs {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-/* 文字/图形切换:文字按钮,不能套 .gs-icon-btn(那个是正方形图标键) */
-.hs-mode-btn {
-  flex: 0 0 auto;
-}
-.hs-wrap.is-text {
-  gap: 0;
+  color: var(--color-text);
 }
 .hs-text {
   flex: 1 1 auto;
   min-height: 0;
-}
-.hs-tab {
-  flex: 1 1 0;
-  min-width: 62px;
-  height: var(--gs-control-h);
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--gs-radius);
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.hs-tab.is-on {
-  border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 10%);
-  color: var(--gs-accent);
-  font-weight: 600;
-}
-/* 头部「家庭榜」键:窄屏只留图标(与规则键同口径) */
-.hs-btn-label {
-  margin-left: 4px;
-}
-@media (max-width: 480px) {
-  .hs-btn-label {
-    display: none;
-  }
 }
 .hs-state {
   display: flex;
@@ -655,283 +597,105 @@ const openDockPane = (next) => {
   font-size: 13px;
 }
 .hs-grid {
-  flex: 1 1 auto;
-  min-height: 0;
   display: grid;
-  /* 站点内容列最宽 836px:168 门类 + 其余留给主区(装备 12 槽 / 探险区域卡都在主区里) */
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: var(--gs-gap);
-}
-.hs-grid.is-solo {
-  grid-template-columns: minmax(0, 1fr);
-}
-/* 右栏常驻五段(行囊):默认收起,容器够宽才升成第三列(见文件末 @container 1000px) */
-.hs-dock {
-  display: none;
-}
-.hs-tab.hs-dock-btn {
-  margin-left: auto;
-}
-/* 抽屉里同一份组件必须显示:抽屉 teleport 到 body,不受上面容器规则约束 */
-.hs-dock-drawer .hs-dock {
-  display: flex;
-}
-.hs-dock {
-  flex-direction: column;
-  gap: 8px;
+  grid-template-columns: clamp(150px, 18%, 214px) minmax(0, 1fr);
+  flex: 1;
+  gap: clamp(10px, 2cqw, 26px);
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
-.hs-dock-sec {
-  flex: 0 0 auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 45%);
-  overflow: hidden;
+.hs-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(210px, 1fr);
+  align-items: start;
+  gap: clamp(10px, 1.5cqw, 18px);
 }
-.hs-dock-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.hs-bench > .hs-inspector {
+  position: sticky;
+  top: 0;
+}
+.hs-inspector .hs-card-head {
   width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
 }
-.hs-dock-head em {
-  flex: 0 0 auto;
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-  font-style: normal;
-  font-weight: 400;
+.hs-inspector .hs-card-name {
+  font-size: 17px;
 }
-.hs-dock-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 210px;
-  padding: 0 8px 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.hs-inspector .hs-card-line {
+  font-size: 13px;
+  line-height: 1.6;
 }
-.hs-dock-empty {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+.hs-bag-group + .hs-bag-group {
+  margin-top: 12px;
 }
-.hs-dock-sub {
-  margin: 2px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-}
-.hs-dock-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 55%);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-}
-button.hs-dock-row {
-  cursor: pointer;
-}
-.hs-dock-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hs-dock-qty {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-}
-.hs-dock-acts {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 3px;
-}
-.hs-dock-act {
-  padding: 1px 5px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: none;
-  color: var(--gs-accent);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.hs-dock-act.is-pack {
-  color: var(--color-text-secondary);
-}
-.hs-dock-act:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.hs-dock-gear {
-  flex: 0 0 auto;
-  max-width: 96px;
-  overflow: hidden;
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hs-dock-gear.is-uncommon {
-  color: #4f9d69;
-}
-.hs-dock-gear.is-rare {
-  color: #4a7fd4;
-}
-.hs-dock-gear.is-epic {
-  color: #a05ad4;
-}
-.hs-dock-gear.is-legendary {
-  color: #d9903a;
-}
-.hs-dock-power {
-  flex: 0 0 auto;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-.hs-dock-none {
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-}
-.hs-dock-jump {
-  margin-top: 2px;
-  padding: 4px 6px;
-  border: 1px dashed var(--color-border);
-  border-radius: 8px;
-  background: none;
-  color: var(--gs-accent);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.hs-dock-stat {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-.hs-dock-stat b {
-  color: inherit;
-  font-variant-numeric: tabular-nums;
-}
-.hs-dock-carry {
-  font-size: 12px;
-}
-.hs-dock-drawer-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* --- 技能门类 --- */
-.hs-rail {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.hs-skill {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 45%);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-}
-.hs-skill.is-on {
-  border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 9%);
-}
-.hs-skill-icon {
-  flex: 0 0 auto;
-  font-size: 15px;
-  line-height: 1;
-}
-.hs-skill-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.hs-skill-name {
-  overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hs-skill.is-working .hs-skill-name::after {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-left: 4px;
-  border-radius: 50%;
-  background: var(--gs-accent);
-  vertical-align: middle;
-  animation: hs-pulse 1.8s ease-in-out infinite;
-}
-@keyframes hs-pulse {
-  50% {
-    opacity: 0.25;
+@container (max-width:840px) {
+  .hs-bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hs-bench > .hs-inspector {
+    position: static;
+    grid-row: 1;
   }
 }
-.hs-skill-bar {
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: rgb(var(--color-brand-rgb) / 14%);
-  overflow: hidden;
+.hs-work-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 2px;
+  font-size: 22px;
+  font-weight: 650;
 }
-.hs-skill-bar b {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--gs-accent);
-  transition: width 0.4s ease;
+.hs-work-heading h2 {
+  margin: 0;
+  font-size: inherit;
 }
-.hs-skill-lv {
-  flex: 0 0 auto;
-  font-size: 10.5px;
+.hs-work-heading span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.hs-work-choices,
+.hs-recipe-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hs-recipe-line strong {
+  font-size: 12px;
   color: var(--color-text-secondary);
 }
-
-/* --- 主区:当前工作 + 各页签内容 --- */
+.hs-inspector {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 4%);
+  font-size: 13px;
+}
+.hs-inspector h3,
+.hs-inspector p {
+  margin: 0;
+}
+.hs-inspector .hs-card-go {
+  min-width: 100px;
+  min-height: 32px;
+}
+.hs-inspector .hs-mini {
+  min-height: 28px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+.hs-short {
+  color: var(--color-danger);
+}
+.hs-wrap summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding-block: 6px;
+}
 .hs-main {
   min-width: 0;
   min-height: 0;
@@ -1003,16 +767,6 @@ button.hs-dock-row {
   border-radius: inherit;
   background: var(--gs-accent);
   transform-origin: left center;
-  animation: hs-sweep var(--hs-per, 3000ms) linear infinite;
-  animation-delay: var(--hs-delay, 0ms);
-}
-@keyframes hs-sweep {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
 }
 .hs-now-foot {
   display: flex;
@@ -2226,53 +1980,6 @@ button.hs-dock-row {
   padding: 0;
   list-style: none;
 }
-.hs-rank {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.hs-rank-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  font-size: 12.5px;
-}
-.hs-rank-row.is-me {
-  background: rgb(var(--color-brand-rgb) / 10%);
-  font-weight: 600;
-}
-.hs-rank-no {
-  flex: 0 0 22px;
-  color: var(--color-text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-.hs-rank-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hs-rank-name em {
-  margin-left: 5px;
-  font-size: 10.5px;
-  font-style: normal;
-  font-weight: 400;
-  color: var(--gs-accent);
-}
-.hs-rank-score {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-}
-.hs-rank-loading {
-  padding: 6px 0;
-}
-
 /* 任务板 */
 .hs-quest-token {
   flex: 0 0 auto;
@@ -2439,107 +2146,22 @@ button.hs-dock-row {
   opacity: 0.72;
 }
 
-/* --- 中等宽度(容器 <780):门类变顶部横条,主区整块纵向滚动 ---
-   断点按游戏区实际宽度定而不是视口:站点内容列最宽 836px,写 979 的话桌面永远进不了两栏 */
-@container (max-width: 779px) {
+@container (max-width:680px) {
   .hs-grid {
-    display: block;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .hs-rail {
-    /* 换行而不是横向滚动条:窄桌面/平板上滚轮推不动横条(UI §11b 也不鼓励裸横滚) */
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: var(--gs-gap);
-    overflow: visible;
-  }
-  .hs-skill {
-    flex: 1 1 128px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
   }
   .hs-main {
-    overflow: visible;
-  }
-  .hs-cards {
-    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+    min-height: 0;
   }
   .hs-inst-grid,
   .hs-craft-grid,
-  .hs-region-grid,
   .hs-shop-grid,
-  .hs-set-grid,
-  .hs-quest-grid {
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  }
-}
-
-/* --- 手机(容器 <660):页签换行,门类收成一行可横划的条 --- */
-@container (max-width: 659px) {
-  .hs-tab {
-    flex: 1 1 calc(33% - 6px);
-    min-width: 0;
-  }
-  /* 工作页高度有限,门类回一行可横划的条(触屏习惯动作);隐藏原生滚动条,不占布局盒 */
-  .hs-rail {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin-bottom: var(--gs-gap);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .hs-rail::-webkit-scrollbar {
-    display: none;
-  }
-  .hs-skill {
-    flex: 0 0 138px;
-  }
-  .hs-slots {
-    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-  }
-  .hs-bag-grid,
-  .hs-inst-grid,
-  .hs-craft-grid,
-  .hs-region-grid,
-  .hs-shop-grid,
-  .hs-set-grid,
-  .hs-loadout-grid,
-  .hs-tools,
-  .hs-yard-grid,
   .hs-quest-grid,
+  .hs-region-grid,
   .hs-taskgear {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* --- 宽容器(容器 >=1000):右栏行囊升为第三列,页签上的「行囊」键让位 --- */
-@container (min-width: 1000px) {
-  .hs-grid {
-    grid-template-columns: 168px minmax(0, 1fr) 232px;
-  }
-  .hs-grid.is-solo {
-    grid-template-columns: minmax(0, 1fr) 232px;
-  }
-  .hs-dock {
-    display: flex;
-  }
-  .hs-tab.hs-dock-btn {
-    display: none;
-  }
-}
-
-/* 鼠标设备(含窄窗口的桌面)不靠横划取门类:把门类条换成换行铺开,滚轮即可看到全部 */
-@media (hover: hover) {
-  @container (max-width: 659px) {
-    .hs-rail {
-      flex-wrap: wrap;
-      overflow: visible;
-    }
-    .hs-skill {
-      flex: 1 1 128px;
-    }
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   }
 }
 </style>

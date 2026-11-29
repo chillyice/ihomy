@@ -16,6 +16,7 @@ public record ToolDef(
         @JsonProperty("code") String code,
         @JsonProperty("action") String action,
         @JsonProperty("skill") String skill,
+        @JsonProperty("craft_skill") String craftSkill,
         @JsonProperty("name") String name,
         @JsonProperty("name_en") String nameEn,
         @JsonProperty("desc") String desc,

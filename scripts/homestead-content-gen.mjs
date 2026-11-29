@@ -264,28 +264,28 @@ const SKILLS = [
 
   {
     code: 'COOKING', kind: 'PROCESS', tier: [
-      ['RICE_MEAL', '柴火饭', 'Wood-fire Rice', 'FOOD', 12, ['SPEED', 'ALL', 600, 20]],
-      ['FISH_SOUP', '溪鱼汤', 'Fish Soup', 'FOOD', 30, ['SPEED', 'ALL', 800, 20]],
-      ['MUSHROOM_STEW', '菌菇煲', 'Mushroom Stew', 'FOOD', 66, ['XP', 'ALL', 1000, 25]],
-      ['HONEY_FRUIT', '蜜渍果', 'Honeyed Fruit', 'FOOD', 130, ['XP', 'ALL', 1200, 25]],
-      ['HERBAL_FEAST', '百草宴', 'Herbal Feast', 'FOOD', 280, ['SPEED', 'ALL', 1500, 20]],
-      ['BUDDHA_JUMP', '佛跳墙', 'Buddha Jumps Over the Wall', 'FOOD', 640, ['XP', 'ALL', 1500, 25]],
-      ['EIGHT_TREASURE', '八珍席', 'Eight Treasure Banquet', 'FOOD', 1450, ['SPEED', 'ALL', 1500, 30]],
-      ['IMPERIAL_DISH', '御膳', 'Imperial Dish', 'FOOD', 3300, ['XP', 'ALL', 1800, 30]],
-      ['IMMORTAL_BANQUET', '仙宴', 'Immortal Banquet', 'FOOD', 7600, ['SPEED', 'ALL', 2000, 30]],
+      ['RICE_MEAL', '豆面饼', 'Bean flatbread', 'FOOD', 29, ['SPEED', 'ALL', 600, 20]],
+      ['FISH_SOUP', '溪鱼汤', 'Fish Soup', 'FOOD', 81, ['SPEED', 'ALL', 800, 20]],
+      ['MUSHROOM_STEW', '菌菇煲', 'Mushroom Stew', 'FOOD', 105, ['XP', 'ALL', 1000, 25]],
+      ['HONEY_FRUIT', '蜜渍果', 'Honeyed Fruit', 'FOOD', 135, ['XP', 'ALL', 1200, 25]],
+      ['HERBAL_FEAST', '百草宴', 'Herbal Feast', 'FOOD', 226, ['SPEED', 'ALL', 1500, 20]],
+      ['BUDDHA_JUMP', '佛跳墙', 'Buddha Jumps Over the Wall', 'FOOD', 874, ['XP', 'ALL', 1500, 25]],
+      ['EIGHT_TREASURE', '八珍席', 'Eight Treasure Banquet', 'FOOD', 1596, ['SPEED', 'ALL', 1500, 30]],
+      ['IMPERIAL_DISH', '御膳', 'Imperial Dish', 'FOOD', 4294, ['XP', 'ALL', 1800, 30]],
+      ['IMMORTAL_BANQUET', '仙宴', 'Immortal Banquet', 'FOOD', 11020, ['SPEED', 'ALL', 2000, 30]],
     ],
     combat: [
-      ['FIELD_RATION', '行军干粮', 'Field Ration', 'FOOD', 260, ['HEAL', 'COMBAT', 800, 20]],
-      ['HERBAL_MEAL', '药膳', 'Medicinal Meal', 'FOOD', 700, ['HEAL', 'COMBAT', 1200, 30]],
-      ['NINE_TREASURE_STEW', '九珍炖', 'Nine Treasure Stew', 'FOOD', 6200, ['HEAL', 'COMBAT', 1800, 40]],
-      ['FEAST_OF_VALOR', '壮行宴', 'Feast of Valor', 'FOOD', 15000, ['HEAL', 'COMBAT', 2500, 45]],
+      ['FIELD_RATION', '行军干粮', 'Field Ration', 'FOOD', 2326, ['HEAL', 'COMBAT', 800, 20]],
+      ['HERBAL_MEAL', '药膳', 'Medicinal Meal', 'FOOD', 6262, ['HEAL', 'COMBAT', 1200, 30]],
+      ['NINE_TREASURE_STEW', '九珍炖', 'Nine Treasure Stew', 'FOOD', 48431, ['HEAL', 'COMBAT', 1800, 40]],
+      ['FEAST_OF_VALOR', '壮行宴', 'Feast of Valor', 'FOOD', 75924, ['HEAL', 'COMBAT', 2500, 45]],
     ],
     rares: [
       ['STAR_SHARD', '星辉碎屑', 'Star Shard', 'RARE', 25, 2, 100],
       ['CHEF_SCROLL', '食神谱', 'Chef God Scroll', 'LEGEND', 120, 300, 3200],
     ],
     actions: [
-      ['COOK_RICE', '焖柴火饭', 'Steam Wood-fire Rice'],
+      ['COOK_RICE', '烙豆面饼', 'Cook bean flatbread'],
       ['COOK_SOUP', '煮溪鱼汤', 'Cook Fish Soup'],
       ['COOK_STEW', '炖菌菇煲', 'Braise Mushroom Stew'],
       ['COOK_HONEY_FRUIT', '熬蜜渍果', 'Simmer Honeyed Fruit'],
@@ -321,19 +321,19 @@ const SKILLS = [
   },
   {
     code: 'BREWING', kind: 'PROCESS', tier: [
-      ['BERRY_WINE', '莓子酿', 'Berry Wine', 'DRINK', 16, ['SPEED', 'ALL', 500, 20]],
-      ['MINT_DEW', '薄荷露', 'Mint Dew', 'DRINK', 36, ['XP', 'ALL', 600, 25]],
-      ['SPRING_BREW', '清泉酿', 'Spring Brew', 'DRINK', 75, ['SPEED', 'ALL', 700, 20]],
+      ['BERRY_WINE', '莓子酿', 'Berry Wine', 'DRINK', 20, ['SPEED', 'ALL', 500, 20]],
+      ['MINT_DEW', '薄荷露', 'Mint Dew', 'DRINK', 43, ['XP', 'ALL', 600, 25]],
+      ['SPRING_BREW', '清泉酿', 'Spring Brew', 'DRINK', 44, ['SPEED', 'ALL', 700, 20]],
       ['AGED_WINE', '陈年酿', 'Aged Wine', 'DRINK', 170, ['XP', 'ALL', 800, 25]],
-      ['GINSENG_BREW', '参茸酒', 'Ginseng Brew', 'DRINK', 400, ['RARE', 'ALL', 800, 25]],
-      ['HUA_DIAO', '花雕', 'Hua Diao', 'DRINK', 940, ['RARE', 'ALL', 1000, 25]],
-      ['NU_ER_HONG', '女儿红', "Nu'er Hong", 'DRINK', 2100, ['RARE', 'ALL', 1200, 30]],
-      ['DRAGON_BREW', '龙涎酿', 'Dragon Brew', 'DRINK', 4700, ['RARE', 'ALL', 1300, 30]],
-      ['IMMORTAL_BREW', '仙醪', 'Immortal Brew', 'DRINK', 10500, ['RARE', 'ALL', 1500, 30]],
+      ['GINSENG_BREW', '参茸酒', 'Ginseng Brew', 'DRINK', 380, ['RARE', 'ALL', 800, 25]],
+      ['HUA_DIAO', '花雕', 'Hua Diao', 'DRINK', 1299, ['RARE', 'ALL', 1000, 25]],
+      ['NU_ER_HONG', '女儿红', "Nu'er Hong", 'DRINK', 2413, ['RARE', 'ALL', 1200, 30]],
+      ['DRAGON_BREW', '龙涎酿', 'Dragon Brew', 'DRINK', 7998, ['RARE', 'ALL', 1300, 30]],
+      ['IMMORTAL_BREW', '仙醪', 'Immortal Brew', 'DRINK', 9715, ['RARE', 'ALL', 1500, 30]],
     ],
     combat: [
-      ['BRAVE_WINE', '壮行酒', 'Wine of Valor', 'DRINK', 420, ['POWER', 'COMBAT', 600, 20]],
-      ['FIRE_BREW', '烈火酿', 'Fire Brew', 'DRINK', 3600, ['POWER', 'COMBAT', 1200, 30]],
+      ['BRAVE_WINE', '壮行酒', 'Wine of Valor', 'DRINK', 280, ['POWER', 'COMBAT', 600, 20]],
+      ['FIRE_BREW', '烈火酿', 'Fire Brew', 'DRINK', 1889, ['POWER', 'COMBAT', 1200, 30]],
     ],
     rares: [
       ['WINE_YEAST_CRYSTAL', '酒曲晶', 'Wine Yeast Crystal', 'RARE', 25, 2, 95],
@@ -366,8 +366,8 @@ const SKILLS = [
       null, null, null,
     ],
     mastery: [
-      { inputs: [['DRAGON_BREW', 2], ['BARLEY', 2]], yields: [['BRAVE_WINE', 1]] },
-      { inputs: [['IMMORTAL_BREW', 2], ['SESAME', 2]], yields: [['FIRE_BREW', 1]] },
+      { inputs: [['DRAGON_BREW', 2], ['BARLEY', 2]], yields: [['IMMORTAL_BREW', 3]] },
+      { inputs: [['IMMORTAL_BREW', 2], ['SESAME', 2]], yields: [['FIRE_BREW', 20]] },
     ],
     workshop: {
       inputs: [['AGED_WINE', 1], ['HUA_DIAO', 1]],
@@ -377,15 +377,18 @@ const SKILLS = [
   },
   {
     code: 'DAIRY', kind: 'PROCESS', tier: [
-      ['FRESH_CHEESE', '鲜酪', 'Fresh Cheese', 'FOOD', 24, ['YIELD', 'ALL', 500, 30]],
-      ['BUTTER', '黄油', 'Butter', 'FOOD', 48, ['YIELD', 'ALL', 600, 30]],
-      ['AGED_CHEESE', '熟成酪', 'Aged Cheese', 'FOOD', 100, ['YIELD', 'ALL', 800, 30]],
-      ['CREAM_CAKE', '奶糕', 'Cream Cake', 'FOOD', 190, ['YIELD', 'ALL', 800, 45]],
-      ['CASHMERE_CHEESE', '绒酪', 'Cashmere Cheese', 'FOOD', 380, ['YIELD', 'ALL', 1000, 45]],
-      ['GHEE', '酥油', 'Ghee', 'FOOD', 900, ['YIELD', 'ALL', 1200, 45]],
-      ['MILK_TEA', '奶茶', 'Milk Tea', 'DRINK', 2100, ['SPEED', 'ALL', 700, 30]],
-      ['BUTTER_TEA', '酥油茶', 'Butter Tea', 'DRINK', 4900, ['SPEED', 'ALL', 800, 30]],
-      ['JADE_MILK', '玉乳饮', 'Jade Milk', 'DRINK', 11000, ['HEAL', 'COMBAT', 1000, 30]],
+      ['FRESH_CHEESE', '鲜酪', 'Fresh Cheese', 'FOOD', 34, ['YIELD', 'ALL', 500, 30]],
+      ['BUTTER', '黄油', 'Butter', 'FOOD', 129, ['YIELD', 'ALL', 600, 30]],
+      ['AGED_CHEESE', '熟成酪', 'Aged Cheese', 'FOOD', 130, ['YIELD', 'ALL', 800, 30]],
+      ['CREAM_CAKE', '奶糕', 'Cream Cake', 'FOOD', 302, ['YIELD', 'ALL', 800, 45]],
+      ['CASHMERE_CHEESE', '绒酪', 'Cashmere Cheese', 'FOOD', 296, ['YIELD', 'ALL', 1000, 45]],
+      ['GHEE', '酥油', 'Ghee', 'FOOD', 514, ['YIELD', 'ALL', 1200, 45]],
+      ['MILK_TEA', '奶茶', 'Milk Tea', 'DRINK', 152, ['SPEED', 'ALL', 700, 30]],
+      ['MILK_SKIN', '奶皮子', 'Milk Skin', 'FOOD', 999, ['YIELD', 'ALL', 900, 30]],
+      ['JADE_MILK', '玉乳饮', 'Jade Milk', 'DRINK', 1539, ['HEAL', 'COMBAT', 1000, 30]],
+    ],
+    extra: [
+      ['BUTTER_TEA', '酥油茶', 'Butter Tea', 'DRINK', 492, ['SPEED', 'ALL', 800, 30]],
     ],
     rares: [
       ['MILK_GOLD', '奶酥金', 'Milk Gold', 'RARE', 25, 2, 85],
@@ -418,25 +421,25 @@ const SKILLS = [
       null, null, null,
     ],
     mastery: [
-      { inputs: [['GHEE', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 2]] },
-      { inputs: [['GHEE', 3], ['BUTTER', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 3]] },
+      { inputs: [['GHEE', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 5]] },
+      { inputs: [['GHEE', 3], ['BUTTER', 2], ['QILIN_HORN', 1]], yields: [['JADE_MILK', 6]] },
     ],
     workshop: {
       inputs: [['AGED_CHEESE', 1], ['BUTTER', 1]],
-      yields: [['MILK_TEA', 2], ['BUTTER_TEA', 1]],
+      yields: [['BUTTER_TEA', 1]],
     },
   },
   {
     code: 'SEWING', kind: 'PROCESS', tier: [
-      ['LINEN_CLOTH', '亚麻布', 'Linen Cloth', 'PRODUCT', 18],
-      ['WOOL_CLOTH', '羊毛呢', 'Wool Cloth', 'PRODUCT', 42],
-      ['SILK_BOLT', '绢帛', 'Silk Bolt', 'PRODUCT', 95],
-      ['PADDED_COAT', '棉袍', 'Padded Coat', 'PRODUCT', 180],
-      ['BROCADE', '云锦', 'Brocade', 'PRODUCT', 350],
-      ['SHU_BROCADE', '蜀锦', 'Shu Brocade', 'PRODUCT', 820],
-      ['MERMAID_SILK', '鲛绡', 'Mermaid Silk', 'PRODUCT', 1900],
-      ['DRAGON_SATIN', '龙绸', 'Dragon Satin', 'PRODUCT', 4400],
-      ['SILKWORM_ROBE', '天蚕衣', 'Silkworm Robe', 'PRODUCT', 10200],
+      ['LINEN_CLOTH', '亚麻布', 'Linen Cloth', 'PRODUCT', 51],
+      ['WOOL_CLOTH', '羊毛呢', 'Wool Cloth', 'PRODUCT', 76],
+      ['SILK_BOLT', '绢帛', 'Silk Bolt', 'PRODUCT', 388],
+      ['PADDED_COAT', '棉袍', 'Padded Coat', 'PRODUCT', 484],
+      ['BROCADE', '云锦', 'Brocade', 'PRODUCT', 1640],
+      ['SHU_BROCADE', '蜀锦', 'Shu Brocade', 'PRODUCT', 1990],
+      ['MERMAID_SILK', '鲛绡', 'Mermaid Silk', 'PRODUCT', 5325],
+      ['DRAGON_SATIN', '龙绸', 'Dragon Satin', 'PRODUCT', 10894],
+      ['SILKWORM_ROBE', '天蚕衣', 'Silkworm Robe', 'PRODUCT', 21199],
     ],
     rares: [
       ['GOLD_SILK', '金蚕丝', 'Golden Silk', 'RARE', 25, 2, 105],
@@ -469,8 +472,8 @@ const SKILLS = [
       null, null, null,
     ],
     mastery: [
-      { inputs: [['BROCADE', 3], ['LINEN_CLOTH', 5]], yields: [['SILKWORM_ROBE', 2]] },
-      { inputs: [['DRAGON_SATIN', 2], ['SHU_BROCADE', 2]], yields: [['SILKWORM_ROBE', 3]] },
+      { inputs: [['BROCADE', 7], ['LINEN_CLOTH', 11]], yields: [['SILKWORM_ROBE', 1]] },
+      { inputs: [['DRAGON_SATIN', 2], ['SHU_BROCADE', 2]], yields: [['SILKWORM_ROBE', 2]] },
     ],
     workshop: {
       inputs: [['FLAX', 5], ['SILK_LEAF', 4]],
@@ -480,15 +483,15 @@ const SKILLS = [
   },
   {
     code: 'CRAFT', kind: 'PROCESS', tier: [
-      ['WOODEN_BASIN', '木盆', 'Wooden Basin', 'PRODUCT', 16],
-      ['WOODEN_STOOL', '木凳', 'Wooden Stool', 'PRODUCT', 36],
-      ['STONE_MILL', '石磨', 'Stone Mill', 'PRODUCT', 80],
-      ['WOODEN_BOX', '木匣', 'Wooden Box', 'PRODUCT', 180],
-      ['REDWOOD_CABINET', '红木柜', 'Redwood Cabinet', 'PRODUCT', 390],
-      ['CARVED_SHELF', '雕花架', 'Carved Shelf', 'PRODUCT', 900],
-      ['SANDALWOOD_SCREEN', '紫檀屏', 'Sandalwood Screen', 'PRODUCT', 2100],
-      ['MECHANISM_BOX', '机关匣', 'Mechanism Box', 'PRODUCT', 4800],
-      ['LU_BAN_LOCK', '鲁班锁', 'Lu Ban Lock', 'PRODUCT', 11000],
+      ['WOODEN_BASIN', '木盆', 'Wooden Basin', 'PRODUCT', 15],
+      ['WOODEN_STOOL', '木凳', 'Wooden Stool', 'PRODUCT', 38],
+      ['STONE_MILL', '石磨', 'Stone Mill', 'PRODUCT', 61],
+      ['WOODEN_BOX', '木匣', 'Wooden Box', 'PRODUCT', 179],
+      ['REDWOOD_CABINET', '红木柜', 'Redwood Cabinet', 'PRODUCT', 446],
+      ['CARVED_SHELF', '雕花架', 'Carved Shelf', 'PRODUCT', 1112],
+      ['SANDALWOOD_SCREEN', '紫檀屏', 'Sandalwood Screen', 'PRODUCT', 1319],
+      ['MECHANISM_BOX', '机关匣', 'Mechanism Box', 'PRODUCT', 6612],
+      ['LU_BAN_LOCK', '鲁班锁', 'Lu Ban Lock', 'PRODUCT', 8208],
     ],
     rares: [
       ['LU_BAN_RULER', '鲁班尺', 'Lu Ban Ruler', 'RARE', 25, 2, 110],
@@ -521,13 +524,13 @@ const SKILLS = [
       null, null, null,
     ],
     mastery: [
-      { inputs: [['REDWOOD_CABINET', 2], ['JADE_ORE', 3]], yields: [['LU_BAN_LOCK', 2]] },
-      { inputs: [['IRON_BIRCH', 2], ['QUARTZ', 3]], yields: [['LU_BAN_LOCK', 3]] },
+      { inputs: [['BLACK_EBONY', 2], ['JADE_ORE', 3]], yields: [['MECHANISM_BOX', 1]] },
+      { inputs: [['IRON_BIRCH', 2], ['QUARTZ', 3]], yields: [['LU_BAN_LOCK', 2]] },
     ],
     workshop: {
       inputs: [['WOODEN_BOX', 1], ['STONE_MILL', 1]],
       yields: [['WOODEN_STOOL', 3], ['WOODEN_BASIN', 2]],
-      supply: ['ARROW', 4],
+      supply: ['ARROW', 10],
     },
   },
   // ---- 战斗(计划 §6.3):补给链在 P3 接上,现在动作不耗材;胜负由战力档判定 ----
@@ -754,7 +757,7 @@ const SKILLS = [
       ['WOOD_SCRAP', '碎木料', 'Wood Scraps', 'MATERIAL', 8],
       ['OLD_NAIL', '旧铁钉', 'Old Iron Nails', 'MATERIAL', 16],
       ['RAG_SCRAP', '破布片', 'Torn Cloth', 'MATERIAL', 17],
-      ['BROKEN_STRING', '断弦', 'Broken String', 'MATERIAL', 20],
+      ['BROKEN_STRING', '断弦', 'Broken String', 'MATERIAL', 28],
       ['COPPER_DROSS', '铜渣', 'Copper Dross', 'MATERIAL', 38],
       ['PARTS_CRATE', '零件箱', 'Parts Crate', 'MATERIAL', 86],
       ['COPPER_INGOT', '铜锭', 'Copper Ingot', 'MATERIAL', 185],
@@ -784,7 +787,7 @@ const SKILLS = [
     inputs: [
       [['WOODEN_BASIN', 1]],
       [['WOODEN_STOOL', 1]],
-      [['LINEN_CLOTH', 2]],
+      [['LINEN_CLOTH', 1]],
       [['WOOL_CLOTH', 1]],
       [['STONE_MILL', 1]],
       [['WOODEN_BOX', 1]],
@@ -795,7 +798,7 @@ const SKILLS = [
     ],
     mastery: [
       { inputs: [['MECHANISM_BOX', 1]], yields: [['MITHRIL_INGOT', 4]] },
-      { inputs: [['LU_BAN_LOCK', 1]], yields: [['MITHRIL_INGOT', 9]] },
+      { inputs: [['LU_BAN_LOCK', 1]], yields: [['MITHRIL_INGOT', 7]] },
     ],
     workshop: {
       inputs: [['WOODEN_STOOL', 2], ['LINEN_CLOTH', 1]],
@@ -841,9 +844,9 @@ const itemDef = (row) => {
  * 产出挂在木作/酒瓮/缝纫/炼金的工坊动作上(§6.4 的补给链),探险商店另作兜底。
  */
 const SUPPLIES = [
-  ['ARROW', '箭矢', 'Arrows', 'SUPPLY', 4],
-  ['LAMP_OIL', '灯油', 'Lamp Oil', 'SUPPLY', 5],
-  ['TALISMAN_PAPER', '符纸', 'Talisman Paper', 'SUPPLY', 6],
+  ['ARROW', '箭矢', 'Arrows', 'SUPPLY', 31],
+  ['LAMP_OIL', '灯油', 'Lamp Oil', 'SUPPLY', 3],
+  ['TALISMAN_PAPER', '符纸', 'Talisman Paper', 'SUPPLY', 28],
   ['POTION', '药剂', 'Elixir', 'SUPPLY', 12],
 ];
 
@@ -909,6 +912,10 @@ function buildItems() {
       });
     }
   }
+  for (const [, , , , , code, name, nameEn, price] of WORKSHOP_RECIPES) {
+    items.push(itemDef([code, name, nameEn, 'MATERIAL', price]));
+  }
+  items.push({ code: 'RARE_SHARD', name: '稀有碎片', name_en: 'Rare shard', category: 'RARE', sell_price: 0, rarity: 'RARE' });
   // 修具石:只有战斗掉落 / 探险 / 任务兑换产出,不进任何动作配方(装载校验强制)
   items.push({
     code: 'REPAIR_STONE', name: '修具石', name_en: 'Repair Stone',
@@ -935,7 +942,42 @@ function buildItems() {
   };
 }
 
-function buildActions() {
+// Short production chains supplement the level bands. Existing action and item codes stay valid.
+const WORKSHOP_RECIPES = [
+  // skill, action, label, English label, level, output, bilingual item name, price, inputs
+  ['WOOD', 'CUT_SMALL_LOG', '伐小径木', 'Cut small timber', 1, 'SMALL_TIMBER', '小径原木', 'Small timber', 4, []],
+  ['DAIRY', 'MILL_FLOUR', '磨麦粉', 'Mill flour', 1, 'WHEAT_FLOUR', '麦粉', 'Wheat flour', 22, [['WHEAT', 2]]],
+  ['DAIRY', 'MAKE_MALT', '制麦芽', 'Prepare malt', 13, 'MALT', '麦芽', 'Malt', 22, [['WHEAT', 2]]],
+  ['STONE', 'MINE_IRON_ORE', '采铁矿', 'Mine iron ore', 1, 'IRON_ORE', '铁矿石', 'Iron ore', 4, []],
+  ['STONE', 'MINE_COAL', '采煤', 'Mine coal', 13, 'COAL', '煤块', 'Coal', 6, []],
+  ['SMITH', 'SMELT_IRON', '冶炼铁锭', 'Smelt iron', 1, 'IRON_INGOT', '铁锭', 'Iron ingot', 12, [['IRON_ORE', 2], ['PINE_TWIG', 1]]],
+  ['SMITH', 'MAKE_STEEL', '冶炼钢锭', 'Smelt steel', 13, 'STEEL_INGOT', '钢锭', 'Steel ingot', 32, [['IRON_INGOT', 2], ['COAL', 1]]],
+  ['CRAFT', 'SAW_PLANK', '锯木板', 'Saw boards', 1, 'WOOD_PLANK', '木板', 'Wooden board', 7, [['SMALL_TIMBER', 1]]],
+  ['CRAFT', 'COOPER_BUCKET', '箍木桶', 'Cooper a bucket', 1, 'WOODEN_BUCKET', '木桶', 'Wooden bucket', 40, [['WOOD_PLANK', 3]]],
+  ['DAIRY', 'MILL_BEANS', '磨豆粉', 'Mill bean flour', 1, 'BEAN_MEAL', '豆粉', 'Bean flour', 15, [['BEAN', 2]]],
+  ['DAIRY', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
+];
+
+function workshopActions(items) {
+  const recipes = WORKSHOP_RECIPES.map(([skill, code, name, name_en, level, item, , , , inputs]) => {
+    const kind = SKILLS.find((row) => row.code === skill).kind.toLowerCase();
+    const [seconds, xp] = BANDS.find((band) => band.lv === level)[kind];
+    return {
+      code, skill, name, name_en, level, seconds, xp,
+      inputs: inputs.map(([item, qty]) => ({ item, qty })), yields: [{ item, qty: 1 }],
+    };
+  });
+  // Optional recycling returns exchange shards without gating ordinary progression on a rare roll.
+  for (const rare of items.filter((item) => item.expected_hours > 0)) {
+    recipes.push({
+      code: 'RECYCLE_' + rare.code, skill: 'SALVAGE', name: '拆解' + rare.name, name_en: 'Salvage ' + rare.name_en,
+      level: 1, seconds: BANDS[0].refine[0], xp: BANDS[0].refine[1], inputs: [{ item: rare.code, qty: 1 }], yields: [{ item: 'RARE_SHARD', qty: { RARE: 1, EPIC: 2, LEGEND: 3 }[rare.rarity] }],
+    });
+  }
+  return recipes;
+}
+
+function buildActions(items) {
   const actions = [];
   for (const skill of SKILLS) {
     const table = skill.kind === 'GATHER' ? 'gather'
@@ -997,8 +1039,21 @@ function buildActions() {
     }
     actions.push(workshopAction);
   }
+  actions.push(...workshopActions(items));
+  // Meals and drinks use prepared ingredients, including the first recipes at level one.
+  for (const action of actions) {
+    if (action.skill === 'COOKING' || action.skill === 'BREWING') {
+      const meal = action.level < 13 ? 'BEAN_MEAL' : action.level < 50 ? 'FRESH_CHEESE' : 'WHEAT_FLOUR';
+      const drink = action.level < 37 ? 'BERRY_MASH' : 'MALT';
+      const ingredient = action.skill === 'COOKING' ? meal : drink;
+      const raw = action.skill === 'COOKING' ? 'BEAN' : 'WILD_BERRY';
+      action.inputs = [...action.inputs.filter((row) => row.item !== raw), { item: ingredient, qty: 1 }];
+    }
+  }
+  actions.sort((a, b) => SKILLS.findIndex((s) => s.code === a.skill) - SKILLS.findIndex((s) => s.code === b.skill)
+    || a.level - b.level);
   return {
-    comment: '小院慢生活动作表:17 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
+    comment: '小院慢生活动作表:17 门技能的常规动作与工坊配方(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
       + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
       + '战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。'
       + '生成器:scripts/homestead-content-gen.mjs。',
@@ -1037,13 +1092,21 @@ function buildTools() {
       coins: [200, 400, 700, 1200, 2000, 3200, 5000, 8000, 12500][i],
       materials: [{ item: skill.tier[i][0], qty: [2, 3, 4, 5, 6, 8, 10, 12, 15][i] }],
     }));
+    const craftSkill = ['WOOD', 'STONE', 'FARM', 'COOKING', 'ALCHEMY', 'SMITH', 'SALVAGE', 'CRAFT'].includes(skill.code)
+      ? 'SMITH' : skill.code === 'FORAGE' ? 'SEWING' : 'CRAFT';
+    const base = { DAIRY: 'WOODEN_BUCKET', BREWING: 'WOODEN_BASIN', WOOD: 'WOOD_PLANK', STONE: 'WOOD_PLANK', SMITH: 'ROUGH_GRIND' };
+    const frame = base[skill.code] || { SMITH: 'IRON_INGOT', CRAFT: 'WOOD_PLANK', SEWING: 'LINEN_CLOTH' }[craftSkill];
+    // Preserve the trade material as well as the shaped component (e.g. milk + bucket).
+    if (!steps[0].materials.some((m) => m.item === frame)) steps[0].materials.push({ item: frame, qty: 1 });
+    if (skill.code === 'SALVAGE') steps[8].materials.push({ item: 'MYRIAD_STEEL', qty: 1 });
+    if (skill.code === 'ALCHEMY') steps[8].materials.push({ item: 'TAIYI_GOLD', qty: 1 });
     return {
-      code: `T_${skill.code}`,
+      code: `T_${skill.code}`, craft_skill: craftSkill,
       action: null,
       skill: skill.code,
       name, name_en: nameEn,
-      desc: '本技能唯一的一件工具,升到 9 阶再谈强化。',
-      desc_en: 'The single tool for this skill. Tier it up, then enhance.',
+      desc: '从事对应工作时自动使用，升阶提高工作加成。',
+      desc_en: 'Automatically used for its skill. Higher tiers improve its bonuses.',
       require_level: 1,
       effects: [
         { kind: 'SPEED', bp: 400, min_tier: 1 },
@@ -1353,7 +1416,7 @@ function buildShops(items) {
 
 function main() {
   const items = buildItems();
-  const actions = buildActions();
+  const actions = buildActions(items.items);
   const tools = buildTools();
   const enhance = buildEnhance();
   const buildings = buildBuildings();

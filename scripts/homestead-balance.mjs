@@ -190,6 +190,7 @@ function valueOf(amounts, sign = 1) {
 
 function netIncome() {
   console.log("\n[3] 净收益(铜板/小时,白板;目标见 §5.5)");
+  const shardExchange = read("quests.json").exchange.find((offer) => offer.kind === "SYNTH");
   for (const skill of skillsDoc.skills) {
     // 战斗的收益要乘胜率,放 [5] 单算,这里不比
     if (skill.kind === "COMBAT") continue;
@@ -212,6 +213,12 @@ function netIncome() {
       }
       // 拆解必须「拆了不如留着卖」:整件回收率只到 3–9 成(工坊动作是供用品产出,不在此列)
       if (skill.code === "SALVAGE" && inp > 0 && !action.require_building) {
+        // Exchange shards have no sale price. Check the round-trip quantity instead.
+        if (shardExchange && action.yields.every((row) => row.item === shardExchange.item)) {
+          const shards = action.yields.reduce((sum, row) => sum + row.qty, 0);
+          if (shards * shardExchange.materials >= shardExchange.qty) red.push(`${action.code} 可无损循环合成稀有物`);
+          continue;
+        }
         const ratio = out / inp;
         if (ratio < 0.3 || ratio > 0.9)
           yellow.push(

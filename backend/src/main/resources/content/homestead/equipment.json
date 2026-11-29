@@ -1,5 +1,5 @@
 {
-  "comment": "装备蓝本(11 家族 × 4 件 = 44 件):3 件打造档 + 1 件掉落专属。rarities 品质倍率与词缀条数,affixes 词缀池,sets 套装 2/4/6 件加成。effects 在强化 0、品质普通时为基准,品质倍率与每级 +50% 强化在 HomesteadBonus 里乘算。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。",
+  "comment": "装备分部位，武器提供战力。每个主线部位有三件制造蓝本和一件掉落蓝本。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。",
   "slots": [
     {
       "code": "STRAW_HAT",
@@ -30,6 +30,10 @@
           {
             "item": "MINT",
             "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 1
           }
         ]
       },
@@ -206,7 +210,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "HERB_HAT",
@@ -413,7 +418,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "EMBROIDERED_HOOD",
@@ -620,7 +626,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CLOTH_APRON",
@@ -827,7 +834,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "LEATHER_APRON",
@@ -1034,7 +1042,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "BROCADE_ROBE",
@@ -1246,7 +1255,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "LINEN_SLEEVES",
@@ -1453,7 +1463,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CRAFTSMAN_GLOVES",
@@ -1660,7 +1671,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "SILVER_BRACERS",
@@ -1867,7 +1879,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CLOTH_SHOES",
@@ -2074,7 +2087,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "TRAVEL_BOOTS",
@@ -2286,7 +2300,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CLOUD_SHOES",
@@ -2498,7 +2513,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "PINE_CHARM",
@@ -2529,6 +2545,10 @@
           {
             "item": "PEBBLE",
             "qty": 6
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
           }
         ]
       },
@@ -2705,7 +2725,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "AMBER_PENDANT",
@@ -2741,6 +2762,10 @@
           {
             "item": "SILVER_FISH",
             "qty": 4
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
           }
         ]
       },
@@ -2917,7 +2942,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "STAR_BELL",
@@ -3129,7 +3155,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "FISH_BONE_NECKLACE",
@@ -3165,6 +3192,10 @@
           {
             "item": "PINE_RESIN",
             "qty": 2
+          },
+          {
+            "item": "ROUGH_GRIND",
+            "qty": 1
           }
         ]
       },
@@ -3309,7 +3340,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "PEARL_NECKLACE",
@@ -3489,7 +3521,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "DEEPSEA_PENDANT",
@@ -3669,7 +3702,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "PEBBLE_PADS",
@@ -3849,7 +3883,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "STONE_MANTLE",
@@ -4029,7 +4064,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "JADE_PAULDRON",
@@ -4209,7 +4245,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "WOOL_CLOAK",
@@ -4390,7 +4427,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CASHMERE_CLOAK",
@@ -4571,7 +4609,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "BROCADE_GREATCLOAK",
@@ -4752,7 +4791,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "WOOD_BRACELET",
@@ -4788,6 +4828,10 @@
           {
             "item": "PINE_RESIN",
             "qty": 2
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
           }
         ]
       },
@@ -4932,7 +4976,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "CHISEL_BRACER",
@@ -5112,7 +5157,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "CAMPHOR_WRISTRAP",
@@ -5292,7 +5338,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "CRAFT"
     },
     {
       "code": "STRAW_ROPE_BELT",
@@ -5328,6 +5375,10 @@
           {
             "item": "PINE_TWIG",
             "qty": 8
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 1
           }
         ]
       },
@@ -5472,7 +5523,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "BARREL_BELT",
@@ -5652,7 +5704,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "GINSENG_GIRDLE",
@@ -5832,7 +5885,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SEWING"
     },
     {
       "code": "CHEESE_RING",
@@ -5868,6 +5922,10 @@
           {
             "item": "PINE_RESIN",
             "qty": 2
+          },
+          {
+            "item": "ROUGH_GRIND",
+            "qty": 1
           }
         ]
       },
@@ -6012,7 +6070,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "BUTTER_RING",
@@ -6048,6 +6107,10 @@
           {
             "item": "PEARL",
             "qty": 2
+          },
+          {
+            "item": "ROUGH_GRIND",
+            "qty": 1
           }
         ]
       },
@@ -6192,7 +6255,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "CREAM_SIGNET",
@@ -6228,6 +6292,10 @@
           {
             "item": "AMBER",
             "qty": 2
+          },
+          {
+            "item": "ROUGH_GRIND",
+            "qty": 1
           }
         ]
       },
@@ -6372,7 +6440,8 @@
             }
           ]
         }
-      ]
+      ],
+      "craft_skill": "SMITH"
     },
     {
       "code": "TIDE_AMULET",
@@ -8377,47 +8446,102 @@
           "bp": 200
         }
       ],
-      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "dismantle": [
+        {
+          "item": "WHETSTONE",
+          "qty": 1
+        }
+      ],
       "steps": [
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         }
       ]
     },
@@ -8440,47 +8564,102 @@
           "bp": 250
         }
       ],
-      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "dismantle": [
+        {
+          "item": "WHETSTONE",
+          "qty": 1
+        }
+      ],
       "steps": [
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         }
       ]
     },
@@ -8503,47 +8682,617 @@
           "bp": 150
         }
       ],
-      "dismantle": [{ "item": "WHETSTONE", "qty": 1 }],
+      "dismantle": [
+        {
+          "item": "WHETSTONE",
+          "qty": 1
+        }
+      ],
       "steps": [
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
         },
         {
           "coins": 0,
-          "materials": [{ "item": "WHETSTONE", "qty": 1 }]
+          "materials": [
+            {
+              "item": "WHETSTONE",
+              "qty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "STONE_KNIFE",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "石刃",
+      "name_en": "Stone blade",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PEBBLE",
+            "qty": 4
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PEBBLE",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
+    },
+    {
+      "code": "IRON_SWORD",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 5,
+      "source": "CRAFT",
+      "power": 12,
+      "set": "GROVE",
+      "name": "铁剑",
+      "name_en": "Iron sword",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 280,
+        "materials": [
+          {
+            "item": "IRON_INGOT",
+            "qty": 3
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "IRON_INGOT",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
+    },
+    {
+      "code": "STEEL_SWORD",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 13,
+      "source": "CRAFT",
+      "power": 26,
+      "set": "GROVE",
+      "name": "钢剑",
+      "name_en": "Steel sword",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 900,
+        "materials": [
+          {
+            "item": "STEEL_INGOT",
+            "qty": 4
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "STEEL_INGOT",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
+    },
+    {
+      "code": "STAR_SABRE",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 37,
+      "source": "DROP",
+      "power": 45,
+      "set": "GROVE",
+      "name": "星纹刀",
+      "name_en": "Star sabre",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": null,
+      "dismantle": [
+        {
+          "item": "STAR_STEEL",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 10
+            }
+          ]
         }
       ]
     }

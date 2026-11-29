@@ -3,12 +3,13 @@
   "tools": [
     {
       "code": "T_WOOD",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "WOOD",
       "name": "拾柴斧",
       "name_en": "Wood Axe",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -39,6 +40,10 @@
             {
               "item": "PINE_TWIG",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -118,12 +123,13 @@
     },
     {
       "code": "T_FORAGE",
+      "craft_skill": "SEWING",
       "action": null,
       "skill": "FORAGE",
       "name": "采撷篮",
       "name_en": "Foraging Basket",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -154,6 +160,10 @@
             {
               "item": "WILD_BERRY",
               "qty": 2
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 1
             }
           ]
         },
@@ -233,12 +243,13 @@
     },
     {
       "code": "T_FISHING",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "FISHING",
       "name": "钓竿",
       "name_en": "Fishing Rod",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -269,6 +280,10 @@
             {
               "item": "STREAM_FISH",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -348,12 +363,13 @@
     },
     {
       "code": "T_STONE",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "STONE",
       "name": "石镐",
       "name_en": "Stone Pick",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -384,6 +400,10 @@
             {
               "item": "PEBBLE",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -463,12 +483,13 @@
     },
     {
       "code": "T_RANCH",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "RANCH",
       "name": "牧杖",
       "name_en": "Herder's Crook",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -499,6 +520,10 @@
             {
               "item": "MILK",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -578,12 +603,13 @@
     },
     {
       "code": "T_FARM",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "FARM",
       "name": "锄头",
       "name_en": "Hoe",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -614,6 +640,10 @@
             {
               "item": "BEAN",
               "qty": 2
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
             }
           ]
         },
@@ -693,12 +723,13 @@
     },
     {
       "code": "T_COOKING",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "COOKING",
       "name": "铁锅",
       "name_en": "Iron Wok",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -729,6 +760,10 @@
             {
               "item": "RICE_MEAL",
               "qty": 2
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
             }
           ]
         },
@@ -808,12 +843,13 @@
     },
     {
       "code": "T_BREWING",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "BREWING",
       "name": "酒勺",
       "name_en": "Brewing Ladle",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -844,6 +880,10 @@
             {
               "item": "BERRY_WINE",
               "qty": 2
+            },
+            {
+              "item": "WOODEN_BASIN",
+              "qty": 1
             }
           ]
         },
@@ -923,12 +963,13 @@
     },
     {
       "code": "T_DAIRY",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "DAIRY",
       "name": "奶桶",
       "name_en": "Milk Pail",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -959,6 +1000,10 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 2
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 1
             }
           ]
         },
@@ -1020,7 +1065,7 @@
           "coins": 8000,
           "materials": [
             {
-              "item": "BUTTER_TEA",
+              "item": "MILK_SKIN",
               "qty": 12
             }
           ]
@@ -1038,12 +1083,13 @@
     },
     {
       "code": "T_SEWING",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "SEWING",
       "name": "织梭",
       "name_en": "Weaving Shuttle",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1074,6 +1120,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -1153,12 +1203,13 @@
     },
     {
       "code": "T_CRAFT",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "CRAFT",
       "name": "刨刀",
       "name_en": "Carving Plane",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1189,6 +1240,10 @@
             {
               "item": "WOODEN_BASIN",
               "qty": 2
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
             }
           ]
         },
@@ -1268,12 +1323,13 @@
     },
     {
       "code": "T_HUNT",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "HUNT",
       "name": "猎弓",
       "name_en": "Hunting Bow",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1304,6 +1360,10 @@
             {
               "item": "RABBIT_FUR",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -1383,12 +1443,13 @@
     },
     {
       "code": "T_WARD",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "WARD",
       "name": "守夜灯",
       "name_en": "Watch Lantern",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1419,6 +1480,10 @@
             {
               "item": "NIGHT_DEW",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -1498,12 +1563,13 @@
     },
     {
       "code": "T_EXORCISE",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "EXORCISE",
       "name": "桃木剑",
       "name_en": "Peach Wood Sword",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1534,6 +1600,10 @@
             {
               "item": "TALISMAN_ASH",
               "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
             }
           ]
         },
@@ -1613,12 +1683,13 @@
     },
     {
       "code": "T_ALCHEMY",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "ALCHEMY",
       "name": "丹炉",
       "name_en": "Alchemy Cauldron",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1649,6 +1720,10 @@
             {
               "item": "STOP_BLEED",
               "qty": 2
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
             }
           ]
         },
@@ -1721,6 +1796,10 @@
             {
               "item": "TAIYI_PILL",
               "qty": 15
+            },
+            {
+              "item": "TAIYI_GOLD",
+              "qty": 1
             }
           ]
         }
@@ -1728,12 +1807,13 @@
     },
     {
       "code": "T_SMITH",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "SMITH",
       "name": "铁砧",
       "name_en": "Anvil",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1843,12 +1923,13 @@
     },
     {
       "code": "T_SALVAGE",
+      "craft_skill": "SMITH",
       "action": null,
       "skill": "SALVAGE",
       "name": "撬棍",
       "name_en": "Crowbar",
-      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
-      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
+      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1879,6 +1960,10 @@
             {
               "item": "WOOD_SCRAP",
               "qty": 2
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
             }
           ]
         },
@@ -1951,6 +2036,10 @@
             {
               "item": "MITHRIL_INGOT",
               "qty": 15
+            },
+            {
+              "item": "MYRIAD_STEEL",
+              "qty": 1
             }
           ]
         }

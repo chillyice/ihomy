@@ -528,6 +528,7 @@ public final class HomesteadBonus {
             case "BODY" -> new int[]{500, 4500, 5000};
             case "CLOAK" -> new int[]{1000, 3000, 6000};
             case "WRIST" -> new int[]{3000, 3000, 4000};
+            case "WEAPON" -> new int[]{8000, 1000, 1000};
             case "HANDS" -> new int[]{5000, 2000, 3000};
             case "WAIST" -> new int[]{1500, 3500, 5000};
             case "FEET" -> new int[]{1500, 2500, 6000};

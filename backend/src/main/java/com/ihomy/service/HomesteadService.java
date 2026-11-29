@@ -262,7 +262,7 @@ public class HomesteadService {
         if (tier >= HomesteadConst.MAX_TOOL_TIER) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经升到顶了");
         }
-        requireSkillLevel(profile, tool.skill(), tool.requireLevel(), "做这件工具");
+        requireSkillLevel(profile, tool.craftSkill(), tool.requireLevel(), "做这件工具");
         ToolDef.ToolStep step = tool.nextStep(tier);
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经升到顶了");
@@ -302,7 +302,7 @@ public class HomesteadService {
         if (!def.craftable()) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备只能从探险或宝箱里获得");
         }
-        requireSkillLevel(profile, def.skill(), def.requireLevel(), "做这件装备");
+        requireSkillLevel(profile, def.craftSkill(), def.requireLevel(), "做这件装备");
         EquipmentDef.EquipmentStep step = def.craft();
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有制造配方");
@@ -3617,6 +3617,7 @@ public class HomesteadService {
             view.put("nameEn", def.nameEn());
             view.put("desc", def.desc());
             view.put("descEn", def.descEn());
+            view.put("craftSkill", def.craftSkill());
             view.put("requireLevel", def.requireLevel());
             view.put("effects", effectViews(def.effects()));
             List<Map<String, Object>> steps = new ArrayList<>();
@@ -3637,6 +3638,7 @@ public class HomesteadService {
             view.put("code", def.code());
             view.put("slot", def.slot());
             view.put("skill", def.skill());
+            view.put("craftSkill", def.craftSkill());
             view.put("requireLevel", def.requireLevel());
             view.put("source", def.source());
             view.put("power", def.power());

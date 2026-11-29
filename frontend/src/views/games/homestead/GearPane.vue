@@ -4,7 +4,7 @@
       <span class="hs-now-icon" aria-hidden="true">🛡️</span>
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
-        <span class="hs-now-sub">{{ $t('games.homestead.gear.slotsHint') }}</span>
+        <span v-if="attributeSummary" class="hs-now-sub">{{ attributeSummary }}</span>
       </div>
     </div>
     <div class="hs-auto">
@@ -43,9 +43,23 @@
     </button>
   </section>
 
-  <div class="hs-loadouts">
+  <section>
+    <h2 class="hs-pane-title">{{ $t('games.homestead.tools') }}</h2>
+    <p v-if="!tools.length" class="hs-empty">{{ $t('games.homestead.workshop.noTools') }}</p>
+    <div class="hs-slots">
+      <div v-for="tool in tools" :key="tool.code" class="hs-slot is-filled">
+        <span class="hs-slot-name">{{ tool.skillName }}</span
+        ><b>{{ tool.name }}</b>
+        <small>{{ $t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) }} · +{{ tool.enhance }}</small>
+        <button v-if="tool.canCrown" class="hs-mini" :title="crownToolCostText" :disabled="busy || !tool.crownOk" @click="crownTool(tool)">
+          {{ $t('games.homestead.gear.crownTool') }}
+        </button>
+      </div>
+    </div>
+  </section>
+  <details class="hs-loadouts">
+    <summary>{{ $t('games.homestead.gear.loadouts') }}</summary>
     <h2 class="hs-pane-title">
-      <span>{{ $t('games.homestead.gear.loadouts') }}</span>
       <em>{{ $t('games.homestead.gear.loadoutsHint', { n: loadoutFree }) }}</em>
     </h2>
     <div class="hs-loadout-grid">
@@ -80,11 +94,11 @@
         </template>
       </article>
     </div>
-  </div>
+  </details>
 
-  <div class="hs-sets">
+  <details class="hs-sets">
+    <summary>{{ $t('games.homestead.gear.sets') }}</summary>
     <h2 class="hs-pane-title">
-      <span>{{ $t('games.homestead.gear.sets') }}</span>
       <em>{{ $t('games.homestead.gear.setsHint') }}</em>
     </h2>
     <div class="hs-set-grid">
@@ -110,7 +124,7 @@
         </p>
       </article>
     </div>
-  </div>
+  </details>
 
   <div class="hs-filter">
     <button type="button" class="hs-filter-chip" :class="{ 'is-on': filterFamily === 'ALL' }" @click="$emit('update:filterFamily', 'ALL')">
@@ -155,41 +169,10 @@
         <p v-if="row.affixText" class="hs-inst-affix">{{ row.affixText }}</p>
         <p v-if="row.attrsText" class="hs-inst-attrs">{{ row.attrsText }}</p>
         <p v-if="row.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</p>
-        <p v-if="row.enhanceCostText" class="hs-inst-cost">
-          {{ row.enhanceCostText }}
-          <em v-if="row.enhanceLackText">{{ $t('games.homestead.costLack', { list: row.enhanceLackText }) }}</em>
-          <em v-else-if="row.rateText" class="hs-rate">{{ row.rateText }}</em>
-        </p>
         <p v-if="row.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
         <p v-else-if="row.rerollHint" class="hs-inst-cost">{{ row.rerollHint }}</p>
         <p v-if="row.canRefine" class="hs-inst-cost">{{ refineCostText }}</p>
         <div class="hs-inst-acts">
-          <button type="button" class="hs-mini is-main" :disabled="busy || !row.canEnhance" :title="row.rateText" @click="enhanceGear(row)">
-            {{ $t('games.homestead.gear.enhance') }}
-          </button>
-          <!-- 护符:失败只掉 1 级而不是归零;成功不消耗,所以只在不满成功率时出现 -->
-          <button
-            v-if="row.canEnhance && row.enhanceRate > 0 && row.enhanceRate < 10000"
-            type="button"
-            class="hs-mini"
-            :class="{ 'is-charm': isCharm(row.id) }"
-            :disabled="busy || !charmQty"
-            :title="$t('games.homestead.enhance.charmHint', { n: charmQty })"
-            :aria-pressed="isCharm(row.id)"
-            @click="toggleCharm(row.id)"
-          >
-            {{ $t('games.homestead.enhance.charm', { n: charmQty }) }}
-          </button>
-          <button
-            v-if="row.wornDown > 0"
-            type="button"
-            class="hs-mini"
-            :disabled="busy || !row.canRepair"
-            :title="row.repairHint"
-            @click="repairGear(row)"
-          >
-            {{ $t('games.homestead.enhance.repair') }}
-          </button>
           <button
             v-if="!row.ascendTop"
             type="button"
@@ -256,42 +239,6 @@
       </article>
     </div>
   </div>
-
-  <div class="hs-craft">
-    <h2 class="hs-pane-title">
-      <span>{{ $t('games.homestead.gear.craftBook') }}</span>
-      <em>{{ $t('games.homestead.gear.craftBookHint', { n: craftRows.length }) }}</em>
-    </h2>
-    <div class="hs-craft-grid">
-      <article v-for="row in craftRows" :key="row.code" class="hs-craft-card" :class="{ 'is-drop': !row.craftable }">
-        <header class="hs-craft-head">
-          <b>{{ row.name }}</b>
-          <span class="hs-craft-slot">{{ row.slotName }}</span>
-        </header>
-        <p v-if="row.effectText" class="hs-craft-line is-effect">{{ row.effectText }}</p>
-        <p class="hs-craft-line">
-          {{ $t('games.homestead.gear.craftPower', { n: row.power }) }}
-          <template v-if="row.setName"> · {{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</template>
-        </p>
-        <template v-if="row.craftable">
-          <p class="hs-craft-cost">
-            {{ row.costText }}
-            <em v-if="row.lackText">{{ $t('games.homestead.costLack', { list: row.lackText }) }}</em>
-            <em v-else-if="!row.levelOk">{{ $t('games.homestead.gear.requireLevel', { n: row.requireLevel }) }}</em>
-          </p>
-          <div class="hs-craft-foot">
-            <span v-if="row.owned">{{ $t('games.homestead.gear.owned', { n: row.owned }) }}</span>
-            <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="craftGear(row.code)">
-              {{ $t('games.homestead.gear.craft') }}
-            </button>
-          </div>
-        </template>
-        <p v-else class="hs-craft-line is-drop">
-          {{ $t('games.homestead.gear.dropOnly', { q: row.qualityFloor }) }}
-        </p>
-      </article>
-    </div>
-  </div>
 </template>
 
 <script setup>
@@ -299,6 +246,10 @@
 
 defineEmits(['update:filterFamily', 'update:ascendPanel'])
 defineProps({
+  attributeSummary: String,
+  tools: Array,
+  crownTool: Function,
+  crownToolCostText: String,
   AUTO_FOCUS: null,
   applyLoadout: null,
   ascendCostText: null,
@@ -308,22 +259,17 @@ defineProps({
   autoWear: null,
   busy: null,
   buyLoadout: null,
-  charmQty: null,
   coins: null,
   compact: null,
   confirmAscend: null,
-  craftGear: null,
-  craftRows: null,
   crownMeta: null,
   crownSet: null,
   crownSetCostText: null,
   dismantleGear: null,
-  enhanceGear: null,
   filterFamily: null,
   gearFamilies: null,
   gearRows: null,
   index: null,
-  isCharm: null,
   loadoutFree: null,
   loadoutNames: null,
   loadoutRows: null,
@@ -332,7 +278,6 @@ defineProps({
   power: null,
   refineCostText: null,
   refineGear: null,
-  repairGear: null,
   rerollCostText: null,
   rerollGear: null,
   saveLoadout: null,
@@ -340,7 +285,6 @@ defineProps({
   setRows: null,
   slotName: null,
   slotRows: null,
-  toggleCharm: null,
   toggleLock: null,
   togglePad: null,
   unwearInstance: null,

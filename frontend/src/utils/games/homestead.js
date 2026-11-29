@@ -129,10 +129,18 @@ export function sellCoinsWithBonus(price, sellBonusBp) {
   return Math.floor((base * (SPEED_BASE_BP + Math.max(0, Number(sellBonusBp) || 0))) / SPEED_BASE_BP)
 }
 
+// Map the server snapshot onto the browser's monotonic clock. The request bounds
+// also handle sleep, clock changes and the first response on a new device.
+export function snapshotAnchor(previous, serverNow, sent, received) {
+  const predicted = previous && serverNow > 0 && previous.serverNow > 0 ? previous.at + serverNow - previous.serverNow : NaN
+  if (predicted >= sent && predicted <= received) return predicted
+  return sent + (received - sent) / 2
+}
+
 /**
  * 进度环:锚在服务端给的 progressMs 上按本地流逝插值。
  * elapsedMs 是从拿到 /state 到此刻的时长;返回比例、距下次产出的剩余毫秒与「已经够几次」。
- * 只用于数字与到点对账,进度条的连续动画走 CSS(不每帧写 ref)。
+ * 进度条、倒计时和到点对账共享这一个相位。
  */
 export function progressOf(state, elapsedMs) {
   const perItem = Number(state?.msPerItem) || 0

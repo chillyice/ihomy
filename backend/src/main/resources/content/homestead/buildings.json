@@ -1113,6 +1113,10 @@
             {
               "item": "DRY_WOOD",
               "qty": 4
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 1
             }
           ]
         },
@@ -3095,16 +3099,46 @@
       "max_level": 10,
       "effects": [],
       "steps": [
-        { "coins": 400, "materials": [] },
-        { "coins": 1600, "materials": [] },
-        { "coins": 3600, "materials": [] },
-        { "coins": 6400, "materials": [] },
-        { "coins": 10000, "materials": [] },
-        { "coins": 14400, "materials": [] },
-        { "coins": 19600, "materials": [] },
-        { "coins": 25600, "materials": [] },
-        { "coins": 32400, "materials": [] },
-        { "coins": 40000, "materials": [] }
+        {
+          "coins": 400,
+          "materials": []
+        },
+        {
+          "coins": 1600,
+          "materials": []
+        },
+        {
+          "coins": 3600,
+          "materials": []
+        },
+        {
+          "coins": 6400,
+          "materials": []
+        },
+        {
+          "coins": 10000,
+          "materials": []
+        },
+        {
+          "coins": 14400,
+          "materials": []
+        },
+        {
+          "coins": 19600,
+          "materials": []
+        },
+        {
+          "coins": 25600,
+          "materials": []
+        },
+        {
+          "coins": 32400,
+          "materials": []
+        },
+        {
+          "coins": 40000,
+          "materials": []
+        }
       ],
       "skill": null,
       "unlock_action": null

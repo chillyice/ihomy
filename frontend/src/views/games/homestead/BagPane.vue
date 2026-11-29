@@ -1,4 +1,49 @@
 <template>
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.bag') }}</span>
+    <em v-if="itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
+  </h2>
+  <p v-if="!bagGroups.length" class="hs-empty">{{ $t('games.homestead.bagEmpty') }}</p>
+  <div v-if="bagGroups.length" class="hs-bench">
+    <div>
+      <section v-for="group in bagGroups" :key="group.category" class="hs-bag-group">
+        <h3 class="hs-sub">{{ $t('games.homestead.category.' + group.category) }}</h3>
+        <ItemTiles
+          :rows="group.rows.map((row) => ({ ...row, badge: compact(row.qty) }))"
+          :selected="item?.code"
+          :label="$t('games.homestead.category.' + group.category)"
+          @select="selected = $event.code"
+        />
+      </section>
+    </div>
+    <div v-if="item" class="hs-inspector">
+      <h3>{{ item.name }}</h3>
+      <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
+      <p>{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
+      <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
+      <div class="hs-item-acts">
+        <button type="button" v-if="item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
+          {{ $t('games.homestead.sell') }}
+        </button>
+        <button v-if="item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
+          {{ $t('games.homestead.use') }}
+        </button>
+      </div>
+      <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+        <QtyPicker
+          :model-value="qtyValue"
+          @update:model-value="$emit('update:qtyValue', $event)"
+          :max="qtyMax"
+          :unit-price="qtyPanel.mode === 'SELL' ? item.price : 0"
+          :unit="$t('games.homestead.coins')"
+          :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
+        />
+        <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty">
+          {{ qtyPanel.mode === 'SELL' ? $t('games.homestead.sell') : $t('games.homestead.use') }}
+        </button>
+      </div>
+    </div>
+  </div>
   <CarryDock
     v-if="carryBags.length"
     :bags="carryBags"
@@ -24,48 +69,6 @@
       </span>
     </div>
   </section>
-
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.bag') }}</span>
-    <em v-if="itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
-  </h2>
-  <p v-if="!bagGroups.length" class="hs-empty">{{ $t('games.homestead.bagEmpty') }}</p>
-  <section v-for="group in bagGroups" :key="group.category" class="hs-bag-group">
-    <h3 class="hs-sub">{{ $t('games.homestead.category.' + group.category) }}</h3>
-    <div class="hs-bag-grid">
-      <div v-for="item in group.rows" :key="item.code" class="hs-item">
-        <div class="hs-item-top">
-          <span class="hs-item-name">{{ item.name }}</span>
-          <b class="hs-item-qty">×{{ compact(item.qty) }}</b>
-          <span class="hs-item-price" :class="{ 'is-market': item.boosted }">
-            {{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}
-          </span>
-        </div>
-        <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
-        <div class="hs-item-acts">
-          <button type="button" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
-            {{ $t('games.homestead.sell') }}
-          </button>
-          <button v-if="item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
-            {{ $t('games.homestead.use') }}
-          </button>
-        </div>
-        <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
-          <QtyPicker
-            :model-value="qtyValue"
-            @update:model-value="$emit('update:qtyValue', $event)"
-            :max="qtyMax"
-            :unit-price="qtyPanel.mode === 'SELL' ? item.price : 0"
-            :unit="$t('games.homestead.coins')"
-            :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
-          />
-          <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty">
-            {{ qtyPanel.mode === 'SELL' ? $t('games.homestead.sell') : $t('games.homestead.use') }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </section>
 </template>
 
 <script setup>
@@ -73,8 +76,14 @@
 import CarryDock from '@/components/games/CarryDock.vue'
 import QtyPicker from '@/components/games/QtyPicker.vue'
 
-defineEmits(['update:qtyValue'])
-defineProps({
+import ItemTiles from './ItemTiles.vue'
+import { ref, computed } from 'vue'
+const selected = ref('')
+const item = computed(
+  () => props.bagGroups.flatMap((group) => group.rows).find((row) => row.code === selected.value) || props.bagGroups[0]?.rows[0],
+)
+defineEmits(['update:qtyValue', 'inspect'])
+const props = defineProps({
   bagGroups: null,
   busy: null,
   carryAutoText: null,

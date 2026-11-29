@@ -439,6 +439,9 @@ public class HomesteadContent {
             if (!skillByCode.containsKey(tool.skill())) {
                 throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 指向未知技能 " + tool.skill());
             }
+            if (!skillByCode.containsKey(tool.craftSkill())) {
+                throw new IllegalStateException("工具缺少制造手艺: " + tool.code());
+            }
             if (tool.perSkill()) {
                 // 新模型:一技能一件,tier 1..9,不再绑定单个动作
                 if (tool.steps().size() != HomesteadConst.MAX_TOOL_TIER) {
@@ -571,7 +574,9 @@ public class HomesteadContent {
             for (ActionDef.ItemAmount input : action.inputs()) {
                 consumed.add(input.item());
                 ItemDef item = itemByCode.get(input.item());
-                if (item != null && item.rareDrop()) {
+                boolean shardRecycling = "SALVAGE".equals(action.skill()) && action.yields().size() == 1
+                        && HomesteadConst.RARE_SHARD_ITEM.equals(action.yields().get(0).item());
+                if (item != null && item.rareDrop() && !shardRecycling) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code()
                             + " 把稀有物 " + item.code() + " 当输入(稀有只能可选用途)");
                 }
@@ -803,6 +808,9 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " source 未知 " + gear.source());
             }
             if (HomesteadConst.SOURCE_CRAFT.equals(gear.source())) {
+                if (!skillByCode.containsKey(gear.craftSkill())) {
+                    throw new IllegalStateException("装备缺少制造手艺: " + gear.code());
+                }
                 if (gear.craft() == null) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 缺少制造配方");
                 }
