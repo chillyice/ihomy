@@ -4419,4 +4419,21 @@ CREATE TABLE IF NOT EXISTS `game_homestead_rare_stat` (
   UNIQUE KEY `uk_user_item` (`user_id`, `item_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活稀有保底计数';
 
+-- ------------------------------------------------------------
+-- V15.55 小院慢生活 P2 战斗(3 门战斗技能 / 修具石 / 胜场统计):
+--   player 增 total_battles / total_wins(战斗成就指标,幂等补列);
+--   内容表新增 3 门战斗技能与修具石 REPAIR_STONE(物品工具动作全在 JSON,无需建表)。
+-- ------------------------------------------------------------
+
+SET @hs_add_battles := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_player` ADD COLUMN `total_battles` BIGINT NOT NULL DEFAULT 0 COMMENT ''历史战斗场次(成就指标)'' AFTER `total_actions`, ADD COLUMN `total_wins` BIGINT NOT NULL DEFAULT 0 COMMENT ''历史战斗胜场(成就指标)'' AFTER `total_battles`',
+    'SELECT ''skip: total_battles already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_player' AND COLUMN_NAME = 'total_battles'
+);
+PREPARE hs_add_battles_stmt FROM @hs_add_battles;
+EXECUTE hs_add_battles_stmt;
+DEALLOCATE PREPARE hs_add_battles_stmt;
+
 

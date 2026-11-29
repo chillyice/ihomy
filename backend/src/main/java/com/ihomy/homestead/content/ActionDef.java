@@ -92,8 +92,18 @@ public record ActionDef(
         }
     }
 
-    /** 战斗档:敌人战力(胜负判定见计划 §6.3) */
+    /** 战斗档位:普通/精英/首领,决定修具石掉落(计划 §9.4) */
+    public static final String BATTLE_NORMAL = "NORMAL";
+    public static final String BATTLE_ELITE = "ELITE";
+    public static final String BATTLE_BOSS = "BOSS";
+
+    /** 战斗档:敌人战力与档位(胜负判定见计划 §6.3) */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BattleDef(@JsonProperty("power") int power) {
+    public record BattleDef(@JsonProperty("power") int power,
+                            @JsonProperty("kind") String kind) {
+
+        public BattleDef {
+            kind = kind == null || kind.isBlank() ? BATTLE_NORMAL : kind;
+        }
     }
 }

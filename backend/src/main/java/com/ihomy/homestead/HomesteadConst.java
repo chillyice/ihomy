@@ -91,6 +91,17 @@ public final class HomesteadConst {
     /** 动作停止原因(写入结算结果,前端据此提示) */
     public static final String STOP_MATERIALS = "MATERIALS";
 
+    // ---------------------------------------------------------------- 战斗
+
+    /** 修具石:只由战斗掉落 / 探险 / 任务兑换产出,任何动作的 inputs/yields 都不许引用 */
+    public static final String ITEM_REPAIR_STONE = "REPAIR_STONE";
+    /** 战败的经验折扣(30%,不卡进度只亏补给) */
+    public static final int BATTLE_LOSS_XP_BP = 3000;
+    /** 修具石掉落(万分比):普通 35% ×1、精英 50% ×2、首领必掉 3 */
+    public static final int STONE_CHANCE_NORMAL_BP = 3500;
+    public static final int STONE_CHANCE_ELITE_BP = 5000;
+    public static final int STONE_QTY_BOSS = 3;
+
     // ---------------------------------------------------------------- 探险
 
     /** 每天可派遣的探险次数(与挂机并行,不分时段) */

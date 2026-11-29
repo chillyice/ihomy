@@ -2149,6 +2149,471 @@
           ]
         }
       ]
+    },
+    {
+      "code": "HUNTING_LODGE",
+      "name": "猎屋",
+      "name_en": "Hunting Lodge",
+      "icon": "🏹",
+      "desc": "挂弓晾皮的猎屋，五级后能拉满弓一箭穿云。",
+      "desc_en": "A lodge of bows and drying hides; level 5 unlocks the piercing arrow.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "COMBAT",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "COMBAT",
+          "bp": 180
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 4
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 6
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 8
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 3
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 4
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 6
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 5
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 8
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 6
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 10
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "HUNT",
+      "unlock_action": "PIERCE_CLOUD"
+    },
+    {
+      "code": "WATCHTOWER",
+      "name": "更楼",
+      "name_en": "Watchtower",
+      "icon": "🏮",
+      "desc": "村口的更楼，鼓与灯常年不灭，五级后能点长明灯。",
+      "desc_en": "The village watchtower keeps drum and lamp alight; level 5 lights the eternal lamp.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "COMBAT",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "COMBAT",
+          "bp": 180
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "NIGHT_DEW",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "NIGHT_DEW",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "NIGHT_DEW",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 4
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 6
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 8
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 3
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 4
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 6
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 5
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 8
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 6
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 10
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "WARD",
+      "unlock_action": "ETERNAL_LAMP"
+    },
+    {
+      "code": "ALTAR",
+      "name": "法坛",
+      "name_en": "Altar",
+      "icon": "🧿",
+      "desc": "朱砂黄纸的法坛，五级后能起九幽封。",
+      "desc_en": "An altar of cinnabar and talisman paper; level 5 can seal the nine nethers.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "COMBAT",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "COMBAT",
+          "bp": 180
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1137,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 2266,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 3695,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 4
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 5399,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 6
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 7361,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 8
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 9566,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 3
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 12004,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 4
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 6
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 14665,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 5
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 8
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 17542,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 6
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 10
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "skill": "EXORCISE",
+      "unlock_action": "SEAL_NINE_NETHER"
     }
   ]
 }

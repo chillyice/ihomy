@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活动作表:11 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活动作表:14 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。生成器:scripts/homestead-content-gen.mjs。",
   "actions": [
     {
       "code": "PICK_TWIG",
@@ -2790,6 +2790,735 @@
       ],
       "require_building": "WORKSHOP",
       "require_building_level": 5
+    },
+    {
+      "code": "HUNT_RABBIT",
+      "skill": "HUNT",
+      "name": "猎野兔",
+      "name_en": "Hunt a Rabbit",
+      "level": 1,
+      "seconds": 8,
+      "xp": 24,
+      "yields": [
+        {
+          "item": "RABBIT_FUR",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 4,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "SHOOT_PHEASANT",
+      "skill": "HUNT",
+      "name": "射雉鸡",
+      "name_en": "Shoot a Pheasant",
+      "level": 13,
+      "seconds": 12,
+      "xp": 47,
+      "yields": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 58,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "TRACK_DEER",
+      "skill": "HUNT",
+      "name": "追鹿",
+      "name_en": "Track a Deer",
+      "level": 25,
+      "seconds": 18,
+      "xp": 92,
+      "yields": [
+        {
+          "item": "DEER_ANTLER",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 112,
+        "kind": "NORMAL"
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FIGHT_WOLF",
+      "skill": "HUNT",
+      "name": "斗狼",
+      "name_en": "Fight a Wolf",
+      "level": 37,
+      "seconds": 24,
+      "xp": 151,
+      "yields": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 175,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "HUNT_BEAR",
+      "skill": "HUNT",
+      "name": "猎熊",
+      "name_en": "Hunt a Bear",
+      "level": 50,
+      "seconds": 32,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "BEAR_GALL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 247,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "AMBUSH_TIGER",
+      "skill": "HUNT",
+      "name": "伏虎",
+      "name_en": "Ambush a Tiger",
+      "level": 62,
+      "seconds": 40,
+      "xp": 360,
+      "yields": [
+        {
+          "item": "TIGER_BONE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 321,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "CHASE_LEOPARD",
+      "skill": "HUNT",
+      "name": "逐豹",
+      "name_en": "Chase a Leopard",
+      "level": 75,
+      "seconds": 50,
+      "xp": 525,
+      "yields": [
+        {
+          "item": "LEOPARD_HIDE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 428,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "BIND_JIAO",
+      "skill": "HUNT",
+      "name": "缚蛟",
+      "name_en": "Bind a Jiao",
+      "level": 88,
+      "seconds": 62,
+      "xp": 744,
+      "yields": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 534,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "SLAY_DRAGON",
+      "skill": "HUNT",
+      "name": "屠龙",
+      "name_en": "Slay a Dragon",
+      "level": 100,
+      "seconds": 76,
+      "xp": 1072,
+      "yields": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 637,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "BEAST_KING",
+      "skill": "HUNT",
+      "name": "百兽王",
+      "name_en": "King of Beasts",
+      "level": 120,
+      "seconds": 92,
+      "xp": 1449,
+      "yields": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "battle": {
+        "power": 770,
+        "kind": "BOSS"
+      },
+      "rares": [
+        {
+          "item": "DRAGON_SCALE_SHARD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "HUNT_RITE",
+      "skill": "HUNT",
+      "name": "猎神祭",
+      "name_en": "Hunt Rite",
+      "level": 140,
+      "seconds": 108,
+      "xp": 1944,
+      "yields": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 3
+        }
+      ],
+      "battle": {
+        "power": 931,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "PIERCE_CLOUD",
+      "skill": "HUNT",
+      "name": "一箭穿云",
+      "name_en": "Piercing Arrow",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 3
+        }
+      ],
+      "require_building": "HUNTING_LODGE",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "NIGHT_PATROL",
+      "skill": "WARD",
+      "name": "巡更",
+      "name_en": "Night Patrol",
+      "level": 1,
+      "seconds": 8,
+      "xp": 24,
+      "yields": [
+        {
+          "item": "NIGHT_DEW",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 4,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "GUARD_GRANARY",
+      "skill": "WARD",
+      "name": "守谷仓",
+      "name_en": "Guard the Granary",
+      "level": 13,
+      "seconds": 12,
+      "xp": 47,
+      "yields": [
+        {
+          "item": "LAMP_FLOWER",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 58,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "FIGHT_MOUNTAIN_SPIRIT",
+      "skill": "WARD",
+      "name": "斗山魈",
+      "name_en": "Fight a Mountain Spirit",
+      "level": 25,
+      "seconds": 18,
+      "xp": 92,
+      "yields": [
+        {
+          "item": "WATCH_TALISMAN",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 112,
+        "kind": "NORMAL"
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CALM_NIGHT_CRY",
+      "skill": "WARD",
+      "name": "镇夜哭",
+      "name_en": "Calm the Night Cry",
+      "level": 37,
+      "seconds": 24,
+      "xp": 151,
+      "yields": [
+        {
+          "item": "BRONZE_BELL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 175,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "GUARD_VILLAGE_GATE",
+      "skill": "WARD",
+      "name": "护村口",
+      "name_en": "Guard the Village Gate",
+      "level": 50,
+      "seconds": 32,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "CINNABAR",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 247,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "GUARD_ANCESTRAL_HALL",
+      "skill": "WARD",
+      "name": "守祠堂",
+      "name_en": "Guard the Ancestral Hall",
+      "level": 62,
+      "seconds": 40,
+      "xp": 360,
+      "yields": [
+        {
+          "item": "PEACH_NAIL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 321,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "FIGHT_YAKSHA",
+      "skill": "WARD",
+      "name": "战夜叉",
+      "name_en": "Fight a Yaksha",
+      "level": 75,
+      "seconds": 50,
+      "xp": 525,
+      "yields": [
+        {
+          "item": "SOUL_NAIL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 428,
+        "kind": "ELITE"
+      },
+      "rares": [
+        {
+          "item": "HOUSE_GUARD_BELL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "WARD_HOUSE",
+      "skill": "WARD",
+      "name": "镇宅",
+      "name_en": "Ward the House",
+      "level": 88,
+      "seconds": 62,
+      "xp": 744,
+      "yields": [
+        {
+          "item": "QILIN_LAMP",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 534,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "ETERNAL_LIGHT",
+      "skill": "WARD",
+      "name": "长明不灭",
+      "name_en": "Eternal Light",
+      "level": 100,
+      "seconds": 76,
+      "xp": 1072,
+      "yields": [
+        {
+          "item": "ETERNAL_WICK",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 637,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "WARD_RITE",
+      "skill": "WARD",
+      "name": "守夜祭",
+      "name_en": "Night Watch Rite",
+      "level": 120,
+      "seconds": 92,
+      "xp": 1449,
+      "yields": [
+        {
+          "item": "ETERNAL_WICK",
+          "qty": 2
+        }
+      ],
+      "battle": {
+        "power": 770,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "TEN_THOUSAND_LIGHTS",
+      "skill": "WARD",
+      "name": "万家灯火",
+      "name_en": "Ten Thousand Lights",
+      "level": 140,
+      "seconds": 108,
+      "xp": 1944,
+      "yields": [
+        {
+          "item": "ETERNAL_WICK",
+          "qty": 3
+        }
+      ],
+      "battle": {
+        "power": 931,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "ETERNAL_LAMP",
+      "skill": "WARD",
+      "name": "长明灯",
+      "name_en": "Eternal Lamp",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "ETERNAL_WICK",
+          "qty": 3
+        }
+      ],
+      "require_building": "WATCHTOWER",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "CLEAN_HOUSE",
+      "skill": "EXORCISE",
+      "name": "净宅",
+      "name_en": "Purify the House",
+      "level": 1,
+      "seconds": 8,
+      "xp": 24,
+      "yields": [
+        {
+          "item": "TALISMAN_ASH",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 4,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "DRIVE_FRIGHT",
+      "skill": "EXORCISE",
+      "name": "驱惊",
+      "name_en": "Drive Away Fright",
+      "level": 13,
+      "seconds": 12,
+      "xp": 47,
+      "yields": [
+        {
+          "item": "YIN_JADE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 58,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "BREAK_CURSE",
+      "skill": "EXORCISE",
+      "name": "破煞",
+      "name_en": "Break the Curse",
+      "level": 25,
+      "seconds": 18,
+      "xp": 92,
+      "yields": [
+        {
+          "item": "DEMON_CRYSTAL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 112,
+        "kind": "NORMAL"
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CAPTURE_DEMON",
+      "skill": "EXORCISE",
+      "name": "收妖",
+      "name_en": "Capture a Demon",
+      "level": 37,
+      "seconds": 24,
+      "xp": 151,
+      "yields": [
+        {
+          "item": "GHOST_ORCHID",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 175,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "CALM_SOUL",
+      "skill": "EXORCISE",
+      "name": "镇魂",
+      "name_en": "Calm the Soul",
+      "level": 50,
+      "seconds": 32,
+      "xp": 240,
+      "yields": [
+        {
+          "item": "SOUL_FIRE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 247,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "FERRY_GHOST",
+      "skill": "EXORCISE",
+      "name": "渡幽",
+      "name_en": "Ferry the Ghost",
+      "level": 62,
+      "seconds": 40,
+      "xp": 360,
+      "yields": [
+        {
+          "item": "DEMON_SEAL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 321,
+        "kind": "NORMAL"
+      }
+    },
+    {
+      "code": "SLAY_PHANTOM",
+      "skill": "EXORCISE",
+      "name": "斩魅",
+      "name_en": "Slay a Phantom",
+      "level": 75,
+      "seconds": 50,
+      "xp": 525,
+      "yields": [
+        {
+          "item": "PURE_LOTUS",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 428,
+        "kind": "ELITE"
+      },
+      "rares": [
+        {
+          "item": "NINE_NETHER_HEART",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SEAL_DEMON",
+      "skill": "EXORCISE",
+      "name": "封魔",
+      "name_en": "Seal the Demon",
+      "level": 88,
+      "seconds": 62,
+      "xp": 744,
+      "yields": [
+        {
+          "item": "MOONSTONE",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 534,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "PURGE_EVIL",
+      "skill": "EXORCISE",
+      "name": "诛邪",
+      "name_en": "Purge Evil",
+      "level": 100,
+      "seconds": 76,
+      "xp": 1072,
+      "yields": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 1
+        }
+      ],
+      "battle": {
+        "power": 637,
+        "kind": "ELITE"
+      }
+    },
+    {
+      "code": "TAIYI_CLEANSE",
+      "skill": "EXORCISE",
+      "name": "太一净世",
+      "name_en": "Taiyi Cleansing",
+      "level": 120,
+      "seconds": 92,
+      "xp": 1449,
+      "yields": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 2
+        }
+      ],
+      "battle": {
+        "power": 770,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "LUOTIAN_RITE",
+      "skill": "EXORCISE",
+      "name": "罗天大醮",
+      "name_en": "Luotian Grand Rite",
+      "level": 140,
+      "seconds": 108,
+      "xp": 1944,
+      "yields": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 3
+        }
+      ],
+      "battle": {
+        "power": 931,
+        "kind": "BOSS"
+      }
+    },
+    {
+      "code": "SEAL_NINE_NETHER",
+      "skill": "EXORCISE",
+      "name": "九幽封",
+      "name_en": "Seal the Nine Nethers",
+      "level": 70,
+      "seconds": 60,
+      "xp": 700,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 3
+        }
+      ],
+      "require_building": "ALTAR",
+      "require_building_level": 5,
+      "battle": {
+        "power": 451,
+        "kind": "BOSS"
+      }
     }
   ]
 }

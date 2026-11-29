@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,16 +24,16 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(11, CONTENT.skills().size());
-        assertEquals(127, CONTENT.items().size());
-        assertEquals(132, CONTENT.actions().size());
-        assertEquals(11, CONTENT.tools().size(), "一技能一件工具");
+        assertEquals(14, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3");
+        assertEquals(161, CONTENT.items().size());
+        assertEquals(168, CONTENT.actions().size());
+        assertEquals(14, CONTENT.tools().size(), "一技能一件工具");
         assertEquals(44, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(4, CONTENT.gearSets().size());
         assertEquals(12, CONTENT.affixPool().size());
         assertEquals(11, CONTENT.dropGear().size(), "每家族一件掉落专属");
-        assertEquals(14, CONTENT.buildings().size());
+        assertEquals(17, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 工坊/精炼");
         assertEquals(6, CONTENT.regions().size());
         assertEquals(7, CONTENT.shops().size());
         assertEquals(150, CONTENT.maxLevel());
@@ -180,13 +181,50 @@ class HomesteadContentTest {
     void gatherSkillsNeverConsumeMaterials() {
         for (SkillDef skill : CONTENT.skills()) {
             for (ActionDef action : CONTENT.actionsOf(skill.code())) {
-                if (!SkillDef.KIND_GATHER.equals(skill.kind())) {
+                if (SkillDef.KIND_GATHER.equals(skill.kind())) {
+                    if (!action.needsBuilding()) {
+                        assertTrue(action.inputs().isEmpty(), "野外采集动作不应耗材:" + action.code());
+                    }
+                } else if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
+                    // P2 口径:战斗补给(箭矢/灯油/符纸)的产线要等 P3 精炼与灶台分支,
+                    // 所以战斗动作先空输入(见计划 §17 实施差异),耗材动作照旧必须耗材
+                    assertTrue(action.inputs().isEmpty() || action.consumesMaterials(), "战斗动作输入非法:" + action.code());
+                } else {
                     assertTrue(action.consumesMaterials(), "加工动作应耗材:" + action.code());
-                } else if (!action.needsBuilding()) {
-                    assertTrue(action.inputs().isEmpty(), "野外采集动作不应耗材:" + action.code());
                 }
             }
         }
+    }
+
+    @Test
+    void combatActionsCarryBattleAndOthersDoNot() {
+        int combat = 0;
+        for (SkillDef skill : CONTENT.skills()) {
+            boolean isCombat = SkillDef.KIND_COMBAT.equals(skill.kind());
+            for (ActionDef action : CONTENT.actionsOf(skill.code())) {
+                if (!isCombat) {
+                    assertNull(action.battle(), "非战斗动作不应带战力档:" + action.code());
+                    continue;
+                }
+                combat++;
+                assertNotNull(action.battle(), "战斗动作缺战力档:" + action.code());
+                assertTrue(action.battle().power() > 0, "对手战力应为正:" + action.code());
+                assertTrue(Set.of(ActionDef.BATTLE_NORMAL, ActionDef.BATTLE_ELITE, ActionDef.BATTLE_BOSS)
+                        .contains(action.battle().kind()), "战斗档位非法:" + action.code());
+            }
+        }
+        assertEquals(3 * 12, combat, "战斗 3 门 × 12 动作");
+    }
+
+    @Test
+    void repairStonesNeverComeFromPlainActions() {
+        for (ActionDef action : CONTENT.actions()) {
+            action.inputs().forEach(i -> assertNotEquals(HomesteadConst.ITEM_REPAIR_STONE, i.item(),
+                    "修具石不能当动作输入:" + action.code()));
+            action.yields().forEach(y -> assertNotEquals(HomesteadConst.ITEM_REPAIR_STONE, y.item(),
+                    "修具石只能由战斗/探险产出:" + action.code()));
+        }
+        assertEquals("REPAIR", CONTENT.item(HomesteadConst.ITEM_REPAIR_STONE).category());
     }
 
     @Test
@@ -215,7 +253,7 @@ class HomesteadContentTest {
                 assertEquals(70, action.level(), "工坊动作门槛应为 70:" + action.code());
             }
         }
-        assertEquals(11, gated, "每门技能一个工坊动作");
+        assertEquals(CONTENT.skills().size(), gated, "每门技能一个工坊动作");
     }
 
     @Test

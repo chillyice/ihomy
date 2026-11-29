@@ -38,6 +38,13 @@ public final class HomesteadEngine {
     static final long SALT_YIELD = 0xD1B54A32D192ED03L;
     static final long SALT_SAVE = 0x94D049BB133111EBL;
     static final long SALT_RARE = 0xBF58476D1CE4E5B9L;
+    static final long SALT_BATTLE = 0xC4CEB9FE1A85EC53L;
+    static final long SALT_STONE = 0x9FB21C651E98DF25L;
+    /** 战斗抖动:基本面 ±10%(9000..11000 bp) */
+    public static final long BATTLE_JITTER_MIN = 9000L;
+    public static final long BATTLE_JITTER_SPAN = 2001L;
+    /** 装备战力在战斗判定里的权重(没有属性子系统前,战力 ×3 等效原设计的「属性战力」) */
+    public static final int BATTLE_POWER_WEIGHT = 3;
     /** 稀有掷点切片宽度(21 位,约 210 万档) */
     public static final int RARE_BITS = 21;
     public static final long RARE_SPAN = 1L << RARE_BITS;
@@ -59,7 +66,8 @@ public final class HomesteadEngine {
             List<HomesteadBonus.BuffSpan> buffs,
             long capMs,
             long seed,
-            Map<String, Long> rareSince) {
+            Map<String, Long> rareSince,
+            int power) {
 
         public SettleInput {
             materials = materials == null ? Map.of() : Map.copyOf(materials);
@@ -67,6 +75,7 @@ public final class HomesteadEngine {
             buffs = buffs == null ? List.of() : List.copyOf(buffs);
             capMs = capMs > 0 ? capMs : HomesteadConst.OFFLINE_CAP_MS;
             rareSince = rareSince == null ? Map.of() : Map.copyOf(rareSince);
+            power = Math.max(0, power);
         }
 
         /** 不带稀有保底计数的写法 */
@@ -75,7 +84,7 @@ public final class HomesteadEngine {
                            HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
                            long capMs, long seed) {
             this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
-                    bonus, buffs, capMs, seed, Map.of());
+                    bonus, buffs, capMs, seed, Map.of(), 0);
         }
 
         /** 不带掷点种子的写法(旧调用方/单测) */
@@ -84,7 +93,7 @@ public final class HomesteadEngine {
                            HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
                            long capMs) {
             this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
-                    bonus, buffs, capMs, 0L, Map.of());
+                    bonus, buffs, capMs, 0L, Map.of(), 0);
         }
 
         /** 口袋写法:上限取静态加成的 capMs,不做掷点扰动(seed=0) */
@@ -117,7 +126,9 @@ public final class HomesteadEngine {
             boolean capped,
             long progressMs,
             String stopReason,
-            Map<String, Long> rareSinceAfter) {
+            Map<String, Long> rareSinceAfter,
+            long battles,
+            long wins) {
 
         /** 是否停下来了(材料耗尽) */
         public boolean stopped() {
@@ -199,6 +210,8 @@ public final class HomesteadEngine {
         boolean combat = SkillDef.KIND_COMBAT.equals(skillKind);
         int actionHash = actionHash(action.code());
         long completions = 0;
+        long battles = 0;
+        long wins = 0;
         long xpGained = 0;
         int levelUps = 0;
         long seq = Math.max(0, in.actionSeq());
@@ -236,43 +249,68 @@ public final class HomesteadEngine {
                 }
             }
 
-            // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
-            List<ActionDef.ItemAmount> yields = action.yields();
-            for (int i = 0; i < yields.size(); i++) {
-                ActionDef.ItemAmount output = yields.get(i);
-                long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
-                gained.merge(output.item(), qty, Long::sum);
+            // 战斗:补给已按省料扣好,再按战力判胜负;败则跳过战利品与稀有(计划 §6.3)
+            boolean won = true;
+            if (combat && action.battle() != null) {
+                long jitter = battleJitter(derived(baseRoll, SALT_BATTLE, 0));
+                long attack = battleScore(level, in.power(), eff.powerBp());
+                won = attack * jitter >= (long) action.battle().power() * HomesteadConst.BP_BASE;
+                battles++;
+                if (won) {
+                    wins++;
+                }
             }
 
-            // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
-            int rareIndex = 0;
-            for (ActionDef.RareDrop rare : action.rares()) {
-                if (rare == null || rare.item() == null || rare.item().isBlank()) {
-                    continue;
+            if (won) {
+                // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
+                List<ActionDef.ItemAmount> yields = action.yields();
+                for (int i = 0; i < yields.size(); i++) {
+                    ActionDef.ItemAmount output = yields.get(i);
+                    long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
+                    gained.merge(output.item(), qty, Long::sum);
                 }
-                int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
-                if (ppm <= 0) {
-                    continue;
+
+                // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
+                int rareIndex = 0;
+                for (ActionDef.RareDrop rare : action.rares()) {
+                    if (rare == null || rare.item() == null || rare.item().isBlank()) {
+                        continue;
+                    }
+                    int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
+                    if (ppm <= 0) {
+                        continue;
+                    }
+                    String code = rare.item();
+                    long since = rareSince.getOrDefault(code, 0L) + 1;
+                    long hardPity = hardPity(rare, action.baseMs());
+                    boolean hit = hardPity > 0 && since >= hardPity;
+                    if (!hit) {
+                        long draw = derived(baseRoll, SALT_RARE, rareIndex);
+                        hit = rareHit(draw, ppm);
+                    }
+                    if (hit) {
+                        gained.merge(code, Math.max(1L, rare.qty()), Long::sum);
+                        since = 0;
+                    }
+                    rareSince.put(code, since);
+                    rareIndex++;
                 }
-                String code = rare.item();
-                long since = rareSince.getOrDefault(code, 0L) + 1;
-                long hardPity = hardPity(rare, action.baseMs());
-                boolean hit = hardPity > 0 && since >= hardPity;
-                if (!hit) {
-                    long draw = derived(baseRoll, SALT_RARE, rareIndex);
-                    hit = rareHit(draw, ppm);
+
+                // 修具石:战斗专属掉落,不能出现在内容表的 inputs/yields 里(装载校验强制)
+                if (combat && action.battle() != null) {
+                    long stones = repairStones(action.battle().kind(), derived(baseRoll, SALT_STONE, 0));
+                    if (stones > 0) {
+                        gained.merge(HomesteadConst.ITEM_REPAIR_STONE, stones, Long::sum);
+                    }
                 }
-                if (hit) {
-                    gained.merge(code, Math.max(1L, rare.qty()), Long::sum);
-                    since = 0;
-                }
-                rareSince.put(code, since);
-                rareIndex++;
             }
 
             seq++;
             completions++;
             long xpGain = xpFor(action.xp(), eff.xpBp());
+            if (!won) {
+                xpGain = Math.max(1L, xpGain * HomesteadConst.BATTLE_LOSS_XP_BP / HomesteadConst.BP_BASE);
+            }
             xpGained += xpGain;
             xp += xpGain;
             int before = level;
@@ -303,7 +341,36 @@ public final class HomesteadEngine {
                 capped,
                 stopReason != null ? 0 : remaining,
                 stopReason,
-                Map.copyOf(rareSince));
+                Map.copyOf(rareSince),
+                battles,
+                wins);
+    }
+
+    /**
+     * 战斗评分:技能等级 × 4 + 装备战力 × {@link #BATTLE_POWER_WEIGHT}(战力再吃 powerBp 加成)。
+     * 没有属性子系统前,战力 ×3 就是原设计的「属性战力」部分。
+     */
+    public static long battleScore(int level, int power, int powerBp) {
+        long scaledPower = Math.max(0, power)
+                * (HomesteadConst.BP_BASE + (long) Math.max(0, powerBp)) / HomesteadConst.BP_BASE;
+        return Math.max(1, level) * 4L + scaledPower * BATTLE_POWER_WEIGHT;
+    }
+
+    /** 战斗抖动(9000..11000 bp,确定性切片) */
+    public static long battleJitter(long draw) {
+        return BATTLE_JITTER_MIN + Long.remainderUnsigned(draw, BATTLE_JITTER_SPAN);
+    }
+
+    /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */
+    public static long repairStones(String kind, long draw) {
+        long roll = Long.remainderUnsigned(draw, HomesteadConst.BP_BASE);
+        if (ActionDef.BATTLE_BOSS.equals(kind)) {
+            return HomesteadConst.STONE_QTY_BOSS;
+        }
+        if (ActionDef.BATTLE_ELITE.equals(kind)) {
+            return roll < HomesteadConst.STONE_CHANCE_ELITE_BP ? 2 : 0;
+        }
+        return roll < HomesteadConst.STONE_CHANCE_NORMAL_BP ? 1 : 0;
     }
 
     /**

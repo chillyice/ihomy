@@ -65,7 +65,12 @@ class HomesteadExpeditionTest {
     void zeroLevelFailsAndKeepsOnlyFailPoints() {
         HomesteadExpedition.Report report = HomesteadExpedition.resolve(CONTENT, HILL, 1L, 3L, Map.of(), List.of());
         assertEquals(0, report.passedCount());
-        assertTrue(report.items().isEmpty());
+        // 事件掉落全落空,只剩每趟固定的修具石(低区 2–4 枚)
+        assertTrue(report.items().keySet().stream()
+                        .allMatch(code -> HomesteadConst.ITEM_REPAIR_STONE.equals(code)),
+                "全败只应带回修具石:" + report.items());
+        long stones = report.items().getOrDefault(HomesteadConst.ITEM_REPAIR_STONE, 0L);
+        assertTrue(stones >= 2 && stones <= 4, "低区修具石应为 2–4 枚:" + stones);
         assertTrue(report.gear().isEmpty());
         int expected = 0;
         for (ExpeditionDef.Event event : HILL.events()) {

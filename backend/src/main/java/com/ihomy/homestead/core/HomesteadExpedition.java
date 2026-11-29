@@ -123,6 +123,11 @@ public final class HomesteadExpedition {
             steps.add(new Step(i, event.kind(), event.skill(), event.difficulty(), score, passed,
                     points, item, qty, dropped));
         }
+        // 修具石:每趟固定产出(低区 2–4、50 级以上区域 5–8),确定性掷点
+        boolean deep = region.requireLevel() >= 50;
+        long stoneDraw = Long.remainderUnsigned(
+                HomesteadLoot.base(seed, salt + ":stone", 0) >>> 13, deep ? 4 : 3);
+        items.merge(HomesteadConst.ITEM_REPAIR_STONE, (deep ? 5 : 2) + stoneDraw, Long::sum);
         return new Report(region.code(), region.name(), region.nameEn(), power, steps, totalPoints,
                 items, gear);
     }

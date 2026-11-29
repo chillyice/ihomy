@@ -26,6 +26,10 @@ public class HomesteadPlayer {
     private Long actionProgressMs;
     private LocalDateTime lastSettleAt;
     private Long totalActions;
+    /** 历史战斗场次(胜+负,成就指标) */
+    private Long totalBattles;
+    /** 历史战斗胜场(成就指标) */
+    private Long totalWins;
     /** 赶集日:最近一次卖货的日期(与今天不同即额度已重置) */
     private LocalDate marketDate;
     /** 赶集日:当天已用掉的收购额度(件) */

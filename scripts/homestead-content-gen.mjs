@@ -9,7 +9,7 @@
  *   - enhance.json :0→+10 共用强化表(成功率/成本/修具石枚数)
  *   - equipment.json:保留原 44 件蓝本,把强化档由 5 级续写到 10 级
  *
- * 战斗/精炼(COMBAT / REFINE)的内容留到 P2 再补,本脚本只产出采集 6 + 加工 5。
+ * 战斗/精炼(COMBAT / REFINE)的内容分阶段补:P2 已补 3 门战斗(狩猎/守夜/驱邪),精炼留到 P3。
  * 生成后先跑 HomesteadContent 装载校验与相关单测;数值微调请改脚本再重跑,不要手改产物再重跑。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,20 +25,20 @@ const write = (name, value) => writeFileSync(join(DIR, name), JSON.stringify(val
 // ---------------------------------------------------------------- 档位时间表(计划 §5)
 
 const BANDS = [
-  { key: 'B1', lv: 1, gather: [3, 6], process: [5, 8] },
-  { key: 'B2', lv: 13, gather: [5, 13], process: [8, 17] },
-  { key: 'B3', lv: 25, gather: [8, 27], process: [12, 33] },
-  { key: 'B4', lv: 37, gather: [11, 46], process: [16, 54] },
-  { key: 'B5', lv: 50, gather: [15, 75], process: [22, 88] },
-  { key: 'B6', lv: 62, gather: [19, 114], process: [28, 134] },
-  { key: 'B7', lv: 75, gather: [24, 168], process: [35, 196] },
-  { key: 'B8', lv: 88, gather: [30, 240], process: [44, 282] },
-  { key: 'B9', lv: 100, gather: [36, 338], process: [54, 406] },
-  { key: 'M1', lv: 120, gather: [44, 462], process: [66, 554] },
-  { key: 'M2', lv: 140, gather: [52, 624], process: [78, 748] },
+  { key: 'B1', lv: 1, gather: [3, 6], process: [5, 8], combat: [8, 24] },
+  { key: 'B2', lv: 13, gather: [5, 13], process: [8, 17], combat: [12, 47] },
+  { key: 'B3', lv: 25, gather: [8, 27], process: [12, 33], combat: [18, 92] },
+  { key: 'B4', lv: 37, gather: [11, 46], process: [16, 54], combat: [24, 151] },
+  { key: 'B5', lv: 50, gather: [15, 75], process: [22, 88], combat: [32, 240] },
+  { key: 'B6', lv: 62, gather: [19, 114], process: [28, 134], combat: [40, 360] },
+  { key: 'B7', lv: 75, gather: [24, 168], process: [35, 196], combat: [50, 525] },
+  { key: 'B8', lv: 88, gather: [30, 240], process: [44, 282], combat: [62, 744] },
+  { key: 'B9', lv: 100, gather: [36, 338], process: [54, 406], combat: [76, 1072] },
+  { key: 'M1', lv: 120, gather: [44, 462], process: [66, 554], combat: [92, 1449] },
+  { key: 'M2', lv: 140, gather: [52, 624], process: [78, 748], combat: [108, 1944] },
 ];
-/** 工坊动作:70 级 + 本技能场地 5 级;采集 20s/150xp、加工 30s/180xp */
-const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180] };
+/** 工坊动作:70 级 + 本技能场地 5 级;采集 20s/150xp、加工 30s/180xp、战斗 60s/700xp */
+const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180], combat: [60, 700] };
 
 // ---------------------------------------------------------------- 物品与动作表
 
@@ -526,6 +526,106 @@ const SKILLS = [
       yields: [['WOODEN_STOOL', 3], ['WOODEN_BASIN', 2]],
     },
   },
+  // ---- 战斗(计划 §6.3):补给链在 P3 接上,现在动作不耗材;胜负由战力档判定 ----
+  {
+    code: 'HUNT', kind: 'COMBAT', tier: [
+      ['RABBIT_FUR', '兔毛', 'Rabbit Fur', 'MATERIAL', 3],
+      ['PHEASANT_FEATHER', '雉羽', 'Pheasant Feather', 'MATERIAL', 6],
+      ['DEER_ANTLER', '鹿角', 'Deer Antler', 'MATERIAL', 17],
+      ['WOLF_FANG', '狼牙', 'Wolf Fang', 'MATERIAL', 46],
+      ['BEAR_GALL', '熊胆', 'Bear Gall', 'MATERIAL', 114],
+      ['TIGER_BONE', '虎骨', 'Tiger Bone', 'MATERIAL', 282],
+      ['LEOPARD_HIDE', '豹皮', 'Leopard Hide', 'MATERIAL', 696],
+      ['JIAO_SINEW', '蛟筋', 'Jiao Sinew', 'MATERIAL', 1740],
+      ['DRAGON_SCALE', '龙鳞', 'Dragon Scale', 'MATERIAL', 4320],
+    ],
+    rares: [
+      ['BEAST_KING_TOOTH', '兽王牙', 'Beast King Tooth', 'RARE', 25, 2, 120],
+      ['DRAGON_SCALE_SHARD', '龙鳞片', 'Dragon Scale Shard', 'LEGEND', 120, 300, 3300],
+    ],
+    actions: [
+      ['HUNT_RABBIT', '猎野兔', 'Hunt a Rabbit'],
+      ['SHOOT_PHEASANT', '射雉鸡', 'Shoot a Pheasant'],
+      ['TRACK_DEER', '追鹿', 'Track a Deer'],
+      ['FIGHT_WOLF', '斗狼', 'Fight a Wolf'],
+      ['HUNT_BEAR', '猎熊', 'Hunt a Bear'],
+      ['AMBUSH_TIGER', '伏虎', 'Ambush a Tiger'],
+      ['CHASE_LEOPARD', '逐豹', 'Chase a Leopard'],
+      ['BIND_JIAO', '缚蛟', 'Bind a Jiao'],
+      ['SLAY_DRAGON', '屠龙', 'Slay a Dragon'],
+      ['BEAST_KING', '百兽王', 'King of Beasts'],
+      ['HUNT_RITE', '猎神祭', 'Hunt Rite'],
+      ['PIERCE_CLOUD', '一箭穿云', 'Piercing Arrow'],
+    ],
+    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
+    workshop: { inputs: [], yields: [['DRAGON_SCALE', 3]] },
+  },
+  {
+    code: 'WARD', kind: 'COMBAT', tier: [
+      ['NIGHT_DEW', '夜露', 'Night Dew', 'MATERIAL', 3],
+      ['LAMP_FLOWER', '灯花', 'Lamp Flower', 'MATERIAL', 6],
+      ['WATCH_TALISMAN', '守夜符', 'Watch Talisman', 'MATERIAL', 17],
+      ['BRONZE_BELL', '铜铃', 'Bronze Bell', 'MATERIAL', 46],
+      ['CINNABAR', '朱砂', 'Cinnabar', 'MATERIAL', 114],
+      ['PEACH_NAIL', '桃木钉', 'Peach Wood Nail', 'MATERIAL', 282],
+      ['SOUL_NAIL', '镇魂钉', 'Soul Nail', 'MATERIAL', 696],
+      ['QILIN_LAMP', '麒麟灯', 'Qilin Lamp', 'MATERIAL', 1740],
+      ['ETERNAL_WICK', '不灭灯心', 'Eternal Wick', 'MATERIAL', 4320],
+    ],
+    rares: [
+      ['ETERNAL_WICK_CORE', '长明灯芯', 'Eternal Lamp Core', 'RARE', 25, 2, 130],
+      ['HOUSE_GUARD_BELL', '镇宅铃', 'House Guard Bell', 'EPIC', 75, 12, 430],
+    ],
+    actions: [
+      ['NIGHT_PATROL', '巡更', 'Night Patrol'],
+      ['GUARD_GRANARY', '守谷仓', 'Guard the Granary'],
+      ['FIGHT_MOUNTAIN_SPIRIT', '斗山魈', 'Fight a Mountain Spirit'],
+      ['CALM_NIGHT_CRY', '镇夜哭', 'Calm the Night Cry'],
+      ['GUARD_VILLAGE_GATE', '护村口', 'Guard the Village Gate'],
+      ['GUARD_ANCESTRAL_HALL', '守祠堂', 'Guard the Ancestral Hall'],
+      ['FIGHT_YAKSHA', '战夜叉', 'Fight a Yaksha'],
+      ['WARD_HOUSE', '镇宅', 'Ward the House'],
+      ['ETERNAL_LIGHT', '长明不灭', 'Eternal Light'],
+      ['WARD_RITE', '守夜祭', 'Night Watch Rite'],
+      ['TEN_THOUSAND_LIGHTS', '万家灯火', 'Ten Thousand Lights'],
+      ['ETERNAL_LAMP', '长明灯', 'Eternal Lamp'],
+    ],
+    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
+    workshop: { inputs: [], yields: [['ETERNAL_WICK', 3]] },
+  },
+  {
+    code: 'EXORCISE', kind: 'COMBAT', tier: [
+      ['TALISMAN_ASH', '符灰', 'Talisman Ash', 'MATERIAL', 3],
+      ['YIN_JADE', '阴玉', 'Yin Jade', 'MATERIAL', 6],
+      ['DEMON_CRYSTAL', '妖晶', 'Demon Crystal', 'MATERIAL', 17],
+      ['GHOST_ORCHID', '幽兰', 'Ghost Orchid', 'MATERIAL', 46],
+      ['SOUL_FIRE', '魂火', 'Soul Fire', 'MATERIAL', 114],
+      ['DEMON_SEAL', '镇魔印', 'Demon Seal', 'MATERIAL', 282],
+      ['PURE_LOTUS', '净莲', 'Pure Lotus', 'MATERIAL', 696],
+      ['MOONSTONE', '太阴石', 'Moonstone', 'MATERIAL', 1740],
+      ['NINE_NETHER_PEARL', '九幽珠', 'Nine Nether Pearl', 'MATERIAL', 4320],
+    ],
+    rares: [
+      ['SOUL_CALM_JADE', '镇魂玉', 'Soul Calming Jade', 'RARE', 25, 2, 135],
+      ['NINE_NETHER_HEART', '九幽心', 'Nine Nether Heart', 'EPIC', 75, 12, 445],
+    ],
+    actions: [
+      ['CLEAN_HOUSE', '净宅', 'Purify the House'],
+      ['DRIVE_FRIGHT', '驱惊', 'Drive Away Fright'],
+      ['BREAK_CURSE', '破煞', 'Break the Curse'],
+      ['CAPTURE_DEMON', '收妖', 'Capture a Demon'],
+      ['CALM_SOUL', '镇魂', 'Calm the Soul'],
+      ['FERRY_GHOST', '渡幽', 'Ferry the Ghost'],
+      ['SLAY_PHANTOM', '斩魅', 'Slay a Phantom'],
+      ['SEAL_DEMON', '封魔', 'Seal the Demon'],
+      ['PURGE_EVIL', '诛邪', 'Purge Evil'],
+      ['TAIYI_CLEANSE', '太一净世', 'Taiyi Cleansing'],
+      ['LUOTIAN_RITE', '罗天大醮', 'Luotian Grand Rite'],
+      ['SEAL_NINE_NETHER', '九幽封', 'Seal the Nine Nethers'],
+    ],
+    battle: { powers: [4, 58, 112, 175, 247, 321, 428, 534, 637, 770, 931], wPower: 451 },
+    workshop: { inputs: [], yields: [['NINE_NETHER_PEARL', 3]] },
+  },
 ];
 
 // 稀有挂点:每个技能最多 2 件,B3 挂 RARE,B7 挂 EPIC(若有),M1 挂 LEGEND(若有)
@@ -573,10 +673,15 @@ function buildItems() {
       });
     }
   }
+  // 修具石:只有战斗掉落 / 探险 / 任务兑换产出,不进任何动作配方(装载校验强制)
+  items.push({
+    code: 'REPAIR_STONE', name: '修具石', name_en: 'Repair Stone',
+    category: 'REPAIR', sell_price: 0,
+  });
   return {
-    comment: '小院慢生活物品表:MATERIAL 采集原料 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / '
-      + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)。FOOD/DRINK 带 buff 且 carry=true。'
-      + '生成器:scripts/homestead-content-gen.mjs。',
+    comment: '小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / '
+      + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)。'
+      + 'FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。',
     items,
   };
 }
@@ -584,7 +689,7 @@ function buildItems() {
 function buildActions() {
   const actions = [];
   for (const skill of SKILLS) {
-    const table = skill.kind === 'GATHER' ? 'gather' : 'process';
+    const table = skill.kind === 'GATHER' ? 'gather' : skill.kind === 'COMBAT' ? 'combat' : 'process';
     const [lastTierItem] = skill.tier[skill.tier.length - 1];
     for (let i = 0; i < BANDS.length; i++) {
       const band = BANDS[i];
@@ -603,6 +708,13 @@ function buildActions() {
         const yields = i >= 9 ? [[lastTierItem, i === 9 ? 2 : 3]] : [[skill.tier[i][0], 1]];
         action.yields = yields.map(([item, qty]) => ({ item, qty }));
       }
+      if (skill.kind === 'COMBAT') {
+        // B1..B6 普通、B7..B9 精英、M1/M2 首领(决定修具石掉落)
+        action.battle = {
+          power: skill.battle.powers[i],
+          kind: i >= 9 ? 'BOSS' : i >= 6 ? 'ELITE' : 'NORMAL',
+        };
+      }
       const rare = rareFor(skill, i);
       if (rare) {
         action.rares = [{ item: rare[0], qty: 1 }];
@@ -611,7 +723,7 @@ function buildActions() {
     }
     // W:工坊动作(70 级 + 场地 5 级)
     const [wCode, wName, wNameEn] = skill.actions[11];
-    actions.push({
+    const workshopAction = {
       code: wCode, skill: skill.code, name: wName, name_en: wNameEn,
       level: WORKSHOP.lv,
       seconds: WORKSHOP[table][0],
@@ -620,10 +732,14 @@ function buildActions() {
       yields: skill.workshop.yields.map(([item, qty]) => ({ item, qty })),
       require_building: BUILDING_OF[skill.code],
       require_building_level: 5,
-    });
+    };
+    if (skill.kind === 'COMBAT') {
+      workshopAction.battle = { power: skill.battle.wPower, kind: 'BOSS' };
+    }
+    actions.push(workshopAction);
   }
   return {
-    comment: '小院慢生活动作表:11 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
+    comment: '小院慢生活动作表:14 门技能 × 12 个动作(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
       + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
       + '生成器:scripts/homestead-content-gen.mjs。',
     actions,
@@ -634,6 +750,7 @@ const BUILDING_OF = {
   WOOD: 'LUMBER_YARD', FORAGE: 'HERB_SHED', FISHING: 'FISH_POND', STONE: 'STONE_SHOP',
   RANCH: 'BARN', FARM: 'THRESHING_FLOOR', COOKING: 'STOVE_HOUSE', BREWING: 'WINE_CELLAR',
   DAIRY: 'DAIRY_HOUSE', SEWING: 'DYE_WORKS', CRAFT: 'WORKSHOP',
+  HUNT: 'HUNTING_LODGE', WARD: 'WATCHTOWER', EXORCISE: 'ALTAR',
 };
 
 const TOOL_NAMES = {
@@ -641,6 +758,7 @@ const TOOL_NAMES = {
   STONE: ['石镐', 'Stone Pick'], RANCH: ['牧杖', "Herder's Crook"], FARM: ['锄头', 'Hoe'],
   COOKING: ['铁锅', 'Iron Wok'], BREWING: ['酒勺', 'Brewing Ladle'], DAIRY: ['奶桶', 'Milk Pail'],
   SEWING: ['织梭', 'Weaving Shuttle'], CRAFT: ['刨刀', 'Carving Plane'],
+  HUNT: ['猎弓', 'Hunting Bow'], WARD: ['守夜灯', 'Watch Lantern'], EXORCISE: ['桃木剑', 'Peach Wood Sword'],
 };
 
 function buildTools() {
@@ -745,9 +863,79 @@ function extendEquipment(existing) {
       };
     }),
   };
-  out.comment = (existing.comment || '')
-    + ' 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。';
+  const note = ' 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。';
+  const comment = existing.comment || '';
+  out.comment = comment.includes(note.trim()) ? comment : comment + note;
   return out;
+}
+
+// ---------------------------------------------------------------- 战斗场地(计划 §10)
+
+const COMBAT_BUILDINGS = [
+  {
+    code: 'HUNTING_LODGE', name: '猎屋', name_en: 'Hunting Lodge', icon: '🏹',
+    desc: '挂弓晾皮的猎屋，五级后能拉满弓一箭穿云。',
+    desc_en: 'A lodge of bows and drying hides; level 5 unlocks the piercing arrow.',
+    skill: 'HUNT', unlock: 'PIERCE_CLOUD',
+    tier: ['RABBIT_FUR', 'PHEASANT_FEATHER', 'DEER_ANTLER'],
+  },
+  {
+    code: 'WATCHTOWER', name: '更楼', name_en: 'Watchtower', icon: '🏮',
+    desc: '村口的更楼，鼓与灯常年不灭，五级后能点长明灯。',
+    desc_en: 'The village watchtower keeps drum and lamp alight; level 5 lights the eternal lamp.',
+    skill: 'WARD', unlock: 'ETERNAL_LAMP',
+    tier: ['NIGHT_DEW', 'LAMP_FLOWER', 'WATCH_TALISMAN'],
+  },
+  {
+    code: 'ALTAR', name: '法坛', name_en: 'Altar', icon: '🧿',
+    desc: '朱砂黄纸的法坛，五级后能起九幽封。',
+    desc_en: 'An altar of cinnabar and talisman paper; level 5 can seal the nine nethers.',
+    skill: 'EXORCISE', unlock: 'SEAL_NINE_NETHER',
+    tier: ['TALISMAN_ASH', 'YIN_JADE', 'DEMON_CRYSTAL'],
+  },
+];
+
+/** 战斗场地与采集/加工同规格:10 级,材料取本技能前 3 档战利品 */
+function combatBuildingSteps(tier) {
+  const one = (item, qty) => ({ item, qty });
+  return [
+    { coins: 350, materials: [one(tier[0], 4)] },
+    { coins: 1137, materials: [one(tier[0], 8)] },
+    { coins: 2266, materials: [one(tier[0], 12)] },
+    { coins: 3695, materials: [one(tier[1], 4), one(tier[0], 2)] },
+    { coins: 5399, materials: [one(tier[1], 6), one(tier[0], 3)] },
+    { coins: 7361, materials: [one(tier[1], 8), one(tier[0], 4)] },
+    { coins: 9566, materials: [one(tier[2], 3), one(tier[1], 5)] },
+    { coins: 12004, materials: [one(tier[2], 4), one(tier[1], 6), one(tier[0], 6)] },
+    { coins: 14665, materials: [one(tier[2], 5), one(tier[1], 8), one(tier[0], 8)] },
+    { coins: 17542, materials: [one(tier[2], 6), one(tier[1], 10), one(tier[0], 10)] },
+  ];
+}
+
+/** 战斗场地是后加的:已存在就不动,缺失才追加(保留手写内容) */
+function buildBuildings() {
+  const file = read('buildings.json');
+  const known = new Set(file.buildings.map((b) => b.code));
+  let added = 0;
+  for (const def of COMBAT_BUILDINGS) {
+    if (known.has(def.code)) {
+      continue;
+    }
+    file.buildings.push({
+      code: def.code, name: def.name, name_en: def.name_en, icon: def.icon,
+      desc: def.desc, desc_en: def.desc_en,
+      max_level: 10,
+      effects: [
+        { kind: 'SPEED', target: 'COMBAT', bp: 250 },
+        { kind: 'XP', target: 'COMBAT', bp: 180 },
+      ],
+      steps: combatBuildingSteps(def.tier),
+      skill: def.skill,
+      unlock_action: def.unlock,
+    });
+    added++;
+  }
+  return { file, added };
 }
 
 // ---------------------------------------------------------------- 主流程
@@ -757,6 +945,7 @@ function main() {
   const actions = buildActions();
   const tools = buildTools();
   const enhance = buildEnhance();
+  const buildings = buildBuildings();
 
   // 自检:物品不重复、动作引用的物品都存在
   const codes = new Set();
@@ -810,6 +999,10 @@ function main() {
   write('tools.json', tools);
   write('enhance.json', enhance);
   write('equipment.json', equipment);
+  if (buildings.added > 0) {
+    write('buildings.json', buildings.file);
+  }
+  console.log('[homestead-gen] buildings added=%d total=%d', buildings.added, buildings.file.buildings.length);
 
   const byCategory = {};
   for (const item of items.items) {

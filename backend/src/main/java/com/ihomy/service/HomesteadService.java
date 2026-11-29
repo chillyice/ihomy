@@ -945,7 +945,8 @@ public class HomesteadService {
                     activeBuffSpans(profile, nowMs),
                     base.capMs(),
                     nz(profile.player.getUserId()),
-                    rareSince);
+                    rareSince,
+                    HomesteadBonus.powerOf(content, wornList(profile)));
             settle = HomesteadEngine.settle(input, content);
             if (settle.completions() > 0) {
                 applyItems(profile, settle.gained(), settle.consumed());
@@ -953,6 +954,10 @@ public class HomesteadService {
                 skill.setXp(settle.xpAfter());
                 skillMapper.updateById(skill);
                 profile.player.setTotalActions(nz(profile.player.getTotalActions()) + settle.completions());
+                if (settle.battles() > 0) {
+                    profile.player.setTotalBattles(nz(profile.player.getTotalBattles()) + settle.battles());
+                    profile.player.setTotalWins(nz(profile.player.getTotalWins()) + settle.wins());
+                }
                 awardLevelUps(profile.player.getUserId(), familyId, settle.levelUps());
                 persistRareSince(profile, action, settle);
             }
@@ -1146,6 +1151,38 @@ public class HomesteadService {
 
     // ------------------------------------------------------------------ 状态组装
 
+    /**
+     * 战斗动作的战力对照:评分 = 等级×4 + 战力×3,敌人战力来自内容档;
+     * 胜率按抖动区间 [9000,11000] 的均匀分布折算成万分比,只用于展示(结算仍用实际掷点)。
+     */
+    private Map<String, Object> combatView(Profile profile, ActionDef current,
+                                           HomesteadBonus.Bonus bonus, int power) {
+        if (current == null || current.battle() == null) {
+            return null;
+        }
+        int level = skillOf(profile, current.skill()).getLevel();
+        long score = HomesteadEngine.battleScore(level, power, bonus.powerBp());
+        int enemy = current.battle().power();
+        long need = enemy <= 0 ? 0 : (HomesteadConst.BP_BASE * enemy + score - 1) / score;
+        long min = HomesteadEngine.BATTLE_JITTER_MIN;
+        long span = HomesteadEngine.BATTLE_JITTER_SPAN;
+        int winBp;
+        if (need <= min) {
+            winBp = 10_000;
+        } else if (need > min + span - 1) {
+            winBp = 0;
+        } else {
+            winBp = (int) ((min + span - need) * 10_000 / span);
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("score", score);
+        view.put("power", power);
+        view.put("enemy", enemy);
+        view.put("kind", current.battle().kind());
+        view.put("winBp", winBp);
+        return view;
+    }
+
     private Map<String, Object> snapshot(Profile profile, HomesteadEngine.SettleResult settle) {
         HomesteadPlayer player = profile.player;
         long nowMs = Instant.now().toEpochMilli();
@@ -1156,6 +1193,8 @@ public class HomesteadService {
         playerView.put("actionSeq", nz(player.getActionSeq()));
         playerView.put("progressMs", nz(player.getActionProgressMs()));
         playerView.put("totalActions", nz(player.getTotalActions()));
+        playerView.put("totalBattles", nz(player.getTotalBattles()));
+        playerView.put("totalWins", nz(player.getTotalWins()));
         playerView.put("lastSettleAt", toMillis(player.getLastSettleAt()));
 
         List<Map<String, Object>> skills = new ArrayList<>();
@@ -1223,6 +1262,7 @@ public class HomesteadService {
         bonusView.put("rareBp", bonus.rareBp());
         bonusView.put("efficiencyBp", bonus.efficiencyBp());
         bonusView.put("sellBonusBp", bonus.sellBonusBp());
+        bonusView.put("powerBp", bonus.powerBp());
         bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
 
         List<Map<String, Object>> buffs = new ArrayList<>();
@@ -1241,6 +1281,7 @@ public class HomesteadService {
             buffs.add(view);
         }
 
+        int power = HomesteadBonus.powerOf(content, worn);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("player", playerView);
         out.put("skills", skills);
@@ -1248,7 +1289,9 @@ public class HomesteadService {
         out.put("tools", tools);
         out.put("gear", gear);
         out.put("wear", wear);
-        out.put("power", HomesteadBonus.powerOf(content, worn));
+        out.put("power", power);
+        // 当前动作是战斗时下发战力对照(评分/敌人战力/胜率下限),前端据此显示「能不能打」
+        out.put("combat", combatView(profile, current, bonus, power));
         out.put("sets", setViews(worn));
         out.put("loadouts", loadoutViews(profile));
         out.put("expedition", expeditionView(profile, nowMs));
@@ -1487,6 +1530,8 @@ public class HomesteadService {
         view.put("completions", settle.completions());
         view.put("xpGained", settle.xpGained());
         view.put("levelUps", settle.levelUps());
+        view.put("battles", settle.battles());
+        view.put("wins", settle.wins());
         // 经验按「工作所属技能」逐条下发:结算只补当前这一个工作,所以现在是一条;
         // 前端按此渲染「各工作的经验」,将来多工作结算不用再改协议
         List<Map<String, Object>> skillXp = new ArrayList<>();
@@ -1580,6 +1625,14 @@ public class HomesteadService {
             view.put("seconds", def.seconds());
             view.put("xp", def.xp());
             view.put("inputs", amountViews(def.inputs()));
+            if (def.battle() == null) {
+                view.put("battle", null);
+            } else {
+                Map<String, Object> battle = new LinkedHashMap<>();
+                battle.put("power", def.battle().power());
+                battle.put("kind", def.battle().kind());
+                view.put("battle", battle);
+            }
             view.put("yields", amountViews(def.yields()));
             List<Map<String, Object>> rares = new ArrayList<>();
             for (ActionDef.RareDrop drop : def.rares()) {

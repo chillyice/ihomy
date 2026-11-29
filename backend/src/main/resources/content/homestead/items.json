@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活物品表:MATERIAL 采集原料 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。",
   "items": [
     {
       "code": "PINE_TWIG",
@@ -1186,6 +1186,262 @@
       "rarity": "LEGEND",
       "min_level": 120,
       "expected_hours": 300
+    },
+    {
+      "code": "RABBIT_FUR",
+      "name": "兔毛",
+      "name_en": "Rabbit Fur",
+      "category": "MATERIAL",
+      "sell_price": 3
+    },
+    {
+      "code": "PHEASANT_FEATHER",
+      "name": "雉羽",
+      "name_en": "Pheasant Feather",
+      "category": "MATERIAL",
+      "sell_price": 6
+    },
+    {
+      "code": "DEER_ANTLER",
+      "name": "鹿角",
+      "name_en": "Deer Antler",
+      "category": "MATERIAL",
+      "sell_price": 17
+    },
+    {
+      "code": "WOLF_FANG",
+      "name": "狼牙",
+      "name_en": "Wolf Fang",
+      "category": "MATERIAL",
+      "sell_price": 46
+    },
+    {
+      "code": "BEAR_GALL",
+      "name": "熊胆",
+      "name_en": "Bear Gall",
+      "category": "MATERIAL",
+      "sell_price": 114
+    },
+    {
+      "code": "TIGER_BONE",
+      "name": "虎骨",
+      "name_en": "Tiger Bone",
+      "category": "MATERIAL",
+      "sell_price": 282
+    },
+    {
+      "code": "LEOPARD_HIDE",
+      "name": "豹皮",
+      "name_en": "Leopard Hide",
+      "category": "MATERIAL",
+      "sell_price": 696
+    },
+    {
+      "code": "JIAO_SINEW",
+      "name": "蛟筋",
+      "name_en": "Jiao Sinew",
+      "category": "MATERIAL",
+      "sell_price": 1740
+    },
+    {
+      "code": "DRAGON_SCALE",
+      "name": "龙鳞",
+      "name_en": "Dragon Scale",
+      "category": "MATERIAL",
+      "sell_price": 4320
+    },
+    {
+      "code": "BEAST_KING_TOOTH",
+      "name": "兽王牙",
+      "name_en": "Beast King Tooth",
+      "category": "RARE",
+      "sell_price": 120,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "DRAGON_SCALE_SHARD",
+      "name": "龙鳞片",
+      "name_en": "Dragon Scale Shard",
+      "category": "RARE",
+      "sell_price": 3300,
+      "rarity": "LEGEND",
+      "min_level": 120,
+      "expected_hours": 300
+    },
+    {
+      "code": "NIGHT_DEW",
+      "name": "夜露",
+      "name_en": "Night Dew",
+      "category": "MATERIAL",
+      "sell_price": 3
+    },
+    {
+      "code": "LAMP_FLOWER",
+      "name": "灯花",
+      "name_en": "Lamp Flower",
+      "category": "MATERIAL",
+      "sell_price": 6
+    },
+    {
+      "code": "WATCH_TALISMAN",
+      "name": "守夜符",
+      "name_en": "Watch Talisman",
+      "category": "MATERIAL",
+      "sell_price": 17
+    },
+    {
+      "code": "BRONZE_BELL",
+      "name": "铜铃",
+      "name_en": "Bronze Bell",
+      "category": "MATERIAL",
+      "sell_price": 46
+    },
+    {
+      "code": "CINNABAR",
+      "name": "朱砂",
+      "name_en": "Cinnabar",
+      "category": "MATERIAL",
+      "sell_price": 114
+    },
+    {
+      "code": "PEACH_NAIL",
+      "name": "桃木钉",
+      "name_en": "Peach Wood Nail",
+      "category": "MATERIAL",
+      "sell_price": 282
+    },
+    {
+      "code": "SOUL_NAIL",
+      "name": "镇魂钉",
+      "name_en": "Soul Nail",
+      "category": "MATERIAL",
+      "sell_price": 696
+    },
+    {
+      "code": "QILIN_LAMP",
+      "name": "麒麟灯",
+      "name_en": "Qilin Lamp",
+      "category": "MATERIAL",
+      "sell_price": 1740
+    },
+    {
+      "code": "ETERNAL_WICK",
+      "name": "不灭灯心",
+      "name_en": "Eternal Wick",
+      "category": "MATERIAL",
+      "sell_price": 4320
+    },
+    {
+      "code": "ETERNAL_WICK_CORE",
+      "name": "长明灯芯",
+      "name_en": "Eternal Lamp Core",
+      "category": "RARE",
+      "sell_price": 130,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "HOUSE_GUARD_BELL",
+      "name": "镇宅铃",
+      "name_en": "House Guard Bell",
+      "category": "RARE",
+      "sell_price": 430,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "TALISMAN_ASH",
+      "name": "符灰",
+      "name_en": "Talisman Ash",
+      "category": "MATERIAL",
+      "sell_price": 3
+    },
+    {
+      "code": "YIN_JADE",
+      "name": "阴玉",
+      "name_en": "Yin Jade",
+      "category": "MATERIAL",
+      "sell_price": 6
+    },
+    {
+      "code": "DEMON_CRYSTAL",
+      "name": "妖晶",
+      "name_en": "Demon Crystal",
+      "category": "MATERIAL",
+      "sell_price": 17
+    },
+    {
+      "code": "GHOST_ORCHID",
+      "name": "幽兰",
+      "name_en": "Ghost Orchid",
+      "category": "MATERIAL",
+      "sell_price": 46
+    },
+    {
+      "code": "SOUL_FIRE",
+      "name": "魂火",
+      "name_en": "Soul Fire",
+      "category": "MATERIAL",
+      "sell_price": 114
+    },
+    {
+      "code": "DEMON_SEAL",
+      "name": "镇魔印",
+      "name_en": "Demon Seal",
+      "category": "MATERIAL",
+      "sell_price": 282
+    },
+    {
+      "code": "PURE_LOTUS",
+      "name": "净莲",
+      "name_en": "Pure Lotus",
+      "category": "MATERIAL",
+      "sell_price": 696
+    },
+    {
+      "code": "MOONSTONE",
+      "name": "太阴石",
+      "name_en": "Moonstone",
+      "category": "MATERIAL",
+      "sell_price": 1740
+    },
+    {
+      "code": "NINE_NETHER_PEARL",
+      "name": "九幽珠",
+      "name_en": "Nine Nether Pearl",
+      "category": "MATERIAL",
+      "sell_price": 4320
+    },
+    {
+      "code": "SOUL_CALM_JADE",
+      "name": "镇魂玉",
+      "name_en": "Soul Calming Jade",
+      "category": "RARE",
+      "sell_price": 135,
+      "rarity": "RARE",
+      "min_level": 25,
+      "expected_hours": 2
+    },
+    {
+      "code": "NINE_NETHER_HEART",
+      "name": "九幽心",
+      "name_en": "Nine Nether Heart",
+      "category": "RARE",
+      "sell_price": 445,
+      "rarity": "EPIC",
+      "min_level": 75,
+      "expected_hours": 12
+    },
+    {
+      "code": "REPAIR_STONE",
+      "name": "修具石",
+      "name_en": "Repair Stone",
+      "category": "REPAIR",
+      "sell_price": 0
     }
   ]
 }

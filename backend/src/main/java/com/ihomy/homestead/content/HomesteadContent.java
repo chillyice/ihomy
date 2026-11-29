@@ -348,6 +348,20 @@ public class HomesteadContent {
             if (skill.kind().equals(SkillDef.KIND_PROCESS) && !action.consumesMaterials()) {
                 throw new IllegalStateException("homestead content 非法:加工动作 " + action.code() + " 应消耗材料");
             }
+            // 战斗动作必须登记敌人战力档,否则结算退化成白拿战利品
+            if (skill.kind().equals(SkillDef.KIND_COMBAT)) {
+                if (action.battle() == null || action.battle().power() <= 0) {
+                    throw new IllegalStateException("homestead content 非法:战斗动作 " + action.code() + " 缺少 battle.power");
+                }
+                String battleKind = action.battle().kind();
+                if (!ActionDef.BATTLE_NORMAL.equals(battleKind) && !ActionDef.BATTLE_ELITE.equals(battleKind)
+                        && !ActionDef.BATTLE_BOSS.equals(battleKind)) {
+                    throw new IllegalStateException("homestead content 非法:战斗动作 " + action.code()
+                            + " battle.kind=" + battleKind);
+                }
+            } else if (action.battle() != null) {
+                throw new IllegalStateException("homestead content 非法:非战斗动作 " + action.code() + " 不应有 battle");
+            }
             requireItems(action.inputs(), "动作 " + action.code() + " 输入");
             requireItems(action.yields(), "动作 " + action.code() + " 产出");
             if (action.rares().size() > 3) {
@@ -469,6 +483,25 @@ public class HomesteadContent {
                 if (!toolByAction.containsKey(action.code())) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 没有对应工具");
                 }
+            }
+        }
+
+        // 战斗敌人战力随档位严格递增(工坊绝技不参与:它排在 M2 之后但门槛是 70 级 + 场地)
+        for (SkillDef skill : skills) {
+            if (!SkillDef.KIND_COMBAT.equals(skill.kind())) {
+                continue;
+            }
+            int prev = 0;
+            for (ActionDef action : actionsOf(skill.code())) {
+                if (action.needsBuilding()) {
+                    continue;
+                }
+                int power = action.battle() == null ? 0 : action.battle().power();
+                if (power <= prev) {
+                    throw new IllegalStateException("homestead content 非法:战斗动作 " + action.code()
+                            + " 的敌人战力没有随档位递增");
+                }
+                prev = power;
             }
         }
 

@@ -1265,6 +1265,351 @@
           ]
         }
       ]
+    },
+    {
+      "code": "T_HUNT",
+      "action": null,
+      "skill": "HUNT",
+      "name": "猎弓",
+      "name_en": "Hunting Bow",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "WOLF_FANG",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "LEOPARD_HIDE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "JIAO_SINEW",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_WARD",
+      "action": null,
+      "skill": "WARD",
+      "name": "守夜灯",
+      "name_en": "Watch Lantern",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "NIGHT_DEW",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "BRONZE_BELL",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "CINNABAR",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "PEACH_NAIL",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "SOUL_NAIL",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "QILIN_LAMP",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "ETERNAL_WICK",
+              "qty": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_EXORCISE",
+      "action": null,
+      "skill": "EXORCISE",
+      "name": "桃木剑",
+      "name_en": "Peach Wood Sword",
+      "desc": "本技能唯一的一件工具,升到 9 阶再谈强化。",
+      "desc_en": "The single tool for this skill. Tier it up, then enhance.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "YIELD",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 700,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "GHOST_ORCHID",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "SOUL_FIRE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "DEMON_SEAL",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 5000,
+          "materials": [
+            {
+              "item": "PURE_LOTUS",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 8000,
+          "materials": [
+            {
+              "item": "MOONSTONE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 12500,
+          "materials": [
+            {
+              "item": "NINE_NETHER_PEARL",
+              "qty": 15
+            }
+          ]
+        }
+      ]
     }
   ]
 }

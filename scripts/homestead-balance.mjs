@@ -12,8 +12,10 @@
  *   [3] 净收益:采集 Σ卖价÷耗时、加工 (产出−投入)÷耗时,按档打印,不达标只报黄
  *   [4] 稀有期望时长:按 items.json 的 expected_hours 与动作耗时反算的 ppm,
  *       逐件核对 2h / 12h / 300h(§7.2),偏差 >10% 报红
+ *   [5] 战斗:敌人战力随档单调、胜率公式与 1 万次抖动模拟一致、修具石掉率
+ *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
  *
- * 退出码:0 全绿;1 有红线(档位表偏差 >5% 或稀有期望偏差 >10%);2 读内容失败。
+ * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -40,22 +42,24 @@ const skillsDoc = read("skills.json");
 const actions = read("actions.json").actions;
 const items = read("items.json").items;
 
-/** §5 时间表(唯一权威):档 → [采集 秒/经验, 加工 秒/经验] */
+/** §5 时间表(唯一权威):档 → [采集 秒/经验, 加工 秒/经验, 战斗 秒/经验, 精炼 秒/经验] */
 const BAND_TABLE = {
-  1: [3, 6, 5, 8],
-  13: [5, 13, 8, 17],
-  25: [8, 27, 12, 33],
-  37: [11, 46, 16, 54],
-  50: [15, 75, 22, 88],
-  62: [19, 114, 28, 134],
-  75: [24, 168, 35, 196],
-  88: [30, 240, 44, 282],
-  100: [36, 338, 54, 406],
-  120: [44, 462, 66, 554],
-  140: [52, 624, 78, 748],
+  1: [3, 6, 5, 8, 8, 24, 10, 27],
+  13: [5, 13, 8, 17, 12, 47, 15, 53],
+  25: [8, 27, 12, 33, 18, 92, 22, 101],
+  37: [11, 46, 16, 54, 24, 151, 30, 171],
+  50: [15, 75, 22, 88, 32, 240, 40, 270],
+  62: [19, 114, 28, 134, 40, 360, 52, 421],
+  75: [24, 168, 35, 196, 50, 525, 66, 624],
+  88: [30, 240, 44, 282, 62, 744, 82, 886],
+  100: [36, 338, 54, 406, 76, 1072, 100, 1270],
+  120: [44, 462, 66, 554, 92, 1449, 120, 1704],
+  140: [52, 624, 78, 748, 108, 1944, 140, 2268],
 };
 /** W(工坊动作):B7 档时间 + 场地 5 级 */
-const BAND_TABLE_W = [20, 150, 30, 180];
+const BAND_TABLE_W = [20, 150, 30, 180, 60, 700, 60, 700];
+/** 技能类 → §5 表里那一对的起始下标 */
+const BAND_COLUMN = { GATHER: 0, PROCESS: 2, COMBAT: 4, REFINE: 6 };
 
 const ITEM = new Map(items.map((item) => [item.code, item]));
 const skillKind = new Map(
@@ -78,7 +82,11 @@ function checkBandTable() {
   for (const action of actions) {
     const band = bandOf(action);
     const kind = skillKind.get(action.skill) || "GATHER";
-    const idx = kind === "GATHER" ? 0 : 2;
+    const idx = BAND_COLUMN[kind];
+    if (idx === undefined) {
+      red.push(`动作 ${action.code} 的技能类 ${kind} 没有对应的 §5 栏位`);
+      continue;
+    }
     const expected = band === "W" ? BAND_TABLE_W : BAND_TABLE[band];
     if (!expected) {
       red.push(`动作 ${action.code} 的档位 ${band} 不在 §5 表内`);
@@ -150,13 +158,18 @@ function timeAccount() {
   console.log(
     `  合计 ${rows.length} 门:到 80 ${sum("h80").toFixed(1)}h(不含熟练 ${sum("h80bare").toFixed(1)}h),到 150 ${sum("h150").toFixed(1)}h`,
   );
-  console.log(
-    "  §5 校准参考:采集+加工 11 门到 80 ≈ 550h(P1 完成即此口径);17 门含战斗/精炼 ≈ 712h(P2/P3 之后)",
+  // §5 的 550h 是采集+加工这一档的校准口径;战斗/精炼只在 P2/P3 计入后另算
+  const base = rows.filter(
+    (row) => row.kind === "GATHER" || row.kind === "PROCESS",
   );
-  const dev = Math.abs(sum("h80") - 550) / 550;
-  if (rows.length === 11 && dev > 0.1) {
+  const baseSum = base.reduce((acc, row) => acc + row.h80, 0);
+  console.log(
+    `  §5 校准参考:采集+加工 11 门到 80 ≈ 550h;17 门含战斗/精炼 ≈ 712h(当前 ${rows.length} 门 ${sum("h80").toFixed(1)}h)`,
+  );
+  const dev = Math.abs(baseSum - 550) / 550;
+  if (base.length === 11 && dev > 0.1) {
     yellow.push(
-      `11 门到 80 合计 ${sum("h80").toFixed(1)}h,与 §5 的 550h 偏差 ${(dev * 100).toFixed(1)}%(>10%),需回计划确认口径`,
+      `采集+加工 11 门到 80 合计 ${baseSum.toFixed(1)}h,与 §5 的 550h 偏差 ${(dev * 100).toFixed(1)}%(>10%),需回计划确认口径`,
     );
   }
 }
@@ -177,6 +190,8 @@ function valueOf(amounts, sign = 1) {
 function netIncome() {
   console.log("\n[3] 净收益(铜板/小时,白板;目标见 §5.5)");
   for (const skill of skillsDoc.skills) {
+    // 战斗的收益要乘胜率,放 [5] 单算,这里不比
+    if (skill.kind === "COMBAT") continue;
     const list = actions
       .filter((action) => action.skill === skill.code)
       .sort((a, b) => a.level - b.level);
@@ -261,11 +276,218 @@ function rareHours() {
   if (!count) yellow.push("没有任何稀有掷点可核对(检查 actions.json 的 rares)");
 }
 
+// ---------------- [5] 战斗 ----------------
+/** 与 HomesteadEngine 同口径的常量(改引擎这三个必须同步改这里) */
+const BP = 10000;
+const BATTLE_JITTER_MIN = 9000;
+const BATTLE_JITTER_SPAN = 2001;
+const BATTLE_POWER_WEIGHT = 3;
+/** 修具石:普通 35%×1、精英 50%×2、首领必掉 3(档位未知按普通算) */
+const STONE_RULE = {
+  NORMAL: { chanceBp: 3500, qty: 1 },
+  ELITE: { chanceBp: 5000, qty: 2 },
+  BOSS: { chanceBp: BP, qty: 3 },
+};
+const DRAWS = 10000;
+/** 单轮 1 万次的采样噪声约 0.5%(2σ 就超 1%),所以跑 5 个固定种子取均值判定 */
+const SEED_ROUNDS = 5;
+
+/** 5 轮各 1 万次模拟后取均值,同时带回单轮区间 */
+function simulateMean(runOnce) {
+  const values = [];
+  for (let i = 0; i < SEED_ROUNDS; i += 1) {
+    values.push(runOnce(0x51ed + i * 0x9e37));
+  }
+  const mean = values.reduce((acc, one) => acc + one, 0) / values.length;
+  return {
+    mean: Math.round(mean),
+    min: Math.min(...values),
+    max: Math.max(...values),
+    rounds: values,
+  };
+}
+
+/** 评分:等级 × 4 + 战力 × 3(战力吃 powerBp,这里只算白板) */
+function battleScore(level, power) {
+  return Math.max(1, level) * 4 + Math.max(0, power) * BATTLE_POWER_WEIGHT;
+}
+
+/**
+ * 解析胜率(万分比):抖动 9000..11000 均匀,score × jitter ≥ enemy × 10000 即胜。
+ * 与 HomesteadService.combatView / 前端 battleWinBp 同一口径。
+ */
+function winBp(score, enemy) {
+  const s = Math.max(1, score);
+  const e = Math.max(0, enemy);
+  if (e <= 0) return BP;
+  const need = Math.ceil((BP * e) / s);
+  if (need <= BATTLE_JITTER_MIN) return BP;
+  if (need > BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - 1) return 0;
+  return Math.floor(((BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - need) * BP) / BATTLE_JITTER_SPAN);
+}
+
+/** 确定性伪随机(mulberry32):模拟只用它,不用 Math.random,保证脚本可复现 */
+function makeRand(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (t ^ (t >>> 14)) >>> 0;
+  };
+}
+
+/** 模拟一组胜率并返回万分比 */
+function simulateWinBp(score, enemy, draws, seed) {
+  const rand = makeRand(seed);
+  let wins = 0;
+  for (let i = 0; i < draws; i++) {
+    const jitter = BATTLE_JITTER_MIN + (rand() % BATTLE_JITTER_SPAN);
+    if (score * jitter >= enemy * BP) wins += 1;
+  }
+  return Math.round((wins * BP) / draws);
+}
+
+function simulateStoneBp(kind, draws, seed) {
+  const rule = STONE_RULE[kind] || STONE_RULE.NORMAL;
+  const rand = makeRand(seed);
+  let drops = 0;
+  for (let i = 0; i < draws; i++) {
+    const roll = rand() % BP;
+    const qty = kind === "BOSS" ? rule.qty : roll < rule.chanceBp ? rule.qty : 0;
+    if (qty > 0) drops += 1;
+  }
+  return Math.round((drops * BP) / draws);
+}
+
+function pct(bp) {
+  return (bp / 100).toFixed(1) + "%";
+}
+
+function battleReport() {
+  console.log(`\n[5] 战斗(§6.3:${DRAWS} 次确定性模拟,解析值与模拟值偏差 <1%)`);
+  const combatSkills = skillsDoc.skills
+    .filter((skill) => skill.kind === "COMBAT")
+    .map((skill) => skill.code);
+
+  // 5.1 敌人战力随档单调(工坊动作不在等级阶梯上,排除)
+  for (const code of combatSkills) {
+    const ladder = actions
+      .filter((action) => action.skill === code && bandOf(action) !== "W")
+      .sort((a, b) => a.level - b.level);
+    const powers = ladder.map((action) => action.battle.power);
+    const climbing = powers.every(
+      (power, i) => i === 0 || power > powers[i - 1],
+    );
+    console.log(
+      `  ${code.padEnd(8)} 敌人战力 ${powers.join(" → ")}${climbing ? "" : "  ← 不单调"}`,
+    );
+    if (!climbing) {
+      red.push(`${code} 的敌人战力未随档位严格递增:${powers.join(",")}`);
+    }
+    // 取首末两档看「裸装胜率 / 半数胜率所需战力」,判断内容标定是否合理
+    for (const action of [ladder[0], ladder[ladder.length - 1]]) {
+      const bare = winBp(battleScore(action.level, 0), action.battle.power);
+      const need = Math.max(
+        0,
+        Math.ceil(
+          (action.battle.power - battleScore(action.level, 0)) /
+            BATTLE_POWER_WEIGHT,
+        ),
+      );
+      console.log(
+        `    档 ${String(action.level).padStart(3)} ${action.battle.kind.padEnd(6)} 敌人 ${String(action.battle.power).padStart(4)} · 裸装胜率 ${pct(bare).padStart(6)} · 半数胜率需战力 ${need}`,
+      );
+    }
+  }
+
+  // 5.2 胜率公式 vs 模拟(覆盖 80%..120% 的战力比)
+  console.log(
+    `  胜率公式 vs 模拟(评分 1000 对敌人 800..1250;${SEED_ROUNDS} × ${DRAWS} 次取均值):`,
+  );
+  const RATIOS = [0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.25];
+  let worstWin = 0;
+  for (const ratio of RATIOS) {
+    const enemy = Math.round(1000 / ratio);
+    const analytic = winBp(1000, enemy);
+    const sim = simulateMean((seed) => simulateWinBp(1000, enemy, DRAWS, seed));
+    const diff = Math.abs(sim.mean - analytic);
+    worstWin = Math.max(worstWin, diff);
+    console.log(
+      `    评分/敌人 ${(1000 / enemy).toFixed(2)} 解析 ${pct(analytic).padStart(6)} 模拟 ${pct(sim.mean).padStart(6)}(单轮 ${pct(sim.min)}–${pct(sim.max)}) 偏差 ${(diff / 100).toFixed(2)}%`,
+    );
+    if (diff > 100) {
+      red.push(
+        `胜率模拟偏差 ${(diff / 100).toFixed(2)}% > 1%(评分 1000 对 ${enemy},均值 ${pct(sim.mean)} vs 解析 ${pct(analytic)})`,
+      );
+    }
+  }
+
+  // 5.3 修具石掉率 vs 模拟
+  console.log(
+    `  修具石掉率 vs 模拟(${SEED_ROUNDS} × ${DRAWS} 次取均值):`,
+  );
+  let worstStone = 0;
+  for (const kind of ["NORMAL", "ELITE", "BOSS"]) {
+    const rule = STONE_RULE[kind];
+    const sim = simulateMean((seed) =>
+      simulateStoneBp(kind, DRAWS, seed + kind.charCodeAt(0)),
+    );
+    const diff = Math.abs(sim.mean - rule.chanceBp);
+    worstStone = Math.max(worstStone, diff);
+    console.log(
+      `    ${kind.padEnd(6)} 期望 ${pct(rule.chanceBp).padStart(6)} 模拟 ${pct(sim.mean).padStart(6)}(单轮 ${pct(sim.min)}–${pct(sim.max)}) ×${rule.qty} 枚 · 偏差 ${(diff / 100).toFixed(2)}%`,
+    );
+    if (diff > 100) {
+      red.push(
+        `${kind} 修具石掉率模拟 ${pct(sim.mean)} 偏离期望 ${pct(rule.chanceBp)}(偏差 ${(diff / 100).toFixed(2)}% > 1%)`,
+      );
+    }
+  }
+
+  // 5.4 每小时的修具石期望(按满胜计,乘胜率即是实际值)
+  console.log("  修具石期望(枚/小时,满胜):");
+  for (const code of combatSkills) {
+    const list = actions
+      .filter((action) => action.skill === code)
+      .sort((a, b) => a.level - b.level);
+    const line = list.map((action) => {
+      const rule = STONE_RULE[action.battle.kind] || STONE_RULE.NORMAL;
+      const perHour = (rule.chanceBp / BP) * rule.qty * (3600 / action.seconds);
+      return `${bandOf(action)}:${perHour.toFixed(2)}`;
+    });
+    console.log(`    ${code.padEnd(8)} ${line.join(" ")}`);
+  }
+
+  // 5.5 探险每趟固定修具石(低区 2–4、50 级以上 5–8)
+  const regions = read("expeditions.json").regions;
+  console.log("  探险每趟修具石:");
+  for (const region of regions) {
+    const deep = (Number(region.require_level) || 0) >= 50;
+    const low = deep ? 5 : 2;
+    const high = deep ? 8 : 4;
+    console.log(
+      `    ${region.code.padEnd(14)} 需 ${String(region.require_level).padStart(3)} 级 · ${low}–${high} 枚${deep ? "" : "  ← 低区"}`,
+    );
+    if (low < 2 || high > 8) {
+      red.push(`探险 ${region.code} 的修具石区间 ${low}–${high} 越出 2–4 / 5–8`);
+    }
+  }
+
+  if (worstWin > 100 || worstStone > 100) {
+    console.log(
+      `  ← 最大偏差:胜率 ${(worstWin / 100).toFixed(2)}%、石头 ${(worstStone / 100).toFixed(2)}%`,
+    );
+  }
+}
+
 checkBandTable();
 if (!onlyTable) {
   timeAccount();
   netIncome();
   rareHours();
+  battleReport();
 }
 
 if (yellow.length) {

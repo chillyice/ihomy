@@ -3461,6 +3461,8 @@ CREATE TABLE `game_homestead_player` (
   `action_progress_ms` BIGINT      NOT NULL DEFAULT 0 COMMENT '当前动作已积累毫秒',
   `last_settle_at`     DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '上次结算时刻(离线补算锚点)',
   `total_actions`      BIGINT      NOT NULL DEFAULT 0 COMMENT '历史完成动作总数(成就指标)',
+  `total_battles`      BIGINT      NOT NULL DEFAULT 0 COMMENT '历史战斗场次(成就指标)',
+  `total_wins`         BIGINT      NOT NULL DEFAULT 0 COMMENT '历史战斗胜场(成就指标)',
   `market_date`        DATE        DEFAULT NULL COMMENT '上次赶集卖货日期(与今天不同即当天额度已重置)',
   `market_used`        INT         NOT NULL DEFAULT 0 COMMENT '当天已用掉的集市收购额度(件)',
   `explore_points`     BIGINT      NOT NULL DEFAULT 0 COMMENT '探险积分(商店换宝箱/物品)',
@@ -3478,7 +3480,7 @@ DROP TABLE IF EXISTS `game_homestead_skill`;
 CREATE TABLE `game_homestead_skill` (
   `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
-  `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码(11 门,见 content/homestead/skills.json)',
+  `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码(14 门,见 content/homestead/skills.json)',
   `level`      INT         NOT NULL DEFAULT 1 COMMENT '当前等级(1–150)',
   `xp`         BIGINT      NOT NULL DEFAULT 0 COMMENT '当前等级内经验(满级后不再增长)',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',

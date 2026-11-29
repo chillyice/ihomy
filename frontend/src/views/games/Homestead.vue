@@ -288,6 +288,11 @@
                   {{ $t('games.homestead.stop') }}
                 </el-button>
               </div>
+              <p v-if="combat" class="hs-now-battle">
+                {{ $t('games.homestead.battleKind.' + combat.kind) }} ·
+                {{ $t('games.homestead.battleEnemy', { p: combat.enemy }) }} ·
+                {{ $t('games.homestead.battleWin', { p: combatWinPercent }) }}
+              </p>
               <div class="hs-progress" :style="progressStyle">
                 <i v-if="currentAction && !currentMaterialsOut" class="hs-progress-fill"></i>
               </div>
@@ -326,6 +331,9 @@
                 </header>
                 <p v-if="row.state !== 'READY'" class="hs-card-tag" :class="'is-' + row.state.toLowerCase()">{{ row.tagText }}</p>
                 <p class="hs-card-line">{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}</p>
+                <p v-if="row.battleText" class="hs-card-line is-battle">
+                  {{ row.battleText }}<em v-if="row.battleWinText" class="hs-card-win"> · {{ row.battleWinText }}</em>
+                </p>
                 <p v-if="row.inputsText" class="hs-card-line">{{ $t('games.homestead.actionIn', { list: row.inputsText }) }}</p>
                 <p class="hs-card-line">{{ $t('games.homestead.actionOut', { list: row.outputsText }) }}</p>
                 <p v-for="(rare, ri) in row.rareRows" :key="ri" class="hs-card-line is-rare">
@@ -810,6 +818,8 @@ import { homesteadApi } from '@/api'
 import {
   actionBonus,
   actionState,
+  battleScore,
+  battleWinBp,
   bpToPercent,
   buffRemainingMs,
   chancePercent,
@@ -842,7 +852,7 @@ const TABS = [
   { value: 'EXPLORE', key: 'games.homestead.tabExplore' },
   { value: 'YARD', key: 'games.homestead.tabYard' },
 ]
-const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE']
+const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'REPAIR']
 
 const router = useRouter()
 const { t, te, locale } = useI18n()
@@ -884,6 +894,9 @@ const player = computed(() => state.value?.player || {})
 const coins = computed(() => Number(player.value.coins) || 0)
 const points = computed(() => Number(player.value.explorePoints) || 0)
 const power = computed(() => Number(state.value?.power) || 0)
+/** 当前动作是战斗时,服务端下发战力对照(评分/敌人战力/胜率万分比);其它动作是 null */
+const combat = computed(() => state.value?.combat || null)
+const combatWinPercent = computed(() => Math.round((Number(combat.value?.winBp) || 0) / 100))
 const index = computed(() => Number(state.value?.index) || 0)
 const currentCode = computed(() => player.value.actionCode || null)
 const compact = (value) => formatCompact(value, locale.value)
@@ -1068,6 +1081,7 @@ const bonusChips = computed(() => {
   push('rare', bonus.value.rareBp)
   push('efficiency', bonus.value.efficiencyBp)
   push('sell', bonus.value.sellBonusBp)
+  push('power', bonus.value.powerBp)
   if (capHours.value > 24) rows.push(t('games.homestead.bonusCap', { label: t('games.homestead.bonus.cap'), h: capHours.value }))
   return rows
 })
@@ -1115,6 +1129,7 @@ const actionRows = computed(() =>
         n: def.requireBuildingLevel,
       })
     } else if (state_ === 'MATERIALS') tagText = t('games.homestead.actionLack')
+    const battle = def.battle || null
     return {
       code: def.code,
       name: pickName(def, locale.value),
@@ -1132,6 +1147,15 @@ const actionRows = computed(() =>
       })),
       missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
       toolText: tool ? t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
+      // 战斗动作:对手战力 + 档位,以及按当前等级/战力折算的胜率(展示口径,结算仍走服务端掷点)
+      battleText: battle
+        ? t('games.homestead.battleEnemy', { p: battle.power }) + ' · ' + t('games.homestead.battleKind.' + battle.kind)
+        : '',
+      battleWinText: battle
+        ? t('games.homestead.battleWin', {
+            p: Math.round(battleWinBp(battleScore(level, power.value, bonus.value.powerBp), battle.power) / 100),
+          })
+        : '',
     }
   }),
 )
@@ -2215,6 +2239,19 @@ onBeforeUnmount(() => {
   color: var(--color-danger);
 }
 .hs-card-line.is-tool {
+  color: var(--color-text-secondary);
+}
+/* 战斗动作:对手战力与胜率同一行,胜率用次要色跟读 */
+.hs-card-line.is-battle {
+  color: var(--color-text-secondary);
+}
+.hs-card-win {
+  font-style: normal;
+  color: var(--color-text-tertiary);
+}
+.hs-now-battle {
+  margin: 4px 0 0;
+  font-size: 11px;
   color: var(--color-text-secondary);
 }
 .hs-card-go {
