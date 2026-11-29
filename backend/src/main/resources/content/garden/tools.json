@@ -1,0 +1,53 @@
+{
+  "note": "三件工具 1–5 级(玩法稿 §13)。等级 0 = 出厂(不建行,garden_tool 只在第一次强化时插入);升级后的加成系数 bp = 100 + per_level_bp × level(洒水壶满级 150 / 营养土 175 / 剪刀 140)。工具加成只作用于它自己那一处(浇水加成 / 施肥加成 / 收获产量),不进成长链的公共乘子,也不与其他工具相乘。费用与材料照 §13 表:20/40/80/160/240 + 花汁 2/2/4/4/6 + 精炼花露 0/0/1/2/3。",
+  "tools": [
+    {
+      "code": "WATERING_CAN",
+      "name": "洒水壶",
+      "effect": "WATER_BP",
+      "effect_text": "浇水带来的成长加成",
+      "per_level_bp": 10,
+      "max_level": 5,
+      "unlock_stage": 4,
+      "upgrades": [
+        {"to_level": 1, "coins": 20, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 2, "coins": 40, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 3, "coins": 80, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 1}},
+        {"to_level": 4, "coins": 160, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 2}},
+        {"to_level": 5, "coins": 240, "items": {"FLOWER_JUICE": 6, "FLOWER_NECTAR": 3}}
+      ]
+    },
+    {
+      "code": "NUTRIENT_SOIL",
+      "name": "营养土",
+      "effect": "FERTILIZE_BP",
+      "effect_text": "施肥带来的成长加成",
+      "per_level_bp": 15,
+      "max_level": 5,
+      "unlock_stage": 4,
+      "upgrades": [
+        {"to_level": 1, "coins": 20, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 2, "coins": 40, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 3, "coins": 80, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 1}},
+        {"to_level": 4, "coins": 160, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 2}},
+        {"to_level": 5, "coins": 240, "items": {"FLOWER_JUICE": 6, "FLOWER_NECTAR": 3}}
+      ]
+    },
+    {
+      "code": "SHEARS",
+      "name": "剪刀",
+      "effect": "YIELD_BP",
+      "effect_text": "收获产量(修枝清虫的说法见玩法稿 §8.2,虫害系统未落地前只算产量)",
+      "per_level_bp": 8,
+      "max_level": 5,
+      "unlock_stage": 5,
+      "upgrades": [
+        {"to_level": 1, "coins": 20, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 2, "coins": 40, "items": {"FLOWER_JUICE": 2}},
+        {"to_level": 3, "coins": 80, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 1}},
+        {"to_level": 4, "coins": 160, "items": {"FLOWER_JUICE": 4, "FLOWER_NECTAR": 2}},
+        {"to_level": 5, "coins": 240, "items": {"FLOWER_JUICE": 6, "FLOWER_NECTAR": 3}}
+      ]
+    }
+  ]
+}

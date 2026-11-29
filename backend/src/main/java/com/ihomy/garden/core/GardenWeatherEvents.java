@@ -37,19 +37,32 @@ public final class GardenWeatherEvents {
     /** 干旱判定:当前晴 + 距上次浇水(未浇取播种)> 48h */
     public static Event evaluate(String condition, Integer tempMeanC, boolean outdoor,
                                  LocalDateTime waterRef, LocalDateTime now) {
+        return evaluate(condition, tempMeanC, outdoor, waterRef, now, false, false);
+    }
+
+    /**
+     * 带设施免疫的判定(玩法稿 §14.4):遮阳棚 = 这块地不判干旱、保温棚 = 不判霜冻。
+     * 免疫只压这一件设施对应的那一类事件——保温棚照样会干旱,遮阳棚照样会霜冻结冰。
+     *
+     * @param frostImmune   保温棚:日均温 ≤0 不再冻结
+     * @param droughtImmune 遮阳棚:晴 + 48h 未浇不再扣成长
+     */
+    public static Event evaluate(String condition, Integer tempMeanC, boolean outdoor,
+                                 LocalDateTime waterRef, LocalDateTime now,
+                                 boolean frostImmune, boolean droughtImmune) {
         if (!outdoor) {
             return null; // 室内/大棚免疫
         }
         LocalDate today = now.toLocalDate();
         LocalDateTime since = today.atStartOfDay();
-        // FROST:当日日均温 ≤ 0(冻结优先于一切)
-        if (tempMeanC != null && tempMeanC <= 0) {
+        // FROST:当日日均温 ≤ 0(冻结优先于一切;保温棚把这格从冻结里救出来,但仍要判干旱)
+        if (tempMeanC != null && tempMeanC <= 0 && !frostImmune) {
             return new Event(0, since, false, FROST);
         }
         // DROUGHT:当前晴 + 48h 未浇(浇水即解,读时推导)
         boolean dry48h = waterRef != null && waterRef.plusHours(48).isBefore(now);
         if ("clear".equals(condition) && dry48h) {
-            return new Event(GardenConst.DROUGHT_RATE_BP, since, false, DROUGHT);
+            return droughtImmune ? null : new Event(GardenConst.DROUGHT_RATE_BP, since, false, DROUGHT);
         }
         // AUTO_WATER:天在浇水(雨/雪/雷),室外不缺水
         if ("rain".equals(condition) || "snow".equals(condition) || "thunder".equals(condition)) {

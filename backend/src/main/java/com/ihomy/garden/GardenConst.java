@@ -143,6 +143,23 @@ public final class GardenConst {
     public static final String SETTINGS_TEMP_FIXTURE_KEY = "temp_fixture_c";
 
     /**
+     * 世界级设置 JSON 的当日最低温覆盖键(霜冻预警测试夹具:`temp_min_fixture_c` = 强制今日最低温℃;
+     * 正式世界不写)。与 temp_fixture_c 分开:日均温判成长胁迫,当日最低温判霜冻预警。
+     */
+    public static final String SETTINGS_TEMP_MIN_FIXTURE_KEY = "temp_min_fixture_c";
+
+    /** 世界级设置 JSON 的「今天已提醒过」日期键(霜冻 / 干旱预警一天一条;零新表) */
+    public static final String SETTINGS_WARNED_DATE_KEY = "warned_date";
+
+    /** 兑换口径(玩家可调):10 园币 → 1 积分;个人日封顶 20 分、家庭日封顶 40 分(玩法稿 §12.3) */
+    public static final String SETTINGS_EXCHANGE_RATE_KEY = "exchange_coins_per_point";
+    public static final String SETTINGS_EXCHANGE_PERSONAL_KEY = "exchange_personal_daily";
+    public static final String SETTINGS_EXCHANGE_FAMILY_KEY = "exchange_family_daily";
+    public static final int COINS_PER_POINT_DEFAULT = 10;
+    public static final int EXCHANGE_PERSONAL_DAILY_DEFAULT = 20;
+    public static final int EXCHANGE_FAMILY_DAILY_DEFAULT = 40;
+
+    /**
      * 世界级设置 JSON 的周挑战夹具键(仅测试):`weekly_fixture` = 逗号分隔的任务码,强制本周在窗的挑战,
      * 不必等轮换转到某条才能验收;正式世界不写(不写则按 ISO 周序号轮换)。
      */

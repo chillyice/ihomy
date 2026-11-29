@@ -8,5 +8,15 @@
         VALUES (#{familyId}, #{cropCode}, #{firstHarvestAt}, 1)
         ON DUPLICATE KEY UPDATE harvest_cnt = harvest_cnt + 1
     </insert>
+    <!-- 变体去重追加:已有该码 → 0 行;否则拼在末尾(空串/NULL 起步不留前导逗号) -->
+    <update id="addVariant">
+        UPDATE games.garden_codex
+        SET variant_codes = IF(variant_codes IS NULL OR variant_codes = '',
+                               #{variantCode},
+                               CONCAT(variant_codes, ',', #{variantCode}))
+        WHERE family_id = #{familyId}
+          AND crop_code = #{cropCode}
+          AND (variant_codes IS NULL OR NOT FIND_IN_SET(#{variantCode}, variant_codes))
+    </update>
 
 </mapper>

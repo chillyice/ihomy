@@ -139,4 +139,35 @@ class GardenWeatherEventsTest {
         // 传 0/负数按「无胁迫」兜底(不把地冻住)
         assertEquals(2041L, evalWithStress(0).progressMinutes());
     }
+
+    // ---- 设施免疫(玩法稿 §14.4:遮阳棚压干旱、保温棚压霜冻,各压各的)----
+
+    @Test
+    void 遮阳棚压干旱压不住霜冻() {
+        // 晴 + 48h 未浇:有遮阳棚 → 无事件
+        assertNull(GardenWeatherEvents.evaluate("clear", 10, true, PLANTED, NOW, false, true));
+        // 同一块地日均温 ≤0:遮阳棚挡不住霜冻
+        GardenWeatherEvents.Event frost = GardenWeatherEvents.evaluate("clear", -1, true, PLANTED, NOW, false, true);
+        assertEquals("FROST", frost.code());
+        assertEquals(0, frost.rateBp());
+    }
+
+    @Test
+    void 保温棚压霜冻压不住干旱() {
+        // 阴天 −3℃:有保温棚 → 不冻结(阴天也没有别的室外事件)
+        assertNull(GardenWeatherEvents.evaluate("cloud", -3, true, WATERED, NOW, true, false));
+        // 晴 + 48h 未浇:保温棚挡不住干旱
+        GardenWeatherEvents.Event drought = GardenWeatherEvents.evaluate("clear", 10, true, PLANTED, NOW, true, false);
+        assertEquals("DROUGHT", drought.code());
+    }
+
+    @Test
+    void 设施不压天在浇水也压不住室内免疫() {
+        // 雨:设施与否都是 AUTO_WATER(天在浇水不是灾害,不用设施挡)
+        GardenWeatherEvents.Event rain = GardenWeatherEvents.evaluate("rain", 8, true, PLANTED, NOW, true, true);
+        assertEquals("AUTO_WATER", rain.code());
+        assertTrue(rain.suppressThirsty());
+        // 室内(调用方传 outdoor=false)依旧免疫,与设施无关
+        assertNull(GardenWeatherEvents.evaluate("clear", -1, false, PLANTED, NOW, true, true));
+    }
 }

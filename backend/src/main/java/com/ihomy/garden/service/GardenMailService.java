@@ -53,9 +53,11 @@ public class GardenMailService {
         String opId = normalizeOpId(opIdIn);
         LocalDate today = LocalDate.now();
         LocalDate cycleStart = queryService.cycleStartOf(world);
+        // 信封种子池随世界阶段走(玩法稿 §5.8:推荐 = 阶段 × 季节):阶段 2 以上的作物也要能进信
+        int stage = worldService.stageOf(world);
         List<MailOpenVO.OpenedLetter> todayLetter =
                 List.of(toOpened(GardenMail.deriveForDate(world.getWorldId(), today, cycleStart,
-                        content.unlockedCrops(), content.mail())));
+                        content.unlockedCrops(stage), content.mail())));
 
         // 幂等回执:当天已拆(或并发条件下他人先拆)→ 不重复发奖(FR-27 ②)
         if (world.getLastMailDate() != null && !world.getLastMailDate().isBefore(today)) {
@@ -76,8 +78,9 @@ public class GardenMailService {
         int coinsGrantedTotal = 0;
         for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
             GardenMail.Letter letter = firstEver && d.equals(from)
-                    ? GardenMail.deriveFirst(world.getWorldId(), d, content.unlockedCrops(), content.mail())
-                    : GardenMail.deriveForDate(world.getWorldId(), d, cycleStart, content.unlockedCrops(), content.mail());
+                    ? GardenMail.deriveFirst(world.getWorldId(), d, content.unlockedCrops(stage), content.mail())
+                    : GardenMail.deriveForDate(world.getWorldId(), d, cycleStart, content.unlockedCrops(stage),
+                            content.mail());
             MailOpenVO.OpenedLetter out = toOpened(letter);
             if (letter.seedCropCode() != null) {
                 inventoryMapper.upsertAdd(familyId, GardenConst.seedItemCode(letter.seedCropCode()),

@@ -21,9 +21,15 @@ public interface GardenPlotMapper extends BaseMapper<GardenPlot> {
                      @Param("venue") String venue, @Param("slotNo") Integer slotNo,
                      @Param("soilType") String soilType, @Param("createdBy") String createdBy);
 
-    /** 播种:仅空地可种;收获遗留字段一并复位 */
+    /**
+     * 播种:仅空地可种。
+     * 第四批起一并落三个「播种时定型」的乘子:变体短码(§5.3)、同科连茬次数、相邻修正(§6.1)。
+     * <b>不再复位 harvest_count</b>——它是该地块累计收获茬数,既是变体 roll 的种子,也是保底窗口的计数。
+     */
     int sow(@Param("id") Long id, @Param("familyId") Long familyId, @Param("cropCode") String cropCode,
-            @Param("plantedAt") LocalDateTime plantedAt);
+            @Param("plantedAt") LocalDateTime plantedAt, @Param("variant") String variant,
+            @Param("family") String family, @Param("familyStreak") int familyStreak,
+            @Param("neighborBp") int neighborBp);
 
     /** 备盆:一次性,已备返回 0 行(FR-04a) */
     int prepare(@Param("id") Long id, @Param("familyId") Long familyId);
@@ -54,4 +60,21 @@ public interface GardenPlotMapper extends BaseMapper<GardenPlot> {
 
     /** 照料 XP 日去重(每地块每日第一次 +5,写时判定):命中 1 行 = 今日首次,准发 XP */
     int grantCareXpDay(@Param("id") Long id, @Param("familyId") Long familyId, @Param("today") LocalDate today);
+
+    /** 装设施(玩法稿 §14.4):每地块最多一件;已有设施返回 0 行(换设施属 P2 拆除) */
+    int installFacility(@Param("id") Long id, @Param("familyId") Long familyId,
+                        @Param("facility") String facility);
+
+    /** 家庭已装设施的种类数(FACILITY_N 条件;年终「遮阳棚、保温棚、支架、堆肥箱各来一件」) */
+    int countDistinctFacilities(@Param("familyId") Long familyId);
+
+    /**
+     * 同一格组内的候选邻居:同家庭 + 同归属 + 同场域 + 在种(排除自己)。
+     * 是否真「相邻」由 Java 按 venues.json 的 grid(同 group 且曼哈顿距离 = 1)判——
+     * 网格是内容配置,不进 SQL。
+     */
+    java.util.List<GardenPlot> neighborCandidates(@Param("familyId") Long familyId,
+                                                  @Param("ownerUid") String ownerUid,
+                                                  @Param("venue") String venue,
+                                                  @Param("excludeId") Long excludeId);
 }

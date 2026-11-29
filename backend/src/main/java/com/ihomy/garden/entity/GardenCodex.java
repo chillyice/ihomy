@@ -19,4 +19,6 @@ public class GardenCodex {
     private String cropCode;
     private LocalDateTime firstHarvestAt;
     private Integer harvestCnt;
+    /** 该作物已收过的变体短码,逗号分隔(去重追加;变体层加成的计数源) */
+    private String variantCodes;
 }

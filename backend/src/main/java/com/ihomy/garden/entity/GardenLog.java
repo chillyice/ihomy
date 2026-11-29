@@ -29,5 +29,7 @@ public class GardenLog {
     private String variant;
     private String message;
     private String detail;
+    /** 首次成功回执快照(JSON):同 op_id 重放/并发同键时原样回放,与首次回执逐字段一致 */
+    private String resultJson;
     private LocalDateTime createdAt;
 }

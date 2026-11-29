@@ -1,0 +1,1375 @@
+{
+  "comment": "变体三槽(玩法稿 §5.3):变体不单独立档,播种时按『地块+已收获次数』确定性 roll 并冻结。稀有度决定卖价系数;同作物每 5 次收获至少一次少见以上(保底)。取值池逐作物声明(§5.3.2)。图鉴白名单(§5.3.4)随 P3 图鉴落地,本轮只记代码。",
+  "slots": [
+    {
+      "code": "FLOWER_FORM",
+      "name": "花型",
+      "values": [
+        {
+          "code": "SGL",
+          "name": "单瓣",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "DBL",
+          "name": "重瓣",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "BLL",
+          "name": "球重瓣",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "PNC",
+          "name": "针垫",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "PND",
+          "name": "垂瓣",
+          "rarity": "RARE"
+        },
+        {
+          "code": "PTC",
+          "name": "猪笼",
+          "rarity": "RARE"
+        },
+        {
+          "code": "FLT",
+          "name": "平口",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "HGC",
+          "name": "高心",
+          "rarity": "RARE"
+        },
+        {
+          "code": "RND",
+          "name": "扁球",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "NCK",
+          "name": "长颈",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "WRT",
+          "name": "疣状",
+          "rarity": "RARE"
+        },
+        {
+          "code": "HYD",
+          "name": "绣球",
+          "rarity": "UNCOMMON"
+        }
+      ]
+    },
+    {
+      "code": "FOLIAGE",
+      "name": "叶纹",
+      "values": [
+        {
+          "code": "GRN",
+          "name": "全绿",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "VGT",
+          "name": "斑叶",
+          "rarity": "RARE"
+        },
+        {
+          "code": "CPR",
+          "name": "铜化",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "WED",
+          "name": "白边",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "GED",
+          "name": "金边",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "RDN",
+          "name": "红化",
+          "rarity": "RARE"
+        },
+        {
+          "code": "ALB",
+          "name": "白化",
+          "rarity": "RARE"
+        },
+        {
+          "code": "RLE",
+          "name": "红叶",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "PLE",
+          "name": "紫叶",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "SED",
+          "name": "银边",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "DWF",
+          "name": "矮生",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "CRL",
+          "name": "卷叶",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "RHT",
+          "name": "红心",
+          "rarity": "UNCOMMON"
+        }
+      ]
+    },
+    {
+      "code": "COLOR",
+      "name": "花色",
+      "values": [
+        {
+          "code": "GRN",
+          "name": "绿",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "GLD",
+          "name": "金",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "WHT",
+          "name": "白",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "SLV",
+          "name": "银",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "RED",
+          "name": "红",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "PUR",
+          "name": "紫",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "YLW",
+          "name": "黄",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "PNK",
+          "name": "粉",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "ORG",
+          "name": "橙",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "BRN",
+          "name": "褐",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "TAN",
+          "name": "棕",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "WIN",
+          "name": "酒红",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "BLU",
+          "name": "蓝",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "DPP",
+          "name": "深紫",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "BGY",
+          "name": "蓝灰",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "BPL",
+          "name": "蓝紫",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "YGR",
+          "name": "黄绿",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "RPU",
+          "name": "红紫",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "CRM",
+          "name": "黄白",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "BLK",
+          "name": "黑",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "DGR",
+          "name": "深绿",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "GGY",
+          "name": "灰绿",
+          "rarity": "COMMON"
+        },
+        {
+          "code": "RSK",
+          "name": "红皮",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "WHH",
+          "name": "白心",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "WSP",
+          "name": "白斑",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "RFR",
+          "name": "红果",
+          "rarity": "UNCOMMON"
+        },
+        {
+          "code": "CPR",
+          "name": "铜",
+          "rarity": "UNCOMMON"
+        }
+      ]
+    }
+  ],
+  "rarity": [
+    {
+      "code": "COMMON",
+      "name": "常见",
+      "weight": 75,
+      "price_bp": 100
+    },
+    {
+      "code": "UNCOMMON",
+      "name": "少见",
+      "weight": 20,
+      "price_bp": 130
+    },
+    {
+      "code": "RARE",
+      "name": "稀有",
+      "weight": 5,
+      "price_bp": 180
+    }
+  ],
+  "guarantee_every": 5,
+  "pools": {
+    "CATGRASS": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "GLD"
+      ]
+    },
+    "MINT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "CPR"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR"
+      ]
+    },
+    "SCALLION": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "SLV"
+      ]
+    },
+    "SUCCULENT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RDN",
+        "ALB"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED",
+        "WHT"
+      ]
+    },
+    "CACTUS": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "SNAKE_PLANT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "GED",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "GLD",
+        "SLV"
+      ]
+    },
+    "POTHOS": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN"
+      ]
+    },
+    "SPIDER_PLANT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "IVY": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "GLD"
+      ]
+    },
+    "LETTUCE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RLE",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "RPU",
+        "WHT"
+      ]
+    },
+    "BASIL": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "PLE",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR",
+        "RED"
+      ]
+    },
+    "THYME": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR"
+      ]
+    },
+    "ROSEMARY": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "BGY"
+      ]
+    },
+    "STRAWBERRY": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "RED",
+        "PNK",
+        "WHT"
+      ]
+    },
+    "VIOLA": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "PUR",
+        "CRM",
+        "DPP"
+      ]
+    },
+    "GERANIUM": {
+      "FLOWER_FORM": [
+        "BLL",
+        "PND"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "PNK",
+        "WHT"
+      ]
+    },
+    "TULIP": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "RED",
+        "YLW",
+        "WHT",
+        "PUR"
+      ]
+    },
+    "PETUNIA": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "PNK",
+        "WHT",
+        "PUR"
+      ]
+    },
+    "ROSE": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL",
+        "HGC"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK",
+        "RED",
+        "YLW",
+        "ORG",
+        "PUR"
+      ]
+    },
+    "NARCISSUS": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "YLW",
+        "WHT"
+      ]
+    },
+    "RADISH": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "PUR",
+        "WHT"
+      ]
+    },
+    "SUNFLOWER": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "YLW",
+        "ORG",
+        "WIN"
+      ]
+    },
+    "TOMATO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "YLW",
+        "PUR"
+      ]
+    },
+    "POTATO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "TAN",
+        "YLW",
+        "PUR"
+      ]
+    },
+    "CHILI": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "RED",
+        "YLW",
+        "PUR",
+        "BLK"
+      ]
+    },
+    "GRAPE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "PUR",
+        "GRN",
+        "RED"
+      ]
+    },
+    "BEAN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR",
+        "RED"
+      ]
+    },
+    "PERILLA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "PLE"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR",
+        "RED"
+      ]
+    },
+    "DILL": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "YGR"
+      ]
+    },
+    "DAISY": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "YLW",
+        "PNK"
+      ]
+    },
+    "MUSTARD": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "YLW",
+        "WHT",
+        "PUR"
+      ]
+    },
+    "CUMIN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "POPPY": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "RED",
+        "ORG",
+        "WHT"
+      ]
+    },
+    "CAMELLIA": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "WHT",
+        "PNK"
+      ]
+    },
+    "SISAL": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "GGY"
+      ]
+    },
+    "MINT_FIELD": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "CPR"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR"
+      ]
+    },
+    "MOSS": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "CPR",
+        "DWF",
+        "CRL"
+      ],
+      "COLOR": [
+        "GRN",
+        "CPR",
+        "SLV"
+      ]
+    },
+    "FERN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "SED",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "DGR"
+      ]
+    },
+    "LOTUS": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK",
+        "RED"
+      ]
+    },
+    "VENUS": {
+      "FLOWER_FORM": [
+        "PTC",
+        "FLT"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "RDN"
+      ],
+      "COLOR": [
+        "RED",
+        "GRN"
+      ]
+    },
+    "MONEY_PLANT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN"
+      ]
+    },
+    "STAGHORN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "SLV"
+      ]
+    },
+    "AIR_PLANT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "ALB"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT",
+        "SLV"
+      ]
+    },
+    "POTHOS_WATER": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN"
+      ]
+    },
+    "IRIS": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "PUR",
+        "YLW",
+        "WHT"
+      ]
+    },
+    "ALISMA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RLE"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED"
+      ]
+    },
+    "CORN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "GED"
+      ],
+      "COLOR": [
+        "YLW",
+        "WHT",
+        "RED"
+      ]
+    },
+    "PUMPKIN": {
+      "FLOWER_FORM": [
+        "RND",
+        "NCK",
+        "WRT"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "ORG",
+        "WHT",
+        "GRN",
+        "BRN"
+      ]
+    },
+    "BLUEBERRY": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "BLU",
+        "PUR",
+        "RED"
+      ]
+    },
+    "OKRA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "ONION": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "ALB"
+      ],
+      "COLOR": [
+        "PUR",
+        "WHT",
+        "YLW"
+      ]
+    },
+    "CARROT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "ORG",
+        "PUR",
+        "WHT"
+      ]
+    },
+    "BEET": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "GLD",
+        "WSP"
+      ]
+    },
+    "CELERY": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "SWEET_POTATO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "PUR",
+        "RED",
+        "WHT"
+      ]
+    },
+    "PEA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "RADISH_BIG": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "RED",
+        "GRN"
+      ]
+    },
+    "FLAX": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "BLU",
+        "WHT"
+      ]
+    },
+    "SESAME": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "WHT",
+        "BLK",
+        "BRN"
+      ]
+    },
+    "PEANUT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "BRN",
+        "RED"
+      ]
+    },
+    "SOYBEAN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "YLW",
+        "GRN",
+        "BLK"
+      ]
+    },
+    "RAPESEED": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "YLW",
+        "WHT"
+      ]
+    },
+    "BUCKWHEAT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK"
+      ]
+    },
+    "SUNFLOWER_FIELD": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "YLW",
+        "ORG",
+        "WIN"
+      ]
+    },
+    "LAVENDER": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "PUR",
+        "BPL",
+        "WHT"
+      ]
+    },
+    "ROSEMARY_FIELD": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "BGY"
+      ]
+    },
+    "TEA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "AZALEA": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "RED",
+        "PNK",
+        "PUR",
+        "WHT"
+      ]
+    },
+    "ORCHID": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "PUR",
+        "YLW",
+        "RED"
+      ]
+    },
+    "HYDANGEA": {
+      "FLOWER_FORM": [
+        "BLL",
+        "HYD"
+      ],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "BLU",
+        "PNK",
+        "WHT"
+      ]
+    },
+    "JASMINE_CLUMP": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "YLW"
+      ]
+    },
+    "LAVENDER_FIELD": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "PUR",
+        "BPL",
+        "WHT"
+      ]
+    },
+    "COFFEE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "GRN",
+        "RFR"
+      ]
+    },
+    "BANANA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "YLW"
+      ]
+    },
+    "MANGO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "YLW",
+        "RED"
+      ]
+    },
+    "AVOCADO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "GRN",
+        "BRN"
+      ]
+    },
+    "PINEAPPLE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RDN"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED"
+      ]
+    },
+    "DRAGONFRUIT": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RHT"
+      ],
+      "COLOR": [
+        "RSK",
+        "WHH"
+      ]
+    },
+    "CACAO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "RLE"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED"
+      ]
+    },
+    "CHOCOLATE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED"
+      ]
+    },
+    "BANANA_LEAF": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN"
+      ]
+    },
+    "PALM": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "GRN"
+      ]
+    },
+    "PEPPER": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN"
+      ],
+      "COLOR": [
+        "BLK",
+        "WHT",
+        "RED"
+      ]
+    },
+    "CLOVE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT"
+      ]
+    },
+    "GARDENIA": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "YLW"
+      ]
+    },
+    "JASMINE": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "YLW"
+      ]
+    }
+  }
+}

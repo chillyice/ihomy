@@ -126,6 +126,56 @@ class GardenGrowthTest {
     }
 
     @Test
+    void sellCoinsDividesByThreeBpFactorsOnlyOnce() {
+        // 三个 bp 因子都在 100 时,回收额就是 单价 × 数量
+        assertEquals(12, GardenGrowth.sellCoins(6, 2, 100, 100, 100));
+        // 单个因子 ×1.2(120bp)可整除
+        assertEquals(14, GardenGrowth.sellCoins(6, 2, 120, 100, 100)); // 1440 / 100... = 14.4 → 14
+        // 整批 105bp + 节气 110bp:6 × 2 × 1.05 × 1.1 = 13.86 → 14
+        assertEquals(14, GardenGrowth.sellCoins(6, 2, 110, 105, 100));
+        // 三个因子同时生效(105 × 115 × 120):6 × 2 × 1.05 × 1.15 × 1.2 = 17.38 → 17
+        assertEquals(17, GardenGrowth.sellCoins(6, 2, 115, 105, 120));
+        // 分母写错成 1e8 时这里全为 0(2026-11-29 的真缺陷),这条用例就是守它
+        assertEquals(0, GardenGrowth.sellCoins(0, 5, 100, 100, 100));
+        // 大单不失精度:300 × 20 × 1.2 × 1.05 × 1.2 = 9072
+        assertEquals(9072, GardenGrowth.sellCoins(300, 20, 120, 105, 120));
+    }
+
+    // ---- 设施成长乘子(玩法稿 §14.4:保温棚冬季 ×1.25)----
+
+    @Test
+    void facilityGrowthBpOnlyForGreenhouseInWinter() {
+        assertEquals(125, GardenGrowth.facilityGrowthBp("GREENHOUSE", "WINTER", 125));
+        assertEquals(100, GardenGrowth.facilityGrowthBp("GREENHOUSE", "AUTUMN", 125));
+        assertEquals(100, GardenGrowth.facilityGrowthBp("SHADE", "WINTER", 125));
+        assertEquals(100, GardenGrowth.facilityGrowthBp(null, "WINTER", 125));
+        // 内容表漏配 winter_growth_bp 时不加成,也不把地冻住
+        assertEquals(100, GardenGrowth.facilityGrowthBp("GREENHOUSE", "WINTER", 0));
+    }
+
+    /** 后院 / 室内 false / 未备盆 / FIELD 错配:10h → 600 ×0.7 ×0.9 = 378 */
+    private GardenGrowth.GrowthView growWithFacility(int facilityBp, String season, LocalDateTime now) {
+        return GardenGrowth.evaluate(24, BOX_PREF, List.of("POT"), "NORMAL", ALL, 100, 30, season,
+                "BACKYARD", false, false, "FIELD", T0, T0, 0, now, null, null, 100, facilityBp);
+    }
+
+    @Test
+    void greenhouseWinterBonusIsSeparateFromSeasonBp() {
+        GardenGrowth.GrowthView plain = growWithFacility(100, "WINTER", T0.plusHours(10));
+        GardenGrowth.GrowthView warm = growWithFacility(125, "WINTER", T0.plusHours(10));
+        assertEquals(378L, plain.progressMinutes());
+        assertEquals(472L, warm.progressMinutes()); // 420 ×1.25 ×0.9
+        assertEquals(100, plain.facilityBp());
+        assertEquals(125, warm.facilityBp());
+        // 关键:加成不并进 seasonBp —— 收获判「是否本命季」用 seasonBp,并进去会误判错季作物为本命季
+        assertEquals(100, plain.seasonBp());
+        assertEquals(100, warm.seasonBp());
+        // 还要长多久按 1/1.25 折算(1062 → 775)
+        assertEquals(1062L, plain.minutesToHarvest());
+        assertEquals(775L, warm.minutesToHarvest());
+    }
+
+    @Test
     void sameInputSameOutput() {
         LocalDateTime now = T0.plusHours(13);
         GardenGrowth.GrowthView a = grow(24, SPRING_AUTUMN, "WINTER", false, T0, T0.plusHours(1), 120, now);

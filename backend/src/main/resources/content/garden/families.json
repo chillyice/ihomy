@@ -1,0 +1,269 @@
+{
+  "comment": "科属表(重茬判定用,玩法稿 §6.1)。family 写进 crops.json,这里给中文名与口径说明。重茬按『同一地块连续种同科』判:1 次 ×0.85、2 次 ×0.70、3 次及以后 ×0.55(地板),只作用成长不计产量。",
+  "families": [
+    {
+      "code": "ALISMATACEAE",
+      "name": "泽泻科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "AMARANTHACEAE",
+      "name": "苋科",
+      "count": 1,
+      "note": "玩法稿 §6.1 写「藜科」,APG 已并入苋科"
+    },
+    {
+      "code": "AMARYLLIDACEAE",
+      "name": "石蒜科",
+      "count": 3,
+      "note": "玩法稿 §6.1 写「百合科」,洋葱/水仙按 APG 归石蒜科"
+    },
+    {
+      "code": "APIACEAE",
+      "name": "伞形科",
+      "count": 4,
+      "note": "玩法稿把莳萝归唇形科,与孜然/胡萝卜/芹菜同科更一致"
+    },
+    {
+      "code": "ARACEAE",
+      "name": "天南星科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "ARALIACEAE",
+      "name": "五加科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "ARECACEAE",
+      "name": "棕榈科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "ASPARAGACEAE",
+      "name": "天门冬科",
+      "count": 3,
+      "note": ""
+    },
+    {
+      "code": "ASTERACEAE",
+      "name": "菊科",
+      "count": 4,
+      "note": ""
+    },
+    {
+      "code": "BRASSICACEAE",
+      "name": "十字花科",
+      "count": 4,
+      "note": ""
+    },
+    {
+      "code": "BROMELIACEAE",
+      "name": "凤梨科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "BRYACEAE",
+      "name": "真藓科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "CACTACEAE",
+      "name": "仙人掌科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "CONVOLVULACEAE",
+      "name": "旋花科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "CRASSULACEAE",
+      "name": "景天科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "CUCURBITACEAE",
+      "name": "葫芦科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "DROSERACEAE",
+      "name": "茅膏菜科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "ERICACEAE",
+      "name": "杜鹃花科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "FABACEAE",
+      "name": "豆科",
+      "count": 4,
+      "note": ""
+    },
+    {
+      "code": "GERANIACEAE",
+      "name": "牻牛儿苗科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "HYDRANGEACEAE",
+      "name": "绣球花科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "IRIDACEAE",
+      "name": "鸢尾科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "LAMIACEAE",
+      "name": "唇形科",
+      "count": 9,
+      "note": ""
+    },
+    {
+      "code": "LAURACEAE",
+      "name": "樟科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "LILIACEAE",
+      "name": "百合科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "LINACEAE",
+      "name": "亚麻科",
+      "count": 1,
+      "note": "玩法稿 §6.1 写「松柏科替代」,按植物学归一"
+    },
+    {
+      "code": "MALVACEAE",
+      "name": "锦葵科",
+      "count": 3,
+      "note": "玩法稿 §6.1 把可可归大戟科,按植物学归一"
+    },
+    {
+      "code": "MUSACEAE",
+      "name": "芭蕉科",
+      "count": 2,
+      "note": "玩法稿 §6.1 把香蕉归棕榈科,按植物学归一"
+    },
+    {
+      "code": "MYRTACEAE",
+      "name": "桃金娘科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "NELUMBONACEAE",
+      "name": "睡莲科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "OLEACEAE",
+      "name": "木犀科",
+      "count": 2,
+      "note": "玩法稿 §6.1 把茉莉丛归菊科,按植物学与茉莉同科"
+    },
+    {
+      "code": "ORCHIDACEAE",
+      "name": "兰科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "PAPAVERACEAE",
+      "name": "罂粟科",
+      "count": 1,
+      "note": "玩法稿 §6.1 把虞美人归石竹科,按植物学归一"
+    },
+    {
+      "code": "PEDALIACEAE",
+      "name": "胡麻科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "PIPERACEAE",
+      "name": "胡椒科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "POACEAE",
+      "name": "禾本科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "POLYGONACEAE",
+      "name": "蓼科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "POLYPODIACEAE",
+      "name": "水龙骨科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "ROSACEAE",
+      "name": "蔷薇科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "RUBIACEAE",
+      "name": "茜草科",
+      "count": 2,
+      "note": "玩法稿写「咖啡科」,植物学名茜草科"
+    },
+    {
+      "code": "SOLANACEAE",
+      "name": "茄科",
+      "count": 4,
+      "note": ""
+    },
+    {
+      "code": "THEACEAE",
+      "name": "山茶科",
+      "count": 2,
+      "note": ""
+    },
+    {
+      "code": "VIOLACEAE",
+      "name": "堇菜科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "VITACEAE",
+      "name": "葡萄科",
+      "count": 1,
+      "note": ""
+    }
+  ]
+}

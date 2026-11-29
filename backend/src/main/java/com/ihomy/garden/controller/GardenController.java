@@ -13,13 +13,19 @@ import com.ihomy.garden.dto.MailOpenVO;
 import com.ihomy.garden.dto.PlotActionVO;
 import com.ihomy.garden.dto.SowRequest;
 import com.ihomy.garden.entity.GardenWorld;
+import com.ihomy.garden.service.GardenAchievementService;
+import com.ihomy.garden.service.GardenBuffService;
+import com.ihomy.garden.service.GardenCodexService;
+import com.ihomy.garden.service.GardenCraftService;
 import com.ihomy.garden.service.GardenGrowthService;
 import com.ihomy.garden.service.GardenMailService;
 import com.ihomy.garden.service.GardenPlotService;
+import com.ihomy.garden.service.GardenPointsService;
 import com.ihomy.garden.service.GardenQueryService;
 import com.ihomy.garden.service.GardenMarketService;
 import com.ihomy.garden.service.GardenSellService;
 import com.ihomy.garden.service.GardenTaskService;
+import com.ihomy.garden.service.GardenToolService;
 import com.ihomy.garden.service.GardenWorldService;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
@@ -32,6 +38,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -56,6 +63,12 @@ public class GardenController {
     private final GardenWorldService worldService;
     private final GardenSellService sellService;
     private final GardenMarketService marketService;
+    private final GardenPointsService pointsService;
+    private final GardenToolService toolService;
+    private final GardenCraftService craftService;
+    private final GardenBuffService buffService;
+    private final GardenCodexService codexService;
+    private final GardenAchievementService achievementService;
     private final SecurityHelper securityHelper;
 
     /** 当前登录上下文;未登录返回 null(meta 用) */
@@ -159,6 +172,18 @@ public class GardenController {
         return Result.success(plotService.fertilize(user.getFamilyId(), user.getUserId(), id, opIdOf(idempotencyKey)));
     }
 
+    @Operation(summary = "装设施(遮阳棚/保温棚/支架/堆肥箱;每地块一件)")
+    @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "装设施")
+    @PostMapping("/plot/{id}/facility")
+    public Result<PlotActionVO> installFacility(@PathVariable Long id,
+                                                @RequestBody Map<String, Object> body,
+                                                @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        String facility = body == null ? null : (String) body.get("facility");
+        return Result.success(plotService.installFacility(user.getFamilyId(), user.getUserId(), id, facility,
+                opIdOf(idempotencyKey)));
+    }
+
     @Operation(summary = "收获入仓")
     @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "收获地块")
     @PostMapping("/plot/{id}/harvest")
@@ -166,6 +191,37 @@ public class GardenController {
                                         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         LoginUser user = requireCurrent();
         return Result.success(plotService.harvest(user.getFamilyId(), user.getUserId(), id, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "播种预览(邻作 / 重茬:种之前就看到挨着谁、加减多少)")
+    @GetMapping("/sow-preview")
+    public Result<Map<String, Object>> sowPreview(@RequestParam("plotId") Long plotId,
+                                                  @RequestParam("cropCode") String cropCode) {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.sowPreview(user.getFamilyId(), user.getUserId(), plotId, cropCode));
+    }
+
+    @Operation(summary = "园币兑积分:口径与今日用量(10 园币 = 1 积分;个人 20 / 家庭 40 日封顶)")
+    @GetMapping("/points")
+    public Result<Map<String, Object>> pointsCaps() {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        return Result.success(pointsService.caps(user.getFamilyId(), me));
+    }
+
+    @Operation(summary = "园币兑积分(单向;个人与家庭日封顶都在服务端判)")
+    @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "园币兑积分")
+    @PostMapping("/points/exchange")
+    public Result<Map<String, Object>> exchangePoints(@RequestBody Map<String, Object> body,
+                                                      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        Integer points = body == null || body.get("points") == null ? null
+                : Integer.valueOf(String.valueOf(body.get("points")));
+        Integer coins = body == null || body.get("coins") == null ? null
+                : Integer.valueOf(String.valueOf(body.get("coins")));
+        return Result.success(pointsService.exchange(user.getFamilyId(), me, points, coins,
+                opIdOf(idempotencyKey)));
     }
 
     // ---- 任务链与节气推进(详细设计 §3/§4/§5;写入用服务端确定性 op_id 幂等,Idempotency-Key 头可省)----
@@ -309,5 +365,80 @@ public class GardenController {
         var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
         worldService.ensureWorld(user.getFamilyId());
         return Result.success(growthService.reset(user.getFamilyId(), me));
+    }
+
+    @Operation(summary = "工具(八件:等级 / 加成 / 升一级花费)")
+    @GetMapping("/tools")
+    public Result<Map<String, Object>> tools() {
+        LoginUser user = requireCurrent();
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(toolService.view(user.getFamilyId()));
+    }
+
+    @Operation(summary = "升一级工具(扣园币与材料)")
+    @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "升级工具")
+    @PostMapping("/tools/{code}/upgrade")
+    public Result<Map<String, Object>> upgradeTool(@PathVariable String code,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(toolService.upgrade(user.getFamilyId(), me, code, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "灶台(材料库存 + 食谱清单 + 可做/已做/家传)")
+    @GetMapping("/craft")
+    public Result<Map<String, Object>> craft() {
+        LoginUser user = requireCurrent();
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(craftService.view(user.getFamilyId()));
+    }
+
+    @Operation(summary = "做一道(材料 → 产物 + 效果,材料按需扣)")
+    @OperationLog(module = "GARDEN", operationType = "CREATE", description = "做菜/做手艺")
+    @PostMapping("/craft")
+    public Result<Map<String, Object>> cook(@RequestBody Map<String, String> body,
+                                            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        worldService.ensureWorld(user.getFamilyId());
+        String code = body == null ? null : body.get("code");
+        return Result.success(craftService.craft(user.getFamilyId(), me, code, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "在手效果(食谱做出的增益:剩多久 / 是否在生效)")
+    @GetMapping("/buffs")
+    public Result<Map<String, Object>> buffs() {
+        LoginUser user = requireCurrent();
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(buffService.view(user.getFamilyId()));
+    }
+
+    @Operation(summary = "图鉴(逐种三层 + 阶段套 + 三层加成)")
+    @GetMapping("/codex")
+    public Result<Map<String, Object>> codex() {
+        LoginUser user = requireCurrent();
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(codexService.view(user.getFamilyId()));
+    }
+
+    @Operation(summary = "成就墙与常客里程碑")
+    @GetMapping("/achievements")
+    public Result<Map<String, Object>> achievements() {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(achievementService.view(user.getFamilyId(), me.getPlayerUid()));
+    }
+
+    @Operation(summary = "领里程碑(累计照料天数达标,只给物)")
+    @OperationLog(module = "GARDEN", operationType = "CREATE", description = "领里程碑")
+    @PostMapping("/milestones/{code}/claim")
+    public Result<Map<String, Object>> claimMilestone(@PathVariable String code,
+                                                      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        var me = worldService.requireMember(user.getFamilyId(), user.getUserId());
+        worldService.ensureWorld(user.getFamilyId());
+        return Result.success(achievementService.claimMilestone(user.getFamilyId(), me, code, opIdOf(idempotencyKey)));
     }
 }

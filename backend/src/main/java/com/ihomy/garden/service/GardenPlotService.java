@@ -5,17 +5,19 @@ import com.ihomy.common.BizException;
 import com.ihomy.common.ResultCode;
 import com.ihomy.garden.GardenConst;
 import com.ihomy.garden.content.CropDef;
+import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
 import com.ihomy.garden.content.VenueDef;
 import com.ihomy.garden.core.GardenGrowth;
+import com.ihomy.garden.core.GardenIntercrop;
 import com.ihomy.garden.core.GardenSeason;
 import com.ihomy.garden.core.GardenSolarEvents;
+import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.core.Ulid;
 import com.ihomy.garden.dto.BatchCareRequest;
 import com.ihomy.garden.dto.BatchSowRequest;
 import com.ihomy.garden.dto.PlotActionVO;
-import com.ihomy.garden.dto.PlotVO;
 import com.ihomy.garden.dto.SowRequest;
 import com.ihomy.garden.entity.GardenLog;
 import com.ihomy.garden.entity.GardenMember;
@@ -24,16 +26,15 @@ import com.ihomy.garden.entity.GardenWallet;
 import com.ihomy.garden.entity.GardenWorld;
 import com.ihomy.garden.mapper.GardenCodexMapper;
 import com.ihomy.garden.mapper.GardenInventoryMapper;
-import com.ihomy.garden.mapper.GardenLogMapper;
 import com.ihomy.garden.mapper.GardenMemberMapper;
 import com.ihomy.garden.mapper.GardenPlotMapper;
 import com.ihomy.garden.mapper.GardenStatMapper;
 import com.ihomy.garden.mapper.GardenWalletMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -47,7 +48,10 @@ import java.util.Objects;
  * 地块写动作:备盆 / 播种 / 浇水 / 晒太阳 / 施肥 / 收获(FR-04/04a/07/08/12)。
  * 统一纪律(架构分册 §17.1):① 归属是统一前置(共享放行、本人放行、其余 403);
  * ② 所有扣减与状态变更都是条件 UPDATE + 0 行即失败,不用「先查后写」;
- * ③ 收获与入仓同事务;④ 全部写动作带 op_id(Idempotency-Key)兜底重放。
+ * ③ 收获与入仓同事务;④ 全部写动作先占 op_id 再结算({@link GardenOpLedger})。
+ *
+ * <p>批量动作(一畦齐播 / 巡园)逐盆落 savepoint:单盆失败只回滚该盆,
+ * 不会出现「盆种下去了、扣费抛错却被上层接住、整批照提交」的白种地,也不会让一盆失败拖累其余。
  */
 @Slf4j
 @Service
@@ -57,23 +61,25 @@ public class GardenPlotService {
     private final GardenWorldService worldService;
     private final GardenContent content;
     private final GardenGrowthService growth;
+    private final GardenToolService tools;
+    private final GardenBuffService buffs;
+    private final GardenCodexService codex;
     private final GardenPlotMapper plotMapper;
     private final GardenInventoryMapper inventoryMapper;
     private final GardenWalletMapper walletMapper;
     private final GardenStatMapper statMapper;
     private final GardenCodexMapper codexMapper;
-    private final GardenLogMapper logMapper;
     private final GardenMemberMapper memberMapper;
     private final GardenPlotAssembler assembler;
+    private final GardenOpLedger ledger;
 
-    /** 播种(FR-04):校归属 → 场域已解锁 → 作物阶段已解锁 → 占坑(条件 UPDATE)→ 扣 1 包种子(包优先、无包扣园币) */
+    /** 播种(FR-04):校归属 → 场域/阶段 → 占坑(条件 UPDATE)→ 扣 1 包种子(包优先、无包扣币) */
     @Transactional
     public PlotActionVO sow(Long familyId, Long userId, SowRequest req, String opIdIn) {
         GardenMember me = worldService.requireMember(familyId, userId);
         // 顺带引导世界:世界/成员/地块缺行都补齐(按世界阶段;测试夹具 settings.stage 可为后院等共享场域补行)
         GardenWorld world = worldService.ensureWorld(familyId);
         int stage = worldService.stageOf(world);
-        String opId = Ulid.orNext(opIdIn);
         if (req == null || req.getVenue() == null || req.getSlotNo() == null || req.getCropCode() == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "要种哪块地、种什么,得说清楚");
         }
@@ -106,15 +112,30 @@ public class GardenPlotService {
             throw new BizException(ResultCode.NOT_FOUND, "这块地还没开垦出来");
         }
         requireOperable(plot, familyId, me);
-        // 断线重试:同 Idempotency-Key 已落账 → 回执当前状态,不重复占坑/扣费(契约 §0)
-        GardenLog prevOp = seenOp(familyId, opId);
-        if (prevOp != null) {
-            return replay(familyId, plot.getId(), me, prevOp, "PLANT");
+        // 需设施作物(玩法稿 §14.4):攀援要支架、耐旱要遮阳棚——缺设施就种不下(硬前置,不是惩罚倍率)
+        if (crop.requiresFacility() != null && !crop.requiresFacility().isBlank()
+                && !crop.requiresFacility().equals(plot.getFacility())) {
+            throw new BizException(ResultCode.CONFLICT,
+                    "这块地还没装" + content.facilityName(crop.requiresFacility()) + "," + crop.name() + "种不下");
+        }
+        // 先占键再结算:同键重放原样回放首次回执,不重复占坑/扣费(契约 §0)
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "PLANT", plot.getId(),
+                crop.code(), trim(req.getMessage()));
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, "PLANT");
         }
 
         LocalDateTime now = LocalDateTime.now();
+        // 播种时定型三件(§5.3 / §6.1):变体 / 同科连茬 / 相邻修正——此后这一茬不再受邻居变动影响
+        GardenVariant.Variant variant = GardenVariant.roll(plot.getId(),
+                plot.getHarvestCount() == null ? 0 : plot.getHarvestCount(), crop, content.variants());
+        int streak = streakAfterSow(plot, crop.family());
+        int neighborBp = GardenIntercrop.evaluate(crop.code(), neighborsOf(plot, familyId),
+                content.intercrop(), plot.getFacility()).neighborBp();
         // 占坑:仅空地可种(0 行 = 已有植物,FR-04 ①)
-        if (plotMapper.sow(plot.getId(), familyId, crop.code(), now) == 0) {
+        if (plotMapper.sow(plot.getId(), familyId, crop.code(), now, variant.code(),
+                crop.family(), streak, neighborBp) == 0) {
             throw new BizException(ResultCode.CONFLICT, "这块地已经有植物在长了");
         }
         // 付费:有包用包(免费),没包按种子价扣园币(§11:种子不入仓,播种直接扣 1 包种子价)
@@ -132,52 +153,159 @@ public class GardenPlotService {
         LocalDate today = now.toLocalDate();
         statMapper.upsertDeltas(familyId, today, 0, 1, 0, 0, coinsSpent, 0);
         memberMapper.touchActive(familyId, me.getPlayerUid(), today);
-        insertLog(familyId, me.getPlayerUid(), plot.getId(), opId, "PLANT", crop.code(), trim(req.getMessage()),
-                "种下了" + crop.name() + (seedUsed.equals("PACK") ? "(用了 1 包种子)" : "(买了 1 包种子)"));
         log.info("[garden] sow familyId={} plot={} crop={} seedUsed={} opId={}",
                 familyId, plot.getId(), crop.code(), seedUsed, opId);
-        return actionVO(familyId, plot.getId(), me, vo -> {
-            vo.setSeedUsed(seedUsed);
-            vo.setCoinsSpent(coinsSpent);
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me, v -> {
+            v.setSeedUsed(seedUsed);
+            v.setCoinsSpent(coinsSpent);
         });
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("seedUsed", seedUsed);
+        snap.put("coinsSpent", coinsSpent);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "种下了" + crop.name() + (seedUsed.equals("PACK") ? "(用了 1 包种子)" : "(买了 1 包种子)")), snap);
+        return vo;
+    }
+
+    /**
+     * 播种预览(玩法稿 §6.1 的 UI 要求:种之前就看得到「挨着谁、加减多少」)。
+     * 只读,不占坑不扣费;口径与 {@link #sow} 完全同一套纯函数,预览说 +8% 落库就是 +8%。
+     */
+    public Map<String, Object> sowPreview(Long familyId, Long userId, Long plotId, String cropCode) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenPlot plot = requirePlot(familyId, plotId);
+        requireOperable(plot, familyId, me);
+        CropDef crop = cropCode == null || cropCode.isBlank() ? null : content.crop(cropCode);
+        if (crop == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "还不认识这种作物");
+        }
+        List<GardenIntercrop.Neighbor> neighbors = neighborsOf(plot, familyId);
+        GardenIntercrop.Result result = GardenIntercrop.evaluate(crop.code(), neighbors,
+                content.intercrop(), plot.getFacility());
+        int streak = streakAfterSow(plot, crop.family());
+        int continuousBp = GardenGrowth.continuousCropBp(streak);
+
+        List<Map<String, Object>> effects = new ArrayList<>();
+        for (GardenIntercrop.Effect e : result.effects()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("code", e.code());
+            row.put("label", e.label());
+            row.put("bp", e.bp());
+            effects.add(row);
+        }
+        List<String> neighborCodes = new ArrayList<>();
+        for (GardenIntercrop.Neighbor n : neighbors) {
+            neighborCodes.add(n.cropCode());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("plotId", plot.getId());
+        out.put("venue", plot.getVenue());
+        out.put("slotNo", plot.getSlotNo());
+        out.put("occupied", plot.getCropCode() != null);
+        out.put("cropCode", crop.code());
+        out.put("cropName", crop.name());
+        out.put("family", crop.family());
+        out.put("familyName", content.familyName(crop.family()));
+        out.put("prevFamily", plot.getPrevFamily());
+        out.put("prevFamilyName", content.familyName(plot.getPrevFamily()));
+        out.put("familyStreak", streak);
+        out.put("continuousBp", continuousBp);
+        out.put("neighborBp", result.neighborBp());
+        out.put("neighborDelta", result.bp());
+        out.put("rawNeighborBp", result.rawBp());
+        out.put("clampMinBp", content.intercrop() == null ? -20 : content.intercrop().clampMinBp());
+        out.put("clampMaxBp", content.intercrop() == null ? 15 : content.intercrop().clampMaxBp());
+        out.put("neighbors", neighborCodes);
+        out.put("effects", effects);
+        out.put("requiresFacility", crop.requiresFacility());
+        out.put("facilityOk", crop.requiresFacility() == null || crop.requiresFacility().isBlank()
+                || crop.requiresFacility().equals(plot.getFacility()));
+        return out;
+    }
+
+    /**
+     * 播种后这一茬的同科连茬次数:与本格上一茬同科 → +1,换科 / 首次播种 → 0(玩法稿 §6.1)。
+     * prev_family 在播种时被改写为本茬科属,收获不清空,所以它永远是「上一茬种的是什么科」。
+     */
+    public static int streakAfterSow(GardenPlot plot, String family) {
+        String prev = plot.getPrevFamily();
+        int cur = plot.getFamilyStreak() == null ? 0 : plot.getFamilyStreak();
+        if (prev == null || family == null || !prev.equals(family)) {
+            return 0;
+        }
+        return cur + 1;
+    }
+
+    /**
+     * 本格真正相邻的邻居(玩法稿 §6.1):同家庭 + 同归属 + 同场域 + 在种,
+     * 并且同属一个格组、行列曼哈顿距离 = 1。网格来自 venues.json 的 grid
+     * (小盆 / 扩建、后院 / 深土区、农场 / 经济垄 / 加垄 各自成组,不会误判成相邻)。
+     */
+    public List<GardenIntercrop.Neighbor> neighborsOf(GardenPlot plot, Long familyId) {
+        VenueDef venue = content.venue(plot.getVenue());
+        if (venue == null || plot.getSlotNo() == null || plot.getId() == null) {
+            return List.of();
+        }
+        VenueDef.GridDef mine = venue.gridOf(plot.getSlotNo());
+        if (mine == null) {
+            return List.of();
+        }
+        List<GardenIntercrop.Neighbor> out = new ArrayList<>();
+        for (GardenPlot nb : plotMapper.neighborCandidates(familyId, plot.getOwnerUid(), plot.getVenue(),
+                plot.getId())) {
+            if (nb.getSlotNo() == null) {
+                continue;
+            }
+            VenueDef.GridDef g = venue.gridOf(nb.getSlotNo());
+            if (g == null || !Objects.equals(g.group(), mine.group())) {
+                continue;
+            }
+            if (Math.abs(g.row() - mine.row()) + Math.abs(g.col() - mine.col()) != 1) {
+                continue;
+            }
+            CropDef c = content.crop(nb.getCropCode());
+            out.add(new GardenIntercrop.Neighbor(nb.getCropCode(), c == null ? nb.getCropCode() : c.name()));
+        }
+        return out;
     }
 
     /** 备盆(FR-04a):一次性 5 园币,首盆免单;重复调用幂等不重复扣费 */
     @Transactional
     public PlotActionVO prepare(Long familyId, Long userId, Long plotId, String opIdIn) {
         GardenMember me = worldService.requireMember(familyId, userId);
-        String opId = Ulid.orNext(opIdIn);
-        // 断线重试:同 Idempotency-Key 已落账 → 回执当前状态,不重复扣费(契约 §0)
-        GardenLog prevOp = seenOp(familyId, opId);
-        if (prevOp != null) {
-            return replay(familyId, plotId, me, prevOp, "PREPARE");
-        }
         GardenPlot plot = requirePlot(familyId, plotId);
         requireOperable(plot, familyId, me);
-        LocalDateTime now = LocalDateTime.now();
-        LocalDate today = now.toLocalDate();
-
         if (plot.getPrepared() != null && plot.getPrepared() == 1) {
-            // 幂等:已备盆直接成功,不重复扣费
+            // 幂等:已备盆直接成功,不重复扣费(也不落幂等流水)
             return actionVO(familyId, plot.getId(), me, vo -> vo.setCoinsSpent(0));
         }
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "PREPARE", plot.getId(),
+                plot.getCropCode(), null);
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, "PREPARE");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = now.toLocalDate();
         int cost = growth.prepareCost(familyId);   // 轻锄:5 → 4 → 3 园币(详细设计 §6.4)
         boolean freeFirst = plotMapper.countPrepared(familyId) == 0;
         if (!freeFirst) {
             chargeCoins(familyId, me.getPlayerUid(), cost);
         }
         if (plotMapper.prepare(plot.getId(), familyId) == 0) {
-            // 并发:他人刚备好;若本事务扣了钱,抛异常整体回滚
+            // 并发:他人刚备好;本事务一律回滚(含已扣的钱)
             throw new BizException(ResultCode.CONFLICT, "这只盆刚备好了");
         }
         if (!freeFirst) {
             statMapper.upsertDeltas(familyId, today, 0, 0, 0, 0, cost, 0);
         }
         memberMapper.touchActive(familyId, me.getPlayerUid(), today);
-        insertLog(familyId, me.getPlayerUid(), plot.getId(), opId, "PREPARE", null, null,
-                freeFirst ? "备好了第一只盆(免单)" : "备好了盆(花了 " + cost + " 园币)");
         PlotActionVO vo = actionVO(familyId, plot.getId(), me, null);
         vo.setCoinsSpent(freeFirst ? 0 : cost);
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("coinsSpent", freeFirst ? 0 : cost);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                freeFirst ? "备好了第一只盆(免单)" : "备好了盆(花了 " + cost + " 园币)"), snap);
         return vo;
     }
 
@@ -193,7 +321,68 @@ public class GardenPlotService {
         return care(familyId, userId, plotId, "SUN", GardenConst.SUN_BOOST_MINUTES, 0, opIdIn, "晒了太阳");
     }
 
-    /** 施肥(FR-08):15 园币,12h 冷却,+360 分钟加成;扣款与写状态同事务 */
+    /**
+     * 装设施(玩法稿 §14.4):遮阳棚 / 保温棚 / 支架 / 堆肥箱,一次性买断、装在这块地上,不占仓库。
+     * 每地块最多一件(换设施属 P2 拆除);阶段不够 403(还没开放),重复装同一件幂等不扣费(409 只给「换另一件」)。
+     * 效果在读取侧解释:遮阳棚压干旱、保温棚压霜冻 + 冬季 ×1.25、堆肥箱施肥打折、支架解除遮荫(P2)。
+     */
+    @Transactional
+    public PlotActionVO installFacility(Long familyId, Long userId, Long plotId, String facilityCode, String opIdIn) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenWorld world = worldService.ensureWorld(familyId);
+        int stage = worldService.stageOf(world);
+        GardenPlot plot = requirePlot(familyId, plotId);
+        requireOperable(plot, familyId, me);
+        if (facilityCode == null || facilityCode.isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "要装哪件设施,得说清楚");
+        }
+        FacilityDef def = content.facility(facilityCode);
+        if (def == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "还不认识这件设施");
+        }
+        if (def.unlockStage() > stage) {
+            throw new BizException(ResultCode.FORBIDDEN, "这件设施第 " + def.unlockStage() + " 阶才开放");
+        }
+        if (plot.getFacility() != null) {
+            if (plot.getFacility().equals(def.code())) {
+                // 幂等:同一件再点一次 → 成功且不重复扣费(不落流水,与备盆同口径)
+                return actionVO(familyId, plot.getId(), me, v -> v.setCoinsSpent(0));
+            }
+            throw new BizException(ResultCode.CONFLICT,
+                    "这块地已经装了" + content.facilityName(plot.getFacility()) + ",换设施得先拆(P2)");
+        }
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "FACILITY", plot.getId(),
+                def.code(), null);
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, "FACILITY");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = now.toLocalDate();
+        // 条件 UPDATE 0 行 = 并发被别人装了(整事务回滚,不扣费)
+        if (plotMapper.installFacility(plot.getId(), familyId, def.code()) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "这块地刚被家人装了设施,刷新看看");
+        }
+        // 设施建造折价(亚麻布 −25%):与堆肥箱的「施肥折价」共用同一截断口径(只许打折不许加价)
+        int facilityBuffBp = buffs.bp(familyId, "FACILITY_BP", null, null);
+        int price = GardenGrowth.fertilizeCost(def.price(), facilityBuffBp);
+        chargeCoins(familyId, me.getPlayerUid(), price);
+        statMapper.upsertDeltas(familyId, today, 0, 0, 0, 0, price, 0);
+        memberMapper.touchActive(familyId, me.getPlayerUid(), today);
+        log.info("[garden] facility familyId={} plot={} facility={} coins={} buffBp={} opId={}",
+                familyId, plot.getId(), def.code(), price, facilityBuffBp, opId);
+        int charged = price;
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me, v -> v.setCoinsSpent(charged));
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("coinsSpent", charged);
+        if (facilityBuffBp != 100) {
+            snap.put("buffBp", facilityBuffBp);
+        }
+        ledger.complete(familyId, opId, GardenOpLedger.clip("装好了" + def.name()), snap);
+        return vo;
+    }
+
+    /** 施肥(FR-08):15 园币,12h 冷却,+360 分钟加成;堆肥箱地块 ×0.6 = 9 园币(§14.4) */
     @Transactional
     public PlotActionVO fertilize(Long familyId, Long userId, Long plotId, String opIdIn) {
         return care(familyId, userId, plotId, "FERTILIZE", GardenConst.FERTILIZE_BOOST_MINUTES,
@@ -204,16 +393,17 @@ public class GardenPlotService {
     @Transactional
     public PlotActionVO harvest(Long familyId, Long userId, Long plotId, String opIdIn) {
         GardenMember me = worldService.requireMember(familyId, userId);
-        String opId = Ulid.orNext(opIdIn);
-        // 断线重试:同 Idempotency-Key 已落账 → 回执当前状态(空盆照回),不重复入仓/入账/记图鉴(契约 §3)
-        GardenLog prevOp = seenOp(familyId, opId);
-        if (prevOp != null) {
-            PlotActionVO vo = replay(familyId, plotId, me, prevOp, "HARVEST");
-            vo.setItemCode(prevOp.getCropCode());
-            return vo;
-        }
         GardenPlot plot = requirePlot(familyId, plotId);
         requireOperable(plot, familyId, me);
+        // 先占键:收完再重试时盆已空,若先判「还没种东西」会挡住重放
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "HARVEST", plot.getId(),
+                plot.getCropCode(), null);
+        if (claimed != null) {
+            PlotActionVO vo = replay(familyId, plot.getId(), me, claimed, "HARVEST");
+            vo.setItemCode(claimed.getCropCode());
+            return vo;
+        }
         if (plot.getCropCode() == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这块地还没种东西");
         }
@@ -227,7 +417,19 @@ public class GardenPlotService {
         VenueDef venue = content.venue(plot.getVenue());
         GardenSolarEvents.Schedule events = this.growth.scheduleOf(familyId);
         GardenWeatherEvents.Event weatherEvent = this.growth.weatherEventOf(familyId, plot.getVenue(),
-                venue != null && venue.indoor(), plot.getLastWateredAt(), plot.getPlantedAt(), now);
+                venue != null && venue.indoor(), plot.getLastWateredAt(), plot.getPlantedAt(), now,
+                plot.getFacility());
+        FacilityDef fac = content.facility(plot.getFacility());
+        int facilityBp = GardenGrowth.facilityGrowthBp(plot.getFacility(), season,
+                fac == null ? 100 : fac.winterGrowthBpOr100());
+        // 重茬 / 邻作:播种时冻结的两个乘子,收获时与全景取同一口径(否则面板说「可收」而收获说「还没熟」)
+        int neighborBp = plot.getNeighborBp() == null ? 100 : plot.getNeighborBp();
+        int continuousBp = GardenGrowth.continuousCropBp(
+                plot.getFamilyStreak() == null ? 0 : plot.getFamilyStreak());
+        // 图鉴三层 × 食谱短效成长增益(§4.3/§14.2):与全景同一处合成,否则面板「可收」而收获「还没熟」
+        int codexBp = codex.growthBp(familyId);
+        int recipeGrowthBp = buffs.bp(familyId, "GROWTH_BP", plot.getVenue(), crop.use());
+        int familyBp = GardenGrowth.combineBp(codexBp, recipeGrowthBp);
         GardenGrowth.GrowthView growth = GardenGrowth.evaluate(
                 crop.durationHours(), crop.soilPreference(), crop.soilCompatible(), crop.hardiness(),
                 crop.seasons(), crop.seasonMultBp(), crop.offSeasonMultBp(), season, plot.getVenue(),
@@ -236,13 +438,18 @@ public class GardenPlotService {
                 plot.getPlantedAt(), plot.getLastWateredAt(), plot.getCareBoostMinutes(), now, events, weatherEvent,
                 // 气温胁迫(§8.1):与全景同口径,否则面板显示「可收」而收获报「还没熟」
                 this.growth.tempStressBpOf(familyId, crop.code(),
-                        (venue != null && venue.indoor()) || "GREENHOUSE".equals(plot.getVenue())));
+                        (venue != null && venue.indoor()) || "GREENHOUSE".equals(plot.getVenue())),
+                facilityBp, neighborBp, continuousBp, familyBp);
         if (!growth.harvestable()) {
             long remainMin = growth.minutesToHarvest();
             throw new BizException(ResultCode.CONFLICT,
                     "还没成熟,还要长 " + humanDuration(remainMin));
         }
-        int yieldQty = GardenGrowth.yieldAmount(crop.yieldMin(), crop.yieldMax(), growth.soilBp());
+        // 产量:剪刀(§13)× 产量类食谱增益(§14.2)只放大这一茬的果实数,不回头改成长
+        int yieldBp = GardenGrowth.combineBp(tools.yieldBp(familyId),
+                buffs.bp(familyId, "YIELD_BP", plot.getVenue(), crop.use()));
+        int baseYield = GardenGrowth.yieldAmount(crop.yieldMin(), crop.yieldMax(), growth.soilBp());
+        int yieldQty = yieldBp == 100 ? baseYield : Math.max(1, (baseYield * yieldBp + 50) / 100);
         // 满仓禁收(FR-13:容量现算,含仓廪技能加成)
         int used = inventoryMapper.sumQty(familyId);
         int cap = GardenConst.WAREHOUSE_BASE + GardenConst.WAREHOUSE_PER_PLOT * plotMapper.countAll(familyId)
@@ -257,27 +464,57 @@ public class GardenPlotService {
         inventoryMapper.upsertAdd(familyId, crop.code(), GardenConst.ITEM_TYPE_FRUIT, yieldQty);
         int codexRows = codexMapper.upsertHarvest(familyId, crop.code(), now);
         boolean firstCodex = codexRows == 1;
-        // 收获入账:错季 ×0.5 后再乘节气卖价事件(立秋/霜降 ×1.1、秋分 ×1.2,四舍五入一次)
-        int baseCoins = GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp()) * yieldQty;
+        // 变体层:同一变体只记一次(短码存 garden_codex.variant_codes);老地块 variant 为 NULL 时跳过
+        codex.noteVariant(familyId, crop.code(), plot.getVariant());
+        codex.invalidate(familyId);
+        // 收获入账:错季 ×0.5 后再乘节气卖价事件(立秋/霜降 ×1.1、秋分 ×1.2)与变体系数(§5.3),
+        // 三个系数合起来只在总数上四舍五入一次(与历史口径逐位一致,variantBp=100 时不变)
         int priceBp = events.priceBp(today);
-        int coinsGranted = (baseCoins * priceBp + 50) / 100;
+        // 变体:播种时已把短码冻结进 plot.variant,这里只按码表反查卖价系数(不重掷);
+        // 第四批之前种下的老地块 variant 为 NULL → 系数 100(不会凭空多给钱)
+        int variantBp = GardenVariant.describe(plot.getVariant(), content.variants()).priceBp();
+        // 卖价类(蓝莓派 ×1.2)与园币类(向日葵蜜 ×1.2)短效增益:独立乘子,不并进 priceBp(那是节气事件的口径)
+        int sellBuffBp = buffs.bp(familyId, "SELL_BP", null, null);
+        int coinBuffBp = buffs.bp(familyId, "COIN_BP", null, null);
+        int baseCoins = GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp()) * yieldQty;
+        int unitPriceBase = GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp());
+        long scaled = (long) baseCoins * priceBp * variantBp * sellBuffBp * coinBuffBp;
+        int coinsGranted = (int) ((scaled + 50000000L) / 100000000L);
+        int unitPrice = (int) (((long) unitPriceBase * priceBp * variantBp * sellBuffBp * coinBuffBp
+                + 50000000L) / 100000000L);
         if (coinsGranted > 0) {
             walletMapper.insertIgnore(familyId, me.getPlayerUid());
             walletMapper.add(familyId, me.getPlayerUid(), coinsGranted);
         }
-        int xpGain = GardenConst.harvestStageXp(crop.unlockStage()) + (firstCodex ? GardenConst.XP_FIRST_CROP : 0);
+        int xpRaw = GardenConst.harvestStageXp(crop.unlockStage()) + (firstCodex ? GardenConst.XP_FIRST_CROP : 0);
+        int xpBp = buffs.bp(familyId, "XP_BP", null, null);
+        int xpGain = xpBp == 100 ? xpRaw : (xpRaw * xpBp + 50) / 100;
         statMapper.upsertDeltas(familyId, today, 0, 0, 1, coinsGranted, 0, xpGain);
         memberMapper.touchActive(familyId, me.getPlayerUid(), today);
-        insertLog(familyId, me.getPlayerUid(), plot.getId(), opId, "HARVEST", crop.code(), null,
-                "收获了" + crop.name() + " ×" + yieldQty + (firstCodex ? ",记进图鉴了" : ""));
         log.info("[garden] harvest familyId={} plot={} crop={} yield={} coins={} firstCodex={} opId={}",
                 familyId, plot.getId(), crop.code(), yieldQty, coinsGranted, firstCodex, opId);
-        return actionVO(familyId, plot.getId(), me, vo -> {
-            vo.setItemCode(crop.code());
-            vo.setYieldQty(yieldQty);
-            vo.setCoinsGranted(coinsGranted);
-            vo.setFirstCodex(firstCodex);
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me, v -> {
+            v.setItemCode(crop.code());
+            v.setYieldQty(yieldQty);
+            v.setCoinsGranted(coinsGranted);
+            v.setUnitPrice(unitPrice);
+            v.setPriceBp(priceBp == 100 ? null : priceBp);
+            v.setVariantBp(variantBp == 100 ? null : variantBp);
+            v.setYieldBp(yieldBp == 100 ? null : yieldBp);
+            v.setFirstCodex(firstCodex);
         });
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("itemCode", crop.code());
+        snap.put("yieldQty", yieldQty);
+        snap.put("coinsGranted", coinsGranted);
+        snap.put("unitPrice", unitPrice);
+        snap.put("priceBp", priceBp);
+        snap.put("variantBp", variantBp);
+        snap.put("yieldBp", yieldBp);
+        snap.put("firstCodex", firstCodex);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "收获了" + crop.name() + " ×" + yieldQty + (firstCodex ? ",记进图鉴了" : "")), snap);
+        return vo;
     }
 
     /** 批量上限(约束单事务规模;36 块地上限远用不满) */
@@ -286,7 +523,8 @@ public class GardenPlotService {
     /**
      * 批量播种(一畦齐播,§4.2.4):一次确认播同种,逐盆校验归属/占用/解锁,分别扣费、分别记流水(§4.2.3)。
      * 子动作确定性 op_id = synth('B', batch-sow, family, 批次键, plotId)——同键重放逐盆 alreadyDone,不重复扣费。
-     * 个人场域只认本人空盆(共享放行),防止把它翻译成自己的同号盆;逐盆失败不互相拖累(自调用不过代理,异常被接住不污染事务)。
+     * 个人场域只认本人空盆(共享放行),防止把它翻译成自己的同号盆;
+     * 逐盆 savepoint:一盆失败只回滚这一盆(不会留下「种下去了却没扣费」的半截状态)。
      */
     @Transactional
     public Map<String, Object> batchSow(Long familyId, Long userId, BatchSowRequest req, String opIdIn) {
@@ -307,6 +545,7 @@ public class GardenPlotService {
         int succeeded = 0;
         int coinsSpent = 0;
         for (Long plotId : ids) {
+            Object savepoint = savepoint();
             try {
                 GardenPlot plot = requirePlot(familyId, plotId);
                 if (GardenConst.isPersonalVenue(plot.getVenue()) && !plot.getOwnerUid().equals(me.getPlayerUid())) {
@@ -332,13 +571,14 @@ public class GardenPlotService {
                 succeeded++;
                 coinsSpent += vo.getCoinsSpent() == null ? 0 : vo.getCoinsSpent();
             } catch (BizException e) {
+                rollbackTo(savepoint);
                 results.add(perPlotFailure(plotId, e));
             }
         }
         return batchOut(req.getCropCode(), ids.size(), succeeded, coinsSpent, 0, results, familyId, me);
     }
 
-    /** 批量照料(巡园,§4.2.4):同一动作(WATER/SUN/FERTILIZE)一次确认,逐盆校验冷却与费用;缸内补水随生态缸端点开放 */
+    /** 批量照料(巡园,§4.2.4):同一动作(WATER/SUN/FERTILIZE)一次确认,逐盆校验冷却与费用 */
     @Transactional
     public Map<String, Object> batchCare(Long familyId, Long userId, BatchCareRequest req, String opIdIn) {
         GardenMember me = worldService.requireMember(familyId, userId);
@@ -361,6 +601,7 @@ public class GardenPlotService {
         int coinsSpent = 0;
         int coinsEarned = 0;
         for (Long plotId : ids) {
+            Object savepoint = savepoint();
             try {
                 PlotActionVO vo = care(familyId, userId, plotId, action, boost, cost,
                         GardenConst.synthOpId('B', "batch-care", familyId, batchKey, action, plotId), detail);
@@ -375,6 +616,7 @@ public class GardenPlotService {
                 coinsSpent += vo.getCoinsSpent() == null ? 0 : vo.getCoinsSpent();
                 coinsEarned += vo.getCoinsEarned() == null ? 0 : vo.getCoinsEarned();
             } catch (BizException e) {
+                rollbackTo(savepoint);
                 results.add(perPlotFailure(plotId, e));
             }
         }
@@ -419,14 +661,19 @@ public class GardenPlotService {
     private PlotActionVO care(Long familyId, Long userId, Long plotId, String action, int boost, int cost,
                               String opIdIn, String detail) {
         GardenMember me = worldService.requireMember(familyId, userId);
-        String opId = Ulid.orNext(opIdIn);
-        // 断线重试:同 Idempotency-Key 已落账 → 回执当前状态(冷却秒数照实),不重复加成/扣费(契约 §3)
-        GardenLog prevOp = seenOp(familyId, opId);
-        if (prevOp != null) {
-            return replay(familyId, plotId, me, prevOp, action);
-        }
         GardenPlot plot = requirePlot(familyId, plotId);
         requireOperable(plot, familyId, me);
+        // 堆肥箱(§14.4):这块地施肥成本 ×0.6(15 → 9);其余设施/无设施 = 原价
+        FacilityDef facility = content.facility(plot.getFacility());
+        int appliedCost = cost > 0 && facility != null
+                ? GardenGrowth.fertilizeCost(cost, facility.fertilizeCostBpOr100())
+                : cost;
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, action, plot.getId(),
+                plot.getCropCode(), null);
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, action);
+        }
         if (plot.getCropCode() == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这块地还没种东西");
         }
@@ -436,6 +683,8 @@ public class GardenPlotService {
         int cooldownMinutes = "WATER".equals(action)
                 ? growth.waterCooldownMinutes(familyId)
                 : GardenConst.CARE_COOLDOWN_MINUTES;
+        // 短效 COOLDOWN_MIN 增益(三色花茶 −4h)对三种照料一起减;与全景回显同一处口径
+        cooldownMinutes = Math.max(0, cooldownMinutes - buffs.cooldownMinutes(familyId));
         LocalDateTime boundary = now.minusMinutes(cooldownMinutes);
         // 照料倍率(玩法稿 §8 表):晒太阳 = 天气 × 季节(「当日阳光量」);浇水 = 天气;施肥不乘。
         // 无天气数据一律回退 100 基线,不阻断游戏。
@@ -452,6 +701,13 @@ public class GardenPlotService {
                 int seasonBp = GardenConst.SUN_SEASON_BP.getOrDefault(GardenSeason.seasonOf(today0), 100);
                 appliedBoost = (appliedBoost * seasonBp + 50) / 100;
             }
+        }
+        // 工具(§13)与短效食谱增益(§14.2)只放大自己那一处的照料量:洒水壶 → 浇水、营养土 → 施肥;
+        // 两者相乘(工具是常驻能力、食谱是限时增益),晒太阳不吃任何工具
+        if (!"SUN".equals(action)) {
+            int toolBp = tools.careBp(familyId, action);
+            int buffBp = buffs.bp(familyId, "WATER".equals(action) ? "WATER_BP" : "FERTILIZE_BP", null, null);
+            appliedBoost = appliedBoost * toolBp * buffBp / 10000;
         }
         int rows = switch (action) {
             case "WATER" -> plotMapper.water(plot.getId(), familyId, now, boundary, appliedBoost);
@@ -476,11 +732,12 @@ public class GardenPlotService {
         LocalDate today = now.toLocalDate();
         // 照料 XP / 园币:每地块每日只计第一次(写时判定,§15.2 判定禁读日志;园币口径见契约 §13)
         int firstCareToday = plotMapper.grantCareXpDay(plot.getId(), familyId, today);
+        final int boostApplied = appliedBoost;
         int xpGain = firstCareToday > 0 ? GardenConst.XP_PER_CARE_DAY : 0;
         int coinsEarned = firstCareToday > 0 ? GardenConst.CARE_COINS_PER_DAY : 0;
-        if (cost > 0) {
-            chargeCoins(familyId, me.getPlayerUid(), cost);
-            statMapper.upsertDeltas(familyId, today, 1, 0, 0, coinsEarned, cost, xpGain);
+        if (appliedCost > 0) {
+            chargeCoins(familyId, me.getPlayerUid(), appliedCost);
+            statMapper.upsertDeltas(familyId, today, 1, 0, 0, coinsEarned, appliedCost, xpGain);
         } else {
             statMapper.upsertDeltas(familyId, today, 1, 0, 0, coinsEarned, 0, xpGain);
         }
@@ -492,17 +749,26 @@ public class GardenPlotService {
             walletMapper.add(familyId, me.getPlayerUid(), coinsEarned);
         }
         memberMapper.touchActive(familyId, me.getPlayerUid(), today);
-        insertLog(familyId, me.getPlayerUid(), plot.getId(), opId, action,
-                plot.getCropCode(), null, detail + ",这块地更有劲了");
-        return actionVO(familyId, plot.getId(), me,
-                cost > 0 || coinsEarned > 0 ? vo -> {
-                    if (cost > 0) {
-                        vo.setCoinsSpent(cost);
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me,
+                appliedCost > 0 || coinsEarned > 0 || appliedBoost != boost ? v -> {
+                    if (appliedCost > 0) {
+                        v.setCoinsSpent(appliedCost);
                     }
                     if (coinsEarned > 0) {
-                        vo.setCoinsEarned(coinsEarned);
+                        v.setCoinsEarned(coinsEarned);
                     }
+                    v.setCareBoostApplied(boostApplied);
                 } : null);
+        Map<String, Object> snap = new LinkedHashMap<>();
+        if (appliedCost > 0) {
+            snap.put("coinsSpent", appliedCost);
+        }
+        if (coinsEarned > 0) {
+            snap.put("coinsEarned", coinsEarned);
+        }
+        snap.put("careBoostApplied", appliedBoost);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(detail + ",这块地更有劲了"), snap);
+        return vo;
     }
 
     private GardenPlot requirePlot(Long familyId, Long plotId) {
@@ -524,17 +790,11 @@ public class GardenPlotService {
         throw new BizException(ResultCode.FORBIDDEN, "这是 " + ownerName + " 的房间");
     }
 
-    /** 按 op_id 查已落账动作(garden_log.uk_op_id 兜底幂等,限本家庭防跨家重放) */
-    private GardenLog seenOp(Long familyId, String opId) {
-        return logMapper.selectOne(new LambdaQueryWrapper<GardenLog>()
-                .eq(GardenLog::getFamilyId, familyId)
-                .eq(GardenLog::getOpId, opId));
-    }
-
     /**
      * 断线重试回执(契约 §0「重试/重放返回当前状态、不重复生效」):
-     * 同 Idempotency-Key → 当前地块/钱包/仓库 + alreadyDone,结算全部跳过;
-     * 键被其他动作占用 → 400。404/403 归属口径照常把关。
+     * 同 op_id → 当前地块/钱包/仓库 + alreadyDone,结算全部跳过;键被其他动作占用 → 400。
+     * 地块状态取「现在」,而首次那一次的业务回执(种子/收获量/入账)从 result_json 快照回填——
+     * 收获重试也能显示「收了几个、进了多少币」,不必让前端自己记。
      */
     private PlotActionVO replay(Long familyId, Long plotId, GardenMember me, GardenLog prevOp, String expectAction) {
         if (!expectAction.equals(prevOp.getAction())) {
@@ -543,8 +803,56 @@ public class GardenPlotService {
         GardenPlot plot = requirePlot(familyId, plotId);
         requireOperable(plot, familyId, me);
         PlotActionVO vo = actionVO(familyId, plot.getId(), me, null);
+        applySnapshot(vo, ledger.snapshotOf(prevOp));
         vo.setAlreadyDone(true);
         return vo;
+    }
+
+    /** 首次回执的业务字段回填(只覆盖非空项;老流水没快照就保持现值) */
+    private static void applySnapshot(PlotActionVO vo, Map<String, Object> snap) {
+        if (snap == null) {
+            return;
+        }
+        Object seedUsed = snap.get("seedUsed");
+        if (seedUsed instanceof String s) {
+            vo.setSeedUsed(s);
+        }
+        Object itemCode = snap.get("itemCode");
+        if (itemCode instanceof String s) {
+            vo.setItemCode(s);
+        }
+        Object yieldQty = snap.get("yieldQty");
+        if (yieldQty instanceof Number n) {
+            vo.setYieldQty(n.intValue());
+        }
+        Object coinsGranted = snap.get("coinsGranted");
+        if (coinsGranted instanceof Number n) {
+            vo.setCoinsGranted(n.intValue());
+        }
+        Object coinsSpent = snap.get("coinsSpent");
+        if (coinsSpent instanceof Number n) {
+            vo.setCoinsSpent(n.intValue());
+        }
+        Object coinsEarned = snap.get("coinsEarned");
+        if (coinsEarned instanceof Number n) {
+            vo.setCoinsEarned(n.intValue());
+        }
+        Object firstCodex = snap.get("firstCodex");
+        if (firstCodex instanceof Boolean b) {
+            vo.setFirstCodex(b);
+        }
+        Object unitPrice = snap.get("unitPrice");
+        if (unitPrice instanceof Number n) {
+            vo.setUnitPrice(n.intValue());
+        }
+        Object priceBp = snap.get("priceBp");
+        if (priceBp instanceof Number n) {
+            vo.setPriceBp(n.intValue());
+        }
+        Object variantBp = snap.get("variantBp");
+        if (variantBp instanceof Number n) {
+            vo.setVariantBp(n.intValue());
+        }
     }
 
     /** 条件扣款;余额不足 → 1008 带差额(FR-23) */
@@ -571,7 +879,8 @@ public class GardenPlotService {
                 worldService.nicknames(familyId), GardenSeason.seasonOf(now.toLocalDate()),
                 this.growth.scheduleOf(familyId),
                 this.growth.weatherEventOf(familyId, plot.getVenue(),
-                        av != null && av.indoor(), plot.getLastWateredAt(), plot.getPlantedAt(), now)));
+                        av != null && av.indoor(), plot.getLastWateredAt(), plot.getPlantedAt(), now,
+                        plot.getFacility())));
         GardenWallet wallet = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
                 .eq(GardenWallet::getFamilyId, familyId)
                 .eq(GardenWallet::getPlayerUid, me.getPlayerUid()));
@@ -583,28 +892,18 @@ public class GardenPlotService {
         if (extra != null) {
             extra.accept(vo);
         }
+        // 首次执行显式带上 alreadyDone=false(重放会覆盖成 true),前端不必靠字段缺失判断
+        vo.setAlreadyDone(Boolean.FALSE);
         return vo;
     }
 
-    private void insertLog(Long familyId, String playerUid, Long plotId, String opId, String action,
-                           String cropCode, String message, String detail) {
-        GardenLog logRow = new GardenLog();
-        logRow.setFamilyId(familyId);
-        logRow.setActorUid(playerUid);
-        logRow.setOpId(opId);
-        logRow.setLamport(0L);
-        logRow.setOrigin("IHOMY");
-        logRow.setAction(action);
-        logRow.setCropCode(cropCode);
-        logRow.setPlotId(plotId);
-        logRow.setMessage(message);
-        logRow.setDetail(detail);
-        try {
-            logMapper.insert(logRow);
-        } catch (DataIntegrityViolationException e) {
-            // 同键并发双跑:条件 UPDATE 已保证状态只动一次,此处只把撞 uk_op_id 的脏 500 变成干净 409
-            throw new BizException(ResultCode.CONFLICT, "这个动作刚被处理过,请刷新查看");
-        }
+    /** 批量子动作的保存点:单盆失败只回滚这一盆(含已占的 op_id 行与已改的地块/钱包) */
+    private static Object savepoint() {
+        return TransactionAspectSupport.currentTransactionStatus().createSavepoint();
+    }
+
+    private static void rollbackTo(Object savepoint) {
+        TransactionAspectSupport.currentTransactionStatus().rollbackToSavepoint(savepoint);
     }
 
     private String trim(String message) {

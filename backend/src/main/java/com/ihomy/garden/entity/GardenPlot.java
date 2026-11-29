@@ -27,7 +27,12 @@ public class GardenPlot {
     private Integer prepared;
     private String cropCode;
     private String variant;
+    /** 上一茬科属(播种时改写为本茬科属):下一次播种拿它比对本茬,判重茬 */
     private String prevFamily;
+    /** 同科连茬次数(0/1/2/3+);换科清零(玩法稿 §6.1) */
+    private Integer familyStreak;
+    /** 相邻修正基数 bp(80..115),播种时结算冻结 */
+    private Integer neighborBp;
     private String facility;
     private LocalDateTime plantedAt;
     private LocalDateTime lastWateredAt;

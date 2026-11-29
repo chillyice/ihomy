@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ihomy.garden.entity.GardenLog;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 
@@ -18,4 +19,27 @@ public interface GardenLogMapper extends BaseMapper<GardenLog> {
 
     /** 分批物理删:只清热度行(照料/拆信),标记行与 PLANT/HARVEST 豁免(§15.2 判定禁读日志的同源裁决) */
     int cleanupExpired(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
+
+    /**
+     * 回读已落账的同键操作(幂等重放):加锁读,读到的是**最新已提交版**——
+     * 并发同键时本事务先前的一致性快照看不到对方刚提交的行,只有当前读(FOR UPDATE)能看到。
+     */
+    @Select("SELECT * FROM games.garden_log WHERE family_id = #{familyId} AND op_id = #{opId} FOR UPDATE")
+    GardenLog selectForUpdate(@Param("familyId") Long familyId, @Param("opId") String opId);
+
+    /** 首次结算收尾:把系统文案与回执快照写回已占键的流水行 */
+    int completeOp(@Param("familyId") Long familyId, @Param("opId") String opId,
+                   @Param("detail") String detail, @Param("resultJson") String resultJson);
+
+    /**
+     * 今日已兑换的积分合计(园币兑积分日封顶判定,玩法稿 §12.3)。
+     * actorUid 传 null = 家庭口径(跨成员聚合);分值取首次回执快照里的 points 字段。
+     * 只查当天,不受日志 180 天清理影响。
+     */
+    @Select("SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(result_json, '$.points')) AS SIGNED)), 0) "
+            + "FROM games.garden_log "
+            + "WHERE family_id = #{familyId} AND action = 'EXCHANGE' AND created_at >= #{since} "
+            + "AND (#{actorUid} IS NULL OR actor_uid = #{actorUid})")
+    int sumExchangePoints(@Param("familyId") Long familyId, @Param("actorUid") String actorUid,
+                          @Param("since") LocalDateTime since);
 }

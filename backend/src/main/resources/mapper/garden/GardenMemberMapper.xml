@@ -7,6 +7,20 @@
         VALUES (#{familyId}, #{playerUid}, #{sysUserId})
     </insert>
 
+    <!-- 引导慢路径的当前读:本事务已持世界行 X 锁,当前读才看得见赢家刚提交的成员行 -->
+    <select id="lockBySysUser" resultType="com.ihomy.garden.entity.GardenMember">
+        SELECT * FROM games.garden_member
+        WHERE family_id = #{familyId} AND sys_user_id = #{sysUserId}
+        ORDER BY id LIMIT 1
+        FOR UPDATE
+    </select>
+
+    <select id="lockByPlayerUid" resultType="com.ihomy.garden.entity.GardenMember">
+        SELECT * FROM games.garden_member
+        WHERE family_id = #{familyId} AND player_uid = #{playerUid}
+        FOR UPDATE
+    </select>
+
     <!-- 动手即记当日活跃(协作加成判定源) -->
     <update id="touchActive">
         UPDATE games.garden_member

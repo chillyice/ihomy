@@ -27,4 +27,16 @@ public class GardenPanoramaVO {
     private List<LetterVO> letters;
     /** 猫(FR-36 情绪层):{plotId, venue, slotNo, posture} 或 {plotId:null, venue=area, posture:STROLL};纯函数零存储 */
     private Map<String, Object> cat;
+    /**
+     * 灾害预警(玩法稿 §8.4):{code, title, text, plotCount, solutionCode/Name/Price, extraHint,
+     * notify, tempMinC, uncoveredPlots, thirstyPlots};无预警时 code=null、plotCount=0。
+     * notify=true 只在该家庭当天第一次拿到预警时为真(一天一条,settings.warned_date 打卡)。
+     */
+    private Map<String, Object> warnings;
+    /**
+     * 在手短效增益(食谱做出的效果):数组,每条 {code,name,kind,text,scope,venue,use,bp,minutes,
+     * expireAt,remainingMinutes,accepted}。accepted=false 表示被「同类 ≤2 / 合计 ≤3」挤掉,面板要说明;
+     * 空数组 = 没有增益(不是能力缺失,能力看 meta.capabilities.buffs)。
+     */
+    private List<Map<String, Object>> buffs;
 }

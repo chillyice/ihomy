@@ -9,12 +9,16 @@
         VALUES (#{familyId}, #{ownerUid}, #{venue}, #{slotNo}, #{soilType}, #{createdBy})
     </insert>
 
-    <!-- 播种:仅空地可种(crop_code IS NULL 条件防并发双播,FR-04 ①) -->
+    <!-- 播种:仅空地可种(crop_code IS NULL 条件防并发双播,FR-04 ①)。
+         第四批:变体短码 / 同科连茬 / 相邻修正都在这里一次定型(不是读时推导);
+         harvest_count 是「累计收获茬数」,播种<b>不</b>复位(变体种子 + 保底窗口都靠它) -->
     <update id="sow">
         UPDATE games.garden_plot
         SET crop_code       = #{cropCode},
-            variant         = NULL,
-            prev_family     = NULL,
+            variant         = #{variant},
+            prev_family     = #{family},
+            family_streak   = #{familyStreak},
+            neighbor_bp     = #{neighborBp},
             planted_at      = #{plantedAt},
             last_watered_at = NULL,
             last_sun_at     = NULL,
@@ -24,8 +28,7 @@
             water_count     = 0,
             sun_count       = 0,
             mist_count      = 0,
-            fertilize_count = 0,
-            harvest_count   = 0
+            fertilize_count = 0
         WHERE id = #{id}
           AND family_id = #{familyId}
           AND crop_code IS NULL
@@ -76,12 +79,13 @@
           AND (last_fertilized_at IS NULL OR last_fertilized_at &lt; #{boundary})
     </update>
 
-    <!-- 收获:锁定已种地块并清空照料状态(FR-12/FR-14);0 行 = 并发重复收获 -->
+    <!-- 收获:锁定已种地块并清空照料状态(FR-12/FR-14);0 行 = 并发重复收获。
+         prev_family <b>保留</b>:它是下一茬判重茬的依据(值 = 本茬刚收掉的作物科属);
+         harvest_count 累加,既是变体种子也是保底窗口计数 -->
     <update id="harvest">
         UPDATE games.garden_plot
         SET crop_code          = NULL,
             variant            = NULL,
-            prev_family        = NULL,
             planted_at         = NULL,
             last_watered_at    = NULL,
             last_sun_at        = NULL,
@@ -114,5 +118,30 @@
           AND family_id = #{familyId}
           AND (last_care_date IS NULL OR last_care_date &lt; #{today})
     </update>
+
+    <!-- 装设施(玩法稿 §14.4):每地块最多一件;已装任何设施 → 0 行(换设施属 P2 拆除,不做静默覆盖) -->
+    <update id="installFacility">
+        UPDATE games.garden_plot
+        SET facility = #{facility}
+        WHERE id = #{id}
+          AND family_id = #{familyId}
+          AND facility IS NULL
+    </update>
+
+    <!-- FACILITY_N:家庭已装设施的种类数(同一件设施装几块地只算 1 种) -->
+    <select id="countDistinctFacilities" resultType="int">
+        SELECT COUNT(DISTINCT facility) FROM games.garden_plot
+        WHERE family_id = #{familyId} AND facility IS NOT NULL
+    </select>
+
+    <!-- 邻作候选:同家庭 + 同归属 + 同场域 + 在种(相邻判定由 Java 按 venues.json 的 grid 做) -->
+    <select id="neighborCandidates" resultType="com.ihomy.garden.entity.GardenPlot">
+        SELECT * FROM games.garden_plot
+        WHERE family_id = #{familyId}
+          AND owner_uid = #{ownerUid}
+          AND venue = #{venue}
+          AND crop_code IS NOT NULL
+          AND id &lt;&gt; #{excludeId}
+    </select>
 
 </mapper>

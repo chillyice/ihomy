@@ -38,4 +38,12 @@ public interface GardenStatMapper extends BaseMapper<GardenStat> {
     /** 成就「单日收获 ≥10」:历史单日最大收获数 */
     @Select("SELECT COALESCE(MAX(harvest_cnt),0) FROM games.garden_stat WHERE family_id = #{familyId}")
     int maxHarvestDay(@Param("familyId") Long familyId);
+
+    /** 当日兑现积分入账(观测「兑换触发率」;当日无行时插入) */
+    int addPointsOut(@Param("familyId") Long familyId, @Param("statDate") LocalDate statDate,
+                     @Param("points") int points);
+
+    /** 累计兑现积分(成就「换出一百积分」:points_out 只由兑换写,总和即累计) */
+    @Select("SELECT COALESCE(SUM(points_out),0) FROM games.garden_stat WHERE family_id = #{familyId}")
+    long sumPointsOut(@Param("familyId") Long familyId);
 }

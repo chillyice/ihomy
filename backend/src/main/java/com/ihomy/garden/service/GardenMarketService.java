@@ -33,6 +33,13 @@ import java.util.Map;
  * 家庭挂单(玩法稿 §12.2 成员互市)+ 系统代售(园币买种子)。
  * 库存口径:挂单即从家庭仓扣走(防双卖);售出 → 货回家庭仓 + 买家币 → 卖家;下架/过期 → 货回仓——
  * 净效果:仓内数量不变,币从买家到卖家(「家庭就是市场」)。价格上限 = 参考价 ×3(家庭保护)。
+ *
+ * <p><b>并发口径(第一批)</b>:所有市集写动作统一加锁顺序
+ * <b>挂单行 → 库存行 → 钱包行 → 当日 stat</b>(`list` 的新挂单行无人争用,等价于「库存 → 挂单」),
+ * 不同买家同时买不同挂单不会再交叉(旧实现先扣买家钱包再锁挂单,两人互买时可能成环)。
+ *
+ * <p><b>幂等口径</b>:先占键({@link GardenOpLedger#claim})再结算。首次回执写进
+ * {@code garden_log.result_json},同键重放/并发同键原样回放 + {@code alreadyDone:true}。
  */
 @Slf4j
 @Service
@@ -46,6 +53,7 @@ public class GardenMarketService {
     private final GardenLogMapper logMapper;
     private final GardenListingMapper listingMapper;
     private final GardenGrowthService growth;
+    private final GardenOpLedger ledger;
 
     // ---------- 上架 ----------
 
@@ -66,6 +74,25 @@ public class GardenMarketService {
         if (crop == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这不是能挂的东西");
         }
+        int cap = referencePriceCap(crop);
+        if (unitPrice > cap) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    "挂单价不能超过参考价的 3 倍(参考价 " + cap / 3 + " 园币)");
+        }
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "MARKET_LIST", null, itemCode, null);
+        if (claimed != null) {
+            ledger.requireSameAction(claimed, "MARKET_LIST");
+            Map<String, Object> identity = new LinkedHashMap<>();
+            identity.put("itemCode", itemCode);
+            identity.put("qty", qty);
+            identity.put("unitPrice", unitPrice);
+            identity.put("expiresInHours", GardenConst.MARKET_TTL_HOURS);
+            Map<String, Object> live = new LinkedHashMap<>();
+            live.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+            return ledger.replayReceipt(claimed, identity, live);
+        }
+
         GardenInventory row = inventoryMapper.selectOne(new LambdaQueryWrapper<GardenInventory>()
                 .eq(GardenInventory::getFamilyId, familyId)
                 .eq(GardenInventory::getItemCode, itemCode));
@@ -76,16 +103,10 @@ public class GardenMarketService {
             throw new BizException(ResultCode.CONFLICT,
                     "仓库里只有 " + (row.getQty() == null ? 0 : row.getQty()) + " 个,不够挂 " + qty + " 个");
         }
-        int cap = referencePriceCap(crop, familyId);
-        if (unitPrice > cap) {
-            throw new BizException(ResultCode.BAD_REQUEST,
-                    "挂单价不能超过参考价的 3 倍(参考价 " + cap / 3 + " 园币)");
-        }
         if (inventoryMapper.deduct(familyId, itemCode, qty) == 0) {
             throw new BizException(ResultCode.CONFLICT, "仓库里的库存刚被别的成员动了,刷新后再试");
         }
         inventoryMapper.deleteIfZero(familyId, itemCode);
-        String opId = Ulid.orNext(opIdIn);
         GardenListing listing = new GardenListing();
         listing.setFamilyId(familyId);
         listing.setSellerUid(me.getPlayerUid());
@@ -94,10 +115,8 @@ public class GardenMarketService {
         listing.setQty(qty);
         listing.setUnitPrice(unitPrice);
         listing.setStatus("ACTIVE");
-        listing.setExpiresAt(LocalDateTime.now().plusHours(48));
+        listing.setExpiresAt(LocalDateTime.now().plusHours(GardenConst.MARKET_TTL_HOURS));
         listingMapper.insert(listing);
-        insertLog(familyId, me.getPlayerUid(), opId, "MARKET_LIST", itemCode,
-                "把 " + itemCode + " ×" + qty + " 挂上市集,单价 " + unitPrice + " 园币");
         log.info("[garden] market list family={} item={} qty={} price={} listingId={}",
                 familyId, itemCode, qty, unitPrice, listing.getId());
         Map<String, Object> out = new LinkedHashMap<>();
@@ -105,14 +124,18 @@ public class GardenMarketService {
         out.put("itemCode", itemCode);
         out.put("qty", qty);
         out.put("unitPrice", unitPrice);
-        out.put("expiresInHours", 48);
+        out.put("expiresInHours", GardenConst.MARKET_TTL_HOURS);
         out.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+        out.put("alreadyDone", false);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "把 " + itemCode + " ×" + qty + " 挂上市集,单价 " + unitPrice + " 园币"), out);
         return out;
     }
 
     // ---------- 列表 ----------
 
-    /** 家庭在售挂单(未过期;mine 标记给挂单人看) */
+    /** 家庭在售挂单(未过期;mine 标记给挂单人看)。读时守卫与回仓在同一事务里,不会出现「标了过期却没回仓」 */
+    @Transactional
     public List<Map<String, Object>> listings(Long familyId, String myUid) {
         expireStale(familyId);
         List<GardenListing> rows = listingMapper.selectList(new LambdaQueryWrapper<GardenListing>()
@@ -140,10 +163,9 @@ public class GardenMarketService {
 
     // ---------- 购买 ----------
 
-    /** 购买:锁定挂单(条件 UPDATE,非卖家本人)→ 买家园币条件扣减(不足 1008)→ 卖家钱包加 → 货回家庭仓 */
+    /** 购买:锁定挂单 → 货回家庭仓 → 买家园币条件扣减(不足 1008)→ 卖家钱包加 */
     @Transactional
     public Map<String, Object> buy(Long familyId, GardenMember me, Long listingId, String opIdIn) {
-        LocalDateTime now = LocalDateTime.now();
         GardenListing listing = listingMapper.selectById(listingId);
         if (listing == null || !listing.getFamilyId().equals(familyId)) {
             throw new BizException(ResultCode.NOT_FOUND, "没有这个挂单");
@@ -151,41 +173,52 @@ public class GardenMarketService {
         if (listing.getSellerUid().equals(me.getPlayerUid())) {
             throw new BizException(ResultCode.BAD_REQUEST, "这是你自己挂的单,想撤走下架就行");
         }
-        int total = listing.getUnitPrice() * listing.getQty();
-        if (walletMapper.deduct(familyId, me.getPlayerUid(), total) == 0) {
-            GardenWallet w = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
-                    .eq(GardenWallet::getFamilyId, familyId)
-                    .eq(GardenWallet::getPlayerUid, me.getPlayerUid()));
-            long balance = w == null ? 0 : w.getCoins();
-            throw new BizException(ResultCode.INSUFFICIENT_POINTS,
-                    "园币不够,还差 " + Math.max(0, total - balance) + " 枚");
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "MARKET_BUY", null,
+                listing.getItemCode(), null);
+        if (claimed != null) {
+            ledger.requireSameAction(claimed, "MARKET_BUY");
+            Map<String, Object> identity = new LinkedHashMap<>();
+            identity.put("listingId", listingId);
+            identity.put("itemCode", listing.getItemCode());
+            identity.put("qty", listing.getQty());
+            identity.put("sellerUid", listing.getSellerUid());
+            Map<String, Object> live = new LinkedHashMap<>();
+            live.put("walletCoins", coinsOf(familyId, me.getPlayerUid()));
+            live.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+            return ledger.replayReceipt(claimed, identity, live);
         }
-        // 锁定挂单(仅 ACTIVE 且未过期且非卖家本人;0 行 = 状态已变)
+
+        LocalDateTime now = LocalDateTime.now();
+        int total = listing.getUnitPrice() * listing.getQty();
+        // 锁序:挂单行 → 库存行 → 钱包行 → stat(全仓统一,见类注释)
         if (listingMapper.markSold(listingId, familyId, me.getPlayerUid(), now) == 0) {
             throw new BizException(ResultCode.CONFLICT, "这个挂单刚被别人买走或已下架");
         }
-        // 货回家庭仓(家庭内循环:仓内数量不变,币从买家到卖家)
         inventoryMapper.upsertAdd(familyId, listing.getItemCode(), GardenConst.ITEM_TYPE_FRUIT, listing.getQty());
+        if (walletMapper.deduct(familyId, me.getPlayerUid(), total) == 0) {
+            long balance = coinsOf(familyId, me.getPlayerUid());
+            throw new BizException(ResultCode.INSUFFICIENT_POINTS,
+                    "园币不够,还差 " + Math.max(0, total - balance) + " 枚");
+        }
         walletMapper.add(familyId, listing.getSellerUid(), total);
         statMapper.upsertDeltas(familyId, now.toLocalDate(), 0, 0, 0, 0, 0, 0);
-        String opId = Ulid.orNext(opIdIn);
-        insertLog(familyId, me.getPlayerUid(), opId, "MARKET_BUY", listing.getItemCode(),
-                "从市集买下 " + listing.getItemCode() + " ×" + listing.getQty() + ",付给卖家 " + total + " 园币");
-        insertLog(familyId, listing.getSellerUid(), Ulid.next(), "MARKET_BUY", listing.getItemCode(),
-                "挂单被 " + me.getPlayerUid() + " 买走 " + listing.getQty() + " 个,进账 " + total + " 园币");
+        insertSignal(familyId, listing.getSellerUid(), opId, "MARKET_BUY", listing.getItemCode(),
+                "挂单被家人买走 " + listing.getQty() + " 个,进账 " + total + " 园币");
         log.info("[garden] market buy family={} listing={} buyer={} seller={} total={}",
                 familyId, listingId, me.getPlayerUid(), listing.getSellerUid(), total);
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("listingId", listingId);
         out.put("itemCode", listing.getItemCode());
         out.put("qty", listing.getQty());
         out.put("totalPaid", total);
         out.put("sellerUid", listing.getSellerUid());
-        GardenWallet meWallet = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
-                .eq(GardenWallet::getFamilyId, familyId)
-                .eq(GardenWallet::getPlayerUid, me.getPlayerUid()));
-        out.put("walletCoins", meWallet == null ? 0L : meWallet.getCoins());
+        out.put("walletCoins", coinsOf(familyId, me.getPlayerUid()));
         out.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+        out.put("alreadyDone", false);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "从市集买下 " + listing.getItemCode() + " ×" + listing.getQty() + ",付给卖家 " + total + " 园币"), out);
         return out;
     }
 
@@ -208,37 +241,45 @@ public class GardenMarketService {
         if (stage != null && crop.unlockStage() > stage) {
             throw new BizException(ResultCode.BAD_REQUEST, "这种种子还没上架(第 " + crop.unlockStage() + " 阶开放)");
         }
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "SHOP_BUY", null, cropCode, null);
+        if (claimed != null) {
+            ledger.requireSameAction(claimed, "SHOP_BUY");
+            Map<String, Object> identity = new LinkedHashMap<>();
+            identity.put("itemCode", GardenConst.seedItemCode(cropCode));
+            identity.put("qty", qty);
+            Map<String, Object> live = new LinkedHashMap<>();
+            live.put("walletCoins", coinsOf(familyId, me.getPlayerUid()));
+            live.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+            return ledger.replayReceipt(claimed, identity, live);
+        }
+
         int total = crop.seedPrice() * qty;
+        // 锁序:库存行 → 钱包行 → stat
+        inventoryMapper.upsertAdd(familyId, GardenConst.seedItemCode(cropCode),
+                GardenConst.ITEM_TYPE_CONSUMABLE, qty);
         if (walletMapper.deduct(familyId, me.getPlayerUid(), total) == 0) {
-            GardenWallet w = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
-                    .eq(GardenWallet::getFamilyId, familyId)
-                    .eq(GardenWallet::getPlayerUid, me.getPlayerUid()));
-            long balance = w == null ? 0 : w.getCoins();
+            long balance = coinsOf(familyId, me.getPlayerUid());
             throw new BizException(ResultCode.INSUFFICIENT_POINTS,
                     "园币不够,还差 " + Math.max(0, total - balance) + " 枚");
         }
-        inventoryMapper.upsertAdd(familyId, GardenConst.seedItemCode(cropCode),
-                GardenConst.ITEM_TYPE_CONSUMABLE, qty);
         statMapper.upsertDeltas(familyId, LocalDateTime.now().toLocalDate(), 0, 0, 0, 0, total, 0);
-        String opId = Ulid.orNext(opIdIn);
-        insertLog(familyId, me.getPlayerUid(), opId, "SHOP_BUY", cropCode,
-                "从系统代售买了 " + crop.name() + " 种子 ×" + qty + ",花了 " + total + " 园币");
         log.info("[garden] shop buy family={} crop={} qty={} total={} opId={}", familyId, cropCode, qty, total, opId);
-        GardenWallet meWallet = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
-                .eq(GardenWallet::getFamilyId, familyId)
-                .eq(GardenWallet::getPlayerUid, me.getPlayerUid()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("itemCode", GardenConst.seedItemCode(cropCode));
         out.put("qty", qty);
         out.put("coinsSpent", total);
-        out.put("walletCoins", meWallet == null ? 0L : meWallet.getCoins());
+        out.put("walletCoins", coinsOf(familyId, me.getPlayerUid()));
         out.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+        out.put("alreadyDone", false);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "从系统代售买了 " + crop.name() + " 种子 ×" + qty + ",花了 " + total + " 园币"), out);
         return out;
     }
 
     // ---------- 下架 ----------
 
-    /** 卖家下架:货回家庭仓 */
+    /** 卖家下架:货回家庭仓(锁序:挂单行 → 库存行) */
     @Transactional
     public Map<String, Object> cancel(Long familyId, GardenMember me, Long listingId, String opIdIn) {
         GardenListing listing = listingMapper.selectById(listingId);
@@ -248,24 +289,37 @@ public class GardenMarketService {
         if (!listing.getSellerUid().equals(me.getPlayerUid())) {
             throw new BizException(ResultCode.FORBIDDEN, "只能下架自己挂的单");
         }
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "MARKET_CANCEL", null,
+                listing.getItemCode(), null);
+        if (claimed != null) {
+            ledger.requireSameAction(claimed, "MARKET_CANCEL");
+            Map<String, Object> identity = new LinkedHashMap<>();
+            identity.put("listingId", listingId);
+            identity.put("itemCode", listing.getItemCode());
+            identity.put("qty", listing.getQty());
+            Map<String, Object> live = new LinkedHashMap<>();
+            live.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+            return ledger.replayReceipt(claimed, identity, live);
+        }
         if (listingMapper.markCancelled(listingId, familyId, me.getPlayerUid()) == 0) {
             throw new BizException(ResultCode.CONFLICT, "这个挂单刚被买走或已下架");
         }
         inventoryMapper.upsertAdd(familyId, listing.getItemCode(), GardenConst.ITEM_TYPE_FRUIT, listing.getQty());
-        String opId = Ulid.orNext(opIdIn);
-        insertLog(familyId, me.getPlayerUid(), opId, "MARKET_CANCEL", listing.getItemCode(),
-                "把 " + listing.getItemCode() + " ×" + listing.getQty() + " 从市集收了回来");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("listingId", listingId);
         out.put("itemCode", listing.getItemCode());
         out.put("qty", listing.getQty());
         out.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+        out.put("alreadyDone", false);
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "把 " + listing.getItemCode() + " ×" + listing.getQty() + " 从市集收了回来"), out);
         return out;
     }
 
     // ---------- 过期回仓(读时守卫 + 清理任务)----------
 
-    /** 读时守卫:把已过期的 ACTIVE 单标 EXPIRED 并回仓(逐单条件 UPDATE,防并发) */
+    /** 读时守卫:把已过期的 ACTIVE 单标 EXPIRED 并回仓(逐单条件 UPDATE,防并发;与列表同事务) */
     private void expireStale(Long familyId) {
         for (GardenListing r : listingMapper.selectExpired(familyId, LocalDateTime.now())) {
             if (listingMapper.markExpired(r.getId()) > 0) {
@@ -279,24 +333,39 @@ public class GardenMarketService {
     // ---------- 内部 ----------
 
     /** 参考价上限:单果价 × 错季 0.5(当日判定)× 3(§12.2 家庭保护) */
-    private int referencePriceCap(CropDef crop, Long familyId) {
+    private int referencePriceCap(CropDef crop) {
         String season = GardenSeason.seasonOf(java.time.LocalDate.now());
         int unitPrice = GardenGrowth.sellPrice(crop.fruitPrice(),
                 GardenSeason.inSeason(crop.seasons(), season));
         return unitPrice * 3;
     }
 
-    private void insertLog(Long familyId, String actorUid, String opId, String action,
-                           String cropCode, String detail) {
+    private long coinsOf(Long familyId, String playerUid) {
+        GardenWallet w = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
+                .eq(GardenWallet::getFamilyId, familyId)
+                .eq(GardenWallet::getPlayerUid, playerUid));
+        return w == null ? 0L : w.getCoins();
+    }
+
+    /**
+     * 给卖家写一条通知型流水:op_id 由买家这笔成交的键确定性合成,
+     * 于是「一笔成交恰好一条卖家通知」——重放、并发都不会重复写。
+     */
+    private void insertSignal(Long familyId, String actorUid, String buyerOpId, String action,
+                              String cropCode, String detail) {
         GardenLog row = new GardenLog();
         row.setFamilyId(familyId);
         row.setActorUid(actorUid);
-        row.setOpId(opId);
+        row.setOpId(GardenConst.synthOpId('N', "market-sold", familyId, buyerOpId));
         row.setLamport(0L);
         row.setOrigin("IHOMY");
         row.setAction(action);
         row.setCropCode(cropCode);
-        row.setDetail(detail);
-        logMapper.insert(row);
+        row.setDetail(GardenOpLedger.clip(detail));
+        try {
+            logMapper.insert(row);
+        } catch (org.springframework.dao.DataIntegrityViolationException ignored) {
+            // 同键通知已存在:忽略(通知行不是结算凭据)
+        }
     }
 }

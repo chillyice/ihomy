@@ -1,0 +1,110 @@
+{
+  "note": "材料链与食谱(玩法稿 §14.1/§14.2)。**材料规则 3 条覆盖全部作物**,不为每种作物写一条:赏类 ×3 榨花汁、花汁 ×3 + 玫瑰 精炼花露、材类 ×2 榨纤维。食谱 16 道 = §14.2 表内全部(标题写「21 道」,表里是 9 食 + 5 赏 + 2 材 = 16 条,余下随内容轮补)。增益只走 8 类可落地的效果:成长 / 产量 / 卖价 / 浇水加成 / 施肥加成 / 经验 / 园币 / 冷却,外加设施建造折价与「内容创作积分」(后者属 ihomy 侧,游戏内只登记不结算)。单条增益 ≤ ×1.5,同类同时生效 ≤2 条,全部短效增益同时 ≤3 条(先到期先失效)。",
+  "family_heirloom_cooks": 5,
+  "materials": [
+    {
+      "code": "PRESS_FLOWER",
+      "name": "榨花",
+      "inputs": [{"tag": "USE_ORNAMENTAL", "qty": 3}],
+      "output": {"item": "FLOWER_JUICE", "qty": 1, "item_type": "MATERIAL", "name": "花汁"},
+      "effect": {"kind": "NONE", "scope": "ALL", "hours": 0, "text": "材料转化,不产生短效增益"}
+    },
+    {
+      "code": "REFINE_NECTAR",
+      "name": "精炼",
+      "inputs": [{"item": "FLOWER_JUICE", "qty": 3}, {"item": "ROSE", "qty": 1}],
+      "output": {"item": "FLOWER_NECTAR", "qty": 1, "item_type": "MATERIAL", "name": "精炼花露"},
+      "effect": {"kind": "NONE", "scope": "ALL", "hours": 0, "text": "材料转化,不产生短效增益"}
+    },
+    {
+      "code": "EXTRACT_FIBER",
+      "name": "榨取",
+      "inputs": [{"tag": "USE_MATERIAL", "qty": 2}],
+      "output": {"item": "FIBER_BASIC", "qty": 1, "item_type": "MATERIAL", "name": "基础纤维"},
+      "effect": {"kind": "NONE", "scope": "ALL", "hours": 0, "text": "材料转化,不产生短效增益"}
+    }
+  ],
+  "recipes": [
+    {
+      "code": "MIXED_SALAD", "name": "什锦沙拉", "group": "FOOD",
+      "inputs": [{"tag": "USE_FOOD", "max_stage": 1, "qty": 3}],
+      "effect": {"kind": "GROWTH_BP", "bp": 110, "scope": "ALL", "hours": 24, "text": "全地块成长 +10%"}
+    },
+    {
+      "code": "SUNFLOWER_SALAD", "name": "向日葵沙拉", "group": "FOOD",
+      "inputs": [{"item": "LETTUCE", "qty": 2}, {"item": "SUNFLOWER", "qty": 1}],
+      "effect": {"kind": "GROWTH_BP", "bp": 115, "scope": "ALL", "hours": 24, "text": "全地块成长 +15%"}
+    },
+    {
+      "code": "TOMATO_SOUP", "name": "番茄浓汤", "group": "FOOD",
+      "inputs": [{"item": "TOMATO", "qty": 3}, {"item": "POTATO", "qty": 1}],
+      "effect": {"kind": "WATER_BP", "bp": 130, "scope": "ALL", "hours": 24, "text": "浇水加成 ×1.3"}
+    },
+    {
+      "code": "VEG_STEW", "name": "蔬菜炖锅", "group": "FOOD",
+      "inputs": [{"item": "POTATO", "qty": 3}, {"item": "CORN", "qty": 2}],
+      "effect": {"kind": "FERTILIZE_BP", "bp": 140, "scope": "ALL", "hours": 48, "text": "施肥加成 ×1.4"}
+    },
+    {
+      "code": "STRAWBERRY_JAM", "name": "草莓果酱", "group": "FOOD",
+      "inputs": [{"item": "STRAWBERRY", "qty": 3}],
+      "effect": {"kind": "YIELD_BP", "bp": 125, "scope": "ALL", "hours": 24, "text": "收获产量 +25%"}
+    },
+    {
+      "code": "CHILI_STIRFRY", "name": "辣椒炒肉", "group": "FOOD",
+      "inputs": [{"item": "CHILI", "qty": 3}],
+      "effect": {"kind": "PLATFORM_XP_BP", "bp": 110, "scope": "ALL", "hours": 24, "text": "内容创作积分 +10%(ihomy 侧结算,游戏内只登记)"}
+    },
+    {
+      "code": "CORN_PANCAKE", "name": "玉米烙", "group": "FOOD",
+      "inputs": [{"item": "CORN", "qty": 4}],
+      "effect": {"kind": "YIELD_BP", "bp": 115, "scope": "VENUE", "venue": "FARM", "hours": 24, "text": "农场场域产量 +15%"}
+    },
+    {
+      "code": "PUMPKIN_SOUP", "name": "南瓜浓汤", "group": "FOOD",
+      "inputs": [{"item": "PUMPKIN", "qty": 1}, {"item": "POTATO", "qty": 1}],
+      "effect": {"kind": "XP_BP", "bp": 125, "scope": "ALL", "hours": 48, "text": "经验获取 +25%"}
+    },
+    {
+      "code": "BLUEBERRY_PIE", "name": "蓝莓派", "group": "FOOD",
+      "inputs": [{"item": "BLUEBERRY", "qty": 3}, {"item": "MINT", "qty": 1}],
+      "effect": {"kind": "SELL_BP", "bp": 120, "scope": "ALL", "hours": 24, "text": "果实卖价 ×1.2"}
+    },
+    {
+      "code": "ROSE_JAM", "name": "玫瑰酱", "group": "ORNAMENTAL",
+      "inputs": [{"item": "ROSE", "qty": 2}],
+      "effect": {"kind": "GROWTH_BP", "bp": 120, "scope": "USE", "use": "ORNAMENT", "hours": 24, "text": "花卉类成长 +20%"}
+    },
+    {
+      "code": "LAVENDER_OIL", "name": "薰衣草精油", "group": "ORNAMENTAL",
+      "inputs": [{"item": "LAVENDER", "qty": 2}],
+      "effect": {"kind": "GROWTH_BP", "bp": 120, "scope": "ALL", "hours": 48, "text": "全地块成长 ×1.2"}
+    },
+    {
+      "code": "SUNFLOWER_HONEY", "name": "向日葵蜜", "group": "ORNAMENTAL",
+      "inputs": [{"item": "SUNFLOWER", "qty": 3}],
+      "effect": {"kind": "COIN_BP", "bp": 120, "scope": "ALL", "hours": 24, "text": "园币获取 +20%"}
+    },
+    {
+      "code": "TRI_COLOR_TEA", "name": "三色花茶", "group": "ORNAMENTAL",
+      "inputs": [{"item": "VIOLA", "qty": 2}, {"item": "MINT", "qty": 1}],
+      "effect": {"kind": "COOLDOWN_MIN", "minutes": 240, "scope": "ALL", "hours": 24, "text": "照料冷却 −4h"}
+    },
+    {
+      "code": "DRIED_BOUQUET", "name": "干花束", "group": "ORNAMENTAL",
+      "inputs": [{"tag": "USE_ORNAMENTAL", "qty": 3}],
+      "output": {"item": "DRIED_BOUQUET", "qty": 1, "item_type": "ORNAMENT", "name": "干花束"},
+      "effect": {"kind": "NONE", "scope": "ALL", "hours": 0, "text": "庭院陈列解锁(§14.5),无数值"}
+    },
+    {
+      "code": "MOSS_MAT", "name": "苔藓垫", "group": "MATERIAL",
+      "inputs": [{"item": "MOSS", "qty": 3}],
+      "effect": {"kind": "GROWTH_BP", "bp": 110, "scope": "VENUE", "venue": "TERRARIUM", "hours": 48, "text": "生态缸全部地块 ×1.1"}
+    },
+    {
+      "code": "LINEN_CLOTH", "name": "亚麻布", "group": "MATERIAL",
+      "inputs": [{"item": "FLAX", "qty": 3}],
+      "effect": {"kind": "FACILITY_BP", "bp": 75, "scope": "ALL", "hours": 24, "text": "设施建造费 −25%"}
+    }
+  ]
+}

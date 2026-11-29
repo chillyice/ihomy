@@ -3,13 +3,24 @@
 <mapper namespace="com.ihomy.garden.mapper.GardenLogMapper">
 
     <!-- 分批物理删(§15.2:项目规则物理删走自定义 SQL;MP deleteById 实为 UPDATE 不可用)。
-         只清热度行(WATER/SUN/FERTILIZE/GIFT,已全部落 stat 快照);
-         STAGE_ADVANCE/TASK_CLAIM/SKILL_ALLOCATE/SKILL_RESET/PLANT/HARVEST 是标记与记忆行,豁免。 -->
+         白名单式清热度行:WATER/SUN/FERTILIZE/GIFT(已全部落 stat 快照);
+         其余一律豁免——STAGE_ADVANCE/TASK_CLAIM/SKILL_ALLOCATE/SKILL_RESET/PLANT/HARVEST 是标记与记忆行,
+         COOK/TOOL_UPGRADE/ACHIEVE/MILESTONE 是本轮新增的真源:家传食谱计数读 COOK 行、
+         成就与里程碑的「获得日期/已领」只有标记行这一处(§18),删了就回不去。 -->
     <delete id="cleanupExpired">
         DELETE FROM games.garden_log
         WHERE created_at &lt; #{cutoff}
           AND action IN ('WATER','SUN','FERTILIZE','GIFT')
         LIMIT #{limit}
     </delete>
+
+    <!-- 首次结算收尾:detail = 系统文案,result_json = 回执快照(重放原样回放,不重算金额) -->
+    <update id="completeOp">
+        UPDATE games.garden_log
+        SET detail = #{detail},
+            result_json = #{resultJson}
+        WHERE family_id = #{familyId}
+          AND op_id = #{opId}
+    </update>
 
 </mapper>

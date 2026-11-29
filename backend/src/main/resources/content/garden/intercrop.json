@@ -1,0 +1,103 @@
+{
+  "comment": "邻作(玩法稿 §6.1)。相邻 = 同场域同一网格组内正交(上下左右)、两侧都在种。正向加成(伴生对/固氮)对**双方**各 +8;化感与遮荫只压邻居不压自己;单块地相邻总修正钳制在 [-20%, +15%]。播种时结算并冻结到 garden_plot.neighbor_bp。天竺葵『驱虫 −20%』依赖 §8.2 虫害状态,本轮虫害未落地,暂不进表。",
+  "clamp": {
+    "min_bp": -20,
+    "max_bp": 15
+  },
+  "companion_bp": 8,
+  "companions": [
+    {
+      "a": "CORN",
+      "b": "BEAN",
+      "note": "三姐妹:豆固氮供氮"
+    },
+    {
+      "a": "CORN",
+      "b": "PUMPKIN",
+      "note": "匍匐保墒、遮荫降温"
+    },
+    {
+      "a": "TOMATO",
+      "b": "BASIL",
+      "note": "经典伴生"
+    },
+    {
+      "a": "TOMATO",
+      "b": "SCALLION",
+      "note": "葱类驱虫"
+    },
+    {
+      "a": "TOMATO",
+      "b": "ONION",
+      "note": "葱类驱虫"
+    },
+    {
+      "a": "STRAWBERRY",
+      "b": "THYME",
+      "note": "驱蚜"
+    },
+    {
+      "a": "ROSE",
+      "b": "LAVENDER",
+      "note": "驱虫"
+    },
+    {
+      "a": "MOSS",
+      "b": "FERN",
+      "note": "缸内保湿互养"
+    }
+  ],
+  "nitrogen_bp": 8,
+  "nitrogen_fixers": [
+    {
+      "code": "BEET",
+      "note": "甜菜"
+    },
+    {
+      "code": "SOYBEAN",
+      "note": "大豆"
+    },
+    {
+      "code": "PEANUT",
+      "note": "花生"
+    },
+    {
+      "code": "PEA",
+      "note": "豌豆"
+    }
+  ],
+  "allelopathy": [
+    {
+      "code": "MINT",
+      "bp": -10,
+      "note": "薄荷化感(园)"
+    },
+    {
+      "code": "MINT_FIELD",
+      "bp": -10,
+      "note": "薄荷园化感"
+    },
+    {
+      "code": "SUNFLOWER",
+      "bp": -8,
+      "note": "向日葵化感"
+    },
+    {
+      "code": "SUNFLOWER_FIELD",
+      "bp": -8,
+      "note": "向日葵田化感"
+    }
+  ],
+  "shade": {
+    "bp": -8,
+    "relief_facility": "TRELLIS",
+    "crops": [
+      "CORN",
+      "SUNFLOWER",
+      "SUNFLOWER_FIELD",
+      "BANANA",
+      "BANANA_LEAF"
+    ],
+    "note": "高秆作物遮荫紧邻的低作物;支架(TRELLIS)抵消这条"
+  }
+}

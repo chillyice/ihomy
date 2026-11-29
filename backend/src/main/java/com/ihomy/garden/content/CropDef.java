@@ -29,7 +29,19 @@ public record CropDef(
         @JsonProperty("hardiness") String hardiness,
         @JsonProperty("temp_min_c") Integer tempMinC,
         @JsonProperty("temp_max_c") Integer tempMaxC,
-        @JsonProperty("first_pot") boolean firstPot) {
+        @JsonProperty("first_pot") boolean firstPot,
+        /** 独占出口(玩法稿 §5.2.2 的准入条件):为什么非种它不可。内容层字段,不参与任何数值计算 */
+        @JsonProperty("outlet") String outlet,
+        /**
+         * 种下前必须装好的设施码(facilities.json 的 code;null = 无前置)。
+         * 硬前置:缺设施时播种返回 409——攀援/防旱作物「必须靠设施才种得下」是玩法稿 §14.4 的原话。
+         */
+        @JsonProperty("requires_facility") String requiresFacility,
+        /**
+         * 科(families.json 的 code):重茬判定用——同一地块连续种同科会逐茬衰减(玩法稿 §6.1)。
+         * 玩法稿那张科属对照表有 8 处与植物学不符(香蕉归棕榈科等),按植物学归一,逐条记在 families.json 的 note。
+         */
+        @JsonProperty("family") String family) {
 
     /** 本命季成长倍率(基点) */
     public int seasonMultBp() {

@@ -340,7 +340,7 @@
           "prereq": [],
           "levels": 1,
           "release": "P3",
-          "live": false,
+          "live": true,
           "effectText": "把一株作物的种子袋说明、首次收获和批注放在一起。"
         },
         {
@@ -352,7 +352,7 @@
           ],
           "levels": 1,
           "release": "P3",
-          "live": false,
+          "live": true,
           "effectText": "按套展示已收的实物和空位,并启用图鉴套装效果。"
         },
         {

@@ -43,6 +43,34 @@ public class PlotVO {
     private String tempStress;
     /** 气温胁迫乘子基点(100 = 无胁迫;无胁迫时不下发,避免前端多判一个值) */
     private Integer tempStressBp;
+    /** 设施码(SHADE/GREENHOUSE/TRELLIS/COMPOST;null = 没装)(玩法稿 §14.4) */
+    private String facility;
+    private String facilityName;
+    /** 设施成长乘子基点(只有保温棚冬季会 ≠ 100;无加成时不下发) */
+    private Integer facilityBp;
+    /** 本茬科(code / 中文名):重茬判定的口径来源(玩法稿 §6.1) */
+    private String family;
+    private String familyName;
+    /** 同科连茬次数(0 = 没重茬;1/2/3+ 对应 ×0.85/×0.70/×0.55) */
+    private Integer familyStreak;
+    /** 重茬成长乘子基点(100 = 无衰减;100 时不下发) */
+    private Integer continuousBp;
+    /** 相邻修正基点(播种时冻结;100 时不下发) */
+    private Integer neighborBp;
+    /** 图鉴成长加成(种 / 变体 / 套装三层合计;100 时不下发) */
+    private Integer codexBp;
+    /** 短效食谱成长增益(该地块适用的 GROWTH_BP 产品;100 时不下发) */
+    private Integer buffBp;
+    /** 变体短码(如 DBL-GED-PNK;播种时定型,旧茬 / 空地 null) */
+    private String variant;
+    private String variantName;
+    /** 变体档位(COMMON/UNCOMMON/RARE)与中文名 */
+    private String variantRarity;
+    private String variantRarityName;
+    /** 变体卖价系数基点(100/130/180;100 时不下发) */
+    private Integer variantBp;
+    /** 三位点明细(前端叠花层 / 换叶纹 / 上色) */
+    private java.util.List<VariantPartVO> variantParts;
     private LocalDateTime plantedAt;
     private LocalDateTime lastWateredAt;
     private LocalDateTime lastSunAt;

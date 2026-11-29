@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.garden.mapper.GardenBuffMapper">
+
+    <!-- 生效中的增益:过期行读时过滤(先到期先失效,聚合按到期升序吃满 3 条) -->
+    <select id="selectActive" resultType="com.ihomy.garden.entity.GardenBuff">
+        SELECT id, family_id, buff_code, magnitude, source, expire_at, created_by, created_at
+        FROM games.garden_buff
+        WHERE family_id = #{familyId}
+          AND expire_at &gt; #{now}
+        ORDER BY expire_at ASC, id ASC
+    </select>
+
+    <delete id="deleteExpired">
+        DELETE FROM games.garden_buff
+        WHERE family_id = #{familyId}
+          AND expire_at &lt;= #{now}
+    </delete>
+
+</mapper>

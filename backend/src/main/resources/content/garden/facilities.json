@@ -1,0 +1,39 @@
+{
+  "comment": "地块设施配置(玩法稿 §14.4 四件一次性设施;每地块最多一件,买了不消失、不占仓)。价格与解锁阶段照抄 §14.4:遮阳棚 80/阶段 4、保温棚 120/阶段 4、支架 100/阶段 8、堆肥箱 150/阶段 8。effect 是机器可读的效果码:DROUGHT_IMMUNE(该地块免疫干旱)/ FROST_IMMUNE+WINTER_GROWTH_BP 125(免疫霜冻 + 冬季成长 ×1.25)/ SHADE_RELIEF(解除遮荫惩罚,P2 遮荫落地后生效)/ FERTILIZE_COST_BP 60(施肥 −40%)。设施维护(浇水/除草/修缮)与授粉管理属 P2,不在此表。",
+  "facilities": [
+    {
+      "code": "SHADE",
+      "name": "遮阳棚",
+      "price": 80,
+      "unlock_stage": 4,
+      "effect": "DROUGHT_IMMUNE",
+      "effect_text": "这块地免疫干旱(晴天 48h 未浇不再扣成长);灼叶/遮荫减免随 P2 天气与布局落地"
+    },
+    {
+      "code": "GREENHOUSE",
+      "name": "保温棚",
+      "price": 120,
+      "unlock_stage": 4,
+      "effect": "FROST_IMMUNE",
+      "winter_growth_bp": 125,
+      "effect_text": "这块地免疫霜冻(日均温 ≤0℃ 不再冻结),冬季成长 ×1.25"
+    },
+    {
+      "code": "TRELLIS",
+      "name": "支架",
+      "price": 100,
+      "unlock_stage": 8,
+      "effect": "SHADE_RELIEF",
+      "effect_text": "解除高株对相邻低株的遮荫惩罚(遮荫机制 P2 落地后生效);攀援作物(茉莉丛)必须靠它才种得下"
+    },
+    {
+      "code": "COMPOST",
+      "name": "堆肥箱",
+      "price": 150,
+      "unlock_stage": 8,
+      "effect": "FERTILIZE_COST_BP",
+      "fertilize_cost_bp": 60,
+      "effect_text": "这块地施肥成本 −40%(15 → 9 园币);材料/过剩果实转肥料随 P3 加工落地"
+    }
+  ]
+}

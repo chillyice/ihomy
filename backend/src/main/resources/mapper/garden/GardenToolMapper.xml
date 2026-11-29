@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.garden.mapper.GardenToolMapper">
+
+    <!-- 升一级:不存在 → 插 1 级;存在 → level + 1(上限由服务层校验,uk_family_tool 兜底并发) -->
+    <insert id="upsertLevelUp">
+        INSERT INTO games.garden_tool (family_id, tool_code, level)
+        VALUES (#{familyId}, #{toolCode}, 1)
+        ON DUPLICATE KEY UPDATE level = level + 1
+    </insert>
+
+</mapper>

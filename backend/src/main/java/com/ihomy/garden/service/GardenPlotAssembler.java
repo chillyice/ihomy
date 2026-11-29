@@ -2,12 +2,15 @@ package com.ihomy.garden.service;
 
 import com.ihomy.garden.GardenConst;
 import com.ihomy.garden.content.CropDef;
+import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
 import com.ihomy.garden.content.VenueDef;
 import com.ihomy.garden.core.GardenGrowth;
 import com.ihomy.garden.core.GardenSolarEvents;
+import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.dto.PlotVO;
+import com.ihomy.garden.dto.VariantPartVO;
 import com.ihomy.garden.entity.GardenPlot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,8 @@ public class GardenPlotAssembler {
 
     private final GardenContent content;
     private final GardenGrowthService growth;
+    private final GardenCodexService codex;
+    private final GardenBuffService buffs;
 
     public PlotVO toVO(GardenPlot p, LocalDateTime now, String myUid,
                        Map<String, String> nicknames, String season, GardenSolarEvents.Schedule events,
@@ -52,19 +57,60 @@ public class GardenPlotAssembler {
         int tempStressBp = growth.tempStressBpOf(p.getFamilyId(), p.getCropCode(), sheltered);
         vo.setTempStress(GardenWeatherEvents.stressCode(tempStressBp));
         vo.setTempStressBp(tempStressBp == 100 ? null : tempStressBp);
+        // 设施(§14.4):一只地块最多一件;保温棚冬季 ×1.25 作为独立乘子回报(facilityBp),
+        // 不并进 seasonBp——收获判「本命季」用的是 seasonBp,并进去会让错季作物被误判成本命季
+        vo.setFacility(p.getFacility());
+        vo.setFacilityName(p.getFacility() == null ? null : content.facilityName(p.getFacility()));
+        FacilityDef fac = content.facility(p.getFacility());
+        int facilityBp = GardenGrowth.facilityGrowthBp(p.getFacility(), season,
+                fac == null ? 100 : fac.winterGrowthBpOr100());
+        vo.setFacilityBp(facilityBp == 100 ? null : facilityBp);
+
+        // 重茬 / 邻作(§6.1):都是播种时定型、此后冻结的乘子,读的时候只取落库值
+        int continuousBp = GardenGrowth.continuousCropBp(p.getFamilyStreak() == null ? 0 : p.getFamilyStreak());
+        vo.setFamilyStreak(p.getFamilyStreak() == null ? 0 : p.getFamilyStreak());
+        vo.setContinuousBp(continuousBp == 100 ? null : continuousBp);
+        int neighborBp = p.getNeighborBp() == null ? 100 : p.getNeighborBp();
+        vo.setNeighborBp(neighborBp == 100 ? null : neighborBp);
 
         if (p.getCropCode() != null) {
             CropDef crop = content.crop(p.getCropCode());
             vo.setCropCode(p.getCropCode());
             vo.setCropName(crop == null ? p.getCropCode() : crop.name());
             vo.setForm(crop == null ? null : crop.form());
+            vo.setFamily(crop == null ? null : crop.family());
+            vo.setFamilyName(crop == null ? null : content.familyName(crop.family()));
+            // 变体:播种时已冻结成短码,这里只反查名字 / 档位 / 卖价系数(不重掷)
+            GardenVariant.Variant variant = GardenVariant.describe(p.getVariant(), content.variants());
+            if (variant.code() != null) {
+                vo.setVariant(variant.code());
+                vo.setVariantName(variant.name());
+                vo.setVariantRarity(variant.rarity());
+                vo.setVariantRarityName(variant.rarityName());
+                vo.setVariantBp(variant.priceBp() == 100 ? null : variant.priceBp());
+                vo.setVariantParts(variant.parts().stream().map(part -> {
+                    VariantPartVO pv = new VariantPartVO();
+                    pv.setSlot(part.slot());
+                    pv.setSlotName(part.slotName());
+                    pv.setCode(part.code());
+                    pv.setName(part.name());
+                    pv.setRarity(part.rarity());
+                    return pv;
+                }).toList());
+            }
             if (crop != null) {
+                // 图鉴三层(§4.3)× 食谱短效增益(§14.2):两个独立乘子先合成一根,再进成长链(不并进 seasonBp)
+                int codexBp = codex.growthBp(p.getFamilyId());
+                int recipeBp = buffs.bp(p.getFamilyId(), "GROWTH_BP", p.getVenue(), crop.use());
+                int familyBp = GardenGrowth.combineBp(codexBp, recipeBp);
+                vo.setCodexBp(codexBp == 100 ? null : codexBp);
+                vo.setBuffBp(recipeBp == 100 ? null : recipeBp);
                 GardenGrowth.GrowthView growth = GardenGrowth.evaluate(
                         crop.durationHours(), crop.soilPreference(), crop.soilCompatible(),
                         crop.hardiness(), crop.seasons(), crop.seasonMultBp(), crop.offSeasonMultBp(),
                         season, p.getVenue(), indoor, vo.isPrepared(), p.getSoilType(),
                         p.getPlantedAt(), p.getLastWateredAt(), p.getCareBoostMinutes(), now, events,
-                        weatherEvent, tempStressBp);
+                        weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp, familyBp);
                 vo.setStage(growth.stageIndex());
                 vo.setStageName(growth.stageName());
                 vo.setGrowthRatioBp(growth.ratioBp());
@@ -79,11 +125,16 @@ public class GardenPlotAssembler {
             vo.setThirsty(false);
         }
 
-        // 浇水冷却按家庭的试水位阶回显(12h/11h/10h),晒太阳/施肥恒 12h(详细设计 §6.4)
+        // 浇水冷却按家庭的试水位阶回显(12h/11h/10h),晒太阳/施肥恒 12h(详细设计 §6.4);
+        // 短效 COOLDOWN_MIN 增益(三色花茶 −4h)对三种照料一起减,冷却回显与服务端判定同口径
+        int cut = buffs.cooldownMinutes(p.getFamilyId());
         vo.setWeatherEvent(weatherEvent == null ? null : weatherEvent.code());
-        vo.setWaterCooldownSec(remainingSeconds(p.getLastWateredAt(), now, growth.waterCooldownMinutes(p.getFamilyId())));
-        vo.setSunCooldownSec(remainingSeconds(p.getLastSunAt(), now));
-        vo.setFertilizeCooldownSec(remainingSeconds(p.getLastFertilizedAt(), now));
+        vo.setWaterCooldownSec(remainingSeconds(p.getLastWateredAt(), now,
+                Math.max(0, growth.waterCooldownMinutes(p.getFamilyId()) - cut)));
+        vo.setSunCooldownSec(remainingSeconds(p.getLastSunAt(), now,
+                Math.max(0, GardenConst.CARE_COOLDOWN_MINUTES - cut)));
+        vo.setFertilizeCooldownSec(remainingSeconds(p.getLastFertilizedAt(), now,
+                Math.max(0, GardenConst.CARE_COOLDOWN_MINUTES - cut)));
         return vo;
     }
 

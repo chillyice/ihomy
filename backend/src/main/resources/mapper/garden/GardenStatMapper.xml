@@ -16,4 +16,11 @@
             xp_gain     = xp_gain + #{xp}
     </insert>
 
+    <!-- 当日兑现积分(园币 → 积分,玩法稿 §12.3):只累加观测列,不参与任何判定 -->
+    <insert id="addPointsOut">
+        INSERT INTO games.garden_stat (family_id, stat_date, points_out)
+        VALUES (#{familyId}, #{statDate}, #{points})
+        ON DUPLICATE KEY UPDATE points_out = points_out + #{points}
+    </insert>
+
 </mapper>

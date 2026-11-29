@@ -10,4 +10,40 @@
           AND (last_mail_date IS NULL OR last_mail_date &lt; #{date})
     </update>
 
+    <!-- 建世界(并发安全):撞主键时走 no-op 更新,直接拿「排他锁」而不是「重复键检查的共享锁」。
+         为什么不用 INSERT + catch DuplicateKey:撞键的失败插入会让事务对该行持有 S 锁到提交,
+         随后 SELECT ... FOR UPDATE 需要 S→X 升级——两个并发引导者各持一把 S、各要升级,就成了环
+         (本轮 8 并发首次入场实测复现)。ON DUPLICATE KEY UPDATE 一开始就取 X,后来者阻塞到赢家提交即可。 -->
+    <insert id="insertOrTouch">
+        INSERT INTO games.garden_world
+            (id, world_id, kind, origin, authority, external_ref, host_epoch, content_version, settings)
+        VALUES
+            (#{w.id}, #{w.worldId}, #{w.kind}, #{w.origin}, #{w.authority}, #{w.externalRef},
+             #{w.hostEpoch}, #{w.contentVersion}, #{w.settings})
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <!-- 引导齐备计数:成员 / 钱包 / 共享地块(owner_uid='')/ 个人地块(owner_uid&lt;&gt;'')。
+         纯读,不加锁;四个计数都够数就说明引导已齐,读路径直接返回 -->
+    <select id="bootstrapState" resultType="java.util.Map">
+        SELECT
+            (SELECT COUNT(*) FROM games.garden_member WHERE family_id = #{familyId}) AS memberCnt,
+            (SELECT COUNT(*) FROM games.garden_wallet WHERE family_id = #{familyId}) AS walletCnt,
+            (SELECT COUNT(*) FROM games.garden_plot
+              WHERE family_id = #{familyId} AND owner_uid = '') AS sharedPlotCnt,
+            (SELECT COUNT(*) FROM games.garden_plot
+              WHERE family_id = #{familyId} AND owner_uid &lt;&gt; '') AS personalPlotCnt
+    </select>
+
+    <!-- 预警打卡(玩法稿 §8.4「一天一条」):settings.warned_date 不等于今天才写,0 行 = 今天已提醒过。
+         COALESCE 兜住 settings 为空的老行;JSON_SET 只在已有 JSON 上打一个洞 -->
+    <update id="claimWarnedDay">
+        UPDATE games.garden_world
+        SET settings = JSON_SET(COALESCE(settings, '{}'), '$.warned_date', CAST(#{date} AS CHAR))
+        WHERE id = #{familyId}
+          AND (settings IS NULL
+               OR JSON_EXTRACT(settings, '$.warned_date') IS NULL
+               OR JSON_UNQUOTE(JSON_EXTRACT(settings, '$.warned_date')) &lt;&gt; CAST(#{date} AS CHAR))
+    </update>
+
 </mapper>

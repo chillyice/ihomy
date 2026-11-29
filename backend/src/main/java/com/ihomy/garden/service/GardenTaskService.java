@@ -83,8 +83,10 @@ public class GardenTaskService {
         out.put("termSide", taskViews(tasksOf("TERM_SIDE"), familyId, settings, stage, termCount, claimed, season,
                 t -> currentTermCode != null && currentTermCode.equals(t.term())));
         out.put("side", taskViews(tasksOf("SIDE"), familyId, settings, stage, termCount, claimed, season, t -> true));
+        // 年终盘:第 9 阶、第 25 个节气起可见;推到第 10 阶后也要继续可见可领
+        // (推阶只要求年终链「做完」,不要求「领完」——不可见等于吞掉 40×4 园币奖励)
         out.put("final", taskViews(tasksOf("FINAL"), familyId, settings, stage, termCount, claimed, season,
-                t -> stage == 9 && termCount >= GardenConst.FINAL_STAGE_MIN_TERM));
+                t -> stage >= GardenConst.FINAL_STAGE - 1 && termCount >= GardenConst.FINAL_STAGE_MIN_TERM));
         out.put("weekly", taskViews(weeklyActive, familyId, settings, stage, termCount, claimed, season, t -> true));
         out.put("week", weekInfo());
         out.put("world", Map.of("termCount", termCount, "termCode", currentTermCode == null ? "" : currentTermCode,
@@ -105,6 +107,20 @@ public class GardenTaskService {
 
     /** 推进面板:亮「可解锁」或写明缺什么(§5.1);canAdvance 按发起人钱包算(推阶由发起人付币) */
     private Map<String, Object> stagePanel(Long familyId, String settings, int stage, int termCount, String playerUid) {
+        // 终阶:没有下一阶可推,面板只播报现状(missingMain 的 target=10 分支要求 stage=9,终阶不能走)
+        if (stage >= GardenConst.FINAL_STAGE) {
+            Map<String, Object> done = new LinkedHashMap<>();
+            done.put("current", stage);
+            done.put("next", GardenConst.FINAL_STAGE);
+            done.put("termRequired", 0);
+            done.put("termCount", termCount);
+            done.put("termDate", null);
+            done.put("coinsRequired", 0);
+            done.put("coinsShort", 0);
+            done.put("missingMain", List.of());
+            done.put("canAdvance", false);
+            return done;
+        }
         int target = Math.min(stage + 1, GardenConst.FINAL_STAGE);
         int requiredTerm = targetTermRequirement(target);
         List<GardenSolarTerms.Occurrence> occ = growth.occurrences(settings, Math.max(30, requiredTerm + 1));
@@ -312,7 +328,8 @@ public class GardenTaskService {
             case "MAIN", "MID" -> t.stage() != null && t.stage() == stage;
             case "TERM_SIDE" -> termCode != null && termCode.equals(t.term());
             case "WEEKLY" -> weeklyActive.contains(t.code());
-            case "FINAL" -> stage == 9 && termCount >= GardenConst.FINAL_STAGE_MIN_TERM;
+            case "FINAL" -> stage >= GardenConst.FINAL_STAGE - 1
+                    && termCount >= GardenConst.FINAL_STAGE_MIN_TERM;
             default -> true;
         };
     }
@@ -394,7 +411,9 @@ public class GardenTaskService {
                 return kinds.size();
             }
             case "FACILITY_N" -> {
-                return 0; // 设施系统(P2)落地前恒 0(详细设计 §8.2)
+                // 已装设施的种类数(玩法稿 §14.4 / 年终 FINAL_3「遮阳棚、保温棚、支架、堆肥箱,各来一件」):
+                // 同一件装几块地只算 1 种,所以「4」就是要凑齐四种,不是随便装四块
+                return plotMapper.countDistinctFacilities(familyId);
             }
             case "CODEX_STAGE" -> {
                 int gateStage = c.stage() != null ? c.stage() : (t.stage() == null ? 1 : t.stage());

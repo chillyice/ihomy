@@ -22,7 +22,8 @@ public final class GardenGrowth {
     /** 成长推导结果视图 */
     public record GrowthView(long progressMinutes, int stageIndex, String stageName, int ratioBp,
                              boolean harvestable, boolean thirsty, long minutesToHarvest,
-                             long minutesToNextStage, int soilBp, int seasonBp, int preparedBp) {
+                             long minutesToNextStage, int soilBp, int seasonBp, int preparedBp,
+                             int facilityBp, int neighborBp, int continuousBp) {
     }
 
     /**
@@ -75,6 +76,56 @@ public final class GardenGrowth {
                                       String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
                                       int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
                                       GardenWeatherEvents.Event weatherEvent, int tempStressBp) {
+        return evaluate(durationHours, soilPreference, soilCompatible, hardiness, seasons, seasonMultBp,
+                offSeasonMultBp, season, venueCode, indoor, prepared, soilType, plantedAt, lastWateredAt,
+                careBoostMinutes, now, events, weatherEvent, tempStressBp, 100);
+    }
+
+    /**
+     * @param facilityBp 设施成长乘子(玩法稿 §14.4:保温棚冬季 ×1.25 = 125;无设施/非冬季 = 100)。
+     *                   单独一根乘子、不并进 seasonBp——收获判「是否本命季」用的是 seasonBp == 内容表本命倍率,
+     *                   并进季节倍率会让冬季大棚里的错季作物被误判成本命季(多给钱)。
+     */
+    public static GrowthView evaluate(int durationHours, List<String> soilPreference, List<String> soilCompatible,
+                                      String hardiness, List<String> seasons, int seasonMultBp, int offSeasonMultBp,
+                                      String season, String venueCode, boolean indoor, boolean prepared,
+                                      String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
+                                      int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
+                                      GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp) {
+        return evaluate(durationHours, soilPreference, soilCompatible, hardiness, seasons, seasonMultBp,
+                offSeasonMultBp, season, venueCode, indoor, prepared, soilType, plantedAt, lastWateredAt,
+                careBoostMinutes, now, events, weatherEvent, tempStressBp, facilityBp, 100, 100);
+    }
+
+    /**
+     * @param neighborBp   播种时冻结的相邻修正(玩法稿 §6.1:100 中性,钳制后 80..115)
+     * @param continuousBp 同科重茬乘子(§6.1:100 / 85 / 70 / 55),只作用成长不计产量
+     *                     两根都是地块属性,跟着土壤一起乘;取 100 时与旧口径逐位一致(×100/100 恒等)。
+     */
+    public static GrowthView evaluate(int durationHours, List<String> soilPreference, List<String> soilCompatible,
+                                      String hardiness, List<String> seasons, int seasonMultBp, int offSeasonMultBp,
+                                      String season, String venueCode, boolean indoor, boolean prepared,
+                                      String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
+                                      int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
+                                      GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp,
+                                      int neighborBp, int continuousBp) {
+        return evaluate(durationHours, soilPreference, soilCompatible, hardiness, seasons, seasonMultBp,
+                offSeasonMultBp, season, venueCode, indoor, prepared, soilType, plantedAt, lastWateredAt,
+                careBoostMinutes, now, events, weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp, 100);
+    }
+
+    /**
+     * @param familyBp 图鉴 + 短效食谱增益合成的家庭成长乘子(§4.3/§14.2;100 = 无加成)。
+     *                 与设施/邻作/重茬一样是**独立乘子**:不并进 seasonBp,否则收成时的「是否本命季」判定会误判;
+     *                 取 100 时与旧口径逐位一致。
+     */
+    public static GrowthView evaluate(int durationHours, List<String> soilPreference, List<String> soilCompatible,
+                                      String hardiness, List<String> seasons, int seasonMultBp, int offSeasonMultBp,
+                                      String season, String venueCode, boolean indoor, boolean prepared,
+                                      String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
+                                      int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
+                                      GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp,
+                                      int neighborBp, int continuousBp, int familyBp) {
         long durationMin = durationHours * 60L;
         LocalDateTime base = plantedAt == null ? now : plantedAt;
         if (now.isBefore(base)) {
@@ -103,12 +154,20 @@ public final class GardenGrowth {
         int soilBp = soilFactor(soilPreference, soilCompatible, soilType);
         int seasonBp = seasonFactor(seasons, seasonMultBp, offSeasonMultBp, season, venueCode, indoor);
         int preparedBp = prepared ? GardenConst.PREPARED_BP : GardenConst.UNPREPARED_BP;
+        int facilityBpEff = facilityBp <= 0 ? 100 : facilityBp;
+        int neighborBpEff = neighborBp <= 0 ? 100 : neighborBp;
+        int continuousBpEff = continuousBp <= 0 ? 100 : continuousBp;
+        int familyBpEff = familyBp <= 0 ? 100 : familyBp;
 
         long grown = progressRawMin;
         grown = grown * stressBp / 100;     // 气温胁迫:日均温越界,室外整体慢下来(§8.1)
         grown = grown * soilBp / 100;
+        grown = grown * neighborBpEff / 100;   // 邻作:播种时冻结的相邻修正(§6.1)
+        grown = grown * continuousBpEff / 100; // 重茬:同科连茬衰减(§6.1,只扣成长不扣产量)
         grown = grown * seasonBp / 100;
+        grown = grown * facilityBpEff / 100; // 设施加成(保温棚冬季 ×1.25,§14.4)
         grown = grown * preparedBp / 100;
+        grown = grown * familyBpEff / 100;   // 图鉴 + 食谱短效增益(§4.3/§14.2,独立乘子)
         long progress = grown + Math.max(0, careBoostMinutes);
 
         int ratioBp = durationMin <= 0 ? 10000 : (int) Math.min(Integer.MAX_VALUE / 2, progress * 10000 / durationMin);
@@ -120,7 +179,8 @@ public final class GardenGrowth {
         }
         boolean harvestable = progress >= durationMin;
         long minutesToHarvest = harvestable ? 0
-                : forecastMinutes(now, durationMin - progress, sheltered, events, weatherEvent, stressBp);
+                : forecastMinutes(now, durationMin - progress, sheltered, events, weatherEvent, stressBp,
+                facilityBpEff, neighborBpEff, continuousBpEff, familyBpEff);
         long minutesToNextStage = 0;
         if (!harvestable && stageIndex < GardenConst.STAGE_THRESHOLDS_BP.length - 1) {
             int nextBp = GardenConst.STAGE_THRESHOLDS_BP[stageIndex + 1];
@@ -128,7 +188,23 @@ public final class GardenGrowth {
             minutesToNextStage = Math.max(0, needed - progress);
         }
         return new GrowthView(progress, stageIndex, GardenConst.STAGE_NAMES[stageIndex], ratioBp,
-                harvestable, thirsty, minutesToHarvest, minutesToNextStage, soilBp, seasonBp, preparedBp);
+                harvestable, thirsty, minutesToHarvest, minutesToNextStage, soilBp, seasonBp, preparedBp,
+                facilityBpEff, neighborBpEff, continuousBpEff);
+    }
+
+    /**
+     * 同科重茬乘子(玩法稿 §6.1):同地块连茬 0 次 = 100、1 次 = 85、2 次 = 70、3 次及以后 = 55(地板)。
+     * 只作用成长、不计产量——否则惩罚过重会让人直接弃耕。
+     */
+    public static int continuousCropBp(int streak) {
+        if (streak <= 0) {
+            return 100;
+        }
+        return switch (streak) {
+            case 1 -> 85;
+            case 2 -> 70;
+            default -> 55;
+        };
     }
 
     /**
@@ -195,13 +271,28 @@ public final class GardenGrowth {
         return sumBpMinutes;
     }
 
-    /** 前瞻「还要长多少分钟」:按未来事件窗逐窗消耗(不预测未来浇水/缺水,与旧口径同简化) */
+    /**
+     * 前瞻「还要长多少分钟」:按未来事件窗逐窗消耗(不预测未来浇水/缺水,与旧口径同简化)
+     */
     private static long forecastMinutes(LocalDateTime now, long remaining, boolean sheltered,
                                         GardenSolarEvents.Schedule events, GardenWeatherEvents.Event weatherEvent,
-                                        int tempStressBp) {
-        // 气温胁迫日内恒定:先把「还差的进度」折算成需要的现实分钟(向上取整),再走事件窗
-        if (tempStressBp > 0 && tempStressBp < 100) {
+                                        int tempStressBp, int facilityBp, int neighborBp, int continuousBp,
+                                        int familyBp) {
+        // 气温胁迫 / 设施 / 邻作 / 重茬 / 图鉴与食谱都是这一茬恒定的:先把「还差的进度」折算成需要的现实分钟(向上取整),再走事件窗
+        if (tempStressBp > 0 && tempStressBp != 100) {
             remaining = (remaining * 100 + tempStressBp - 1) / tempStressBp;
+        }
+        if (facilityBp > 0 && facilityBp != 100) {
+            remaining = (remaining * 100 + facilityBp - 1) / facilityBp;
+        }
+        if (neighborBp > 0 && neighborBp != 100) {
+            remaining = (remaining * 100 + neighborBp - 1) / neighborBp;
+        }
+        if (continuousBp > 0 && continuousBp != 100) {
+            remaining = (remaining * 100 + continuousBp - 1) / continuousBp;
+        }
+        if (familyBp > 0 && familyBp != 100) {
+            remaining = (remaining * 100 + familyBp - 1) / familyBp;
         }
         long[] minutesLeft = {0};
         // 今日剩余的天气事件段先行(霜冻停走 / 干旱 ×0.7,至明日 0 点),之后回节气速率
@@ -284,6 +375,34 @@ public final class GardenGrowth {
         return off;
     }
 
+    /**
+     * 设施成长倍子(玩法稿 §14.4):保温棚冬季 ×1.25,其余设施/其余季节 = 100。
+     * 设施效果码写在内容表,facility=GREENHOUSE 是唯一带成长加成的 P1 设施;
+     * winterGrowthBp 由内容表给(缺省/0 视作 100),这样调数值不必改代码。
+     */
+    public static int facilityGrowthBp(String facility, String season, int winterGrowthBp) {
+        if (facility == null || !"GREENHOUSE".equals(facility) || !GardenSeason.WINTER.equals(season)) {
+            return 100;
+        }
+        return winterGrowthBp <= 0 ? 100 : winterGrowthBp;
+    }
+
+    /** 两个基点乘子相乘(向下取整 /100;任一 ≤0 视作 100,拿来拼图鉴 × 食谱这类独立乘子) */
+    public static int combineBp(int a, int b) {
+        return (Math.max(1, a) * Math.max(1, b)) / 100;
+    }
+
+    /**
+     * 施肥实付成本(玩法稿 §14.4 堆肥箱:成本 × 基点,四舍五入到整园币)。
+     * costBp 由内容表给(60 = −40%,15 → 9);缺省/非正/≥100 = 原价(只许打折不许加价)。
+     */
+    public static int fertilizeCost(int baseCost, int costBp) {
+        if (baseCost <= 0 || costBp <= 0 || costBp >= 100) {
+            return Math.max(0, baseCost);
+        }
+        return Math.max(0, (baseCost * costBp + 50) / 100);
+    }
+
     /** 收获产量(§10:区间中值 × 土壤匹配,整数四舍五入) */
     public static int yieldAmount(int yieldMin, int yieldMax, int soilBp) {
         int sum = Math.max(0, yieldMin) + Math.max(0, yieldMax);
@@ -296,6 +415,19 @@ public final class GardenGrowth {
             return fruitPrice;
         }
         return (fruitPrice * GardenConst.OFF_SEASON_PRICE_BP + 50) / 100;
+    }
+
+    /**
+     * 系统收购回收额 = 单价 × 数量 × 三个 bp 因子(节气卖价 / 整批 / 短效增益)。
+     *
+     * <p>除数是 {@code 100^3 = 1_000_000}(正好三个 bp 因子),**只在这最后一处四舍五入一次**。
+     * 2026-11-29 修掉的真缺陷:分母误按四个因子写成 {@code 100^4},回收额被再砍 100 倍,
+     * 12 币的卖单算成 0 币。抽成纯函数是为了让这个比例永远只有一个出处。
+     */
+    public static int sellCoins(int unitPrice, int qty, int priceBp, int batchBp, int buffBp) {
+        final long scale = 1_000_000L; // 100 × 100 × 100
+        long raw = (long) unitPrice * qty * priceBp * batchBp * buffBp;
+        return (int) ((raw + scale / 2) / scale);
     }
 
     private static long minutesBetween(LocalDateTime a, LocalDateTime b) {

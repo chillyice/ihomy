@@ -6,8 +6,11 @@ import com.ihomy.common.ResultCode;
 import com.ihomy.garden.GardenConst;
 import com.ihomy.garden.content.CropDef;
 import com.ihomy.garden.content.GardenContent;
+import com.ihomy.garden.content.RecipeDef;
 import com.ihomy.garden.content.SkillDefs;
+import com.ihomy.garden.core.GardenCodexSets;
 import com.ihomy.garden.core.GardenSeason;
+import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.core.GardenSolarEvents;
 import com.ihomy.garden.core.GardenSolarTerms;
@@ -125,11 +128,54 @@ public class GardenGrowthService {
     }
 
     /**
+     * 今日最低温(℃,霜冻预警用;玩法稿 §8.4):取不到返回 null(不预警,也不许瞎报)。
+     * `settings.temp_min_fixture_c` 夹具优先(仅测试;正式世界不写)。
+     */
+    @SuppressWarnings("unchecked")
+    public Integer tempMinToday(Long familyId) {
+        Integer fixture = intFixture(familyId, GardenConst.SETTINGS_TEMP_MIN_FIXTURE_KEY);
+        if (fixture != null) {
+            return fixture;
+        }
+        try {
+            Family f = familyMapper.selectById(familyId);
+            if (f == null || f.getWeatherLat() == null || f.getWeatherLng() == null) {
+                return null;
+            }
+            String[] loc = new String[]{f.getWeatherLat().toPlainString(),
+                    f.getWeatherLng().toPlainString(), f.getWeatherCity()};
+            Map<String, Object> detail = weatherService.getDetail(null, loc);
+            List<Map<String, Object>> daily = (List<Map<String, Object>>) detail.get("daily");
+            String today = LocalDate.now().toString();
+            if (daily != null) {
+                for (Map<String, Object> d : daily) {
+                    if (today.equals(String.valueOf(d.get("fxDate")))) {
+                        return Integer.parseInt(String.valueOf(d.get("tempMin")));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[garden] 最低温获取失败 familyId={}", familyId);
+        }
+        return null;
+    }
+
+    /**
      * 地块天气事件(FROST/DROUGHT/AUTO_WATER,null = 无事件):读时推导,零存储(详细设计《天气事件与气温双轨》§1)。
      */
     public GardenWeatherEvents.Event weatherEventOf(Long familyId, String venueCode, boolean indoor,
                                                     LocalDateTime lastWateredAt, LocalDateTime plantedAt,
                                                     LocalDateTime now) {
+        return weatherEventOf(familyId, venueCode, indoor, lastWateredAt, plantedAt, now, null);
+    }
+
+    /**
+     * 带设施免疫的版本(玩法稿 §14.4):遮阳棚压干旱、保温棚压霜冻——只压自己那一类,另一类照判。
+     * 未装设施(facility=null)= 与旧口径逐位一致。
+     */
+    public GardenWeatherEvents.Event weatherEventOf(Long familyId, String venueCode, boolean indoor,
+                                                    LocalDateTime lastWateredAt, LocalDateTime plantedAt,
+                                                    LocalDateTime now, String facility) {
         Map<String, Object> weather = weatherOf(familyId);
         if (weather == null || weather.get("condition") == null) {
             return null;
@@ -137,7 +183,9 @@ public class GardenGrowthService {
         boolean outdoor = !indoor && !"GREENHOUSE".equals(venueCode);
         LocalDateTime waterRef = lastWateredAt != null ? lastWateredAt : plantedAt;
         return GardenWeatherEvents.evaluate(conditionOf(weather), tempMeanToday(familyId),
-                outdoor, waterRef, now);
+                outdoor, waterRef, now,
+                "GREENHOUSE".equals(facility),   // 保温棚:免疫霜冻
+                "SHADE".equals(facility));       // 遮阳棚:免疫干旱
     }
 
     private String conditionOf(Map<String, Object> weather) {
@@ -164,13 +212,19 @@ public class GardenGrowthService {
 
     /** getDetail 的日均温夹具(settings.temp_fixture_c;仅测试) */
     private Integer tempFixture(Long familyId) {
+        return intFixture(familyId, GardenConst.SETTINGS_TEMP_FIXTURE_KEY);
+    }
+
+    /** 世界 settings 里的整数夹具(缺键 / 解析失败 → null,不影响正式口径) */
+    @SuppressWarnings("unchecked")
+    public Integer intFixture(Long familyId, String key) {
         try {
             GardenWorld world = worldMapper.selectById(familyId);
             if (world == null || world.getSettings() == null || world.getSettings().isBlank()) {
                 return null;
             }
             Map<String, Object> map = objectMapper.readValue(world.getSettings(), Map.class);
-            Object v = map.get(GardenConst.SETTINGS_TEMP_FIXTURE_KEY);
+            Object v = map.get(key);
             if (v instanceof Number n) {
                 return n.intValue();
             }
@@ -178,7 +232,7 @@ public class GardenGrowthService {
                 return Integer.parseInt(String.valueOf(v).trim());
             }
         } catch (Exception e) {
-            log.warn("[garden] temp_fixture_c 解析失败 familyId={}", familyId);
+            log.warn("[garden] {} 解析失败 familyId={}", key, familyId);
         }
         return null;
     }
@@ -328,15 +382,17 @@ public class GardenGrowthService {
                 .eq(GardenStat::getFamilyId, familyId)
                 .gt(GardenStat::getCareCnt, 0)
                 .orderByAsc(GardenStat::getStatDate));
+        Map<String, GardenCodex> codexRows = codexRows(familyId);
 
         Map<String, Boolean> out = new LinkedHashMap<>();
         out.put("firstHarvest", harvest >= 1);
         out.put("firstSell", coinIn >= 1);
-        out.put("firstVariant", false);                  // 变体系统未落地
-        out.put("firstCook", false);                     // 烹饪未落地
-        out.put("codexHalf", codexCount(familyId) >= 43);
-        out.put("allVariantsOfOne", false);              // 变体系统未落地
-        out.put("halfRecipes", false);                   // 食谱系统未落地
+        out.put("firstVariant", hasNonCommonVariant(codexRows));
+        out.put("firstCook", hasAction(familyId, "COOK"));
+        // 图鉴过半按内容表算(86 种时 = 43;补到 110/200 自动跟着走,不写死数字)
+        out.put("codexHalf", codexRows.size() * 2 >= content.crops().size());
+        out.put("allVariantsOfOne", allVariantsOfOne(codexRows));
+        out.put("halfRecipes", heirloomRecipes(familyId) * 2 >= recipeCount());
         out.put("everyMemberPlanted", everyMemberPlanted(familyId));
         out.put("care30Days", maxCareStreak(careDays) >= 30);
         out.put("harvest10Day", statMapper.maxHarvestDay(familyId) >= 10);
@@ -347,9 +403,9 @@ public class GardenGrowthService {
                 .eq(GardenLog::getFamilyId, familyId)
                 .eq(GardenLog::getAction, "STAGE_ADVANCE")
                 .eq(GardenLog::getCropCode, String.valueOf(GardenConst.FINAL_STAGE))) > 0);
-        out.put("codexSets3", false);                    // 套装系统未落地
+        out.put("codexSets3", codexSetCount(codexRows) >= 3);
         out.put("sold2000", coinIn >= 2000);
-        out.put("pointsExchanged100", false);            // ihomy 积分随平台能力开放
+        out.put("pointsExchanged100", statMapper.sumPointsOut(familyId) >= 100);
         out.put("allVenuesComplete", allVenuesComplete(familyId));
         return out;
     }
@@ -559,6 +615,120 @@ public class GardenGrowthService {
     private long codexCount(Long familyId) {
         return codexMapper.selectCount(new LambdaQueryWrapper<GardenCodex>()
                 .eq(GardenCodex::getFamilyId, familyId));
+    }
+
+    private Map<String, GardenCodex> codexRows(Long familyId) {
+        Map<String, GardenCodex> out = new LinkedHashMap<>();
+        for (GardenCodex row : codexMapper.selectList(new LambdaQueryWrapper<GardenCodex>()
+                .eq(GardenCodex::getFamilyId, familyId))) {
+            out.put(row.getCropCode(), row);
+        }
+        return out;
+    }
+
+    /** 首次变体 = 收过任何一株「少见及以上」档的变体(档位按短码反查,与卖价同一套算法) */
+    private boolean hasNonCommonVariant(Map<String, GardenCodex> rows) {
+        for (GardenCodex row : rows.values()) {
+            for (String code : splitCodes(row.getVariantCodes())) {
+                GardenVariant.Variant v = GardenVariant.describe(code, content.variants());
+                if (v.code() != null && !GardenVariant.COMMON.equals(v.rarity())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 集齐一种作物的全部变体:该作物池内组合全部收过。
+     * 只认组合数 ≥4 的作物——池里只有一两种组合的作物(如绿萝只有一个叶纹与花色)收一茬就「集齐」,
+     * 那不算收藏成就;门槛写在这里而不改内容表,内容轮补池子后自动生效。
+     */
+    private boolean allVariantsOfOne(Map<String, GardenCodex> rows) {
+        for (GardenCodex row : rows.values()) {
+            int combos = variantCombos(row.getCropCode());
+            if (combos < 4) {
+                continue;
+            }
+            if (splitCodes(row.getVariantCodes()).size() >= combos) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 该作物变体池的组合数(位点取值数相乘;没有池 = 0) */
+    private int variantCombos(String cropCode) {
+        if (content.variants() == null || content.variants().pools() == null) {
+            return 0;
+        }
+        Map<String, List<String>> pool = content.variants().pools().get(cropCode);
+        if (pool == null) {
+            return 0;
+        }
+        int combos = 1;
+        for (List<String> values : pool.values()) {
+            if (values != null && !values.isEmpty()) {
+                combos *= values.size();
+            }
+        }
+        return combos;
+    }
+
+    private int recipeCount() {
+        return content.recipes() == null || content.recipes().recipes() == null
+                ? 0 : content.recipes().recipes().size();
+    }
+
+    /** 已做成「家传」的食谱数(同一道菜 COOK 次数 ≥ family_heirloom_cooks) */
+    private int heirloomRecipes(Long familyId) {
+        if (content.recipes() == null || content.recipes().recipes() == null) {
+            return 0;
+        }
+        Map<String, Integer> cooks = new HashMap<>();
+        for (GardenLog row : logMapper.selectList(new LambdaQueryWrapper<GardenLog>()
+                .eq(GardenLog::getFamilyId, familyId)
+                .eq(GardenLog::getAction, "COOK"))) {
+            if (row.getCropCode() != null) {
+                cooks.merge(row.getCropCode(), 1, Integer::sum);
+            }
+        }
+        int heirloomAt = content.recipes().familyHeirloomCooks();
+        int done = 0;
+        for (RecipeDef r : content.recipes().recipes()) {
+            if (cooks.getOrDefault(r.code(), 0) >= heirloomAt) {
+                done++;
+            }
+        }
+        return done;
+    }
+
+    /** 集齐的阶段套数(与图鉴面板同一套分组) */
+    private int codexSetCount(Map<String, GardenCodex> rows) {
+        return GardenCodexSets.completed(GardenCodexSets.stageSets(content.crops()), code -> {
+            GardenCodex row = rows.get(code);
+            return row != null && row.getHarvestCnt() != null && row.getHarvestCnt() >= 1;
+        }).size();
+    }
+
+    private boolean hasAction(Long familyId, String action) {
+        return logMapper.selectCount(new LambdaQueryWrapper<GardenLog>()
+                .eq(GardenLog::getFamilyId, familyId)
+                .eq(GardenLog::getAction, action)) > 0;
+    }
+
+    private Set<String> splitCodes(String csv) {
+        Set<String> out = new HashSet<>();
+        if (csv == null || csv.isBlank()) {
+            return out;
+        }
+        for (String part : csv.split(",")) {
+            String code = part.trim();
+            if (!code.isEmpty()) {
+                out.add(code);
+            }
+        }
+        return out;
     }
 
     private boolean everyMemberPlanted(Long familyId) {

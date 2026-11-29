@@ -1,0 +1,33 @@
+{
+  "note": "成就墙(玩法稿 §15.4)与常客里程碑(§4.4)。**判定全部读已有数据**(快照 / 图鉴 / 成员 / 地块 / 本次动作参数),不读 180 天会清理的日志;**不新增表**——首次达成写一条 garden_log 标记行(action=ACHIEVE,crop_code=成就码,清理豁免),列表按标记行给「获得日期」。成就只记账,技能点仍走既有的 18 点一次性奖励(oneTime 同一批码),不重复发。里程碑只给物不给点、断签不清零。",
+  "achievements": [
+    {"code": "firstHarvest", "group": "开端", "name": "第一茬", "target": "收获第一茬作物"},
+    {"code": "firstSell", "group": "开端", "name": "第一次卖出", "target": "把第一份收成卖出去"},
+    {"code": "firstVariant", "group": "开端", "name": "第一株变体", "target": "收到一株不是常见档的变体"},
+    {"code": "firstCook", "group": "开端", "name": "第一道菜", "target": "做一道食谱或材料"},
+    {"code": "everyMemberPlanted", "group": "家庭", "name": "每双手都下过种", "target": "家里每个人都亲手种过一株"},
+    {"code": "starterDone", "group": "家庭", "name": "起步十二条", "target": "领完起步任务的十二个信封"},
+    {"code": "care30Days", "group": "坚持", "name": "连着三十天有人来看", "target": "连续 30 天有人照料"},
+    {"code": "harvest10Day", "group": "坚持", "name": "单日十连收", "target": "一天里收满十茬"},
+    {"code": "dormancyHarvest", "group": "坚持", "name": "休眠期的一次收成", "target": "在休眠窗里照常收获"},
+    {"code": "venueComplete", "group": "坚持", "name": "一个场域满编", "target": "把任意一个场域的地块全部种满"},
+    {"code": "allVenuesComplete", "group": "坚持", "name": "全园满编", "target": "所有已解锁场域同时种满"},
+    {"code": "codexHalf", "group": "收藏", "name": "图鉴过半", "target": "图鉴收满一半"},
+    {"code": "allVariantsOfOne", "group": "收藏", "name": "一种作物的全部变体", "target": "集齐任意一种作物的全部变体"},
+    {"code": "halfRecipes", "group": "收藏", "name": "食谱做一半", "target": "把一半食谱做成家传"},
+    {"code": "codexSets3", "group": "收藏", "name": "收齐三套", "target": "图鉴里收齐三套"},
+    {"code": "sold2000", "group": "收藏", "name": "卖出两千园币", "target": "累计卖出 2000 园币"},
+    {"code": "pointsExchanged100", "group": "收藏", "name": "换出一百积分", "target": "用园币换出 100 积分"},
+    {"code": "firstFinalRite", "group": "收藏", "name": "第一次年终仪式", "target": "走完第一次年终收尾"}
+  ],
+  "milestones": [
+    {"code": "DAYS_7", "days": 7, "name": "第七天", "reward_text": "一包应季种子", "reward": {"kind": "SEED", "crop": "MINT"}},
+    {"code": "DAYS_14", "days": 14, "name": "第十四天", "reward_text": "一包应季种子", "reward": {"kind": "SEED", "crop": "LETTUCE"}},
+    {"code": "DAYS_21", "days": 21, "name": "第二十一天", "reward_text": "窗台摆件一枚", "reward": {"kind": "ORNAMENT", "item": "WINDOW_CHARM", "name": "窗台小摆件"}},
+    {"code": "DAYS_28", "days": 28, "name": "第二十八天", "reward_text": "一包应季种子(保底稀有变体见遗留)", "reward": {"kind": "SEED", "crop": "STRAWBERRY"}},
+    {"code": "DAYS_60", "days": 60, "name": "第六十天", "reward_text": "墙面挂饰一件", "reward": {"kind": "ORNAMENT", "item": "WALL_HANGING", "name": "墙面挂饰"}},
+    {"code": "DAYS_100", "days": 100, "name": "第一百天", "reward_text": "一封旧信", "reward": {"kind": "ORNAMENT", "item": "OLD_LETTER", "name": "一封旧信"}},
+    {"code": "DAYS_200", "days": 200, "name": "第二百天", "reward_text": "一次免费工具改造(券)", "reward": {"kind": "ORNAMENT", "item": "TOOL_REMAKE", "name": "工具改造券"}},
+    {"code": "DAYS_365", "days": 365, "name": "一周年", "reward_text": "年鉴(与年终仪式合并)", "reward": {"kind": "ORNAMENT", "item": "YEARBOOK", "name": "年鉴"}}
+  ]
+}

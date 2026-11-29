@@ -9,8 +9,10 @@ import com.ihomy.garden.core.GardenGrowth;
 import com.ihomy.garden.core.GardenMail;
 import com.ihomy.garden.core.GardenSeason;
 import com.ihomy.garden.core.GardenSolarEvents;
+import com.ihomy.garden.core.GardenWarnings;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.content.CropDef;
+import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
 import com.ihomy.garden.content.VenueDef;
 import com.ihomy.garden.dto.GardenEntryVO;
@@ -28,6 +30,7 @@ import com.ihomy.garden.entity.GardenWorld;
 import com.ihomy.garden.mapper.GardenInventoryMapper;
 import com.ihomy.garden.mapper.GardenPlotMapper;
 import com.ihomy.garden.mapper.GardenWalletMapper;
+import com.ihomy.garden.mapper.GardenWorldMapper;
 import com.ihomy.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -59,7 +62,12 @@ public class GardenQueryService {
     private final GardenContent content;
     private final GardenGrowthService growth;
     private final GardenPlotAssembler assembler;
+    private final GardenPointsService gardenPoints;
+    private final GardenToolService tools;
+    private final GardenBuffService buffs;
+    private final GardenCodexService codex;
     private final SysUserMapper sysUserMapper;
+    private final GardenWorldMapper worldMapper;
     private final ObjectMapper objectMapper;
 
     /** 首页便签状态(FR-32 ①):MAIL 有信 / CARE 待照料 / CALM 平静 */
@@ -89,7 +97,8 @@ public class GardenQueryService {
             }
             VenueDef venue = content.venue(p.getVenue());
             GardenWeatherEvents.Event weatherEvent = growth.weatherEventOf(familyId, p.getVenue(),
-                    venue != null && venue.indoor(), p.getLastWateredAt(), p.getPlantedAt(), now);
+                    venue != null && venue.indoor(), p.getLastWateredAt(), p.getPlantedAt(), now,
+                    p.getFacility());
             GardenGrowth.GrowthView g = GardenGrowth.evaluate(
                     crop.durationHours(), crop.soilPreference(), crop.soilCompatible(), crop.hardiness(),
                     crop.seasons(), crop.seasonMultBp(), crop.offSeasonMultBp(), season, p.getVenue(),
@@ -97,7 +106,8 @@ public class GardenQueryService {
                     p.getPrepared() != null && p.getPrepared() == 1, p.getSoilType(),
                     p.getPlantedAt(), p.getLastWateredAt(), p.getCareBoostMinutes(), now, events, weatherEvent,
                     growth.tempStressBpOf(familyId, crop.code(),
-                            (venue != null && venue.indoor()) || "GREENHOUSE".equals(p.getVenue())));
+                            (venue != null && venue.indoor()) || "GREENHOUSE".equals(p.getVenue())),
+                    facilityBpOf(p, season));
             if (g.harvestable()) {
                 harvestReady = true;
                 needsCare = true;
@@ -123,17 +133,30 @@ public class GardenQueryService {
         GardenMetaVO vo = new GardenMetaVO();
         vo.setContentVersion(content.contentVersion());
         Map<String, Object> caps = new LinkedHashMap<>();
-        caps.put("points", false);   // 积分闸门 P2(架构分册 §30.4)
+        // 园币兑积分已实装(§12.3,POST /garden/points/exchange),登录后能力即为真
+        caps.put("points", userId != null && familyId != null);
         caps.put("fridge", false);   // 入厨 P2
+        // 变体 / 邻作 / 重茬是 P2 种植深度,内容表与接口都已上线(§5.3/§6.1)
+        caps.put("variant", true);
+        caps.put("intercrop", true);
+        caps.put("warnings", true);  // 灾害预警(§8.4,全景 world.warnings)
         // 天气:家庭配置了坐标且天气源可用即 true(照料倍率随天气生效,契约 §10)
         caps.put("weather", userId != null && familyId != null
                 && growth.weatherOf(familyId) != null);
         caps.put("notify", true);    // 通知通道可用(轻提示,FR-34)
+        // P3 工具箱:八件工具 / 灶台(食谱)/ 短效增益 / 图鉴三层 / 成就墙,端点全在本轮上线
+        caps.put("tools", true);
+        caps.put("cook", true);
+        caps.put("buffs", true);
+        caps.put("codex", true);
+        caps.put("achievements", true);
         caps.put("photo", false);
         caps.put("registry", false);
         caps.put("realtime", null);  // WS 推送后续接入;此前客户端轮询
         caps.put("p2pSignal", false);
         vo.setCapabilities(caps);
+        vo.setContent(content.cropStats());   // 作物总数 / 类分布 / 逐阶分布(前端不写死 86)
+        vo.setFacilities(facilityCatalog());  // 四件设施目录(§14.4):价格 / 解锁阶段 / 效果文案
         if (userId != null && familyId != null) {
             GardenWorld world = worldService.ensureWorld(familyId);
             Map<String, Object> w = new LinkedHashMap<>();
@@ -161,7 +184,8 @@ public class GardenQueryService {
         Map<String, Object> w = new LinkedHashMap<>();
         w.put("worldId", world.getWorldId());
         w.put("cycleStartAt", cycleStartOf(world));
-        w.put("stage", worldService.stageOf(world));
+        int stage = worldService.stageOf(world);
+        w.put("stage", stage);
         // 节气与推进(详细设计 §1/§2):termCount=建号后已交接的节气个数
         int termCount = growth.termCount(world.getSettings());
         var currentTerm = growth.currentTerm(world.getSettings());
@@ -188,6 +212,8 @@ public class GardenQueryService {
         // 技能点(§4.2.6:GET /garden 返回可用点数和已投入级数;等级不显示,§4.4)
         player.put("pointsAvailable", ((Number) points.get("pointsAvailable")).intValue());
         player.put("pointsSpent", ((Number) points.get("pointsSpent")).intValue());
+        // 园币兑积分的口径与今日用量(§12.3):兑换面板一屏画得出来,不用再打一次 /garden/points
+        player.putAll(gardenPoints.caps(familyId, me));
         vo.setPlayer(player);
 
         List<PlotVO> plots = new ArrayList<>();
@@ -198,7 +224,7 @@ public class GardenQueryService {
         for (GardenPlot p : plotsOf(familyId)) {
             VenueDef vd0 = content.venue(p.getVenue());
             GardenWeatherEvents.Event weatherEvent = growth.weatherEventOf(familyId, p.getVenue(),
-                    vd0 != null && vd0.indoor(), p.getLastWateredAt(), p.getPlantedAt(), now);
+                    vd0 != null && vd0.indoor(), p.getLastWateredAt(), p.getPlantedAt(), now, p.getFacility());
             plots.add(assembler.toVO(p, now, me.getPlayerUid(), nicknames, season, events, weatherEvent));
         }
         plots.sort(Comparator.comparing((PlotVO pv) -> pv.getVenue() + String.format("%02d", pv.getSlotNo())));
@@ -239,6 +265,10 @@ public class GardenQueryService {
             w.put("weather", null);
         }
 
+        // 灾害预警(玩法稿 §8.4):霜冻 + 干旱合并成「今晚照料清单」,只报块数与明码标价的解法;
+        // 一天一条 = 该家庭当天第一次拿到预警时 notify=true(settings.warned_date 条件 UPDATE 打卡)
+        vo.setWarnings(warningsOf(familyId, plots, weather, stage, today));
+
         // 猫(FR-36 情绪层):只睡空盆,位置 = f(节气, 时段, 已解锁场域),零存储确定性
         List<GardenCat.Candidate> catCandidates = new ArrayList<>();
         List<String> catAreas = new ArrayList<>();
@@ -264,14 +294,85 @@ public class GardenQueryService {
         catMap.put("posture", cat.posture());
         vo.setCat(catMap);
 
+        // 图鉴三层加成(§4.3):成长乘子的一个独立因子,面板与地块一致,全景给一次总数
+        int codexBp = codex.growthBp(familyId);
+        if (codexBp != 100) {
+            w.put("codexBp", codexBp);
+        }
+        // 在手短效增益(§14.2):含被上限挤掉的条目,面板要能解释「吃了为什么没生效」
+        vo.setBuffs(buffs.activeRows(familyId));
+
         fillInventory(vo, familyId);
-        fillShop(vo, season);
-        vo.setLetters(deskLetters(world, today));
+        fillShop(vo, season, stage);
+        vo.setLetters(deskLetters(world, today, stage));
         return vo;
     }
 
-    /** 窗台影子快照(FR-33):登录者本人那间房;含空盆;不含 cropCode 与光照参数 */
-    public Map<String, Object> silhouette(Long familyId, Long userId) {
+    /**
+     * 灾害预警(玩法稿 §8.4):两条铁律——只给对策不给恐慌(报块数 + 明码标价的解法)、
+     * 只报玩得起的解法(抗寒剂要薰衣草,没到那一阶就不提)。
+     * <ul>
+     *   <li><b>霜冻</b>:今日最低温 ≤ 0℃ + 露天在种 + 没盖保温棚 → 报块数与盖棚总价;</li>
+     *   <li><b>干旱</b>:地块 thirsty + 今日晴(雨天不提醒,天在浇)→ 报块数,浇水不要钱;</li>
+     *   <li>两条同时有 → 合并成一条「今晚照料清单」;</li>
+     *   <li>「一天一条」:当天第一次拿到预警才把 notify 置真并打卡,后来的全景只带信息不重复推送。</li>
+     * </ul>
+     */
+    private Map<String, Object> warningsOf(Long familyId, List<PlotVO> plots, Map<String, Object> weather,
+                                           int stage, LocalDate today) {
+        Integer tempMin = growth.tempMinToday(familyId);
+        FacilityDef greenhouse = content.facility("GREENHOUSE");
+        int greenhousePrice = greenhouse == null ? 0 : greenhouse.price();
+        int uncovered = 0;
+        int thirsty = 0;
+        for (PlotVO p : plots) {
+            VenueDef vd = content.venue(p.getVenue());
+            boolean outdoor = !(vd != null && vd.indoor()) && !"GREENHOUSE".equals(p.getVenue());
+            if (!outdoor) {
+                continue;
+            }
+            if (p.getCropCode() != null && !"GREENHOUSE".equals(p.getFacility())) {
+                uncovered++;
+            }
+            if (p.isThirsty()) {
+                thirsty++;
+            }
+        }
+        String condition = weather == null ? null : (String) weather.get("condition");
+        boolean clearToday = condition == null || "clear".equals(condition);
+        // 抗寒剂要薰衣草:没解锁这一阶就不提「还有个便宜解法」,免得给玩家一个买不到的建议
+        CropDef lavender = content.crop("LAVENDER");
+        boolean antiHint = lavender != null && lavender.unlockStage() <= stage;
+
+        GardenWarnings.Warning merged = GardenWarnings.merge(
+                GardenWarnings.frost(tempMin, uncovered, greenhousePrice, antiHint),
+                GardenWarnings.drought(thirsty, clearToday));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("code", merged == null ? null : merged.code());
+        out.put("title", merged == null ? null : merged.title());
+        out.put("text", merged == null ? null : merged.text());
+        out.put("plotCount", merged == null ? 0 : merged.plotCount());
+        out.put("solutionCode", merged == null ? null : merged.solutionCode());
+        out.put("solutionName", merged == null ? null : merged.solutionName());
+        out.put("solutionPrice", merged == null ? 0 : merged.solutionPrice());
+        out.put("extraHint", merged == null ? null : merged.extraHint());
+        out.put("tempMinC", tempMin);
+        out.put("uncoveredPlots", uncovered);
+        out.put("thirstyPlots", thirsty);
+        boolean notify = false;
+        if (merged != null) {
+            try {
+                notify = worldMapper.claimWarnedDay(familyId, today) > 0;
+            } catch (Exception e) {
+                log.warn("[garden] warnings 打卡失败 familyId={}", familyId);
+            }
+        }
+        out.put("notify", notify);
+        return out;
+    }
+
+    /** 窗台影子快照(FR-33):登录者本人那间房;含空盆;不含 cropCode 与光照参数 */    public Map<String, Object> silhouette(Long familyId, Long userId) {
         GardenWorld world = worldService.ensureWorld(familyId);
         GardenMember me = worldService.requireMember(familyId, userId);
         LocalDateTime now = LocalDateTime.now();
@@ -309,6 +410,35 @@ public class GardenQueryService {
 
     // ---------- 内部 ----------
 
+    /** 设施目录(meta 下发):前端画设施面板用,不必把价格/效果文案写死在客户端 */
+    private List<Map<String, Object>> facilityCatalog() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (FacilityDef f : content.facilities()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", f.code());
+            m.put("name", f.name());
+            m.put("price", f.price());
+            m.put("unlockStage", f.unlockStage());
+            m.put("effect", f.effect());
+            m.put("effectText", f.effectText());
+            if (f.winterGrowthBp() != null) {
+                m.put("winterGrowthBp", f.winterGrowthBp());
+            }
+            if (f.fertilizeCostBp() != null) {
+                m.put("fertilizeCostBp", f.fertilizeCostBp());
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** 地块设施成长乘子(保温棚冬季 ×1.25;其余 100),与全景/收获同一处口径 */
+    private int facilityBpOf(GardenPlot p, String season) {
+        FacilityDef f = content.facility(p.getFacility());
+        return GardenGrowth.facilityGrowthBp(p.getFacility(), season,
+                f == null ? 100 : f.winterGrowthBpOr100());
+    }
+
     private List<GardenPlot> plotsOf(Long familyId) {
         return plotMapper.selectList(new LambdaQueryWrapper<GardenPlot>()
                 .eq(GardenPlot::getFamilyId, familyId)
@@ -342,13 +472,13 @@ public class GardenQueryService {
                 + growth.warehouseBonus(familyId));
     }
 
-    private void fillShop(GardenPanoramaVO vo, String season) {
+    private void fillShop(GardenPanoramaVO vo, String season, int stage) {
         Map<String, Integer> packs = new HashMap<>();
         for (GardenItemVO s : vo.getSeeds()) {
             packs.merge(s.getCropCode(), s.getQty(), Integer::sum);
         }
         List<ShopItemVO> shop = new ArrayList<>();
-        for (CropDef c : content.unlockedCrops()) {
+        for (CropDef c : content.unlockedCrops(stage)) {
             ShopItemVO item = new ShopItemVO();
             item.setCode(c.code());
             item.setName(c.name());
@@ -371,7 +501,7 @@ public class GardenQueryService {
     }
 
     /** 桌上的信:未拆(可拆/可补)+ 旧便签(可读无奖励,text 确定性推导) */
-    private List<LetterVO> deskLetters(GardenWorld world, LocalDate today) {
+    private List<LetterVO> deskLetters(GardenWorld world, LocalDate today, int stage) {
         LocalDate cycleStart = cycleStartOf(world);
         LocalDate earliest = today.minusDays(GardenConst.MAIL_BACKFILL_DAYS);
         if (cycleStart != null && cycleStart.isAfter(earliest)) {
@@ -388,7 +518,7 @@ public class GardenQueryService {
                 vo.setType("PENDING");
             } else {
                 GardenMail.Letter letter = GardenMail.deriveForDate(world.getWorldId(), d, cycleStart,
-                        content.unlockedCrops(), content.mail());
+                        content.unlockedCrops(stage), content.mail());
                 vo.setType(letter.type());
                 vo.setText(letter.text());
                 vo.setSignature(letter.signature());
