@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { deskLanes, pawStepCount, pawTrailDelay, pawTrailFits, placeDeskItems, placePawTrail, sampleDeskPlan } from './deskSpace'
+import {
+  deskLanes,
+  deskSeatFits,
+  pawStepCount,
+  pawTrailDelay,
+  pawTrailFits,
+  placeDeskItems,
+  placePawTrail,
+  sampleDeskPlan,
+} from './deskSpace'
 
 const photos = Array.from({ length: 5 }, (_, i) => ({ kind: 'photo', key: i }))
 const large = deskLanes(1920, 900, 220, { left: 520, right: 1620 })
@@ -84,6 +93,15 @@ describe('window desk margins', () => {
       expect(y + r).toBeLessThanOrEqual(900)
     }
     expect(placeDeskItems(photos, plan, large, [])).toEqual(placed)
+  })
+
+  it('keeps a seat on navigation and hides it where the next page needs its space', () => {
+    const [seat] = placeDeskItems([{ kind: 'note' }], [{ side: 0, u: 0.5, v: 0.5, angle: 0 }], large, [])
+    const button = { left: seat.x - 5, right: seat.x + 5, top: seat.y - 5, bottom: seat.y + 5 }
+    expect(deskSeatFits(seat, large, [button], [])).toBe(false)
+    expect(deskSeatFits(seat, large, [], [{ ...button, left: 220, right: 1000 }])).toBe(false)
+    expect(deskSeatFits(seat, deskLanes(1920, 900, 220, { left: 220, right: 1700 }), [], [])).toBe(false)
+    expect(deskSeatFits(seat, large, [], [])).toBe(true)
   })
 
   it('tilts objects at a wider random angle capped at 30 degrees', () => {

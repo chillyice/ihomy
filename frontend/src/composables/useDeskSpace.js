@@ -1,7 +1,7 @@
 import { onMounted, onBeforeUnmount, shallowRef, toValue, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDevice } from './useDevice'
-import { DESK_FLOATS, deskLanes, placeDeskItems } from '@/utils/deskSpace'
+import { DESK_FLOATS, deskLanes, deskSeatFits, placeDeskItems } from '@/utils/deskSpace'
 
 const CENTER =
   '.gc-studio,.app-main > .page,.window-content :is(.mobile-tab-content,.mobile-sub-content) > .page,.elder-home,.login-card,.kada > .kwrap,.bp > .bpwrap'
@@ -45,10 +45,11 @@ export function useDeskSpace(items, plan) {
   let nodes, resize, attributes, tree
   let controls = []
   let layout
+  let measuredPlan
 
   function clearScene() {
     sceneAvailable.value = false
-    layout = null
+    if (layout) layout.host = null
     if (placements.value.length) placements.value = []
   }
   function collect() {
@@ -105,17 +106,14 @@ export function useDeskSpace(items, plan) {
     const objects = toValue(items)
     const slots = toValue(plan)
     const keys = JSON.stringify(objects.map((item) => item.key))
-    // Keep the chosen viewport coordinates even when scrolling changes the controls beneath them.
-    if (
+    const sameSeats =
       layout &&
-      layout.path === route.fullPath &&
-      layout.host === (host || board) &&
-      layout.width === width &&
-      layout.navRight === navRight &&
       layout.plan === slots &&
       layout.keys === keys &&
-      (layout.height === height || (isMobile.value && placements.value.length && placements.value.every((p) => p.y + p.size / 2 <= height)))
-    ) {
+      layout.width === width &&
+      (layout.height === height || (isMobile.value && layout.seats.every((p) => p.y + p.size / 2 <= height)))
+    // Keep the chosen viewport coordinates even when scrolling changes the controls beneath them.
+    if (sameSeats && layout.path === route.fullPath && layout.host === (host || board) && layout.navRight === navRight) {
       if (layout.objects !== objects || layout.height !== height) {
         const byKey = new Map(objects.map((item) => [item.key, item]))
         placements.value = placements.value.map((p) => ({ ...p, height, item: byKey.get(p.item.key) }))
@@ -124,8 +122,10 @@ export function useDeskSpace(items, plan) {
       }
       return
     }
-    if (!layout || layout.plan !== slots || layout.path !== route.fullPath) sceneRevision.value++
-    layout = { path: route.fullPath, host: host || board, width, height, navRight, plan: slots, keys, objects }
+    if (measuredPlan !== slots) {
+      measuredPlan = slots
+      sceneRevision.value++
+    }
     const lanes = deskLanes(width, height, navRight, center)
     const cards = nodes.cards.map(visibleRect).filter(Boolean)
     const objectObstacles = nodes.floats.concat(nodes.rails).map(visibleRect).filter(Boolean)
@@ -138,9 +138,11 @@ export function useDeskSpace(items, plan) {
     }
     // 自由画板没有固定正文列，按候选高度附近的卡片实测剩余空间。
     const objectLanes = board && !center ? deskLanes(width, height, navRight, null, width) : lanes
-    const next = placeDeskItems(objects, slots, objectLanes, objectObstacles, cards)
-    if (!next.length) layout = null
-    placements.value = next.map((seat) => ({ ...seat, width, height, navRight }))
+    const seats = sameSeats ? layout.seats : placeDeskItems(objects, slots, objectLanes, objectObstacles, cards)
+    const visible = sameSeats ? seats.filter((seat) => deskSeatFits(seat, objectLanes, objectObstacles, cards)) : seats
+    layout = seats.length ? { path: route.fullPath, host: host || board, width, height, navRight, plan: slots, keys, objects, seats } : null
+    const byKey = new Map(objects.map((item) => [item.key, item]))
+    placements.value = visible.map((seat) => ({ ...seat, item: byKey.get(seat.item.key), width, height, navRight }))
   }
   function schedule() {
     if (running && !document.hidden && !frame) frame = requestAnimationFrame(measure)
@@ -195,6 +197,7 @@ export function useDeskSpace(items, plan) {
     cancelAnimationFrame(frame)
     frame = 0
     clearScene()
+    layout = null
     nodes = null
   }
   watch([() => toValue(items), () => toValue(plan), () => route.fullPath], schedule, { flush: 'post' })

@@ -9,8 +9,8 @@
       :inert="modalOpen"
       :aria-hidden="modalOpen || undefined"
     >
-      <Transition mode="out-in" :css="false" appear @enter="slideIn" @leave="slideOut" @enter-cancelled="stopSlide">
-        <div v-if="placements.length" :key="sceneKey">
+      <Transition mode="out-in" :css="false" @enter="slideIn" @leave="slideOut" @enter-cancelled="stopSlide">
+        <div :key="sceneRevision">
           <router-link
             v-for="({ item, x, y, size, cropWidth, angle, edge }, index) in placements"
             :key="item.key"
@@ -90,14 +90,6 @@ const arrangement = () => props.arrangement
 const { candidates } = useDeskObjects(true, () => props.destinations, arrangement)
 const drawable = computed(() => candidates.value.filter((item) => imageOf(item) && !missingImages.value.has(imageOf(item))))
 const { placements: seats, modalOpen, sceneAvailable, sceneRevision } = useDeskSpace(drawable, () => props.plan)
-// Use the measured seats (before any manual drag). Background refreshes that only
-// change a label can patch in place. A new illustration or layout swaps the group.
-const sceneKey = computed(() =>
-  JSON.stringify([
-    sceneRevision.value,
-    ...seats.value.map(({ item, x, y, angle, edge }) => [item.key, imageOf(item), item.paperTone, x, y, angle, edge]),
-  ]),
-)
 
 const route = useRoute()
 const temporaryPositions = shallowRef({})
@@ -185,7 +177,7 @@ function slideGroup(group, entering, done) {
     done()
     syncCasters()
   }
-  if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!nodes.length || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     // Vue must mount the out-in placeholder before completing a zero-duration leave.
     queueMicrotask(finish)
     return

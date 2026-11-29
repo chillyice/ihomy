@@ -70,13 +70,35 @@ function turnedRadius(size, angle = 0) {
   return Math.ceil((size / 2) * tiltSpread(angle)) + 5
 }
 
+function edgePeek(width) {
+  return Math.round(Math.min(44, Math.max(28, width * 0.045)))
+}
+
+// A new page can cover a seat. Hide it there and keep its coordinates for the return trip.
+export function deskSeatFits(seat, lanes, obstacles, cards) {
+  const lane = lanes[seat.edge === 'left' ? 0 : 1]
+  const peek = edgePeek(lanes[1].right)
+  const radius = turnedRadius(seat.size, seat.angle)
+  const box = bounds(seat.x, seat.y, radius)
+  if (seat.cropWidth) {
+    box.left = seat.x - seat.cropWidth / 2
+    box.right = seat.x + seat.cropWidth / 2
+  }
+  const leftEdge = seat.edge === 'left'
+  if (box.left < lane.left - (leftEdge ? 0 : peek) || box.right > lane.right + (leftEdge ? peek : 0)) return false
+  if (obstacles.some((other) => overlaps(box, other))) return false
+  return !cards.some(
+    (card) => card.top < box.bottom && box.top < card.bottom && (leftEdge ? box.right > card.left + peek : box.left < card.right - peek),
+  )
+}
+
 function* deskSeats(item, slot, lanes, obstacles, cards) {
   const { right: width, bottom: height } = lanes[1]
   const scale = DESK_OBJECT_PROFILES[item.kind]?.sizeRatio ?? 0.85
   const preferred = Math.round(Math.min(480, Math.max(180, height * (381 / 914))) * scale)
   const spread = tiltSpread(slot.angle)
   const maxRadius = turnedRadius(preferred, slot.angle)
-  const peek = Math.round(Math.min(44, Math.max(28, width * 0.045)))
+  const peek = edgePeek(width)
   const near = 0.14 + slot.u * 0.1
   const bands = [near, 1 - near, 0.32, 0.68, 0.08, 0.92]
   for (const side of [slot.side, 1 - slot.side]) {
