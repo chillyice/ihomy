@@ -26,6 +26,7 @@
         v-if="lightLayerOpacity > 0 || stormLight"
         :key="stormLight ? 'lightning' : 'sun'"
         :scene="stormLight ? LIGHTNING_SOURCE : sunScene"
+        :sun-move-ms="lightTestMode && !lightTestPaused ? testStepMs : undefined"
         :weather="weatherMode"
         :softness="stormLight ? undefined : skyLight.softness"
         :calibration="windowCalibration"
@@ -168,6 +169,8 @@ if (!light) {
 const {
   sunScene,
   lightTestMode,
+  lightTestPaused,
+  testStepMs,
   deskCasters,
   windowSashes,
   lampMask,

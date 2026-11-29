@@ -24,6 +24,13 @@ export function weatherClosesWindow(weather) {
   return scales.some((scale) => Number(scale) >= 6) || Number.parseFloat(weather.nowFull?.windSpeed ?? weather.windSpeed) >= 39
 }
 
+// The tip follows an arc about the hinge, including between two stationary poses.
+export function sashAtAngle(sash, angle) {
+  if (!angle) return sash
+  const span = sash.latch - sash.hinge
+  return { ...sash, angle, tipX: sash.hinge + span * Math.cos(angle), depth: Math.abs(span) * Math.sin(angle) }
+}
+
 export function chooseWindowSashes(allowClosed, random = Math.random) {
   if (allowClosed && random() < 0.45) return CASEMENTS
   const openings = ['left', 'right', 'both'][Math.floor(random() * 3)]
@@ -31,11 +38,6 @@ export function chooseWindowSashes(allowClosed, random = Math.random) {
     const side = index === 0 ? 'left' : 'right'
     if (openings !== 'both' && openings !== side) return sash
     const angle = ((30 + random() * 45) * Math.PI) / 180
-    const span = sash.latch - sash.hinge
-    return {
-      ...sash,
-      tipX: sash.hinge + span * Math.cos(angle),
-      depth: Math.abs(span) * Math.sin(angle),
-    }
+    return sashAtAngle(sash, angle)
   })
 }

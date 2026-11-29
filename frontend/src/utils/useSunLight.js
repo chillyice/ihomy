@@ -174,6 +174,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
   )
   // 光照测试模式:开启后可手动控制 slotIdx 循环
   const testSpeed = ref(1)
+  const testStepMs = computed(() => 208 / testSpeed.value)
   const weather = ref(null)
   const weatherDetail = ref(null)
   const previewWeather = ref(null)
@@ -326,7 +327,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     testTimer = setInterval(() => {
       previewSample.value = null
       previewSlot.value = (slotIdx.value + 1) % previewSunInfo.value.slots.length
-    }, 208 / testSpeed.value)
+    }, testStepMs.value)
   }
   const startLightTest = () => {
     if (!canUseLight() || lightTestMode.value) return
@@ -775,6 +776,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     windowCalibration,
     lightTestPaused,
     testSpeed,
+    testStepMs,
     setTestSpeed,
     weatherMode,
     cloudFlicker,
