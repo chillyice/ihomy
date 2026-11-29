@@ -4565,3 +4565,30 @@ CREATE TABLE IF NOT EXISTS `game_homestead_quest_exchange` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_code` (`user_id`, `exchange_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活凭证兑换所每周限购计数';
+
+-- ------------------------------------------------------------
+-- V15.61 小院慢生活存档整体重置(reset_v18,产品已确认):
+--   内容与结构整体换代后旧档无从对齐(工具/技能/装备编码全换),
+--   一次性清空全部玩家进度;守卫本身留在 meta,重跑迁移不再清档。
+-- ------------------------------------------------------------
+SET @hs_reset18 := (SELECT COUNT(*) = 0 FROM `game_homestead_meta` WHERE `k` = 'reset_v18');
+
+DELETE FROM `game_homestead_quest_state`    WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_quest_exchange` WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_quest_meta`     WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_carry`          WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_enhance_stat`   WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_rare_stat`      WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_buff`           WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_building`       WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_loadout`        WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_expedition`     WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_wear`           WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_gear`           WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_tool`           WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_item`           WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_skill`          WHERE @hs_reset18 = 1;
+DELETE FROM `game_homestead_player`         WHERE @hs_reset18 = 1;
+
+INSERT IGNORE INTO `game_homestead_meta` (`k`, `v`)
+VALUES ('reset_v18', DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s'));

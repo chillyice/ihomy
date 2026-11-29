@@ -3698,7 +3698,7 @@ CREATE TABLE `game_homestead_quest_exchange` (
 
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (
-  `k`          VARCHAR(48) NOT NULL COMMENT '键(存档重置守卫 reset_v16 / reset_v17)',
+  `k`          VARCHAR(48) NOT NULL COMMENT '键(存档重置守卫 reset_v16 / reset_v17 / reset_v18)',
   `v`          VARCHAR(64) NOT NULL COMMENT '值',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '写入时间',
   PRIMARY KEY (`k`)
