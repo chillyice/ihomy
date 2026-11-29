@@ -83,13 +83,42 @@
         :title="$t('games.homestead.offline.title')"
         :lock-scroll="false"
       >
-        <p class="hs-dialog-lead">{{ $t('games.homestead.offline.lead', { time: offlineTime }) }}</p>
-        <ul v-if="offlineInfo" class="hs-offline-list">
-          <li>{{ $t('games.homestead.offline.completions', { n: compact(offlineInfo.completions) }) }}</li>
-          <li v-if="offlineInfo.xpGained > 0">{{ $t('games.homestead.offline.xp', { n: compact(offlineInfo.xpGained) }) }}</li>
-          <li v-if="offlineInfo.levelUps > 0">{{ $t('games.homestead.offline.levels', { n: offlineInfo.levelUps }) }}</li>
-          <li v-if="offlineItems">{{ $t('games.homestead.offline.items', { list: offlineItems }) }}</li>
-        </ul>
+        <!-- 明细自上而下:离线时长 → 收集物品 → 各工作经验;行首方块是图标位,后续换真图标,先放符号/技能图标占位 -->
+        <div v-if="offlineInfo" class="hs-settle">
+          <div class="hs-settle-row is-lead">
+            <span class="hs-settle-icon" aria-hidden="true">⏱</span>
+            <span class="hs-settle-label">{{ $t('games.homestead.offline.durationLabel') }}</span>
+            <b class="hs-settle-value">{{ offlineTime }}</b>
+          </div>
+          <p class="hs-settle-note">
+            {{ $t('games.homestead.offline.completions', { n: compact(offlineInfo.completions) }) }}
+          </p>
+
+          <template v-if="offlineItemRows.length">
+            <h4 class="hs-settle-title">{{ $t('games.homestead.offline.itemsLabel') }}</h4>
+            <ul class="hs-settle-list">
+              <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row">
+                <span class="hs-settle-icon" aria-hidden="true">🎒</span>
+                <span class="hs-settle-name">{{ row.name }}</span>
+                <b class="hs-settle-value">×{{ compact(row.qty) }}</b>
+              </li>
+            </ul>
+          </template>
+
+          <template v-if="offlineXpRows.length">
+            <h4 class="hs-settle-title">{{ $t('games.homestead.offline.xpLabel') }}</h4>
+            <ul class="hs-settle-list">
+              <li v-for="row in offlineXpRows" :key="row.skill" class="hs-settle-row">
+                <span class="hs-settle-icon" aria-hidden="true">{{ row.icon }}</span>
+                <span class="hs-settle-name">{{ row.name }}</span>
+                <em v-if="row.levelUps > 0" class="hs-settle-up">
+                  {{ $t('games.homestead.offline.levels', { n: row.levelUps }) }}
+                </em>
+                <b class="hs-settle-value is-xp">+{{ compact(row.xp) }}</b>
+              </li>
+            </ul>
+          </template>
+        </div>
         <p v-if="offlineInfo && offlineInfo.capped" class="hs-dialog-note">{{ $t('games.homestead.offline.capped') }}</p>
         <p v-if="offlineInfo && offlineInfo.stopped" class="hs-dialog-note">{{ $t('games.homestead.offline.stopped') }}</p>
         <template #footer>
@@ -1591,9 +1620,29 @@ const offlineTime = computed(() => {
   if (span.unit === 'hourMinute') return t('games.homestead.duration.hourMinute', { h: span.value, m: span.rest })
   return t('games.homestead.duration.hour', { n: span.value })
 })
-const offlineItems = computed(() => {
-  const rows = offlineInfo.value?.items || []
-  return rows.map((row) => `${itemName(row.code)} ×${compact(row.qty)}`).join(listSep.value)
+const offlineItemRows = computed(() =>
+  (offlineInfo.value?.items || [])
+    .filter((row) => Number(row.qty) > 0)
+    .map((row) => ({ code: row.code, name: itemName(row.code), qty: Number(row.qty) })),
+)
+// 经验按服务端给的「工作所属技能」逐条列;老存档只回总量时退回当前工作的技能
+const offlineXpRows = computed(() => {
+  const rows = (offlineInfo.value?.skillXp || []).filter((row) => Number(row.xp) > 0)
+  const list = rows.length
+    ? rows
+    : (Number(offlineInfo.value?.xpGained) || 0) > 0 && currentAction.value
+      ? [{ skill: currentAction.value.skill, xp: offlineInfo.value.xpGained, levelUps: offlineInfo.value.levelUps }]
+      : []
+  return list.map((row) => {
+    const def = skillMap.value[row.skill] || {}
+    return {
+      skill: row.skill,
+      name: pickName(def, locale.value) || row.skill,
+      icon: def.icon || '✨',
+      xp: Number(row.xp) || 0,
+      levelUps: Number(row.levelUps) || 0,
+    }
+  })
 })
 
 // ---------- 取数与写操作 ----------
@@ -3065,6 +3114,81 @@ onBeforeUnmount(() => {
   padding-left: 18px;
   font-size: 12.5px;
   line-height: 1.8;
+}
+/* 回院结算明细:图标位(行首小方块)预留,先放符号/技能图标占位 */
+.hs-settle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.hs-settle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.hs-settle-icon {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgb(var(--color-brand-rgb) / 10%);
+  font-size: 12px;
+  line-height: 1;
+}
+.hs-settle-row.is-lead .hs-settle-icon {
+  background: rgb(var(--color-brand-rgb) / 16%);
+}
+.hs-settle-label {
+  color: var(--color-text-secondary);
+}
+.hs-settle-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hs-settle-value {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.hs-settle-value.is-xp {
+  color: var(--gs-accent);
+}
+.hs-settle-up {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgb(var(--color-brand-rgb) / 14%);
+  font-size: 10px;
+  font-style: normal;
+  line-height: 16px;
+  color: var(--gs-accent);
+}
+.hs-settle-title {
+  margin: 8px 0 2px;
+  padding-left: 30px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+.hs-settle-note {
+  margin: 0 0 0 30px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-tertiary);
+}
+.hs-settle-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .hs-rank {
   margin: 8px 0 0;

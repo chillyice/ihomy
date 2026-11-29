@@ -1225,7 +1225,7 @@ public class HomesteadService {
                 ? HomesteadConst.SPEED_BASE_BP
                 : HomesteadEngine.speedBp(skillOf(profile, current.skill()).getLevel(), bonus.speedBp()));
         out.put("market", marketView(profile));
-        out.put("offline", offlineView(settle));
+        out.put("offline", offlineView(settle, current));
         out.put("contentVersion", content.contentVersion());
         return out;
     }
@@ -1440,7 +1440,7 @@ public class HomesteadService {
     }
 
     /** 离线摘要只在离开够久且有实际产出时返回,前端据此弹一次结算卡片 */
-    private Map<String, Object> offlineView(HomesteadEngine.SettleResult settle) {
+    private Map<String, Object> offlineView(HomesteadEngine.SettleResult settle, ActionDef action) {
         if (settle == null || settle.completions() <= 0 || settle.elapsedMs() < OFFLINE_SUMMARY_MIN_MS) {
             return null;
         }
@@ -1448,6 +1448,18 @@ public class HomesteadService {
         view.put("completions", settle.completions());
         view.put("xpGained", settle.xpGained());
         view.put("levelUps", settle.levelUps());
+        // 经验按「工作所属技能」逐条下发:结算只补当前这一个工作,所以现在是一条;
+        // 前端按此渲染「各工作的经验」,将来多工作结算不用再改协议
+        List<Map<String, Object>> skillXp = new ArrayList<>();
+        if (action != null && settle.xpGained() > 0) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("skill", action.skill());
+            row.put("action", action.code());
+            row.put("xp", settle.xpGained());
+            row.put("levelUps", settle.levelUps());
+            skillXp.add(row);
+        }
+        view.put("skillXp", skillXp);
         view.put("elapsedMs", settle.elapsedMs());
         view.put("capped", settle.capped());
         view.put("stopped", settle.stopped());
