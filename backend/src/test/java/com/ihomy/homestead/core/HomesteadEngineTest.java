@@ -246,6 +246,18 @@ class HomesteadEngineTest {
     }
 
     @Test
+    void autoCarrySpanOnlyAppliesAfterItsStart() {
+        // 自动续用段:第 9 秒才开始生效、第 12 秒到期 → 前 9 秒 3 件(3000ms),后 3 秒 2 件(1500ms)
+        HomesteadBonus.BuffSpan refill =
+                new HomesteadBonus.BuffSpan("SPEED", "ALL", 10_000, T0 + 12_000, T0 + 9_000);
+        HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
+                CONTENT.action("PICK_TWIG"), 1, 0, 0, 0, T0, T0 + 12_000, Map.of(),
+                HomesteadBonus.NONE, List.of(refill), HomesteadConst.OFFLINE_CAP_MS, 0L);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(5, r.completions());
+    }
+
+    @Test
     void toolTierShortensActionTime() {
         // 工具每阶 +400bp:5 阶 = 2000bp,3000 × 10000 / 12000 向上取整 = 2500
         assertEquals(2500, HomesteadEngine.msPerItem(3000, 1, 2000));

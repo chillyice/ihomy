@@ -8223,6 +8223,140 @@
           ]
         }
       ]
+    },
+    {
+      "code": "LUNCHBOX",
+      "slot": "BOX",
+      "skill": null,
+      "require_level": 1,
+      "source": "DROP",
+      "power": 0,
+      "set": null,
+      "name": "食盒",
+      "name_en": "Lunchbox",
+      "desc": "竹篾编的双层食盒,出门干活时捎上两碗饭。",
+      "desc_en": "A two-tier bamboo lunchbox for a day in the fields.",
+      "effects": [],
+      "craft": null,
+      "dismantle": [
+        {
+          "item": "PINE_LOG",
+          "qty": 2
+        },
+        {
+          "item": "LINEN_CLOTH",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        }
+      ]
+    },
+    {
+      "code": "WATER_SKIN",
+      "slot": "SKIN",
+      "skill": null,
+      "require_level": 1,
+      "source": "DROP",
+      "power": 0,
+      "set": null,
+      "name": "水囊",
+      "name_en": "Water Skin",
+      "desc": "鞣得软韧的皮水囊,背在肩上晃着也不漏。",
+      "desc_en": "A soft-tanned leather water skin that never leaks.",
+      "effects": [],
+      "craft": null,
+      "dismantle": [
+        {
+          "item": "FLAX",
+          "qty": 2
+        },
+        {
+          "item": "WOOL",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        },
+        {
+          "coins": 0,
+          "materials": []
+        }
+      ]
     }
   ],
   "rarities": [

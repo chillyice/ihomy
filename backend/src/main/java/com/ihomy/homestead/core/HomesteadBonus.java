@@ -127,8 +127,17 @@ public final class HomesteadBonus {
         }
     }
 
-    /** 一条生效中的料理 buff(kind/target/bp/到期时刻) */
-    public record BuffSpan(String kind, String target, int bp, long expireAt) {
+    /**
+     * 一条生效中的料理 buff(kind/target/bp/到期时刻)。
+     * startAt 只有自动续用后的分段才填(前一段到期时刻);普通 buff 用 {@link Long#MIN_VALUE}
+     * 表示「本次结算整段都算它生效」。
+     */
+    public record BuffSpan(String kind, String target, int bp, long expireAt, long startAt) {
+
+        /** 老口径:没有起始时刻(整段结算都算它生效) */
+        public BuffSpan(String kind, String target, int bp, long expireAt) {
+            this(kind, target, bp, expireAt, Long.MIN_VALUE);
+        }
     }
 
     /**
@@ -365,7 +374,7 @@ public final class HomesteadBonus {
         int rare = 0;
         int power = 0;
         for (BuffSpan buff : buffs) {
-            if (buff == null || buff.expireAt() <= at) {
+            if (buff == null || buff.expireAt() <= at || buff.startAt() > at) {
                 continue;
             }
             if (!matches(buff.target(), skillCode, skillKind)) {
@@ -414,7 +423,8 @@ public final class HomesteadBonus {
      * target 是否命中当前动作:ALL 恒命中;GATHER / PROCESS 比技能类别;其余按技能码比。
      * 传入 skillCode 为 null(如 buff 匹配)时只认类别。
      */
-    private static boolean matches(String target, String skillCode, String skillKind) {
+    /** buff 目标是否作用于这个动作(服务端自动续用也用它判断「续了会不会白吃」) */
+    public static boolean matches(String target, String skillCode, String skillKind) {
         if (target == null || EffectKind.TARGET_ALL.equals(target)) {
             return true;
         }

@@ -17,7 +17,16 @@ public class HomesteadConsumeDTO {
     @Max(value = 99, message = "一次最多吃 99 份")
     private Integer qty = 1;
 
+    /** 从哪里取:BAG 背包(默认)/ CARRY 随身行囊 */
+    @Size(max = 8, message = "来源编码过长")
+    private String from;
+
     public int qtyOrOne() {
         return qty == null ? 1 : qty;
+    }
+
+    /** 是否从随身行囊取用(大小写不敏感) */
+    public boolean fromCarry() {
+        return from != null && "CARRY".equalsIgnoreCase(from.trim());
     }
 }

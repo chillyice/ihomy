@@ -59,6 +59,23 @@ public final class HomesteadConst {
             Map.entry("RING_B", "RING"),
             Map.entry("CHARM", "CHARM"));
 
+    /** 行囊家族码(蓝本按此家族计数;两个袋位独立,不占 12 格) */
+    public static final String CARRY_FAMILY = "CARRY";
+    /** 行囊袋位 → 袋子:食盒只放 FOOD、水囊只放 DRINK */
+    public static final Map<String, String> CARRY_SLOT_BAG = Map.of(
+            "BOX", "FOOD",
+            "SKIN", "DRINK");
+    /** 行囊两个袋位,顺序即界面顺序 */
+    public static final List<String> CARRY_SLOTS = List.of("BOX", "SKIN");
+    /** 行囊蓝本件数(食盒 + 水囊,只掉落不打造) */
+    public static final int CARRY_BLUEPRINTS = 2;
+    /** 不穿行囊时每袋的基础格数 */
+    public static final int CARRY_BASE_CAP = 1;
+    /** 行囊品质档(COMMON–LEGENDARY) → 每袋格数 */
+    public static final int[] CARRY_CAP_BY_QUALITY = {2, 3, 4, 5, 6};
+    /** 行囊品质档 → 随身品增幅基点(+0/2/4/6/8%) */
+    public static final int[] CARRY_BP_BY_QUALITY = {0, 200, 400, 600, 800};
+
     /** 装备来源:打造 / 探险与宝箱掉落 */
     public static final String SOURCE_CRAFT = "CRAFT";
     public static final String SOURCE_DROP = "DROP";

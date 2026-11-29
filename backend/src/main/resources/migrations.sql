@@ -4478,5 +4478,23 @@ CREATE TABLE IF NOT EXISTS `game_homestead_enhance_stat` (
   UNIQUE KEY `uk_user_owner` (`user_id`, `owner_type`, `owner_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活强化掷点序列(可复算)';
 
+-- ------------------------------------------------------------
+-- V15.58 小院慢生活随身携带(食盒/水囊):
+--   carry 表一格一种,容量由穿戴中的行囊品质决定;划拨守恒,不吃背包。
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `game_homestead_carry` (
+  `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
+  `bag`        VARCHAR(8)  NOT NULL COMMENT '袋子(FOOD 食盒 / DRINK 水囊)',
+  `slot`       INT         NOT NULL COMMENT '格位(1 起,顺序即自动续用取货顺序)',
+  `item_code`  VARCHAR(24) NOT NULL COMMENT '物品编码(食物只能进食盒、饮品只能进水囊)',
+  `qty`        BIGINT      NOT NULL DEFAULT 0 COMMENT '份数(划拨守恒:背包扣数,卸下原数回背包)',
+  `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_bag_slot` (`user_id`, `bag`, `slot`),
+  UNIQUE KEY `uk_user_bag_item` (`user_id`, `bag`, `item_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活随身格(食盒/水囊)';
+
 
 

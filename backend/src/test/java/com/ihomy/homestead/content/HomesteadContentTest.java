@@ -28,11 +28,11 @@ class HomesteadContentTest {
         assertEquals(231, CONTENT.items().size());
         assertEquals(204, CONTENT.actions().size());
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
-        assertEquals(44, CONTENT.equipment().size());
+        assertEquals(46, CONTENT.equipment().size(), "44 件常规装备 + 2 件行囊(食盒/水囊)");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(4, CONTENT.gearSets().size());
         assertEquals(12, CONTENT.affixPool().size());
-        assertEquals(11, CONTENT.dropGear().size(), "每家族一件掉落专属");
+        assertEquals(13, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊");
         assertEquals(20, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼");
         assertEquals(6, CONTENT.regions().size());
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
@@ -47,6 +47,18 @@ class HomesteadContentTest {
         Set<String> codes = new HashSet<>();
         CONTENT.equipment().forEach(gear -> {
             assertTrue(codes.add(gear.code()), "装备编码重复:" + gear.code());
+            if (HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())) {
+                // 行囊件:只给容量与随身增幅,不打造、无战力/效果/套装
+                assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
+                assertNull(gear.craft(), "行囊只掉落不打造:" + gear.code());
+                assertNull(gear.skill(), "行囊不挂技能:" + gear.code());
+                assertNull(gear.set(), "行囊不属套装:" + gear.code());
+                assertEquals(0, gear.power(), "行囊不给战力:" + gear.code());
+                assertTrue(gear.effects().isEmpty(), "行囊不给属性加成:" + gear.code());
+                assertTrue(!gear.dismantle().isEmpty(), "行囊缺分解产出:" + gear.code());
+                assertTrue(gear.requireLevel() > 0, "行囊缺等级门槛:" + gear.code());
+                return;
+            }
             assertTrue(HomesteadConst.GEAR_FAMILIES.contains(gear.slot()), "部位非法:" + gear.code());
             perFamily.merge(gear.slot(), 1, Integer::sum);
             if (gear.craftable()) {
@@ -76,6 +88,11 @@ class HomesteadContentTest {
             assertEquals(HomesteadConst.GEAR_PER_FAMILY - 1, craftedPerFamily.getOrDefault(family, 0),
                     "每家族应 3 件打造档:" + family);
         });
+        assertEquals(HomesteadConst.CARRY_BLUEPRINTS,
+                (int) CONTENT.equipment().stream()
+                        .filter(gear -> HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot()))
+                        .count(),
+                "行囊蓝本件数不符");
     }
 
     @Test

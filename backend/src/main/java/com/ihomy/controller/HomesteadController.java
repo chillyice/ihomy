@@ -5,6 +5,7 @@ import com.ihomy.common.Result;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.HomesteadActionDTO;
 import com.ihomy.dto.HomesteadBuildingDTO;
+import com.ihomy.dto.HomesteadCarryDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
 import com.ihomy.dto.HomesteadGearDTO;
@@ -19,6 +20,7 @@ import com.ihomy.dto.HomesteadShopDTO;
 import com.ihomy.dto.HomesteadToolDTO;
 import com.ihomy.dto.HomesteadToolEnhanceDTO;
 import com.ihomy.dto.HomesteadWearDTO;
+import com.ihomy.homestead.core.HomesteadCarryRules;
 import com.ihomy.security.LoginUser;
 import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.HomesteadService;
@@ -28,6 +30,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -245,13 +249,32 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), opId));
     }
 
+    @Operation(summary = "整理随身行囊(食盒/水囊)")
+    @PutMapping("/carry")
+    public Result<Map<String, Object>> carry(@RequestBody @Valid HomesteadCarryDTO dto,
+                                             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        List<HomesteadCarryRules.Slot> slots = new ArrayList<>();
+        if (dto.getSlots() != null) {
+            for (HomesteadCarryDTO.Slot slot : dto.getSlots()) {
+                slots.add(new HomesteadCarryRules.Slot(
+                        slot.getSlot() == null ? 0 : slot.getSlot(),
+                        slot.getCode(),
+                        slot.getQty() == null ? 0L : slot.getQty()));
+            }
+        }
+        return Result.success(homesteadService.putCarry(
+                user.getUserId(), user.getFamilyId(), dto.getBag(), slots, opId));
+    }
+
     @Operation(summary = "吃料理换限时加成")
     @PostMapping("/consume")
     public Result<Map<String, Object>> consume(@RequestBody @Valid HomesteadConsumeDTO dto,
                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.consume(
-                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.qtyOrOne(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.qtyOrOne(),
+                dto.fromCarry(), opId));
     }
 
     @Operation(summary = "家庭小院指数榜")

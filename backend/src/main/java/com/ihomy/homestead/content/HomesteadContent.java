@@ -743,17 +743,23 @@ public class HomesteadContent {
             }
         }
 
-        if (equipment.size() != HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY) {
-            throw new IllegalStateException("homestead content 非法:装备数量应为 "
-                    + HomesteadConst.GEAR_FAMILIES.size() + " 家族 × " + HomesteadConst.GEAR_PER_FAMILY + " 件");
+        int expectedGear = HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
+                + HomesteadConst.CARRY_BLUEPRINTS;
+        if (equipment.size() != expectedGear) {
+            throw new IllegalStateException("homestead content 非法:装备数量应为 " + expectedGear + " 件(主线 "
+                    + HomesteadConst.GEAR_FAMILIES.size() + " 家族 × " + HomesteadConst.GEAR_PER_FAMILY
+                    + " + 行囊 " + HomesteadConst.CARRY_BLUEPRINTS + ")");
         }
         Map<String, Integer> perFamily = new LinkedHashMap<>();
         Map<String, Integer> craftedPerFamily = new LinkedHashMap<>();
         for (EquipmentDef gear : equipment) {
-            if (!HomesteadConst.GEAR_FAMILIES.contains(gear.slot())) {
+            String family = HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())
+                    ? HomesteadConst.CARRY_FAMILY : gear.slot();
+            boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
+            if (!carry && !HomesteadConst.GEAR_FAMILIES.contains(family)) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 部位未知 " + gear.slot());
             }
-            perFamily.merge(gear.slot(), 1, Integer::sum);
+            perFamily.merge(family, 1, Integer::sum);
             if (!HomesteadConst.SOURCE_CRAFT.equals(gear.source()) && !HomesteadConst.SOURCE_DROP.equals(gear.source())) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " source 未知 " + gear.source());
             }
@@ -761,28 +767,44 @@ public class HomesteadContent {
                 if (gear.craft() == null) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 缺少制造配方");
                 }
-                craftedPerFamily.merge(gear.slot(), 1, Integer::sum);
+                craftedPerFamily.merge(family, 1, Integer::sum);
             } else if (gear.craft() != null) {
                 throw new IllegalStateException("homestead content 非法:掉落装备 " + gear.code() + " 不应有制造配方");
             }
-            SkillDef skill = skillByCode.get(gear.skill());
-            if (skill == null) {
-                throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 指向未知技能");
+            if (carry) {
+                // 行囊只走品阶一条轴:不绑技能、没有战力、没有效果、不进套装
+                if (gear.skill() != null) {
+                    throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应绑定技能");
+                }
+                if (gear.power() != 0) {
+                    throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应有战力");
+                }
+                if (!gear.effects().isEmpty()) {
+                    throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不应有效果");
+                }
+                if (gear.set() != null) {
+                    throw new IllegalStateException("homestead content 非法:行囊蓝本 " + gear.code() + " 不参与套装");
+                }
+            } else {
+                SkillDef skill = skillByCode.get(gear.skill());
+                if (skill == null) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 指向未知技能");
+                }
+                if (gear.power() < 1) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " power 非法");
+                }
+                if (gear.set() == null || !setCodes.contains(gear.set())) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 套装未知 " + gear.set());
+                }
+                if (gear.effects().isEmpty()) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 没有效果");
+                }
+                for (EquipmentDef.EffectDef effect : gear.effects()) {
+                    validateEffect("装备 " + gear.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
+                }
             }
             if (gear.requireLevel() < 1 || gear.requireLevel() > maxLevel) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 等级门槛越界");
-            }
-            if (gear.power() < 1) {
-                throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " power 非法");
-            }
-            if (gear.set() == null || !setCodes.contains(gear.set())) {
-                throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 套装未知 " + gear.set());
-            }
-            if (gear.effects().isEmpty()) {
-                throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 没有效果");
-            }
-            for (EquipmentDef.EffectDef effect : gear.effects()) {
-                validateEffect("装备 " + gear.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
             }
             if (gear.craft() != null) {
                 if (gear.craft().coins() < 0) {
@@ -805,15 +827,19 @@ public class HomesteadContent {
                 requireItems(step.materials(), "装备 " + gear.code());
             }
         }
-        if (!perFamily.keySet().equals(new HashSet<>(HomesteadConst.GEAR_FAMILIES))) {
+        Set<String> families = new HashSet<>(HomesteadConst.GEAR_FAMILIES);
+        families.add(HomesteadConst.CARRY_FAMILY);
+        if (!perFamily.keySet().equals(families)) {
             throw new IllegalStateException("homestead content 非法:装备家族不全 " + perFamily.keySet());
         }
         perFamily.forEach((family, count) -> {
-            if (count != HomesteadConst.GEAR_PER_FAMILY) {
-                throw new IllegalStateException("homestead content 非法:家族 " + family + " 装备数量应为 "
-                        + HomesteadConst.GEAR_PER_FAMILY);
+            boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
+            int want = carry ? HomesteadConst.CARRY_BLUEPRINTS : HomesteadConst.GEAR_PER_FAMILY;
+            int wantCrafted = carry ? 0 : HomesteadConst.GEAR_PER_FAMILY - 1;
+            if (count != want) {
+                throw new IllegalStateException("homestead content 非法:家族 " + family + " 装备数量应为 " + want);
             }
-            if (craftedPerFamily.getOrDefault(family, 0) != HomesteadConst.GEAR_PER_FAMILY - 1) {
+            if (craftedPerFamily.getOrDefault(family, 0) != wantCrafted) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 打造档数量不对");
             }
         });
