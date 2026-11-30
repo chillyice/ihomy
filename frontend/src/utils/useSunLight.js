@@ -383,7 +383,10 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     const level = lampLevel.value
     // Scrubbing a frozen preview must not depend on the previously visited time.
     if (!lightTestMode.value && !autoLampOn.value) return 0
-    return lampFromDaylight(level)
+    // Bright daylight already fills the room: a deep cast shadow only needs a
+    // gentle fill there, while dusk and night still reach full power.
+    const ceiling = 1 - 0.55 * Math.min(1, Math.max(0, (skyLight.value.metered - 0.15) / 0.85))
+    return Math.min(lampFromDaylight(level), ceiling)
   })
 
   // mask-image 不支持 CSS transition,统一由 GSAP 补间驱动
@@ -748,6 +751,7 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     idleMinutes,
     isIdle,
     lampStrength,
+    lampLevel,
     seatLighting,
     suspended,
     lampAvailable: active,

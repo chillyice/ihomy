@@ -2,7 +2,7 @@ import { createRenderer, nextTick, reactive } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import request from '@/api/request'
 import { useSunLight } from './useSunLight'
-import { getSunScene } from './windowLight'
+import { getSunScene, AUTO_LAMP_ON_BELOW, AUTO_LAMP_OFF_ABOVE } from './windowLight'
 import { CASEMENTS } from './windowSash'
 
 const applyAuto = vi.fn()
@@ -367,7 +367,7 @@ it('adds fill when deep shadows cover the page despite a bright sky', async () =
   expect(light.lampStrength.value).toBe(0)
   light.saverPhase.value = null
   expect(light.lampStrength.value).toBeGreaterThan(0)
-  light.litFraction.value = 0.85
+  light.litFraction.value = 0.95
   expect(light.lampStrength.value).toBe(0)
   light.litFraction.value = 0.12
   light.shadowDepth.value = 0
@@ -391,15 +391,17 @@ it('keeps light and its switch disabled until the last viewer closes', async () 
 it('keeps auto lamp state within its metering band and gives manual overrides priority', async () => {
   await mountLight(sunDay('2026-11-25'))
   expect(light.lampStrength.value).toBe(0)
-  const rain = { condition: 'rain', precipLevel: 4 }
-  light.weather.value = rain
-  expect(light.skyLight.value.metered).toBeGreaterThan(0.34)
-  expect(light.skyLight.value.metered).toBeLessThan(0.45)
+  // 半页被投下的深影盖住:档位落在开关阈值之间,开/关取决于上一次状态
+  light.litFraction.value = 0.5
+  expect(light.lampLevel.value).toBeGreaterThan(AUTO_LAMP_ON_BELOW)
+  expect(light.lampLevel.value).toBeLessThan(AUTO_LAMP_OFF_ABOVE)
   expect(light.lampStrength.value).toBe(0)
-  light.weather.value = { condition: 'thunder' }
+  light.litFraction.value = 0.1
   expect(light.lampStrength.value).toBeGreaterThan(0)
-  light.weather.value = rain
+  light.litFraction.value = 0.5
   expect(light.lampStrength.value).toBeGreaterThan(0)
+  light.litFraction.value = 1
+  expect(light.lampStrength.value).toBe(0)
   light.lampMode.value = 'off'
   expect(light.lampStrength.value).toBe(0)
   light.lampMode.value = 'on'

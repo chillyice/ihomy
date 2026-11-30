@@ -6,6 +6,7 @@ import {
   weatherOptics,
   getSunScene,
   lampFromDaylight,
+  AUTO_LAMP_ON_BELOW,
   solarClock,
 } from './windowLight'
 
@@ -42,7 +43,9 @@ it('uses the selected local day’s peak for the frame even between observations
 
 it('ramps the lamp continuously from dark indoor conditions to useful daylight', () => {
   expect(lampFromDaylight(0)).toBe(1)
-  expect(lampFromDaylight(0.28)).toBeCloseTo(0.5)
+  expect(lampFromDaylight(0.38)).toBeCloseTo(0.5)
+  // 深影把档位压到 0.3~0.45 时也必须已经亮起来（关灯点要高于这一段）
+  expect(lampFromDaylight(AUTO_LAMP_ON_BELOW)).toBeGreaterThan(0.2)
   expect(lampFromDaylight(1)).toBe(0)
 })
 

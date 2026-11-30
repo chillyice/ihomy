@@ -165,11 +165,15 @@ export function ambientShadeLayer(lumaShade) {
   return { background: 'rgb(' + AMBIENT_SHADE_RGB.join(',') + ')', opacity: Number(opacity.toFixed(4)) }
 }
 
-export const AUTO_LAMP_ON_BELOW = 0.34
-export const AUTO_LAMP_OFF_ABOVE = 0.45
+// Deep cast shadows already pull the lamp meter down to 0.3-0.45 under a bright
+// sky, so the switch-on point has to sit above that band; otherwise the lamp
+// stays off while most of the page is in shadow.
+export const AUTO_LAMP_ON_BELOW = 0.44
+export const AUTO_LAMP_OFF_ABOVE = 0.56
+const AUTO_LAMP_FULL_AT = 0.2
 
 export function lampFromDaylight(level) {
-  const t = clamp((AUTO_LAMP_OFF_ABOVE - level) / 0.34)
+  const t = clamp((AUTO_LAMP_OFF_ABOVE - level) / (AUTO_LAMP_OFF_ABOVE - AUTO_LAMP_FULL_AT))
   return t * t * (3 - 2 * t)
 }
 
