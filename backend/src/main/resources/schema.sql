@@ -3473,6 +3473,8 @@ CREATE TABLE `game_homestead_player` (
   `shop_seq`           BIGINT      NOT NULL DEFAULT 0 COMMENT '积分商店兑换累计次数(确定性掷点序号)',
   `task_token`         INT         NOT NULL DEFAULT 0 COMMENT '任务凭证(兑换所货币,只落本列,不进背包)',
   `crowned_sets`       VARCHAR(255) NOT NULL DEFAULT '' COMMENT '已加冕的套装编码(逗号分隔;档位 3/6/9、效果 ×1.5、磨损阈值 ×2)',
+  `workshop_projects` JSON DEFAULT NULL COMMENT '在途工具、工艺、装备项目',
+  `gear_craft_tier` TINYINT DEFAULT NULL COMMENT '已完成的装备工艺档位',
   `content_version`    CHAR(64)    DEFAULT NULL COMMENT '落库时的内容版本',
   `created_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

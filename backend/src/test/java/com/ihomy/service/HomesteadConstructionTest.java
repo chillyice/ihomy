@@ -31,8 +31,10 @@ class HomesteadConstructionTest {
     private final HomesteadBuildingMapper sites = mock(HomesteadBuildingMapper.class);
     private final HomesteadItemMapper items = mock(HomesteadItemMapper.class);
     private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
+    private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
+    private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
-            mock(HomesteadToolMapper.class), mock(HomesteadGearMapper.class), mock(HomesteadWearMapper.class), sites,
+            tools, gears, mock(HomesteadWearMapper.class), sites,
             mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
             mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
@@ -78,6 +80,102 @@ class HomesteadConstructionTest {
         assertEquals(0L, site.getFinishAt());
         assertEquals(596640L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
+    }
+
+    private void stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {
+        var rows = cost.stream().map(amount -> {
+            HomesteadItem row = new HomesteadItem();
+            row.setItemCode(amount.item());
+            row.setQty(amount.qty() + 1);
+            return row;
+        }).toList();
+        when(items.selectList(any())).thenReturn(rows);
+    }
+
+    private HomesteadService.Project currentProject() {
+        return new ObjectMapper().readValue(player.getWorkshopProjects(), HomesteadService.Project[].class)[0];
+    }
+
+    private void finish(HomesteadService.Project work) {
+        player.setWorkshopProjects(new ObjectMapper().writeValueAsString(List.of(
+                new HomesteadService.Project(work.kind(), work.target(), work.tier(), 1L, 2L))));
+        service.state(USER, 1L);
+        service.state(USER, 1L);
+        assertNull(player.getWorkshopProjects());
+    }
+
+    @Test
+    void toolUpgradeKeepsItsPreviousTierUntilDeliveredOnce() {
+        var tool = new com.ihomy.entity.HomesteadTool();
+        tool.setToolCode("T_STONE");
+        tool.setTier(1);
+        when(tools.selectList(any())).thenReturn(List.of(tool));
+        var smith = new HomesteadSkill();
+        smith.setSkillCode("SMITH");
+        smith.setLevel(13);
+        when(skills.selectList(any())).thenReturn(List.of(smith));
+        var recipe = content.tool("T_STONE").nextStep(1);
+        stock(recipe.materials());
+        service.craftTool(USER, 1L, "T_STONE", 1, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, null);
+        var work = currentProject();
+        assertEquals(2 * DAY, work.finishAt() - work.startedAt());
+        assertEquals(1, tool.getTier());
+        assertEquals(2000000L - recipe.coins(), player.getCoins());
+        finish(work);
+        service.craftTool(USER, 1L, "T_STONE", 1, null);
+        assertNull(player.getWorkshopProjects());
+        assertEquals(2, tool.getTier());
+        verify(tools, times(1)).updateById(tool);
+    }
+
+    @Test
+    void researchUnlocksCraftingThenBlueprintTakesItsOwnTime() {
+        var blueprint = content.gear("HERB_HAT");
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), null));
+        var state = service.state(USER, 1L);
+        var research = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
+        stock(research.materials());
+        service.researchGear(USER, 1L, 4, null);
+        assertEquals(1, player.getGearCraftTier());
+        var work = currentProject();
+        assertEquals(14 * DAY, work.finishAt() - work.startedAt());
+        finish(work);
+        assertEquals(4, player.getGearCraftTier());
+        var sewing = new HomesteadSkill();
+        sewing.setSkillCode("SEWING");
+        sewing.setLevel(45);
+        when(skills.selectList(any())).thenReturn(List.of(sewing));
+        stock(blueprint.craft().materials());
+        service.craftGear(USER, 1L, blueprint.code(), null);
+        var order = currentProject();
+        assertEquals(3 * DAY, order.finishAt() - order.startedAt());
+        verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));
+        finish(order);
+        verify(gears).insert(any(com.ihomy.entity.HomesteadGear.class));
+    }
+
+    @Test
+    void ascensionConsumesTwoPadsAndProtectsTheBaseUntilFinished() {
+        var gear = java.util.stream.LongStream.rangeClosed(1, 3).mapToObj(id -> {
+            var row = new com.ihomy.entity.HomesteadGear();
+            row.setId(id);
+            row.setGearCode("STRAW_HAT");
+            row.setQuality("COMMON");
+            return row;
+        }).toList();
+        when(gears.selectList(any())).thenReturn(gear);
+        stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6)));
+        service.ascendGear(USER, 1L, 1L, List.of(2L, 3L), null);
+        verify(gears).deleteById(2L);
+        verify(gears).deleteById(3L);
+        assertEquals("COMMON", gear.get(0).getQuality());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.dismantleGear(USER, 1L, 1L, null));
+        var work = currentProject();
+        assertEquals(2 * DAY, work.finishAt() - work.startedAt());
+        finish(work);
+        assertEquals("FINE", gear.get(0).getQuality());
+        assertEquals(1, gear.get(0).getRerollSeq());
     }
 
     @Test

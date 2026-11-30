@@ -1,4 +1,14 @@
 <template>
+  <section v-if="!enhancing && research" class="hs-inspector">
+    <strong>{{ t('games.homestead.workshop.research', { n: research.tier }) }}</strong>
+    <p v-if="research.pending" role="status">{{ research.pending }}</p>
+    <template v-else-if="research.next">
+      <p>{{ research.cost }} · {{ t('games.homestead.workshop.days', { n: research.next.days }) }}</p>
+      <button class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
+        {{ t('games.homestead.workshop.study', { n: research.next.tier }) }}
+      </button>
+    </template>
+  </section>
   <p v-if="!entries.length" class="hs-empty">{{ $t('games.homestead.workshop.emptyForge') }}</p>
   <template v-else>
     <div class="hs-bench">
@@ -55,6 +65,9 @@
           <p v-if="receipt?.key === entry.key" role="status">{{ receipt.text }}</p>
         </template>
         <template v-else>
+          <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
+          <p v-else-if="entry.row.days">{{ t('games.homestead.workshop.days', { n: entry.row.days }) }}</p>
+          <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
           <p v-if="entry.row.lackText" class="hs-short">{{ $t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
           <p v-if="!entry.row.levelOk">{{ $t('games.homestead.gear.requireLevel', { n: entry.row.requireLevel }) }}</p>
           <button
@@ -88,6 +101,8 @@ const props = defineProps({
   toggleCharm: Function,
   craftTool: Function,
   craftGear: Function,
+  research: Object,
+  researchGear: Function,
   enhanceToolRow: Function,
   enhanceGear: Function,
   repairTool: Function,

@@ -233,14 +233,18 @@
         }
       ],
       "craft": {
-        "coins": 2600,
+        "coins": 26000,
         "materials": [
           {
             "item": "GINSENG",
-            "qty": 3
+            "qty": 12
           },
           {
             "item": "LINEN_CLOTH",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -441,15 +445,27 @@
         }
       ],
       "craft": {
-        "coins": 9000,
+        "coins": 270000,
         "materials": [
           {
             "item": "BROCADE",
-            "qty": 2
+            "qty": 16
           },
           {
             "item": "SILK_BOLT",
-            "qty": 5
+            "qty": 40
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
           }
         ]
       },
@@ -857,14 +873,18 @@
         }
       ],
       "craft": {
-        "coins": 2600,
+        "coins": 26000,
         "materials": [
           {
             "item": "AGED_CHEESE",
-            "qty": 3
+            "qty": 12
           },
           {
             "item": "WOOL_CLOTH",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -1049,7 +1069,7 @@
       "code": "BROCADE_ROBE",
       "slot": "BODY",
       "skill": "SEWING",
-      "require_level": 80,
+      "require_level": 100,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -1070,15 +1090,31 @@
         }
       ],
       "craft": {
-        "coins": 9000,
+        "coins": 720000,
         "materials": [
           {
             "item": "BROCADE",
-            "qty": 3
+            "qty": 48
           },
           {
             "item": "SILK_BOLT",
-            "qty": 6
+            "qty": 96
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 9
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 9
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
           }
         ]
       },
@@ -1486,15 +1522,19 @@
         }
       ],
       "craft": {
-        "coins": 2600,
+        "coins": 26000,
         "materials": [
           {
             "item": "WOOL_CLOTH",
-            "qty": 4
+            "qty": 16
           },
           {
             "item": "STONE_MILL",
-            "qty": 1
+            "qty": 4
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
           }
         ]
       },
@@ -1678,7 +1718,7 @@
       "code": "SILVER_BRACERS",
       "slot": "HANDS",
       "skill": "SEWING",
-      "require_level": 80,
+      "require_level": 88,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -1694,14 +1734,26 @@
         }
       ],
       "craft": {
-        "coins": 9000,
+        "coins": 360000,
         "materials": [
           {
             "item": "SILK_BOLT",
-            "qty": 5
+            "qty": 50
           },
           {
             "item": "JADE_ORE",
+            "qty": 20
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 8
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 8
+          },
+          {
+            "item": "AGATE",
             "qty": 2
           }
         ]
@@ -2115,14 +2167,18 @@
         }
       ],
       "craft": {
-        "coins": 2600,
+        "coins": 26000,
         "materials": [
           {
             "item": "WOOL_CLOTH",
-            "qty": 5
+            "qty": 20
           },
           {
             "item": "CREAM",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -2307,7 +2363,7 @@
       "code": "CLOUD_SHOES",
       "slot": "FEET",
       "skill": "RANCH",
-      "require_level": 80,
+      "require_level": 88,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -2328,15 +2384,27 @@
         }
       ],
       "craft": {
-        "coins": 9000,
+        "coins": 360000,
         "materials": [
           {
             "item": "CASHMERE",
-            "qty": 4
+            "qty": 40
           },
           {
             "item": "SILK_BOLT",
-            "qty": 4
+            "qty": 40
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 8
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 8
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
           }
         ]
       },
@@ -2753,19 +2821,23 @@
         }
       ],
       "craft": {
-        "coins": 2600,
+        "coins": 26000,
         "materials": [
           {
             "item": "AMBER",
-            "qty": 3
+            "qty": 12
           },
           {
             "item": "SILVER_FISH",
-            "qty": 4
+            "qty": 16
           },
           {
             "item": "WOOD_PLANK",
-            "qty": 1
+            "qty": 4
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
           }
         ]
       },
@@ -2949,7 +3021,7 @@
       "code": "STAR_BELL",
       "slot": "CHARM",
       "skill": "STONE",
-      "require_level": 80,
+      "require_level": 100,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -2970,15 +3042,31 @@
         }
       ],
       "craft": {
-        "coins": 9000,
+        "coins": 720000,
         "materials": [
           {
             "item": "STAR_SHARD",
-            "qty": 2
+            "qty": 32
           },
           {
             "item": "BROCADE",
+            "qty": 32
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 9
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 9
+          },
+          {
+            "item": "AGATE",
             "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
           }
         ]
       },
@@ -3368,14 +3456,18 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "PEARL",
-            "qty": 3
+            "qty": 12
           },
           {
             "item": "SILK_BOLT",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -3549,15 +3641,27 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 276000,
         "materials": [
           {
             "item": "STURGEON",
-            "qty": 3
+            "qty": 24
           },
           {
             "item": "BROCADE",
-            "qty": 2
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
           }
         ]
       },
@@ -3911,15 +4015,19 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "BLUESTONE",
-            "qty": 6
+            "qty": 24
           },
           {
             "item": "WOOL_CLOTH",
-            "qty": 3
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
           }
         ]
       },
@@ -4071,7 +4179,7 @@
       "code": "JADE_PAULDRON",
       "slot": "SHOULDER",
       "skill": "STONE",
-      "require_level": 80,
+      "require_level": 100,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -4092,15 +4200,31 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 736000,
         "materials": [
           {
             "item": "JADE_ORE",
-            "qty": 4
+            "qty": 64
           },
           {
             "item": "BROCADE",
+            "qty": 32
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 9
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 9
+          },
+          {
+            "item": "AGATE",
             "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
           }
         ]
       },
@@ -4456,14 +4580,18 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "CASHMERE",
-            "qty": 4
+            "qty": 16
           },
           {
             "item": "WOOL_CLOTH",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -4638,15 +4766,27 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 276000,
         "materials": [
           {
             "item": "BROCADE",
-            "qty": 3
+            "qty": 24
           },
           {
             "item": "CASHMERE",
-            "qty": 4
+            "qty": 32
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
           }
         ]
       },
@@ -5004,14 +5144,18 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "WOODEN_BOX",
-            "qty": 2
+            "qty": 8
           },
           {
             "item": "WHETSTONE",
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
             "qty": 4
           }
         ]
@@ -5185,15 +5329,27 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 276000,
         "materials": [
           {
             "item": "REDWOOD_CABINET",
-            "qty": 2
+            "qty": 16
           },
           {
             "item": "CAMPHOR_WOOD",
-            "qty": 6
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
           }
         ]
       },
@@ -5551,15 +5707,19 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "AGED_WINE",
-            "qty": 2
+            "qty": 8
           },
           {
             "item": "WOOL_CLOTH",
-            "qty": 3
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
           }
         ]
       },
@@ -5732,15 +5892,27 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 276000,
         "materials": [
           {
             "item": "GINSENG_BREW",
-            "qty": 2
+            "qty": 16
           },
           {
             "item": "BROCADE",
-            "qty": 2
+            "qty": 16
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
           }
         ]
       },
@@ -6098,19 +6270,23 @@
         }
       ],
       "craft": {
-        "coins": 2700,
+        "coins": 27000,
         "materials": [
           {
             "item": "AGED_CHEESE",
-            "qty": 3
+            "qty": 12
           },
           {
             "item": "PEARL",
-            "qty": 2
+            "qty": 8
           },
           {
             "item": "ROUGH_GRIND",
-            "qty": 1
+            "qty": 4
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
           }
         ]
       },
@@ -6283,18 +6459,30 @@
         }
       ],
       "craft": {
-        "coins": 9200,
+        "coins": 276000,
         "materials": [
           {
             "item": "CREAM_CAKE",
-            "qty": 2
+            "qty": 16
           },
           {
             "item": "AMBER",
-            "qty": 2
+            "qty": 16
           },
           {
             "item": "ROUGH_GRIND",
+            "qty": 8
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
             "qty": 1
           }
         ]
@@ -9687,5 +9875,6 @@
         }
       ]
     }
-  ]
+  ],
+  "workshopRecipes": 1
 }

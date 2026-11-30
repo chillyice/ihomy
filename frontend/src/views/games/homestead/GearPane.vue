@@ -166,6 +166,8 @@
           <template v-if="row.wornText"> · {{ row.wornText }}</template>
           <template v-if="row.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(row.wornSlot) }) }}</template>
         </p>
+        <p v-if="row.pending" role="status">{{ row.pending }}</p>
+        <p v-if="row.bandOk === false">{{ $t('games.homestead.workshop.bandGate', { n: row.band }) }}</p>
         <p v-if="row.affixText" class="hs-inst-affix">{{ row.affixText }}</p>
         <p v-if="row.attrsText" class="hs-inst-attrs">{{ row.attrsText }}</p>
         <p v-if="row.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</p>
@@ -197,13 +199,13 @@
           <button type="button" class="hs-mini" :disabled="busy || !row.canRefine" :title="refineCostText" @click="refineGear(row)">
             {{ $t('games.homestead.gear.refine') }}
           </button>
-          <button type="button" class="hs-mini" :disabled="busy" @click="toggleLock(row)">
+          <button type="button" class="hs-mini" :disabled="busy || !!row.pending" @click="toggleLock(row)">
             {{ row.locked ? $t('games.homestead.gear.unlock') : $t('games.homestead.gear.lock') }}
           </button>
           <button
             type="button"
             class="hs-mini is-danger"
-            :disabled="busy || !!row.wornSlot || row.locked"
+            :disabled="busy || !!row.wornSlot || row.locked || !!row.pending"
             :title="row.dismantleText ? $t('games.homestead.gear.dismantlePreview', { list: row.dismantleText }) : ''"
             @click="dismantleGear(row)"
           >
@@ -228,7 +230,12 @@
             </button>
           </div>
           <div class="hs-ascend-acts">
-            <button type="button" class="hs-mini is-main" :disabled="busy || ascendPick.length !== 2" @click="confirmAscend(row)">
+            <button
+              type="button"
+              class="hs-mini is-main"
+              :disabled="busy || !row.ascendReady || ascendPick.length !== 2"
+              @click="confirmAscend(row)"
+            >
               {{ $t('games.homestead.enhance.ascend') }}
             </button>
             <button type="button" class="hs-mini" @click="$emit('update:ascendPanel', 0)">

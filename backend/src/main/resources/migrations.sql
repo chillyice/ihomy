@@ -4643,3 +4643,17 @@ SET @hs_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_sch
 PREPARE hs_stmt FROM @hs_ddl;
 EXECUTE hs_stmt;
 DEALLOCATE PREPARE hs_stmt;
+
+-- 瓦舍炊烟工坊在途项目；旧档首次结算按已穿装备承接工艺。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'workshop_projects'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN workshop_projects JSON DEFAULT NULL');
+PREPARE workshop_stmt FROM @ddl;
+EXECUTE workshop_stmt;
+DEALLOCATE PREPARE workshop_stmt;
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'gear_craft_tier'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN gear_craft_tier TINYINT DEFAULT NULL');
+PREPARE workshop_stmt FROM @ddl;
+EXECUTE workshop_stmt;
+DEALLOCATE PREPARE workshop_stmt;

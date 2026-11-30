@@ -84,6 +84,7 @@ export function buildFoodWorkshops(items, actions, tools, bands) {
     const steps = [450, 1000, 2100, 12000, 24000, 40000, 150000, 300000, 800000].map((coins, index) => {
       const materials = index === 0 ? [amount(spec.rawFrame[0], 2), amount(spec.rawFrame[1])]
         : [amount(spec.frameStock[index - 1], [0, 9, 12, 25, 30, 48, 80, 120, 225][index]), amount(spec.component, index * 3)];
+      if (index >= 3) materials.push(amount(skill === 'FISHERY' ? 'TIMBER_TRUSS' : 'IRON_BRACKET', index));
       if (index >= 6) materials.push(amount(rareCode, index === 6 ? 1 : 2));
       if (index === 8) materials.push(amount(spec.epic));
       return { coins, materials };

@@ -3,7 +3,7 @@
   "tools": [
     {
       "code": "T_WOOD",
-      "craft_skill": "SMITH",
+      "craft_skill": "CRAFT",
       "action": null,
       "skill": "WOOD",
       "name": "拾柴斧",
@@ -38,84 +38,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "PINE_TWIG",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "PINE_LOG",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
+              "qty": 25
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "REDWOOD",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "SUNKEN_WOOD",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "REDWOOD",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "SUNKEN_WOOD",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "AGARWOOD",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "BLACK_EBONY",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "IRON_BIRCH",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "PINE_RESIN",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -158,84 +230,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "WILD_BERRY",
+              "item": "FLAX",
               "qty": 2
             },
             {
-              "item": "LINEN_CLOTH",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "MINT",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "MUSHROOM",
+              "qty": 12
+            },
+            {
+              "item": "LINEN_CLOTH",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "WILD_HONEY",
+              "qty": 25
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "GINSENG",
+              "qty": 30
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "DENDROBIUM",
+              "qty": 48
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "GINSENG",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "DENDROBIUM",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "LINGZHI",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "SNOW_LOTUS",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "DRAGON_GRASS",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "FOUR_LEAF",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -278,84 +422,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "STREAM_FISH",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "RIVER_SHRIMP",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "ROCK_FISH",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "SILVER_FISH",
+              "qty": 25
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "KOI",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "STURGEON",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "KOI",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "EEL",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "PEARL",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "SHARK",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "PEARL",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "DRAGON_FISH",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "PEARL",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -402,80 +618,152 @@
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "SMALL_TIMBER",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "BLUESTONE",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "WHETSTONE",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "INKSTONE",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "QUARTZ",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "JADE_ORE",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "QUARTZ",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "INK_JADE",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "METEOR_IRON",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "AGATE",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "STAR_CORE_STONE",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "AGATE",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -518,84 +806,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "MILK",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "EGG",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "WOOL",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "CREAM",
+              "qty": 25
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "CAMEL_WOOL",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "CASHMERE",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "CAMEL_WOOL",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "MUSK",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "AMBER",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "FERRET_DOWN",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "AMBER",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "QILIN_HORN",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "AMBER",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -638,84 +998,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "BEAN",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "IRON_INGOT",
+              "item": "SMALL_TIMBER",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "WHEAT",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "MILLET",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "BARLEY",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "BUCKWHEAT",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "RICE",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "BUCKWHEAT",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "RICE",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "SESAME",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "OLD_COIN",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "BLACK_SESAME",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "OLD_COIN",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "IMMORTAL_PEACH",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "OLD_COIN",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -758,84 +1190,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "RICE_MEAL",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "IRON_INGOT",
+              "item": "SMALL_TIMBER",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "FISH_SOUP",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "MUSHROOM_STEW",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "HONEY_FRUIT",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "HERBAL_FEAST",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "BUDDHA_JUMP",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "HERBAL_FEAST",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "BUDDHA_JUMP",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "EIGHT_TREASURE",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "IMPERIAL_DISH",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "IMMORTAL_BANQUET",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "STAR_SHARD",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -878,84 +1382,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "BERRY_WINE",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOODEN_BASIN",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "MINT_DEW",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "SPRING_BREW",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "AGED_WINE",
+              "qty": 25
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "HUA_DIAO",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "GINSENG_BREW",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "HUA_DIAO",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "NU_ER_HONG",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "WINE_YEAST_CRYSTAL",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "DRAGON_BREW",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "WINE_YEAST_CRYSTAL",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "IMMORTAL_BREW",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "WINE_YEAST_CRYSTAL",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -998,84 +1574,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "FRESH_CHEESE",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOODEN_BUCKET",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "BUTTER",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "AGED_CHEESE",
+              "qty": 12
+            },
+            {
+              "item": "WOODEN_BUCKET",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "CREAM_CAKE",
+              "qty": 25
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 30
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "GHEE",
+              "qty": 48
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "CASHMERE_CHEESE",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "GHEE",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "MILK_TEA",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "MILK_GOLD",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "MILK_SKIN",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "MILK_GOLD",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "JADE_MILK",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOODEN_BUCKET",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "MILK_GOLD",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1083,7 +1731,7 @@
     },
     {
       "code": "T_SEWING",
-      "craft_skill": "CRAFT",
+      "craft_skill": "SEWING",
       "action": null,
       "skill": "SEWING",
       "name": "织梭",
@@ -1118,84 +1766,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "LINEN_CLOTH",
+              "item": "FLAX",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "WOOL_CLOTH",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "SILK_BOLT",
+              "qty": 12
+            },
+            {
+              "item": "LINEN_CLOTH",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "PADDED_COAT",
+              "qty": 25
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 30
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "SHU_BROCADE",
+              "qty": 48
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "BROCADE",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "SHU_BROCADE",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "MERMAID_SILK",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "GOLD_SILK",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "DRAGON_SATIN",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "GOLD_SILK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "SILKWORM_ROBE",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "GOLD_SILK",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1238,84 +1958,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "WOODEN_BASIN",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "IRON_INGOT",
+              "item": "SMALL_TIMBER",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "WOODEN_STOOL",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "STONE_MILL",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "WOODEN_BOX",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "CARVED_SHELF",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "REDWOOD_CABINET",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "CARVED_SHELF",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "SANDALWOOD_SCREEN",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "LU_BAN_RULER",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "MECHANISM_BOX",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "LU_BAN_RULER",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "LU_BAN_LOCK",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "LU_BAN_RULER",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1323,7 +2115,7 @@
     },
     {
       "code": "T_HUNT",
-      "craft_skill": "CRAFT",
+      "craft_skill": "SEWING",
       "action": null,
       "skill": "HUNT",
       "name": "猎弓",
@@ -1362,80 +2154,152 @@
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "DEER_ANTLER",
+              "qty": 12
+            },
+            {
+              "item": "LINEN_CLOTH",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "WOLF_FANG",
+              "qty": 25
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 30
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 48
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "BEAR_GALL",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "TIGER_BONE",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "BEAST_KING_TOOTH",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "BEAST_KING_TOOTH",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "BEAST_KING_TOOTH",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1478,84 +2342,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "NIGHT_DEW",
+              "item": "SMALL_TIMBER",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "LAMP_FLOWER",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "WATCH_TALISMAN",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "BRONZE_BELL",
+              "qty": 25
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "CINNABAR",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "PEACH_NAIL",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "CINNABAR",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "PEACH_NAIL",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "SOUL_NAIL",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "ETERNAL_WICK_CORE",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "QILIN_LAMP",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "ETERNAL_WICK_CORE",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "ETERNAL_WICK",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "ETERNAL_WICK_CORE",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1563,7 +2499,7 @@
     },
     {
       "code": "T_EXORCISE",
-      "craft_skill": "CRAFT",
+      "craft_skill": "ALCHEMY",
       "action": null,
       "skill": "EXORCISE",
       "name": "桃木剑",
@@ -1598,84 +2534,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "TALISMAN_ASH",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "WOOD_PLANK",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "YIN_JADE",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "DEMON_CRYSTAL",
+              "qty": 12
+            },
+            {
+              "item": "ROUGH_GRIND",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "GHOST_ORCHID",
+              "qty": 25
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "SOUL_FIRE",
+              "qty": 30
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "DEMON_SEAL",
+              "qty": 48
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "SOUL_FIRE",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "DEMON_SEAL",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "PURE_LOTUS",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "SOUL_CALM_JADE",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "MOONSTONE",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "SOUL_CALM_JADE",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "SOUL_CALM_JADE",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1683,7 +2691,7 @@
     },
     {
       "code": "T_ALCHEMY",
-      "craft_skill": "SMITH",
+      "craft_skill": "ALCHEMY",
       "action": null,
       "skill": "ALCHEMY",
       "name": "丹炉",
@@ -1718,84 +2726,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "STOP_BLEED",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "IRON_INGOT",
+              "item": "PINE_TWIG",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "LIGHT_BODY",
+              "qty": 12
+            },
+            {
+              "item": "ROUGH_GRIND",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "CALM_OINTMENT",
+              "qty": 25
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "POISON_VENOM",
+              "qty": 30
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "REJUVENATE_PILL",
+              "qty": 48
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 10
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "POISON_VENOM",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "REJUVENATE_PILL",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "BARRIER_PILL",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            },
+            {
+              "item": "HERB_ESSENCE",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "NINE_TURN_PILL",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 14
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "HERB_ESSENCE",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "TAIYI_PILL",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 16
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "HERB_ESSENCE",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             },
             {
               "item": "TAIYI_GOLD",
@@ -1842,80 +2922,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "ROUGH_GRIND",
+              "item": "PEBBLE",
+              "qty": 2
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 400,
-          "materials": [
-            {
-              "item": "IRON_SAND",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "QUENCH_OIL",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "BLADE_PASTE",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "STAR_STEEL",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "DARK_IRON",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "STAR_STEEL",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "DARK_IRON",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "COLD_IRON",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "STAR_VEIN_IRON",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "METEOR_CORE",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "STAR_VEIN_IRON",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "HEAVEN_STONE",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "STAR_VEIN_IRON",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             }
           ]
         }
@@ -1958,84 +3114,156 @@
           "coins": 200,
           "materials": [
             {
-              "item": "WOOD_SCRAP",
+              "item": "PEBBLE",
               "qty": 2
             },
             {
-              "item": "IRON_INGOT",
+              "item": "SMALL_TIMBER",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 400,
+          "coins": 1000,
           "materials": [
             {
               "item": "OLD_NAIL",
-              "qty": 3
+              "qty": 9
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 700,
+          "coins": 2100,
           "materials": [
             {
               "item": "RAG_SCRAP",
+              "qty": 12
+            },
+            {
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1200,
+          "coins": 12000,
           "materials": [
             {
               "item": "BROKEN_STRING",
+              "qty": 25
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "COPPER_DROSS",
+              "qty": 30
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "PARTS_CRATE",
+              "qty": 48
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 5
             }
           ]
         },
         {
-          "coins": 2000,
-          "materials": [
-            {
-              "item": "COPPER_DROSS",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 3200,
-          "materials": [
-            {
-              "item": "PARTS_CRATE",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 5000,
+          "coins": 150000,
           "materials": [
             {
               "item": "COPPER_INGOT",
-              "qty": 10
+              "qty": 80
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "MITHRIL_DUST",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 8000,
+          "coins": 300000,
           "materials": [
             {
               "item": "SILVER_INGOT",
-              "qty": 12
+              "qty": 120
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "MITHRIL_DUST",
+              "qty": 2
             }
           ]
         },
         {
-          "coins": 12500,
+          "coins": 800000,
           "materials": [
             {
               "item": "MITHRIL_INGOT",
-              "qty": 15
+              "qty": 225
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "MITHRIL_DUST",
+              "qty": 2
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
             },
             {
               "item": "MYRIAD_STEEL",
@@ -2124,6 +3352,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 9
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
             }
           ]
         },
@@ -2137,6 +3369,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
             }
           ]
         },
@@ -2150,6 +3386,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 5
             }
           ]
         },
@@ -2163,6 +3403,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 18
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
             },
             {
               "item": "FISH_MAW",
@@ -2182,6 +3426,10 @@
               "qty": 21
             },
             {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
               "item": "FISH_MAW",
               "qty": 2
             }
@@ -2197,6 +3445,10 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
             },
             {
               "item": "FISH_MAW",
@@ -2289,6 +3541,10 @@
             {
               "item": "ROUGH_GRIND",
               "qty": 9
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
             }
           ]
         },
@@ -2302,6 +3558,10 @@
             {
               "item": "ROUGH_GRIND",
               "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
             }
           ]
         },
@@ -2315,6 +3575,10 @@
             {
               "item": "ROUGH_GRIND",
               "qty": 15
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
             }
           ]
         },
@@ -2328,6 +3592,10 @@
             {
               "item": "ROUGH_GRIND",
               "qty": 18
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
             },
             {
               "item": "WHEAT_GERM_OIL",
@@ -2347,6 +3615,10 @@
               "qty": 21
             },
             {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
               "item": "WHEAT_GERM_OIL",
               "qty": 2
             }
@@ -2362,6 +3634,10 @@
             {
               "item": "ROUGH_GRIND",
               "qty": 24
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
             },
             {
               "item": "WHEAT_GERM_OIL",

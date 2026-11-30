@@ -10,4 +10,7 @@ public class HomesteadToolDTO {
     @NotBlank(message = "工具不能为空")
     @Size(max = 24, message = "工具编码过长")
     private String toolCode;
+    @jakarta.validation.constraints.Min(0)
+    @jakarta.validation.constraints.Max(9)
+    private Integer expectedTier;
 }

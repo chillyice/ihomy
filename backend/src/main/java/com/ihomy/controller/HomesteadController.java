@@ -116,7 +116,16 @@ public class HomesteadController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.craftTool(
-                user.getUserId(), user.getFamilyId(), dto.getToolCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), opId));
+    }
+
+    @Operation(summary = "研习下一档装备工艺")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "研习装备工艺")
+    @PostMapping("/gear/progression")
+    public Result<Map<String, Object>> researchGear(@RequestParam int tier,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.researchGear(user.getUserId(), user.getFamilyId(), tier, opId));
     }
 
     @Operation(summary = "打造装备(产出实例)")

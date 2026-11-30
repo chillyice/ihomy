@@ -11,7 +11,7 @@
         `market_used` AS `marketUsed`, `explore_points` AS `explorePoints`,
         `expedition_date` AS `expeditionDate`, `expedition_used` AS `expeditionUsed`,
         `shop_seq` AS `shopSeq`, `task_token` AS `taskToken`,
-        `crowned_sets` AS `crownedSets`,
+        `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
     </sql>
@@ -52,6 +52,8 @@
             `shop_seq`           = #{shopSeq},
             `task_token`         = #{taskToken},
             `crowned_sets`       = #{crownedSets},
+            `workshop_projects`  = #{workshopProjects},
+            `gear_craft_tier`    = #{gearCraftTier},
             `content_version`    = #{contentVersion}
         WHERE `user_id` = #{userId}
     </update>

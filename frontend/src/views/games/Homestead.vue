@@ -185,7 +185,7 @@
               v-if="section === 'craft'"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear }"
+              v-bind="{ busy, craftTool, craftGear, research, researchGear }"
             />
             <WorkPane
               v-else
@@ -455,6 +455,8 @@ const {
   ascendCostText,
   confirmAscend,
   craftRows,
+  research,
+  researchGear,
   buildingRows,
   expedition,
   activeTrip,

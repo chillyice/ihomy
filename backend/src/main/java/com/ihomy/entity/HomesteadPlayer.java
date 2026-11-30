@@ -46,6 +46,8 @@ public class HomesteadPlayer {
     private Integer taskToken;
     /** 已加冕的套装编码(逗号分隔;加冕后档位 3/6/9、效果 ×1.5、磨损阈值 ×2) */
     private String crownedSets;
+    private String workshopProjects;
+    private Integer gearCraftTier;
     private String contentVersion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

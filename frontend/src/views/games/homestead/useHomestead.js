@@ -572,13 +572,37 @@ export function useHomestead() {
   }
 
   /** 工具面板:一门技能只有一件工具,按当前技能取(不再按动作逐个列) */
+  function projectText(kind, target) {
+    const project = state.value?.player?.projects?.find((row) => row.kind === kind && row.target === String(target))
+    if (!project) return ''
+    const minutes = Math.max(0, Math.ceil((project.finishAt - state.value.serverNow - elapsedMs.value) / 60000))
+    return t('games.homestead.workshop.projectTime', {
+      days: Math.floor(minutes / 1440),
+      hours: Math.floor((minutes % 1440) / 60),
+      minutes: minutes % 60,
+    })
+  }
+  const research = computed(() => {
+    const player = state.value?.player || {}
+    const next = player.research
+    return {
+      tier: player.gearCraftTier || 1,
+      next,
+      cost: costTextOf(next),
+      pending: projectText('RESEARCH', 'GEAR'),
+      ok: !!next && costGap(next, coins.value, inventory.value).ok,
+    }
+  })
+  const researchGear = (tier) => runOp((key) => homesteadApi.researchGear(tier, key))
   const toolRows = computed(() =>
     (content.value?.tools || []).map((tool) => {
       const tier = tierByTool.value[tool.code] || 0
       const steps = tool.steps || []
       const step = steps[tier] || null
       const gap = costGap(step, coins.value, inventory.value)
-      const levelOk = levelOf(tool.craftSkill) >= (Number(tool.requireLevel) || 1)
+      const levelOk = levelOf(tool.craftSkill) >= (step?.requireLevel || tool.requireLevel || 1)
+      const siteOk = buildingLevel(step?.workshop) >= (step?.workshopLevel || 0)
+      const pending = projectText('TOOL', tool.code)
       const row = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
       const enhance = Number(row.enhance) || 0
       const wornLevel = Number(row.wornLevel) || 0
@@ -596,11 +620,19 @@ export function useHomestead() {
         tier,
         max: steps.length,
         maxed: gap.maxed,
-        ok: gap.ok && levelOk,
+        ok: gap.ok && levelOk && siteOk && !pending,
+        pending,
+        days: step?.days,
+        gate: !siteOk
+          ? t('games.homestead.workshop.siteGate', {
+              name: pickName(buildingMap.value[step.workshop], locale.value),
+              n: step.workshopLevel,
+            })
+          : '',
         craftCost: step,
         lackText: lackTextOf(gap),
         levelOk,
-        requireLevel: Number(tool.requireLevel) || 1,
+        requireLevel: step?.requireLevel || Number(tool.requireLevel) || 1,
         effectText: effectsText(tool.effects),
         enhance,
         maxEnhance,
@@ -744,6 +776,8 @@ export function useHomestead() {
       const step = max > enhance ? enhanceMeta.value.levels[enhance] : null
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
+      const pending = projectText('ASCEND', row.id)
+      const bandOk = (def.band || 1) <= research.value.tier
       const rerollable = (Number(rarity.affixes) || 0) > 0
       const rerollOk =
         rerollable &&
@@ -778,21 +812,26 @@ export function useHomestead() {
         repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
         wornSlot: row.wornSlot || null,
         locked: !!row.locked,
-        canWear: levelOk,
-        canEnhance: !!step && gap.ok,
+        pending,
+        band: def.band,
+        bandOk,
+        ascendCost: row.ascendCost,
+        ascendReady: row.ascendCost && costGap(row.ascendCost, coins.value, inventory.value).ok,
+        canWear: levelOk && bandOk && !pending,
+        canEnhance: !pending && !!step && gap.ok,
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
         affixText: (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
         attrsText: attrsTextOf(row.attrs),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
-        canReroll: rerollOk,
+        canReroll: !pending && rerollOk,
         rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
-        canRefine: refineOk,
+        canRefine: !pending && refineOk,
         refined: !!row.refine,
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
         ascendTop,
-        ascendBase: !ascendTop && !row.locked && !row.wornSlot,
+        ascendBase: !pending && !ascendTop && !row.locked && !row.wornSlot,
       }
     }),
   )
@@ -811,7 +850,10 @@ export function useHomestead() {
     const base = gearInstRows.value.find((row) => row.id === ascendPanel.value)
     if (!base) return []
     return gearInstRows.value
-      .filter((row) => row.id !== base.id && row.family === base.family && row.quality === base.quality && !row.wornSlot && !row.locked)
+      .filter(
+        (row) =>
+          row.id !== base.id && row.family === base.family && row.quality === base.quality && !row.wornSlot && !row.locked && !row.pending,
+      )
       .slice(0, 12)
   })
   function openAscend(row) {
@@ -823,13 +865,8 @@ export function useHomestead() {
     else if (ascendPick.value.length < 2) ascendPick.value = [...ascendPick.value, id]
   }
   const ascendCostText = computed(() => {
-    const meta = enhanceMeta.value
-    if (!meta.ascendCoins && !meta.ascendItem) return ''
-    return t('games.homestead.enhance.ascendCost', {
-      coins: compact(meta.ascendCoins),
-      item: itemName(meta.ascendItem),
-      qty: Number(meta.ascendQty) || 0,
-    })
+    const recipe = gearInstRows.value.find((row) => row.id === ascendPanel.value)?.ascendCost
+    return recipe ? costTextOf(recipe) + ' · ' + t('games.homestead.workshop.days', { n: recipe.days }) : ''
   })
   function confirmAscend(row) {
     if (ascendPick.value.length !== 2) return
@@ -843,6 +880,8 @@ export function useHomestead() {
     (content.value?.equipment || [])
       .filter((def) => def.craft)
       .map((def) => {
+        const pending = projectText('CRAFT', def.code)
+        const bandOk = (def.band || 1) <= research.value.tier
         const craftable = !!def.craft
         const gap = costGap(def.craft, coins.value, inventory.value)
         const levelOk = levelOf(def.craftSkill) >= (Number(def.requireLevel) || 1)
@@ -862,7 +901,10 @@ export function useHomestead() {
           requireLevel: Number(def.requireLevel) || 1,
           craftCost: def.craft,
           lackText: craftable ? lackTextOf(gap) : '',
-          ok: craftable && gap.ok && levelOk,
+          pending,
+          days: def.days,
+          gate: bandOk ? '' : t('games.homestead.workshop.bandGate', { n: def.band }),
+          ok: craftable && gap.ok && levelOk && !pending && bandOk,
         }
       }),
   )
@@ -1510,7 +1552,10 @@ export function useHomestead() {
   /** 随身行囊:整袋全量提交(差额守恒),取用走 /consume 的 CARRY 来源 */
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
   const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
-  const craftTool = (code) => runOp((key) => homesteadApi.tool(code, key))
+  const craftTool = (code) => {
+    const tier = tierByTool.value[code] || 0
+    return runOp((key) => homesteadApi.tool(code, key, tier))
+  }
   const upgradeBuilding = (code) => {
     const level = buildingLevel(code)
     return runOp((key) => homesteadApi.building(code, key, level))
@@ -1982,6 +2027,8 @@ export function useHomestead() {
     ascendCostText,
     confirmAscend,
     craftRows,
+    research,
+    researchGear,
     buildingRows,
     expedition,
     activeTrip,

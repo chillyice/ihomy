@@ -212,6 +212,35 @@ class HomesteadContentTest {
     }
 
     @Test
+    void progressionRecipesUseRawStartersAndReachableHighTierRares() {
+        Set<String> starters = new HashSet<>();
+        CONTENT.actions().stream().filter(a -> a.level() == 1 && a.inputs().isEmpty())
+                .forEach(a -> a.yields().forEach(m -> starters.add(m.item())));
+        Map<String, Long> shops = CONTENT.tools().stream().collect(java.util.stream.Collectors.groupingBy(
+                ToolDef::craftSkill, java.util.stream.Collectors.counting()));
+        assertEquals(Map.of("CRAFT", 6L, "SMITH", 6L, "SEWING", 4L, "ALCHEMY", 3L), shops);
+        for (ToolDef tool : CONTENT.tools()) {
+            var first = tool.nextStep(0).materials();
+            assertEquals(2, first.size());
+            assertEquals(List.of(2L, 1L), first.stream().map(ActionDef.ItemAmount::qty).toList());
+            assertTrue(first.stream().allMatch(m -> starters.contains(m.item())), tool.code());
+            for (int tier = 7; tier <= 9; tier++) {
+                var materials = tool.nextStep(tier - 1).materials();
+                for (String rarity : List.of("RARE", "EPIC")) {
+                    var rare = materials.stream().filter(m -> rarity.equals(CONTENT.item(m.item()).rarity())).toList();
+                    long quantity = rare.stream().mapToLong(ActionDef.ItemAmount::qty).sum();
+                    assertEquals("EPIC".equals(rarity) ? (tier == 9 ? 1 : 0) : (tier == 7 ? 1 : 2), quantity, tool.code());
+                    for (var material : rare) {
+                        int previousLevel = com.ihomy.homestead.core.HomesteadTier.LEVELS.get(tier - 2);
+                        assertTrue(CONTENT.actions().stream().anyMatch(a -> a.level() <= previousLevel
+                                && a.rares().stream().anyMatch(drop -> drop.item().equals(material.item()) && drop.expectedHours() > 0)));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void everySkillHasCoreActionsAndOneTool() {
         Set<String> toolCodes = new HashSet<>();
         CONTENT.tools().forEach(tool -> {

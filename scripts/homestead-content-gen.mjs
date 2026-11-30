@@ -1109,18 +1109,33 @@ const TOOL_NAMES = {
 function buildTools() {
   const tools = SKILLS.map((skill) => {
     const [name, nameEn] = TOOL_NAMES[skill.code];
-    const steps = Array.from({ length: 9 }, (_, i) => ({
-      coins: [200, 400, 700, 1200, 2000, 3200, 5000, 8000, 12500][i],
-      materials: [{ item: skill.tier[i][0], qty: [2, 3, 4, 5, 6, 8, 10, 12, 15][i] }],
-    }));
-    const craftSkill = ['WOOD', 'STONE', 'FARM', 'COOKING', 'ALCHEMY', 'SMITH', 'SALVAGE', 'CRAFT'].includes(skill.code)
-      ? 'SMITH' : skill.code === 'FORAGE' ? 'SEWING' : 'CRAFT';
-    const base = { DAIRY: 'WOODEN_BUCKET', BREWING: 'WOODEN_BASIN', WOOD: 'WOOD_PLANK', STONE: 'WOOD_PLANK', SMITH: 'ROUGH_GRIND' };
-    const frame = base[skill.code] || { SMITH: 'IRON_INGOT', CRAFT: 'WOOD_PLANK', SEWING: 'LINEN_CLOTH' }[craftSkill];
-    // Preserve the trade material as well as the shaped component (e.g. milk + bucket).
-    if (!steps[0].materials.some((m) => m.item === frame)) steps[0].materials.push({ item: frame, qty: 1 });
-    if (skill.code === 'SALVAGE') steps[8].materials.push({ item: 'MYRIAD_STEEL', qty: 1 });
-    if (skill.code === 'ALCHEMY') steps[8].materials.push({ item: 'TAIYI_GOLD', qty: 1 });
+    const workshop = {
+      CRAFT: ['WOOD', 'RANCH', 'BREWING', 'DAIRY', 'FISHING', 'WARD'],
+      SMITH: ['STONE', 'FARM', 'SMITH', 'SALVAGE', 'COOKING', 'CRAFT'],
+      SEWING: ['FORAGE', 'SEWING', 'HUNT'],
+      ALCHEMY: ['ALCHEMY', 'EXORCISE'],
+    };
+    const craftSkill = Object.keys(workshop).find(key => workshop[key].includes(skill.code));
+    const starters = { CRAFT: ['SMALL_TIMBER', 'PINE_TWIG'], SMITH: ['PEBBLE', 'SMALL_TIMBER'],
+      SEWING: ['FLAX', 'PINE_TWIG'], ALCHEMY: ['PEBBLE', 'PINE_TWIG'] };
+    const [main, other] = skill.code === 'HUNT' ? ['RABBIT_FUR', 'PINE_TWIG'] : starters[craftSkill];
+    const component = { CRAFT: 'WOOD_PLANK', SMITH: 'IRON_INGOT', SEWING: 'LINEN_CLOTH', ALCHEMY: 'ROUGH_GRIND' }[craftSkill];
+    const steps = [200, 1000, 2100, 12000, 24000, 40000, 150000, 300000, 800000].map((coins, i) => {
+      const materials = i === 0 ? [{item: main, qty: 2}, {item: other, qty: 1}]
+        : [{item: skill.tier[i][0], qty: [0,9,12,25,30,48,80,120,225][i]}];
+      const add = (item, qty) => {
+        const row = materials.find(mat => mat.item === item);
+        if (row) row.qty += qty;
+        else materials.push({item, qty});
+      };
+      if (i > 0) add(skill.code === 'DAIRY' ? 'WOODEN_BUCKET' : component, i * 2);
+      if (i >= 3) add(craftSkill === 'SMITH' ? 'TIMBER_TRUSS' : 'IRON_BRACKET', i);
+      if (i >= 6) add(skill.rares[0][0], i === 6 ? 1 : 2);
+      if (i === 8) add('STAR_DUST', 1);
+      if (i === 8 && skill.code === 'SALVAGE') add('MYRIAD_STEEL', 1);
+      if (i === 8 && skill.code === 'ALCHEMY') add('TAIYI_GOLD', 1);
+      return { coins, materials };
+    });
     return {
       code: `T_${skill.code}`, craft_skill: craftSkill,
       action: null,
@@ -1505,6 +1520,19 @@ function main() {
   }
 
   const equipment = extendEquipment(read('equipment.json'));
+  if (!equipment.workshopRecipes) {
+    for (const gear of equipment.slots.filter(row => row.craft && row.require_level >= 37)) {
+      if (['STAR_BELL', 'BROCADE_ROBE', 'JADE_PAULDRON'].includes(gear.code)) gear.require_level = 100;
+      if (['SILVER_BRACERS', 'CLOUD_SHOES'].includes(gear.code)) gear.require_level = 88;
+      const tier = gear.require_level >= 100 ? 9 : gear.require_level >= 88 ? 8 : gear.require_level >= 75 ? 7 : 4;
+      gear.craft.coins *= {4: 10, 7: 30, 8: 40, 9: 80}[tier];
+      for (const mat of gear.craft.materials) mat.qty *= {4: 4, 7: 8, 8: 10, 9: 16}[tier];
+      gear.craft.materials.push({item: 'TIMBER_TRUSS', qty: tier});
+      if (tier >= 7) gear.craft.materials.push({item: 'IRON_BRACKET', qty: tier}, {item: 'AGATE', qty: tier === 7 ? 1 : 2});
+      if (tier === 9) gear.craft.materials.push({item: 'STAR_DUST', qty: 1});
+    }
+    equipment.workshopRecipes = 1;
+  }
   for (const gear of equipment.slots) {
     const mats = [
       ...(gear.craft ? gear.craft.materials : []),
