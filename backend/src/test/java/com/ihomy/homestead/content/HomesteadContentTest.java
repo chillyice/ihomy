@@ -30,10 +30,10 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(324, CONTENT.items().size());
-        assertEquals(298, CONTENT.actions().size());
+        assertEquals(431, CONTENT.items().size());
+        assertEquals(360 + 49, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
-        assertEquals(96, CONTENT.equipment().size());
+        assertEquals(107, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(12, CONTENT.affixPool().size());
@@ -48,7 +48,7 @@ class HomesteadContentTest {
     }
 
     @Test
-    void equipmentCoversAllFamiliesWithFourEach() {
+    void equipmentCoversEachFamilyWithCraftedAndDroppedBlueprints() {
         Map<String, Integer> perFamily = new HashMap<>();
         Map<String, Integer> craftedPerFamily = new HashMap<>();
         Map<String, Integer> taskPerFamily = new HashMap<>();
@@ -111,7 +111,7 @@ class HomesteadContentTest {
             int expected = "WEAPON".equals(family) ? 47 : HomesteadConst.GEAR_PER_FAMILY;
             assertEquals(expected, count, "家族件数不符:" + family);
             assertEquals(expected - 1, craftedPerFamily.getOrDefault(family, 0),
-                    "每家族应 3 件打造档:" + family);
+                    "制造蓝本数量不符:" + family);
         });
         assertEquals(HomesteadConst.CARRY_BLUEPRINTS,
                 (int) CONTENT.equipment().stream()
@@ -307,7 +307,7 @@ class HomesteadContentTest {
                         .contains(action.battle().kind()), "战斗档位非法:" + action.code());
             }
         }
-        assertEquals(3 * 12, combat, "战斗 3 门 × 12 动作");
+        assertEquals(3 * 20, combat, "战斗三门均有双工作网格");
     }
 
     @Test

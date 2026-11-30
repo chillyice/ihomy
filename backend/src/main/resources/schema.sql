@@ -3475,6 +3475,8 @@ CREATE TABLE `game_homestead_player` (
   `crowned_sets`       VARCHAR(255) NOT NULL DEFAULT '' COMMENT '已加冕的套装编码(逗号分隔;档位 3/6/9、效果 ×1.5、磨损阈值 ×2)',
   `workshop_projects` JSON DEFAULT NULL COMMENT '在途工具、工艺、装备项目',
   `gear_craft_tier` TINYINT DEFAULT NULL COMMENT '已完成的装备工艺档位',
+  `combat_journal` JSON DEFAULT NULL COMMENT '生命、复活、挑战序号与最近二十份战报',
+  `active_hand` VARCHAR(16) NOT NULL DEFAULT 'WEAPON' COMMENT '选用的攻击手',
   `content_version`    CHAR(64)    DEFAULT NULL COMMENT '落库时的内容版本',
   `created_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.HomesteadItemMapper">
+    <insert id="addDungeonLoot">
+        INSERT INTO game_homestead_item (user_id, item_code, qty)
+        VALUES
+        <foreach collection="gains" index="code" item="amount" separator=",">
+            (#{userId}, #{code}, LEAST(#{maxQty}, #{amount}))
+        </foreach>
+        AS incoming
+        ON DUPLICATE KEY UPDATE qty = LEAST(#{maxQty}, game_homestead_item.qty + incoming.qty)
+    </insert>
+</mapper>

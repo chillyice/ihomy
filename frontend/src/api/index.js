@@ -452,6 +452,8 @@ function homesteadOp(opId) {
 export const homesteadApi = {
   state: () => request.get('/game/homestead/state'),
   content: () => request.get('/game/homestead/content'),
+  dungeon: (region, monster, expected, opId) =>
+    request.post('/game/homestead/dungeon', null, { ...homesteadOp(opId), params: { region, monster, expected } }),
   action: (actionCode, opId) => request.post('/game/homestead/action', { actionCode }, homesteadOp(opId)),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
@@ -492,6 +494,7 @@ export const homesteadApi = {
   // 一键最优:focus 为 SPEED / XP / RARE / YIELD,留空按综合战力
   autoGear: (focus, opId) =>
     request.post('/game/homestead/gear/auto', null, { params: focus ? { focus } : undefined, ...homesteadOp(opId) }),
+  selectHand: (slot, opId) => request.post('/game/homestead/wear/active', null, { params: { slot }, ...homesteadOp(opId) }),
   wear: (slotCode, gearId, opId) =>
     request.post('/game/homestead/wear', { slotCode: slotCode || '', gearId: gearId || null }, homesteadOp(opId)),
   // 换装预设:index 1~5(前两套建号即有,3~5 用铜板买)

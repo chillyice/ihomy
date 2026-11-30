@@ -124,7 +124,7 @@ public final class HomesteadEngine {
             String stopReason,
             Map<String, Long> rareSinceAfter,
             long battles,
-            long wins) {
+            long wins, long wonDamage) {
 
         /** 是否停下来了(材料耗尽) */
         public boolean stopped() {
@@ -137,7 +137,7 @@ public final class HomesteadEngine {
                     earlier.levelUps + levelUps, levelAfter, xpAfter, actionSeqAfter,
                     sum(earlier.consumed, consumed), sum(earlier.gained, gained),
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
-                    rareSinceAfter, earlier.battles + battles, earlier.wins + wins);
+                    rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage);
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -182,7 +182,18 @@ public final class HomesteadEngine {
      * @param in      输入(当前动作/等级/经验/动作次数/余量/上次结算时刻/现在/库存/加成/buff/上限/掷点种子/保底计数)
      * @param content 内容表(取经验曲线与满级)
      */
+    @FunctionalInterface
+    public interface Encounter {
+        HomesteadDuel.Outcome fight(int level, int powerBp, long seed, long at);
+    }
+
     public static SettleResult settle(SettleInput in, HomesteadContent content) {
+        return settle(in, content, null, null);
+    }
+
+    public record WorkBattle(long at, HomesteadDuel.Outcome outcome, Map<String,Long> loot, long xp) {}
+    public static SettleResult settle(SettleInput in, HomesteadContent content, Encounter encounter,
+                                      java.util.function.Consumer<WorkBattle> report) {
         ActionDef action = in.action();
         int maxLevel = content.maxLevel();
         int level = Math.min(Math.max(in.level(), 1), maxLevel);
@@ -223,6 +234,7 @@ public final class HomesteadEngine {
         long completions = 0;
         long battles = 0;
         long wins = 0;
+        long wonDamage = 0;
         long xpGained = 0;
         int levelUps = 0;
         long seq = Math.max(0, in.actionSeq());
@@ -262,9 +274,16 @@ public final class HomesteadEngine {
 
             // 战斗:补给已按省料扣好,再按当前武器与对手逐次出手;败则跳过战利品与稀有(计划 §6.3)
             boolean won = true;
+            HomesteadDuel.Outcome outcome = null;
+            var earned = report == null ? gained : new LinkedHashMap<String,Long>();
             if (combat && action.battle() != null) {
-                won = HomesteadDuel.wins(action.battle(), level, in.loadout(), eff.powerBp(),
-                        derived(baseRoll, SALT_BATTLE, 0));
+                long fightSeed = derived(baseRoll, SALT_BATTLE, 0);
+                long maxHp = HomesteadDuel.maxHp(level, in.loadout());
+                outcome = encounter == null ? HomesteadDuel.fight(action.battle(), level, in.loadout(),
+                        eff.powerBp(), fightSeed, maxHp, maxHp, false, missing -> 0)
+                        : encounter.fight(level, eff.powerBp(), fightSeed, cursor + perItem);
+                won = outcome.won();
+                if (won) wonDamage += outcome.damage();
                 battles++;
                 if (won) {
                     wins++;
@@ -277,7 +296,7 @@ public final class HomesteadEngine {
                 for (int i = 0; i < yields.size(); i++) {
                     ActionDef.ItemAmount output = yields.get(i);
                     long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
-                    gained.merge(output.item(), qty, Long::sum);
+                    earned.merge(output.item(), qty, Long::sum);
                 }
 
                 // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
@@ -291,17 +310,9 @@ public final class HomesteadEngine {
                         continue;
                     }
                     String code = rare.item();
-                    long since = rareSince.getOrDefault(code, 0L) + 1;
-                    long hardPity = hardPity(rare, action.baseMs());
-                    boolean hit = hardPity > 0 && since >= hardPity;
-                    if (!hit) {
-                        long draw = derived(baseRoll, SALT_RARE, rareIndex);
-                        hit = rareHit(draw, ppm);
-                    }
-                    if (hit) {
-                        gained.merge(code, Math.max(1L, rare.qty()), Long::sum);
-                        since = 0;
-                    }
+                    long draw = derived(baseRoll, SALT_RARE, rareIndex);
+                    long since = nextRareCount(rare, action.baseMs(), rareSince.getOrDefault(code, 0L), draw, ppm);
+                    if (since == 0) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
                     rareSince.put(code, since);
                     rareIndex++;
                 }
@@ -310,7 +321,7 @@ public final class HomesteadEngine {
                 if (combat && action.battle() != null) {
                     long stones = repairStones(action.battle().kind(), derived(baseRoll, SALT_STONE, 0));
                     if (stones > 0) {
-                        gained.merge(HomesteadConst.ITEM_REPAIR_STONE, stones, Long::sum);
+                        earned.merge(HomesteadConst.ITEM_REPAIR_STONE, stones, Long::sum);
                     }
                 }
             }
@@ -320,6 +331,10 @@ public final class HomesteadEngine {
             long xpGain = xpFor(action.xp(), eff.xpBp());
             if (!won) {
                 xpGain = Math.max(1L, xpGain * HomesteadConst.BATTLE_LOSS_XP_BP / HomesteadConst.BP_BASE);
+            }
+            if (report != null && outcome != null) {
+                earned.forEach((code,qty) -> gained.merge(code,qty,Long::sum));
+                report.accept(new WorkBattle(cursor + perItem, outcome, Map.copyOf(earned), xpGain));
             }
             xpGained += xpGain;
             xp += xpGain;
@@ -336,6 +351,10 @@ public final class HomesteadEngine {
 
             remaining -= perItem;
             cursor += perItem;
+            if (!won && encounter != null) {
+                stopReason = "DEFEATED";
+                break;
+            }
         }
 
         return new SettleResult(
@@ -353,7 +372,7 @@ public final class HomesteadEngine {
                 stopReason,
                 Map.copyOf(rareSince),
                 battles,
-                wins);
+                wins, wonDamage);
     }
 
     /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */
@@ -386,6 +405,13 @@ public final class HomesteadEngine {
             }
         }
         return extra;
+    }
+
+    /** 工作与副本共用同一计数；命中或触发保底时返回零。 */
+    public static long nextRareCount(ActionDef.RareDrop rare, long baseMs, long previous, long draw, int ppm) {
+        long since = previous + 1;
+        long limit = hardPity(rare, baseMs);
+        return (limit > 0 && since >= limit) || rareHit(draw, ppm) ? 0L : since;
     }
 
     /** 稀有掷点:21 位切片与 ppm 比较(整数,不放大到浮点) */

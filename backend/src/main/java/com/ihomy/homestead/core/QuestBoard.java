@@ -70,68 +70,76 @@ public final class QuestBoard {
         return date.toEpochDay() * rounds + part;
     }
 
-    /**
-     * 生成一格任务。
-     *
-     * @param levels   技能等级(缺省按 1 级)
-     * @param buildings 已建场地编码(级数 ≥ 1;工坊动作只在有场地时进池)
-     * @param blocked  该格买了屏蔽牌(不再出 COMMON 杂务)
-     * @param power    当前战力(讨伐任务的 HP 目标 = 场数 × 战力,带任务装备后每场伤害更高、打得更快)
-     */
-    public static Quest generate(HomesteadContent content,
-                                 QuestDef.QuestsFile quests,
-                                 long userId,
-                                 long epoch,
-                                 int slot,
-                                 int nonce,
-                                 Map<String, Integer> levels,
-                                 Set<String> buildings,
-                                 boolean blocked,
-                                 int deskLevel,
-                                 int power) {
-        QuestDef.Board cfg = quests == null ? null : quests.board();
-        int epicBp = cfg == null ? 200 : cfg.epicBp(deskLevel);
-        // 刷新次数并入种子:付费换内容时只换这一格,同一个 nonce 重算结果不变
+    /** Draw from a fixed skill family and fall back to practice at a reachable template level. */
+    public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
+                                 long userId, long epoch, int slot, int nonce,
+                                 QuestAccess access, boolean blocked, int deskLevel) {
+        if (quests == null) return null;
         long seed = HomesteadEngine.mix64(userId ^ epoch ^ (slot * GOLDEN) ^ ((long) nonce * 0xD6E8FEB86659FD93L));
-        String rarity = rarityOf(seed, epicBp);
-        if (blocked && RARITY_COMMON.equals(rarity)) {
-            // 屏蔽牌只改内容池:该格从下一起不再出杂务
-            rarity = RARITY_FINE;
-        }
+        String rarity = rarityOf(seed, quests.board().epicBp(deskLevel));
+        if (blocked && RARITY_COMMON.equals(rarity)) rarity = RARITY_FINE;
         String type = typeOf(seed);
-        QuestDef.Template template = pickTemplate(quests, type, rarity);
-        if (template == null) {
-            return null;
+        var family = content.skills().stream().filter(s -> matchesType(s, type)).toList();
+        int start = (int)((seed >>> 40) % family.size());
+        var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
+        for (int rank = rarities.indexOf(rarity); rank >= (blocked ? 1 : 0); rank--) {
+            String grade = rarities.get(rank);
+            var template = pickTemplate(quests, type, grade);
+            if (template == null) continue;
+            for (int i = 0; i < family.size(); i++) {
+                var skill = family.get((start + i) % family.size());
+                if (access.level(skill.code()) < template.minLevel()) continue;
+                var actions = access.options(content, skill, type);
+                if (!actions.isEmpty()) return taskFor(content, access, template, actions, seed);
+                var practice = pickTemplate(quests, QuestDef.TYPE_PRACTICE, grade);
+                var drills = access.options(content, skill, QuestDef.TYPE_PRACTICE);
+                if (practice != null && access.level(skill.code()) >= practice.minLevel() && !drills.isEmpty()) {
+                    return taskFor(content, access, practice, drills, seed);
+                }
+            }
         }
-        ActionDef action = pickAction(content, type, seed, template.minLevel(), levels, buildings);
-        if (action == null) {
-            return null;
-        }
-        long net = netValue(content, action);
+        return null;
+    }
+
+    private static boolean matchesType(SkillDef skill, String type) {
+        if (SkillDef.KIND_SERVICE.equals(skill.kind())) return false;
+        return switch (type) {
+            case QuestDef.TYPE_HUNT -> SkillDef.KIND_COMBAT.equals(skill.kind());
+            case QuestDef.TYPE_REFINE -> SkillDef.KIND_REFINE.equals(skill.kind());
+            case QuestDef.TYPE_DELIVER -> !SkillDef.KIND_COMBAT.equals(skill.kind());
+            default -> true;
+        };
+    }
+
+    private static Quest taskFor(HomesteadContent content, QuestAccess access, QuestDef.Template template,
+                                 List<ActionDef> options, long seed) {
+        ActionDef action = options.get((int)((seed >>> 20) % options.size()));
+        String type = template.type();
         int minutes = template.minutes();
-        int tokens = template.tokens();
+        int count = targetOf(action, minutes);
+        long net = netValue(content, action);
+        int target = count, hits = 0;
+        String itemCode = null;
+        List<ActionDef.ItemAmount> rewards = template.materials();
+        long coins = rewardCoins(count, net, template);
         if (QuestDef.TYPE_DELIVER.equals(type)) {
             ItemDef item = deliverableOf(content, action);
-            if (item == null) {
-                return null;
-            }
-            long price = Math.max(1, item.sellPrice());
-            int qty = (int) Math.max(1, Math.min(DELIVER_MAX_QTY, Math.round(minutes / 4.0)));
-            // 交付按卖价全额折铜板:相当于「替市场收购」,铜板不增不减,凭证才是奖励
-            return new Quest(template.code(), type, rarity, action.skill(), action.code(), item.code(),
-                    qty, 0, minutes, qty * price, tokens, template.materials());
+            target = Math.clamp((minutes * 36L + action.seconds() - 1) / action.seconds(), 1, DELIVER_MAX_QTY);
+            itemCode = item.code();
+            coins = target * (long)item.sellPrice();
+        } else if (QuestDef.TYPE_HUNT.equals(type)) {
+            boolean boss = isDungeonBoss(action.code());
+            hits = boss ? 1 : count;
+            target = Math.clamp((long)hits * access.expectedDamage(action), 1, Integer.MAX_VALUE);
+            coins = rewardCoins(hits, net, template);
+            rewards = List.of();
         }
-        int target = targetOf(action, minutes);
-        if (QuestDef.TYPE_HUNT.equals(type)) {
-            int hits = target;
-            int hp = (int) Math.max(1L, (long) hits * Math.max(1, power));
-            long coins = rewardCoins(hits, net, template);
-            return new Quest(template.code(), type, rarity, action.skill(), action.code(), null,
-                    hp, hits, minutes, coins, tokens, template.materials());
-        }
-        long coins = rewardCoins(target, net, template);
-        return new Quest(template.code(), type, rarity, action.skill(), action.code(), null,
-                target, 0, minutes, coins, tokens, template.materials());
+        return new Quest(template.code(), type, template.rarity(), action.skill(), action.code(), itemCode,
+                target, hits, minutes, coins, template.tokens(), rewards);
+    }
+
+    public static boolean isDungeonBoss(String action) {
+        return HomesteadDungeon.all().stream().anyMatch(region -> region.boss().equals(action));
     }
 
     public static final String RARITY_COMMON = "COMMON";
@@ -204,74 +212,6 @@ public final class QuestBoard {
         return null;
     }
 
-    /**
-     * 按类型挑动作:历练只配采集/加工(且场地要已有)、讨伐只配战斗、精炼只配精炼;
-     * 先按种子挑技能,再取该技能里「等级够、净产出为正」的最高档动作。
-     */
-    static ActionDef pickAction(HomesteadContent content, String type, long seed, int minLevel,
-                                Map<String, Integer> levels, Set<String> buildings) {
-        List<SkillDef> eligible = new ArrayList<>();
-        List<SkillDef> all = new ArrayList<>();
-        for (SkillDef def : content.skills()) {
-            boolean kindOk;
-            if (QuestDef.TYPE_HUNT.equals(type)) {
-                kindOk = SkillDef.KIND_COMBAT.equals(def.kind());
-            } else if (QuestDef.TYPE_REFINE.equals(type)) {
-                kindOk = SkillDef.KIND_REFINE.equals(def.kind());
-            } else {
-                kindOk = SkillDef.KIND_GATHER.equals(def.kind()) || SkillDef.KIND_PROCESS.equals(def.kind());
-            }
-            if (!kindOk) {
-                continue;
-            }
-            all.add(def);
-            int level = levels == null ? 1 : levels.getOrDefault(def.code(), 1);
-            if (level >= Math.max(1, minLevel)) {
-                eligible.add(def);
-            }
-        }
-        List<SkillDef> pool = eligible.isEmpty() ? all : eligible;
-        if (pool.isEmpty()) {
-            return null;
-        }
-        // 先从种子指向的技能起手;它当前等级没有可用动作(新号/场地未建)时按序顺延,保证低等级也有委托可接
-        int start = (int) ((seed >>> 40) % pool.size());
-        for (int i = 0; i < pool.size(); i++) {
-            SkillDef skill = pool.get((start + i) % pool.size());
-            ActionDef action = bestAction(content, type, skill, levels, buildings);
-            if (action != null) {
-                return action;
-            }
-        }
-        return null;
-    }
-
-    /** 该技能里等级够、净产出为正、场地已建的最高档动作(交付任务还要求产出里有可交付的材料/成品) */
-    static ActionDef bestAction(HomesteadContent content, String type, SkillDef skill,
-                                Map<String, Integer> levels, Set<String> buildings) {
-        int level = levels == null ? 1 : levels.getOrDefault(skill.code(), 1);
-        ActionDef best = null;
-        for (ActionDef action : content.actionsOf(skill.code())) {
-            if (action.level() > level) {
-                continue;
-            }
-            if (action.needsBuilding() && (buildings == null || !buildings.contains(action.requireBuilding()))) {
-                continue;
-            }
-            if (netValue(content, action) <= 0) {
-                continue;
-            }
-            if (QuestDef.TYPE_DELIVER.equals(type) && deliverableOf(content, action) == null) {
-                continue;
-            }
-            if (best == null || action.level() > best.level()
-                    || (action.level() == best.level() && action.code().compareTo(best.code()) < 0)) {
-                best = action;
-            }
-        }
-        return best;
-    }
-
     /** 交付物:该动作产出里的第一件材料/成品(稀有物不进交付,避免把可选路径变成必选) */
     static ItemDef deliverableOf(HomesteadContent content, ActionDef action) {
         for (ActionDef.ItemAmount yield : action.yields()) {
@@ -289,10 +229,10 @@ public final class QuestBoard {
 
     // ------------------------------------------------------------------ 任务口径
 
-    /** 战斗任务伤害:战力 ×(1 + TASK_DAMAGE),至少 1(裸装也能推进,只是慢) */
-    public static int damage(int power, int taskDamageBp) {
+    /** Apply the task equipment bonus to damage actually dealt in won encounters. */
+    public static int damage(long damage, int taskDamageBp) {
         long bp = HomesteadConst.BP_BASE + Math.max(0, taskDamageBp);
-        return (int) Math.max(1L, (long) Math.max(0, power) * bp / HomesteadConst.BP_BASE);
+        return Math.clamp(Math.max(0L, damage) * bp / HomesteadConst.BP_BASE, 0, Integer.MAX_VALUE);
     }
 
     /** 历练/精炼进度:完成次数 ×(1 + TASK_SPEED),向下取整(不足 1 次不记) */

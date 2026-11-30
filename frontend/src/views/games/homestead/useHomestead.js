@@ -27,7 +27,6 @@ import {
   battleDefenses,
   bpToPercent,
   buffRemainingMs,
-  chancePercent,
   costGap,
   countdownParts,
   buildingProject,
@@ -50,6 +49,7 @@ import {
  * 返回页面与面板需要的全部状态、展示行与操作。
  * 结构化约定:返回的都是 ref/computed/函数,页面解构后模板照旧自动解包。
  */
+import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { itemRoutes } from '@/utils/games/homesteadItems.js'
 
 export function useHomestead() {
@@ -358,7 +358,8 @@ export function useHomestead() {
         inputsText: inputs.map(amountText).join(listSep.value),
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
         rareRows: rares.map((rare) => ({
-          percent: chancePercent(Math.min(5000, Number(rare.chanceBp) + own.rareBp)),
+          item: rare.item,
+          percent: rare.chancePpm > 0 ? rare.chancePpm / 10000 : rare.chanceBp / 100,
           text: amountText(rare),
         })),
         missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
@@ -372,7 +373,10 @@ export function useHomestead() {
               t('games.homestead.enemyMove', { style: styleName(battle.move) }),
             ].join(' · ')
           : '',
-        defenseRows: battleDefenses(battle, attackStyle.value).map((entry) => ({ ...entry, name: styleName(entry.type) })),
+        defenseRows: battleDefenses(battle, attackStyle.value, state.value?.campaign?.stats).map((entry) => ({
+          ...entry,
+          name: styleName(entry.type),
+        })),
         weakText: Object.entries(battle?.defenses || {})
           .filter(([, value]) => value.resistBp < 0)
           .map(([type]) => styleName(type))
@@ -439,6 +443,13 @@ export function useHomestead() {
     const links = guideIndex.value[def.code] || { sources: [], uses: [] }
     const line = (entry) => {
       const name = pickName(entry.def, locale.value)
+      if (entry.kind === 'research') return t('games.homestead.workshop.study', { n: entry.level })
+      if (entry.kind === 'ascendQuality') {
+        const tiers = entry.tiers.map((tier) => 'T' + tier)
+        const consecutive = entry.tiers.every((tier, index) => tier === entry.tiers[0] + index)
+        const range = consecutive && tiers.length > 1 ? tiers[0] + '–' + tiers.at(-1) : tiers.join(listSep.value)
+        return t('games.homestead.guide.ascendQuality', { quality: name, tiers: range })
+      }
       const label = t('games.homestead.guide.' + entry.kind)
       const trade = entry.kind === 'action' || entry.kind === 'rare' ? entry.def.skill : entry.def.craftSkill
       return [label, trade && skillName(trade), name, entry.level ? t('games.homestead.level', { n: entry.level }) : '']
@@ -594,21 +605,23 @@ export function useHomestead() {
     const project = state.value?.player?.projects?.find((row) => row.kind === kind && row.target === String(target))
     if (!project) return ''
     const minutes = Math.max(0, Math.ceil((project.finishAt - state.value.serverNow - elapsedMs.value) / 60000))
-    return t('games.homestead.workshop.projectTime', {
+    const remaining = t('games.homestead.workshop.projectTime', {
       days: Math.floor(minutes / 1440),
       hours: Math.floor((minutes % 1440) / 60),
       minutes: minutes % 60,
     })
+    return remaining + ' · ' + t('games.homestead.yard.finishAt', { date: new Date(project.finishAt).toLocaleString(locale.value) })
   }
   const research = computed(() => {
     const player = state.value?.player || {}
     const next = player.research
+    const gap = costGap(next, coins.value, inventory.value)
     return {
       tier: player.gearCraftTier || 1,
       next,
-      cost: costTextOf(next),
+      lackText: lackTextOf(gap),
       pending: projectText('RESEARCH', 'GEAR'),
-      ok: !!next && costGap(next, coins.value, inventory.value).ok,
+      ok: !!next && gap.ok,
     }
   })
   const researchGear = (tier) => runOp((key) => homesteadApi.researchGear(tier, key))
@@ -642,11 +655,15 @@ export function useHomestead() {
         alternate: alternateCost(step?.alternate, levelOk && siteOk && !pending),
         pending,
         days: step?.days,
-        gate: !siteOk
-          ? t('games.homestead.workshop.siteGate', {
-              name: pickName(buildingMap.value[step.workshop], locale.value),
-              n: step.workshopLevel,
-            })
+        gate:
+          step?.workshopLevel > 0
+            ? t('games.homestead.workshop.siteGate', {
+                name: pickName(buildingMap.value[step.workshop], locale.value),
+                n: step.workshopLevel,
+              })
+            : '',
+        skillGate: step
+          ? t('games.homestead.workshop.siteGate', { name: skillName(tool.craftSkill), n: step.requireLevel || tool.requireLevel || 1 })
           : '',
         craftCost: step,
         lackText: lackTextOf(gap),
@@ -689,7 +706,11 @@ export function useHomestead() {
       return {
         code: slot,
         family: slotFamily(slot),
-        name: slotName(slot),
+        name: slot === 'WEAPON' ? t('games.homestead.hands.main') : slotName(slot),
+        active: state.value?.activeHand === slot,
+        attackType: def?.attackType,
+        twoHanded: def?.twoHanded,
+        reserved: slot === 'OFF_HAND' && !!gearMap.value[instById.value[wornBySlot.value.WEAPON]?.code]?.twoHanded,
         gear: inst
           ? {
               id: inst.id,
@@ -701,6 +722,37 @@ export function useHomestead() {
       }
     }),
   )
+
+  const offhandRows = computed(() =>
+    (state.value?.offhandTools || []).map((row) => ({
+      ...row,
+      name: t('games.homestead.hands.' + row.code),
+      bonusText: t('games.homestead.hands.effect.' + row.code, { n: row.bonusBp / 100 }),
+      recipeEffect: t('games.homestead.hands.effect.' + row.code, {
+        n: row.nextBonusBp == null ? row.bonusBp / 100 : row.bonusBp / 100 + '% → +' + row.nextBonusBp / 100,
+      }),
+      pending: projectText('TOOL', row.code),
+      gate: row.level
+        ? [
+            t('games.homestead.workshop.siteGate', { name: skillName(row.trade), n: row.level }),
+            t('games.homestead.workshop.siteGate', { name: pickName(buildingMap.value[row.workshop], locale.value), n: row.workshopLevel }),
+            t('games.homestead.workshop.days', { n: row.days }),
+          ].join(' · ')
+        : '',
+      cost: row.materials ? costTextOf(row) : '',
+    })),
+  )
+  const workHands = computed(() => {
+    const skill = ['CONVERT', 'TRADE', 'ENHANCE'].includes(pane.value) ? pane.value : activeSkill.value
+    const group = skillMap.value[skill]?.group
+    const code = { gather: 'OFF_GATHER', process: 'OFF_PROCESS', finish: 'OFF_PROCESS', service: 'OFF_SERVICE' }[group]
+    const tool = toolRows.value.find((one) => one.skill === skill)
+    return {
+      group,
+      primary: tool?.tier ? tool.name + ' · ' + t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) : '',
+      secondary: offhandRows.value.find((row) => row.code === code),
+    }
+  })
 
   const setRows = computed(() =>
     setsState.value.map((row) => {
@@ -808,6 +860,7 @@ export function useHomestead() {
       const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
       const ascRarities = content.value?.rarities || []
       const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
+      const ascendGap = costGap(row.ascendCost, coins.value, inventory.value)
       const ascendTop = qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
       return {
         tier: row.tier || 1,
@@ -835,8 +888,13 @@ export function useHomestead() {
         band: def.band,
         bandOk,
         ascendCost: row.ascendCost,
-        ascendReady: row.ascendCost && costGap(row.ascendCost, coins.value, inventory.value).ok,
+        ascendReady: !!row.ascendCost && ascendGap.ok,
+        ascendLack: lackTextOf(ascendGap),
         canWear: levelOk && bandOk && !pending,
+        weapon: !!def.attackType,
+        twoHanded: !!def.twoHanded,
+        offBlocked: !!slotRows.value.find((slot) => slot.code === 'WEAPON')?.twoHanded,
+        mainBlocked: !!def.twoHanded && !!wornBySlot.value.OFF_HAND,
         canEnhance: !pending && !!step && gap.ok,
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
@@ -885,7 +943,9 @@ export function useHomestead() {
   }
   const ascendCostText = computed(() => {
     const recipe = gearInstRows.value.find((row) => row.id === ascendPanel.value)?.ascendCost
-    return recipe ? costTextOf(recipe) + ' · ' + t('games.homestead.workshop.days', { n: recipe.days }) : ''
+    return recipe
+      ? t('games.homestead.costCoins', { coins: compact(recipe.coins) }) + ' · ' + t('games.homestead.workshop.days', { n: recipe.days })
+      : ''
   })
   function confirmAscend(row) {
     if (ascendPick.value.length !== 2) return
@@ -922,7 +982,8 @@ export function useHomestead() {
           lackText: craftable ? lackTextOf(gap) : '',
           pending,
           days: def.days,
-          gate: bandOk ? '' : t('games.homestead.workshop.bandGate', { n: def.band }),
+          gate: t('games.homestead.workshop.bandGate', { n: def.band || 1 }),
+          skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
           ok: craftable && gap.ok && levelOk && !pending && bandOk,
           alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
         }
@@ -960,7 +1021,8 @@ export function useHomestead() {
           : step
             ? t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
             : '',
-        costText: costTextOf(step),
+        costText: step ? t('games.homestead.costCoins', { coins: compact(step.coins) }) : '',
+        materials: step?.materials || [],
         lackText: maxed ? '' : lackTextOf(gap),
         effectText: effectsText(def.effects),
         unlockText: action ? t('games.homestead.yard.unlock', { name: pickName(action, locale.value) }) : '',
@@ -1037,7 +1099,8 @@ export function useHomestead() {
     if (quest.type === 'HUNT') {
       const dmg = t('games.homestead.quest.targetHunt', { n: compact(quest.target) })
       const hits = t('games.homestead.quest.targetHits', { n: quest.hits })
-      return dmg + ' · ' + hits + ' · ' + minutes
+      const target = pickName(actionMap.value[quest.action]?.battle, locale.value)
+      return [target, quest.boss ? t('games.homestead.battleKind.BOSS') : '', dmg, hits, minutes].filter(Boolean).join(' · ')
     }
     const name = pickName(actionMap.value[quest.action], locale.value)
     return t('games.homestead.quest.targetCount', { name, n: quest.target }) + ' · ' + minutes
@@ -1086,6 +1149,7 @@ export function useHomestead() {
         coins: compact(quest.coins),
         tokens: quest.tokens,
       })
+      if (quest.xp) row.rewardText += ' · ' + xpText(quest.xp, 0) + ' XP'
       const mats = (quest.materials || []).map((one) => `${itemName(one.item)} ×${one.qty}`)
       row.materialText = mats.length ? t('games.homestead.quest.materialLine', { list: mats.join(' · ') }) : ''
       if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
@@ -1496,6 +1560,18 @@ export function useHomestead() {
     }
   }
 
+  const campaign = computed(() => state.value?.campaign || {})
+  const dungeons = computed(() =>
+    (content.value?.dungeons || []).map((region) => ({
+      ...region,
+      label: pickName(region, locale.value),
+      open: levelOf(region.skill) >= region.level,
+      travelMs: content.value?.dungeonTravelMs || {},
+      skillName: pickName(skillMap.value[region.skill], locale.value),
+    })),
+  )
+  const arenaClock = computed(() => Number(state.value?.serverNow || 0) + elapsedMs.value)
+  const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
   const startAction = async (code) => {
     const def = actionMap.value[code]
     if (!def) return
@@ -1601,7 +1677,9 @@ export function useHomestead() {
     runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials))
   const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
-  const wearGear = (row) => runOp((key) => homesteadApi.wear('', row.id, key))
+  const wearGear = (row, slot = '') => runOp((key) => homesteadApi.wear(slot, row.id, key))
+  const selectHand = (slot) => runOp((key) => homesteadApi.selectHand(slot, key))
+  const craftWorkHand = (row) => runOp((key) => homesteadApi.tool(row.code, key, row.rank, false))
   const unwearSlot = (slot) => runOp((key) => homesteadApi.wear(slot.code, null, key))
   const unwearInstance = (row) => runOp((key) => homesteadApi.wear(row.wornSlot, null, key))
   const toggleLock = (row) => runOp((key) => homesteadApi.lockGear(row.id, !row.locked, key))
@@ -1708,23 +1786,13 @@ export function useHomestead() {
 
   const textBlocks = computed(() => {
     if (!textMode.value) return []
-    const groups = []
-    for (const row of skills.value) {
-      const title = t('games.homestead.textMode.kind.' + row.kind)
-      let group = groups.find((one) => one.title === title)
-      if (!group) {
-        group = { title, rows: [] }
-        groups.push(group)
-      }
-      const raw = (state.value?.skills || []).find((one) => one.code === row.code) || {}
-      group.rows.push({
-        name: row.name,
-        level: row.level,
-        xp: Number(raw.xp) || 0,
-        need: Number(raw.xpToNext) || 0,
-        maxed: row.maxed,
-      })
-    }
+    const groups = groupedSkills(skills.value).map(({ key, entries }) => ({
+      title: t('games.homestead.workshop.' + key),
+      rows: entries.map((row) => {
+        const raw = (state.value?.skills || []).find((one) => one.code === row.code)
+        return { name: row.name, level: row.level, maxed: row.maxed, xp: raw?.xp || 0, need: raw?.xpToNext || 0 }
+      }),
+    }))
     const workRows = currentAction.value
       ? workLines({
           name: pickName(currentAction.value, locale.value),
@@ -1792,10 +1860,36 @@ export function useHomestead() {
       {
         key: 'actions',
         title: t('games.homestead.textMode.actions'),
-        rows: actionTextRows.map((text, i) => {
+        rows: actionTextRows.flatMap((text, i) => {
           const row = actionRows.value[i]
-          return { text, action: row && row.state === 'READY' ? { type: 'action', code: row.code } : null }
+          return [
+            { text, action: row.state === 'READY' ? { type: 'action', code: row.code } : null },
+            ...(row.battleText ? [{ text: [row.battleText, t('games.homestead.weakTo', { types: row.weakText })].join(' · ') }] : []),
+            ...row.rareRows.map((rare) => ({
+              text: t('games.homestead.actionRare', { p: rare.percent, list: rare.text }),
+              action: { type: 'inspect', code: rare.item },
+              tone: 'rare',
+            })),
+          ]
         }),
+      },
+      {
+        key: 'hands',
+        title: t('games.homestead.hands.title'),
+        rows: [
+          ...slotRows.value
+            .filter((row) => row.gear && row.attackType)
+            .map((row) => ({
+              text: [row.name, row.gear.name, styleName(row.attackType), row.active ? t('games.homestead.hands.selected') : '']
+                .filter(Boolean)
+                .join(' · '),
+              action: { type: 'attackHand', code: row.code },
+            })),
+          ...offhandRows.value.map((row) => ({
+            text: [row.name, row.recipeEffect, row.pending || row.gate, row.cost].filter(Boolean).join(' · '),
+            action: row.ready && !row.pending ? { type: 'workHand', code: row.code } : null,
+          })),
+        ],
       },
       { key: 'bag', title: t('games.homestead.textMode.bag'), rows: bagLines(bagRows).map((text) => ({ text })) },
       {
@@ -1833,7 +1927,12 @@ export function useHomestead() {
   /** 点文字行:动作行点一下就等于按 1–9(锁住的没动作) */
   function onTextPick(action) {
     if (!action) return
-    if (action.type === 'stop') stopAction()
+    if (action.type === 'inspect') inspectItem(action.code)
+    else if (action.type === 'attackHand') selectHand(action.code)
+    else if (action.type === 'workHand') {
+      const row = offhandRows.value.find((one) => one.code === action.code)
+      if (row?.ready && !row.pending) craftWorkHand(row)
+    } else if (action.type === 'stop') stopAction()
     else if (action.type === 'action') startAction(action.code)
   }
 
@@ -1909,7 +2008,7 @@ export function useHomestead() {
       setTextMode(!textMode.value)
       return
     }
-    if (!textMode.value || typing || event.altKey || event.ctrlKey || event.metaKey) return
+    if (!textMode.value || pane.value !== 'WORK' || typing || event.altKey || event.ctrlKey || event.metaKey) return
     if (/^[1-9]$/.test(event.key)) {
       const row = actionRows.value[Number(event.key) - 1]
       if (row && row.state === 'READY') {
@@ -1974,6 +2073,12 @@ export function useHomestead() {
 
   return {
     AUTO_FOCUS,
+    campaign,
+    dungeons,
+    arenaClock,
+    runDungeon,
+    actionMap,
+    gearMap,
     loadState,
     pickName,
     bpToPercent,
@@ -2045,6 +2150,10 @@ export function useHomestead() {
     carryables,
     carryAutoText,
     toolRows,
+    offhandRows,
+    workHands,
+    selectHand,
+    craftWorkHand,
     slotRows,
     setRows,
     loadoutRows,

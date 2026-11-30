@@ -28,57 +28,19 @@
         </div>
       </section>
     </div>
-
-    <form class="tm-prompt" @submit.prevent="submit">
-      <span class="tm-caret" aria-hidden="true">›</span>
-      <input
-        ref="inputEl"
-        v-model="line"
-        class="tm-input"
-        type="text"
-        autocomplete="off"
-        spellcheck="false"
-        :placeholder="placeholder"
-        :aria-label="placeholder"
-        @keydown.esc.prevent="onEsc"
-      />
-    </form>
-    <p class="tm-help">{{ help }}</p>
   </div>
 </template>
 
 <script setup>
 // 文字模式渲染层:只做「行数组 → 可点行 + 键盘」,排版与命令解析全在 utils/games/homesteadText.js。
 // 与图形模式共用同一份 state 与同一批接口:切换不重新请求、不重置进度插值(计划 §12.4)。
-import { ref } from 'vue'
-
 defineProps({
   blocks: { type: Array, default: () => [] },
   logRows: { type: Array, default: () => [] },
   logTitle: { type: String, default: '' },
   logEmpty: { type: String, default: '' },
-  placeholder: { type: String, default: '' },
-  help: { type: String, default: '' },
 })
-const emit = defineEmits(['run', 'pick', 'exit'])
-
-const line = ref('')
-const inputEl = ref(null)
-
-function submit() {
-  const text = line.value
-  line.value = ''
-  emit('run', text)
-}
-
-/** Esc:先清空输入,已经是空行时才退出文字模式 */
-function onEsc() {
-  if (line.value) {
-    line.value = ''
-    return
-  }
-  emit('exit')
-}
+const emit = defineEmits(['pick'])
 </script>
 
 <style scoped>
@@ -140,33 +102,5 @@ function onEsc() {
 }
 .tm-line.is-warn {
   color: var(--color-danger);
-}
-.tm-prompt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-top: 1px dashed var(--color-border);
-  padding-top: 6px;
-}
-.tm-caret {
-  color: var(--gs-accent, var(--color-brand));
-}
-.tm-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: none;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  outline: none;
-}
-.tm-input::placeholder {
-  color: var(--color-text-tertiary);
-}
-.tm-help {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: 11.5px;
-  white-space: pre-wrap;
 }
 </style>

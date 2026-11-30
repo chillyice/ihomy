@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.HomesteadRareStatMapper">
+    <insert id="saveDungeonCounters">
+        INSERT INTO game_homestead_rare_stat (user_id, item_code, since)
+        VALUES
+        <foreach collection="counters" index="code" item="amount" separator=",">
+            (#{userId}, #{code}, #{amount})
+        </foreach>
+        AS incoming
+        ON DUPLICATE KEY UPDATE since = incoming.since
+    </insert>
+</mapper>

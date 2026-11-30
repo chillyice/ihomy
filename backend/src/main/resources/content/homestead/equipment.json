@@ -5,7 +5,7 @@
       "code": "STRAW_HAT",
       "slot": "HEAD",
       "skill": "FORAGE",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -28,12 +28,12 @@
             "qty": 8
           },
           {
-            "item": "MINT",
-            "qty": 4
-          },
-          {
             "item": "LINEN_CLOTH",
             "qty": 1
+          },
+          {
+            "item": "RABBIT_FUR",
+            "qty": 2
           }
         ]
       },
@@ -217,7 +217,7 @@
       "code": "HERB_HAT",
       "slot": "HEAD",
       "skill": "FORAGE",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -236,16 +236,16 @@
         "coins": 26000,
         "materials": [
           {
-            "item": "GINSENG",
-            "qty": 12
-          },
-          {
             "item": "LINEN_CLOTH",
             "qty": 16
           },
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "GHOST_ORCHID",
+            "qty": 1
           }
         ]
       },
@@ -264,12 +264,8 @@
           "coins": 4680,
           "materials": [
             {
-              "item": "GINSENG",
-              "qty": 3
-            },
-            {
               "item": "LINEN_CLOTH",
-              "qty": 4
+              "qty": 7
             }
           ]
         },
@@ -277,12 +273,8 @@
           "coins": 9360,
           "materials": [
             {
-              "item": "GINSENG",
-              "qty": 5
-            },
-            {
               "item": "LINEN_CLOTH",
-              "qty": 6
+              "qty": 11
             }
           ]
         },
@@ -290,12 +282,8 @@
           "coins": 14040,
           "materials": [
             {
-              "item": "GINSENG",
-              "qty": 6
-            },
-            {
               "item": "LINEN_CLOTH",
-              "qty": 8
+              "qty": 14
             },
             {
               "item": "WOOL",
@@ -429,7 +417,7 @@
       "code": "EMBROIDERED_HOOD",
       "slot": "HEAD",
       "skill": "SEWING",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -466,6 +454,14 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
+          },
+          {
+            "item": "BEAR_GALL",
+            "qty": 1
           }
         ]
       },
@@ -484,12 +480,8 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "BROCADE",
-              "qty": 2
-            },
-            {
-              "item": "SILK_BOLT",
-              "qty": 5
+              "item": "LINEN_CLOTH",
+              "qty": 7
             }
           ]
         },
@@ -497,7 +489,7 @@
           "coins": 32400,
           "materials": [
             {
-              "item": "BROCADE",
+              "item": "LINEN_CLOTH",
               "qty": 3
             },
             {
@@ -510,7 +502,7 @@
           "coins": 48600,
           "materials": [
             {
-              "item": "BROCADE",
+              "item": "LINEN_CLOTH",
               "qty": 4
             },
             {
@@ -649,7 +641,7 @@
       "code": "CLOTH_APRON",
       "slot": "BODY",
       "skill": "COOKING",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -857,7 +849,7 @@
       "code": "LEATHER_APRON",
       "slot": "BODY",
       "skill": "DAIRY",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -886,6 +878,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
           }
         ]
       },
@@ -904,7 +900,7 @@
           "coins": 4680,
           "materials": [
             {
-              "item": "AGED_CHEESE",
+              "item": "LINEN_CLOTH",
               "qty": 3
             },
             {
@@ -1115,6 +1111,18 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
+          },
+          {
+            "item": "MOONSTONE",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -1133,12 +1141,8 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "BROCADE",
-              "qty": 3
-            },
-            {
-              "item": "SILK_BOLT",
-              "qty": 6
+              "item": "LINEN_CLOTH",
+              "qty": 9
             }
           ]
         },
@@ -1146,7 +1150,7 @@
           "coins": 32400,
           "materials": [
             {
-              "item": "BROCADE",
+              "item": "LINEN_CLOTH",
               "qty": 5
             },
             {
@@ -1159,7 +1163,7 @@
           "coins": 48600,
           "materials": [
             {
-              "item": "BROCADE",
+              "item": "LINEN_CLOTH",
               "qty": 6
             },
             {
@@ -1298,7 +1302,7 @@
       "code": "LINEN_SLEEVES",
       "slot": "HANDS",
       "skill": "CRAFT",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -1321,7 +1325,7 @@
             "qty": 3
           },
           {
-            "item": "WHETSTONE",
+            "item": "RABBIT_FUR",
             "qty": 2
           }
         ]
@@ -1506,7 +1510,7 @@
       "code": "CRAFTSMAN_GLOVES",
       "slot": "HANDS",
       "skill": "CRAFT",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -1535,6 +1539,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
           }
         ]
       },
@@ -1557,7 +1565,7 @@
               "qty": 4
             },
             {
-              "item": "STONE_MILL",
+              "item": "LINEN_CLOTH",
               "qty": 1
             }
           ]
@@ -1584,11 +1592,7 @@
             },
             {
               "item": "STONE_MILL",
-              "qty": 2
-            },
-            {
-              "item": "STONE_MILL",
-              "qty": 2
+              "qty": 4
             }
           ]
         },
@@ -1718,7 +1722,7 @@
       "code": "SILVER_BRACERS",
       "slot": "HANDS",
       "skill": "SEWING",
-      "require_level": 88,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -1755,6 +1759,14 @@
           {
             "item": "AGATE",
             "qty": 2
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
+          },
+          {
+            "item": "PURE_LOTUS",
+            "qty": 1
           }
         ]
       },
@@ -1773,12 +1785,8 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "SILK_BOLT",
-              "qty": 5
-            },
-            {
-              "item": "JADE_ORE",
-              "qty": 2
+              "item": "LINEN_CLOTH",
+              "qty": 7
             }
           ]
         },
@@ -1790,7 +1798,7 @@
               "qty": 7
             },
             {
-              "item": "JADE_ORE",
+              "item": "LINEN_CLOTH",
               "qty": 3
             }
           ]
@@ -1938,7 +1946,7 @@
       "code": "CLOTH_SHOES",
       "slot": "FEET",
       "skill": "FISHING",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -2146,7 +2154,7 @@
       "code": "TRAVEL_BOOTS",
       "slot": "FEET",
       "skill": "RANCH",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -2179,6 +2187,10 @@
           },
           {
             "item": "TIMBER_TRUSS",
+            "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
             "qty": 4
           }
         ]
@@ -2363,7 +2375,7 @@
       "code": "CLOUD_SHOES",
       "slot": "FEET",
       "skill": "RANCH",
-      "require_level": 88,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -2405,6 +2417,14 @@
           {
             "item": "AGATE",
             "qty": 2
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
+          },
+          {
+            "item": "DEMON_SEAL",
+            "qty": 1
           }
         ]
       },
@@ -2423,12 +2443,8 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "CASHMERE",
-              "qty": 4
-            },
-            {
-              "item": "SILK_BOLT",
-              "qty": 4
+              "item": "LINEN_CLOTH",
+              "qty": 8
             }
           ]
         },
@@ -2436,7 +2452,7 @@
           "coins": 32400,
           "materials": [
             {
-              "item": "CASHMERE",
+              "item": "LINEN_CLOTH",
               "qty": 6
             },
             {
@@ -2449,7 +2465,7 @@
           "coins": 48600,
           "materials": [
             {
-              "item": "CASHMERE",
+              "item": "LINEN_CLOTH",
               "qty": 8
             },
             {
@@ -2588,7 +2604,7 @@
       "code": "PINE_CHARM",
       "slot": "CHARM",
       "skill": "STONE",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -2616,6 +2632,10 @@
           },
           {
             "item": "WOOD_PLANK",
+            "qty": 1
+          },
+          {
+            "item": "NIGHT_DEW",
             "qty": 1
           }
         ]
@@ -2800,7 +2820,7 @@
       "code": "AMBER_PENDANT",
       "slot": "CHARM",
       "skill": "STONE",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -2860,7 +2880,7 @@
               "qty": 3
             },
             {
-              "item": "SILVER_FISH",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
@@ -2873,7 +2893,7 @@
               "qty": 5
             },
             {
-              "item": "SILVER_FISH",
+              "item": "WOOD_PLANK",
               "qty": 6
             }
           ]
@@ -3067,6 +3087,14 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 4
+          },
+          {
+            "item": "ETERNAL_WICK",
+            "qty": 1
           }
         ]
       },
@@ -3089,7 +3117,7 @@
               "qty": 2
             },
             {
-              "item": "BROCADE",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
@@ -3102,7 +3130,7 @@
               "qty": 3
             },
             {
-              "item": "BROCADE",
+              "item": "WOOD_PLANK",
               "qty": 3
             }
           ]
@@ -3115,7 +3143,7 @@
               "qty": 4
             },
             {
-              "item": "BROCADE",
+              "item": "WOOD_PLANK",
               "qty": 4
             },
             {
@@ -3250,7 +3278,7 @@
       "code": "FISH_BONE_NECKLACE",
       "slot": "NECK",
       "skill": "FISHING",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -3284,6 +3312,14 @@
           {
             "item": "ROUGH_GRIND",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 1
+          },
+          {
+            "item": "RABBIT_FUR",
+            "qty": 2
           }
         ]
       },
@@ -3435,7 +3471,7 @@
       "code": "PEARL_NECKLACE",
       "slot": "NECK",
       "skill": "FISHING",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -3469,6 +3505,14 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
+          },
+          {
+            "item": "LAMP_FLOWER",
+            "qty": 1
           }
         ]
       },
@@ -3491,7 +3535,7 @@
               "qty": 3
             },
             {
-              "item": "SILK_BOLT",
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
@@ -3620,7 +3664,7 @@
       "code": "DEEPSEA_PENDANT",
       "slot": "NECK",
       "skill": "FISHING",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -3662,6 +3706,14 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
+          },
+          {
+            "item": "CINNABAR",
+            "qty": 1
           }
         ]
       },
@@ -3680,12 +3732,8 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "STURGEON",
-              "qty": 3
-            },
-            {
-              "item": "BROCADE",
-              "qty": 2
+              "item": "IRON_INGOT",
+              "qty": 5
             }
           ]
         },
@@ -3693,12 +3741,8 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "STURGEON",
-              "qty": 4
-            },
-            {
-              "item": "BROCADE",
-              "qty": 3
+              "item": "IRON_INGOT",
+              "qty": 7
             }
           ]
         },
@@ -3706,12 +3750,8 @@
           "coins": 49680,
           "materials": [
             {
-              "item": "STURGEON",
-              "qty": 5
-            },
-            {
-              "item": "BROCADE",
-              "qty": 4
+              "item": "IRON_INGOT",
+              "qty": 9
             }
           ]
         },
@@ -3813,7 +3853,7 @@
       "code": "PEBBLE_PADS",
       "slot": "SHOULDER",
       "skill": "STONE",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -3843,6 +3883,10 @@
           {
             "item": "LINEN_CLOTH",
             "qty": 2
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 1
           }
         ]
       },
@@ -3994,7 +4038,7 @@
       "code": "STONE_MANTLE",
       "slot": "SHOULDER",
       "skill": "STONE",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -4028,6 +4072,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
           }
         ]
       },
@@ -4046,7 +4094,7 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "BLUESTONE",
+              "item": "IRON_INGOT",
               "qty": 6
             },
             {
@@ -4225,6 +4273,18 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
+          },
+          {
+            "item": "QILIN_LAMP",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -4243,12 +4303,8 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "JADE_ORE",
-              "qty": 4
-            },
-            {
-              "item": "BROCADE",
-              "qty": 2
+              "item": "IRON_INGOT",
+              "qty": 6
             }
           ]
         },
@@ -4256,12 +4312,8 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "JADE_ORE",
-              "qty": 6
-            },
-            {
-              "item": "BROCADE",
-              "qty": 3
+              "item": "IRON_INGOT",
+              "qty": 9
             }
           ]
         },
@@ -4273,7 +4325,7 @@
               "qty": 7
             },
             {
-              "item": "BROCADE",
+              "item": "IRON_INGOT",
               "qty": 4
             }
           ]
@@ -4376,7 +4428,7 @@
       "code": "WOOL_CLOAK",
       "slot": "CLOAK",
       "skill": "RANCH",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -4401,12 +4453,12 @@
         "coins": 320,
         "materials": [
           {
-            "item": "WOOL",
-            "qty": 6
-          },
-          {
             "item": "LINEN_CLOTH",
             "qty": 3
+          },
+          {
+            "item": "RABBIT_FUR",
+            "qty": 2
           }
         ]
       },
@@ -4558,7 +4610,7 @@
       "code": "CASHMERE_CLOAK",
       "slot": "CLOAK",
       "skill": "RANCH",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -4583,15 +4635,15 @@
         "coins": 27000,
         "materials": [
           {
-            "item": "CASHMERE",
-            "qty": 16
-          },
-          {
             "item": "WOOL_CLOTH",
             "qty": 16
           },
           {
             "item": "TIMBER_TRUSS",
+            "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
             "qty": 4
           }
         ]
@@ -4611,7 +4663,7 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "CASHMERE",
+              "item": "LINEN_CLOTH",
               "qty": 4
             },
             {
@@ -4624,7 +4676,7 @@
           "coins": 9720,
           "materials": [
             {
-              "item": "CASHMERE",
+              "item": "LINEN_CLOTH",
               "qty": 6
             },
             {
@@ -4637,7 +4689,7 @@
           "coins": 14580,
           "materials": [
             {
-              "item": "CASHMERE",
+              "item": "LINEN_CLOTH",
               "qty": 7
             },
             {
@@ -4744,7 +4796,7 @@
       "code": "BROCADE_GREATCLOAK",
       "slot": "CLOAK",
       "skill": "RANCH",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -4787,6 +4839,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
           }
         ]
       },
@@ -4805,12 +4861,8 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "BROCADE",
-              "qty": 3
-            },
-            {
-              "item": "CASHMERE",
-              "qty": 4
+              "item": "LINEN_CLOTH",
+              "qty": 7
             }
           ]
         },
@@ -4818,12 +4870,8 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "BROCADE",
-              "qty": 4
-            },
-            {
-              "item": "CASHMERE",
-              "qty": 6
+              "item": "LINEN_CLOTH",
+              "qty": 10
             }
           ]
         },
@@ -4831,12 +4879,8 @@
           "coins": 49680,
           "materials": [
             {
-              "item": "BROCADE",
-              "qty": 5
-            },
-            {
-              "item": "CASHMERE",
-              "qty": 7
+              "item": "LINEN_CLOTH",
+              "qty": 12
             }
           ]
         },
@@ -4938,7 +4982,7 @@
       "code": "WOOD_BRACELET",
       "slot": "WRIST",
       "skill": "CRAFT",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -4962,16 +5006,16 @@
         "coins": 320,
         "materials": [
           {
-            "item": "PINE_LOG",
-            "qty": 4
-          },
-          {
             "item": "PINE_RESIN",
             "qty": 2
           },
           {
             "item": "WOOD_PLANK",
             "qty": 1
+          },
+          {
+            "item": "RABBIT_FUR",
+            "qty": 2
           }
         ]
       },
@@ -4990,7 +5034,7 @@
           "coins": 576,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WOOD_PLANK",
               "qty": 4
             },
             {
@@ -5123,7 +5167,7 @@
       "code": "CHISEL_BRACER",
       "slot": "WRIST",
       "skill": "CRAFT",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -5157,6 +5201,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 4
           }
         ]
       },
@@ -5175,7 +5223,7 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "WOODEN_BOX",
+              "item": "WOOD_PLANK",
               "qty": 2
             },
             {
@@ -5188,7 +5236,7 @@
           "coins": 9720,
           "materials": [
             {
-              "item": "WOODEN_BOX",
+              "item": "WOOD_PLANK",
               "qty": 3
             },
             {
@@ -5308,7 +5356,7 @@
       "code": "CAMPHOR_WRISTRAP",
       "slot": "WRIST",
       "skill": "CRAFT",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -5350,6 +5398,14 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 4
+          },
+          {
+            "item": "SOUL_NAIL",
+            "qty": 1
           }
         ]
       },
@@ -5368,12 +5424,8 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "REDWOOD_CABINET",
-              "qty": 2
-            },
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
+              "item": "WOOD_PLANK",
+              "qty": 8
             }
           ]
         },
@@ -5381,12 +5433,8 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "REDWOOD_CABINET",
-              "qty": 3
-            },
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 8
+              "item": "WOOD_PLANK",
+              "qty": 11
             }
           ]
         },
@@ -5394,7 +5442,7 @@
           "coins": 49680,
           "materials": [
             {
-              "item": "REDWOOD_CABINET",
+              "item": "WOOD_PLANK",
               "qty": 4
             },
             {
@@ -5501,7 +5549,7 @@
       "code": "STRAW_ROPE_BELT",
       "slot": "WAIST",
       "skill": "BREWING",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -5524,10 +5572,6 @@
       "craft": {
         "coins": 320,
         "materials": [
-          {
-            "item": "WHEAT",
-            "qty": 8
-          },
           {
             "item": "PINE_TWIG",
             "qty": 8
@@ -5686,7 +5730,7 @@
       "code": "BARREL_BELT",
       "slot": "WAIST",
       "skill": "BREWING",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -5720,6 +5764,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
           }
         ]
       },
@@ -5738,7 +5786,7 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "AGED_WINE",
+              "item": "LINEN_CLOTH",
               "qty": 2
             },
             {
@@ -5751,7 +5799,7 @@
           "coins": 9720,
           "materials": [
             {
-              "item": "AGED_WINE",
+              "item": "LINEN_CLOTH",
               "qty": 3
             },
             {
@@ -5871,7 +5919,7 @@
       "code": "GINSENG_GIRDLE",
       "slot": "WAIST",
       "skill": "BREWING",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -5913,6 +5961,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 4
           }
         ]
       },
@@ -5931,12 +5983,8 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "GINSENG_BREW",
-              "qty": 2
-            },
-            {
-              "item": "BROCADE",
-              "qty": 2
+              "item": "LINEN_CLOTH",
+              "qty": 4
             }
           ]
         },
@@ -5944,12 +5992,8 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "GINSENG_BREW",
-              "qty": 3
-            },
-            {
-              "item": "BROCADE",
-              "qty": 3
+              "item": "LINEN_CLOTH",
+              "qty": 6
             }
           ]
         },
@@ -5957,12 +6001,8 @@
           "coins": 49680,
           "materials": [
             {
-              "item": "GINSENG_BREW",
-              "qty": 4
-            },
-            {
-              "item": "BROCADE",
-              "qty": 4
+              "item": "LINEN_CLOTH",
+              "qty": 8
             }
           ]
         },
@@ -6064,7 +6104,7 @@
       "code": "CHEESE_RING",
       "slot": "RING",
       "skill": "DAIRY",
-      "require_level": 5,
+      "require_level": 1,
       "source": "CRAFT",
       "power": 3,
       "set": "GROVE",
@@ -6098,6 +6138,14 @@
           {
             "item": "ROUGH_GRIND",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 1
+          },
+          {
+            "item": "RABBIT_FUR",
+            "qty": 2
           }
         ]
       },
@@ -6249,7 +6297,7 @@
       "code": "BUTTER_RING",
       "slot": "RING",
       "skill": "DAIRY",
-      "require_level": 45,
+      "require_level": 37,
       "source": "CRAFT",
       "power": 10,
       "set": "KILN",
@@ -6287,6 +6335,10 @@
           {
             "item": "TIMBER_TRUSS",
             "qty": 4
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
           }
         ]
       },
@@ -6305,7 +6357,7 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "AGED_CHEESE",
+              "item": "IRON_INGOT",
               "qty": 3
             },
             {
@@ -6438,7 +6490,7 @@
       "code": "CREAM_SIGNET",
       "slot": "RING",
       "skill": "DAIRY",
-      "require_level": 80,
+      "require_level": 75,
       "source": "CRAFT",
       "power": 22,
       "set": "FROST",
@@ -6484,6 +6536,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 4
           }
         ]
       },
@@ -6502,7 +6558,7 @@
           "coins": 16560,
           "materials": [
             {
-              "item": "CREAM_CAKE",
+              "item": "IRON_INGOT",
               "qty": 2
             },
             {
@@ -6515,7 +6571,7 @@
           "coins": 33120,
           "materials": [
             {
-              "item": "CREAM_CAKE",
+              "item": "IRON_INGOT",
               "qty": 3
             },
             {
@@ -6635,7 +6691,7 @@
       "code": "TIDE_AMULET",
       "slot": "NECK",
       "skill": "FISHING",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -6803,7 +6859,7 @@
       "code": "QUARRY_GUARD",
       "slot": "SHOULDER",
       "skill": "STONE",
-      "require_level": 60,
+      "require_level": 75,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -6839,7 +6895,7 @@
           "coins": 10800,
           "materials": [
             {
-              "item": "BLUESTONE",
+              "item": "WOOD_PLANK",
               "qty": 3
             },
             {
@@ -6971,7 +7027,7 @@
       "code": "SHEPHERD_CLOAK",
       "slot": "CLOAK",
       "skill": "RANCH",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7012,7 +7068,7 @@
               "qty": 5
             },
             {
-              "item": "CASHMERE",
+              "item": "WOOD_PLANK",
               "qty": 1
             }
           ]
@@ -7025,7 +7081,7 @@
               "qty": 7
             },
             {
-              "item": "CASHMERE",
+              "item": "WOOD_PLANK",
               "qty": 1
             }
           ]
@@ -7038,7 +7094,7 @@
               "qty": 9
             },
             {
-              "item": "CASHMERE",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
@@ -7140,7 +7196,7 @@
       "code": "GRAIN_WRISTBAND",
       "slot": "WRIST",
       "skill": "CRAFT",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7176,12 +7232,8 @@
           "coins": 10800,
           "materials": [
             {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 1
+              "item": "WOOD_PLANK",
+              "qty": 5
             }
           ]
         },
@@ -7193,7 +7245,7 @@
               "qty": 6
             },
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "WOOD_PLANK",
               "qty": 1
             }
           ]
@@ -7308,7 +7360,7 @@
       "code": "BREWER_BELT",
       "slot": "WAIST",
       "skill": "BREWING",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7344,12 +7396,8 @@
           "coins": 10800,
           "materials": [
             {
-              "item": "BARLEY",
-              "qty": 6
-            },
-            {
-              "item": "AGED_WINE",
-              "qty": 1
+              "item": "WOOD_PLANK",
+              "qty": 7
             }
           ]
         },
@@ -7357,12 +7405,8 @@
           "coins": 21600,
           "materials": [
             {
-              "item": "BARLEY",
-              "qty": 8
-            },
-            {
-              "item": "AGED_WINE",
-              "qty": 1
+              "item": "WOOD_PLANK",
+              "qty": 9
             }
           ]
         },
@@ -7476,7 +7520,7 @@
       "code": "HERD_RING",
       "slot": "RING",
       "skill": "DAIRY",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7644,7 +7688,7 @@
       "code": "FOREST_CROWN",
       "slot": "HEAD",
       "skill": "FORAGE",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7812,7 +7856,7 @@
       "code": "HUNTER_VEST",
       "slot": "BODY",
       "skill": "RANCH",
-      "require_level": 60,
+      "require_level": 75,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -7980,7 +8024,7 @@
       "code": "THORN_GLOVES",
       "slot": "HANDS",
       "skill": "FORAGE",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -8148,7 +8192,7 @@
       "code": "MOSS_SANDALS",
       "slot": "FEET",
       "skill": "FARM",
-      "require_level": 60,
+      "require_level": 100,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -8189,7 +8233,7 @@
               "qty": 4
             },
             {
-              "item": "MUSHROOM",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
@@ -8317,7 +8361,7 @@
       "code": "SPIRIT_BELL",
       "slot": "CHARM",
       "skill": "WOOD",
-      "require_level": 60,
+      "require_level": 75,
       "source": "DROP",
       "power": 14,
       "set": "WAYFARER",
@@ -9106,7 +9150,7 @@
       "code": "IRON_SWORD",
       "slot": "WEAPON",
       "skill": "SMITH",
-      "require_level": 5,
+      "require_level": 13,
       "source": "CRAFT",
       "power": 12,
       "set": "GROVE",
@@ -9399,7 +9443,7 @@
           "coins": 200,
           "materials": [
             {
-              "item": "STAR_STEEL",
+              "item": "WOOD_PLANK",
               "qty": 1
             }
           ]
@@ -9408,7 +9452,7 @@
           "coins": 400,
           "materials": [
             {
-              "item": "STAR_STEEL",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
@@ -9417,7 +9461,7 @@
           "coins": 600,
           "materials": [
             {
-              "item": "STAR_STEEL",
+              "item": "WOOD_PLANK",
               "qty": 3
             }
           ]
@@ -9516,6 +9560,10 @@
           },
           {
             "item": "PINE_TWIG",
+            "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
             "qty": 1
           }
         ]
@@ -9795,6 +9843,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "HUNT_SHARD_1",
+            "qty": 1
           }
         ]
       },
@@ -10072,6 +10124,10 @@
           },
           {
             "item": "FLAX",
+            "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
             "qty": 1
           }
         ]
@@ -10351,6 +10407,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "HUNT_SHARD_4",
+            "qty": 1
           }
         ]
       },
@@ -10496,6 +10556,10 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -11052,6 +11116,10 @@
           {
             "item": "PINE_TWIG",
             "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
+            "qty": 1
           }
         ]
       },
@@ -11330,6 +11398,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "WARD_SHARD_4",
+            "qty": 1
           }
         ]
       },
@@ -11475,6 +11547,10 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "WARD_SHARD_7",
+            "qty": 1
           }
         ]
       },
@@ -11607,6 +11683,10 @@
           },
           {
             "item": "FLAX",
+            "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
             "qty": 1
           }
         ]
@@ -11886,6 +11966,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "WARD_SHARD_1",
+            "qty": 1
           }
         ]
       },
@@ -12031,6 +12115,10 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -12163,6 +12251,10 @@
           },
           {
             "item": "TALISMAN_ASH",
+            "qty": 1
+          },
+          {
+            "item": "ROUGH_GRIND",
             "qty": 1
           }
         ]
@@ -12442,6 +12534,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "EXORCISE_SHARD_1",
+            "qty": 1
           }
         ]
       },
@@ -12719,6 +12815,10 @@
           },
           {
             "item": "TALISMAN_ASH",
+            "qty": 1
+          },
+          {
+            "item": "ROUGH_GRIND",
             "qty": 1
           }
         ]
@@ -12998,6 +13098,10 @@
           {
             "item": "AGATE",
             "qty": 1
+          },
+          {
+            "item": "EXORCISE_SHARD_4",
+            "qty": 1
           }
         ]
       },
@@ -13275,6 +13379,10 @@
           },
           {
             "item": "FLAX",
+            "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
             "qty": 1
           }
         ]
@@ -13699,6 +13807,14 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "EXORCISE_SHARD_7",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -13831,6 +13947,10 @@
           },
           {
             "item": "FLAX",
+            "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
             "qty": 1
           }
         ]
@@ -14255,6 +14375,14 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "HUNT_SHARD_7",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -14387,6 +14515,10 @@
           },
           {
             "item": "FLAX",
+            "qty": 1
+          },
+          {
+            "item": "WOOD_PLANK",
             "qty": 1
           }
         ]
@@ -14811,6 +14943,10 @@
           {
             "item": "STAR_DUST",
             "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 4
           }
         ]
       },
@@ -14943,6 +15079,10 @@
           },
           {
             "item": "PINE_TWIG",
+            "qty": 1
+          },
+          {
+            "item": "IRON_INGOT",
             "qty": 1
           }
         ]
@@ -15470,6 +15610,2232 @@
       ],
       "craft_skill": "SMITH",
       "attack_type": "THROW"
+    },
+    {
+      "code": "LOTUS_SILK_HOOD",
+      "slot": "HEAD",
+      "skill": "SEWING",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "莲丝冠",
+      "name_en": "Lotus-silk hood",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 720
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "LOTUS_SILK",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "LOTUS_SILK",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16200,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 32400,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 3
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 48600,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 4
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 10
+            },
+            {
+              "item": "FLAX",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 64800,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 5
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 11
+            },
+            {
+              "item": "HONEY_FRUIT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 81000,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 6
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 13
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 23
+            },
+            {
+              "item": "GINSENG_BREW",
+              "qty": 14
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "MERMAID_SILK_COAT",
+      "slot": "BODY",
+      "skill": "SEWING",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 18,
+      "set": "FROST",
+      "name": "鲛绡短褂",
+      "name_en": "Sea-silk work coat",
+      "desc": "用不同工坊的部件合制，适合长日劳作。",
+      "desc_en": "Workshop fittings assembled for long days of work.",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 640
+        },
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 240
+        }
+      ],
+      "craft": {
+        "coins": 270000,
+        "materials": [
+          {
+            "item": "MERMAID_SILK",
+            "qty": 24
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "MERMAID_SILK",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16200,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 32400,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 5
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 48600,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 11
+            },
+            {
+              "item": "AGED_CHEESE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 64800,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 7
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 14
+            },
+            {
+              "item": "PADDED_COAT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 81000,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 16
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 18
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 20
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 22
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 24
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 18
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 26
+            },
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 14
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "STAR_THREAD_GLOVES",
+      "slot": "HANDS",
+      "skill": "SEWING",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "星线护手",
+      "name_en": "Star-thread gloves",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "LOTUS_SILK",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "LOTUS_SILK",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16200,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 32400,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 7
+            },
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 48600,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 10
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 4
+            },
+            {
+              "item": "PINE_LOG",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 64800,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 11
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 5
+            },
+            {
+              "item": "WILD_HONEY",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 81000,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 13
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 6
+            },
+            {
+              "item": "STURGEON",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 8
+            },
+            {
+              "item": "STURGEON",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 10
+            },
+            {
+              "item": "STURGEON",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 12
+            },
+            {
+              "item": "STURGEON",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 14
+            },
+            {
+              "item": "STURGEON",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "SILK_BOLT",
+              "qty": 23
+            },
+            {
+              "item": "JADE_ORE",
+              "qty": 16
+            },
+            {
+              "item": "STURGEON",
+              "qty": 14
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "DRAGONSCALE_BOOTS",
+      "slot": "FEET",
+      "skill": "RANCH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "龙鳞履",
+      "name_en": "Dragonscale boots",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 600
+        },
+        {
+          "kind": "OFFLINE_CAP",
+          "target": "ALL",
+          "hours": 2
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "DRAGON_SATIN",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SATIN",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16200,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 32400,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 48600,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 8
+            },
+            {
+              "item": "WHETSTONE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 64800,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 9
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 9
+            },
+            {
+              "item": "CREAM",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 81000,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 11
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 11
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 13
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 13
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 15
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 15
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 17
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 17
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 19
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 19
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "CASHMERE",
+              "qty": 21
+            },
+            {
+              "item": "SILK_BOLT",
+              "qty": 21
+            },
+            {
+              "item": "SILK_LEAF",
+              "qty": 14
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "BOXWOOD_TOKEN",
+      "slot": "CHARM",
+      "skill": "STONE",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 18,
+      "set": "FROST",
+      "name": "黄杨佩",
+      "name_en": "Boxwood token",
+      "desc": "用不同工坊的部件合制，适合长日劳作。",
+      "desc_en": "Workshop fittings assembled for long days of work.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "ALL",
+          "bp": 240
+        },
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 320
+        }
+      ],
+      "craft": {
+        "coins": 270000,
+        "materials": [
+          {
+            "item": "BOXWOOD_DOWEL",
+            "qty": 24
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "BOXWOOD_DOWEL",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16200,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 2
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 32400,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 3
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 48600,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 4
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            },
+            {
+              "item": "MUSHROOM_STEW",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 64800,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 5
+            },
+            {
+              "item": "BROCADE",
+              "qty": 5
+            },
+            {
+              "item": "AGED_WINE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 81000,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 6
+            },
+            {
+              "item": "BROCADE",
+              "qty": 6
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 129600,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 8
+            },
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 207360,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 10
+            },
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 331776,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 530842,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 849347,
+          "materials": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "CASHMERE_CHEESE",
+              "qty": 14
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT"
+    },
+    {
+      "code": "ASTRAL_PENDANT",
+      "slot": "NECK",
+      "skill": "FISHING",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "天工璎珞",
+      "name_en": "Star-forged necklace",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "FISHING",
+          "bp": 840
+        },
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "HEAVEN_STONE",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "HEAVEN_STONE",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 7
+            },
+            {
+              "item": "BROCADE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 8
+            },
+            {
+              "item": "BROCADE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 10
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "STURGEON",
+              "qty": 18
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
+    },
+    {
+      "code": "COLD_IRON_GUARDS",
+      "slot": "SHOULDER",
+      "skill": "STONE",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 18,
+      "set": "FROST",
+      "name": "寒铁护肩",
+      "name_en": "Cold-iron pauldrons",
+      "desc": "用不同工坊的部件合制，适合长日劳作。",
+      "desc_en": "Workshop fittings assembled for long days of work.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "STONE",
+          "bp": 520
+        },
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 320
+        }
+      ],
+      "craft": {
+        "coins": 270000,
+        "materials": [
+          {
+            "item": "COLD_IRON",
+            "qty": 24
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "COLD_IRON",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 7
+            },
+            {
+              "item": "IRON_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 9
+            },
+            {
+              "item": "BROCADE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 10
+            },
+            {
+              "item": "BROCADE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 12
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 14
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 16
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 18
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "JADE_ORE",
+              "qty": 20
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
+    },
+    {
+      "code": "LOTUS_WEAVE_MANTLE",
+      "slot": "CLOAK",
+      "skill": "RANCH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "莲织大氅",
+      "name_en": "Lotusweave mantle",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "RANCH",
+          "bp": 720
+        },
+        {
+          "kind": "OFFLINE_CAP",
+          "target": "ALL",
+          "bp": 0,
+          "hours": 3
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "LOTUS_SILK",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "LOTUS_SILK",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 7
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 8
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 10
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 10
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 12
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 14
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 14
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 16
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "BROCADE",
+              "qty": 18
+            },
+            {
+              "item": "CASHMERE",
+              "qty": 20
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "ROSEWOOD_CUFF",
+      "slot": "WRIST",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "紫檀护腕",
+      "name_en": "Rosewood cuff",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "CRAFT",
+          "bp": 840
+        },
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 420
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "ROSEWOOD_BLOCK",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "ROSEWOOD_BLOCK",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 4
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 5
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 16
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 7
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 18
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 9
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 20
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 11
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 22
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 13
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "REDWOOD_CABINET",
+              "qty": 15
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 26
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT"
+    },
+    {
+      "code": "BROCADE_SASH",
+      "slot": "WAIST",
+      "skill": "BREWING",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "锦鳞束带",
+      "name_en": "Scale-brocade sash",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "RARE",
+          "target": "BREWING",
+          "bp": 720
+        },
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "DRAGON_SATIN",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SATIN",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 4
+            },
+            {
+              "item": "BROCADE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 5
+            },
+            {
+              "item": "BROCADE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 7
+            },
+            {
+              "item": "BROCADE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 9
+            },
+            {
+              "item": "BROCADE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 11
+            },
+            {
+              "item": "BROCADE",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 13
+            },
+            {
+              "item": "BROCADE",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "GINSENG_BREW",
+              "qty": 15
+            },
+            {
+              "item": "BROCADE",
+              "qty": 15
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SEWING"
+    },
+    {
+      "code": "CELESTIAL_SIGNET",
+      "slot": "RING",
+      "skill": "DAIRY",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 30,
+      "set": "FROST",
+      "name": "天工指环",
+      "name_en": "Heavenstone signet",
+      "desc": "以星尘为引，合多道工序制成的传家器物。",
+      "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
+      "effects": [
+        {
+          "kind": "YIELD",
+          "target": "DAIRY",
+          "bp": 720
+        },
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 360
+        }
+      ],
+      "craft": {
+        "coins": 810000,
+        "materials": [
+          {
+            "item": "HEAVEN_STONE",
+            "qty": 64
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 12
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 12
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          },
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 6
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "HEAVEN_STONE",
+          "qty": 3
+        },
+        {
+          "item": "IRON_BRACKET",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 16560,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
+            },
+            {
+              "item": "AMBER",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 33120,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 3
+            },
+            {
+              "item": "AMBER",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 49680,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 4
+            },
+            {
+              "item": "AMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 66240,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 4
+            },
+            {
+              "item": "AMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 82800,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 5
+            },
+            {
+              "item": "AMBER",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 132480,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 7
+            },
+            {
+              "item": "AMBER",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 211968,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 9
+            },
+            {
+              "item": "AMBER",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 339149,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 11
+            },
+            {
+              "item": "AMBER",
+              "qty": 11
+            }
+          ]
+        },
+        {
+          "coins": 542638,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 13
+            },
+            {
+              "item": "AMBER",
+              "qty": 13
+            }
+          ]
+        },
+        {
+          "coins": 868221,
+          "materials": [
+            {
+              "item": "CREAM_CAKE",
+              "qty": 15
+            },
+            {
+              "item": "AMBER",
+              "qty": 15
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH"
     }
   ],
   "rarities": [

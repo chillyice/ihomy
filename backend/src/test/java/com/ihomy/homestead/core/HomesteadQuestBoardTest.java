@@ -26,7 +26,7 @@ class HomesteadQuestBoardTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
     private static final QuestDef.QuestsFile QUESTS = CONTENT.questContent();
     private static final Map<String, Integer> LEVELS = new HashMap<>();
-    private static final Set<String> BUILDINGS = Set.of();
+    private static final Map<String,Integer> BUILDINGS = Map.of();
 
     static {
         for (var skill : CONTENT.skills()) {
@@ -35,8 +35,8 @@ class HomesteadQuestBoardTest {
     }
 
     private static QuestBoard.Quest generate(long userId, long epoch, int slot, int nonce, int deskLevel) {
-        return QuestBoard.generate(CONTENT, QUESTS, userId, epoch, slot, nonce, LEVELS, BUILDINGS, false,
-                deskLevel, 40);
+        return QuestBoard.generate(CONTENT, QUESTS, userId, epoch, slot, nonce,
+                new QuestAccess(CONTENT, LEVELS, BUILDINGS, HomesteadDuel.Loadout.UNARMED, a -> 0), false, deskLevel);
     }
 
     @Test
@@ -125,7 +125,7 @@ class HomesteadQuestBoardTest {
     void taskGearAmplifiesProgressAndDamage() {
         assertEquals(125, QuestBoard.damage(100, 2500), "战力 100 +25% 伤害");
         assertEquals(100, QuestBoard.damage(100, 0));
-        assertEquals(1, QuestBoard.damage(0, 0), "裸装也应至少推进 1");
+        assertEquals(0, QuestBoard.damage(0, 0), "没有命中时不记伤害");
         assertEquals(3, QuestBoard.progress(3, 1000), "3 次 ×1.1 向下取整");
         assertEquals(3, QuestBoard.progress(3, 0));
         assertEquals(0, QuestBoard.progress(0, 5000));

@@ -113,6 +113,7 @@ public final class AchievementCatalog {
             new Achievement("homestead_skills", CATEGORY_GAME, "🧺", M_HOMESTEAD_SKILL_OPENED, 17, 40),
             new Achievement("homestead_level", CATEGORY_GAME, "🌾", M_HOMESTEAD_LEVEL_SUM, 400, 50),
             new Achievement("homestead_expert", CATEGORY_GAME, "🪵", M_HOMESTEAD_MAX_LEVEL, 50, 60),
+            new Achievement("homestead_boss", CATEGORY_GAME, "🏮", "homesteadBossKills", 1, 15),
             new Achievement("homestead_veteran", CATEGORY_GAME, "⏳", M_HOMESTEAD_ACTION_TOTAL, 5000, 50));
 
     /** 等级(成就分越高档位越高;目录扩充后满分高于最高档,满档后仍可继续积累) */

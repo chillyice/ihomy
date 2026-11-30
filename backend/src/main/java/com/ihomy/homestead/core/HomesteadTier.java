@@ -9,6 +9,11 @@ public final class HomesteadTier {
     private HomesteadTier() {
     }
 
+    public static int equipmentBand(int level) {
+        int tier = of(level);
+        return tier >= 9 ? 9 : tier >= 7 ? 7 : tier >= 4 ? 4 : 1;
+    }
+
     public static int of(int level) {
         for (int index = LEVELS.size() - 1; index > 0; index--) {
             if (level >= LEVELS.get(index)) {

@@ -59,10 +59,15 @@ export function msPerItem(action, level, bonusBp = 0) {
 }
 
 /** Inspect server-provided defenses, including an unarmed row only while unarmed. */
-export function battleDefenses(battle, equipped = 'UNARMED') {
+export function battleDefenses(battle, equipped = 'UNARMED', stats) {
   return Object.entries(battle?.defenses || {})
     .filter(([type]) => type !== 'UNARMED' || equipped === type)
-    .map(([type, defense]) => ({ type, ...defense, equipped: type === equipped }))
+    .map(([type, defense]) => ({
+      type,
+      ...defense,
+      hitBp: stats ? Math.min(stats.hitCapBp, defense.hitBp + stats.hitBonusBp) : defense.hitBp,
+      equipped: type === equipped,
+    }))
 }
 
 /**
@@ -219,6 +224,7 @@ export function expeditionScore(level, power) {
 export function slotFamily(slot) {
   if (!slot) return ''
   const code = String(slot)
+  if (['OFF_HAND', 'MAIN_HAND'].includes(code)) return 'WEAPON'
   return code.startsWith('RING') ? 'RING' : code
 }
 

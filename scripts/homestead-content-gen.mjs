@@ -1,22 +1,15 @@
 #!/usr/bin/env node
 /**
- * 小院慢生活 · 内容表一次性生成器(仅初稿,不是运行时依赖)
- *
- * 依据 docs/设计想法/功能/小院慢生活-内容扩展计划.md §5–§9 生成:
- *   - items.json    :每门技能 9 档产物 + 2–3 件稀有;FOOD/DRINK 带 buff 与 carry;弹药/强化配套/增幅道具
- *   - actions.json :每门技能 12 个动作(B1..B9 / M1 / M2 / W),稀有只挂 B3/B7/M1 之一
- *   - tools.json   :一技能一件,T_<SKILL>,9 阶,效果按阶累加(min_tier 控制起始阶)
- *   - enhance.json :0→+10 共用强化表(成功率/成本/修具石枚数)
- *   - equipment.json:保留原 44 件蓝本,把强化档由 5 级续写到 10 级
- *   - buildings.json / expeditions.json:只补缺失场地与商店条目(手写内容原样保留)
- *
- * 战斗/精炼(COMBAT / REFINE)的内容分阶段补:P2 已补 3 门战斗(狩猎/守夜/驱邪),P3 补 3 门精炼(炼丹/精工/拆解)。
- * 生成后先跑 HomesteadContent 装载校验与相关单测;数值微调请改脚本再重跑,不要手改产物再重跑。
+ * 瓦舍炊烟内容生成器。工作网格、生产链与普通装备档位在 homestead-work-grid.mjs，
+ * 武器和怪物在 homestead-combat-content.mjs，鱼作与磨坊在 homestead-food-workshops.mjs。
+ * 生成后以 HomesteadContent 装载校验、内容测试和 homestead-balance.mjs 检查配方与收益。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { populateCombat } from './homestead-combat-content.mjs';
+import { buildWorkGrid, alignGearBands } from './homestead-work-grid.mjs';
+import { assignMonsterDefenses } from './homestead-monster-defenses.mjs';
 import { buildFoodWorkshops } from './homestead-food-workshops.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1086,10 +1079,8 @@ function buildActions(items) {
   actions.sort((a, b) => SKILLS.findIndex((s) => s.code === a.skill) - SKILLS.findIndex((s) => s.code === b.skill)
     || a.level - b.level);
   return {
-    comment: '瓦舍炊烟动作表，含生产、战斗与拆解工作。门槛 1/13/25/37/50/62/75/88/100,'
-      + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
-      + '战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。'
-      + '生成器:scripts/homestead-content-gen.mjs。',
+    comment: '瓦舍炊烟共有 18 门生产与战斗技能，各在 1、13、25、37、50、62、75、88、100 级开放两项工作，'
+      + '120 和 140 级各开放一项精修工作。另有 49 项拆解工作。稀有物掉率按显式 ppm 或期望获得时长计算。',
     actions,
   };
 }
@@ -1140,6 +1131,7 @@ function buildTools() {
         if (row) row.qty += qty;
         else materials.push({item, qty});
       };
+      if (i === 1 && skill.code === 'STONE') materials[0].item = 'WHETSTONE';
       if (i > 0) add(skill.code === 'DAIRY' ? 'WOODEN_BUCKET' : component, i * 2);
       if (i >= 3) add(craftSkill === 'SMITH' ? 'TIMBER_TRUSS' : 'IRON_BRACKET', i);
       if (i >= 6) add(skill.rares[0][0], i === 6 ? 1 : 2);
@@ -1497,6 +1489,10 @@ function main() {
   }
   const enhance = buildEnhance();
   const buildings = buildBuildings();
+  const equipment = extendEquipment(read('equipment.json'));
+  populateCombat(actions.actions, equipment.slots);
+  buildWorkGrid(items.items, actions.actions, buildings.file.buildings, BANDS);
+  assignMonsterDefenses(actions.actions);
 
   // 自检:物品不重复、动作引用的物品都存在
   const codes = new Set();
@@ -1531,7 +1527,6 @@ function main() {
     }
   }
 
-  const equipment = extendEquipment(read('equipment.json'));
   if (!equipment.workshopRecipes) {
     for (const gear of equipment.slots.filter(row => row.craft && row.require_level >= 37)) {
       if (['STAR_BELL', 'BROCADE_ROBE', 'JADE_PAULDRON'].includes(gear.code)) gear.require_level = 100;
@@ -1545,7 +1540,7 @@ function main() {
     }
     equipment.workshopRecipes = 1;
   }
-  populateCombat(actions.actions, equipment.slots);
+  alignGearBands(equipment.slots, actions.actions, items.items);
   for (const gear of equipment.slots) {
     const mats = [
       ...(gear.craft ? gear.craft.materials : []),
@@ -1572,14 +1567,18 @@ function main() {
     }
   }
 
+  const skillBook = read('skills.json');
+  const lines = { CRAFT: 'WOOD', SEWING: 'FORAGE', FISHERY: 'FISHING', SMITH: 'STONE', DAIRY: 'RANCH', MILL: 'FARM' };
+  for (const skill of skillBook.skills) {
+    if (skill.group === 'gather' || lines[skill.code]) skill.line = lines[skill.code] || skill.code;
+  }
+  write('skills.json', skillBook);
   write('items.json', items);
   write('actions.json', actions);
   write('tools.json', tools);
   write('enhance.json', enhance);
   write('equipment.json', equipment);
-  if (buildings.changed) {
-    write('buildings.json', buildings.file);
-  }
+  write('buildings.json', buildings.file);
   if (shops.added > 0) {
     write('expeditions.json', shops.file);
   }

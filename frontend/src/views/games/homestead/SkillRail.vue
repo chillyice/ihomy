@@ -33,23 +33,20 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { groupedSkills, yardPages } from '@/utils/games/homesteadNavigation.js'
 const props = defineProps({ skillRows: Array, selected: String, workingSkill: String })
 defineEmits(['select'])
 const { t } = useI18n()
 const groups = computed(() => {
   const pages = (map) => Object.entries(map).map(([code, key]) => ({ code, name: t('games.homestead.' + key) }))
-  const groups = ['gather', 'process', 'finish', 'service', 'combat'].map((key) => ({
-    key,
-    name: t('games.homestead.workshop.' + key),
-    entries: props.skillRows.filter((s) => s.group === key).sort((left, right) => left.sort - right.sort),
-  }))
+  const groups = groupedSkills(props.skillRows).map((group) => ({ ...group, name: t('games.homestead.workshop.' + group.key) }))
   return [
     {
       key: 'yard',
       name: t('games.homestead.workshop.yard'),
-      entries: pages({ BAG: 'tabBag', GEAR: 'tabGear', YARD: 'tabYard', QUEST: 'tabQuest', EXPLORE: 'tabExplore' }),
+      entries: pages(yardPages),
     },
-    ...groups.filter((group) => group.entries.length),
+    ...groups,
   ]
 })
 </script>

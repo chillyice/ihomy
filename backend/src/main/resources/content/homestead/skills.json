@@ -162,7 +162,8 @@
       "desc": "捡松枝、拾干柴，把山里的柴火归拢成堆。",
       "desc_en": "Twigs and logs for the stove.",
       "group": "gather",
-      "sort": 0
+      "sort": 0,
+      "line": "WOOD"
     },
     {
       "code": "FORAGE",
@@ -173,7 +174,8 @@
       "desc": "莓子、薄荷、菌子与山参，认得草木就有饭吃。",
       "desc_en": "Berries, mint, mushrooms and wild ginseng.",
       "group": "gather",
-      "sort": 1
+      "sort": 1,
+      "line": "FORAGE"
     },
     {
       "code": "FISHING",
@@ -184,7 +186,8 @@
       "desc": "溪鱼、河虾、石斑与鲟鱼，水边的耐心都换成晚饭。",
       "desc_en": "Stream fish, shrimp, rock fish and sturgeon.",
       "group": "gather",
-      "sort": 2
+      "sort": 2,
+      "line": "FISHING"
     },
     {
       "code": "STONE",
@@ -195,7 +198,8 @@
       "desc": "采集石料、铁矿与煤，为木作和冶炼备料。",
       "desc_en": "Quarry stone and mine iron ore and coal for the workshops.",
       "group": "gather",
-      "sort": 3
+      "sort": 3,
+      "line": "STONE"
     },
     {
       "code": "RANCH",
@@ -206,7 +210,8 @@
       "desc": "挤奶、捡蛋、剪毛、打奶油，院里几只牲口养得肥。",
       "desc_en": "Milk, eggs, wool and cream from the yard.",
       "group": "gather",
-      "sort": 4
+      "sort": 4,
+      "line": "RANCH"
     },
     {
       "code": "FARM",
@@ -217,7 +222,8 @@
       "desc": "种豆、割麦、打芝麻，把谷物送到磨坊。",
       "desc_en": "Grow beans, reap grain and thresh sesame for the mill.",
       "group": "gather",
-      "sort": 5
+      "sort": 5,
+      "line": "FARM"
     },
     {
       "code": "COOKING",
@@ -250,7 +256,8 @@
       "desc": "用鲜奶点酪、打黄油、炼酥油，给灶台备料。",
       "desc_en": "Set curds, churn butter and clarify ghee for the kitchen.",
       "group": "process",
-      "sort": 4
+      "sort": 4,
+      "line": "RANCH"
     },
     {
       "code": "FISHERY",
@@ -261,7 +268,8 @@
       "desc": "把河鲜腌成鱼干、熬成鲜酱，也能备下途中吃的鱼松。",
       "desc_en": "Salt and dry the catch, simmer fish sauce and pack fish floss for the road.",
       "group": "process",
-      "sort": 2
+      "sort": 2,
+      "line": "FISHING"
     },
     {
       "code": "MILL",
@@ -272,7 +280,8 @@
       "desc": "磨豆碾麦、发麦芽、榨芝麻油，为面食与酿酒备料。",
       "desc_en": "Grind beans and grain, malt wheat and press sesame oil for cooking and brewing.",
       "group": "process",
-      "sort": 5
+      "sort": 5,
+      "line": "FARM"
     },
     {
       "code": "SEWING",
@@ -283,7 +292,8 @@
       "desc": "亚麻布、羊毛呢、绢帛到云锦，针脚密了才挡风。",
       "desc_en": "Linen, wool cloth, silk bolts and brocade.",
       "group": "process",
-      "sort": 1
+      "sort": 1,
+      "line": "FORAGE"
     },
     {
       "code": "CRAFT",
@@ -294,7 +304,8 @@
       "desc": "木盆、木凳、石磨、木匣到红木柜，榫卯一分不差。",
       "desc_en": "Basins, stools, mills, boxes and redwood cabinets.",
       "group": "process",
-      "sort": 0
+      "sort": 0,
+      "line": "WOOD"
     },
     {
       "code": "HUNT",
@@ -349,7 +360,8 @@
       "desc": "磨石、淬火、锻星纹钢，一锤一淬淬到天工石。",
       "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone.",
       "group": "process",
-      "sort": 3
+      "sort": 3,
+      "line": "STONE"
     },
     {
       "code": "SALVAGE",

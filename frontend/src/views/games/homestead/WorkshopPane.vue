@@ -2,9 +2,16 @@
   <section v-if="!enhancing && research" class="hs-inspector">
     <strong>{{ t('games.homestead.workshop.research', { n: research.tier }) }}</strong>
     <p v-if="research.pending" role="status">{{ research.pending }}</p>
-    <template v-else-if="research.next">
-      <p>{{ research.cost }} · {{ t('games.homestead.workshop.days', { n: research.next.days }) }}</p>
-      <button class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
+    <template v-if="research.next">
+      <p>
+        {{ t('games.homestead.costCoins', { coins: research.next.coins }) }} ·
+        {{ t('games.homestead.workshop.days', { n: research.next.days }) }}
+      </p>
+      <button v-for="m in research.next.materials" :key="m.item" type="button" class="hs-mini" @click="$emit('inspect', m.item)">
+        {{ itemName(m.item) }} ×{{ m.qty }}
+      </button>
+      <p v-if="!research.pending && research.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: research.lackText }) }}</p>
+      <button v-if="!research.pending" class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
         {{ t('games.homestead.workshop.study', { n: research.next.tier }) }}
       </button>
     </template>
@@ -66,10 +73,10 @@
         </template>
         <template v-else>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
-          <p v-else-if="entry.row.days">{{ t('games.homestead.workshop.days', { n: entry.row.days }) }}</p>
+          <p v-if="entry.row.days != null">{{ t('games.homestead.workshop.days', { n: entry.row.days }) }}</p>
           <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
           <p v-if="entry.row.lackText" class="hs-short">{{ $t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
-          <p v-if="!entry.row.levelOk">{{ $t('games.homestead.gear.requireLevel', { n: entry.row.requireLevel }) }}</p>
+          <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
           <button
             class="hs-card-go"
             :disabled="busy || !entry.row.ok"

@@ -18,6 +18,7 @@ public record SkillDef(
         @JsonProperty("desc") String desc,
         @JsonProperty("desc_en") String descEn,
         @JsonProperty("group") String group,
+        @JsonProperty("line") String line,
         @JsonProperty("sort") int sort) {
 
     public static final String KIND_GATHER = "GATHER";

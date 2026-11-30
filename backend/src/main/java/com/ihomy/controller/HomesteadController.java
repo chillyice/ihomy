@@ -85,6 +85,15 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getActionCode(), opId));
     }
 
+    @Operation(summary = "挑战副本或单个怪物")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "出战副本")
+    @PostMapping("/dungeon")
+    public Result<Map<String,Object>> dungeon(@RequestParam String region, @RequestParam(required=false) String monster,
+                                               @RequestParam long expected) {
+        var user = current();
+        return Result.success(homesteadService.challenge(user.getUserId(), user.getFamilyId(), region, monster, expected));
+    }
+
     @Operation(summary = "收工回到空闲")
     @PostMapping("/stop")
     public Result<Map<String, Object>> stop(@RequestHeader(value = "Idempotency-Key", required = false) String opId) {
@@ -254,6 +263,14 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.wear(
                 user.getUserId(), user.getFamilyId(), dto.getSlotCode(), dto.getGearId(), opId));
+    }
+
+    @Operation(summary = "选择主攻手")
+    @PostMapping("/wear/active")
+    public Result<Map<String, Object>> activeHand(@RequestParam String slot,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.selectHand(user.getUserId(), user.getFamilyId(), slot, opId));
     }
 
     @Operation(summary = "保存当前穿戴为预设")

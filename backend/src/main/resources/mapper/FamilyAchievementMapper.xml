@@ -45,7 +45,9 @@
             (SELECT COALESCE(SUM(`total_actions`), 0) FROM `game_homestead_player`
                 WHERE `user_id` = #{userId}) AS `homesteadActionTotal`,
             (SELECT COUNT(*) FROM `game_homestead_skill`
-                WHERE `user_id` = #{userId} AND `level` &gt; 1) AS `homesteadSkillOpened`
+                WHERE `user_id` = #{userId} AND `level` &gt; 1) AS `homesteadSkillOpened`,
+            (SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(combat_journal,'$.bossKills')) AS UNSIGNED)),0)
+             FROM game_homestead_player WHERE user_id = #{userId}) AS `homesteadBossKills`
     </select>
 
     <!-- 解锁写入:UNIQUE(user_id, code) 冲突即忽略,返回 1 才代表本次新解锁 -->

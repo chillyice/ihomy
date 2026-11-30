@@ -8,8 +8,13 @@ import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadSkill;
+import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.EquipmentDef;
+import com.ihomy.homestead.core.HomesteadDuel;
 import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,11 +44,13 @@ class HomesteadConstructionTest {
     private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
     private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
     private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
+    private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
+    private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
             tools, gears, wear, sites,
-            mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
-            mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            mock(HomesteadBuffMapper.class), outfits, mock(HomesteadExpeditionMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
             redis, mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
@@ -58,6 +65,10 @@ class HomesteadConstructionTest {
         site.setBuildingCode("LUMBER_YARD");
         site.setLevel(9);
         when(players.selectByUserForUpdate(USER)).thenReturn(player);
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
+                skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
+                sites.selectList(null), List.of(), outfits.selectList(null), List.of(), List.of(),
+                List.of(), List.of(), rareStats.selectList(null)));
         when(sites.selectList(any())).thenReturn(List.of(site));
     }
 
@@ -107,11 +118,146 @@ class HomesteadConstructionTest {
         assertEquals(15L, player.getActionSeq());
         var armed = service.wear(USER, 1L, "WEAPON", bow.getId(), null);
         assertEquals("BOW", armed.get("attackType"));
-        assertEquals(com.ihomy.homestead.core.HomesteadDuel.matchup(content.action("HUNT_RABBIT").battle(),
-                com.ihomy.homestead.content.AttackType.BOW), armed.get("combat"));
+        var attrs = (Map<?, ?>) armed.get("attrs");
+        var loadout = new HomesteadDuel.Loadout(AttackType.BOW,
+                new EquipmentDef.Attrs((int) attrs.get("atk"), (int) attrs.get("def"), (int) attrs.get("hp")));
+        assertEquals(HomesteadDuel.equippedMatchup(content.action("HUNT_RABBIT").battle(), loadout), armed.get("combat"));
         service.stop(USER, 1L, null);
         service.startAction(USER, 1L, "HUNT_RABBIT", null);
         assertEquals(15L, player.getActionSeq());
+    }
+
+    @Test
+    void dungeonCompletesFifteenWavesAndAReplyReplayCannotChargeOrPayTwice() {
+        HomesteadSkill hunter = new HomesteadSkill();
+        hunter.setUserId(USER);
+        hunter.setSkillCode("HUNT");
+        hunter.setLevel(150);
+        hunter.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(hunter));
+        var previousLoot = new HomesteadItem();
+        previousLoot.setItemCode("HUNT_SHARD_1");
+        previousLoot.setQty(HomesteadConst.MAX_ITEM_QTY - 1);
+        when(items.selectList(any())).thenReturn(List.of(previousLoot));
+        var result = service.challenge(USER,1L,"HUNT_1",null,0);
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)result.get("battleReport");
+        assertTrue(report.won());
+        assertEquals(15,report.waves().size());
+        assertEquals(3,report.waves().stream().filter(w -> w.boss()).count());
+        assertTrue(report.loot().get("HUNT_SHARD_1") >= 3);
+        assertEquals(1999990L,player.getCoins());
+        assertEquals(report,service.challenge(USER,1L,"HUNT_1",null,0).get("battleReport"));
+        assertEquals(15L,player.getTotalBattles());
+        assertEquals(1999990L,player.getCoins());
+        assertEquals(HomesteadConst.MAX_ITEM_QTY, previousLoot.getQty());
+        verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
+        verify(rareStats).saveDungeonCounters(eq(USER), anyMap());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.challenge(USER,1L,"HUNT_1","HUNT_RABBIT",1));
+    }
+
+    @Test
+    void dungeonVictoryContinuesTheWorkRareCounterAndReplayKeepsTheSameDrop() {
+        var hunter = new HomesteadSkill();
+        hunter.setSkillCode("HUNT");
+        hunter.setLevel(150);
+        var action = content.action("HUNT_RABBIT");
+        var drop = action.rares().getFirst();
+        var counter = new HomesteadRareStat();
+        counter.setItemCode(drop.item());
+        counter.setSince(HomesteadEngine.hardPity(drop, action.baseMs()) - 1);
+        when(skills.selectList(any())).thenReturn(List.of(hunter));
+        when(rareStats.selectList(any())).thenReturn(List.of(counter));
+        var response = service.challenge(USER, 1L, "HUNT_1", action.code(), 0);
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) response.get("battleReport");
+        assertEquals(drop.qty(), report.loot().get(drop.item()));
+        assertEquals(0L, counter.getSince());
+        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", action.code(), 0).get("battleReport"));
+        verify(rareStats).saveDungeonCounters(USER, Map.of(drop.item(), 0L));
+        verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
+    }
+
+    @Test
+    void singleFailureWritesReviveTimeLeavesProductionAvailableAndBlocksCombat() {
+        var result = service.challenge(USER,1L,"HUNT_1","FIGHT_WOLF",0);
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)result.get("battleReport");
+        assertFalse(report.won());
+        var campaign = (Map<?,?>)result.get("campaign");
+        assertEquals(0L,campaign.get("hp"));
+        assertTrue((long)campaign.get("reviveAt") > System.currentTimeMillis());
+        assertEquals(1,report.waves().size());
+        assertTrue(report.loot().isEmpty());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.startAction(USER,1L,"HUNT_RABBIT",null));
+        service.startAction(USER,1L,"PICK_TWIG",null);
+        assertEquals("PICK_TWIG",player.getActionCode());
+    }
+
+    @Test
+    void handChoiceSurvivesOutfitRestoreAndTwoHandedWeaponsNeedBothSlots() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadWear.class);
+        var main = new HomesteadWear();
+        main.setSlotCode("WEAPON");
+        var off = new HomesteadWear();
+        off.setSlotCode("OFF_HAND");
+        when(wear.selectList(any())).thenReturn(List.of(main, off));
+        var saved = new com.ihomy.entity.HomesteadLoadout();
+        saved.setSlotIndex(1);
+        when(outfits.selectList(any())).thenReturn(List.of(saved));
+        var blueprints = List.of("STONE_KNIFE", "APPRENTICE_BASH", "APPRENTICE_BOW");
+        var equipment = java.util.stream.IntStream.range(0, 3).mapToObj(index -> {
+            var gear = new HomesteadGear();
+            gear.setId(index + 1L);
+            gear.setGearCode(blueprints.get(index));
+            gear.setQuality("COMMON");
+            return gear;
+        }).toList();
+        when(gears.selectList(any())).thenReturn(equipment);
+        service.wear(USER, 1L, "MAIN_HAND", 1L, null);
+        service.wear(USER, 1L, "OFF_HAND", 2L, null);
+        var selected = service.selectHand(USER, 1L, "OFF_HAND", null);
+        assertEquals("BASH", selected.get("attackType"));
+        service.saveLoadout(USER, 1L, 1, "shield", null);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "WEAPON", 3L, null));
+        service.wear(USER, 1L, "OFF_HAND", null, null);
+        assertEquals("BOW", service.wear(USER, 1L, "WEAPON", 3L, null).get("attackType"));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "OFF_HAND", 1L, null));
+        assertEquals("BASH", service.applyLoadout(USER, 1L, 1, null).get("attackType"));
+        assertEquals(1L, main.getGearId());
+        assertEquals(2L, off.getGearId());
+        saved.setPayload("WEAPON:3");
+        assertEquals("BOW", service.applyLoadout(USER, 1L, 1, null).get("attackType"));
+        assertNull(off.getGearId());
+        service.autoWear(USER, 1L, "SPEED", null);
+        assertEquals(1L, main.getGearId());
+        assertEquals(2L, off.getGearId());
+        equipment.get(2).setAffixes("SPEED:ALL:120");
+        assertEquals("BOW", service.autoWear(USER, 1L, "SPEED", null).get("attackType"));
+        assertNull(off.getGearId());
+    }
+
+    @Test
+    void workHandDeliveryStartsItsBonusAfterThePaidConstructionWindow() {
+        var def = com.ihomy.homestead.core.HomesteadWorkHand.OFF_GATHER;
+        var basket = new com.ihomy.entity.HomesteadTool();
+        basket.setToolCode(def.name());
+        basket.setTier(0);
+        when(tools.selectList(any())).thenReturn(List.of(basket));
+        site.setBuildingCode("DYE_WORKS");
+        var sewing = new HomesteadSkill();
+        sewing.setSkillCode("SEWING");
+        sewing.setLevel(50);
+        when(skills.selectList(any())).thenReturn(List.of(sewing));
+        var recipe = def.cost(content, 0);
+        stock(recipe.materials());
+        service.craftTool(USER, 1L, def.name(), 0, false, null);
+        service.craftTool(USER, 1L, def.name(), 0, false, null);
+        var project = currentProject();
+        assertEquals(7 * DAY, project.finishAt() - project.startedAt());
+        assertEquals(0, basket.getTier());
+        assertEquals(2000000L - recipe.coins(), player.getCoins());
+        finish(project);
+        assertEquals(1, basket.getTier());
+        var state = service.startAction(USER, 1L, "PICK_TWIG", null);
+        assertEquals(200, ((Map<?, ?>)state.get("bonus")).get("yieldBp"));
     }
 
     private void stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {

@@ -23,14 +23,13 @@
     </div>
   </header>
 
-  <!-- 12 个穿戴格:点已穿的格＝脱下,点空格的格＝按该部位筛选下面的蓝本 -->
   <section class="hs-slots">
     <button
       v-for="slot in slotRows"
       :key="slot.code"
       type="button"
       class="hs-slot"
-      :class="{ 'is-filled': !!slot.gear }"
+      :class="{ 'is-filled': !!slot.gear || slot.reserved }"
       :title="slot.gear ? $t('games.homestead.gear.takeOffHint', { name: slot.gear.name }) : $t('games.homestead.gear.filterHint')"
       @click="slot.gear ? unwearSlot(slot) : $emit('update:filterFamily', slot.family)"
     >
@@ -39,7 +38,7 @@
         <b class="hs-slot-gear" :class="'is-' + slot.gear.quality.toLowerCase()">{{ slot.gear.name }}</b>
         <span class="hs-slot-power">{{ $t('games.homestead.gear.powerShort', { n: slot.gear.power }) }}</span>
       </template>
-      <span v-else class="hs-slot-empty">{{ $t('games.homestead.slotEmpty') }}</span>
+      <span v-else class="hs-slot-empty">{{ $t(slot.reserved ? 'games.homestead.hands.occupied' : 'games.homestead.slotEmpty') }}</span>
     </button>
   </section>
 
@@ -188,11 +187,27 @@
           <button
             type="button"
             class="hs-mini"
-            :disabled="busy || (!row.wornSlot && !row.canWear)"
+            :disabled="busy || (!row.wornSlot && (!row.canWear || row.mainBlocked))"
             @click="row.wornSlot ? unwearInstance(row) : wearGear(row)"
           >
-            {{ row.wornSlot ? $t('games.homestead.gear.takeOff') : $t('games.homestead.gear.wear') }}
+            {{
+              row.wornSlot
+                ? $t('games.homestead.gear.takeOff')
+                : row.weapon
+                  ? $t('games.homestead.hands.wearMain')
+                  : $t('games.homestead.gear.wear')
+            }}
           </button>
+          <button
+            v-if="row.weapon && !row.twoHanded && row.wornSlot !== 'OFF_HAND'"
+            type="button"
+            class="hs-mini"
+            :disabled="busy || !row.canWear || row.offBlocked"
+            @click="wearGear(row, 'OFF_HAND')"
+          >
+            {{ $t('games.homestead.hands.wearOff') }}
+          </button>
+          <span v-if="row.twoHanded">{{ $t('games.homestead.hands.two') }}</span>
           <button type="button" class="hs-mini" :disabled="busy || !row.canReroll" @click="rerollGear(row)">
             {{ $t('games.homestead.gear.reroll') }}
           </button>
@@ -215,6 +230,17 @@
         <!-- 升品:挑两件同部位同品质的垫子,花费由内容表下发 -->
         <div v-if="ascendPanel === row.id" class="hs-ascend">
           <p class="hs-ascend-cost">{{ ascendCostText }}</p>
+          <button
+            v-for="m in row.ascendCost?.materials || []"
+            :key="m.item"
+            type="button"
+            class="hs-mini"
+            @click="$emit('inspect', m.item)"
+          >
+            {{ itemName(m.item) }} ×{{ m.qty }}
+          </button>
+          <p v-if="row.ascendLack" class="hs-short">{{ $t('games.homestead.costLack', { list: row.ascendLack }) }}</p>
+          <p>{{ $t('games.homestead.enhance.ascendHint') }}</p>
           <p v-if="!ascendPads.length" class="hs-empty">{{ $t('games.homestead.enhance.ascendNone') }}</p>
           <div v-else class="hs-ascend-list">
             <button
@@ -251,8 +277,9 @@
 <script setup>
 // 装备页:12 槽、预设、套装(含加冕)、蓝本合成、实例强化/洗练/分解。
 
-defineEmits(['update:filterFamily', 'update:ascendPanel'])
+defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect'])
 defineProps({
+  itemName: Function,
   attributeSummary: String,
   tools: Array,
   crownTool: Function,

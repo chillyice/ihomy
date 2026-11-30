@@ -12,6 +12,7 @@
         `expedition_date` AS `expeditionDate`, `expedition_used` AS `expeditionUsed`,
         `shop_seq` AS `shopSeq`, `task_token` AS `taskToken`,
         `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
+        `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
     </sql>
@@ -20,6 +21,67 @@
     <select id="selectByUserForUpdate" resultType="com.ihomy.entity.HomesteadPlayer">
         SELECT <include refid="progressColumns"/> FROM `game_homestead_player`
         WHERE `user_id` = #{userId} FOR UPDATE
+    </select>
+
+    <!-- 每个子查询使用各自的 user_id 索引，仅返回结算需要的字段。 -->
+    <select id="selectSettlementJson" resultType="java.lang.String">
+        SELECT JSON_OBJECT(
+            'skills', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'skillCode', `skill_code`,
+                    'level', `level`, 'xp', `xp`))
+                FROM game_homestead_skill WHERE user_id = #{userId}), JSON_ARRAY()),
+            'items', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'itemCode', `item_code`,
+                    'qty', `qty`))
+                FROM game_homestead_item WHERE user_id = #{userId}), JSON_ARRAY()),
+            'tools', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'toolCode', `tool_code`,
+                    'tier', `tier`, 'enhance', `enhance`, 'wear', `wear`,
+                    'wornLevel', `worn_level`, 'crowned', `crowned`))
+                FROM game_homestead_tool WHERE user_id = #{userId}), JSON_ARRAY()),
+            'wear', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'slotCode', `slot_code`,
+                    'gearId', `gear_id`))
+                FROM game_homestead_wear WHERE user_id = #{userId}), JSON_ARRAY()),
+            'buildings', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'buildingCode', `building_code`,
+                    'level', `level`, 'constructionAt', `construction_at`, 'finishAt', `finish_at`))
+                FROM game_homestead_building WHERE user_id = #{userId}), JSON_ARRAY()),
+            'buffs', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'itemCode', `item_code`,
+                    'kind', `kind`, 'target', `target`, 'bp', `bp`,
+                    'expireAt', DATE_FORMAT(`expire_at`, '%Y-%m-%dT%H:%i:%s.%f')))
+                FROM game_homestead_buff WHERE user_id = #{userId}), JSON_ARRAY()),
+            'loadouts', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'slotIndex', `slot_index`,
+                    'name', `name`, 'payload', `payload`))
+                FROM game_homestead_loadout WHERE user_id = #{userId}), JSON_ARRAY()),
+            'carry', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'bag', `bag`,
+                    'slot', `slot`, 'itemCode', `item_code`, 'qty', `qty`))
+                FROM game_homestead_carry WHERE user_id = #{userId}), JSON_ARRAY()),
+            'quests', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'slot', `slot`,
+                    'state', `state`, 'boardEpoch', `board_epoch`, 'nonce', `nonce`,
+                    'questCode', `quest_code`, 'type', `type`, 'rarity', `rarity`,
+                    'skill', `skill`, 'actionCode', `action_code`, 'itemCode', `item_code`,
+                    'target', `target`, 'hits', `hits`, 'minutes', `minutes`,
+                    'coins', `coins`, 'tokens', `tokens`, 'progress', `progress`,
+                    'blocked', `blocked`, 'cooldownUntil', DATE_FORMAT(`cooldown_until`, '%Y-%m-%dT%H:%i:%s.%f'), 'acceptedAt', DATE_FORMAT(`accepted_at`, '%Y-%m-%dT%H:%i:%s.%f')))
+                FROM game_homestead_quest_state WHERE user_id = #{userId}), JSON_ARRAY()),
+            'meta', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'blocks', `blocks`,
+                    'visitorDate', `visitor_date`))
+                FROM game_homestead_quest_meta WHERE user_id = #{userId}), JSON_ARRAY()),
+            'exchanges', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'exchangeCode', `exchange_code`,
+                    'weekKey', `week_key`, 'used', `used`))
+                FROM game_homestead_quest_exchange WHERE user_id = #{userId}), JSON_ARRAY()),
+            'rare', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                    'id', `id`, 'userId', `user_id`, 'itemCode', `item_code`,
+                    'since', `since`))
+                FROM game_homestead_rare_stat WHERE user_id = #{userId}), JSON_ARRAY())
+        )
     </select>
 
     <!-- 建号:唯一键冲突即忽略(并发首访时后到的那个直接复用已有行) -->
@@ -54,6 +116,8 @@
             `crowned_sets`       = #{crownedSets},
             `workshop_projects`  = #{workshopProjects},
             `gear_craft_tier`    = #{gearCraftTier},
+            `combat_journal`     = #{combatJournal},
+            `active_hand`        = COALESCE(#{activeHand}, 'WEAPON'),
             `content_version`    = #{contentVersion}
         WHERE `user_id` = #{userId}
     </update>

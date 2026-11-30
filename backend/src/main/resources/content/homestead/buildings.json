@@ -6,8 +6,8 @@
       "name": "木料场",
       "name_en": "Lumber Yard",
       "icon": "🪵",
-      "desc": "归拢木料、开料堆垛的场地，五级后能理木换料。",
-      "desc_en": "A yard for stacking and splitting timber; level 5 sorts logs into planks.",
+      "desc": "木料场提升本门工作的效率。",
+      "desc_en": "Lumber Yard improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -193,16 +193,15 @@
           ]
         }
       ],
-      "skill": "WOOD",
-      "unlock_action": "SORT_TIMBER"
+      "skill": "WOOD"
     },
     {
       "code": "HERB_SHED",
       "name": "晒药棚",
       "name_en": "Herb Shed",
       "icon": "🌿",
-      "desc": "挂满草药的棚子，五级后能把山参晒成蜜与菌。",
-      "desc_en": "A shed hung with drying herbs; level 5 turns ginseng into honey and mushrooms.",
+      "desc": "晒药棚提升本门工作的效率。",
+      "desc_en": "Herb Shed improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -388,16 +387,15 @@
           ]
         }
       ],
-      "skill": "FORAGE",
-      "unlock_action": "DRY_HERBS"
+      "skill": "FORAGE"
     },
     {
       "code": "FISH_POND",
       "name": "鱼塘",
       "name_en": "Fish Pond",
       "icon": "🎣",
-      "desc": "引活水养鱼的塘子，五级后能把鲟鱼腌成银鳞与河虾。",
-      "desc_en": "A spring-fed pond; level 5 salts sturgeon into silver fish and shrimp.",
+      "desc": "鱼塘提升本门工作的效率。",
+      "desc_en": "Fish Pond improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -583,16 +581,15 @@
           ]
         }
       ],
-      "skill": "FISHING",
-      "unlock_action": "SALT_CATCH"
+      "skill": "FISHING"
     },
     {
       "code": "STONE_SHOP",
       "name": "石作坊",
       "name_en": "Stone Shop",
       "icon": "🪨",
-      "desc": "堆放石料、打磨砚台的棚屋，五级后能开玉料。",
-      "desc_en": "A shed of stone slabs and inkstones; level 5 opens jade cutting.",
+      "desc": "石作坊提升本门工作的效率。",
+      "desc_en": "Stone Shop improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -778,16 +775,15 @@
           ]
         }
       ],
-      "skill": "STONE",
-      "unlock_action": "CUT_JADE"
+      "skill": "STONE"
     },
     {
       "code": "BARN",
       "name": "畜棚",
       "name_en": "Barn",
       "icon": "🐐",
-      "desc": "牲口过冬的棚子，五级后能拿麦子换奶与蛋。",
-      "desc_en": "A warm barn for the animals; level 5 trades wheat for milk and eggs.",
+      "desc": "畜棚提升本门工作的效率。",
+      "desc_en": "Barn improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -973,16 +969,15 @@
           ]
         }
       ],
-      "skill": "RANCH",
-      "unlock_action": "RUN_FODDER"
+      "skill": "RANCH"
     },
     {
       "code": "THRESHING_FLOOR",
       "name": "打谷场",
       "name_en": "Threshing Floor",
       "icon": "🌾",
-      "desc": "碾谷脱粒的硬地，五级后能把大麦打成麦与豆。",
-      "desc_en": "A hard-packed floor for threshing; level 5 turns barley into wheat and beans.",
+      "desc": "打谷场提升本门工作的效率。",
+      "desc_en": "Threshing Floor improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -1168,16 +1163,15 @@
           ]
         }
       ],
-      "skill": "FARM",
-      "unlock_action": "THRESH_GRAIN"
+      "skill": "FARM"
     },
     {
       "code": "STOVE_HOUSE",
       "name": "灶房",
       "name_en": "Stove House",
       "icon": "🍲",
-      "desc": "两灶并排的厨房，五级后能把汤与煲配成一桌。",
-      "desc_en": "A kitchen with two stoves; level 5 pairs soup and stew into a banquet.",
+      "desc": "灶房提升本门工作的效率。",
+      "desc_en": "Stove House improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -1363,16 +1357,15 @@
           ]
         }
       ],
-      "skill": "COOKING",
-      "unlock_action": "PREP_BANQUET"
+      "skill": "COOKING"
     },
     {
       "code": "WINE_CELLAR",
       "name": "酒窖",
       "name_en": "Wine Cellar",
       "icon": "🍶",
-      "desc": "半埋在地下的酒窖，五级后能勾调陈酿。",
-      "desc_en": "A half-buried cellar; level 5 lets you blend aged wine.",
+      "desc": "酒窖提升本门工作的效率。",
+      "desc_en": "Wine Cellar improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -1562,16 +1555,15 @@
           ]
         }
       ],
-      "skill": "BREWING",
-      "unlock_action": "BLEND_WINE"
+      "skill": "BREWING"
     },
     {
       "code": "DAIRY_HOUSE",
       "name": "乳坊",
       "name_en": "Dairy House",
       "icon": "🧈",
-      "desc": "凉爽的乳坊，五级后能把熟成酪压回鲜酪与黄油。",
-      "desc_en": "A cool dairy; level 5 presses aged cheese into fresh cheese and butter.",
+      "desc": "乳坊提升本门工作的效率。",
+      "desc_en": "Dairy House improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -1757,16 +1749,15 @@
           ]
         }
       ],
-      "skill": "DAIRY",
-      "unlock_action": "PRESS_WHEEL"
+      "skill": "DAIRY"
     },
     {
       "code": "DYE_WORKS",
       "name": "染坊",
       "name_en": "Dye Works",
       "icon": "🧵",
-      "desc": "晾满彩布的院子，五级后能染出成匹布帛。",
-      "desc_en": "A yard full of drying cloth; level 5 dyes whole bolts.",
+      "desc": "染坊提升本门工作的效率。",
+      "desc_en": "Dye Works improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -1952,16 +1943,15 @@
           ]
         }
       ],
-      "skill": "SEWING",
-      "unlock_action": "DYE_CLOTH"
+      "skill": "SEWING"
     },
     {
       "code": "WORKSHOP",
       "name": "木工坊",
       "name_en": "Workshop",
       "icon": "🪚",
-      "desc": "刨花铺地的工坊，五级后能把匣与磨拆改成凳与盆。",
-      "desc_en": "A workshop deep in shavings; level 5 rebuilds boxes and mills into stools and basins.",
+      "desc": "木工坊提升本门工作的效率。",
+      "desc_en": "Workshop improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -2147,8 +2137,7 @@
           ]
         }
       ],
-      "skill": "CRAFT",
-      "unlock_action": "REPAIR_BENCH"
+      "skill": "CRAFT"
     },
     {
       "code": "GRANARY",
@@ -2719,8 +2708,8 @@
       "name": "猎屋",
       "name_en": "Hunting Lodge",
       "icon": "🏹",
-      "desc": "挂弓晾皮的猎屋，五级后能拉满弓一箭穿云。",
-      "desc_en": "A lodge of bows and drying hides; level 5 unlocks the piercing arrow.",
+      "desc": "猎屋提升本门工作的效率。",
+      "desc_en": "Hunting Lodge improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -2918,16 +2907,15 @@
           ]
         }
       ],
-      "skill": "HUNT",
-      "unlock_action": "PIERCE_CLOUD"
+      "skill": "HUNT"
     },
     {
       "code": "WATCHTOWER",
       "name": "更楼",
       "name_en": "Watchtower",
       "icon": "🏮",
-      "desc": "村口的更楼，鼓与灯常年不灭，五级后能点长明灯。",
-      "desc_en": "The village watchtower keeps drum and lamp alight; level 5 lights the eternal lamp.",
+      "desc": "更楼提升本门工作的效率。",
+      "desc_en": "Watchtower improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -3125,16 +3113,15 @@
           ]
         }
       ],
-      "skill": "WARD",
-      "unlock_action": "ETERNAL_LAMP"
+      "skill": "WARD"
     },
     {
       "code": "ALTAR",
       "name": "法坛",
       "name_en": "Altar",
       "icon": "🧿",
-      "desc": "朱砂黄纸的法坛，五级后能起九幽封。",
-      "desc_en": "An altar of cinnabar and talisman paper; level 5 can seal the nine nethers.",
+      "desc": "法坛提升本门工作的效率。",
+      "desc_en": "Altar improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -3332,16 +3319,15 @@
           ]
         }
       ],
-      "skill": "EXORCISE",
-      "unlock_action": "SEAL_NINE_NETHER"
+      "skill": "EXORCISE"
     },
     {
       "code": "ALCHEMY_LAB",
       "name": "炼丹房",
       "name_en": "Alchemy Lab",
       "icon": "⚗️",
-      "desc": "炉火三昼夜不停的炼丹房，五级后能点石成金。",
-      "desc_en": "A lab whose furnace never cools; level 5 unlocks transmuting gold.",
+      "desc": "炼丹房提升本门工作的效率。",
+      "desc_en": "Alchemy Lab improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -3539,16 +3525,15 @@
           ]
         }
       ],
-      "skill": "ALCHEMY",
-      "unlock_action": "TRANSMUTE_GOLD"
+      "skill": "ALCHEMY"
     },
     {
       "code": "SMITHY",
       "name": "精工坊",
       "name_en": "Smithy",
       "icon": "🔨",
-      "desc": "一锤一淬的精工坊，五级后能淬火出护符与淬石。",
-      "desc_en": "A smithy of hammer and quench; level 5 turns out charms and quench stones.",
+      "desc": "精工坊提升本门工作的效率。",
+      "desc_en": "Smithy improves this skill’s work.",
       "max_level": 10,
       "effects": [
         {
@@ -3746,8 +3731,7 @@
           ]
         }
       ],
-      "skill": "SMITH",
-      "unlock_action": "QUENCH_MASTER"
+      "skill": "SMITH"
     },
     {
       "code": "SALVAGE_SHED",

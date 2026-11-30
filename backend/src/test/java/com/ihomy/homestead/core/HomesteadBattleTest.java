@@ -47,7 +47,8 @@ class HomesteadBattleTest {
     @Test
     void allMonstersHaveComparableMatchupsAndAllStylesCanBeCrafted() {
         var battles = CONTENT.actions().stream().filter(action -> action.battle() != null).toList();
-        assertEquals(36, battles.size());
+        assertEquals(60, battles.size());
+        assertEquals(45, battles.stream().map(a -> a.battle().name()).distinct().count());
         for (var type : AttackType.values()) {
             assertTrue(battles.stream().anyMatch(a -> HomesteadDuel.matchup(a.battle(), type).resistBp() < 0));
             assertTrue(battles.stream().anyMatch(a -> HomesteadDuel.matchup(a.battle(), type).resistBp() > 5000));

@@ -15,6 +15,7 @@
  *   [5] 战斗:敌人强度随档单调、逐怪弱点与抗性、修具石掉率
  *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
  *   [6] 任务:每档奖励系数(= 净产出百分比,目标 ≤15%)、凭证收支、兑换类型与访客池合法
+ *   [7] 生产链:按阶推算素材闭包、工坊混用配方数、全部物品用途和怪物素材双用途
  *
  * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
@@ -115,7 +116,7 @@ function checkBandTable() {
 /** 单门技能到 targetLevel 的小时数;mastery=true 时叠加 §4.5 熟练加成 */
 function timeToLevel(skillCode, targetLevel, mastery) {
   const list = actions
-    .filter((action) => action.skill === skillCode)
+    .filter((action) => action.skill === skillCode && !(action.require_building && action.require_building_level > 0))
     .sort((a, b) => a.level - b.level);
   let level = 1;
   let xpNow = 0;
@@ -126,7 +127,7 @@ function timeToLevel(skillCode, targetLevel, mastery) {
     const speed =
       10000 +
       100 * (level - 1) +
-      (mastery ? 100 * Math.min(level - usable.level, 100) : 0);
+      (mastery && !usable.battle ? 100 * Math.min(level - usable.level, 100) : 0);
     const perMs = Math.max(
       1,
       Math.ceil((usable.seconds * 1000 * 10000) / speed),
@@ -159,6 +160,16 @@ function timeAccount() {
   console.log(
     `  合计 ${rows.length} 门:到 80 ${sum("h80").toFixed(1)}h(不含熟练 ${sum("h80bare").toFixed(1)}h),到 150 ${sum("h150").toFixed(1)}h`,
   );
+  // V15.73 的 19 门计时技能，同一模型重放得到的毫秒数。即时服务按操作练级，不能折成挂机时长。
+  const baselineMs = 2869123495;
+  const hours = sum("h80");
+  const dailyMinutes = (hours * 60) / 365;
+  console.log(
+    `  年度 80 级：${rows.length} 门计时技能 ${hours.toFixed(2)}h，365 天平均每日 ${dailyMinutes.toFixed(1)} 分钟；V15.73 基线 ${(baselineMs / 3600000).toFixed(2)}h。备料、战败和即时服务另计。`,
+  );
+  if (rows.length !== 19 || Math.round(hours * 3600000) > baselineMs) {
+    red.push("年度 80 级时间账未覆盖原 19 门计时技能，或超过同条件下的 V15.73 总工时");
+  }
   // §5 的 550h 是采集+加工这一档的校准口径;战斗/精炼只在 P2/P3 计入后另算
   const base = rows.filter(
     (row) => row.kind === "GATHER" || row.kind === "PROCESS",
@@ -263,6 +274,10 @@ function rareHours() {
         red.push(`动作 ${action.code} 引用了不存在的稀有 ${rare.item}`);
         continue;
       }
+      if (rare.chancePpm > 0 && !item.expected_hours) {
+        if (rare.chancePpm >= 10000) red.push(action.code + " 的专属碎片概率超过 1%");
+        continue;
+      }
       const want = Number(item.expected_hours) || TARGET[item.rarity] || 0;
       if (!want) {
         red.push(`稀有 ${rare.item} 没有 expected_hours,也没法按 rarity 定档`);
@@ -359,7 +374,8 @@ function battleReport() {
     const ladder = actions
       .filter((action) => action.skill === code && bandOf(action) !== "W")
       .sort((a, b) => a.level - b.level);
-    const powers = ladder.map((action) => action.battle.power);
+    const tiers = [...new Set(ladder.map(action => action.level))];
+    const powers = tiers.map(level => Math.max(...ladder.filter(a => a.level === level).map(a => a.battle.power)));
     const climbing = powers.every(
       (power, i) => i === 0 || power > powers[i - 1],
     );
@@ -566,6 +582,36 @@ function recipeAccess() {
     console.log(`  T${tier}（${added.length}） ${added.join(" ")}`);
   }
   console.log(`  工作可取得 ${reached.size} 种物品，目录另有 ${items.length - reached.size} 种其他来源物品。`);
+  const outputs = rows => new Set(rows.flatMap(action => action.yields.map(row => row.item)));
+  const raw = outputs(actions.filter(a => !a.inputs?.length));
+  const workshops = new Set(skillsDoc.skills.filter(s => s.group === "process").map(s => s.code));
+  const formed = outputs(actions.filter(a => workshops.has(a.skill)));
+  for (const skill of ["COOKING", "BREWING", "ALCHEMY"]) {
+    const jobs = actions.filter(a => a.skill === skill);
+    const mixed = jobs.filter(a => a.inputs.some(m => raw.has(m.item)) && a.inputs.some(m => formed.has(m.item)));
+    console.log(`  ${skill} 混用原料和加工品的工作 ${mixed.length}/${jobs.length}`);
+    if (mixed.length * 3 < jobs.length) red.push(`${skill} 混用配方低于三分之一`);
+  }
+  const household = new Set(actions.filter(a => !a.battle && a.skill !== "SALVAGE").flatMap(a => (a.inputs || []).map(m => m.item)));
+  const gear = read("equipment.json").slots;
+  const gearInputs = new Set(gear.flatMap(g => (g.craft?.materials || []).map(m => m.item)));
+  const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", ...gearInputs]);
+  for (const action of actions) for (const material of action.inputs || []) used.add(material.item);
+  for (const owner of [...gear, ...read("tools.json").tools, ...read("buildings.json").buildings]) {
+    for (const step of owner.steps) for (const m of step.materials) used.add(m.item);
+  }
+  for (const step of read("enhance.json").levels) for (const m of step.materials) used.add(m.item);
+  for (const region of read("expeditions.json").regions) for (const m of region.supplies) used.add(m.item);
+  const orphan = items.filter(i => !i.buff && !i.service_skill && !used.has(i.code)).map(i => i.code);
+  console.log(`  无用途物品 ${orphan.length}`);
+  if (orphan.length) red.push("无用途物品 " + orphan.join(" "));
+  const trophies = outputs(actions.filter(a => a.battle));
+  for (const action of actions.filter(a => a.code.includes("_BOSS_"))) {
+    for (const drop of action.rares.filter(r => r.item.includes("_SHARD_"))) trophies.add(drop.item);
+  }
+  const missingUses = [...trophies].filter(code => !household.has(code) || !gearInputs.has(code));
+  console.log(`  同时进入生活和装备配方的怪物素材 ${trophies.size - missingUses.length}/${trophies.size}`);
+  if (missingUses.length) red.push("怪物素材缺少生活或装备配方 " + missingUses.join(" "));
 }
 
 checkBandTable();

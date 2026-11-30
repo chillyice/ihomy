@@ -285,7 +285,7 @@ public class HomesteadContent {
         return Map.copyOf(map);
     }
 
-    /** 内容自洽校验:引用完整、门槛单调、无自喂循环、每动作一件工具、每家族四件装备、探险与商店可解析 */
+    /** 校验引用、门槛、生产链、装备档位、探险及商店。 */
     private void validate() {
         if (maxLevel < 2) {
             throw new IllegalStateException("homestead content 非法:max_level 至少 2");
@@ -425,9 +425,8 @@ public class HomesteadContent {
             if (action.yields().size() > 3) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 3 条");
             }
-            if (action.yields().size() >= 2 && !action.needsBuilding()) {
-                throw new IllegalStateException("homestead content 非法:动作 " + action.code()
-                        + " 多产出只允许工坊动作");
+            if (action.yields().size() >= 2 && !action.consumesMaterials()) {
+                throw new IllegalStateException("采集工作只能产出本格的原料: " + action.code());
             }
             if (action.needsBuilding()) {
                 BuildingDef building = buildingByCode.get(action.requireBuilding());
@@ -523,25 +522,8 @@ public class HomesteadContent {
             }
         }
 
-        // 战斗敌人战力随档位严格递增(工坊绝技不参与:它排在 M2 之后但门槛是 70 级 + 场地)
-        for (SkillDef skill : skills) {
-            if (!SkillDef.KIND_COMBAT.equals(skill.kind())) {
-                continue;
-            }
-            int prev = 0;
-            for (ActionDef action : actionsOf(skill.code())) {
-                if (action.needsBuilding()) {
-                    continue;
-                }
-                int power = action.battle() == null ? 0 : action.battle().power();
-                if (power <= prev) {
-                    throw new IllegalStateException("homestead content 非法:战斗动作 " + action.code()
-                            + " 的敌人战力没有随档位递增");
-                }
-                prev = power;
-            }
-        }
-
+        validateWorkGrid();
+        HomesteadProductionRules.validate(this);
         validateGear();
         validateBuildings();
         validateExpeditions();
@@ -549,7 +531,27 @@ public class HomesteadContent {
         validateQuests();
     }
 
-    /** 新内容口径(物品带 rarity/FOOD 或提供 enhance.json)才执行,老内容保持可加载 */
+    /** Every regular production/combat skill has the same two-slot tier ladder. */
+    private void validateWorkGrid() {
+        for (SkillDef skill : skills) {
+            if (SkillDef.KIND_SERVICE.equals(skill.kind())) continue;
+            List<ActionDef> work = actionsOf(skill.code());
+            if (work.size() != 20) throw new IllegalStateException("工作数量有误: " + skill.code());
+            int previousPower = 0;
+            for (int level : java.util.List.of(1,13,25,37,50,62,75,88,100,120,140)) {
+                var row = work.stream().filter(a -> a.level() == level).toList();
+                if (row.size() != (level > 100 ? 1 : 2)) {
+                    throw new IllegalStateException("工作档位数量有误: " + skill.code() + " " + level);
+                }
+                if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
+                    int minimum = row.stream().mapToInt(a -> a.battle().power()).min().orElseThrow();
+                    if (minimum <= previousPower) throw new IllegalStateException("战斗难度未随阶位提升: " + skill.code());
+                    previousPower = row.stream().mapToInt(a -> a.battle().power()).max().orElseThrow();
+                }
+            }
+        }
+    }
+
     private boolean isNewEra() {
         return enhance != null || items.stream().anyMatch(i -> i.rareDrop()
                 || ItemDef.CAT_FOOD.equals(i.category()) || ItemDef.CAT_DRINK.equals(i.category())
@@ -611,7 +613,9 @@ public class HomesteadContent {
             }
         }
         for (Map.Entry<String, Set<String>> entry : yieldOwners.entrySet()) {
-            if (entry.getValue().size() > 1) {
+            // Different combat jobs can hunt the very same monster and obtain its listed trophies.
+            if (entry.getValue().size() > 1 && !entry.getValue().stream()
+                    .allMatch(code -> SkillDef.KIND_COMBAT.equals(skillByCode.get(code).kind()))) {
                 throw new IllegalStateException("homestead content 非法:物品 " + entry.getKey()
                         + " 被多门技能产出 " + entry.getValue());
             }
@@ -802,7 +806,9 @@ public class HomesteadContent {
             }
         }
 
-        int extraWeapons = 4 * AttackType.values().length - 1;
+        // Each fighting style has four blueprints; three original weapons also remain available.
+        int weaponCount = 4 * AttackType.values().length + 3;
+        int extraWeapons = weaponCount - HomesteadConst.GEAR_PER_FAMILY;
         int expectedGear = extraWeapons + HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
                 + HomesteadConst.CARRY_BLUEPRINTS + HomesteadConst.TASK_BLUEPRINTS;
         if (equipment.size() != expectedGear) {
@@ -916,6 +922,9 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 等级门槛越界");
             }
             if (gear.craft() != null) {
+                if (!com.ihomy.homestead.core.HomesteadTier.LEVELS.contains(gear.requireLevel())) {
+                    throw new IllegalStateException("装备配方等级未落在阶位上: " + gear.code());
+                }
                 if (gear.craft().coins() < 0) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 制造花费为负");
                 }
@@ -951,7 +960,14 @@ public class HomesteadContent {
             }
             boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
             int want = carry ? HomesteadConst.CARRY_BLUEPRINTS : HomesteadConst.GEAR_PER_FAMILY;
-            if ("WEAPON".equals(family)) want += extraWeapons;
+            if ("WEAPON".equals(family)) want = weaponCount;
+            else if (!carry) {
+                var levels = equipment.stream().filter(g -> family.equals(g.slot()) && g.craftable())
+                        .map(EquipmentDef::requireLevel).collect(java.util.stream.Collectors.toSet());
+                if (!levels.equals(Set.of(1, 37, 75, 100))) {
+                    throw new IllegalStateException("装备家族缺少打造档位: " + family);
+                }
+            }
             int wantCrafted = carry ? 0 : want - 1;
             if (count != want) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 装备数量应为 " + want);

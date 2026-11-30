@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 动作条目(content/homestead/actions.json)。
@@ -97,6 +99,14 @@ public record ActionDef(
     public static final String BATTLE_ELITE = "ELITE";
     public static final String BATTLE_BOSS = "BOSS";
 
+    public record Defense(@JsonProperty("dodge_bp") int dodgeBp, @JsonProperty("resist_bp") int resistBp) {
+        public Defense {
+            if (dodgeBp < 0 || dodgeBp > 9000 || resistBp < -9000 || resistBp > 9000) {
+                throw new IllegalArgumentException("Monster defense outside its combat range");
+            }
+        }
+    }
+
     /** 战斗档:敌人战力与档位(胜负判定见计划 §6.3) */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BattleDef(@JsonProperty("power") int power,
@@ -106,9 +116,14 @@ public record ActionDef(
                             @JsonProperty("weak") List<AttackType> weak,
                             @JsonProperty("tough") List<AttackType> tough,
                             @JsonProperty("dodge") AttackType.Group dodge,
-                            @JsonProperty("move") AttackType move) {
+                            @JsonProperty("move") AttackType move,
+                            @JsonProperty("defenses") Map<AttackType, Defense> defenses) {
 
         public BattleDef {
+            defenses = Map.copyOf(defenses);
+            if (!defenses.keySet().equals(Set.of(AttackType.values()))) {
+                throw new IllegalArgumentException("Missing attack defenses: " + name);
+            }
             weak = List.copyOf(weak);
             tough = List.copyOf(tough);
             if (name == null || name.isBlank() || nameEn == null || nameEn.isBlank() || dodge == null || move == null

@@ -46,7 +46,9 @@
         </button>
       </div>
       <p v-for="(rare, ri) in row.rareRows" :key="ri" class="hs-card-line is-rare">
-        {{ $t('games.homestead.actionRare', { p: rare.percent, list: rare.text }) }}
+        <button type="button" class="hs-mini" @click="$emit('inspect', rare.item)">
+          {{ $t('games.homestead.actionRare', { p: rare.percent, list: rare.text }) }}
+        </button>
       </p>
       <p v-if="row.missingText" class="hs-card-line is-warn">
         {{ $t('games.homestead.actionMissing', { list: row.missingText }) }}

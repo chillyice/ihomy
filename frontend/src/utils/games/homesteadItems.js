@@ -14,8 +14,23 @@ export function itemRoutes(content) {
     link(action.rares, 'sources', 'rare', action)
     link(action.inputs, 'uses', 'action', action)
   }
+  const actions = new Map((content?.actions || []).map((action) => [action.code, action]))
+  for (const dungeon of content?.dungeons || []) {
+    for (const monster of [...dungeon.monsters, dungeon.boss]) {
+      const action = actions.get(monster)
+      if (!action?.battle) continue
+      const encounter = {
+        code: dungeon.code + '/' + monster,
+        name: dungeon.name + ' · ' + action.battle.name,
+        nameEn: dungeon.nameEn + ' · ' + action.battle.nameEn,
+      }
+      link(action.yields, 'sources', 'dungeon', encounter)
+      link(action.rares, 'sources', 'dungeon', encounter)
+    }
+  }
   for (const gear of content?.equipment || []) {
     link(gear.craft?.materials, 'uses', 'craft', gear)
+    link(gear.alternate?.materials, 'uses', 'craft', gear)
     link(gear.dismantle, 'sources', 'dismantle', gear)
   }
   for (const [defs, kind] of [
@@ -23,7 +38,26 @@ export function itemRoutes(content) {
     [content?.buildings, 'building'],
   ]) {
     for (const def of defs || []) {
-      def.steps.forEach((step, i) => link(step.materials, 'uses', kind, def, i + 1))
+      def.steps.forEach((step, i) => {
+        link(step.materials, 'uses', kind, def, i + 1)
+        link(step.alternate?.materials, 'uses', kind, def, i + 1)
+      })
+    }
+  }
+  for (const recipe of content?.researchCosts || []) link(recipe.materials, 'uses', 'research', { code: 'research' }, recipe.tier)
+  const rarities = new Map((content?.rarities || []).map((rarity) => [rarity.code, rarity]))
+  for (const recipe of content?.ascensionCosts || []) {
+    const quality = rarities.get(recipe.quality)
+    if (!quality) continue
+    for (const { item } of recipe.materials) {
+      const uses = routes[item]?.uses
+      if (!uses) continue
+      let use = uses.find((entry) => entry.kind === 'ascendQuality' && entry.def.code === quality.code)
+      if (!use) {
+        use = { kind: 'ascendQuality', def: quality, tiers: [] }
+        uses.push(use)
+      }
+      use.tiers.push(recipe.gearTier)
     }
   }
   for (const level of content?.enhance?.levels || []) link(level.materials, 'uses', 'enhance', { code: 'enhance' }, level.level)

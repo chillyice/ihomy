@@ -627,7 +627,7 @@
           "coins": 1000,
           "materials": [
             {
-              "item": "BLUESTONE",
+              "item": "WHETSTONE",
               "qty": 9
             },
             {

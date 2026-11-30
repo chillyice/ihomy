@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * 装备蓝本(content/homestead/equipment.json 的 slots)。
- * 11 个槽位家族各 3 件打造档 + 1 件掉落专属,共 44 件;打造出来的叫「实例」,同一蓝本可以有多件。
+ * 普通穿戴部位各有四档打造蓝本和一件同档掉落变体。一份蓝本可以打造多件实例。
  * <p>
  * source = CRAFT(可打造)/ DROP(只能从探险、宝箱掉落);CRAFT 必须有 craft,DROP 的 craft 为 null。
  * power = 战力(探险事件判定用),实例的实际战力再乘品质倍率与强化系数。

@@ -4657,3 +4657,16 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE workshop_stmt FROM @ddl;
 EXECUTE workshop_stmt;
 DEALLOCATE PREPARE workshop_stmt;
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'combat_journal'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN combat_journal JSON DEFAULT NULL');
+PREPARE battle_stmt FROM @ddl;
+EXECUTE battle_stmt;
+DEALLOCATE PREPARE battle_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'active_hand'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN active_hand VARCHAR(16) NOT NULL DEFAULT ''WEAPON''');
+PREPARE battle_stmt FROM @ddl;
+EXECUTE battle_stmt;
+DEALLOCATE PREPARE battle_stmt;

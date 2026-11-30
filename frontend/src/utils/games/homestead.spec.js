@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { itemRoutes } from './homesteadItems'
 import {
   actionBonus,
   actionState,
@@ -73,6 +74,8 @@ describe('homestead display helpers', () => {
     const defenses = { BOW: { hitBp: 8700, dodgeBp: 600, resistBp: -3000 }, UNARMED: { hitBp: 6300 } }
     expect(battleDefenses({ defenses }, 'BOW')).toEqual([{ type: 'BOW', ...defenses.BOW, equipped: true }])
     expect(battleDefenses({ defenses }).at(-1)).toEqual({ type: 'UNARMED', hitBp: 6300, equipped: true })
+    expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 400, hitCapBp: 9900 })[0].hitBp).toBe(9100)
+    expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 1500, hitCapBp: 9900 })[0].hitBp).toBe(9900)
     expect(battleDefenses(null)).toEqual([])
   })
 
@@ -249,6 +252,28 @@ describe('homestead display helpers', () => {
     expect(questRemaining(4, 10)).toBe(6)
     expect(questRemaining(12, 10)).toBe(0)
     expect(questRemaining(0, 0)).toBe(0)
+  })
+})
+
+describe('material guide', () => {
+  it('shows the monster, research band and exact equipment tiers for each rare material', () => {
+    const agate = [{ item: 'AGATE', qty: 1 }]
+    const guide = itemRoutes({
+      items: [{ code: 'AGATE' }, { code: 'STAMP' }],
+      actions: [{ code: 'WOLF', battle: { name: '狼', nameEn: 'Wolf' }, rares: agate }],
+      dungeons: [{ code: 'FOREST', name: '林地', nameEn: 'Forest', monsters: ['WOLF'], boss: 'BOSS' }],
+      tools: [{ code: 'PICK', steps: [{ materials: agate, alternate: { materials: [{ item: 'STAMP', qty: 1 }] } }] }],
+      researchCosts: [{ tier: 7, materials: agate }],
+      rarities: [{ code: 'RARE' }],
+      ascensionCosts: [7, 8, 9].map((gearTier) => ({ gearTier, quality: 'RARE', materials: agate })),
+    })
+    expect(guide.AGATE.sources.map((row) => [row.kind, row.def.code])).toEqual([
+      ['rare', 'WOLF'],
+      ['dungeon', 'FOREST/WOLF'],
+    ])
+    expect(guide.AGATE.uses).toContainEqual(expect.objectContaining({ kind: 'research', level: 7 }))
+    expect(guide.AGATE.uses).toContainEqual({ kind: 'ascendQuality', def: { code: 'RARE' }, tiers: [7, 8, 9] })
+    expect(guide.STAMP.uses).toContainEqual(expect.objectContaining({ kind: 'tool', level: 1 }))
   })
 })
 

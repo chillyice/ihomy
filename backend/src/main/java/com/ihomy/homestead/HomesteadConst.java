@@ -37,16 +37,17 @@ public final class HomesteadConst {
      */
     public static final List<String> GEAR_SLOTS = List.of(
             "HEAD", "NECK", "SHOULDER", "BODY", "CLOAK", "WRIST",
-            "HANDS", "WAIST", "FEET", "RING_A", "RING_B", "CHARM", "WEAPON");
+            "HANDS", "WAIST", "FEET", "RING_A", "RING_B", "CHARM", "WEAPON", "OFF_HAND");
     /** 11 个槽位家族(装备蓝本按家族挂,戒指两格共用一个家族) */
     public static final List<String> GEAR_FAMILIES = List.of(
             "HEAD", "NECK", "SHOULDER", "BODY", "CLOAK", "WRIST",
             "HANDS", "WAIST", "FEET", "RING", "CHARM", "WEAPON");
-    /** 每个家族几件蓝本(3 件打造档 + 1 件掉落专属) */
-    public static final int GEAR_PER_FAMILY = 4;
+    /** 普通穿戴家族的蓝本数，四件打造档和一件同档掉落变体。 */
+    public static final int GEAR_PER_FAMILY = 5;
     /** 穿戴格 → 家族(RING_A/RING_B 都归 RING,其余同名) */
     public static final Map<String, String> SLOT_FAMILY = Map.ofEntries(
             Map.entry("WEAPON", "WEAPON"),
+            Map.entry("OFF_HAND", "WEAPON"),
             Map.entry("HEAD", "HEAD"),
             Map.entry("NECK", "NECK"),
             Map.entry("SHOULDER", "SHOULDER"),

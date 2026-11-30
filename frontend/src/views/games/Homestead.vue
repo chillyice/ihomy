@@ -117,21 +117,6 @@
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
 
-      <!-- 文字模式:与图形模式共用同一份 state / 轮询 / 接口,只换渲染层 -->
-      <TextMode
-        v-else-if="textMode"
-        class="hs-text"
-        :blocks="textBlocks"
-        :log-rows="textLogRows"
-        :log-title="$t('games.homestead.textMode.log')"
-        :log-empty="$t('games.homestead.textMode.emptyLog')"
-        :placeholder="$t('games.homestead.textMode.placeholder')"
-        :help="$t('games.homestead.textMode.help')"
-        @run="runTextCommand"
-        @pick="onTextPick"
-        @exit="setTextMode(false)"
-      />
-
       <div v-else class="hs-grid">
         <SkillRail
           :skill-rows="skillRows"
@@ -149,8 +134,12 @@
               </button>
             </div>
           </details>
+          <FieldKit
+            v-if="['WORK', 'GEAR', 'DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
+            v-bind="{ busy, pane, workHands, offhandRows, slotRows, selectHand, craftWorkHand }"
+          />
           <CurrentWork
-            v-if="currentAction || pane === 'WORK'"
+            v-if="!textMode && (currentAction || pane === 'WORK')"
             v-bind="{
               bpToPercent,
               buffRows,
@@ -195,6 +184,15 @@
               :tools="tradeTools"
               :gear="tradeGear"
               v-bind="{ busy, craftTool, craftGear, research, researchGear }"
+            />
+            <TextMode
+              v-else-if="textMode"
+              class="hs-text"
+              :blocks="textBlocks"
+              :log-rows="textLogRows"
+              :log-title="$t('games.homestead.textMode.log')"
+              :log-empty="$t('games.homestead.textMode.emptyLog')"
+              @pick="onTextPick"
             />
             <WorkPane
               v-else
@@ -256,6 +254,8 @@
             @inspect="inspectItem"
           />
           <GearPane
+            :item-name="itemName"
+            @inspect="inspectItem"
             v-else-if="pane === 'GEAR'"
             :attribute-summary="attributeSummary"
             :tools="ownedTools"
@@ -359,9 +359,20 @@
               wearTaskGear,
             }"
           />
-          <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding }" />
+          <DungeonPane
+            v-else-if="pane === 'DUNGEON'"
+            v-bind="{ campaign, dungeons, arenaClock, runDungeon, actionMap, gearMap, attackStyle, coins, busy, itemName }"
+            @inspect="inspectItem"
+          />
+          <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
         </section>
       </div>
+      <TextPrompt
+        v-if="textMode && !loading && !loadError"
+        :recent="pane === 'WORK' && section === 'work' ? '' : textLogRows.at(-1)?.text"
+        @run="runTextCommand"
+        @exit="setTextMode(false)"
+      />
     </div>
   </GameShell>
 </template>
@@ -371,13 +382,16 @@
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import TextMode from '@/components/games/TextMode.vue'
+import TextPrompt from './homestead/TextPrompt.vue'
 import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
+import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
 import GearPane from './homestead/GearPane.vue'
+import DungeonPane from './homestead/DungeonPane.vue'
 import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
@@ -386,6 +400,12 @@ import { computed, ref, watch } from 'vue'
 
 const {
   attributeSummary,
+  campaign,
+  dungeons,
+  arenaClock,
+  runDungeon,
+  actionMap,
+  gearMap,
   AUTO_FOCUS,
   loadState,
   pickName,
@@ -453,6 +473,10 @@ const {
   carryables,
   carryAutoText,
   toolRows,
+  workHands,
+  offhandRows,
+  craftWorkHand,
+  selectHand,
   slotRows,
   setRows,
   loadoutRows,
@@ -567,8 +591,8 @@ const categories = {
 const sections = computed(() => {
   const group = categories[activeSkill.value]
   const parts = [{ key: 'work', name: group ? t('games.homestead.workshop.' + group.primary) : t('games.homestead.tabWork') }]
-  if (group) parts.push({ key: 'other', name: t('games.homestead.workshop.' + group.other) })
-  if (activeSkill.value === 'SALVAGE') parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
+  if (group && !textMode.value) parts.push({ key: 'other', name: t('games.homestead.workshop.' + group.other) })
+  if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts
 })
@@ -589,7 +613,7 @@ function navigate(code) {
     pane.value = 'WORK'
   } else pane.value = code
 }
-watch([activeSkill, pane], () => {
+watch([activeSkill, pane, textMode], () => {
   section.value = 'work'
 })
 </script>
@@ -612,6 +636,15 @@ watch([activeSkill, pane], () => {
   height: 100%;
   min-height: 0;
   color: var(--color-text);
+}
+.hs-wrap.is-text .hs-main {
+  font-family: ui-monospace, monospace;
+}
+.hs-wrap.is-text .hs-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+.hs-wrap.is-text .hs-tile {
+  min-height: 38px;
 }
 .hs-text {
   flex: 1 1 auto;

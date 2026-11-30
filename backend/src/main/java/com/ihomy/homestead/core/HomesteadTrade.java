@@ -35,8 +35,12 @@ public final class HomesteadTrade {
     }
 
     public static Swap swap(long userId, long previousSeq, int level, int tier, int quantity, List<String> pool) {
+        return swap(userId, previousSeq, level, tier, quantity, pool, 0);
+    }
+
+    public static Swap swap(long userId, long previousSeq, int level, int tier, int quantity, List<String> pool, int bonusBp) {
         int rate = swapRate(level, tier);
-        int bonus = levelBonus(level, 20);
+        int bonus = levelBonus(level, 20) + bonusBp;
         Map<String, Long> gained = new LinkedHashMap<>();
         int successes = 0;
         for (int i = 1; i <= quantity; i++) {
@@ -54,6 +58,10 @@ public final class HomesteadTrade {
     }
 
     public static Sale bargain(long userId, long previousSeq, int level, int tier, int quantity, long unitPrice) {
+        return bargain(userId, previousSeq, level, tier, quantity, unitPrice, 0);
+    }
+
+    public static Sale bargain(long userId, long previousSeq, int level, int tier, int quantity, long unitPrice, int premiumBp) {
         int rate = bargainRate(level, tier);
         int hits = 0;
         for (int i = 1; i <= quantity; i++) {
@@ -62,7 +70,7 @@ public final class HomesteadTrade {
             }
         }
         int misses = quantity - hits;
-        long coins = hits * (unitPrice * 150 / 100) + misses * (unitPrice * 70 / 100);
+        long coins = hits * (unitPrice * (15_000 + premiumBp) / 10_000) + misses * (unitPrice * 70 / 100);
         return new Sale(rate, hits, misses, coins);
     }
 
