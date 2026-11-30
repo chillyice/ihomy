@@ -81,6 +81,16 @@
                 : $t('games.homestead.gear.craft')
             }}
           </button>
+          <template v-if="entry.row.alternate">
+            <p>{{ entry.row.alternate.text }}</p>
+            <button
+              class="hs-mini"
+              :disabled="busy || !entry.row.alternate.ok"
+              @click="entry.tool ? craftTool(entry.row.code, true) : craftGear(entry.row.code, true)"
+            >
+              {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
+            </button>
+          </template>
         </template>
       </article>
     </div>

@@ -140,6 +140,15 @@
           @select="navigate"
         />
         <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
+          <details v-if="serviceFinds.length" class="hs-inspector">
+            <summary>{{ $t('games.homestead.services.findGuide') }}</summary>
+            <p>{{ $t('games.homestead.services.findTrigger.' + serviceFinds[0].serviceSkill, { n: serviceFinds[0].interval }) }}</p>
+            <div class="hs-recipe-line">
+              <button v-for="def in serviceFinds" :key="def.code" class="hs-mini" @click="inspectItem(def.code)">
+                {{ itemName(def.code) }}
+              </button>
+            </div>
+          </details>
           <CurrentWork
             v-if="currentAction || pane === 'WORK'"
             v-bind="{
@@ -235,6 +244,7 @@
               marketOrders,
               marketResetText,
               openQty,
+              redeemFind,
               packCarry,
               qtyMax,
               qtyPanel,
@@ -335,6 +345,8 @@
               compact,
               exchangeQuestRow,
               exchangeRows,
+              heldTallies,
+              redeemFind,
               index,
               itemName,
               questInfo,
@@ -382,6 +394,7 @@ const {
   guideCode,
   guide,
   inspectItem,
+  serviceFinds,
   gearInstRows,
   locale,
   shellEl,
@@ -495,6 +508,7 @@ const {
   shopPanel,
   shopQty,
   openQty,
+  redeemFind,
   qtyMax,
   confirmQty,
   openShopQty,
@@ -538,6 +552,7 @@ const {
 const { t } = useI18n()
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
 const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
+const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
 const categories = {

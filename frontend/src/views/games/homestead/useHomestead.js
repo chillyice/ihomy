@@ -444,6 +444,10 @@ export function useHomestead() {
     }
     const uses = links.uses.map(line)
     const sources = links.sources.map(line)
+    if (def.serviceSkill) {
+      sources.push(t('games.homestead.services.findSource', { skill: skillName(def.serviceSkill), interval: def.interval }))
+      uses.push(t('games.homestead.services.findUse.' + def.serviceSkill))
+    }
     if (def.buff)
       uses.unshift(
         t('games.homestead.buffText', {
@@ -466,6 +470,10 @@ export function useHomestead() {
     if (def.code === 'RARE_SHARD') sources.push(t('games.homestead.guide.quest'))
     if (def.code === enhanceMeta.value.repairItem) sources.unshift(t('games.homestead.guide.battle'))
     return { name: itemName(def.code), category: def.category, sources: [...new Set(sources)], uses: [...new Set(uses)] }
+  })
+  const serviceFinds = computed(() => {
+    const skill = pane.value === 'WORK' ? activeSkill.value : pane.value
+    return (content.value?.items || []).filter((item) => item.serviceSkill === skill)
   })
   const inspectItem = (code) => {
     guideCode.value = code
@@ -493,6 +501,8 @@ export function useHomestead() {
             conversionRateBp: row.conversionRateBp,
             bargainRateBp: row.bargainRateBp,
             consumable: !!buff,
+            serviceSkill: def.serviceSkill,
+            redeemTargets: (def.redeemTargets || []).map((code) => ({ code, name: itemName(code) })),
             buffText: buff
               ? t('games.homestead.buffText', {
                   kind: t('games.homestead.buffKind.' + buff.kind),
@@ -562,6 +572,11 @@ export function useHomestead() {
       ? t('games.homestead.costItems', { coins: compact(step.coins), items: mats.join(listSep.value) })
       : t('games.homestead.costCoins', { coins: compact(step.coins) })
   }
+  function alternateCost(recipe, allowed) {
+    const find = recipe?.materials?.at(-1)?.item
+    if (!find || !inventory.value[find]) return null
+    return { text: costTextOf(recipe), name: itemName(find), ok: allowed && costGap(recipe, coins.value, inventory.value).ok }
+  }
   function lackTextOf(gap) {
     const rows = []
     if (gap.missingCoins > 0) rows.push(`${t('games.homestead.coins')} ×${compact(gap.missingCoins)}`)
@@ -621,6 +636,7 @@ export function useHomestead() {
         max: steps.length,
         maxed: gap.maxed,
         ok: gap.ok && levelOk && siteOk && !pending,
+        alternate: alternateCost(step?.alternate, levelOk && siteOk && !pending),
         pending,
         days: step?.days,
         gate: !siteOk
@@ -905,6 +921,7 @@ export function useHomestead() {
           days: def.days,
           gate: bandOk ? '' : t('games.homestead.workshop.bandGate', { n: def.band }),
           ok: craftable && gap.ok && levelOk && !pending && bandOk,
+          alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
         }
       }),
   )
@@ -930,6 +947,7 @@ export function useHomestead() {
         maxLevel,
         maxed,
         ok: !project && !maxed && gap.ok,
+        alternate: alternateCost(step?.alternate, !project && !maxed),
         phaseText,
         finishText,
         scheduleText: project
@@ -1345,6 +1363,16 @@ export function useHomestead() {
 
   function applyState(res, sent, received) {
     if (!res) return
+    const finds = new Map()
+    for (const list of [res.workFinds, res.conversion?.finds, res.bargain?.finds, res.enhance?.finds, res.dismantle?.finds]) {
+      for (const [code, qty] of Object.entries(list || {})) finds.set(code, (finds.get(code) || 0) + qty)
+    }
+    if (finds.size)
+      ElMessage.success(
+        t('games.homestead.services.findResult', {
+          items: [...finds].map(([code, qty]) => itemName(code) + ' ×' + qty).join(listSep.value),
+        }),
+      )
     // 文字模式的日志流:只记这两次请求之间的进项(物品/经验/铜板/升级),第一次加载不记
     if (textMode.value && prevSnapshot) {
       pushTextLog(
@@ -1552,17 +1580,18 @@ export function useHomestead() {
   /** 随身行囊:整袋全量提交(差额守恒),取用走 /consume 的 CARRY 来源 */
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
   const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
-  const craftTool = (code) => {
+  const redeemFind = (token, target) => runOp((key) => homesteadApi.redeemFind(token, target, key))
+  const craftTool = (code, useFind = false) => {
     const tier = tierByTool.value[code] || 0
-    return runOp((key) => homesteadApi.tool(code, key, tier))
+    return runOp((key) => homesteadApi.tool(code, key, tier, useFind))
   }
-  const upgradeBuilding = (code) => {
+  const upgradeBuilding = (code, useFind = false) => {
     const level = buildingLevel(code)
-    return runOp((key) => homesteadApi.building(code, key, level))
+    return runOp((key) => homesteadApi.building(code, key, level, useFind))
   }
 
   // ---------- 装备 ----------
-  const craftGear = (code) => runOp((key) => homesteadApi.craftGear(code, key))
+  const craftGear = (code, useFind = false) => runOp((key) => homesteadApi.craftGear(code, key, useFind))
   const enhanceGear = (row, materials = []) => runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials))
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
   const enhanceToolRow = (tool, materials = []) =>
@@ -1949,6 +1978,7 @@ export function useHomestead() {
     guideCode,
     guide,
     inspectItem,
+    serviceFinds,
     gearInstRows,
     locale,
     shellEl,
@@ -2073,6 +2103,7 @@ export function useHomestead() {
     shopMax,
     confirmExchange,
     useCarry,
+    redeemFind,
     craftTool,
     upgradeBuilding,
     craftGear,

@@ -32,6 +32,12 @@
                 : $t('games.homestead.yard.build')
           }}
         </button>
+        <template v-if="row.alternate">
+          <span class="hs-tool-cost">{{ row.alternate.text }}</span>
+          <button type="button" class="hs-mini" :disabled="busy || !row.alternate.ok" @click="upgradeBuilding(row.code, true)">
+            {{ $t('games.homestead.services.useFind', { name: row.alternate.name }) }}
+          </button>
+        </template>
       </div>
     </article>
   </div>

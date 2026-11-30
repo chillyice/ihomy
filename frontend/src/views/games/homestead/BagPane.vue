@@ -23,6 +23,7 @@
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
       <p v-if="!serviceMode">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
       <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
+      <FindRedemption v-if="!serviceMode && item.redeemTargets?.length" :item="item" :busy="busy" @redeem="redeemFind" />
       <div class="hs-item-acts">
         <button type="button" v-if="!serviceMode && item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
           {{ $t('games.homestead.sell') }}
@@ -114,6 +115,7 @@ import QtyPicker from '@/components/games/QtyPicker.vue'
 
 import ItemTiles from './ItemTiles.vue'
 import { ref, computed } from 'vue'
+import FindRedemption from './FindRedemption.vue'
 const selected = ref('')
 defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
@@ -131,6 +133,7 @@ const props = defineProps({
   marketOrders: null,
   marketResetText: null,
   openQty: null,
+  redeemFind: Function,
   packCarry: null,
   pane: null,
   qtyMax: null,
@@ -150,6 +153,7 @@ const visibleGroups = computed(() => {
 const item = computed(
   () => visibleGroups.value.flatMap((group) => group.rows).find((row) => row.code === selected.value) || visibleGroups.value[0]?.rows[0],
 )
+
 const shownMode = computed(() => props.serviceMode || (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : ''))
 const modeLabel = (mode) =>
   ({

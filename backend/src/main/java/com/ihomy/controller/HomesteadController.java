@@ -101,6 +101,15 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), dto.getMode(), opId));
     }
 
+    @Operation(summary = "用服务特产兑换同阶材料")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "兑换同阶材料")
+    @PostMapping("/service-find/redeem")
+    public Result<Map<String, Object>> redeemFind(@RequestParam String token, @RequestParam String target,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.redeemFind(user.getUserId(), user.getFamilyId(), token, target, opId));
+    }
+
     @Operation(summary = "用背包物品换取同阶物品")
     @PostMapping("/conversion")
     public Result<Map<String, Object>> convert(@RequestBody @Valid HomesteadConvertDTO dto,
@@ -116,7 +125,7 @@ public class HomesteadController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.craftTool(
-                user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), dto.isUseFind(), opId));
     }
 
     @Operation(summary = "研习下一档装备工艺")
@@ -134,7 +143,7 @@ public class HomesteadController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.craftGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), opId));
     }
 
     @Operation(summary = "强化装备(概率,失败归零)")
@@ -298,7 +307,7 @@ public class HomesteadController {
                                                        @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.upgradeBuilding(
-                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), dto.isUseFind(), opId));
     }
 
     @Operation(summary = "整理随身行囊(食盒/水囊)")

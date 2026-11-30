@@ -300,6 +300,15 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有动作");
             }
         }
+        for (var service : com.ihomy.homestead.core.HomesteadServiceFind.values()) {
+            for (int tier = 1; tier <= 9; tier++) {
+                var item = itemByCode.get(service.code(tier));
+                if (item == null || !service.name().equals(item.serviceSkill()) || item.serviceTier() != tier
+                        || item.sellPrice() != 0 || !ItemDef.CAT_RARE.equals(item.category())) {
+                    throw new IllegalStateException("服务特产配置不完整：" + service.code(tier));
+                }
+            }
+        }
         Set<String> categories = Set.of(ItemDef.CAT_MATERIAL, ItemDef.CAT_PRODUCT, ItemDef.CAT_RARE,
                 ItemDef.CAT_FOOD, ItemDef.CAT_DRINK, ItemDef.CAT_REPAIR,
                 ItemDef.CAT_SUPPLY, ItemDef.CAT_BOOSTER);
@@ -400,7 +409,7 @@ public class HomesteadContent {
                 if (rareItem == null) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有物品不存在");
                 }
-                if (!ItemDef.CAT_RARE.equals(rareItem.category()) || rare.qty() < 1) {
+                if (!ItemDef.CAT_RARE.equals(rareItem.category()) || rareItem.serviceSkill() != null || rare.qty() < 1) {
                     throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " rare 参数越界");
                 }
                 int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : rare.chanceBp() * 100;

@@ -46,6 +46,7 @@ import com.ihomy.homestead.core.HomesteadLoot;
 import com.ihomy.homestead.core.HomesteadMarket;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
+import com.ihomy.homestead.core.HomesteadServiceFind;
 import com.ihomy.homestead.core.QuestBoard;
 import com.ihomy.mapper.HomesteadBuffMapper;
 import com.ihomy.mapper.HomesteadBuildingMapper;
@@ -264,7 +265,7 @@ public class HomesteadService {
         }
         long userId = profile.player.getUserId();
         if (!allowOp(userId, opId)) {
-            return replayService(profile, settle, opId, "bargain", HomesteadTrade.Sale.class);
+            return replayService(profile, settle, opId, "bargain", Map.class);
         }
         if (itemQty(profile, item.code()) < qty) {
             throw new BizException(ResultCode.BAD_REQUEST, "背包里没有这么多");
@@ -276,12 +277,14 @@ public class HomesteadService {
                 skill.getLevel(), tier, qty, item.sellPrice());
         applyItems(profile, Map.of(), Map.of(item.code(), (long) qty));
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + sale.coins()));
+        var receipt = objectMapper.convertValue(sale, new TypeReference<Map<String, Object>>() {});
+        receipt.put("finds", grantFind(profile, HomesteadServiceFind.TRADE, tier, qty));
         recordServiceAttempts(stat, qty, sale.misses());
         grantServiceExperience(profile, skill, Math.clamp(sale.coins() / 50, 1, 200));
         playerMapper.updateProgress(profile.player);
         Map<String, Object> out = snapshot(profile, settle);
-        out.put("bargain", sale);
-        cacheServiceReceipt(userId, opId, "bargain", sale);
+        out.put("bargain", receipt);
+        cacheServiceReceipt(userId, opId, "bargain", receipt);
         return out;
     }
 
@@ -297,7 +300,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "一次可换 1 到 9999 件");
         }
         if (!allowOp(userId, opId)) {
-            return replayService(profile, settle, opId, "conversion", HomesteadTrade.Swap.class);
+            return replayService(profile, settle, opId, "conversion", Map.class);
         }
         int tier = content.tierOfItem(itemCode);
         long fee = HomesteadTrade.swapFee(tier) * qty;
@@ -312,13 +315,15 @@ public class HomesteadService {
         HomesteadTrade.Swap swap = HomesteadTrade.swap(userId, nz(stat.getAttemptSeq()), skill.getLevel(), tier, qty, pool);
         applyItems(profile, swap.gained(), Map.of(itemCode, qty - swap.returned()));
         profile.player.setCoins(nz(profile.player.getCoins()) - fee);
+        var receipt = objectMapper.convertValue(swap, new TypeReference<Map<String, Object>>() {});
+        receipt.put("finds", grantFind(profile, HomesteadServiceFind.CONVERT, tier, swap.successes()));
         recordServiceAttempts(stat, qty, swap.failed());
         long unitExperience = tier * 8L + 4;
         grantServiceExperience(profile, skill, unitExperience * swap.successes() + unitExperience / 2 * swap.failed());
         playerMapper.updateProgress(profile.player);
         Map<String, Object> out = snapshot(profile, settle);
-        out.put("conversion", swap);
-        cacheServiceReceipt(userId, opId, "conversion", swap);
+        out.put("conversion", receipt);
+        cacheServiceReceipt(userId, opId, "conversion", receipt);
         return out;
     }
 
@@ -366,6 +371,57 @@ public class HomesteadService {
         }
     }
 
+    private Map<String, Long> grantFind(Profile profile, HomesteadServiceFind service, int tier, long units) {
+        if (units <= 0) return Map.of();
+        String item = service.code(tier);
+        long userId = profile.player.getUserId();
+        var stat = enhanceStatOf(profile, userId, OWNER_SERVICE, item);
+        long count = service.quantity(userId, tier, nz(stat.getAttemptSeq()), units);
+        recordServiceAttempts(stat, Math.toIntExact(units), 0);
+        if (count == 0) return Map.of();
+        var reward = Map.of(item, count);
+        applyItems(profile, reward, Map.of());
+        return reward;
+    }
+
+    private List<String> redemptionOptions(ItemDef token) {
+        if (token.serviceSkill() == null || "TRADE".equals(token.serviceSkill())) return List.of();
+        return content.items().stream().filter(item -> ItemDef.CAT_MATERIAL.equals(item.category())
+                && item.sellPrice() > 0 && content.tierOfItem(item.code()) == token.serviceTier()
+                && !content.swapPool(item.code()).isEmpty()).map(ItemDef::code).toList();
+    }
+
+    @Transactional
+    public Map<String, Object> redeemFind(Long userId, Long familyId, String tokenCode, String target, String opId) {
+        Profile profile = load(userId, familyId);
+        var settle = advance(profile, familyId);
+        ItemDef token = content.item(tokenCode);
+        if (token == null || !redemptionOptions(token).contains(target)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择可兑换的同阶材料");
+        }
+        if (allowOp(userId, opId)) {
+            if (itemQty(profile, target) >= HomesteadConst.MAX_ITEM_QTY) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这种材料已经存满了");
+            }
+            var cost = checkCost(profile, 0, List.of(new ActionDef.ItemAmount(token.code(), 1)));
+            applyItems(profile, Map.of(target, 1L), cost);
+        }
+        return snapshot(profile, settle);
+    }
+
+    private void payWorkshop(Profile profile, long coins, List<ActionDef.ItemAmount> materials,
+                             boolean useFind, HomesteadServiceFind find, int tier) {
+        if (useFind) {
+            var alternate = find.recipe(content, tier, coins, materials);
+            if (alternate == null) throw new BizException(ResultCode.BAD_REQUEST, "这张配方没有可替换的辅料");
+            coins = alternate.coins();
+            materials = alternate.materials();
+        }
+        var need = checkCost(profile, coins, materials);
+        applyItems(profile, Map.of(), need);
+        profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - coins));
+    }
+
     private void grantServiceExperience(Profile profile, HomesteadSkill skill, long gain) {
         int previous = skill.getLevel();
         int level = previous;
@@ -382,7 +438,7 @@ public class HomesteadService {
 
     /** 制造 / 升级工具:一门技能一件,tier 0→9,配方逐阶换更高档材料 */
     @Transactional
-    public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, Integer expectedTier, String opId) {
+    public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, Integer expectedTier, boolean useFind, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         ToolDef tool = content.tool(toolCode);
@@ -404,10 +460,8 @@ public class HomesteadService {
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经升到顶了");
         }
-        Map<String, Long> need = checkCost(profile, step.coins(), step.materials());
         if (allowOp(userId, opId)) {
-            applyItems(profile, Map.of(), need);
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - step.coins()));
+            payWorkshop(profile, step.coins(), step.materials(), useFind, HomesteadServiceFind.SALVAGE, tier + 1);
             startProject(profile, "TOOL", toolCode, tier + 1, TOOL_DAYS.get(tier));
             playerMapper.updateProgress(profile.player);
         }
@@ -419,7 +473,7 @@ public class HomesteadService {
      * 造多了可以分解换材料;只能打造的蓝本(source=DROP)不在这里出现。
      */
     @Transactional
-    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, String opId) {
+    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, boolean useFind, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         EquipmentDef def = content.gear(gearCode);
@@ -437,10 +491,8 @@ public class HomesteadService {
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有制造配方");
         }
-        Map<String, Long> need = checkCost(profile, step.coins(), step.materials());
         if (allowOp(userId, opId)) {
-            applyItems(profile, Map.of(), need);
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - step.coins()));
+            payWorkshop(profile, step.coins(), step.materials(), useFind, HomesteadServiceFind.ENHANCE, HomesteadTier.of(def.requireLevel()));
             startProject(profile, "CRAFT", gearCode, band, craftDays(band));
             playerMapper.updateProgress(profile.player);
         }
@@ -586,6 +638,7 @@ public class HomesteadService {
         out.put("charm", useCharm);
         out.put("protectBp", charmAvailable ? 10_000 : protection.rate());
         out.put("protectHit", useCharm || materialHit);
+        out.put("finds", grantFind(profile, HomesteadServiceFind.ENHANCE, Math.clamp(protectionTier, 1, 9), 1));
         out.put("protectionUsed", success ? Map.of() : protection.items());
         out.put("coins", costRow.coins());
         out.put("materials", costRow.materials());
@@ -793,6 +846,7 @@ public class HomesteadService {
     public Map<String, Object> dismantleGear(Long userId, Long familyId, Long gearId, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (!allowOp(userId, opId)) return replayService(profile, settle, opId, "dismantle", Map.class);
         HomesteadGear row = requireGear(profile, gearId);
         EquipmentDef def = requireGearDef(row);
         if (nzInt(row.getLocked()) > 0) {
@@ -802,20 +856,23 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "先把这件装备脱下来再分解");
         }
         List<ActionDef.ItemAmount> output = HomesteadLoot.dismantle(content, def.code(), row.getQuality());
-        if (allowOp(userId, opId)) {
-            Map<String, Long> gained = new HashMap<>();
-            for (ActionDef.ItemAmount amount : output) {
-                gained.merge(amount.item(), amount.qty(), Long::sum);
-            }
-            // 强化投入返 40%(铜板不返):换装不会让材料全废,拆解棚也有稳定出口
-            enhanceInvested(nzInt(row.getEnhance())).forEach((item, qty) -> gained.merge(item, qty, Long::sum));
-            applyItems(profile, gained, Map.of());
-            grantServiceExperience(profile, skillOf(profile, "SALVAGE"), HomesteadTier.of(def.requireLevel()) * 10L);
-            gearMapper.deleteById(row.getId());
-            profile.gear.remove(row);
-            playerMapper.updateProgress(profile.player);
+        Map<String, Long> gained = new HashMap<>();
+        for (ActionDef.ItemAmount amount : output) {
+            gained.merge(amount.item(), amount.qty(), Long::sum);
         }
-        return snapshot(profile, settle);
+        // 强化投入返 40%(铜板不返):换装不会让材料全废,拆解棚也有稳定出口
+        enhanceInvested(nzInt(row.getEnhance())).forEach((item, qty) -> gained.merge(item, qty, Long::sum));
+        applyItems(profile, gained, Map.of());
+        grantServiceExperience(profile, skillOf(profile, "SALVAGE"), HomesteadTier.of(def.requireLevel()) * 10L);
+        gearMapper.deleteById(row.getId());
+        profile.gear.remove(row);
+        var finds = grantFind(profile, HomesteadServiceFind.SALVAGE, HomesteadTier.of(def.requireLevel()), 1);
+        playerMapper.updateProgress(profile.player);
+        var receipt = Map.of("finds", finds);
+        cacheServiceReceipt(userId, opId, "dismantle", receipt);
+        var result = snapshot(profile, settle);
+        result.put("dismantle", receipt);
+        return result;
     }
 
     /** 锁定 / 解锁(防误分解与误重铸) */
@@ -1280,7 +1337,7 @@ public class HomesteadService {
 
     /** 造 / 升场地:0→10 级,效果按级线性叠加,工坊 Lv5 解锁该技能的门槛 70 动作 */
     @Transactional
-    public Map<String, Object> upgradeBuilding(Long userId, Long familyId, String buildingCode, Integer expectedLevel, String opId) {
+    public Map<String, Object> upgradeBuilding(Long userId, Long familyId, String buildingCode, Integer expectedLevel, boolean useFind, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         BuildingDef def = content.building(buildingCode);
@@ -1294,10 +1351,8 @@ public class HomesteadService {
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这栋场地已经升到顶了");
         }
-        Map<String, Long> need = checkCost(profile, step.coins(), step.materials());
         if (allowOp(userId, opId)) {
-            applyItems(profile, Map.of(), need);
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - step.coins()));
+            payWorkshop(profile, step.coins(), step.materials(), useFind, HomesteadServiceFind.TRADE, Math.min(9, level + 1));
             BuildingDef.Schedule schedule = content.constructionSchedule(level);
             long started = toMillis(profile.player.getLastSettleAt());
             row.setConstructionAt(schedule.constructionAt(started));
@@ -2453,6 +2508,7 @@ public class HomesteadService {
 
     private static final class Profile {
         HomesteadPlayer player;
+        final Map<String, Long> workFinds = new LinkedHashMap<>();
         List<Project> projects = new ArrayList<>();
         List<HomesteadSkill> skills;
         List<HomesteadItem> items;
@@ -2780,6 +2836,11 @@ public class HomesteadService {
             settle = HomesteadEngine.settle(input, content);
             if (settle.completions() > 0) {
                 applyItems(profile, settle.gained(), settle.consumed());
+                if ("SALVAGE".equals(action.skill()) && action.consumesMaterials()) {
+                    int tier = action.inputs().stream().mapToInt(m -> content.tierOfItem(m.item())).max().orElse(1);
+                    var finds = grantFind(profile, HomesteadServiceFind.SALVAGE, Math.clamp(tier, 1, 9), settle.completions());
+                    finds.forEach((code, count) -> profile.workFinds.merge(code, count, Long::sum));
+                }
                 skill.setLevel(settle.levelAfter());
                 skill.setXp(settle.xpAfter());
                 skillMapper.updateById(skill);
@@ -3256,7 +3317,8 @@ public class HomesteadService {
                 ? HomesteadConst.SPEED_BASE_BP
                 : HomesteadEngine.speedBp(skillOf(profile, current.skill()).getLevel(), bonus.speedBp()));
         out.put("market", marketView(profile));
-        out.put("offline", offlineView(settle, current));
+        out.put("workFinds", profile.workFinds);
+        out.put("offline", offlineView(settle, current, profile.workFinds));
         out.put("contentVersion", content.contentVersion());
         return out;
     }
@@ -3855,7 +3917,7 @@ public class HomesteadService {
     }
 
     /** 离线摘要只在离开够久且有实际产出时返回,前端据此弹一次结算卡片 */
-    private Map<String, Object> offlineView(HomesteadEngine.SettleResult settle, ActionDef action) {
+    private Map<String, Object> offlineView(HomesteadEngine.SettleResult settle, ActionDef action, Map<String, Long> finds) {
         if (settle == null || settle.completions() <= 0 || settle.elapsedMs() < OFFLINE_SUMMARY_MIN_MS) {
             return null;
         }
@@ -3882,7 +3944,9 @@ public class HomesteadService {
         view.put("stopped", settle.stopped());
         view.put("stopReason", settle.stopReason());
         List<Map<String, Object>> gained = new ArrayList<>();
-        settle.gained().forEach((code, qty) -> {
+        var allGained = new LinkedHashMap<>(settle.gained());
+        finds.forEach((code, count) -> allGained.merge(code, count, Long::sum));
+        allGained.forEach((code, qty) -> {
             if (qty != null && qty > 0) {
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("code", code);
@@ -3938,6 +4002,11 @@ public class HomesteadService {
             view.put("sellPrice", def.sellPrice());
             view.put("rarity", def.rarity());
             view.put("protectionMaterial", def.protectionMaterial());
+            if (def.serviceSkill() != null) {
+                view.put("serviceSkill", def.serviceSkill());
+                view.put("interval", HomesteadServiceFind.valueOf(def.serviceSkill()).interval);
+                view.put("redeemTargets", redemptionOptions(def));
+            }
             view.put("carry", def.carryable());
             view.put("expectedHours", def.expectedHours());
             int tier = content.tierOfItem(def.code());
@@ -4017,6 +4086,7 @@ public class HomesteadService {
             for (ToolDef.ToolStep step : def.steps()) {
                 Map<String, Object> stepView = new LinkedHashMap<>();
                 int target = steps.size() + 1;
+                stepView.put("alternate", HomesteadServiceFind.SALVAGE.recipe(content, target, step.coins(), step.materials()));
                 stepView.put("days", TOOL_DAYS.get(target - 1));
                 stepView.put("workshop", workshopOf(def.craftSkill()));
                 stepView.put("workshopLevel", workshopLevel(target));
@@ -4047,6 +4117,8 @@ public class HomesteadService {
             view.put("descEn", def.descEn());
             view.put("effects", effectViews(def.effects()));
             view.put("craft", stepView(def.craft()));
+            if (def.craft() != null) view.put("alternate", HomesteadServiceFind.ENHANCE.recipe(content,
+                    HomesteadTier.of(def.requireLevel()), def.craft().coins(), def.craft().materials()));
             view.put("band", gearBand(def));
             view.put("days", craftDays(gearBand(def)));
             view.put("dismantle", amountViews(def.dismantle()));
@@ -4188,6 +4260,7 @@ public class HomesteadService {
             for (BuildingDef.BuildingStep step : def.steps()) {
                 Map<String, Object> stepView = new LinkedHashMap<>();
                 BuildingDef.Schedule schedule = content.constructionSchedule(steps.size());
+                stepView.put("alternate", HomesteadServiceFind.TRADE.recipe(content, Math.min(9, steps.size() + 1), step.coins(), step.materials()));
                 stepView.put("planningDays", schedule.planningDays());
                 stepView.put("buildingDays", schedule.buildingDays());
                 stepView.put("coins", step.coins());

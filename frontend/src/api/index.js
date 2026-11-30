@@ -456,10 +456,13 @@ export const homesteadApi = {
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
   convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
-  tool: (toolCode, opId, expectedTier) => request.post('/game/homestead/tool', { toolCode, expectedTier }, homesteadOp(opId)),
+  redeemFind: (token, target, opId) =>
+    request.post('/game/homestead/service-find/redeem', null, { ...homesteadOp(opId), params: { token, target } }),
+  tool: (toolCode, opId, expectedTier, useFind) =>
+    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind }, homesteadOp(opId)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
-  craftGear: (gearCode, opId) => request.post('/game/homestead/gear', { gearCode }, homesteadOp(opId)),
+  craftGear: (gearCode, opId, useFind) => request.post('/game/homestead/gear', { gearCode, useFind }, homesteadOp(opId)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
   enhanceGear: (gearId, charm, opId, materials = []) =>
     request.post(
@@ -498,8 +501,8 @@ export const homesteadApi = {
   startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
   // 兑换可一次换多份,积分合计在服务端一次结算
   exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),
-  building: (buildingCode, opId, expectedLevel) =>
-    request.post('/game/homestead/building', { buildingCode, expectedLevel }, homesteadOp(opId)),
+  building: (buildingCode, opId, expectedLevel, useFind) =>
+    request.post('/game/homestead/building', { buildingCode, expectedLevel, useFind }, homesteadOp(opId)),
   // from:'BAG'(默认)背包 / 'CARRY' 随身行囊
   consume: (itemCode, qty, opId, from) => request.post('/game/homestead/consume', { itemCode, qty, from: from || null }, homesteadOp(opId)),
   // 整袋全量提交(空列表=清空),服务端按差额守恒:背包扣数、卸下原数回背包

@@ -11,6 +11,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomesteadTradeTest {
     @Test
+    void serviceFindsAreStableWhenWorkIsSplitBetweenRequests() {
+        for (var find : HomesteadServiceFind.values()) {
+            for (int tier = 1; tier <= 9; tier++) {
+                long batch = find.quantity(57, tier, 17, 2500);
+                long split = 0;
+                for (int i = 0; i < 2500; i++) split += find.quantity(57, tier, 17 + i, 1);
+                assertEquals(batch, split);
+                assertEquals(1L, find.quantity(57, tier, 0, find.interval));
+                assertEquals(0L, find.quantity(57, tier, 543, 0));
+            }
+        }
+    }
+
+    @Test
+    void optionalMaterialsPreserveRareInputsAndStructuralParts() {
+        var content = new HomesteadContent();
+        var tool = content.tool("T_STONE").nextStep(8);
+        var gear = content.gear("STAR_BELL").craft();
+        var toolCost = HomesteadServiceFind.SALVAGE.recipe(content, 9, tool.coins(), tool.materials());
+        var gearCost = HomesteadServiceFind.ENHANCE.recipe(content, 9, gear.coins(), gear.materials());
+        assertTrue(toolCost.materials().stream().anyMatch(m -> m.item().equals("INTACT_PART_9")));
+        assertTrue(gearCost.materials().stream().anyMatch(m -> m.item().equals("QUENCH_CRYSTAL_9")));
+        for (var row : gear.materials()) {
+            if (content.item(row.item()).rarity() != null || List.of("TIMBER_TRUSS","IRON_BRACKET").contains(row.item())) {
+                assertTrue(gearCost.materials().contains(row));
+            }
+        }
+        var site = content.building("LUMBER_YARD").nextStep(9);
+        var discount = HomesteadServiceFind.TRADE.recipe(content, 9, site.coins(), site.materials());
+        assertEquals(1263024L, discount.coins());
+        assertTrue(discount.materials().containsAll(site.materials()));
+    }
+
+    @Test
     void derivesSameTierPoolsAndKeepsCraftedMaterialsApart() {
         HomesteadContent content = new HomesteadContent();
         List<String> pool = content.swapPool("PINE_TWIG");

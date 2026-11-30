@@ -39,6 +39,7 @@ final class HomesteadItemTiers {
         }
         Map<Pool, List<String>> grouped = new HashMap<>();
         for (ItemDef item : items) {
+            if (item.serviceSkill() != null) tiers.put(item.code(), item.serviceTier());
             if (!produced.contains(item.code()) || item.rareDrop() || item.sellPrice() <= 0) {
                 continue;
             }

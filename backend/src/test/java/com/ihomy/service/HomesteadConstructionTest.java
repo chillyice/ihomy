@@ -33,12 +33,13 @@ class HomesteadConstructionTest {
     private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
     private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
     private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
+    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
             tools, gears, mock(HomesteadWearMapper.class), sites,
             mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
             mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
-            mock(StringRedisTemplate.class), mock(PointsService.class), new ObjectMapper());
+            redis, mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
     private final HomesteadBuilding site = new HomesteadBuilding();
 
@@ -63,7 +64,7 @@ class HomesteadConstructionTest {
             return row;
         }).toList();
         when(items.selectList(any())).thenReturn(materials);
-        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, null);
+        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         long started = player.getLastSettleAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
         assertEquals(started + 10 * DAY, site.getConstructionAt());
         assertEquals(started + 31 * DAY, site.getFinishAt());
@@ -71,10 +72,10 @@ class HomesteadConstructionTest {
         assertEquals(596640L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
         site.setConstructionAt(started - 1);
-        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, null);
+        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         assertEquals(9, site.getLevel());
         site.setFinishAt(started);
-        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, null);
+        service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         service.state(USER, 1L);
         assertEquals(10, site.getLevel());
         assertEquals(0L, site.getFinishAt());
@@ -105,6 +106,105 @@ class HomesteadConstructionTest {
     }
 
     @Test
+    void bargainCreditsATieredVoucherAndConstructionSpendsItOnlyWhenSelected() {
+        var stock = new java.util.ArrayList<HomesteadItem>();
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(200L);
+        stock.add(wood);
+        when(items.selectList(any())).thenReturn(stock);
+        doAnswer(call -> { stock.add(call.getArgument(0)); return 1; }).when(items).insert(any(HomesteadItem.class));
+        var values = mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true, false);
+        var cached = new java.util.concurrent.atomic.AtomicReference<String>();
+        doAnswer(call -> { cached.set(call.getArgument(1)); return null; }).when(values).set(anyString(), anyString(), any(Duration.class));
+        when(values.get(anyString())).thenAnswer(call -> cached.get());
+        var sold = service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        long paid = player.getCoins();
+        var replay = service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        var repeated = (Map<?, ?>)((Map<?, ?>)replay.get("bargain")).get("finds");
+        assertEquals(1L, ((Number)repeated.get("GUILD_VOUCHER_1")).longValue());
+        assertEquals(paid, player.getCoins());
+        assertEquals(Map.of("GUILD_VOUCHER_1", 1L), ((Map<?, ?>) sold.get("bargain")).get("finds"));
+        var voucher = stock.stream().filter(item -> "GUILD_VOUCHER_1".equals(item.getItemCode())).findFirst().orElseThrow();
+        assertEquals(1L, voucher.getQty());
+        site.setLevel(0);
+        var step = content.building(site.getBuildingCode()).nextStep(0);
+        for (var mat : step.materials()) {
+            var row = new HomesteadItem();
+            row.setItemCode(mat.item());
+            row.setQty(mat.qty());
+            stock.add(row);
+        }
+        long before = player.getCoins();
+        service.upgradeBuilding(USER, 1L, site.getBuildingCode(), 0, true, null);
+        assertEquals(before - step.coins() + step.coins() / 10, player.getCoins());
+        assertEquals(0L, voucher.getQty());
+    }
+
+    @Test
+    void redemptionRequiresTheSelectedTiersTokenAndReturnsOneCommonMaterial() {
+        var tally = new HomesteadItem();
+        tally.setItemCode("GOODS_TALLY_1");
+        tally.setQty(1L);
+        var timber = new HomesteadItem();
+        timber.setItemCode("SMALL_TIMBER");
+        timber.setQty(0L);
+        when(items.selectList(any())).thenReturn(List.of(tally, timber));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), "IRON_BIRCH", null));
+        assertEquals(1L, tally.getQty());
+        timber.setQty(com.ihomy.homestead.HomesteadConst.MAX_ITEM_QTY);
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null));
+        assertEquals(1L, tally.getQty());
+        timber.setQty(0L);
+        service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null);
+        assertEquals(1L, timber.getQty());
+        assertEquals(0L, tally.getQty());
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null));
+    }
+
+    @Test
+    void offlineSalvageAwardsOnlyCompletedUnitsAndIncludesTheFindInTheSummary() {
+        var action = content.action("SALVAGE_WOOD");
+        int count = 200;
+        var material = action.inputs().getFirst();
+        var row = new HomesteadItem();
+        row.setItemCode(material.item());
+        row.setQty(material.qty() * count);
+        when(items.selectList(any())).thenReturn(List.of(row));
+        player.setActionCode(action.code());
+        player.setLastSettleAt(LocalDateTime.now().minusHours(6));
+        var output = service.state(USER, 1L);
+        var summary = (Map<?,?>)output.get("offline");
+        assertEquals((long)count, summary.get("completions"));
+        String item = "INTACT_PART_" + content.tierOfItem(material.item());
+        assertEquals(Map.of(item, 2L), output.get("workFinds"));
+        assertTrue(((List<?>)summary.get("items")).contains(Map.of("code", item, "qty", 2L)));
+        assertEquals(Map.of(), service.state(USER, 1L).get("workFinds"));
+    }
+
+    @Test
+    void everyServiceFindHasAnAvailableUseAtItsOwnTier() {
+        var view = service.contentView();
+        var catalog = (List<?>) view.get("items");
+        int count = 0;
+        for (var value : catalog) {
+            var item = (Map<?, ?>) value;
+            if (!item.containsKey("serviceSkill")) continue;
+            count++;
+            if ("TRADE".equals(item.get("serviceSkill"))) continue;
+            var choices = (List<?>) item.get("redeemTargets");
+            assertFalse(choices.isEmpty(), item.toString());
+            for (var choice : choices) assertEquals(item.get("tier"), content.tierOfItem((String)choice));
+        }
+        assertEquals(36, count);
+    }
+
+    @Test
     void toolUpgradeKeepsItsPreviousTierUntilDeliveredOnce() {
         var tool = new com.ihomy.entity.HomesteadTool();
         tool.setToolCode("T_STONE");
@@ -116,14 +216,14 @@ class HomesteadConstructionTest {
         when(skills.selectList(any())).thenReturn(List.of(smith));
         var recipe = content.tool("T_STONE").nextStep(1);
         stock(recipe.materials());
-        service.craftTool(USER, 1L, "T_STONE", 1, null);
-        service.craftTool(USER, 1L, "T_STONE", 1, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, null);
         var work = currentProject();
         assertEquals(2 * DAY, work.finishAt() - work.startedAt());
         assertEquals(1, tool.getTier());
         assertEquals(2000000L - recipe.coins(), player.getCoins());
         finish(work);
-        service.craftTool(USER, 1L, "T_STONE", 1, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, null);
         assertNull(player.getWorkshopProjects());
         assertEquals(2, tool.getTier());
         verify(tools, times(1)).updateById(tool);
@@ -132,7 +232,7 @@ class HomesteadConstructionTest {
     @Test
     void researchUnlocksCraftingThenBlueprintTakesItsOwnTime() {
         var blueprint = content.gear("HERB_HAT");
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, null));
         var state = service.state(USER, 1L);
         var research = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
         stock(research.materials());
@@ -147,7 +247,7 @@ class HomesteadConstructionTest {
         sewing.setLevel(45);
         when(skills.selectList(any())).thenReturn(List.of(sewing));
         stock(blueprint.craft().materials());
-        service.craftGear(USER, 1L, blueprint.code(), null);
+        service.craftGear(USER, 1L, blueprint.code(), false, null);
         var order = currentProject();
         assertEquals(3 * DAY, order.finishAt() - order.startedAt());
         verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));

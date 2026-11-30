@@ -30,7 +30,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(288, CONTENT.items().size());
+        assertEquals(324, CONTENT.items().size());
         assertEquals(298, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(53, CONTENT.equipment().size(), "48 件常规装备 + 2 件行囊 + 3 件任务装备");
@@ -416,7 +416,19 @@ class HomesteadContentTest {
 
     @Test
     void everyItemCanBeObtainedAndHasANonSaleUse() {
-        Set<String> reachable = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE));
+        Set<String> serviceFinds = new HashSet<>();
+        for (var service : com.ihomy.homestead.core.HomesteadServiceFind.values()) {
+            for (int tier = 1; tier <= 9; tier++) {
+                var item = CONTENT.item(service.code(tier));
+                assertEquals(tier, CONTENT.tierOfItem(item.code()));
+                assertEquals(service.name(), item.serviceSkill());
+                assertEquals(0, item.sellPrice());
+                assertTrue(CONTENT.swapPool(item.code()).isEmpty());
+                serviceFinds.add(item.code());
+            }
+        }
+        Set<String> reachable = new HashSet<>(serviceFinds);
+        reachable.add(HomesteadConst.ITEM_REPAIR_STONE);
         CONTENT.shops().forEach(shop -> {
             if (shop.item() != null) reachable.add(shop.item());
             shop.pool().forEach(loot -> reachable.add(loot.item()));
@@ -434,6 +446,7 @@ class HomesteadContentTest {
 
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM"));
+        used.addAll(serviceFinds);
         CONTENT.actions().forEach(action -> action.inputs().forEach(material -> used.add(material.item())));
         CONTENT.tools().forEach(tool -> tool.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
         CONTENT.buildings().forEach(building -> building.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));

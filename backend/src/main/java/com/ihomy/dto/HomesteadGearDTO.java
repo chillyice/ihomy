@@ -10,4 +10,5 @@ public class HomesteadGearDTO {
     @NotBlank(message = "装备不能为空")
     @Size(max = 24, message = "装备编码过长")
     private String gearCode;
+    private boolean useFind;
 }

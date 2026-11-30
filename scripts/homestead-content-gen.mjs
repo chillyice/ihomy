@@ -916,6 +916,17 @@ function buildItems() {
   for (const [, , , , , code, name, nameEn, price] of WORKSHOP_RECIPES) {
     items.push(itemDef([code, name, nameEn, 'MATERIAL', price]));
   }
+  for (const [skill, prefix, name, en] of [
+    ['CONVERT', 'GOODS_TALLY', '百货签', 'Goods tally'],
+    ['TRADE', 'GUILD_VOUCHER', '商号折券', 'Guild voucher'],
+    ['ENHANCE', 'QUENCH_CRYSTAL', '淬火结晶', 'Quench crystal'],
+    ['SALVAGE', 'INTACT_PART', '完好机件', 'Intact component'],
+  ]) {
+    for (let tier = 1; tier <= 9; tier++) {
+      items.push({code: prefix + '_' + tier, name: name + ' · T' + tier, name_en: en + ' · T' + tier,
+        category: 'RARE', sell_price: 0, rarity: 'RARE', service_skill: skill, service_tier: tier});
+    }
+  }
   items.push({ code: 'RARE_SHARD', name: '稀有碎片', name_en: 'Rare shard', category: 'RARE', sell_price: 0, rarity: 'RARE' });
   // 修具石:只有战斗掉落 / 探险 / 任务兑换产出,不进任何动作配方(装载校验强制)
   items.push({

@@ -1,0 +1,26 @@
+<template>
+  <div class="hs-qty-panel">
+    <label
+      >{{ $t('games.homestead.services.redeemLabel') }}
+      <select v-model="target" :disabled="busy">
+        <option v-for="material in item.redeemTargets" :key="material.code" :value="material.code">{{ material.name }}</option>
+      </select>
+    </label>
+    <button class="hs-mini" type="button" :disabled="busy || !target" @click="$emit('redeem', item.code, target)">
+      {{ $t('games.homestead.services.redeemOne') }}
+    </button>
+  </div>
+</template>
+<script setup>
+import { ref, watch } from 'vue'
+const props = defineProps({ item: { type: Object, required: true }, busy: Boolean })
+defineEmits(['redeem'])
+const target = ref('')
+watch(
+  () => props.item.code,
+  () => {
+    target.value = props.item.redeemTargets[0]?.code || ''
+  },
+  { immediate: true },
+)
+</script>

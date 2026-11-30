@@ -13,4 +13,5 @@ public class HomesteadBuildingDTO {
     @jakarta.validation.constraints.Min(0)
     @jakarta.validation.constraints.Max(10)
     private Integer expectedLevel;
+    private boolean useFind;
 }

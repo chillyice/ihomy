@@ -23,7 +23,9 @@ public record ItemDef(
         @JsonProperty("min_level") Integer minLevel,
         @JsonProperty("expected_hours") Double expectedHours,
         @JsonProperty("uses") String uses,
-        @JsonProperty("carry") Boolean carry) {
+        @JsonProperty("carry") Boolean carry,
+        @JsonProperty("service_skill") String serviceSkill,
+        @JsonProperty("service_tier") Integer serviceTier) {
 
     public static final String CAT_MATERIAL = "MATERIAL";
     public static final String CAT_PRODUCT = "PRODUCT";
@@ -35,6 +37,7 @@ public record ItemDef(
     public static final String CAT_BOOSTER = "BOOSTER";
 
     public ItemDef {
+        serviceTier = serviceTier == null ? 0 : serviceTier;
         minLevel = minLevel == null ? 0 : minLevel;
         expectedHours = expectedHours == null ? 0.0 : expectedHours;
         carry = carry != null && carry;

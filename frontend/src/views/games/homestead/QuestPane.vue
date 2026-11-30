@@ -95,6 +95,10 @@
     <em>{{ $t('games.homestead.quest.exchangeHint') }}</em>
   </h2>
   <div class="hs-shop-grid">
+    <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item">
+      <b>{{ item.name }} ×{{ item.qty }}</b>
+      <FindRedemption :item="item" :busy="busy" @redeem="redeemFind" />
+    </article>
     <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
       <header class="hs-shop-head">
         <b>{{ row.name }}</b>
@@ -114,6 +118,7 @@
 
 <script setup>
 // 任务页:任务板、任务装备、访客、凭证兑换。委托内容不落库,只落每格状态。
+import FindRedemption from './FindRedemption.vue'
 import TaskGearStrip from './TaskGearStrip.vue'
 
 defineProps({
@@ -128,6 +133,8 @@ defineProps({
   compact: null,
   exchangeQuestRow: null,
   exchangeRows: null,
+  heldTallies: Array,
+  redeemFind: Function,
   index: null,
   itemName: null,
   pane: null,
