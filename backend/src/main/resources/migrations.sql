@@ -4670,3 +4670,11 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE battle_stmt FROM @ddl;
 EXECUTE battle_stmt;
 DEALLOCATE PREPARE battle_stmt;
+
+-- 瓦舍炊烟服务类工作位(换物/换钱/强化/分解/兑换/副本):与挂机动作共用唯一工作位,改为按时完成。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'service_job'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN service_job JSON DEFAULT NULL');
+PREPARE service_job_stmt FROM @ddl;
+EXECUTE service_job_stmt;
+DEALLOCATE PREPARE service_job_stmt;

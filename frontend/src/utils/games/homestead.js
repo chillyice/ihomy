@@ -140,6 +140,45 @@ export function progressOf(state, elapsedMs) {
   return { ratio: Math.min(1, rest / perItem), remainingMs: perItem - rest, due }
 }
 
+/**
+ * 服务类工作(换物/换钱/强化/分解/兑换/副本)的进度:锚在 /state 的 serviceJob 上按本地流逝插值。
+ * job = {qty, perMs, done, remainingMs};整批走完即任务结束,件数由服务端决定,这里只画条与读数。
+ */
+export function serviceJobProgress(job, elapsedMs = 0) {
+  if (!job) return { qty: 0, perMs: 0, done: 0, remainingMs: 0, ratio: 0, pieceRatio: 0 }
+  const qty = Math.max(1, Number(job.qty) || 1)
+  const perMs = Math.max(1, Number(job.perMs) || 1)
+  const total = qty * perMs
+  const remainingMs = Math.max(0, (Number(job.remainingMs) || 0) - Math.max(0, Number(elapsedMs) || 0))
+  const spent = Math.min(total, Math.max(0, total - remainingMs))
+  const done = Math.min(qty, Math.max(Number(job.done) || 0, Math.floor(spent / perMs)))
+  return {
+    qty,
+    perMs,
+    done,
+    remainingMs,
+    ratio: total > 0 ? spent / total : 0,
+    pieceRatio: (remainingMs % perMs) / perMs,
+  }
+}
+
+/**
+ * 一次服务要花多久(毫秒):九阶表按阶取单件再乘件数;REDEEM/EXCHANGE 是固定毫秒。
+ * times 来自 /state 的 serviceTimes,单件毫秒在服务端开工时算一次,这里只做开工前的预估。
+ */
+export function serviceEta(times, kind, tier = 1, qty = 1) {
+  const row = times?.[kind]
+  let perMs
+  if (Array.isArray(row)) {
+    if (!row.length) return 0
+    const index = Math.min(row.length, Math.max(1, Number(tier) || 1)) - 1
+    perMs = Number(row[index]) || 0
+  } else {
+    perMs = Number(row) || 0
+  }
+  return Math.max(0, Math.round(perMs * Math.max(1, Number(qty) || 1)))
+}
+
 /** 材料够不够看(action.inputs 全部满足) */
 export function hasMaterials(action, inventory) {
   if (!action?.inputs?.length) return true

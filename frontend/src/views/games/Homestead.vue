@@ -139,7 +139,7 @@
             v-bind="{ busy, pane, workHands, offhandRows, slotRows, selectHand, craftWorkHand }"
           />
           <CurrentWork
-            v-if="!textMode && (currentAction || pane === 'WORK')"
+            v-if="!textMode && (currentAction || serviceJob || pane === 'WORK')"
             v-bind="{
               bpToPercent,
               buffRows,
@@ -157,6 +157,12 @@
               pickName,
               progressStyle,
               remainingSec,
+              serviceJob,
+              serviceKindText,
+              serviceProgress,
+              serviceProgressStyle,
+              serviceRemainingSec,
+              serviceTargetName,
               stopAction,
             }"
           />
@@ -221,6 +227,7 @@
                 repairGear,
                 protectionOptions,
                 protectionRules,
+                serviceEtaText,
               }"
             />
           </template>
@@ -247,6 +254,7 @@
               qtyMax,
               qtyPanel,
               qtyValue,
+              serviceEtaText,
               unpackCarry,
               useCarry,
             }"
@@ -353,6 +361,7 @@
               questResetText,
               questSlotRows,
               refreshQuest,
+              serviceEtaText,
               slotName,
               taskGearRows,
               unwearTaskGear,
@@ -361,7 +370,7 @@
           />
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
-            v-bind="{ campaign, dungeons, arenaClock, runDungeon, actionMap, gearMap, attackStyle, coins, busy, itemName }"
+            v-bind="{ campaign, dungeons, arenaClock, runDungeon, actionMap, gearMap, attackStyle, coins, busy, itemName, serviceJob }"
             @inspect="inspectItem"
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
@@ -461,6 +470,13 @@ const {
   currentMaterialsOut,
   remainingSec,
   progressStyle,
+  serviceJob,
+  serviceKindText,
+  serviceProgress,
+  serviceProgressStyle,
+  serviceRemainingSec,
+  serviceTargetName,
+  serviceEtaText,
   buffRows,
   actionRows,
   market,

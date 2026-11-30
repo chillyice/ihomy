@@ -85,13 +85,22 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getActionCode(), opId));
     }
 
-    @Operation(summary = "挑战副本或单个怪物")
+    @Operation(summary = "出发副本(行程走完才结算十五波)")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "出战副本")
     @PostMapping("/dungeon")
     public Result<Map<String,Object>> dungeon(@RequestParam String region, @RequestParam(required=false) String monster,
-                                               @RequestParam long expected) {
+                                               @RequestParam long expected,
+                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         var user = current();
-        return Result.success(homesteadService.challenge(user.getUserId(), user.getFamilyId(), region, monster, expected));
+        return Result.success(homesteadService.challenge(
+                user.getUserId(), user.getFamilyId(), region, monster, expected, opId));
+    }
+
+    @Operation(summary = "领取服务完成回执")
+    @PostMapping("/service/ack")
+    public Result<Map<String, Object>> ackService(@RequestParam(required = false) String id) {
+        LoginUser user = current();
+        return Result.success(homesteadService.ackService(user.getUserId(), user.getFamilyId(), id));
     }
 
     @Operation(summary = "收工回到空闲")

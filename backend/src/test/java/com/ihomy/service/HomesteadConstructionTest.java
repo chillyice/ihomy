@@ -139,20 +139,29 @@ class HomesteadConstructionTest {
         previousLoot.setItemCode("HUNT_SHARD_1");
         previousLoot.setQty(HomesteadConst.MAX_ITEM_QTY - 1);
         when(items.selectList(any())).thenReturn(List.of(previousLoot));
-        var result = service.challenge(USER,1L,"HUNT_1",null,0);
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)result.get("battleReport");
+        var started = service.challenge(USER, 1L, "HUNT_1", null, 0, null);
+        assertNull(started.get("battleReport"), "出发只占工作位,战报要等行程走完");
+        var onTheRoad = (Map<?, ?>) started.get("serviceJob");
+        assertEquals("DUNGEON", onTheRoad.get("kind"));
+        assertEquals(1999985L, player.getCoins(), "入场费开工即扣");
+        var again = service.challenge(USER, 1L, "HUNT_1", null, 0, null);
+        assertNull(again.get("battleReport"));
+        assertEquals(1999985L, player.getCoins(), "行程中重复点击不再扣费也不重开");
+        var receipt = completedReceipt(finishServiceJob());
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) receipt.summary().get("report");
         assertTrue(report.won());
-        assertEquals(15,report.waves().size());
-        assertEquals(3,report.waves().stream().filter(w -> w.boss()).count());
+        assertEquals(15, report.waves().size());
+        assertEquals(3, report.waves().stream().filter(w -> w.boss()).count());
         assertTrue(report.loot().get("HUNT_SHARD_1") >= 3);
-        assertEquals(1999990L,player.getCoins());
-        assertEquals(report,service.challenge(USER,1L,"HUNT_1",null,0).get("battleReport"));
-        assertEquals(15L,player.getTotalBattles());
-        assertEquals(1999990L,player.getCoins());
+        assertEquals(1999990L, player.getCoins());
+        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", null, 0, null).get("battleReport"));
+        assertEquals(15L, player.getTotalBattles());
+        assertEquals(1999990L, player.getCoins());
         assertEquals(HomesteadConst.MAX_ITEM_QTY, previousLoot.getQty());
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
         verify(rareStats).saveDungeonCounters(eq(USER), anyMap());
-        assertThrows(com.ihomy.common.BizException.class, () -> service.challenge(USER,1L,"HUNT_1","HUNT_RABBIT",1));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 99, null));
     }
 
     @Test
@@ -167,21 +176,23 @@ class HomesteadConstructionTest {
         counter.setSince(HomesteadEngine.hardPity(drop, action.baseMs()) - 1);
         when(skills.selectList(any())).thenReturn(List.of(hunter));
         when(rareStats.selectList(any())).thenReturn(List.of(counter));
-        var response = service.challenge(USER, 1L, "HUNT_1", action.code(), 0);
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) response.get("battleReport");
+        service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null);
+        var receipt = completedReceipt(finishServiceJob());
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) receipt.summary().get("report");
         assertEquals(drop.qty(), report.loot().get(drop.item()));
         assertEquals(0L, counter.getSince());
-        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", action.code(), 0).get("battleReport"));
+        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null).get("battleReport"));
         verify(rareStats).saveDungeonCounters(USER, Map.of(drop.item(), 0L));
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
     }
 
     @Test
     void singleFailureWritesReviveTimeLeavesProductionAvailableAndBlocksCombat() {
-        var result = service.challenge(USER,1L,"HUNT_1","FIGHT_WOLF",0);
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)result.get("battleReport");
+        service.challenge(USER, 1L, "HUNT_1", "FIGHT_WOLF", 0, null);
+        var finished = finishServiceJob();
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) completedReceipt(finished).summary().get("report");
         assertFalse(report.won());
-        var campaign = (Map<?,?>)result.get("campaign");
+        var campaign = (Map<?,?>)finished.get("campaign");
         assertEquals(0L,campaign.get("hp"));
         assertTrue((long)campaign.get("reviveAt") > System.currentTimeMillis());
         assertEquals(1,report.waves().size());
@@ -282,6 +293,27 @@ class HomesteadConstructionTest {
         assertNull(player.getWorkshopProjects());
     }
 
+    /** 把在途服务工作整体推到过去,让下一次 state() 一次补满全部件数(模拟服务端时间走完) */
+    private Map<String, Object> finishServiceJob() {
+        var mapper = new ObjectMapper();
+        var slot = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        var job = slot.job();
+        assertNotNull(job, "开工后应当有在途服务工作");
+        long span = job.perMs() * job.qty();
+        long start = System.currentTimeMillis() - span - 2000L;
+        var finished = new HomesteadService.ServiceJob(job.id(), job.kind(), job.target(), job.qty(),
+                job.done(), job.perMs(), start, start + span, job.extra(), job.summary());
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(finished, slot.last())));
+        return service.state(USER, 1L);
+    }
+
+    /** 服务走完后的回执(前端 ack 前服务端一直留着最近一次) */
+    private HomesteadService.ServiceReceipt completedReceipt(Map<String, Object> state) {
+        var receipt = (HomesteadService.ServiceReceipt) state.get("serviceDone");
+        assertNotNull(receipt, "工作做完应当有完成回执");
+        return receipt;
+    }
+
     @Test
     void bargainCreditsATieredVoucherAndConstructionSpendsItOnlyWhenSelected() {
         var stock = new java.util.ArrayList<HomesteadItem>();
@@ -294,16 +326,16 @@ class HomesteadConstructionTest {
         var values = mock(org.springframework.data.redis.core.ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true, false);
-        var cached = new java.util.concurrent.atomic.AtomicReference<String>();
-        doAnswer(call -> { cached.set(call.getArgument(1)); return null; }).when(values).set(anyString(), anyString(), any(Duration.class));
-        when(values.get(anyString())).thenAnswer(call -> cached.get());
-        var sold = service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
-        long paid = player.getCoins();
-        var replay = service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
-        var repeated = (Map<?, ?>)((Map<?, ?>)replay.get("bargain")).get("finds");
-        assertEquals(1L, ((Number)repeated.get("GUILD_VOUCHER_1")).longValue());
-        assertEquals(paid, player.getCoins());
-        assertEquals(Map.of("GUILD_VOUCHER_1", 1L), ((Map<?, ?>) sold.get("bargain")).get("finds"));
+        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        assertEquals(200L, wood.getQty(), "开工还没卖,背包要等逐件完成才扣");
+        assertNotNull(player.getServiceJob());
+        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        assertEquals(200L, wood.getQty(), "重放不重开也不扣");
+        var receipt = completedReceipt(finishServiceJob());
+        assertEquals("TRADE", receipt.kind());
+        var finds = (Map<?, ?>) receipt.summary().get("finds");
+        assertEquals(1L, ((Number) finds.get("GUILD_VOUCHER_1")).longValue());
+        assertEquals(0L, wood.getQty());
         var voucher = stock.stream().filter(item -> "GUILD_VOUCHER_1".equals(item.getItemCode())).findFirst().orElseThrow();
         assertEquals(1L, voucher.getQty());
         site.setLevel(0);
@@ -338,6 +370,11 @@ class HomesteadConstructionTest {
         assertEquals(1L, tally.getQty());
         timber.setQty(0L);
         service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null);
+        assertEquals(1L, tally.getQty(), "开工不先扣凭证");
+        assertEquals(0L, timber.getQty(), "产物要等兑换走完");
+        var receipt = completedReceipt(finishServiceJob());
+        assertEquals("REDEEM", receipt.kind());
+        assertEquals(Map.of(timber.getItemCode(), 1L), receipt.summary().get("gained"));
         assertEquals(1L, timber.getQty());
         assertEquals(0L, tally.getQty());
         assertThrows(com.ihomy.common.BizException.class,

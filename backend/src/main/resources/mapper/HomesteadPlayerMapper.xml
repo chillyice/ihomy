@@ -13,6 +13,7 @@
         `shop_seq` AS `shopSeq`, `task_token` AS `taskToken`,
         `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
         `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
+        `service_job` AS `serviceJob`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
     </sql>
@@ -117,6 +118,7 @@
             `workshop_projects`  = #{workshopProjects},
             `gear_craft_tier`    = #{gearCraftTier},
             `combat_journal`     = #{combatJournal},
+            `service_job`        = #{serviceJob},
             `active_hand`        = COALESCE(#{activeHand}, 'WEAPON'),
             `content_version`    = #{contentVersion}
         WHERE `user_id` = #{userId}

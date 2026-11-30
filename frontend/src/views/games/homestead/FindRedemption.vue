@@ -6,6 +6,9 @@
         <option v-for="material in item.redeemTargets" :key="material.code" :value="material.code">{{ material.name }}</option>
       </select>
     </label>
+    <p v-if="serviceEtaText" class="hs-item-buff">
+      {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText('REDEEM', 1, 1) }) }}
+    </p>
     <button class="hs-mini" type="button" :disabled="busy || !target" @click="$emit('redeem', item.code, target)">
       {{ $t('games.homestead.services.redeemOne') }}
     </button>
@@ -13,7 +16,7 @@
 </template>
 <script setup>
 import { ref, watch } from 'vue'
-const props = defineProps({ item: { type: Object, required: true }, busy: Boolean })
+const props = defineProps({ item: { type: Object, required: true }, busy: Boolean, serviceEtaText: Function })
 defineEmits(['redeem'])
 const target = ref('')
 watch(

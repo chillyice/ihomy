@@ -23,7 +23,13 @@
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
       <p v-if="!serviceMode">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
       <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
-      <FindRedemption v-if="!serviceMode && item.redeemTargets?.length" :item="item" :busy="busy" @redeem="redeemFind" />
+      <FindRedemption
+        v-if="!serviceMode && item.redeemTargets?.length"
+        :item="item"
+        :busy="busy"
+        :service-eta-text="serviceEtaText"
+        @redeem="redeemFind"
+      />
       <div class="hs-item-acts">
         <button type="button" v-if="!serviceMode && item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
           {{ $t('games.homestead.sell') }}
@@ -75,6 +81,9 @@
           :unit="$t('games.homestead.coins')"
           :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
         />
+        <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
+          {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
+        </p>
         <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty">
           {{ $t(modeLabel(qtyPanel.mode)) }}
         </button>
@@ -142,6 +151,7 @@ const props = defineProps({
   unpackCarry: null,
   useCarry: null,
   serviceMode: { type: String, default: '' },
+  serviceEtaText: Function,
 })
 const visibleGroups = computed(() => {
   if (!props.serviceMode) return props.bagGroups

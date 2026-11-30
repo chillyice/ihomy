@@ -18,6 +18,8 @@ import {
   msPerItem,
   pickName,
   progressOf,
+  serviceEta,
+  serviceJobProgress,
   snapshotAnchor,
   questRatio,
   questRemaining,
@@ -145,6 +147,44 @@ describe('homestead display helpers', () => {
       remainingMs: 0,
       due: 0,
     })
+  })
+
+  it('service job progress interpolates between pieces from the server snapshot', () => {
+    const job = { qty: 10, perMs: 6000, done: 2, remainingMs: 48000 }
+    expect(serviceJobProgress(job, 0)).toEqual({
+      qty: 10,
+      perMs: 6000,
+      done: 2,
+      remainingMs: 48000,
+      ratio: 0.2,
+      pieceRatio: 0,
+    })
+    // 再走 9 秒 → 3 件做完,第 4 件走了一半
+    expect(serviceJobProgress(job, 9000)).toEqual({
+      qty: 10,
+      perMs: 6000,
+      done: 3,
+      remainingMs: 39000,
+      ratio: 0.35,
+      pieceRatio: 0.5,
+    })
+    // 本地插值超过完成时刻:件数与剩余都封顶,等 /state 收尾
+    expect(serviceJobProgress(job, 99000).done).toBe(10)
+    expect(serviceJobProgress(job, 99000).remainingMs).toBe(0)
+    expect(serviceJobProgress(job, 99000).ratio).toBe(1)
+    expect(serviceJobProgress(null).ratio).toBe(0)
+  })
+
+  it('service eta reads the nine-row table by tier and multiplies by quantity', () => {
+    const times = { CONVERT: [5000, 6000, 8000], REDEEM: 10000, EXCHANGE: 30000 }
+    expect(serviceEta(times, 'CONVERT', 1, 1)).toBe(5000)
+    expect(serviceEta(times, 'CONVERT', 2, 3)).toBe(18000)
+    // 阶位越界钳到表尾,件数至少按 1 件算
+    expect(serviceEta(times, 'CONVERT', 99, 0)).toBe(8000)
+    expect(serviceEta(times, 'REDEEM', 5, 1)).toBe(10000)
+    expect(serviceEta(times, 'EXCHANGE', 1, 2)).toBe(60000)
+    expect(serviceEta(times, 'MISSING', 1, 1)).toBe(0)
+    expect(serviceEta(null, 'CONVERT', 1, 1)).toBe(0)
   })
 
   it('action state walks level → building → materials', () => {

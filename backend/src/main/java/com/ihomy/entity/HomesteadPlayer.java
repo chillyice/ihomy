@@ -48,6 +48,8 @@ public class HomesteadPlayer {
     private String crownedSets;
     private String workshopProjects;
     private String combatJournal;
+    /** 在途服务类工作与最近一次完成回执(JSON 信封:job + last;与 action_code 共用唯一工作位) */
+    private String serviceJob;
     private String activeHand;
     private Integer gearCraftTier;
     private String contentVersion;

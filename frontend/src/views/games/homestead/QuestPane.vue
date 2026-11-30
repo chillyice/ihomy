@@ -97,7 +97,7 @@
   <div class="hs-shop-grid">
     <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item">
       <b>{{ item.name }} ×{{ item.qty }}</b>
-      <FindRedemption :item="item" :busy="busy" @redeem="redeemFind" />
+      <FindRedemption :item="item" :busy="busy" :service-eta-text="serviceEtaText" @redeem="redeemFind" />
     </article>
     <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
       <header class="hs-shop-head">
@@ -109,7 +109,7 @@
       <div class="hs-craft-foot">
         <span>{{ row.note }}</span>
         <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="exchangeQuestRow(row)">
-          {{ $t('games.homestead.quest.exchangeAction') }}
+          {{ $t('games.homestead.serviceJob.exchangeStart', { eta: serviceEtaText('EXCHANGE', 1, 1) }) }}
         </button>
       </div>
     </article>
@@ -142,6 +142,7 @@ defineProps({
   questResetText: null,
   questSlotRows: null,
   refreshQuest: null,
+  serviceEtaText: Function,
   slotName: null,
   taskGearRows: null,
   unwearTaskGear: null,

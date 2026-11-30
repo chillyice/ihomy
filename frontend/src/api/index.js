@@ -456,6 +456,8 @@ export const homesteadApi = {
     request.post('/game/homestead/dungeon', null, { ...homesteadOp(opId), params: { region, monster, expected } }),
   action: (actionCode, opId) => request.post('/game/homestead/action', { actionCode }, homesteadOp(opId)),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
+  // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
+  serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
   convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
   redeemFind: (token, target, opId) =>

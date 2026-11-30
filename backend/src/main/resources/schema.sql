@@ -3476,6 +3476,7 @@ CREATE TABLE `game_homestead_player` (
   `workshop_projects` JSON DEFAULT NULL COMMENT '在途工具、工艺、装备项目',
   `gear_craft_tier` TINYINT DEFAULT NULL COMMENT '已完成的装备工艺档位',
   `combat_journal` JSON DEFAULT NULL COMMENT '生命、复活、挑战序号与最近二十份战报',
+  `service_job` JSON DEFAULT NULL COMMENT '在途服务类工作(换物/换钱/强化/分解/兑换/副本)与最近一次完成回执',
   `active_hand` VARCHAR(16) NOT NULL DEFAULT 'WEAPON' COMMENT '选用的攻击手',
   `content_version`    CHAR(64)    DEFAULT NULL COMMENT '落库时的内容版本',
   `created_at`         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',

@@ -1,0 +1,146 @@
+package com.ihomy.service;
+
+import com.ihomy.entity.HomesteadItem;
+import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.mapper.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * 服务类工作位(换物/换钱/强化/分解/兑换/副本):开工占位、逐件补算、回执确认。
+ * 只走 mock 装配,不依赖 Spring 上下文。
+ */
+class HomesteadServiceJobTest {
+    private static final long USER = 7L;
+    private final HomesteadContent content = new HomesteadContent();
+    private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
+    private final HomesteadItemMapper items = mock(HomesteadItemMapper.class);
+    private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
+    private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
+    private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
+    private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
+    private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
+    private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
+    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
+    private final HomesteadService service = new HomesteadService(content, players, skills, items,
+            tools, gears, wear, mock(HomesteadBuildingMapper.class),
+            mock(HomesteadBuffMapper.class), outfits, mock(HomesteadExpeditionMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
+            redis, mock(PointsService.class), new ObjectMapper());
+    private final HomesteadPlayer player = new HomesteadPlayer();
+
+    @BeforeEach
+    void loadPlayer() {
+        player.setUserId(USER);
+        player.setLastSettleAt(LocalDateTime.now());
+        player.setCoins(2000000L);
+        when(players.selectByUserForUpdate(USER)).thenReturn(player);
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
+                skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
+                List.of(), List.of(), outfits.selectList(null), List.of(), List.of(),
+                List.of(), List.of(), rareStats.selectList(null)));
+    }
+
+    @Test
+    void aJobTakesTheOnlyWorkSlotAndStartingGatherGivesItUp() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(10L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        service.startAction(USER, 1L, "PICK_TWIG", null);
+        assertEquals("PICK_TWIG", player.getActionCode());
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        assertNull(player.getActionCode(), "服务工作要独占工作位");
+        var job = slot().job();
+        assertEquals("TRADE", job.kind());
+        assertEquals(10, job.qty());
+        assertTrue(job.perMs() > 0);
+        assertTrue(job.finishAt() > job.startedAt());
+        service.startAction(USER, 1L, "PICK_TWIG", null);
+        assertNull(player.getServiceJob(), "开工挂机要丢掉没做完的服务工作");
+    }
+
+    @Test
+    void onlyFinishedPiecesArePaidForAndTheRestKeepsRunning() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(10L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        long per = slot().job().perMs();
+        rewind(per * 3 + per / 2);
+        var half = service.state(USER, 1L);
+        var view = (Map<?, ?>) half.get("serviceJob");
+        assertEquals(3, view.get("done"), "只补走了的 3 件");
+        assertEquals(7L, wood.getQty(), "没做完的件不扣库存");
+        assertNull(half.get("serviceDone"), "没走完不落回执");
+        rewind(per * 10);
+        var done = service.state(USER, 1L);
+        assertNull(done.get("serviceJob"));
+        var receipt = (HomesteadService.ServiceReceipt) done.get("serviceDone");
+        assertEquals(10, receipt.done());
+        assertEquals(0L, wood.getQty());
+    }
+
+    @Test
+    void receiptStaysUntilItsOwnIdIsAcknowledged() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(3L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", null);
+        rewind(slot().job().perMs() * 3 + 1000L);
+        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        assertNotNull(receipt);
+        assertEquals("TRADE", receipt.kind());
+        assertEquals(3, receipt.done());
+        assertFalse(receipt.stopped());
+        var kept = service.ackService(USER, 1L, "another-id");
+        assertEquals(receipt.id(), ((HomesteadService.ServiceReceipt) kept.get("serviceDone")).id(),
+                "别的回执 id 不能清掉它");
+        var cleared = service.ackService(USER, 1L, receipt.id());
+        assertNull(cleared.get("serviceDone"));
+        assertNull(player.getServiceJob());
+    }
+
+    @Test
+    void snapshotPublishesServiceTimesForTheDialogEstimate() {
+        var state = service.state(USER, 1L);
+        var times = (Map<?, ?>) state.get("serviceTimes");
+        assertEquals(9, ((List<?>) times.get("CONVERT")).size());
+        assertEquals(9, ((List<?>) times.get("TRADE")).size());
+        assertEquals(9, ((List<?>) times.get("ENHANCE")).size());
+        assertEquals(9, ((List<?>) times.get("SALVAGE")).size());
+        assertEquals(10000L, times.get("REDEEM"));
+        assertEquals(30000L, times.get("EXCHANGE"));
+        assertNull(state.get("serviceJob"));
+        assertNull(state.get("serviceDone"));
+    }
+
+    private HomesteadService.ServiceSlot slot() {
+        var parsed = new ObjectMapper().readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        assertNotNull(parsed.job(), "开工后应当有在途服务工作");
+        return parsed;
+    }
+
+    /** 把在途工作的开工/完成时刻整体往前推,模拟已过去 ms 毫秒 */
+    private void rewind(long ms) {
+        var mapper = new ObjectMapper();
+        var slot = slot();
+        var job = slot.job();
+        var shifted = new HomesteadService.ServiceJob(job.id(), job.kind(), job.target(), job.qty(), job.done(),
+                job.perMs(), job.startedAt() - ms, job.finishAt() - ms, job.extra(), job.summary());
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, slot.last())));
+    }
+}

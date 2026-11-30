@@ -35,7 +35,7 @@
       </label>
       <p>{{ $t('games.homestead.arena.itinerary', { fee }) }} {{ travel(region.code) }}</p>
       <button type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="runDungeon(region.code)">
-        {{ $t('games.homestead.arena.enter') }}
+        {{ $t('games.homestead.arena.depart', { eta: travel(region.code) }) }}
       </button>
       <p v-if="!region.open">{{ $t('games.homestead.arena.locked', { skill: region.skillName, level: region.level }) }}</p>
       <label
@@ -70,7 +70,7 @@
           </button>
         </div>
         <button type="button" class="hs-card-go" :disabled="blocked" @click="runDungeon(region.code, action.code)">
-          {{ $t('games.homestead.arena.single') }}
+          {{ $t('games.homestead.arena.departOne', { eta: travel(action.code) }) }}
         </button>
       </template>
     </article>
@@ -124,6 +124,7 @@ const props = defineProps({
   coins: Number,
   busy: Boolean,
   itemName: Function,
+  serviceJob: Object,
 })
 defineEmits(['inspect'])
 const { t, locale } = useI18n()
@@ -147,7 +148,8 @@ const fee = computed(() => 15 * region.value.tier ** 2)
 const remaining = (at) => Math.max(0, Math.ceil(((at || 0) - props.arenaClock) / 1000))
 const travel = (code) => t('games.homestead.arena.journey', { m: Math.ceil((region.value.travelMs?.[code] || 0) / 60000) })
 const wait = computed(() => Math.max(0, Math.ceil((Math.max(props.campaign.readyAt, props.campaign.reviveAt) - props.arenaClock) / 1000)))
-const blocked = computed(() => props.busy || !region.value?.open || wait.value > 0)
+// 副本也占单工作位:有服务任务在跑时先不让人另开一趟
+const blocked = computed(() => props.busy || !!props.serviceJob || !region.value?.open || wait.value > 0)
 </script>
 <style scoped>
 .arena {

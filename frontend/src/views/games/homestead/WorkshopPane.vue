@@ -59,7 +59,9 @@
             <p v-else-if="protectionRate > 0">{{ t('games.homestead.services.protectionRate', { rate: protectionRate / 100 }) }}</p>
           </div>
           <div class="hs-recipe-line">
-            <button class="hs-card-go" :disabled="busy || !entry.row.canEnhance || !protectionReady" @click="attempt">{{ title }}</button>
+            <button class="hs-card-go" :disabled="busy || !entry.row.canEnhance || !protectionReady" @click="attempt">
+              {{ $t('games.homestead.serviceJob.enhanceStart', { eta: serviceEtaText('ENHANCE', entry.row.tier, 1) }) }}
+            </button>
             <button
               v-if="entry.row.wornDown"
               class="hs-mini"
@@ -69,7 +71,6 @@
               {{ $t('games.homestead.enhance.repair') }} · {{ entry.row.repairHint }}
             </button>
           </div>
-          <p v-if="receipt?.key === entry.key" role="status">{{ receipt.text }}</p>
         </template>
         <template v-else>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
@@ -126,6 +127,7 @@ const props = defineProps({
   repairGear: Function,
   protectionOptions: { type: Array, default: () => [] },
   protectionRules: Object,
+  serviceEtaText: Function,
 })
 defineEmits(['inspect'])
 const { t } = useI18n()
@@ -150,7 +152,6 @@ const chosen = ref(null)
 const entry = computed(() => entries.value.find((r) => r.key === chosen.value) || entries.value[0])
 const cost = computed(() => (props.enhancing ? entry.value?.row.enhanceCost : entry.value?.row.craftCost))
 const charmId = computed(() => (entry.value?.tool ? 'TOOL:' + entry.value.row.code : entry.value?.row.id))
-const receipt = ref(null)
 const choices = ref(['', '', ''])
 watch(charmId, () => (choices.value = ['', '', '']))
 const showProtection = computed(
@@ -181,17 +182,11 @@ const protectionRate = computed(() => {
   const quantity = materials.value.reduce((sum, row) => sum + row.qty, 0)
   return Math.min(maxBp, Math.max(minBp, baseBp + stepBp * (materialTier - entry.value.row.tier + quantity - 1)))
 })
+// 强化现在是一趟计时工作:点下去只是开工,结果由完成回执统一提示,这里只管把保护料选完清掉
 async function attempt() {
-  const { key, tool, row } = entry.value
-  const res = await (tool ? props.enhanceToolRow(row, materials.value) : props.enhanceGear(row, materials.value))
-  if (res?.enhance) {
-    const { from, to, protectionUsed, protectHit } = res.enhance
-    const result = t('games.homestead.workshop.enhanced', { name: row.name, from, to })
-    const protectedText = Object.keys(protectionUsed || {}).length
-      ? t(protectHit ? 'games.homestead.services.protectionApplied' : 'games.homestead.services.protectionMissed')
-      : ''
-    receipt.value = { key, text: [result, protectedText].filter(Boolean).join(' ') }
-    choices.value = ['', '', '']
-  }
+  const { tool, row } = entry.value
+  const materials = props.protectionRules && row.enhanceRate > 0 && row.enhanceRate < 10000 ? materials.value : []
+  await (tool ? props.enhanceToolRow(row, materials) : props.enhanceGear(row, materials))
+  choices.value = ['', '', '']
 }
 </script>

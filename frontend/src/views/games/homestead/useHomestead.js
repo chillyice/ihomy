@@ -37,6 +37,8 @@ import {
   pickDesc,
   pickName,
   progressOf,
+  serviceEta,
+  serviceJobProgress,
   snapshotAnchor,
   questRatio,
   questRemaining,
@@ -93,6 +95,8 @@ export function useHomestead() {
   const openedOpen = ref(false)
   const openedInfo = ref(null)
   const loadoutNames = ref({})
+  /** 已经提示过的服务回执 id:轮询再次带回来同一份时不再重复弹 */
+  let ackedReceiptId = ''
 
   // ---------- 内容表与服务端状态 ----------
   const player = computed(() => state.value?.player || {})
@@ -299,6 +303,47 @@ export function useHomestead() {
   const remainingSec = computed(() => Math.max(1, Math.ceil(progress.value.remainingMs / 1000)))
 
   const progressStyle = computed(() => ({ transform: `scaleX(${progress.value.ratio})` }))
+
+  // ---------- 服务类工作(换物/换钱/强化/分解/兑换/副本):单工作位,逐件补算 ----------
+  // 开工即占工作位,产出只在每件走完时入账;进度条与倒计时锚在服务端快照上按本地流逝插值。
+  const serviceJob = computed(() => state.value?.serviceJob || null)
+  const serviceTimes = computed(() => state.value?.serviceTimes || {})
+  const serviceProgress = computed(() => serviceJobProgress(serviceJob.value, elapsedMs.value))
+  const serviceRemainingSec = computed(() => Math.max(1, Math.ceil(serviceProgress.value.remainingMs / 1000)))
+  const serviceProgressStyle = computed(() => ({ transform: `scaleX(${serviceProgress.value.ratio})` }))
+  const serviceKindText = (kind) => t('games.homestead.serviceJob.kinds.' + kind)
+  /** 预估一次服务要多久:九阶表按阶取单件 × 件数(REDEEM/EXCHANGE 是固定毫秒) */
+  const serviceEtaMs = (kind, tier = 1, qty = 1) => serviceEta(serviceTimes.value, kind, tier, qty)
+  function etaText(ms) {
+    const total = Math.max(0, Math.ceil((Number(ms) || 0) / 1000))
+    if (total >= 3600) {
+      return t('games.homestead.serviceJob.etaHour', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
+    }
+    const { minutes, seconds } = countdownParts(total * 1000)
+    return minutes > 0
+      ? t('games.homestead.serviceJob.etaMinute', { m: minutes, s: seconds })
+      : t('games.homestead.serviceJob.etaSecond', { s: seconds })
+  }
+  const serviceEtaText = (kind, tier = 1, qty = 1) => etaText(serviceEtaMs(kind, tier, qty))
+  /** 在途服务的对象名:副本按地区、强化/分解按实例、兑换按商品、其余按物品 */
+  const serviceTargetName = computed(() => {
+    const job = serviceJob.value
+    if (!job) return ''
+    const code = String(job.target || '')
+    if (job.kind === 'DUNGEON') return pickName(regionMap.value[code], locale.value) || code
+    if (job.kind === 'EXCHANGE') {
+      const row = (questInfo.value?.exchange || []).find((one) => one.code === code)
+      if (!row) return code
+      return pickName((row.kind === 'GEAR' ? gearMap.value[row.item] : itemMap.value[row.item]) || null, locale.value) || code
+    }
+    if (job.kind === 'ENHANCE' || job.kind === 'SALVAGE') {
+      const gear = (state.value?.gear || []).find((one) => String(one.id) === code)
+      if (gear) return pickName(gearMap.value[gear.code], locale.value) || code
+      const tool = (content.value?.tools || []).find((one) => one.code === code)
+      if (tool) return pickName(tool, locale.value) || code
+    }
+    return itemName(code)
+  })
 
   const buffRows = computed(() =>
     (state.value?.buffs || []).map((buff) => {
@@ -1231,7 +1276,10 @@ export function useHomestead() {
   const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
   const blockQuest = (slot) => runOp((key) => homesteadApi.questBlock(slot, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
-  const exchangeQuestRow = (row) => runOp((key) => homesteadApi.questExchange(row.code, key))
+  const exchangeQuestRow = async (row) => {
+    const res = await runOp((key) => homesteadApi.questExchange(row.code, key))
+    if (res) noticeStarted('EXCHANGE', row.name, serviceEtaMs('EXCHANGE', 1, 1))
+  }
   const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
   const unwearTaskGear = (row) => runOp((key) => homesteadApi.wear(row.slot, null, key))
 
@@ -1430,10 +1478,9 @@ export function useHomestead() {
 
   function applyState(res, sent, received) {
     if (!res) return
+    // 挂机动作的稀有挂点:服务类工作的发现随完成回执下发(见 serviceReceiptText)
     const finds = new Map()
-    for (const list of [res.workFinds, res.conversion?.finds, res.bargain?.finds, res.enhance?.finds, res.dismantle?.finds]) {
-      for (const [code, qty] of Object.entries(list || {})) finds.set(code, (finds.get(code) || 0) + qty)
-    }
+    for (const [code, qty] of Object.entries(res.workFinds || {})) finds.set(code, (finds.get(code) || 0) + qty)
     if (finds.size)
       ElMessage.success(
         t('games.homestead.services.findResult', {
@@ -1487,6 +1534,96 @@ export function useHomestead() {
       openedInfo.value = res.opened
       if (!textMode.value) openedOpen.value = true
     }
+    // 服务做完(或中途停下)的回执:展示一次再确认掉,副本直接弹战报
+    const done = res.serviceDone
+    if (done?.id && done.id !== ackedReceiptId) {
+      ackedReceiptId = done.id
+      showServiceReceipt(done)
+    }
+  }
+
+  /** 回执里的物品清单:gained/consumed 都是 {code: qty} */
+  const receiptItems = (map) =>
+    Object.entries(map || {})
+      .filter(([, qty]) => Number(qty) > 0)
+      .map(([code, qty]) => `${itemName(code)} ×${qty}`)
+      .join(listSep.value)
+
+  /** 服务完成回执的文案:每类一句结果,中途停工再补一句原因与做成几件 */
+  function serviceReceiptText(receipt) {
+    const summary = receipt.summary || {}
+    let text = ''
+    switch (receipt.kind) {
+      case 'CONVERT':
+        text = t('games.homestead.services.conversionResult', {
+          successes: Number(summary.successes) || 0,
+          failed: Number(summary.failed) || 0,
+          returned: Number(summary.returned) || 0,
+          items: receiptItems(summary.gained) || '—',
+        })
+        break
+      case 'TRADE':
+        text = t('games.homestead.services.bargainResult', {
+          hits: Number(summary.hits) || 0,
+          misses: Number(summary.misses) || 0,
+          earned: Number(summary.coins) || 0,
+        })
+        break
+      case 'ENHANCE':
+        if (Number(summary.attempts) > 0) {
+          text = t('games.homestead.workshop.enhanced', {
+            name: serviceTargetName.value,
+            from: Number(summary.from) || 0,
+            to: Number(summary.to) || 0,
+          })
+        }
+        break
+      case 'SALVAGE':
+        text = t('games.homestead.serviceJob.salvageResult', { items: receiptItems(summary.gained) || '—' })
+        break
+      case 'EXCHANGE': {
+        const gearName = summary.gear ? pickName(gearMap.value[summary.gear], locale.value) : ''
+        text = t('games.homestead.serviceJob.exchangeResult', {
+          items: [receiptItems(summary.gained), gearName].filter(Boolean).join(listSep.value) || '—',
+        })
+        break
+      }
+      case 'REDEEM':
+        text = t('games.homestead.serviceJob.redeemResult', { items: receiptItems(summary.gained) || '—' })
+        break
+      default:
+        break
+    }
+    const found = receiptItems(summary.finds)
+    if (found) text = [text, t('games.homestead.services.findResult', { items: found })].filter(Boolean).join(' ')
+    if (receipt.stopped) {
+      const reason = te('games.homestead.serviceJob.reasons.' + receipt.reason)
+        ? t('games.homestead.serviceJob.reasons.' + receipt.reason)
+        : receipt.reason
+      text = [text, t('games.homestead.serviceJob.stopped', { done: receipt.done, qty: receipt.qty, reason })].filter(Boolean).join(' ')
+    }
+    return text
+  }
+
+  function showServiceReceipt(receipt) {
+    const summary = receipt.summary || {}
+    if (receipt.kind === 'DUNGEON' && summary.report) {
+      const report = summary.report
+      if (textMode.value) {
+        pushTextLog({ text: t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 }) })
+      } else {
+        openReport(report)
+      }
+    } else {
+      const text = serviceReceiptText(receipt)
+      if (text) {
+        if (textMode.value) pushTextLog({ text, tone: receipt.stopped ? 'warn' : undefined })
+        else if (receipt.stopped) ElMessage.warning(text)
+        else ElMessage.success(text)
+      }
+    }
+    // 确认回执:失败不影响结算,下次轮询会再展示一次
+    homesteadApi.serviceAck(receipt.id).catch(() => {})
   }
 
   async function loadContent(force) {
@@ -1560,6 +1697,13 @@ export function useHomestead() {
     }
   }
 
+  /** 开工提示:服务类工作要等做完才入账,先告诉玩家这一趟占多久 */
+  function noticeStarted(kind, name, etaMs) {
+    const text = t('games.homestead.serviceJob.started', { kind: serviceKindText(kind), name, eta: etaText(etaMs) })
+    if (textMode.value) pushTextLog({ text })
+    else ElMessage.info(text)
+  }
+
   const campaign = computed(() => state.value?.campaign || {})
   const dungeons = computed(() =>
     (content.value?.dungeons || []).map((region) => ({
@@ -1571,7 +1715,15 @@ export function useHomestead() {
     })),
   )
   const arenaClock = computed(() => Number(state.value?.serverNow || 0) + elapsedMs.value)
-  const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
+  /** 整轮副本也要走完行程才发战报:开工只占工作位,行程结束回执里带 report */
+  async function runDungeon(region, monster = null) {
+    const before = serviceJob.value
+    const res = await runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
+    // 行程中再点只会拿回同一份快照:不重复提示,免得像重开了一趟
+    if (!res || before?.kind === 'DUNGEON') return
+    const travelMs = content.value?.dungeonTravelMs?.[monster || region] || 0
+    noticeStarted('DUNGEON', pickName(regionMap.value[region], locale.value) || region, travelMs)
+  }
   const startAction = async (code) => {
     const def = actionMap.value[code]
     if (!def) return
@@ -1628,21 +1780,15 @@ export function useHomestead() {
     else eatItem(panel.code, count)
   }
 
+  /** 以物换物 / 议价出售:开工占工作位,每件走完才扣料扣钱、掷点入账 */
   async function runTrade(panel, count) {
-    if (panel.mode === 'CONVERT') {
-      const res = await runOp((key) => homesteadApi.convert(panel.code, count, key))
-      if (!res?.conversion) return
-      const { successes, failed, returned, gained } = res.conversion
-      const items = Object.entries(gained)
-        .map(([code, qty]) => `${itemName(code)} ×${qty}`)
-        .join(listSep.value)
-      ElMessage.info(t('games.homestead.services.conversionResult', { successes, failed, returned, items: items || '—' }))
-    } else {
-      const res = await runOp((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN'))
-      if (!res?.bargain) return
-      const { hits, misses, coins: earned } = res.bargain
-      ElMessage.info(t('games.homestead.services.bargainResult', { hits, misses, earned }))
-    }
+    const kind = panel.mode === 'CONVERT' ? 'CONVERT' : 'TRADE'
+    const tier = Number(itemMap.value[panel.code]?.tier) || 1
+    const res =
+      panel.mode === 'CONVERT'
+        ? await runOp((key) => homesteadApi.convert(panel.code, count, key))
+        : await runOp((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN'))
+    if (res) noticeStarted(kind, itemName(panel.code), serviceEtaMs(kind, tier, count))
   }
 
   function openShopQty(row) {
@@ -1659,7 +1805,10 @@ export function useHomestead() {
   /** 随身行囊:整袋全量提交(差额守恒),取用走 /consume 的 CARRY 来源 */
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
   const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
-  const redeemFind = (token, target) => runOp((key) => homesteadApi.redeemFind(token, target, key))
+  const redeemFind = async (token, target) => {
+    const res = await runOp((key) => homesteadApi.redeemFind(token, target, key))
+    if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1))
+  }
   const craftTool = (code, useFind = false) => {
     const tier = tierByTool.value[code] || 0
     return runOp((key) => homesteadApi.tool(code, key, tier, useFind))
@@ -1671,10 +1820,16 @@ export function useHomestead() {
 
   // ---------- 装备 ----------
   const craftGear = (code, useFind = false) => runOp((key) => homesteadApi.craftGear(code, key, useFind))
-  const enhanceGear = (row, materials = []) => runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials))
+  /** 强化一手:开工占工作位,走完才掷点扣费改等级;结果随完成回执来 */
+  const enhanceGear = async (row, materials = []) => {
+    const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials))
+    if (res) noticeStarted('ENHANCE', row.name, serviceEtaMs('ENHANCE', row.tier, 1))
+  }
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
-  const enhanceToolRow = (tool, materials = []) =>
-    runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials))
+  const enhanceToolRow = async (tool, materials = []) => {
+    const res = await runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials))
+    if (res) noticeStarted('ENHANCE', tool.name, serviceEtaMs('ENHANCE', tool.tier, 1))
+  }
   const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
   const wearGear = (row, slot = '') => runOp((key) => homesteadApi.wear(slot, row.id, key))
@@ -1706,7 +1861,8 @@ export function useHomestead() {
     } catch {
       return
     }
-    runOp((key) => homesteadApi.dismantleGear(row.id, key))
+    const res = await runOp((key) => homesteadApi.dismantleGear(row.id, key))
+    if (res) noticeStarted('SALVAGE', row.name, serviceEtaMs('SALVAGE', row.tier, 1))
   }
 
   // ---------- 探险 ----------
@@ -1801,8 +1957,20 @@ export function useHomestead() {
           total: 100,
           detail: t('games.homestead.actionMeta', { s: perText(currentPerMs.value), xp: currentXp.value }),
         })
-      : [t('games.homestead.textMode.idle')]
-    const pct = Math.round(progress.value.ratio * 100)
+      : serviceJob.value
+        ? workLines({
+            name: serviceKindText(serviceJob.value.kind) + ' · ' + serviceTargetName.value,
+            progressText: serviceRemainingSec.value + 's',
+            done: Math.round(serviceProgress.value.ratio * 100),
+            total: 100,
+            detail: t('games.homestead.serviceJob.meta', {
+              s: perText(serviceJob.value.perMs),
+              done: serviceProgress.value.done,
+              qty: serviceProgress.value.qty,
+            }),
+          })
+        : [t('games.homestead.textMode.idle')]
+    const pct = Math.round((currentAction.value ? progress.value.ratio : serviceProgress.value.ratio) * 100)
     const actionTextRows = actionLines(
       actionRows.value.map((row, i) => ({
         index: i + 1,
@@ -1854,7 +2022,7 @@ export function useHomestead() {
         rows: workRows.map((text, i) => ({
           text,
           bar: i === 0 ? { pct } : null,
-          action: i === 0 && currentAction.value ? { type: 'stop' } : null,
+          action: i === 0 && (currentAction.value || serviceJob.value) ? { type: 'stop' } : null,
         })),
       },
       {
@@ -2037,6 +2205,8 @@ export function useHomestead() {
     if (currentCode.value && !currentMaterialsOut.value) progressTick.value = now
     if (now - nowTick.value >= 1000) nowTick.value = now
     if (progress.value.due >= 1 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
+    // 服务工作本地插值到点:拉一次把完成回执取回来(服务端才是入账方)
+    if (serviceJob.value && serviceProgress.value.remainingMs <= 0 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()
@@ -2136,6 +2306,14 @@ export function useHomestead() {
     currentMaterialsOut,
     remainingSec,
     progressStyle,
+    serviceJob,
+    serviceTargetName,
+    serviceKindText,
+    serviceProgress,
+    serviceProgressStyle,
+    serviceRemainingSec,
+    serviceEtaText,
+    etaText,
     buffRows,
     actionRows,
     market,
