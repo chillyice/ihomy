@@ -30,6 +30,7 @@ public record EquipmentDef(
         @JsonProperty("require_level") int requireLevel,
         @JsonProperty("source") String source,
         @JsonProperty("power") int power,
+        @JsonProperty("attack_type") AttackType attackType,
         @JsonProperty("attrs") Attrs attrs,
         @JsonProperty("set") String set,
         @JsonProperty("name") String name,

@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { populateCombat } from './homestead-combat-content.mjs';
 import { buildFoodWorkshops } from './homestead-food-workshops.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1544,6 +1545,7 @@ function main() {
     }
     equipment.workshopRecipes = 1;
   }
+  populateCombat(actions.actions, equipment.slots);
   for (const gear of equipment.slots) {
     const mats = [
       ...(gear.craft ? gear.craft.materials : []),

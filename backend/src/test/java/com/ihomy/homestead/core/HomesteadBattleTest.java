@@ -2,6 +2,8 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
+import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.EquipmentDef.Attrs;
 import com.ihomy.homestead.content.HomesteadContent;
 import org.junit.jupiter.api.Test;
 
@@ -12,11 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 战斗判定(计划 §6.3):评分 = 等级×4 + 战力×3×(1+POWER 加成),抖动 [9000,11000] 均匀;
- * 胜给完整产出 + 稀有 + 修具石,负只给 30% 经验、不给战利品,但补给照扣。
- * 全部走真实内容表里的战斗动作,合成动作只用于验证「补给照扣」这一条。
- */
+/** Deterministic work encounters, equipment matchups and settlement rewards. */
 class HomesteadBattleTest {
 
     private static final long T0 = 1_700_000_000_000L;
@@ -27,30 +25,36 @@ class HomesteadBattleTest {
                                           long elapsedMs, Map<String, Long> materials, long seed) {
         return new HomesteadEngine.SettleInput(
                 action, level, 0, 0, 0, T0, T0 + elapsedMs, materials,
-                HomesteadBonus.NONE, List.of(), HomesteadConst.OFFLINE_CAP_MS, seed, Map.of(), power);
+                HomesteadBonus.NONE, List.of(), HomesteadConst.OFFLINE_CAP_MS, seed, Map.of(),
+                new HomesteadDuel.Loadout(null, new Attrs(power, 0, 0)));
     }
 
     @Test
-    void battleScoreGrowsWithLevelPowerAndPowerBonus() {
-        assertEquals(4, HomesteadEngine.battleScore(1, 0, 0));
-        assertEquals(64, HomesteadEngine.battleScore(10, 8, 0));
-        // 战力 10、POWER +50% → 15,等级 10 → 40 + 45
-        assertEquals(85, HomesteadEngine.battleScore(10, 10, 5000));
-        assertTrue(HomesteadEngine.battleScore(50, 100, 0) > HomesteadEngine.battleScore(50, 90, 0));
-        assertTrue(HomesteadEngine.battleScore(50, 100, 0) > HomesteadEngine.battleScore(49, 100, 0));
-        assertTrue(HomesteadEngine.battleScore(1, 10, 10000) > HomesteadEngine.battleScore(1, 10, 0));
-        // 下限守住:等级与战力都取 0 时也给 4 分,不会出现 0 分被除
-        assertEquals(4, HomesteadEngine.battleScore(0, 0, 0));
+    void changingWeaponsChangesTheResultAtEqualStats() {
+        var bear = CONTENT.action("HUNT_BEAR").battle();
+        var weak = new HomesteadDuel.Loadout(AttackType.THRUST, Attrs.ZERO);
+        var resisted = new HomesteadDuel.Loadout(AttackType.SLASH, Attrs.ZERO);
+        int winsWeak = 0, winsResisted = 0;
+        for (int seed = 0; seed < 500; seed++) {
+            boolean win = HomesteadDuel.wins(bear, 45, weak, 0, seed);
+            assertEquals(win, HomesteadDuel.wins(bear, 45, weak, 0, seed));
+            if (win) winsWeak++;
+            if (HomesteadDuel.wins(bear, 45, resisted, 0, seed)) winsResisted++;
+        }
+        assertTrue(winsWeak > winsResisted + 200, winsWeak + "/" + winsResisted);
     }
 
     @Test
-    void jitterAlwaysSitsInsideTheBand() {
-        long[] draws = {0L, 1L, 1999L, 2000L, 2001L, 123_456L, Long.MAX_VALUE, Long.MIN_VALUE, -7L};
-        for (long draw : draws) {
-            long jitter = HomesteadEngine.battleJitter(draw);
-            assertTrue(jitter >= HomesteadEngine.BATTLE_JITTER_MIN, "抖动低于下界:" + draw);
-            assertTrue(jitter <= HomesteadEngine.BATTLE_JITTER_MIN + HomesteadEngine.BATTLE_JITTER_SPAN - 1,
-                    "抖动超过上界:" + draw);
+    void allMonstersHaveComparableMatchupsAndAllStylesCanBeCrafted() {
+        var battles = CONTENT.actions().stream().filter(action -> action.battle() != null).toList();
+        assertEquals(36, battles.size());
+        for (var type : AttackType.values()) {
+            assertTrue(battles.stream().anyMatch(a -> HomesteadDuel.matchup(a.battle(), type).resistBp() < 0));
+            assertTrue(battles.stream().anyMatch(a -> HomesteadDuel.matchup(a.battle(), type).resistBp() > 5000));
+            for (int level : List.of(1, 37, 75, 100)) {
+                assertTrue(CONTENT.equipment().stream().anyMatch(g -> g.attackType() == type
+                        && g.craftable() && g.requireLevel() == level));
+            }
         }
     }
 
@@ -72,7 +76,7 @@ class HomesteadBattleTest {
     @Test
     void winYieldsLootAndCountsBattle() {
         ActionDef rabbit = CONTENT.action("HUNT_RABBIT");
-        // 等级 40 + 战力 200 → 评分 760,远高于 B1 的 4,必然全胜
+        // 高等级对入门敌人，检验胜场产出。
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in(rabbit, 40, 200, 30_000, Map.of(), 11L), CONTENT);
         assertTrue(r.completions() > 0);
@@ -85,7 +89,7 @@ class HomesteadBattleTest {
     @Test
     void lossGivesThirtyPercentXpAndNoLoot() {
         ActionDef rite = CONTENT.action("HUNT_RITE");
-        // 1 级无战力:评分 4 对 931,抖动怎么掷都赢不了;高阶战斗动作要扣箭矢
+        // 徒手挑战高阶目标仍然消耗箭矢。
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in(rite, 1, 0, rite.baseMs(), Map.of("ARROW", 10L), 13L), CONTENT);
         assertEquals(1, r.completions());
@@ -104,7 +108,7 @@ class HomesteadBattleTest {
                 List.of(new ActionDef.ItemAmount("PINE_TWIG", 1)),
                 List.of(new ActionDef.ItemAmount("RABBIT_FUR", 1)),
                 null, List.of(), null,
-                new ActionDef.BattleDef(1_000_000, ActionDef.BATTLE_BOSS), null, 0);
+                CONTENT.action("HUNT_RITE").battle(), null, 0);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in(doomed, 1, 0, 9_000, Map.of("PINE_TWIG", 10L), 17L), CONTENT);
         assertEquals(3, r.completions(), "3 秒一次,9 秒做三次");

@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   actionBonus,
   actionState,
-  battleScore,
-  battleWinBp,
+  battleDefenses,
   bpToPercent,
   buffRemainingMs,
   chancePercent,
@@ -70,22 +69,11 @@ describe('homestead display helpers', () => {
     expect(msPerItem(pickTwig, 1, 30000)).toBe(750)
   })
 
-  it('battle score matches HomesteadEngine.battleScore', () => {
-    // 等级×4 + 战力×3,战力先吃 POWER 加成(向下取整)
-    expect(battleScore(1, 0)).toBe(4)
-    expect(battleScore(10, 8)).toBe(64)
-    expect(battleScore(10, 10, 5000)).toBe(85)
-    expect(battleScore(1, 1, 0)).toBe(7)
-  })
-
-  it('battle win chance folds the 9000..11000 jitter band', () => {
-    // score×jitter ≥ enemy×10000 即胜;jitter 在 [9000,11000] 均匀
-    expect(battleWinBp(100, 0)).toBe(10000)
-    expect(battleWinBp(100, 90)).toBe(10000)
-    expect(battleWinBp(100, 100)).toBe(5002)
-    // 抖动上限正好 11000,need=11000 时只有掷到顶格才赢 → 1/2001 ≈ 0.05%
-    expect(battleWinBp(100, 110)).toBe(4)
-    expect(battleWinBp(battleScore(50, 60), 200)).toBe(10000)
+  it('shows signed resistances and the equipped matchup from the server', () => {
+    const defenses = { BOW: { hitBp: 8700, dodgeBp: 600, resistBp: -3000 }, UNARMED: { hitBp: 6300 } }
+    expect(battleDefenses({ defenses }, 'BOW')).toEqual([{ type: 'BOW', ...defenses.BOW, equipped: true }])
+    expect(battleDefenses({ defenses }).at(-1)).toEqual({ type: 'UNARMED', hitBp: 6300, equipped: true })
+    expect(battleDefenses(null)).toEqual([])
   })
 
   it('tool contribution scales with tier and ignores unknown kinds', () => {

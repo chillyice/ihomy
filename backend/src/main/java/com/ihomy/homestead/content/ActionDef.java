@@ -100,9 +100,22 @@ public record ActionDef(
     /** 战斗档:敌人战力与档位(胜负判定见计划 §6.3) */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BattleDef(@JsonProperty("power") int power,
-                            @JsonProperty("kind") String kind) {
+                            @JsonProperty("kind") String kind,
+                            @JsonProperty("name") String name,
+                            @JsonProperty("name_en") String nameEn,
+                            @JsonProperty("weak") List<AttackType> weak,
+                            @JsonProperty("tough") List<AttackType> tough,
+                            @JsonProperty("dodge") AttackType.Group dodge,
+                            @JsonProperty("move") AttackType move) {
 
         public BattleDef {
+            weak = List.copyOf(weak);
+            tough = List.copyOf(tough);
+            if (name == null || name.isBlank() || nameEn == null || nameEn.isBlank() || dodge == null || move == null
+                    || weak.size() != 2 || tough.size() != 2
+                    || java.util.stream.Stream.concat(weak.stream(), tough.stream()).distinct().count() != 4) {
+                throw new IllegalArgumentException("Incomplete monster profile: " + name);
+            }
             kind = kind == null || kind.isBlank() ? BATTLE_NORMAL : kind;
         }
     }

@@ -8,9 +8,31 @@
       </header>
       <p v-if="row.state !== 'READY'" class="hs-card-tag" :class="'is-' + row.state.toLowerCase()">{{ row.tagText }}</p>
       <p class="hs-card-line">{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}</p>
-      <p v-if="row.battleText" class="hs-card-line is-battle">
-        {{ row.battleText }}<em v-if="row.battleWinText" class="hs-card-win"> · {{ row.battleWinText }}</em>
-      </p>
+      <template v-if="row.battleText">
+        <p class="hs-card-line is-battle">{{ row.battleText }} · {{ $t('games.homestead.weakTo', { types: row.weakText }) }}</p>
+        <details class="hs-defenses">
+          <summary>{{ $t('games.homestead.compareStyles') }}</summary>
+          <table>
+            <thead>
+              <tr>
+                <th v-for="column in ['style', 'hit', 'evade', 'resist']" :key="column" scope="col">
+                  {{ $t('games.homestead.defenseColumns.' + column) }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="defense in row.defenseRows" :key="defense.type">
+                <th scope="row">
+                  {{ defense.name }} <small v-if="defense.equipped">({{ $t('games.homestead.current') }})</small>
+                </th>
+                <td>{{ defense.hitBp / 100 }}%</td>
+                <td>{{ defense.dodgeBp / 100 }}%</td>
+                <td>{{ defense.resistBp / 100 }}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </details>
+      </template>
       <div v-if="row.inputs.length" class="hs-recipe-line">
         <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
         <button v-for="need in row.inputs" :key="need.item" class="hs-mini" @click="$emit('inspect', need.item)">
@@ -62,3 +84,22 @@ const tiles = computed(() =>
   })),
 )
 </script>
+
+<style scoped>
+.hs-defenses summary {
+  cursor: pointer;
+}
+.hs-defenses table {
+  margin-block: 0.5rem;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.hs-defenses th,
+.hs-defenses td {
+  text-align: end;
+  padding: 0.2rem;
+}
+.hs-defenses th:first-child {
+  text-align: start;
+}
+</style>

@@ -10,9 +10,6 @@ export const SKILL_COMBAT = 'COMBAT'
 /** 服务端常量镜像(与 HomesteadConst 一致,只在显示层用) */
 export const SPEED_BASE_BP = 10000
 export const LEVEL_STEP_BP = 100
-export const BATTLE_JITTER_MIN = 9000
-export const BATTLE_JITTER_SPAN = 2001
-export const BATTLE_POWER_WEIGHT = 3
 
 /** 压缩数字(铜板/指数都能到很长的位数) */
 export function formatCompact(value, locale = 'zh-CN') {
@@ -61,27 +58,11 @@ export function msPerItem(action, level, bonusBp = 0) {
   return Math.max(1, Math.ceil((baseMs * SPEED_BASE_BP) / speedBp(level, bonusBp)))
 }
 
-/** 战斗评分(与 HomesteadEngine.battleScore 同口径):等级×4 + 战力×3(战力吃 POWER 加成) */
-export function battleScore(level, power, powerBp = 0) {
-  const lv = Math.max(1, Number(level) || 1)
-  const base = Math.max(0, Number(power) || 0)
-  const bp = Math.max(0, Number(powerBp) || 0)
-  const scaled = Math.floor((base * (SPEED_BASE_BP + bp)) / SPEED_BASE_BP)
-  return lv * 4 + scaled * BATTLE_POWER_WEIGHT
-}
-
-/**
- * 胜率(万分比,展示用):抖动在 [9000,11000] bp 均匀分布,score×jitter ≥ enemy×10000 即胜。
- * 真实结算仍用服务端按 mix64 掷出的那一份 jitter,/state 的 combat.winBp 也是同一式子。
- */
-export function battleWinBp(score, enemy) {
-  const s = Math.max(1, Number(score) || 1)
-  const e = Math.max(0, Number(enemy) || 0)
-  if (e <= 0) return SPEED_BASE_BP
-  const need = Math.ceil((SPEED_BASE_BP * e) / s)
-  if (need <= BATTLE_JITTER_MIN) return SPEED_BASE_BP
-  if (need > BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - 1) return 0
-  return Math.floor(((BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - need) * SPEED_BASE_BP) / BATTLE_JITTER_SPAN)
+/** Inspect server-provided defenses, including an unarmed row only while unarmed. */
+export function battleDefenses(battle, equipped = 'UNARMED') {
+  return Object.entries(battle?.defenses || {})
+    .filter(([type]) => type !== 'UNARMED' || equipped === type)
+    .map(([type, defense]) => ({ type, ...defense, equipped: type === equipped }))
 }
 
 /**

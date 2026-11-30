@@ -33,7 +33,7 @@ class HomesteadContentTest {
         assertEquals(324, CONTENT.items().size());
         assertEquals(298, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
-        assertEquals(53, CONTENT.equipment().size(), "48 件常规装备 + 2 件行囊 + 3 件任务装备");
+        assertEquals(96, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(12, CONTENT.affixPool().size());
@@ -108,8 +108,9 @@ class HomesteadContentTest {
         });
         assertEquals(HomesteadConst.GEAR_FAMILIES.size(), perFamily.size());
         perFamily.forEach((family, count) -> {
-            assertEquals(HomesteadConst.GEAR_PER_FAMILY, count, "家族件数不符:" + family);
-            assertEquals(HomesteadConst.GEAR_PER_FAMILY - 1, craftedPerFamily.getOrDefault(family, 0),
+            int expected = "WEAPON".equals(family) ? 47 : HomesteadConst.GEAR_PER_FAMILY;
+            assertEquals(expected, count, "家族件数不符:" + family);
+            assertEquals(expected - 1, craftedPerFamily.getOrDefault(family, 0),
                     "每家族应 3 件打造档:" + family);
         });
         assertEquals(HomesteadConst.CARRY_BLUEPRINTS,

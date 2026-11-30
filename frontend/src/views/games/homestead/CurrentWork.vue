@@ -17,8 +17,8 @@
       </el-button>
     </div>
     <p v-if="combat" class="hs-now-battle">
-      {{ $t('games.homestead.battleKind.' + combat.kind) }} · {{ $t('games.homestead.battleEnemy', { p: combat.enemy }) }} ·
-      {{ $t('games.homestead.battleWin', { p: combatWinPercent }) }}
+      {{ pickName(currentAction?.battle, locale) }} · {{ $t('games.homestead.attackTypes.' + attackStyle) }} ·
+      {{ $t('games.homestead.hitChance', { p: combat.hitBp / 100 }) }}
     </p>
     <div v-if="currentAction" class="hs-progress">
       <i v-if="currentAction && !currentMaterialsOut" class="hs-progress-fill" :style="progressStyle"></i>
@@ -47,7 +47,7 @@ defineProps({
   buffRows: null,
   busy: null,
   combat: null,
-  combatWinPercent: null,
+  attackStyle: null,
   currentAction: null,
   currentIcon: null,
   currentMaterialsOut: null,

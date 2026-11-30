@@ -802,7 +802,8 @@ public class HomesteadContent {
             }
         }
 
-        int expectedGear = HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
+        int extraWeapons = 4 * AttackType.values().length - 1;
+        int expectedGear = extraWeapons + HomesteadConst.GEAR_FAMILIES.size() * HomesteadConst.GEAR_PER_FAMILY
                 + HomesteadConst.CARRY_BLUEPRINTS + HomesteadConst.TASK_BLUEPRINTS;
         if (equipment.size() != expectedGear) {
             throw new IllegalStateException("homestead content 非法:装备数量应为 " + expectedGear + " 件(主线 "
@@ -819,6 +820,9 @@ public class HomesteadContent {
             boolean task = HomesteadConst.TASK_SLOTS.contains(family);
             if (!carry && !task && !HomesteadConst.GEAR_FAMILIES.contains(family)) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 部位未知 " + gear.slot());
+            }
+            if ("WEAPON".equals(family) != (gear.attackType() != null)) {
+                throw new IllegalStateException("Invalid weapon style: " + gear.code());
             }
             perFamily.merge(family, 1, Integer::sum);
             if (!HomesteadConst.SOURCE_CRAFT.equals(gear.source()) && !HomesteadConst.SOURCE_DROP.equals(gear.source())
@@ -947,7 +951,8 @@ public class HomesteadContent {
             }
             boolean carry = HomesteadConst.CARRY_FAMILY.equals(family);
             int want = carry ? HomesteadConst.CARRY_BLUEPRINTS : HomesteadConst.GEAR_PER_FAMILY;
-            int wantCrafted = carry ? 0 : HomesteadConst.GEAR_PER_FAMILY - 1;
+            if ("WEAPON".equals(family)) want += extraWeapons;
+            int wantCrafted = carry ? 0 : want - 1;
             if (count != want) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 装备数量应为 " + want);
             }

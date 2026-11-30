@@ -25,6 +25,7 @@ import com.ihomy.entity.HomesteadTool;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
+import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.BuildingDef;
 import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
@@ -41,6 +42,7 @@ import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadCarryRules;
 import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
+import com.ihomy.homestead.core.HomesteadDuel;
 import com.ihomy.homestead.core.HomesteadIndex;
 import com.ihomy.homestead.core.HomesteadLoot;
 import com.ihomy.homestead.core.HomesteadMarket;
@@ -194,7 +196,7 @@ public class HomesteadService {
         if (allowOp(userId, opId)) {
             if (!action.code().equals(profile.player.getActionCode())) {
                 profile.player.setActionCode(action.code());
-                profile.player.setActionSeq(0L);
+                profile.player.setActionSeq(action.battle() == null ? 0L : nz(profile.player.getTotalBattles()));
                 profile.player.setActionProgressMs(0L);
                 profile.player.setLastSettleAt(now());
                 playerMapper.updateProgress(profile.player);
@@ -2832,7 +2834,7 @@ public class HomesteadService {
                     Math.max(1L, nowMs - windowStart),
                     nz(profile.player.getUserId()),
                     rareSince,
-                    HomesteadBonus.powerOf(content, wornList(profile)));
+                    action.battle() == null ? null : combatLoadout(profile));
             settle = HomesteadEngine.settle(input, content);
             if (settle.completions() > 0) {
                 applyItems(profile, settle.gained(), settle.consumed());
@@ -3123,36 +3125,15 @@ public class HomesteadService {
 
     // ------------------------------------------------------------------ 状态组装
 
-    /**
-     * 战斗动作的战力对照:评分 = 等级×4 + 战力×3,敌人战力来自内容档;
-     * 胜率按抖动区间 [9000,11000] 的均匀分布折算成万分比,只用于展示(结算仍用实际掷点)。
-     */
-    private Map<String, Object> combatView(Profile profile, ActionDef current,
-                                           HomesteadBonus.Bonus bonus, int power) {
-        if (current == null || current.battle() == null) {
-            return null;
-        }
-        int level = skillOf(profile, current.skill()).getLevel();
-        long score = HomesteadEngine.battleScore(level, power, bonus.powerBp());
-        int enemy = current.battle().power();
-        long need = enemy <= 0 ? 0 : (HomesteadConst.BP_BASE * enemy + score - 1) / score;
-        long min = HomesteadEngine.BATTLE_JITTER_MIN;
-        long span = HomesteadEngine.BATTLE_JITTER_SPAN;
-        int winBp;
-        if (need <= min) {
-            winBp = 10_000;
-        } else if (need > min + span - 1) {
-            winBp = 0;
-        } else {
-            winBp = (int) ((min + span - need) * 10_000 / span);
-        }
-        Map<String, Object> view = new LinkedHashMap<>();
-        view.put("score", score);
-        view.put("power", power);
-        view.put("enemy", enemy);
-        view.put("kind", current.battle().kind());
-        view.put("winBp", winBp);
-        return view;
+    private AttackType equippedWeapon(Profile profile) {
+        HomesteadWear slot = wearRow(profile, "WEAPON");
+        HomesteadGear gear = slot == null || slot.getGearId() == null ? null : gearById(profile, slot.getGearId());
+        EquipmentDef def = gear == null ? null : content.gear(gear.getGearCode());
+        return def == null ? null : def.attackType();
+    }
+
+    private HomesteadDuel.Loadout combatLoadout(Profile profile) {
+        return new HomesteadDuel.Loadout(equippedWeapon(profile), HomesteadBonus.attrsOf(content, wornList(profile)));
     }
 
     private Map<String, Object> snapshot(Profile profile, HomesteadEngine.SettleResult settle) {
@@ -3297,8 +3278,9 @@ public class HomesteadService {
         out.put("wear", wear);
         out.put("power", power);
         out.put("attrs", attrView(HomesteadBonus.attrsOf(content, worn)));
-        // 当前动作是战斗时下发战力对照(评分/敌人战力/胜率下限),前端据此显示「能不能打」
-        out.put("combat", combatView(profile, current, bonus, power));
+        AttackType weapon = equippedWeapon(profile);
+        out.put("attackType", weapon == null ? "UNARMED" : weapon.name());
+        out.put("combat", current == null || current.battle() == null ? null : HomesteadDuel.matchup(current.battle(), weapon));
         out.put("sets", setViews(profile, worn));
         out.put("loadouts", loadoutViews(profile));
         out.put("expedition", expeditionView(profile, nowMs));
@@ -4047,6 +4029,15 @@ public class HomesteadService {
                 Map<String, Object> battle = new LinkedHashMap<>();
                 battle.put("power", def.battle().power());
                 battle.put("kind", def.battle().kind());
+                battle.put("name", def.battle().name());
+                battle.put("nameEn", def.battle().nameEn());
+                battle.put("move", def.battle().move());
+                Map<String, HomesteadDuel.Matchup> defenses = new LinkedHashMap<>();
+                for (AttackType type : AttackType.values()) {
+                    defenses.put(type.name(), HomesteadDuel.matchup(def.battle(), type));
+                }
+                defenses.put("UNARMED", HomesteadDuel.matchup(def.battle(), null));
+                battle.put("defenses", defenses);
                 view.put("battle", battle);
             }
             view.put("yields", amountViews(def.yields()));
@@ -4110,6 +4101,7 @@ public class HomesteadService {
             view.put("requireLevel", def.requireLevel());
             view.put("source", def.source());
             view.put("power", def.power());
+            view.put("attackType", def.attackType());
             view.put("set", def.set());
             view.put("name", def.name());
             view.put("nameEn", def.nameEn());

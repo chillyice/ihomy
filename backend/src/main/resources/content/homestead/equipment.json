@@ -9099,7 +9099,8 @@
           ]
         }
       ],
-      "craft_skill": "SMITH"
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
     },
     {
       "code": "IRON_SWORD",
@@ -9231,7 +9232,8 @@
           ]
         }
       ],
-      "craft_skill": "SMITH"
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
     },
     {
       "code": "STEEL_SWORD",
@@ -9363,7 +9365,8 @@
           ]
         }
       ],
-      "craft_skill": "SMITH"
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
     },
     {
       "code": "STAR_SABRE",
@@ -9482,7 +9485,5991 @@
             }
           ]
         }
-      ]
+      ],
+      "attack_type": "SLASH"
+    },
+    {
+      "code": "APPRENTICE_THRUST",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "短矛",
+      "name_en": "Spear",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PEBBLE",
+            "qty": 4
+          },
+          {
+            "item": "PINE_TWIG",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PEBBLE",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THRUST"
+    },
+    {
+      "code": "HONED_THRUST",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制短矛",
+      "name_en": "Fine Spear",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "WOLF_FANG",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THRUST"
+    },
+    {
+      "code": "MASTER_THRUST",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品短矛",
+      "name_en": "Masterwork Spear",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "DEER_ANTLER",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DEER_ANTLER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THRUST"
+    },
+    {
+      "code": "HEIRLOOM_THRUST",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世短矛",
+      "name_en": "Heirloom Spear",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THRUST"
+    },
+    {
+      "code": "APPRENTICE_BASH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "圆盾",
+      "name_en": "Round shield",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PINE_TWIG",
+            "qty": 4
+          },
+          {
+            "item": "FLAX",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BASH"
+    },
+    {
+      "code": "HONED_BASH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制圆盾",
+      "name_en": "Fine Round shield",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BASH"
+    },
+    {
+      "code": "MASTER_BASH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品圆盾",
+      "name_en": "Masterwork Round shield",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "TIGER_BONE",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "TIGER_BONE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BASH"
+    },
+    {
+      "code": "HEIRLOOM_BASH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世圆盾",
+      "name_en": "Heirloom Round shield",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "JIAO_SINEW",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BASH"
+    },
+    {
+      "code": "HONED_SLASH",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制长刀",
+      "name_en": "Fine Sabre",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "WOLF_FANG",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
+    },
+    {
+      "code": "MASTER_SLASH",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品长刀",
+      "name_en": "Masterwork Sabre",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "WOLF_FANG",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
+    },
+    {
+      "code": "HEIRLOOM_SLASH",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世长刀",
+      "name_en": "Heirloom Sabre",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "SLASH"
+    },
+    {
+      "code": "APPRENTICE_METAL",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "鸣金铃",
+      "name_en": "Metal chime",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PEBBLE",
+            "qty": 4
+          },
+          {
+            "item": "PINE_TWIG",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PEBBLE",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "METAL"
+    },
+    {
+      "code": "HONED_METAL",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制鸣金铃",
+      "name_en": "Fine Metal chime",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "WOLF_FANG",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "METAL"
+    },
+    {
+      "code": "MASTER_METAL",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品鸣金铃",
+      "name_en": "Masterwork Metal chime",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "BRONZE_BELL",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "BRONZE_BELL",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "METAL"
+    },
+    {
+      "code": "HEIRLOOM_METAL",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世鸣金铃",
+      "name_en": "Heirloom Metal chime",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "METAL"
+    },
+    {
+      "code": "APPRENTICE_WOOD",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "青枝杖",
+      "name_en": "Greenwood staff",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PINE_TWIG",
+            "qty": 4
+          },
+          {
+            "item": "FLAX",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "WOOD"
+    },
+    {
+      "code": "HONED_WOOD",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制青枝杖",
+      "name_en": "Fine Greenwood staff",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "WOOD"
+    },
+    {
+      "code": "MASTER_WOOD",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品青枝杖",
+      "name_en": "Masterwork Greenwood staff",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "PEACH_NAIL",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PEACH_NAIL",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "WOOD"
+    },
+    {
+      "code": "HEIRLOOM_WOOD",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世青枝杖",
+      "name_en": "Heirloom Greenwood staff",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "JIAO_SINEW",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "WOOD"
+    },
+    {
+      "code": "APPRENTICE_WATER",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "潮纹珠",
+      "name_en": "Tide pearl",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "WILD_BERRY",
+            "qty": 4
+          },
+          {
+            "item": "TALISMAN_ASH",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "WATER"
+    },
+    {
+      "code": "HONED_WATER",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制潮纹珠",
+      "name_en": "Fine Tide pearl",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "YIN_JADE",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "YIN_JADE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "WATER"
+    },
+    {
+      "code": "MASTER_WATER",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品潮纹珠",
+      "name_en": "Masterwork Tide pearl",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "YIN_JADE",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "YIN_JADE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "WATER"
+    },
+    {
+      "code": "HEIRLOOM_WATER",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世潮纹珠",
+      "name_en": "Heirloom Tide pearl",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "NINE_NETHER_PEARL",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "WATER"
+    },
+    {
+      "code": "APPRENTICE_FIRE",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "引火符",
+      "name_en": "Ember talisman",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "WILD_BERRY",
+            "qty": 4
+          },
+          {
+            "item": "TALISMAN_ASH",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "FIRE"
+    },
+    {
+      "code": "HONED_FIRE",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制引火符",
+      "name_en": "Fine Ember talisman",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "YIN_JADE",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "YIN_JADE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "FIRE"
+    },
+    {
+      "code": "MASTER_FIRE",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品引火符",
+      "name_en": "Masterwork Ember talisman",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "SOUL_FIRE",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "SOUL_FIRE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "FIRE"
+    },
+    {
+      "code": "HEIRLOOM_FIRE",
+      "slot": "WEAPON",
+      "skill": "ALCHEMY",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世引火符",
+      "name_en": "Heirloom Ember talisman",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "NINE_NETHER_PEARL",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "NINE_NETHER_PEARL",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "ALCHEMY",
+      "attack_type": "FIRE"
+    },
+    {
+      "code": "APPRENTICE_EARTH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "镇土印",
+      "name_en": "Earth seal",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PINE_TWIG",
+            "qty": 4
+          },
+          {
+            "item": "FLAX",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "EARTH"
+    },
+    {
+      "code": "HONED_EARTH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制镇土印",
+      "name_en": "Fine Earth seal",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "EARTH"
+    },
+    {
+      "code": "MASTER_EARTH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品镇土印",
+      "name_en": "Masterwork Earth seal",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "DEMON_CRYSTAL",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DEMON_CRYSTAL",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "EARTH"
+    },
+    {
+      "code": "HEIRLOOM_EARTH",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世镇土印",
+      "name_en": "Heirloom Earth seal",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "JIAO_SINEW",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "EARTH"
+    },
+    {
+      "code": "APPRENTICE_BOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "竹背弓",
+      "name_en": "Bamboo bow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PINE_TWIG",
+            "qty": 4
+          },
+          {
+            "item": "FLAX",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BOW"
+    },
+    {
+      "code": "HONED_BOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制竹背弓",
+      "name_en": "Fine Bamboo bow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BOW"
+    },
+    {
+      "code": "MASTER_BOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品竹背弓",
+      "name_en": "Masterwork Bamboo bow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BOW"
+    },
+    {
+      "code": "HEIRLOOM_BOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世竹背弓",
+      "name_en": "Heirloom Bamboo bow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "JIAO_SINEW",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "BOW"
+    },
+    {
+      "code": "APPRENTICE_CROSSBOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "机弩",
+      "name_en": "Crossbow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PINE_TWIG",
+            "qty": 4
+          },
+          {
+            "item": "FLAX",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "CROSSBOW"
+    },
+    {
+      "code": "HONED_CROSSBOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制机弩",
+      "name_en": "Fine Crossbow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "PHEASANT_FEATHER",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PHEASANT_FEATHER",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "CROSSBOW"
+    },
+    {
+      "code": "MASTER_CROSSBOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品机弩",
+      "name_en": "Masterwork Crossbow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "WATCH_TALISMAN",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WATCH_TALISMAN",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "CROSSBOW"
+    },
+    {
+      "code": "HEIRLOOM_CROSSBOW",
+      "slot": "WEAPON",
+      "skill": "CRAFT",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世机弩",
+      "name_en": "Heirloom Crossbow",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "JIAO_SINEW",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "JIAO_SINEW",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "CRAFT",
+      "attack_type": "CROSSBOW"
+    },
+    {
+      "code": "APPRENTICE_THROW",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 1,
+      "source": "CRAFT",
+      "power": 3,
+      "set": "GROVE",
+      "name": "飞环",
+      "name_en": "Throwing ring",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 40,
+        "materials": [
+          {
+            "item": "PEBBLE",
+            "qty": 4
+          },
+          {
+            "item": "PINE_TWIG",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "PEBBLE",
+          "qty": 1
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THROW"
+    },
+    {
+      "code": "HONED_THROW",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 37,
+      "source": "CRAFT",
+      "power": 40,
+      "set": "GROVE",
+      "name": "精制飞环",
+      "name_en": "Fine Throwing ring",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 12000,
+        "materials": [
+          {
+            "item": "WOLF_FANG",
+            "qty": 8
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 12
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 4
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "WOLF_FANG",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THROW"
+    },
+    {
+      "code": "MASTER_THROW",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 75,
+      "source": "CRAFT",
+      "power": 65,
+      "set": "GROVE",
+      "name": "上品飞环",
+      "name_en": "Masterwork Throwing ring",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 54000,
+        "materials": [
+          {
+            "item": "LEOPARD_HIDE",
+            "qty": 18
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 7
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 7
+          },
+          {
+            "item": "AGATE",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "LEOPARD_HIDE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THROW"
+    },
+    {
+      "code": "HEIRLOOM_THROW",
+      "slot": "WEAPON",
+      "skill": "SMITH",
+      "require_level": 100,
+      "source": "CRAFT",
+      "power": 90,
+      "set": "GROVE",
+      "name": "传世飞环",
+      "name_en": "Heirloom Throwing ring",
+      "desc": "装备后提高战斗工作与探险的战力。",
+      "desc_en": "Equip to increase power for combat and expeditions.",
+      "effects": [
+        {
+          "kind": "POWER",
+          "target": "COMBAT",
+          "bp": 150
+        }
+      ],
+      "craft": {
+        "coins": 160000,
+        "materials": [
+          {
+            "item": "DRAGON_SCALE",
+            "qty": 48
+          },
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 16
+          },
+          {
+            "item": "IRON_BRACKET",
+            "qty": 16
+          },
+          {
+            "item": "AGATE",
+            "qty": 2
+          },
+          {
+            "item": "STAR_DUST",
+            "qty": 1
+          }
+        ]
+      },
+      "dismantle": [
+        {
+          "item": "DRAGON_SCALE",
+          "qty": 2
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 1200,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 1400,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 1600,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 1800,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 9
+            }
+          ]
+        },
+        {
+          "coins": 2000,
+          "materials": [
+            {
+              "item": "STEEL_INGOT",
+              "qty": 10
+            }
+          ]
+        }
+      ],
+      "craft_skill": "SMITH",
+      "attack_type": "THROW"
     }
   ],
   "rarities": [

@@ -24,8 +24,7 @@ import {
 import {
   actionBonus,
   actionState,
-  battleScore,
-  battleWinBp,
+  battleDefenses,
   bpToPercent,
   buffRemainingMs,
   chancePercent,
@@ -102,9 +101,10 @@ export function useHomestead() {
   const power = computed(() => Number(state.value?.power) || 0)
   /** 穿戴聚合三维(服务端按件折好再求和,右栏属性段直接展示) */
   const attributeSummary = computed(() => attrsTextOf(state.value?.attrs))
-  /** 当前动作是战斗时,服务端下发战力对照(评分/敌人战力/胜率万分比);其它动作是 null */
   const combat = computed(() => state.value?.combat || null)
-  const combatWinPercent = computed(() => Math.round((Number(combat.value?.winBp) || 0) / 100))
+  const attackStyle = computed(() => state.value?.attackType || 'UNARMED')
+  const styleName = (type) => t('games.homestead.attackTypes.' + type)
+  const weaponSlotName = (def) => (def.attackType ? slotName(def.slot) + ' · ' + styleName(def.attackType) : slotName(def.slot))
   const index = computed(() => Number(state.value?.index) || 0)
   const currentCode = computed(() => player.value.actionCode || null)
   const compact = (value) => formatCompact(value, locale.value)
@@ -365,15 +365,18 @@ export function useHomestead() {
         toolText: tool
           ? pickName(tool, locale.value) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length })
           : '',
-        // 战斗动作:对手战力 + 档位,以及按当前等级/战力折算的胜率(展示口径,结算仍走服务端掷点)
         battleText: battle
-          ? t('games.homestead.battleEnemy', { p: battle.power }) + ' · ' + t('games.homestead.battleKind.' + battle.kind)
+          ? [
+              pickName(battle, locale.value),
+              t('games.homestead.battleKind.' + battle.kind),
+              t('games.homestead.enemyMove', { style: styleName(battle.move) }),
+            ].join(' · ')
           : '',
-        battleWinText: battle
-          ? t('games.homestead.battleWin', {
-              p: Math.round(battleWinBp(battleScore(level, power.value, bonus.value.powerBp), battle.power) / 100),
-            })
-          : '',
+        defenseRows: battleDefenses(battle, attackStyle.value).map((entry) => ({ ...entry, name: styleName(entry.type) })),
+        weakText: Object.entries(battle?.defenses || {})
+          .filter(([, value]) => value.resistBp < 0)
+          .map(([type]) => styleName(type))
+          .join(listSep.value),
       }
     }),
   )
@@ -812,7 +815,7 @@ export function useHomestead() {
         code: row.code,
         name: pickName(def, locale.value),
         family: def.slot,
-        slotName: slotName(def.slot),
+        slotName: weaponSlotName(def),
         quality: row.quality,
         qualityText: pickName(rarity, locale.value),
         power: Number(row.power) || 0,
@@ -906,7 +909,7 @@ export function useHomestead() {
           craftSkill: def.craftSkill,
           desc: pickDesc(def, locale.value),
           name: pickName(def, locale.value),
-          slotName: slotName(def.slot),
+          slotName: weaponSlotName(def),
           power: Number(def.power) || 0,
           setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
           effectText: effectsText(def.effects),
@@ -2001,7 +2004,7 @@ export function useHomestead() {
     power,
     attributeSummary,
     combat,
-    combatWinPercent,
+    attackStyle,
     index,
     currentCode,
     compact,

@@ -1,6 +1,11 @@
 package com.ihomy.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import com.ihomy.entity.HomesteadBuilding;
+import com.ihomy.entity.HomesteadGear;
+import com.ihomy.entity.HomesteadWear;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
@@ -33,9 +38,10 @@ class HomesteadConstructionTest {
     private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
     private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
     private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
+    private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
-            tools, gears, mock(HomesteadWearMapper.class), sites,
+            tools, gears, wear, sites,
             mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
             mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
@@ -81,6 +87,31 @@ class HomesteadConstructionTest {
         assertEquals(0L, site.getFinishAt());
         assertEquals(596640L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
+    }
+
+    @Test
+    void switchingWeaponsChangesTheActiveMatchupAndRestartContinuesTheBattleSequence() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadWear.class);
+        var slot = new HomesteadWear();
+        slot.setUserId(USER);
+        slot.setSlotCode("WEAPON");
+        when(wear.selectList(any())).thenReturn(List.of(slot));
+        var bow = new HomesteadGear();
+        bow.setId(73L);
+        bow.setGearCode("APPRENTICE_BOW");
+        bow.setQuality("COMMON");
+        when(gears.selectList(any())).thenReturn(List.of(bow));
+        player.setTotalBattles(15L);
+        var bare = service.startAction(USER, 1L, "HUNT_RABBIT", null);
+        assertEquals("UNARMED", bare.get("attackType"));
+        assertEquals(15L, player.getActionSeq());
+        var armed = service.wear(USER, 1L, "WEAPON", bow.getId(), null);
+        assertEquals("BOW", armed.get("attackType"));
+        assertEquals(com.ihomy.homestead.core.HomesteadDuel.matchup(content.action("HUNT_RABBIT").battle(),
+                com.ihomy.homestead.content.AttackType.BOW), armed.get("combat"));
+        service.stop(USER, 1L, null);
+        service.startAction(USER, 1L, "HUNT_RABBIT", null);
+        assertEquals(15L, player.getActionSeq());
     }
 
     private void stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {

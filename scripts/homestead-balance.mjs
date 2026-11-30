@@ -12,7 +12,7 @@
  *   [3] 净收益:采集 Σ卖价÷耗时、加工 (产出−投入)÷耗时,按档打印,不达标只报黄
  *   [4] 稀有期望时长:按 items.json 的 expected_hours 与动作耗时反算的 ppm,
  *       逐件核对 2h / 12h / 300h(§7.2),偏差 >10% 报红
- *   [5] 战斗:敌人战力随档单调、胜率公式与 1 万次抖动模拟一致、修具石掉率
+ *   [5] 战斗:敌人强度随档单调、逐怪弱点与抗性、修具石掉率
  *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
  *   [6] 任务:每档奖励系数(= 净产出百分比,目标 ≤15%)、凭证收支、兑换类型与访客池合法
  *
@@ -295,9 +295,6 @@ function rareHours() {
 // ---------------- [5] 战斗 ----------------
 /** 与 HomesteadEngine 同口径的常量(改引擎这三个必须同步改这里) */
 const BP = 10000;
-const BATTLE_JITTER_MIN = 9000;
-const BATTLE_JITTER_SPAN = 2001;
-const BATTLE_POWER_WEIGHT = 3;
 /** 修具石:普通 35%×1、精英 50%×2、首领必掉 3(档位未知按普通算) */
 const STONE_RULE = {
   NORMAL: { chanceBp: 3500, qty: 1 },
@@ -323,25 +320,6 @@ function simulateMean(runOnce) {
   };
 }
 
-/** 评分:等级 × 4 + 战力 × 3(战力吃 powerBp,这里只算白板) */
-function battleScore(level, power) {
-  return Math.max(1, level) * 4 + Math.max(0, power) * BATTLE_POWER_WEIGHT;
-}
-
-/**
- * 解析胜率(万分比):抖动 9000..11000 均匀,score × jitter ≥ enemy × 10000 即胜。
- * 与 HomesteadService.combatView / 前端 battleWinBp 同一口径。
- */
-function winBp(score, enemy) {
-  const s = Math.max(1, score);
-  const e = Math.max(0, enemy);
-  if (e <= 0) return BP;
-  const need = Math.ceil((BP * e) / s);
-  if (need <= BATTLE_JITTER_MIN) return BP;
-  if (need > BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - 1) return 0;
-  return Math.floor(((BATTLE_JITTER_MIN + BATTLE_JITTER_SPAN - need) * BP) / BATTLE_JITTER_SPAN);
-}
-
 /** 确定性伪随机(mulberry32):模拟只用它,不用 Math.random,保证脚本可复现 */
 function makeRand(seed) {
   let a = seed >>> 0;
@@ -352,17 +330,6 @@ function makeRand(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return (t ^ (t >>> 14)) >>> 0;
   };
-}
-
-/** 模拟一组胜率并返回万分比 */
-function simulateWinBp(score, enemy, draws, seed) {
-  const rand = makeRand(seed);
-  let wins = 0;
-  for (let i = 0; i < draws; i++) {
-    const jitter = BATTLE_JITTER_MIN + (rand() % BATTLE_JITTER_SPAN);
-    if (score * jitter >= enemy * BP) wins += 1;
-  }
-  return Math.round((wins * BP) / draws);
 }
 
 function simulateStoneBp(kind, draws, seed) {
@@ -382,7 +349,7 @@ function pct(bp) {
 }
 
 function battleReport() {
-  console.log(`\n[5] 战斗(§6.3:${DRAWS} 次确定性模拟,解析值与模拟值偏差 <1%)`);
+  console.log(`\n[5] 战斗工作对照与修具石掉率`);
   const combatSkills = skillsDoc.skills
     .filter((skill) => skill.kind === "COMBAT")
     .map((skill) => skill.code);
@@ -402,41 +369,11 @@ function battleReport() {
     if (!climbing) {
       red.push(`${code} 的敌人战力未随档位严格递增:${powers.join(",")}`);
     }
-    // 取首末两档看「裸装胜率 / 半数胜率所需战力」,判断内容标定是否合理
-    for (const action of [ladder[0], ladder[ladder.length - 1]]) {
-      const bare = winBp(battleScore(action.level, 0), action.battle.power);
-      const need = Math.max(
-        0,
-        Math.ceil(
-          (action.battle.power - battleScore(action.level, 0)) /
-            BATTLE_POWER_WEIGHT,
-        ),
-      );
-      console.log(
-        `    档 ${String(action.level).padStart(3)} ${action.battle.kind.padEnd(6)} 敌人 ${String(action.battle.power).padStart(4)} · 裸装胜率 ${pct(bare).padStart(6)} · 半数胜率需战力 ${need}`,
-      );
-    }
-  }
-
-  // 5.2 胜率公式 vs 模拟(覆盖 80%..120% 的战力比)
-  console.log(
-    `  胜率公式 vs 模拟(评分 1000 对敌人 800..1250;${SEED_ROUNDS} × ${DRAWS} 次取均值):`,
-  );
-  const RATIOS = [0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.25];
-  let worstWin = 0;
-  for (const ratio of RATIOS) {
-    const enemy = Math.round(1000 / ratio);
-    const analytic = winBp(1000, enemy);
-    const sim = simulateMean((seed) => simulateWinBp(1000, enemy, DRAWS, seed));
-    const diff = Math.abs(sim.mean - analytic);
-    worstWin = Math.max(worstWin, diff);
-    console.log(
-      `    评分/敌人 ${(1000 / enemy).toFixed(2)} 解析 ${pct(analytic).padStart(6)} 模拟 ${pct(sim.mean).padStart(6)}(单轮 ${pct(sim.min)}–${pct(sim.max)}) 偏差 ${(diff / 100).toFixed(2)}%`,
-    );
-    if (diff > 100) {
-      red.push(
-        `胜率模拟偏差 ${(diff / 100).toFixed(2)}% > 1%(评分 1000 对 ${enemy},均值 ${pct(sim.mean)} vs 解析 ${pct(analytic)})`,
-      );
+    for (const action of actions.filter(row => row.skill === code)) {
+      const {weak, tough} = action.battle;
+      if (!weak?.length || !tough?.length || new Set([...weak, ...tough]).size !== 4) {
+        red.push(action.code + " 缺少独立的弱点与抗性");
+      }
     }
   }
 
@@ -491,9 +428,9 @@ function battleReport() {
     }
   }
 
-  if (worstWin > 100 || worstStone > 100) {
+  if (worstStone > 100) {
     console.log(
-      `  ← 最大偏差:胜率 ${(worstWin / 100).toFixed(2)}%、石头 ${(worstStone / 100).toFixed(2)}%`,
+      `  ← 修具石最大偏差  ${(worstStone / 100).toFixed(2)}%`,
     );
   }
 }
