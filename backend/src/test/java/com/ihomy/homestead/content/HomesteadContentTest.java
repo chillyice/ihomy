@@ -30,8 +30,8 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(286, CONTENT.items().size());
-        assertEquals(296, CONTENT.actions().size());
+        assertEquals(288, CONTENT.items().size());
+        assertEquals(298, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(53, CONTENT.equipment().size(), "48 件常规装备 + 2 件行囊 + 3 件任务装备");
         assertEquals(5, CONTENT.rarities().size());
@@ -342,6 +342,31 @@ class HomesteadContentTest {
                 ActionDef action = CONTENT.action(building.unlockAction());
                 assertNotNull(action, "场地解锁的动作不存在:" + building.code());
                 assertEquals(building.code(), action.requireBuilding(), "动作与场地门槛不一致:" + action.code());
+            }
+        }
+    }
+
+    @Test
+    void constructionTakesRealDaysEvenWithAllMaterialsReady() {
+        long day = java.time.Duration.ofDays(1).toMillis();
+        long start = 123456789L;
+        long now = start;
+        for (int level = 0; level < 10; level++) now = CONTENT.constructionSchedule(level).finishAt(now);
+        assertEquals(121 * day, now - start);
+        assertEquals(start, CONTENT.constructionSchedule(0).constructionAt(start));
+        assertEquals(start + day, CONTENT.constructionSchedule(0).finishAt(start));
+        assertEquals(start + 10 * day, CONTENT.constructionSchedule(9).constructionAt(start));
+        assertEquals(start + 31 * day, CONTENT.constructionSchedule(9).finishAt(start));
+        var step = CONTENT.building("LUMBER_YARD").nextStep(9);
+        assertEquals(1403360L, step.coins());
+        assertEquals(Map.of("CAMPHOR_WOOD", 120L, "BLUESTONE", 160L, "TIMBER_TRUSS", 12L, "IRON_BRACKET", 18L),
+                step.materials().stream().collect(java.util.stream.Collectors.toMap(ActionDef.ItemAmount::item, ActionDef.ItemAmount::qty)));
+        for (BuildingDef site : CONTENT.buildings()) {
+            for (int level = 0; level < site.maxLevel(); level++) {
+                var codes = site.nextStep(level).materials().stream().map(ActionDef.ItemAmount::item).toList();
+                assertTrue(!codes.isEmpty(), site.code());
+                if (level >= 3) assertTrue(codes.contains("TIMBER_TRUSS"), site.code());
+                if (level >= 6) assertTrue(codes.contains("IRON_BRACKET"), site.code());
             }
         }
     }

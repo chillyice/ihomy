@@ -1849,6 +1849,20 @@
       "sell_price": 7
     },
     {
+      "code": "TIMBER_TRUSS",
+      "name": "梁架",
+      "name_en": "Timber truss",
+      "category": "MATERIAL",
+      "sell_price": 98
+    },
+    {
+      "code": "IRON_BRACKET",
+      "name": "铁连接件",
+      "name_en": "Iron bracket",
+      "category": "MATERIAL",
+      "sell_price": 54
+    },
+    {
       "code": "WOODEN_BUCKET",
       "name": "木桶",
       "name_en": "Wooden bucket",

@@ -3559,6 +3559,8 @@ CREATE TABLE `game_homestead_building` (
   `user_id`       BIGINT      NOT NULL COMMENT '用户ID',
   `building_code` VARCHAR(24) NOT NULL COMMENT '场地编码(见 content/homestead/buildings.json)',
   `level`         INT         NOT NULL DEFAULT 0 COMMENT '等级(0=未建,10=满级)',
+  `construction_at` BIGINT NOT NULL DEFAULT 0 COMMENT '施工开始的 Unix 毫秒，空闲为 0',
+  `finish_at`       BIGINT NOT NULL DEFAULT 0 COMMENT '竣工的 Unix 毫秒，空闲为 0',
   `created_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

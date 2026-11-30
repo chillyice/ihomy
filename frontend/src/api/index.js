@@ -497,7 +497,8 @@ export const homesteadApi = {
   startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
   // 兑换可一次换多份,积分合计在服务端一次结算
   exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),
-  building: (buildingCode, opId) => request.post('/game/homestead/building', { buildingCode }, homesteadOp(opId)),
+  building: (buildingCode, opId, expectedLevel) =>
+    request.post('/game/homestead/building', { buildingCode, expectedLevel }, homesteadOp(opId)),
   // from:'BAG'(默认)背包 / 'CARRY' 随身行囊
   consume: (itemCode, qty, opId, from) => request.post('/game/homestead/consume', { itemCode, qty, from: from || null }, homesteadOp(opId)),
   // 整袋全量提交(空列表=清空),服务端按差额守恒:背包扣数、卸下原数回背包

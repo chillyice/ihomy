@@ -10,4 +10,7 @@ public class HomesteadBuildingDTO {
     @NotBlank(message = "场地不能为空")
     @Size(max = 24, message = "场地编码过长")
     private String buildingCode;
+    @jakarta.validation.constraints.Min(0)
+    @jakarta.validation.constraints.Max(10)
+    private Integer expectedLevel;
 }

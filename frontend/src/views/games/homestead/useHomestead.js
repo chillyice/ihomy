@@ -31,6 +31,7 @@ import {
   chancePercent,
   costGap,
   countdownParts,
+  buildingProject,
   elapsedText,
   expeditionScore,
   formatCompact,
@@ -875,6 +876,10 @@ export function useHomestead() {
       const step = maxed ? null : def.steps?.[level]
       const gap = costGap(step, coins.value, inventory.value)
       const action = def.unlockAction ? actionMap.value[def.unlockAction] : null
+      const site = state.value?.buildings?.find((row) => row.code === def.code)
+      const project = site?.finishAt ? buildingProject(site, state.value.serverNow + elapsedMs.value) : null
+      const phaseText = project ? t('games.homestead.yard.' + project.phase, { n: site.targetLevel }) : ''
+      const finishText = project ? t('games.homestead.yard.finishAt', { date: new Date(site.finishAt).toLocaleString(locale.value) }) : ''
       return {
         code: def.code,
         name: pickName(def, locale.value),
@@ -882,7 +887,16 @@ export function useHomestead() {
         level,
         maxLevel,
         maxed,
-        ok: !maxed && gap.ok,
+        ok: !project && !maxed && gap.ok,
+        phaseText,
+        finishText,
+        scheduleText: project
+          ? project.phase === 'confirming'
+            ? ''
+            : t('games.homestead.yard.remaining', project)
+          : step
+            ? t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
+            : '',
         costText: costTextOf(step),
         lackText: maxed ? '' : lackTextOf(gap),
         effectText: effectsText(def.effects),
@@ -1497,7 +1511,10 @@ export function useHomestead() {
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
   const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
   const craftTool = (code) => runOp((key) => homesteadApi.tool(code, key))
-  const upgradeBuilding = (code) => runOp((key) => homesteadApi.building(code, key))
+  const upgradeBuilding = (code) => {
+    const level = buildingLevel(code)
+    return runOp((key) => homesteadApi.building(code, key, level))
+  }
 
   // ---------- 装备 ----------
   const craftGear = (code) => runOp((key) => homesteadApi.craftGear(code, key))
@@ -1673,6 +1690,19 @@ export function useHomestead() {
     )
     return [
       { key: 'skills', title: t('games.homestead.textMode.skills'), rows: skillLines(groups).map((text) => ({ text })) },
+      ...(buildingRows.value.some((site) => site.phaseText)
+        ? [
+            {
+              key: 'construction',
+              title: t('games.homestead.yard.title'),
+              rows: buildingRows.value
+                .filter((site) => site.phaseText)
+                .map((site) => ({
+                  text: [site.name, site.phaseText, site.scheduleText, site.finishText].filter(Boolean).join(' · '),
+                })),
+            },
+          ]
+        : []),
       {
         key: 'work',
         title: t('games.homestead.textMode.work'),

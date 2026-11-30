@@ -3595,6 +3595,37 @@
       ]
     },
     {
+      "code": "JOIN_TRUSS",
+      "skill": "CRAFT",
+      "name": "拼梁架",
+      "name_en": "Join a timber truss",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "WOOD_PLANK",
+          "qty": 4
+        },
+        {
+          "item": "PINE_LOG",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "TIMBER_TRUSS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CRAFT_CABINET",
       "skill": "CRAFT",
       "name": "制红木柜",
@@ -5436,6 +5467,37 @@
       "yields": [
         {
           "item": "BLADE_PASTE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "FORGE_BRACKET",
+      "skill": "SMITH",
+      "name": "锻铁连接件",
+      "name_en": "Forge an iron bracket",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "IRON_INGOT",
+          "qty": 2
+        },
+        {
+          "item": "COAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "IRON_BRACKET",
           "qty": 1
         }
       ],

@@ -35,6 +35,19 @@ public record BuildingDef(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Schedule(int planningDays, int buildingDays) {
+        public Schedule {
+            if (planningDays < 0 || buildingDays < 1) throw new IllegalArgumentException("场地工期配置有误");
+        }
+        public long constructionAt(long start) {
+            return start + java.time.Duration.ofDays(planningDays).toMillis();
+        }
+        public long finishAt(long start) {
+            return constructionAt(start) + java.time.Duration.ofDays(buildingDays).toMillis();
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record BuildingStep(
             @JsonProperty("coins") long coins,
             @JsonProperty("materials") List<ActionDef.ItemAmount> materials) {

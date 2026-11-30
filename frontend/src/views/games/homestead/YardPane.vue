@@ -13,7 +13,12 @@
       <i class="hs-steps"><b v-for="step in row.maxLevel" :key="step" :class="{ 'is-on': step <= row.level }"></b></i>
       <p v-if="row.effectText" class="hs-tool-effect">{{ row.effectText }}</p>
       <p v-if="row.unlockText" class="hs-tool-desc">{{ row.unlockText }}</p>
-      <div class="hs-tool-foot">
+      <p v-if="row.scheduleText" class="hs-tool-desc">{{ row.scheduleText }}</p>
+      <div v-if="row.phaseText" class="hs-tool-foot">
+        <strong>{{ row.phaseText }}</strong>
+        <span>{{ row.finishText }}</span>
+      </div>
+      <div v-else class="hs-tool-foot">
         <span class="hs-tool-cost">
           {{ row.costText }}
           <em v-if="row.lackText">{{ $t('games.homestead.costLack', { list: row.lackText }) }}</em>

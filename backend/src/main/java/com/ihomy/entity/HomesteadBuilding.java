@@ -19,6 +19,8 @@ public class HomesteadBuilding {
     private Long userId;
     private String buildingCode;
     private Integer level;
+    private Long constructionAt;
+    private Long finishAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

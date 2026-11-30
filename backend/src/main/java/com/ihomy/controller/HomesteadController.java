@@ -289,7 +289,7 @@ public class HomesteadController {
                                                        @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.upgradeBuilding(
-                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getBuildingCode(), dto.getExpectedLevel(), opId));
     }
 
     @Operation(summary = "整理随身行囊(食盒/水囊)")

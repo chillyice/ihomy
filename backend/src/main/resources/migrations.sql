@@ -4629,3 +4629,17 @@ SET @add_homestead_crowned_sets := (
 PREPARE add_homestead_crowned_sets_stmt FROM @add_homestead_crowned_sets;
 EXECUTE add_homestead_crowned_sets_stmt;
 DEALLOCATE PREPARE add_homestead_crowned_sets_stmt;
+
+-- 瓦舍炊烟场地筹建和施工。已完成的场地保留原等级。
+SET @hs_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_building' AND column_name = 'construction_at'), 'SELECT 1',
+  'ALTER TABLE game_homestead_building ADD COLUMN construction_at BIGINT NOT NULL DEFAULT 0 COMMENT ''施工开始的 Unix 毫秒，空闲为 0'' AFTER level');
+PREPARE hs_stmt FROM @hs_ddl;
+EXECUTE hs_stmt;
+DEALLOCATE PREPARE hs_stmt;
+SET @hs_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_building' AND column_name = 'finish_at'), 'SELECT 1',
+  'ALTER TABLE game_homestead_building ADD COLUMN finish_at BIGINT NOT NULL DEFAULT 0 COMMENT ''竣工的 Unix 毫秒，空闲为 0'' AFTER construction_at');
+PREPARE hs_stmt FROM @hs_ddl;
+EXECUTE hs_stmt;
+DEALLOCATE PREPARE hs_stmt;

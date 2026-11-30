@@ -26,129 +26,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -181,129 +221,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -336,129 +416,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -491,129 +611,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -646,129 +806,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -801,129 +1001,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -956,129 +1196,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1111,133 +1391,173 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
-              "qty": 4
+              "item": "WOODEN_BUCKET",
+              "qty": 1
             },
             {
-              "item": "WOODEN_BUCKET",
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 1
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 53990,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1270,129 +1590,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1425,129 +1785,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1580,129 +1980,169 @@
           "coins": 350,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2266,
+          "coins": 659925,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 5399,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 9566,
+          "coins": 1403360,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 12004,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 17542,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1730,129 +2170,169 @@
           "coins": 400,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1300,
+          "coins": 2600,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 7767,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 33776,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 61700,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 126180,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 273325,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 480165,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 2589,
+          "coins": 754200,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 4222,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 6170,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 8412,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 10933,
+          "coins": 1603760,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 13719,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 16760,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 20047,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -1878,129 +2358,169 @@
           "coins": 500,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1625,
+          "coins": 3250,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 9711,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 42224,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 77130,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 157725,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 341650,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 600180,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 3237,
+          "coins": 942750,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 5278,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 7713,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 10515,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 13666,
+          "coins": 2004720,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 17148,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 20950,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 25059,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2026,129 +2546,169 @@
           "coins": 600,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "SMALL_TIMBER",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 1949,
+          "coins": 3898,
           "materials": [
             {
               "item": "DRY_WOOD",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 11652,
+          "materials": [
+            {
+              "item": "DRY_WOOD",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 50672,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 16
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 92560,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 189285,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 48
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 409975,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 24
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 720230,
+          "materials": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 40
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 3884,
+          "coins": 1131300,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "CAMPHOR_WOOD",
+              "qty": 60
+            },
+            {
+              "item": "BLUESTONE",
+              "qty": 84
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 12
             }
           ]
         },
         {
-          "coins": 6334,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 4
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 9256,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 12619,
-          "materials": [
-            {
-              "item": "PINE_LOG",
-              "qty": 8
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 16399,
+          "coins": 2405680,
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 3
+              "qty": 120
             },
             {
               "item": "BLUESTONE",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 20578,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 4
+              "qty": 160
             },
             {
-              "item": "BLUESTONE",
-              "qty": 6
+              "item": "TIMBER_TRUSS",
+              "qty": 12
             },
             {
-              "item": "WOODEN_BOX",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 25140,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 5
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 7
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 30071,
-          "materials": [
-            {
-              "item": "CAMPHOR_WOOD",
-              "qty": 6
-            },
-            {
-              "item": "BLUESTONE",
-              "qty": 8
-            },
-            {
-              "item": "WOODEN_BOX",
-              "qty": 4
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2185,123 +2745,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "RABBIT_FUR",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "RABBIT_FUR",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 6
+              "item": "RABBIT_FUR",
+              "qty": 36
             },
             {
-              "item": "RABBIT_FUR",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 8
-            },
-            {
-              "item": "RABBIT_FUR",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "DEER_ANTLER",
-              "qty": 3
+              "item": "PHEASANT_FEATHER",
+              "qty": 16
             },
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 5
+              "item": "RABBIT_FUR",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 30
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 48
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "DEER_ANTLER",
+              "qty": 24
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 6
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "DEER_ANTLER",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 40
             },
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "RABBIT_FUR",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "RABBIT_FUR",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 120
+            },
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 200
+            },
+            {
+              "item": "RABBIT_FUR",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2340,123 +2952,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "NIGHT_DEW",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "NIGHT_DEW",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "NIGHT_DEW",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "LAMP_FLOWER",
-              "qty": 6
+              "item": "NIGHT_DEW",
+              "qty": 36
             },
             {
-              "item": "NIGHT_DEW",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 8
-            },
-            {
-              "item": "NIGHT_DEW",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "WATCH_TALISMAN",
-              "qty": 3
+              "item": "LAMP_FLOWER",
+              "qty": 16
             },
             {
-              "item": "LAMP_FLOWER",
-              "qty": 5
+              "item": "NIGHT_DEW",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 30
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 48
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "WATCH_TALISMAN",
+              "qty": 24
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "LAMP_FLOWER",
-              "qty": 6
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "WATCH_TALISMAN",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 40
             },
             {
               "item": "LAMP_FLOWER",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "NIGHT_DEW",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "WATCH_TALISMAN",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "LAMP_FLOWER",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "NIGHT_DEW",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 120
+            },
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 200
+            },
+            {
+              "item": "NIGHT_DEW",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2495,123 +3159,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "TALISMAN_ASH",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "YIN_JADE",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "TALISMAN_ASH",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "YIN_JADE",
-              "qty": 6
+              "item": "TALISMAN_ASH",
+              "qty": 36
             },
             {
-              "item": "TALISMAN_ASH",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "YIN_JADE",
-              "qty": 8
-            },
-            {
-              "item": "TALISMAN_ASH",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "DEMON_CRYSTAL",
-              "qty": 3
+              "item": "YIN_JADE",
+              "qty": 16
             },
             {
-              "item": "YIN_JADE",
-              "qty": 5
+              "item": "TALISMAN_ASH",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 30
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 48
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "DEMON_CRYSTAL",
+              "qty": 24
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "YIN_JADE",
-              "qty": 6
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "DEMON_CRYSTAL",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 40
             },
             {
               "item": "YIN_JADE",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "TALISMAN_ASH",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "DEMON_CRYSTAL",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "YIN_JADE",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "TALISMAN_ASH",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 120
+            },
+            {
+              "item": "YIN_JADE",
+              "qty": 200
+            },
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2650,123 +3366,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "STOP_BLEED",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "EYE_DEW",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "STOP_BLEED",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "EYE_DEW",
-              "qty": 6
+              "item": "STOP_BLEED",
+              "qty": 36
             },
             {
-              "item": "STOP_BLEED",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "EYE_DEW",
-              "qty": 8
-            },
-            {
-              "item": "STOP_BLEED",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "LIGHT_BODY",
-              "qty": 3
+              "item": "EYE_DEW",
+              "qty": 16
             },
             {
-              "item": "EYE_DEW",
-              "qty": 5
+              "item": "STOP_BLEED",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 30
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "EYE_DEW",
+              "qty": 48
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "LIGHT_BODY",
+              "qty": 24
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "EYE_DEW",
-              "qty": 6
-            },
-            {
-              "item": "STOP_BLEED",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "LIGHT_BODY",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 40
             },
             {
               "item": "EYE_DEW",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "STOP_BLEED",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "EYE_DEW",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "STOP_BLEED",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "LIGHT_BODY",
+              "qty": 120
+            },
+            {
+              "item": "EYE_DEW",
+              "qty": 200
+            },
+            {
+              "item": "STOP_BLEED",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2805,123 +3573,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "ROUGH_GRIND",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "IRON_SAND",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "ROUGH_GRIND",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "IRON_SAND",
-              "qty": 6
+              "item": "ROUGH_GRIND",
+              "qty": 36
             },
             {
-              "item": "ROUGH_GRIND",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "IRON_SAND",
-              "qty": 8
-            },
-            {
-              "item": "ROUGH_GRIND",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "QUENCH_OIL",
-              "qty": 3
+              "item": "IRON_SAND",
+              "qty": 16
             },
             {
-              "item": "IRON_SAND",
-              "qty": 5
+              "item": "ROUGH_GRIND",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 30
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "IRON_SAND",
+              "qty": 48
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "QUENCH_OIL",
+              "qty": 24
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "IRON_SAND",
-              "qty": 6
-            },
-            {
-              "item": "ROUGH_GRIND",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "QUENCH_OIL",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 40
             },
             {
               "item": "IRON_SAND",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "ROUGH_GRIND",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "IRON_SAND",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "QUENCH_OIL",
+              "qty": 120
+            },
+            {
+              "item": "IRON_SAND",
+              "qty": 200
+            },
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -2965,123 +3785,175 @@
           ]
         },
         {
-          "coins": 1137,
+          "coins": 2274,
           "materials": [
             {
               "item": "WOOD_SCRAP",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 2266,
-          "materials": [
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 3695,
-          "materials": [
-            {
-              "item": "OLD_NAIL",
-              "qty": 4
+              "qty": 16
             },
             {
-              "item": "WOOD_SCRAP",
+              "item": "WOOD_PLANK",
               "qty": 2
             }
           ]
         },
         {
-          "coins": 5399,
+          "coins": 6798,
           "materials": [
             {
-              "item": "OLD_NAIL",
-              "qty": 6
+              "item": "WOOD_SCRAP",
+              "qty": 36
             },
             {
-              "item": "WOOD_SCRAP",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 7361,
-          "materials": [
-            {
-              "item": "OLD_NAIL",
-              "qty": 8
-            },
-            {
-              "item": "WOOD_SCRAP",
+              "item": "WOOD_PLANK",
               "qty": 4
             }
           ]
         },
         {
-          "coins": 9566,
+          "coins": 29560,
           "materials": [
             {
-              "item": "RAG_SCRAP",
-              "qty": 3
+              "item": "OLD_NAIL",
+              "qty": 16
             },
             {
-              "item": "OLD_NAIL",
-              "qty": 5
+              "item": "WOOD_SCRAP",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
             }
           ]
         },
         {
-          "coins": 12004,
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 30
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "OLD_NAIL",
+              "qty": 48
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 24
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
           "materials": [
             {
               "item": "RAG_SCRAP",
+              "qty": 24
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 40
+            },
+            {
+              "item": "TIMBER_TRUSS",
               "qty": 4
             },
             {
-              "item": "OLD_NAIL",
-              "qty": 6
-            },
-            {
-              "item": "WOOD_SCRAP",
-              "qty": 6
-            }
-          ]
-        },
-        {
-          "coins": 14665,
-          "materials": [
-            {
-              "item": "RAG_SCRAP",
+              "item": "IRON_BRACKET",
               "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 40
             },
             {
               "item": "OLD_NAIL",
-              "qty": 8
+              "qty": 60
             },
             {
               "item": "WOOD_SCRAP",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
               "qty": 8
             }
           ]
         },
         {
-          "coins": 17542,
+          "coins": 659925,
           "materials": [
             {
               "item": "RAG_SCRAP",
-              "qty": 6
+              "qty": 60
             },
             {
               "item": "OLD_NAIL",
-              "qty": 10
+              "qty": 96
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 10
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "RAG_SCRAP",
+              "qty": 120
+            },
+            {
+              "item": "OLD_NAIL",
+              "qty": 200
+            },
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
             }
           ]
         }
@@ -3101,47 +3973,191 @@
       "steps": [
         {
           "coins": 400,
-          "materials": []
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 2
+            }
+          ]
         },
         {
-          "coins": 1600,
-          "materials": []
+          "coins": 3200,
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 6
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
         },
         {
-          "coins": 3600,
-          "materials": []
+          "coins": 10800,
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 12
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
         },
         {
-          "coins": 6400,
-          "materials": []
+          "coins": 51200,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 20
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
         },
         {
-          "coins": 10000,
-          "materials": []
+          "coins": 100000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 30
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
         },
         {
-          "coins": 14400,
-          "materials": []
+          "coins": 216000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 42
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
         },
         {
-          "coins": 19600,
-          "materials": []
+          "coins": 490000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 64
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
         },
         {
-          "coins": 25600,
-          "materials": []
+          "coins": 896000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 90
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
         },
         {
-          "coins": 32400,
-          "materials": []
+          "coins": 1458000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
         },
         {
-          "coins": 40000,
-          "materials": []
+          "coins": 3200000,
+          "materials": [
+            {
+              "item": "PINE_LOG",
+              "qty": 220
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
         }
       ],
       "skill": null,
       "unlock_action": null
+    }
+  ],
+  "schedule": [
+    {
+      "planningDays": 0,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 1,
+      "buildingDays": 2
+    },
+    {
+      "planningDays": 2,
+      "buildingDays": 3
+    },
+    {
+      "planningDays": 2,
+      "buildingDays": 4
+    },
+    {
+      "planningDays": 3,
+      "buildingDays": 5
+    },
+    {
+      "planningDays": 4,
+      "buildingDays": 7
+    },
+    {
+      "planningDays": 5,
+      "buildingDays": 9
+    },
+    {
+      "planningDays": 6,
+      "buildingDays": 12
+    },
+    {
+      "planningDays": 8,
+      "buildingDays": 16
+    },
+    {
+      "planningDays": 10,
+      "buildingDays": 21
     }
   ]
 }

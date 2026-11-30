@@ -87,6 +87,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * 小院慢生活:服务端权威的放置游戏。
@@ -1295,7 +1296,7 @@ public class HomesteadService {
 
     /** 造 / 升场地:0→10 级,效果按级线性叠加,工坊 Lv5 解锁该技能的门槛 70 动作 */
     @Transactional
-    public Map<String, Object> upgradeBuilding(Long userId, Long familyId, String buildingCode, String opId) {
+    public Map<String, Object> upgradeBuilding(Long userId, Long familyId, String buildingCode, Integer expectedLevel, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         BuildingDef def = content.building(buildingCode);
@@ -1303,10 +1304,8 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "没有这栋场地");
         }
         HomesteadBuilding row = buildingRow(profile, buildingCode);
-        int level = row == null ? 0 : nzInt(row.getLevel());
-        if (level >= def.maxLevel()) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这栋场地已经升到顶了");
-        }
+        int level = row.getLevel();
+        if (nz(row.getFinishAt()) > 0 || (expectedLevel != null && expectedLevel != level)) return snapshot(profile, settle);
         BuildingDef.BuildingStep step = def.nextStep(level);
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这栋场地已经升到顶了");
@@ -1315,17 +1314,11 @@ public class HomesteadService {
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - step.coins()));
-            if (row == null) {
-                HomesteadBuilding fresh = new HomesteadBuilding();
-                fresh.setUserId(userId);
-                fresh.setBuildingCode(buildingCode);
-                fresh.setLevel(level + 1);
-                buildingMapper.insert(fresh);
-                profile.buildings.add(fresh);
-            } else {
-                row.setLevel(level + 1);
-                buildingMapper.updateById(row);
-            }
+            BuildingDef.Schedule schedule = content.constructionSchedule(level);
+            long started = toMillis(profile.player.getLastSettleAt());
+            row.setConstructionAt(schedule.constructionAt(started));
+            row.setFinishAt(schedule.finishAt(started));
+            buildingMapper.updateById(row);
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -2575,9 +2568,70 @@ public class HomesteadService {
      */
     private HomesteadEngine.SettleResult advance(Profile profile, Long familyId) {
         long nowMs = Instant.now().toEpochMilli();
-        LocalDateTime nowAt = fromMillis(nowMs);
         // 任务格先清理过期/冷却完成的格,再结算动作:过期任务不参与本次进度,避免「上一轮的任务」继续涨
         refreshQuestStates(profile, nowMs);
+        var due = new TreeMap<Long, List<HomesteadBuilding>>();
+        for (HomesteadBuilding row : profile.buildings) {
+            long finish = nz(row.getFinishAt());
+            if (finish > 0 && finish <= nowMs) due.computeIfAbsent(finish, key -> new ArrayList<>()).add(row);
+        }
+        long last = toMillis(profile.player.getLastSettleAt());
+        ActionDef active = content.action(profile.player.getActionCode());
+        long cap = bonusOf(profile, active).capMs();
+        long earliest = last;
+        for (var boundary : due.entrySet()) {
+            earliest = Math.max(earliest, boundary.getKey() - cap);
+            for (HomesteadBuilding row : boundary.getValue()) {
+                for (BuildingDef.EffectDef effect : content.building(row.getBuildingCode()).effects()) {
+                    if (EffectKind.OFFLINE_CAP.equals(effect.kind())) cap += Duration.ofHours(effect.hours()).toMillis();
+                }
+            }
+        }
+        earliest = Math.max(earliest, nowMs - cap);
+        long cursor = earliest;
+        HomesteadEngine.SettleResult total = null;
+        for (var boundary : due.entrySet()) {
+            long finish = boundary.getKey();
+            if (cursor < finish) {
+                var part = settleWork(profile, familyId, finish, cursor);
+                if (part != null) total = part.after(total);
+                cursor = finish;
+            }
+            long progress = nz(profile.player.getActionProgressMs());
+            long oldDuration = actionDurationAt(profile, active, finish, progress);
+            for (HomesteadBuilding row : boundary.getValue()) {
+                row.setLevel(row.getLevel() + 1);
+                row.setConstructionAt(0L);
+                row.setFinishAt(0L);
+                buildingMapper.updateById(row);
+            }
+            if (oldDuration > 0) {
+                long newDuration = actionDurationAt(profile, active, finish, progress);
+                profile.player.setActionProgressMs(progress * newDuration / oldDuration);
+            }
+        }
+        if (cursor < nowMs || due.isEmpty()) {
+            var part = settleWork(profile, familyId, nowMs, cursor);
+            if (part != null) total = part.after(total);
+        }
+        settleExpeditions(profile, nowMs);
+        purgeExpiredBuffs(profile, nowMs);
+        profile.player.setFamilyId(familyId);
+        profile.player.setContentVersion(content.contentVersion());
+        profile.player.setLastSettleAt(fromMillis(nowMs));
+        playerMapper.updateProgress(profile.player);
+        return total;
+    }
+
+    private long actionDurationAt(Profile profile, ActionDef action, long at, long progress) {
+        if (action == null || progress == 0) return 0;
+        int speed = effectiveBonus(profile, action, at).speedBp();
+        return HomesteadEngine.msPerItem(action.baseMs(), skillOf(profile, action.skill()).getLevel(),
+                speed, action.level(), action.battle() != null);
+    }
+
+    /** Settle once per completed building boundary using the levels effective in this interval. */
+    private HomesteadEngine.SettleResult settleWork(Profile profile, Long familyId, long nowMs, long windowStart) {
         ActionDef action = content.action(profile.player.getActionCode());
         HomesteadEngine.SettleResult settle = null;
         // A content update can move a running recipe into a different skill or level.
@@ -2593,7 +2647,6 @@ public class HomesteadService {
             profile.rareStats.forEach((code, row) -> rareSince.put(code, nz(row.getSince())));
             // buff 只在本次结算窗口内生效:窗口起点取「上次结算」与离线上限里更晚的那个,
             // 这样窗口中途到期的 buff 也能按开始/到期分段结算(而不是整段消失或整段多算)
-            long windowStart = Math.max(toMillis(profile.player.getLastSettleAt()), nowMs - base.capMs());
             List<CarryRefill> refills = new ArrayList<>();
             List<HomesteadBonus.BuffSpan> spans = withAutoCarry(profile, action,
                     activeBuffSpans(profile, windowStart), nowMs, refills);
@@ -2608,7 +2661,7 @@ public class HomesteadService {
                     qtyMap(profile.items),
                     base,
                     spans,
-                    base.capMs(),
+                    Math.max(1L, nowMs - windowStart),
                     nz(profile.player.getUserId()),
                     rareSince,
                     HomesteadBonus.powerOf(content, wornList(profile)));
@@ -2635,13 +2688,7 @@ public class HomesteadService {
             profile.player.setActionSeq(settle.actionSeqAfter());
             profile.player.setActionProgressMs(settle.progressMs());
         }
-        settleExpeditions(profile, nowMs);
-        // 过期 buff 顺手清掉(读取时不写库,只在真正的写路径删)
-        purgeExpiredBuffs(profile, nowMs);
-        profile.player.setFamilyId(familyId);
-        profile.player.setContentVersion(content.contentVersion());
-        profile.player.setLastSettleAt(nowAt);
-        playerMapper.updateProgress(profile.player);
+        profile.player.setLastSettleAt(fromMillis(nowMs));
         return settle;
     }
 
@@ -3025,7 +3072,13 @@ public class HomesteadService {
         for (BuildingDef def : content.buildings()) {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("code", def.code());
-            view.put("level", buildingLevel(profile, def.code()));
+            HomesteadBuilding row = buildingRow(profile, def.code());
+            view.put("level", row.getLevel());
+            if (nz(row.getFinishAt()) > 0) {
+                view.put("targetLevel", row.getLevel() + 1);
+                view.put("constructionAt", row.getConstructionAt());
+                view.put("finishAt", row.getFinishAt());
+            }
             buildings.add(view);
         }
 
@@ -4009,6 +4062,9 @@ public class HomesteadService {
             List<Map<String, Object>> steps = new ArrayList<>();
             for (BuildingDef.BuildingStep step : def.steps()) {
                 Map<String, Object> stepView = new LinkedHashMap<>();
+                BuildingDef.Schedule schedule = content.constructionSchedule(steps.size());
+                stepView.put("planningDays", schedule.planningDays());
+                stepView.put("buildingDays", schedule.buildingDays());
                 stepView.put("coins", step.coins());
                 stepView.put("materials", amountViews(step.materials()));
                 steps.add(stepView);

@@ -54,6 +54,7 @@ public class HomesteadContent {
     private final List<AffixDef> affixPool;
     private final List<EquipmentDef> dropGear;
     private final List<BuildingDef> buildings;
+    private final List<BuildingDef.Schedule> constructionSchedule;
     private final Map<String, BuildingDef> buildingByCode;
     private final List<ExpeditionDef.Region> regions;
     private final Map<String, ExpeditionDef.Region> regionByCode;
@@ -83,7 +84,9 @@ public class HomesteadContent {
             this.rarities = List.copyOf(equipmentFile.rarities());
             this.gearSets = List.copyOf(equipmentFile.sets());
             this.affixPool = List.copyOf(equipmentFile.affixes());
-            this.buildings = List.copyOf(load(mapper, "buildings.json", BuildingsFile.class).buildings());
+            BuildingsFile sites = load(mapper, "buildings.json", BuildingsFile.class);
+            this.buildings = List.copyOf(sites.buildings());
+            this.constructionSchedule = List.copyOf(sites.schedule());
             expeditionsFile = load(mapper, "expeditions.json", ExpeditionsFile.class);
             this.regions = List.copyOf(expeditionsFile.regions());
             this.shops = List.copyOf(expeditionsFile.shop());
@@ -195,7 +198,8 @@ public class HomesteadContent {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record BuildingsFile(@JsonProperty("buildings") List<BuildingDef> buildings) {
+    private record BuildingsFile(@JsonProperty("buildings") List<BuildingDef> buildings,
+                                 @JsonProperty("schedule") List<BuildingDef.Schedule> schedule) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -946,7 +950,8 @@ public class HomesteadContent {
 
     private void validateBuildings() {
         for (BuildingDef building : buildings) {
-            if (building.maxLevel() < 1 || building.steps().size() != building.maxLevel()) {
+            if (building.maxLevel() < 1 || building.steps().size() != building.maxLevel()
+                    || constructionSchedule.size() != building.maxLevel()) {
                 throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " max_level/steps 不一致");
             }
             // 任务台这类「只开放规则、不挂加成」的场地没有效果,其余场地必须有
@@ -1290,6 +1295,10 @@ public class HomesteadContent {
         } catch (Exception e) {
             throw new IllegalStateException("content_version 计算失败", e);
         }
+    }
+
+    public BuildingDef.Schedule constructionSchedule(int completedLevel) {
+        return constructionSchedule.get(completedLevel);
     }
 
     public int maxLevel() {

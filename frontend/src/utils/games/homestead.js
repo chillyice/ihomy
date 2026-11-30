@@ -212,6 +212,18 @@ export function countdownParts(ms) {
   return { minutes: Math.floor(total / 60), seconds: total % 60 }
 }
 
+export function buildingProject(row, serverNow) {
+  if (!row?.finishAt) return null
+  const planning = serverNow < row.constructionAt
+  const remaining = Math.max(0, Math.ceil(((planning ? row.constructionAt : row.finishAt) - serverNow) / 60000))
+  return {
+    phase: planning ? 'planning' : serverNow < row.finishAt ? 'constructing' : 'confirming',
+    days: Math.floor(remaining / 1440),
+    hours: Math.floor((remaining % 1440) / 60),
+    minutes: remaining % 60,
+  }
+}
+
 /** 探险事件判定:每级技能折 3 分(与后端 HomesteadConst.EXPEDITION_LEVEL_WEIGHT 同口径) */
 export const EXPEDITION_LEVEL_WEIGHT = 3
 

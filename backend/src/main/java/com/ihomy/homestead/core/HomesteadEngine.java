@@ -134,6 +134,21 @@ public final class HomesteadEngine {
         public boolean stopped() {
             return stopReason != null;
         }
+
+        public SettleResult after(SettleResult earlier) {
+            if (earlier == null) return this;
+            return new SettleResult(earlier.completions + completions, earlier.xpGained + xpGained,
+                    earlier.levelUps + levelUps, levelAfter, xpAfter, actionSeqAfter,
+                    sum(earlier.consumed, consumed), sum(earlier.gained, gained),
+                    earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
+                    rareSinceAfter, earlier.battles + battles, earlier.wins + wins);
+        }
+
+        private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
+            Map<String, Long> totals = new LinkedHashMap<>(first);
+            second.forEach((item, qty) -> totals.merge(item, qty, Long::sum));
+            return totals;
+        }
     }
 
     /** 基础速度倍率(基点):10000 + (等级-1)×100 + 各项加成(不含熟练加成与动作信息) */

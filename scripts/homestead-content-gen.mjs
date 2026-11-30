@@ -959,6 +959,8 @@ const WORKSHOP_RECIPES = [
   ['SMITH', 'SMELT_IRON', '冶炼铁锭', 'Smelt iron', 1, 'IRON_INGOT', '铁锭', 'Iron ingot', 12, [['IRON_ORE', 2], ['PINE_TWIG', 1]]],
   ['SMITH', 'MAKE_STEEL', '冶炼钢锭', 'Smelt steel', 13, 'STEEL_INGOT', '钢锭', 'Steel ingot', 32, [['IRON_INGOT', 2], ['COAL', 1]]],
   ['CRAFT', 'SAW_PLANK', '锯木板', 'Saw boards', 1, 'WOOD_PLANK', '木板', 'Wooden board', 7, [['SMALL_TIMBER', 1]]],
+  ['CRAFT', 'JOIN_TRUSS', '拼梁架', 'Join a timber truss', 37, 'TIMBER_TRUSS', '梁架', 'Timber truss', 98, [['WOOD_PLANK', 4], ['PINE_LOG', 2]]],
+  ['SMITH', 'FORGE_BRACKET', '锻铁连接件', 'Forge an iron bracket', 37, 'IRON_BRACKET', '铁连接件', 'Iron bracket', 54, [['IRON_INGOT', 2], ['COAL', 1]]],
   ['CRAFT', 'COOPER_BUCKET', '箍木桶', 'Cooper a bucket', 1, 'WOODEN_BUCKET', '木桶', 'Wooden bucket', 40, [['WOOD_PLANK', 3]]],
   ['BREWING', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
 ];
@@ -1327,9 +1329,33 @@ const REFINE_BUILDINGS = [
   },
 ];
 
-/** 后加场地(战斗/精炼)统一规格:已存在就不动,缺失才追加,保留手写内容 */
+function constructionCosts(steps, code) {
+  const coinFactors = [1, 2, 3, 8, 10, 15, 25, 35, 45, 80];
+  const stockFactors = [1, 2, 3, 4, 5, 6, 8, 10, 12, 20];
+  return steps.map((step, index) => {
+    const stock = new Map(step.materials.filter(m => m.item !== 'WOODEN_BOX')
+      .map(m => [m.item, m.qty * stockFactors[index]]));
+    if (code === 'TASK_DESK') stock.set(index < 3 ? 'SMALL_TIMBER' : 'PINE_LOG', (index + 2) * stockFactors[index]);
+    if (index === 0 && stock.has('DRY_WOOD')) {
+      stock.delete('DRY_WOOD');
+      stock.set('SMALL_TIMBER', 4);
+    }
+    if (index === 1 || index === 2) stock.set('WOOD_PLANK', index * 2);
+    if (index >= 3) stock.set('TIMBER_TRUSS', [1, 2, 3, 4, 6, 8, 12][index - 3]);
+    if (index >= 6) stock.set('IRON_BRACKET', [5, 8, 12, 18][index - 6]);
+    return { coins: step.coins * coinFactors[index], materials: Array.from(stock, ([item, qty]) => ({ item, qty })) };
+  });
+}
+
+/** Preserve authored site recipes when regenerating the other content tables. */
 function buildBuildings() {
   const file = read('buildings.json');
+  const needsSchedule = !file.schedule;
+  if (needsSchedule) {
+    const construction = [1, 2, 3, 4, 5, 7, 9, 12, 16, 21];
+    file.schedule = [0, 1, 2, 2, 3, 4, 5, 6, 8, 10].map((planningDays, i) => ({ planningDays, buildingDays: construction[i] }));
+    for (const site of file.buildings) site.steps = constructionCosts(site.steps, site.code);
+  }
   const known = new Set(file.buildings.map((b) => b.code));
   const defs = [
     ...COMBAT_BUILDINGS.map((d) => ({ ...d, target: 'COMBAT' })),
@@ -1352,13 +1378,13 @@ function buildBuildings() {
       desc: def.desc, desc_en: def.desc_en,
       max_level: 10,
       effects,
-      steps: combatBuildingSteps(def.tier),
+      steps: constructionCosts(combatBuildingSteps(def.tier), def.code),
       skill: def.skill,
       unlock_action: def.unlock,
     });
     added++;
   }
-  return { file, added };
+  return { file, added, changed: needsSchedule || added > 0 };
 }
 
 // ---------------------------------------------------------------- 积分商店扩容(计划 §7.1/§7.4)
@@ -1510,7 +1536,7 @@ function main() {
   write('tools.json', tools);
   write('enhance.json', enhance);
   write('equipment.json', equipment);
-  if (buildings.added > 0) {
+  if (buildings.changed) {
     write('buildings.json', buildings.file);
   }
   if (shops.added > 0) {

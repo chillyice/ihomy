@@ -9,6 +9,7 @@ import {
   chancePercent,
   costGap,
   countdownParts,
+  buildingProject,
   elapsedText,
   expeditionScore,
   fitsSlot,
@@ -189,6 +190,16 @@ describe('homestead display helpers', () => {
     expect(xpRatio({ xp: 25, xpToNext: 50 })).toBe(0.5)
     expect(xpRatio({ xp: 80, xpToNext: 50 })).toBe(1)
     expect(xpRatio({ xp: 0, xpToNext: 0 })).toBe(1)
+  })
+
+  it('shows the construction phase at each server deadline until the server confirms completion', () => {
+    const day = 86400000
+    const site = { constructionAt: 10 * day, finishAt: 31 * day }
+    expect(buildingProject({}, 0)).toBeNull()
+    expect(buildingProject(site, 0)).toEqual({ phase: 'planning', days: 10, hours: 0, minutes: 0 })
+    expect(buildingProject(site, 10 * day)).toEqual({ phase: 'constructing', days: 21, hours: 0, minutes: 0 })
+    expect(buildingProject(site, 31 * day - 1).minutes).toBe(1)
+    expect(buildingProject(site, 31 * day).phase).toBe('confirming')
   })
 
   it('buff countdown anchors on server remainingMs', () => {
