@@ -382,6 +382,9 @@ public class HomesteadContent {
             }
             requireItems(action.inputs(), "动作 " + action.code() + " 输入");
             requireItems(action.yields(), "动作 " + action.code() + " 产出");
+            if (action.rares().isEmpty()) {
+                throw new IllegalStateException("工作缺少稀有产物: " + action.code());
+            }
             if (action.rares().size() > 3) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有槽超过 3 条");
             }
@@ -666,8 +669,8 @@ public class HomesteadContent {
                 rareBudget.merge(item.rarity(), 1, Integer::sum);
             }
         }
-        // 稀有预算:17 门技能各自最多 3 件(P3 增 3 门精炼后放宽一档)
-        if (rareBudget.getOrDefault("RARE", 0) > 18
+        long workingSkills = skills.stream().filter(skill -> !actionsOf(skill.code()).isEmpty()).count();
+        if (rareBudget.getOrDefault("RARE", 0) > workingSkills
                 || rareBudget.getOrDefault("EPIC", 0) > 12
                 || rareBudget.getOrDefault("LEGEND", 0) > 9) {
             throw new IllegalStateException("homestead content 非法:稀有总量超预算 " + rareBudget);

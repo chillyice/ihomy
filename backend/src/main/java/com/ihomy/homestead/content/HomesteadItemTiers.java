@@ -15,6 +15,7 @@ final class HomesteadItemTiers {
     private final Map<String, List<String>> pools = new HashMap<>();
 
     HomesteadItemTiers(List<SkillDef> skills, List<ItemDef> items, List<ActionDef> actions) {
+        validateRecipeAccess(actions);
         Set<String> rawSkills = new HashSet<>();
         for (SkillDef skill : skills) {
             if (SkillDef.KIND_GATHER.equals(skill.kind()) || SkillDef.KIND_COMBAT.equals(skill.kind())) {
@@ -53,6 +54,36 @@ final class HomesteadItemTiers {
         for (List<String> pool : grouped.values()) {
             for (String item : pool) {
                 pools.put(item, pool.stream().filter(candidate -> !candidate.equals(item)).toList());
+            }
+        }
+    }
+
+    /** Close over all available recipes before checking the next tier. Alternative sources
+     * can unlock a chain, while a cycle without an obtainable starting material cannot. */
+    static void validateRecipeAccess(List<ActionDef> actions) {
+        Set<String> reachable = new HashSet<>();
+        for (int tier = 1; tier <= HomesteadTier.LEVELS.size(); tier++) {
+            int currentTier = tier;
+            List<ActionDef> unlocked = actions.stream()
+                    .filter(action -> HomesteadTier.of(action.level()) <= currentTier).toList();
+            int previous;
+            do {
+                previous = reachable.size();
+                for (ActionDef action : unlocked) {
+                    if (action.inputs().stream().allMatch(m -> reachable.contains(m.item()))) {
+                        action.yields().forEach(m -> reachable.add(m.item()));
+                        action.rares().forEach(m -> reachable.add(m.item()));
+                    }
+                }
+            } while (previous != reachable.size());
+            for (ActionDef action : unlocked) {
+                // A player may recycle an already-owned rare at salvage level one.
+                if ("SALVAGE".equals(action.skill()) && action.code().startsWith("RECYCLE_")) continue;
+                for (ActionDef.ItemAmount input : action.inputs()) {
+                    if (!reachable.contains(input.item())) {
+                        throw new IllegalStateException("工作 " + action.code() + " 在 T" + tier + " 无法取得 " + input.item());
+                    }
+                }
             }
         }
     }

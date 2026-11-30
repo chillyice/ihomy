@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildFoodWorkshops } from './homestead-food-workshops.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = join(ROOT, 'backend/src/main/resources/content/homestead');
@@ -230,12 +231,12 @@ const SKILLS = [
     code: 'FARM', kind: 'GATHER', tier: [
       ['BEAN', '豆子', 'Bean', 'MATERIAL', 4],
       ['WHEAT', '麦子', 'Wheat', 'MATERIAL', 6],
-      ['FLAX', '亚麻', 'Flax', 'MATERIAL', 9],
+      ['MILLET', '小米', 'Millet', 'MATERIAL', 9],
       ['BARLEY', '大麦', 'Barley', 'MATERIAL', 20],
-      ['SILK_LEAF', '桑叶', 'Mulberry Leaf', 'MATERIAL', 68],
+      ['BUCKWHEAT', '荞麦', 'Buckwheat', 'MATERIAL', 68],
       ['RICE', '稻米', 'Rice', 'MATERIAL', 170],
       ['SESAME', '芝麻', 'Sesame', 'MATERIAL', 430],
-      ['COTTON', '棉花', 'Cotton', 'MATERIAL', 1080],
+      ['BLACK_SESAME', '黑芝麻', 'Black sesame', 'MATERIAL', 1080],
       ['IMMORTAL_PEACH', '仙桃', 'Immortal Peach', 'MATERIAL', 2700],
     ],
     rares: [
@@ -245,12 +246,12 @@ const SKILLS = [
     actions: [
       ['SOW_BEAN', '种豆', 'Sow Beans'],
       ['HARVEST_WHEAT', '收麦', 'Harvest Wheat'],
-      ['PULL_FLAX', '拔亚麻', 'Pull Flax'],
+      ['HARVEST_MILLET', '收谷子', 'Harvest millet'],
       ['REAP_BARLEY', '割大麦', 'Reap Barley'],
-      ['PICK_SILK_LEAF', '采桑叶', 'Pick Mulberry Leaves'],
+      ['HARVEST_BUCKWHEAT', '割荞麦', 'Reap buckwheat'],
       ['HARVEST_RICE', '收稻米', 'Harvest Rice'],
       ['PRESS_SESAME', '榨芝麻', 'Press Sesame'],
-      ['PICK_COTTON', '摘棉花', 'Pick Cotton'],
+      ['HARVEST_BLACK_SESAME', '打黑芝麻', 'Thresh black sesame'],
       ['PICK_PEACH', '摘仙桃', 'Pick an Immortal Peach'],
       ['FIVE_GRAIN', '五谷丰', 'Five Grain Harvest'],
       ['EARTH_RITE', '社日祭', 'Earth God Rite'],
@@ -300,13 +301,13 @@ const SKILLS = [
     ],
     inputs: [
       [['BEAN', 2]],
-      [['STREAM_FISH', 2], ['PINE_TWIG', 1]],
+      [['SALTED_MINNOW', 1], ['PINE_TWIG', 1]],
       [['MUSHROOM', 2], ['DRY_WOOD', 1]],
       [['WILD_BERRY', 3], ['WILD_HONEY', 1]],
       [['GINSENG', 1], ['MUSHROOM', 3], ['WHEAT', 2]],
-      [['DENDROBIUM', 2], ['WILD_HONEY', 2]],
+      [['CURED_STURGEON', 1], ['WILD_HONEY', 2]],
       [['LINGZHI', 1], ['RICE', 2]],
-      [['SNOW_LOTUS', 1], ['KOI', 2], ['RICE', 3]],
+      [['SNOW_LOTUS', 1], ['CURED_STURGEON', 1], ['RICE', 3]],
       [['DRAGON_GRASS', 1], ['IMMORTAL_PEACH', 1]],
       null, null, null,
     ],
@@ -315,7 +316,7 @@ const SKILLS = [
       { inputs: [['IMMORTAL_BANQUET', 3], ['QILIN_HORN', 2]], yields: [['FEAST_OF_VALOR', 1]] },
     ],
     workshop: {
-      inputs: [['HERBAL_FEAST', 1], ['IMPERIAL_DISH', 1]],
+      inputs: [['HERBAL_FEAST', 1], ['BUDDHA_JUMP', 5]],
       yields: [['FIELD_RATION', 1], ['HERBAL_MEAL', 1]],
     },
   },
@@ -362,7 +363,7 @@ const SKILLS = [
       [['AGED_WINE', 2], ['RICE', 2]],
       [['GINSENG_BREW', 2], ['RICE', 3]],
       [['HUA_DIAO', 1], ['DRAGON_GRASS', 1]],
-      [['NU_ER_HONG', 1], ['IMMORTAL_PEACH', 1]],
+      [['NU_ER_HONG', 1], ['CLOUDBERRY', 1]],
       null, null, null,
     ],
     mastery: [
@@ -411,8 +412,8 @@ const SKILLS = [
     inputs: [
       [['MILK', 3]],
       [['CREAM', 2]],
-      [['FRESH_CHEESE', 2]],
-      [['BUTTER', 1], ['WHEAT', 2], ['EGG', 2]],
+      [['FRESH_CHEESE', 1], ['EWE_MILK', 2]],
+      [['BUTTER', 1], ['WHEAT_FLOUR', 1], ['DUCK_EGG', 1]],
       [['CASHMERE', 1], ['CREAM', 2]],
       [['BUTTER', 2], ['MILK', 2]],
       [['MILK', 2], ['SILK_LEAF', 1]],
@@ -731,10 +732,10 @@ const SKILLS = [
       [['INKSTONE', 2], ['DRY_WOOD', 3]],
       [['JADE_ORE', 2], ['WOLF_FANG', 2]],
       [['QUARTZ', 2], ['REDWOOD', 1], ['DEMON_CRYSTAL', 1]],
-      [['INK_JADE', 2], ['SUNKEN_WOOD', 1], ['SOUL_NAIL', 1]],
+      [['INK_JADE', 2], ['SUNKEN_WOOD', 1], ['PEACH_NAIL', 1]],
       [['METEOR_IRON', 1], ['AGARWOOD', 1], ['PURE_LOTUS', 1]],
       [['STAR_CORE_STONE', 1], ['BLACK_EBONY', 2], ['QILIN_LAMP', 1]],
-      [['IRON_BIRCH', 2], ['QILIN_HORN', 2], ['NINE_NETHER_PEARL', 1]],
+      [['TUNGSTEN_ORE', 1], ['IRON_BIRCH', 2], ['QILIN_HORN', 2], ['NINE_NETHER_PEARL', 1]],
       null, null, null,
     ],
     // 熟练两段:天工石锻神兵刃,再百炼成精钢
@@ -908,7 +909,7 @@ function buildItems() {
     for (const [code, name, nameEn, rarity, minLevel, expectedHours, sell] of skill.rares) {
       items.push({
         code, name, name_en: nameEn, category: 'RARE', sell_price: sell,
-        rarity, min_level: minLevel, expected_hours: expectedHours,
+        rarity, min_level: rarity === 'RARE' ? 1 : minLevel, expected_hours: expectedHours,
       });
     }
   }
@@ -945,17 +946,21 @@ function buildItems() {
 // Short production chains supplement the level bands. Existing action and item codes stay valid.
 const WORKSHOP_RECIPES = [
   // skill, action, label, English label, level, output, bilingual item name, price, inputs
+  ['RANCH', 'MILK_EWE', '挤绵羊奶', 'Milk a ewe', 25, 'EWE_MILK', '绵羊奶', "Ewe's milk", 18, []],
+  ['RANCH', 'COLLECT_DUCK_EGG', '收鸭蛋', 'Collect duck eggs', 37, 'DUCK_EGG', '鸭蛋', 'Duck egg', 28, []],
+  ['STONE', 'MINE_TUNGSTEN', '采钨矿', 'Mine tungsten ore', 100, 'TUNGSTEN_ORE', '钨矿', 'Tungsten ore', 4550, []],
+  ['FORAGE', 'PICK_CLOUDBERRY', '摘云莓', 'Pick cloudberries', 100, 'CLOUDBERRY', '云莓', 'Cloudberry', 2850, []],
+  ['FORAGE', 'PULL_FLAX', '拔亚麻', 'Pull flax', 1, 'FLAX', '亚麻', 'Flax', 9, []],
+  ['FORAGE', 'PICK_SILK_LEAF', '采桑叶', 'Pick mulberry leaves', 25, 'SILK_LEAF', '桑叶', 'Mulberry leaf', 68, []],
+  ['FORAGE', 'PICK_COTTON', '摘棉花', 'Pick cotton', 88, 'COTTON', '棉花', 'Cotton', 1080, []],
   ['WOOD', 'CUT_SMALL_LOG', '伐小径木', 'Cut small timber', 1, 'SMALL_TIMBER', '小径原木', 'Small timber', 4, []],
-  ['DAIRY', 'MILL_FLOUR', '磨麦粉', 'Mill flour', 1, 'WHEAT_FLOUR', '麦粉', 'Wheat flour', 22, [['WHEAT', 2]]],
-  ['DAIRY', 'MAKE_MALT', '制麦芽', 'Prepare malt', 13, 'MALT', '麦芽', 'Malt', 22, [['WHEAT', 2]]],
   ['STONE', 'MINE_IRON_ORE', '采铁矿', 'Mine iron ore', 1, 'IRON_ORE', '铁矿石', 'Iron ore', 4, []],
   ['STONE', 'MINE_COAL', '采煤', 'Mine coal', 13, 'COAL', '煤块', 'Coal', 6, []],
   ['SMITH', 'SMELT_IRON', '冶炼铁锭', 'Smelt iron', 1, 'IRON_INGOT', '铁锭', 'Iron ingot', 12, [['IRON_ORE', 2], ['PINE_TWIG', 1]]],
   ['SMITH', 'MAKE_STEEL', '冶炼钢锭', 'Smelt steel', 13, 'STEEL_INGOT', '钢锭', 'Steel ingot', 32, [['IRON_INGOT', 2], ['COAL', 1]]],
   ['CRAFT', 'SAW_PLANK', '锯木板', 'Saw boards', 1, 'WOOD_PLANK', '木板', 'Wooden board', 7, [['SMALL_TIMBER', 1]]],
   ['CRAFT', 'COOPER_BUCKET', '箍木桶', 'Cooper a bucket', 1, 'WOODEN_BUCKET', '木桶', 'Wooden bucket', 40, [['WOOD_PLANK', 3]]],
-  ['DAIRY', 'MILL_BEANS', '磨豆粉', 'Mill bean flour', 1, 'BEAN_MEAL', '豆粉', 'Bean flour', 15, [['BEAN', 2]]],
-  ['DAIRY', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
+  ['BREWING', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
 ];
 
 function workshopActions(items) {
@@ -1042,7 +1047,7 @@ function buildActions(items) {
   actions.push(...workshopActions(items));
   // Meals and drinks use prepared ingredients, including the first recipes at level one.
   for (const action of actions) {
-    if (action.skill === 'COOKING' || action.skill === 'BREWING') {
+    if (action.skill === 'COOKING' || (action.skill === 'BREWING' && action.code !== 'PRESS_BERRIES')) {
       const meal = action.level < 13 ? 'BEAN_MEAL' : action.level < 50 ? 'FRESH_CHEESE' : 'WHEAT_FLOUR';
       const drink = action.level < 37 ? 'BERRY_MASH' : 'MALT';
       const ingredient = action.skill === 'COOKING' ? meal : drink;
@@ -1050,10 +1055,24 @@ function buildActions(items) {
       action.inputs = [...action.inputs.filter((row) => row.item !== raw), { item: ingredient, qty: 1 }];
     }
   }
+  // Match raw harvests to the first recipe that needs them.
+  const harvestLevels = {
+    COLLECT_EGG: 1, CHURN_CREAM: 13, SHEAR_WOOL: 13, TAKE_DRAGONGRASS: 88,
+    PICK_BLUESTONE: 25, POLISH_WHETSTONE: 13, SEEK_INKSTONE: 25, MINE_JADE: 37,
+    DIG_QUARTZ: 50, TAKE_INK_JADE: 62, DIG_METEOR: 75, MINE_STARSTONE: 88,
+  };
+  for (const action of actions) {
+    const level = harvestLevels[action.code];
+    if (!level) continue;
+    action.level = level;
+    [action.seconds, action.xp] = BANDS.find(band => band.lv === level).gather;
+    if (action.code === 'TAKE_INK_JADE') delete action.rares;
+    if (action.code === 'DIG_METEOR') action.rares = [{ item: 'STAR_DUST', qty: 1 }];
+  }
   actions.sort((a, b) => SKILLS.findIndex((s) => s.code === a.skill) - SKILLS.findIndex((s) => s.code === b.skill)
     || a.level - b.level);
   return {
-    comment: '小院慢生活动作表:17 门技能的常规动作与工坊配方(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,'
+    comment: '瓦舍炊烟动作表，含生产、战斗与拆解工作。门槛 1/13/25/37/50/62/75/88/100,'
       + 'M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。'
       + '战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。'
       + '生成器:scripts/homestead-content-gen.mjs。',
@@ -1418,6 +1437,11 @@ function main() {
   const items = buildItems();
   const actions = buildActions(items.items);
   const tools = buildTools();
+  buildFoodWorkshops(items.items, actions.actions, tools.tools, BANDS);
+  const firstRare = new Map(SKILLS.map(skill => [skill.code, skill.rares[0][0]]));
+  for (const action of actions.actions) {
+    if (!action.rares?.length) action.rares = [{ item: firstRare.get(action.skill), qty: 1 }];
+  }
   const enhance = buildEnhance();
   const buildings = buildBuildings();
 

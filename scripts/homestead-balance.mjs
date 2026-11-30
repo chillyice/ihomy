@@ -601,6 +601,36 @@ function questReport() {
   );
 }
 
+// Earliest production tier, including transitive ingredients and alternative recipes.
+function recipeAccess() {
+  const reached = new Map();
+  const levels = Object.keys(BAND_TABLE).map(Number).filter(level => level <= 100);
+  console.log("\n[7] 生产链可达性（含工作稀有产出）");
+  for (const [index] of levels.entries()) {
+    const tier = index + 1;
+    const work = actions.filter(action => action.level < (levels[index + 1] ?? Infinity));
+    const hasInputs = action => (action.inputs || []).every(m => reached.has(m.item));
+    let previous;
+    do {
+      previous = reached.size;
+      for (const action of work.filter(hasInputs)) {
+        for (const m of [...action.yields, ...(action.rares || [])]) {
+          if (!reached.has(m.item)) reached.set(m.item, tier);
+        }
+      }
+    } while (previous !== reached.size);
+    for (const action of work.filter(action => action.level >= levels[index])) {
+      if (action.skill === "SALVAGE" && action.code.startsWith("RECYCLE_")) continue;
+      for (const m of action.inputs || []) {
+        if (!reached.has(m.item)) red.push(`T${tier} ${action.code} 缺少可达来源 ${m.item}`);
+      }
+    }
+    const added = [...reached].filter(([, first]) => first === tier).map(([item]) => item);
+    console.log(`  T${tier}（${added.length}） ${added.join(" ")}`);
+  }
+  console.log(`  工作可取得 ${reached.size} 种物品，目录另有 ${items.length - reached.size} 种其他来源物品。`);
+}
+
 checkBandTable();
 if (!onlyTable) {
   timeAccount();
@@ -608,6 +638,7 @@ if (!onlyTable) {
   rareHours();
   battleReport();
   questReport();
+  recipeAccess();
 }
 
 if (yellow.length) {

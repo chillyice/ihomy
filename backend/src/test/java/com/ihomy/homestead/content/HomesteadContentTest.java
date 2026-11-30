@@ -1,17 +1,21 @@
 package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadTier;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -24,11 +28,11 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(20, CONTENT.skills().size());
+        assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(244, CONTENT.items().size());
-        assertEquals(252, CONTENT.actions().size());
-        assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
+        assertEquals(286, CONTENT.items().size());
+        assertEquals(296, CONTENT.actions().size());
+        assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(53, CONTENT.equipment().size(), "48 件常规装备 + 2 件行囊 + 3 件任务装备");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
@@ -313,8 +317,7 @@ class HomesteadContentTest {
                 assertEquals(70, action.level(), "工坊动作门槛应为 70:" + action.code());
             }
         }
-        assertEquals(CONTENT.skills().stream().filter(skill -> !CONTENT.actionsOf(skill.code()).isEmpty()).count(), gated,
-                "每门有工作的技能一个工坊动作");
+        assertEquals(CONTENT.buildings().stream().filter(building -> building.unlockAction() != null).count(), gated);
     }
 
     @Test
@@ -393,11 +396,49 @@ class HomesteadContentTest {
     @Test
     void mealsAndDrinksUsePreparedIngredients() {
         Set<String> prepared = new HashSet<>();
-        CONTENT.actionsOf("DAIRY").forEach(action -> action.yields().forEach(m -> prepared.add(m.item())));
+        for (String skill : List.of("DAIRY", "FISHERY", "MILL")) {
+            CONTENT.actionsOf(skill).forEach(action -> action.yields().forEach(m -> prepared.add(m.item())));
+        }
+        prepared.add("BERRY_MASH");
         for (String trade : Set.of("COOKING", "BREWING")) {
-            CONTENT.actionsOf(trade).forEach(action -> assertTrue(
+            CONTENT.actionsOf(trade).stream().filter(action -> !"PRESS_BERRIES".equals(action.code())).forEach(action -> assertTrue(
                     action.inputs().stream().anyMatch(m -> prepared.contains(m.item())), action.code()));
         }
+    }
+
+    @Test
+    void foodWorkshopsCoverEveryBandAndUseTheirOwnHarvests() {
+        assertEquals(List.of("CRAFT", "SEWING", "FISHERY", "SMITH", "DAIRY", "MILL"), CONTENT.skills().stream()
+                .filter(skill -> "process".equals(skill.group())).sorted(java.util.Comparator.comparingInt(SkillDef::sort))
+                .map(SkillDef::code).toList());
+        for (var line : Map.of("MILL", "FARM", "FISHERY", "FISHING").entrySet()) {
+            var work = CONTENT.actionsOf(line.getKey());
+            Set<String> materials = new HashSet<>();
+            for (String skill : List.of(line.getKey(), line.getValue())) {
+                CONTENT.actionsOf(skill).forEach(action -> action.yields().forEach(m -> materials.add(m.item())));
+            }
+            assertEquals(20, work.size());
+            for (int level : HomesteadTier.LEVELS) assertEquals(2, work.stream().filter(a -> a.level() == level).count());
+            for (int level : List.of(120, 140)) assertEquals(1, work.stream().filter(a -> a.level() == level).count());
+            for (ActionDef action : work) {
+                action.inputs().forEach(m -> assertTrue(materials.contains(m.item()), action.code()));
+                assertTrue(action.rares().stream().anyMatch(r -> CONTENT.item(r.item()).consumable()), action.code());
+            }
+        }
+    }
+
+    @Test
+    void recipeAccessRequiresAReachableSourceEvenWhenRecipesFormACycle() {
+        var left = new ActionDef("LEFT", "MILL", "", "", 1, 5, 8, List.of(new ActionDef.ItemAmount("B", 1)),
+                List.of(new ActionDef.ItemAmount("A", 1)), null, null, null, null, null, null);
+        var right = new ActionDef("RIGHT", "MILL", "", "", 1, 5, 8, left.yields(), left.inputs(),
+                null, null, null, null, null, null);
+        var late = new ActionDef("LATE", "FARM", "", "", 13, 5, 8, null, left.inputs(),
+                null, null, null, null, null, null);
+        var early = new ActionDef("EARLY", "FARM", "", "", 1, 5, 8, null, left.inputs(),
+                null, null, null, null, null, null);
+        assertThrows(IllegalStateException.class, () -> HomesteadItemTiers.validateRecipeAccess(List.of(left, right, late)));
+        assertDoesNotThrow(() -> HomesteadItemTiers.validateRecipeAccess(List.of(left, right, late, early)));
     }
 
     @Test

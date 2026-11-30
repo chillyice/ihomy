@@ -2580,7 +2580,10 @@ public class HomesteadService {
         refreshQuestStates(profile, nowMs);
         ActionDef action = content.action(profile.player.getActionCode());
         HomesteadEngine.SettleResult settle = null;
-        if (action == null) {
+        // A content update can move a running recipe into a different skill or level.
+        if (action == null || skillOf(profile, action.skill()).getLevel() < action.level()
+                || (action.needsBuilding() && buildingLevel(profile, action.requireBuilding()) < action.requireBuildingLevel())) {
+            profile.player.setActionCode(null);
             profile.player.setActionSeq(0L);
             profile.player.setActionProgressMs(0L);
         } else {

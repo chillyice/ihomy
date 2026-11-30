@@ -541,7 +541,6 @@ const section = ref('work')
 const categories = {
   STONE: { primary: 'mining', other: 'stone', codes: ['MINE_IRON_ORE', 'MINE_COAL', 'MINE_JADE', 'DIG_METEOR', 'MINE_STARSTONE'] },
   CRAFT: { primary: 'components', other: 'furniture', codes: ['SAW_PLANK', 'COOPER_BUCKET', 'CRAFT_BASIN', 'CRAFT_BOX'] },
-  DAIRY: { primary: 'milling', other: 'dairy', codes: ['MILL_BEANS', 'PRESS_BERRIES', 'MILL_FLOUR', 'MAKE_MALT'] },
   SMITH: {
     primary: 'metals',
     other: 'finishing',

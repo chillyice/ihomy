@@ -71,7 +71,7 @@
       "category": "RARE",
       "sell_price": 60,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -154,7 +154,7 @@
       "category": "RARE",
       "sell_price": 70,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -237,7 +237,7 @@
       "category": "RARE",
       "sell_price": 90,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -320,7 +320,7 @@
       "category": "RARE",
       "sell_price": 80,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -403,7 +403,7 @@
       "category": "RARE",
       "sell_price": 75,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -431,9 +431,9 @@
       "sell_price": 6
     },
     {
-      "code": "FLAX",
-      "name": "亚麻",
-      "name_en": "Flax",
+      "code": "MILLET",
+      "name": "小米",
+      "name_en": "Millet",
       "category": "MATERIAL",
       "sell_price": 9
     },
@@ -445,9 +445,9 @@
       "sell_price": 20
     },
     {
-      "code": "SILK_LEAF",
-      "name": "桑叶",
-      "name_en": "Mulberry Leaf",
+      "code": "BUCKWHEAT",
+      "name": "荞麦",
+      "name_en": "Buckwheat",
       "category": "MATERIAL",
       "sell_price": 68
     },
@@ -466,9 +466,9 @@
       "sell_price": 430
     },
     {
-      "code": "COTTON",
-      "name": "棉花",
-      "name_en": "Cotton",
+      "code": "BLACK_SESAME",
+      "name": "黑芝麻",
+      "name_en": "Black sesame",
       "category": "MATERIAL",
       "sell_price": 1080
     },
@@ -486,7 +486,7 @@
       "category": "RARE",
       "sell_price": 65,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -688,7 +688,7 @@
       "category": "RARE",
       "sell_price": 100,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -862,7 +862,7 @@
       "category": "RARE",
       "sell_price": 95,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1022,7 +1022,7 @@
       "category": "RARE",
       "sell_price": 85,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1105,7 +1105,7 @@
       "category": "RARE",
       "sell_price": 105,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1188,7 +1188,7 @@
       "category": "RARE",
       "sell_price": 110,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1271,7 +1271,7 @@
       "category": "RARE",
       "sell_price": 120,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1354,7 +1354,7 @@
       "category": "RARE",
       "sell_price": 130,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1437,7 +1437,7 @@
       "category": "RARE",
       "sell_price": 135,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1534,7 +1534,7 @@
       "category": "RARE",
       "sell_price": 140,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1641,7 +1641,7 @@
       "category": "RARE",
       "sell_price": 150,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1734,7 +1734,7 @@
       "category": "RARE",
       "sell_price": 160,
       "rarity": "RARE",
-      "min_level": 25,
+      "min_level": 1,
       "expected_hours": 2
     },
     {
@@ -1758,25 +1758,60 @@
       "expected_hours": 300
     },
     {
+      "code": "EWE_MILK",
+      "name": "绵羊奶",
+      "name_en": "Ewe's milk",
+      "category": "MATERIAL",
+      "sell_price": 18
+    },
+    {
+      "code": "DUCK_EGG",
+      "name": "鸭蛋",
+      "name_en": "Duck egg",
+      "category": "MATERIAL",
+      "sell_price": 28
+    },
+    {
+      "code": "TUNGSTEN_ORE",
+      "name": "钨矿",
+      "name_en": "Tungsten ore",
+      "category": "MATERIAL",
+      "sell_price": 4550
+    },
+    {
+      "code": "CLOUDBERRY",
+      "name": "云莓",
+      "name_en": "Cloudberry",
+      "category": "MATERIAL",
+      "sell_price": 2850
+    },
+    {
+      "code": "FLAX",
+      "name": "亚麻",
+      "name_en": "Flax",
+      "category": "MATERIAL",
+      "sell_price": 9
+    },
+    {
+      "code": "SILK_LEAF",
+      "name": "桑叶",
+      "name_en": "Mulberry leaf",
+      "category": "MATERIAL",
+      "sell_price": 68
+    },
+    {
+      "code": "COTTON",
+      "name": "棉花",
+      "name_en": "Cotton",
+      "category": "MATERIAL",
+      "sell_price": 1080
+    },
+    {
       "code": "SMALL_TIMBER",
       "name": "小径原木",
       "name_en": "Small timber",
       "category": "MATERIAL",
       "sell_price": 4
-    },
-    {
-      "code": "WHEAT_FLOUR",
-      "name": "麦粉",
-      "name_en": "Wheat flour",
-      "category": "MATERIAL",
-      "sell_price": 22
-    },
-    {
-      "code": "MALT",
-      "name": "麦芽",
-      "name_en": "Malt",
-      "category": "MATERIAL",
-      "sell_price": 22
     },
     {
       "code": "IRON_ORE",
@@ -1819,13 +1854,6 @@
       "name_en": "Wooden bucket",
       "category": "MATERIAL",
       "sell_price": 40
-    },
-    {
-      "code": "BEAN_MEAL",
-      "name": "豆粉",
-      "name_en": "Bean flour",
-      "category": "MATERIAL",
-      "sell_price": 15
     },
     {
       "code": "BERRY_MASH",
@@ -2200,6 +2228,409 @@
         "kind": "SPEED",
         "target": "ALL",
         "bp": 1200,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "FISH_MAW",
+      "name": "花胶",
+      "name_en": "Fish maw",
+      "category": "RARE",
+      "sell_price": 80,
+      "rarity": "RARE",
+      "min_level": 1,
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHERY",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "SALTED_MINNOW",
+      "name": "腌溪鱼",
+      "name_en": "Salted minnow",
+      "category": "MATERIAL",
+      "sell_price": 14
+    },
+    {
+      "code": "DRIED_MINNOW",
+      "name": "溪鱼干",
+      "name_en": "Dried minnow",
+      "category": "FOOD",
+      "sell_price": 25,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 350,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "SHRIMP_PASTE",
+      "name": "虾酱",
+      "name_en": "Shrimp paste",
+      "category": "MATERIAL",
+      "sell_price": 25
+    },
+    {
+      "code": "SHRIMP_FLOSS",
+      "name": "虾松",
+      "name_en": "Shrimp floss",
+      "category": "FOOD",
+      "sell_price": 45,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 450,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "ROCKFISH_FILLET",
+      "name": "石斑鱼片",
+      "name_en": "Grouper fillet",
+      "category": "MATERIAL",
+      "sell_price": 58
+    },
+    {
+      "code": "ROCKFISH_STRIPS",
+      "name": "炙石斑条",
+      "name_en": "Roasted grouper strips",
+      "category": "FOOD",
+      "sell_price": 104,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 550,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "SILVER_FISH_SAUCE",
+      "name": "银鱼露",
+      "name_en": "Silverfish sauce",
+      "category": "MATERIAL",
+      "sell_price": 151
+    },
+    {
+      "code": "SILVER_FISH_CRISPS",
+      "name": "银鱼酥",
+      "name_en": "Crisp silverfish",
+      "category": "FOOD",
+      "sell_price": 272,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 650,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "CURED_STURGEON",
+      "name": "腊鲟肉",
+      "name_en": "Cured sturgeon",
+      "category": "MATERIAL",
+      "sell_price": 360
+    },
+    {
+      "code": "STURGEON_FLOSS",
+      "name": "鲟鱼松",
+      "name_en": "Sturgeon floss",
+      "category": "FOOD",
+      "sell_price": 648,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 750,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "KOI_BROTH",
+      "name": "鲤鱼浓汤",
+      "name_en": "Carp stock",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "KOI_JELLY",
+      "name": "鲤鱼冻",
+      "name_en": "Jellied carp",
+      "category": "FOOD",
+      "sell_price": 1620,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 850,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "BUTTERFLIED_EEL",
+      "name": "开背鳗",
+      "name_en": "Butterflied eel",
+      "category": "MATERIAL",
+      "sell_price": 2232
+    },
+    {
+      "code": "SMOKED_EEL",
+      "name": "熏鳗脯",
+      "name_en": "Smoked eel",
+      "category": "FOOD",
+      "sell_price": 4018,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 950,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "SHARK_FLAKES",
+      "name": "鲛鱼丝",
+      "name_en": "Shredded shark",
+      "category": "MATERIAL",
+      "sell_price": 5580
+    },
+    {
+      "code": "SHARK_WAFERS",
+      "name": "鲛鱼薄脆",
+      "name_en": "Shark wafers",
+      "category": "FOOD",
+      "sell_price": 10044,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 1050,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "DRAGON_ROE",
+      "name": "龙鱼籽",
+      "name_en": "Dragonfish roe",
+      "category": "MATERIAL",
+      "sell_price": 14040
+    },
+    {
+      "code": "CURED_DRAGON_ROE",
+      "name": "盐渍龙鱼籽",
+      "name_en": "Cured dragonfish roe",
+      "category": "FOOD",
+      "sell_price": 25272,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FISHING",
+        "bp": 1150,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "WHEAT_GERM_OIL",
+      "name": "麦胚精油",
+      "name_en": "Wheat germ oil",
+      "category": "RARE",
+      "sell_price": 80,
+      "rarity": "RARE",
+      "min_level": 1,
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "MILL",
+        "bp": 1500,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "BEAN_MEAL",
+      "name": "豆粉",
+      "name_en": "Bean flour",
+      "category": "MATERIAL",
+      "sell_price": 15
+    },
+    {
+      "code": "SOY_MILK",
+      "name": "豆浆",
+      "name_en": "Soy milk",
+      "category": "DRINK",
+      "sell_price": 27,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 350,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "WHEAT_FLOUR",
+      "name": "麦粉",
+      "name_en": "Wheat flour",
+      "category": "MATERIAL",
+      "sell_price": 22
+    },
+    {
+      "code": "MALT",
+      "name": "麦芽",
+      "name_en": "Wheat malt",
+      "category": "MATERIAL",
+      "sell_price": 22
+    },
+    {
+      "code": "MILLET_FLOUR",
+      "name": "小米面",
+      "name_en": "Millet flour",
+      "category": "MATERIAL",
+      "sell_price": 32
+    },
+    {
+      "code": "MILLET_CRACKER",
+      "name": "小米锅巴",
+      "name_en": "Crisp millet cakes",
+      "category": "FOOD",
+      "sell_price": 58,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 550,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "BARLEY_GRITS",
+      "name": "大麦糁",
+      "name_en": "Barley grits",
+      "category": "MATERIAL",
+      "sell_price": 72
+    },
+    {
+      "code": "BARLEY_TEA",
+      "name": "炒麦茶",
+      "name_en": "Roasted barley tea",
+      "category": "DRINK",
+      "sell_price": 130,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 650,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "BUCKWHEAT_FLOUR",
+      "name": "荞麦粉",
+      "name_en": "Buckwheat flour",
+      "category": "MATERIAL",
+      "sell_price": 245
+    },
+    {
+      "code": "BUCKWHEAT_CAKE",
+      "name": "荞麦糕",
+      "name_en": "Buckwheat cake",
+      "category": "FOOD",
+      "sell_price": 441,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 750,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "RICE_FLOUR",
+      "name": "米粉",
+      "name_en": "Rice flour",
+      "category": "MATERIAL",
+      "sell_price": 612
+    },
+    {
+      "code": "RICE_CAKE",
+      "name": "米糕",
+      "name_en": "Rice cake",
+      "category": "FOOD",
+      "sell_price": 1102,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 850,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "SESAME_OIL",
+      "name": "芝麻油",
+      "name_en": "Sesame oil",
+      "category": "MATERIAL",
+      "sell_price": 1548
+    },
+    {
+      "code": "SESAME_CRISPS",
+      "name": "芝麻薄酥",
+      "name_en": "Sesame crisps",
+      "category": "FOOD",
+      "sell_price": 2826,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 950,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "SESAME_PASTE",
+      "name": "黑芝麻酱",
+      "name_en": "Black sesame paste",
+      "category": "MATERIAL",
+      "sell_price": 3888
+    },
+    {
+      "code": "SESAME_SOUP",
+      "name": "芝麻糊",
+      "name_en": "Black sesame soup",
+      "category": "DRINK",
+      "sell_price": 6998,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 1050,
+        "minutes": 20
+      }
+    },
+    {
+      "code": "FINE_RICE_FLOUR",
+      "name": "水磨米粉",
+      "name_en": "Wet-milled rice flour",
+      "category": "MATERIAL",
+      "sell_price": 612
+    },
+    {
+      "code": "PEACH_RICE_CAKE",
+      "name": "仙桃米糕",
+      "name_en": "Peach rice cake",
+      "category": "FOOD",
+      "sell_price": 5962,
+      "carry": true,
+      "buff": {
+        "kind": "SPEED",
+        "target": "FARM",
+        "bp": 1150,
         "minutes": 20
       }
     }

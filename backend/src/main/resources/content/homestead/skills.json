@@ -214,8 +214,8 @@
       "name_en": "Farming",
       "kind": "GATHER",
       "icon": "🌾",
-      "desc": "豆子、麦子、亚麻、大麦与桑叶，一亩地轮着种。",
-      "desc_en": "Beans, wheat, flax, barley and mulberry leaves.",
+      "desc": "种豆、割麦、打芝麻，把谷物送到磨坊。",
+      "desc_en": "Grow beans, reap grain and thresh sesame for the mill.",
       "group": "gather",
       "sort": 5
     },
@@ -232,7 +232,7 @@
     },
     {
       "code": "BREWING",
-      "name": "酒瓮",
+      "name": "酿坊",
       "name_en": "Brewing",
       "kind": "PROCESS",
       "icon": "🍶",
@@ -243,14 +243,36 @@
     },
     {
       "code": "DAIRY",
-      "name": "食材加工",
-      "name_en": "Food preparation",
+      "name": "乳坊",
+      "name_en": "Dairy",
       "kind": "PROCESS",
       "icon": "🧈",
-      "desc": "磨豆、压果浆、加工乳品，给灶台和酒坊备料。",
-      "desc_en": "Mill beans, press fruit and prepare dairy for cooking and brewing.",
+      "desc": "用鲜奶点酪、打黄油、炼酥油，给灶台备料。",
+      "desc_en": "Set curds, churn butter and clarify ghee for the kitchen.",
       "group": "process",
-      "sort": 3
+      "sort": 4
+    },
+    {
+      "code": "FISHERY",
+      "name": "鱼作",
+      "name_en": "Fish curing",
+      "kind": "PROCESS",
+      "icon": "🐟",
+      "desc": "把河鲜腌成鱼干、熬成鲜酱，也能备下途中吃的鱼松。",
+      "desc_en": "Salt and dry the catch, simmer fish sauce and pack fish floss for the road.",
+      "group": "process",
+      "sort": 2
+    },
+    {
+      "code": "MILL",
+      "name": "磨坊",
+      "name_en": "Milling",
+      "kind": "PROCESS",
+      "icon": "🌾",
+      "desc": "磨豆碾麦、发麦芽、榨芝麻油，为面食与酿酒备料。",
+      "desc_en": "Grind beans and grain, malt wheat and press sesame oil for cooking and brewing.",
+      "group": "process",
+      "sort": 5
     },
     {
       "code": "SEWING",
@@ -320,14 +342,14 @@
     },
     {
       "code": "SMITH",
-      "name": "冶炼锻造",
+      "name": "精工",
       "name_en": "Smithing",
       "kind": "REFINE",
       "icon": "🔨",
       "desc": "磨石、淬火、锻星纹钢，一锤一淬淬到天工石。",
       "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone.",
       "group": "process",
-      "sort": 2
+      "sort": 3
     },
     {
       "code": "SALVAGE",

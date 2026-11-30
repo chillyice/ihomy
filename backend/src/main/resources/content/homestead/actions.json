@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活动作表:17 门技能的常规动作与工坊配方(B1..B9 / M1 / M2 / W)。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "瓦舍炊烟动作表，含生产、战斗与拆解工作。门槛 1/13/25/37/50/62/75/88/100,M1=120、M2=140,W=70 级 + 本技能场地 5 级。稀有只登记物品,掉率按 expected_hours 与动作裸耗时反算 ppm。战斗动作 70 级起扣弹药(箭矢/灯油/符纸 + 药剂);工坊动作可有最多 3 条产出。生成器:scripts/homestead-content-gen.mjs。",
   "actions": [
     {
       "code": "PICK_TWIG",
@@ -12,6 +12,12 @@
       "yields": [
         {
           "item": "PINE_TWIG",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
           "qty": 1
         }
       ]
@@ -30,6 +36,12 @@
           "item": "SMALL_TIMBER",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -43,6 +55,12 @@
       "yields": [
         {
           "item": "DRY_WOOD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
           "qty": 1
         }
       ]
@@ -81,6 +99,12 @@
           "item": "CAMPHOR_WOOD",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -96,6 +120,12 @@
           "item": "REDWOOD",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -109,6 +139,12 @@
       "yields": [
         {
           "item": "SUNKEN_WOOD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
           "qty": 1
         }
       ]
@@ -138,7 +174,13 @@
         }
       ],
       "require_building": "LUMBER_YARD",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEEK_AGARWOOD",
@@ -174,6 +216,12 @@
           "item": "BLACK_EBONY",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -187,6 +235,12 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
           "qty": 1
         }
       ]
@@ -204,6 +258,12 @@
           "item": "IRON_BIRCH",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -218,6 +278,12 @@
         {
           "item": "IRON_BIRCH",
           "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "PINE_RESIN",
+          "qty": 1
         }
       ]
     },
@@ -234,6 +300,34 @@
           "item": "WILD_BERRY",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PULL_FLAX",
+      "skill": "FORAGE",
+      "name": "拔亚麻",
+      "name_en": "Pull flax",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "FLAX",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
       ]
     },
     {
@@ -247,6 +341,12 @@
       "yields": [
         {
           "item": "MINT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
           "qty": 1
         }
       ]
@@ -273,6 +373,28 @@
       ]
     },
     {
+      "code": "PICK_SILK_LEAF",
+      "skill": "FORAGE",
+      "name": "采桑叶",
+      "name_en": "Pick mulberry leaves",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SILK_LEAF",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "GATHER_HONEY",
       "skill": "FORAGE",
       "name": "取野蜜",
@@ -283,6 +405,12 @@
       "yields": [
         {
           "item": "WILD_HONEY",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
           "qty": 1
         }
       ]
@@ -300,6 +428,12 @@
           "item": "GINSENG",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
       ]
     },
     {
@@ -313,6 +447,12 @@
       "yields": [
         {
           "item": "DENDROBIUM",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
           "qty": 1
         }
       ]
@@ -346,7 +486,13 @@
         }
       ],
       "require_building": "HERB_SHED",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEEK_LINGZHI",
@@ -359,6 +505,12 @@
       "yields": [
         {
           "item": "LINGZHI",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
           "qty": 1
         }
       ]
@@ -376,6 +528,12 @@
           "item": "SNOW_LOTUS",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
       ]
     },
     {
@@ -383,12 +541,62 @@
       "skill": "FORAGE",
       "name": "得龙涎草",
       "name_en": "Take Dragon Grass",
-      "level": 100,
-      "seconds": 36,
-      "xp": 338,
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
       "yields": [
         {
           "item": "DRAGON_GRASS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PICK_COTTON",
+      "skill": "FORAGE",
+      "name": "摘棉花",
+      "name_en": "Pick cotton",
+      "level": 88,
+      "seconds": 30,
+      "xp": 240,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "COTTON",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PICK_CLOUDBERRY",
+      "skill": "FORAGE",
+      "name": "摘云莓",
+      "name_en": "Pick cloudberries",
+      "level": 100,
+      "seconds": 36,
+      "xp": 338,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "CLOUDBERRY",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
           "qty": 1
         }
       ]
@@ -427,6 +635,12 @@
           "item": "DRAGON_GRASS",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "FOUR_LEAF",
+          "qty": 1
+        }
       ]
     },
     {
@@ -442,6 +656,12 @@
           "item": "STREAM_FISH",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -455,6 +675,12 @@
       "yields": [
         {
           "item": "RIVER_SHRIMP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
           "qty": 1
         }
       ]
@@ -493,6 +719,12 @@
           "item": "SILVER_FISH",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -508,6 +740,12 @@
           "item": "STURGEON",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -521,6 +759,12 @@
       "yields": [
         {
           "item": "KOI",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
           "qty": 1
         }
       ]
@@ -550,7 +794,13 @@
         }
       ],
       "require_building": "FISH_POND",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "NIGHT_EEL",
@@ -586,6 +836,12 @@
           "item": "SHARK",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -599,6 +855,12 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
           "qty": 1
         }
       ]
@@ -616,6 +878,12 @@
           "item": "DRAGON_FISH",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -631,6 +899,12 @@
           "item": "DRAGON_FISH",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "PEARL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -644,6 +918,12 @@
       "yields": [
         {
           "item": "PEBBLE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -662,19 +942,31 @@
           "item": "IRON_ORE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
       ]
     },
     {
-      "code": "PICK_BLUESTONE",
+      "code": "POLISH_WHETSTONE",
       "skill": "STONE",
-      "name": "捡青石",
-      "name_en": "Gather Bluestone",
+      "name": "磨砺石",
+      "name_en": "Polish a Whetstone",
       "level": 13,
       "seconds": 5,
       "xp": 13,
       "yields": [
         {
-          "item": "BLUESTONE",
+          "item": "WHETSTONE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -693,19 +985,25 @@
           "item": "COAL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
       ]
     },
     {
-      "code": "POLISH_WHETSTONE",
+      "code": "PICK_BLUESTONE",
       "skill": "STONE",
-      "name": "磨砺石",
-      "name_en": "Polish a Whetstone",
+      "name": "捡青石",
+      "name_en": "Gather Bluestone",
       "level": 25,
       "seconds": 8,
       "xp": 27,
       "yields": [
         {
-          "item": "WHETSTONE",
+          "item": "BLUESTONE",
           "qty": 1
         }
       ],
@@ -721,12 +1019,18 @@
       "skill": "STONE",
       "name": "采砚石",
       "name_en": "Seek Inkstone",
-      "level": 37,
-      "seconds": 11,
-      "xp": 46,
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
       "yields": [
         {
           "item": "INKSTONE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -736,12 +1040,18 @@
       "skill": "STONE",
       "name": "凿玉矿",
       "name_en": "Mine Jade",
-      "level": 50,
-      "seconds": 15,
-      "xp": 75,
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
       "yields": [
         {
           "item": "JADE_ORE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -751,12 +1061,39 @@
       "skill": "STONE",
       "name": "掘石英",
       "name_en": "Dig Quartz",
+      "level": 50,
+      "seconds": 15,
+      "xp": 75,
+      "yields": [
+        {
+          "item": "QUARTZ",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "TAKE_INK_JADE",
+      "skill": "STONE",
+      "name": "取墨玉",
+      "name_en": "Take Ink Jade",
       "level": 62,
       "seconds": 19,
       "xp": 114,
       "yields": [
         {
-          "item": "QUARTZ",
+          "item": "INK_JADE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -786,19 +1123,25 @@
         }
       ],
       "require_building": "STONE_SHOP",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
+      ]
     },
     {
-      "code": "TAKE_INK_JADE",
+      "code": "DIG_METEOR",
       "skill": "STONE",
-      "name": "取墨玉",
-      "name_en": "Take Ink Jade",
+      "name": "挖陨铁",
+      "name_en": "Dig Meteor Iron",
       "level": 75,
       "seconds": 24,
       "xp": 168,
       "yields": [
         {
-          "item": "INK_JADE",
+          "item": "METEOR_IRON",
           "qty": 1
         }
       ],
@@ -810,31 +1153,44 @@
       ]
     },
     {
-      "code": "DIG_METEOR",
+      "code": "MINE_STARSTONE",
       "skill": "STONE",
-      "name": "挖陨铁",
-      "name_en": "Dig Meteor Iron",
+      "name": "采星髓",
+      "name_en": "Mine Star Core",
       "level": 88,
       "seconds": 30,
       "xp": 240,
       "yields": [
         {
-          "item": "METEOR_IRON",
+          "item": "STAR_CORE_STONE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
     },
     {
-      "code": "MINE_STARSTONE",
+      "code": "MINE_TUNGSTEN",
       "skill": "STONE",
-      "name": "采星髓",
-      "name_en": "Mine Star Core",
+      "name": "采钨矿",
+      "name_en": "Mine tungsten ore",
       "level": 100,
       "seconds": 36,
       "xp": 338,
+      "inputs": [],
       "yields": [
         {
-          "item": "STAR_CORE_STONE",
+          "item": "TUNGSTEN_ORE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
           "qty": 1
         }
       ]
@@ -852,6 +1208,12 @@
           "item": "STAR_CORE_STONE",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -866,6 +1228,12 @@
         {
           "item": "STAR_CORE_STONE",
           "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "AGATE",
+          "qty": 1
         }
       ]
     },
@@ -882,6 +1250,12 @@
           "item": "MILK",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -889,12 +1263,18 @@
       "skill": "RANCH",
       "name": "捡禽蛋",
       "name_en": "Collect Eggs",
-      "level": 13,
-      "seconds": 5,
-      "xp": 13,
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
       "yields": [
         {
           "item": "EGG",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
           "qty": 1
         }
       ]
@@ -904,9 +1284,9 @@
       "skill": "RANCH",
       "name": "剪羊毛",
       "name_en": "Shear Wool",
-      "level": 25,
-      "seconds": 8,
-      "xp": 27,
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "WOOL",
@@ -925,12 +1305,62 @@
       "skill": "RANCH",
       "name": "打奶油",
       "name_en": "Churn Cream",
-      "level": 37,
-      "seconds": 11,
-      "xp": 46,
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
       "yields": [
         {
           "item": "CREAM",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MILK_EWE",
+      "skill": "RANCH",
+      "name": "挤绵羊奶",
+      "name_en": "Milk a ewe",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "EWE_MILK",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "COLLECT_DUCK_EGG",
+      "skill": "RANCH",
+      "name": "收鸭蛋",
+      "name_en": "Collect duck eggs",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "DUCK_EGG",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
           "qty": 1
         }
       ]
@@ -948,6 +1378,12 @@
           "item": "CASHMERE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -961,6 +1397,12 @@
       "yields": [
         {
           "item": "CAMEL_WOOL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
           "qty": 1
         }
       ]
@@ -990,7 +1432,13 @@
         }
       ],
       "require_building": "BARN",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "TAKE_MUSK",
@@ -1026,6 +1474,12 @@
           "item": "FERRET_DOWN",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1039,6 +1493,12 @@
       "yields": [
         {
           "item": "QILIN_HORN",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
           "qty": 1
         }
       ]
@@ -1056,6 +1516,12 @@
           "item": "QILIN_HORN",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1071,6 +1537,12 @@
           "item": "QILIN_HORN",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "AMBER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1084,6 +1556,12 @@
       "yields": [
         {
           "item": "BEAN",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
           "qty": 1
         }
       ]
@@ -1101,19 +1579,25 @@
           "item": "WHEAT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
       ]
     },
     {
-      "code": "PULL_FLAX",
+      "code": "HARVEST_MILLET",
       "skill": "FARM",
-      "name": "拔亚麻",
-      "name_en": "Pull Flax",
+      "name": "收谷子",
+      "name_en": "Harvest millet",
       "level": 25,
       "seconds": 8,
       "xp": 27,
       "yields": [
         {
-          "item": "FLAX",
+          "item": "MILLET",
           "qty": 1
         }
       ],
@@ -1137,19 +1621,31 @@
           "item": "BARLEY",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
       ]
     },
     {
-      "code": "PICK_SILK_LEAF",
+      "code": "HARVEST_BUCKWHEAT",
       "skill": "FARM",
-      "name": "采桑叶",
-      "name_en": "Pick Mulberry Leaves",
+      "name": "割荞麦",
+      "name_en": "Reap buckwheat",
       "level": 50,
       "seconds": 15,
       "xp": 75,
       "yields": [
         {
-          "item": "SILK_LEAF",
+          "item": "BUCKWHEAT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
           "qty": 1
         }
       ]
@@ -1165,6 +1661,12 @@
       "yields": [
         {
           "item": "RICE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
           "qty": 1
         }
       ]
@@ -1194,7 +1696,13 @@
         }
       ],
       "require_building": "THRESHING_FLOOR",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "PRESS_SESAME",
@@ -1218,16 +1726,22 @@
       ]
     },
     {
-      "code": "PICK_COTTON",
+      "code": "HARVEST_BLACK_SESAME",
       "skill": "FARM",
-      "name": "摘棉花",
-      "name_en": "Pick Cotton",
+      "name": "打黑芝麻",
+      "name_en": "Thresh black sesame",
       "level": 88,
       "seconds": 30,
       "xp": 240,
       "yields": [
         {
-          "item": "COTTON",
+          "item": "BLACK_SESAME",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
           "qty": 1
         }
       ]
@@ -1245,6 +1759,12 @@
           "item": "IMMORTAL_PEACH",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1260,6 +1780,12 @@
           "item": "IMMORTAL_PEACH",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1274,6 +1800,12 @@
         {
           "item": "IMMORTAL_PEACH",
           "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "OLD_COIN",
+          "qty": 1
         }
       ]
     },
@@ -1296,6 +1828,12 @@
           "item": "RICE_MEAL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1308,8 +1846,8 @@
       "xp": 17,
       "inputs": [
         {
-          "item": "STREAM_FISH",
-          "qty": 2
+          "item": "SALTED_MINNOW",
+          "qty": 1
         },
         {
           "item": "PINE_TWIG",
@@ -1323,6 +1861,12 @@
       "yields": [
         {
           "item": "FISH_SOUP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
           "qty": 1
         }
       ]
@@ -1389,6 +1933,12 @@
           "item": "HONEY_FRUIT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1422,6 +1972,12 @@
           "item": "HERBAL_FEAST",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1434,8 +1990,8 @@
       "xp": 134,
       "inputs": [
         {
-          "item": "DENDROBIUM",
-          "qty": 2
+          "item": "CURED_STURGEON",
+          "qty": 1
         },
         {
           "item": "WILD_HONEY",
@@ -1449,6 +2005,12 @@
       "yields": [
         {
           "item": "BUDDHA_JUMP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
           "qty": 1
         }
       ]
@@ -1467,8 +2029,8 @@
           "qty": 1
         },
         {
-          "item": "IMPERIAL_DISH",
-          "qty": 1
+          "item": "BUDDHA_JUMP",
+          "qty": 5
         },
         {
           "item": "WHEAT_FLOUR",
@@ -1486,7 +2048,13 @@
         }
       ],
       "require_building": "STOVE_HOUSE",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "EIGHT_TREASURE_SEAT",
@@ -1515,6 +2083,12 @@
           "item": "EIGHT_TREASURE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1531,8 +2105,8 @@
           "qty": 1
         },
         {
-          "item": "KOI",
-          "qty": 2
+          "item": "CURED_STURGEON",
+          "qty": 1
         },
         {
           "item": "RICE",
@@ -1546,6 +2120,12 @@
       "yields": [
         {
           "item": "IMPERIAL_DISH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
           "qty": 1
         }
       ]
@@ -1575,6 +2155,12 @@
       "yields": [
         {
           "item": "IMMORTAL_BANQUET",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
           "qty": 1
         }
       ]
@@ -1641,6 +2227,12 @@
           "item": "FEAST_OF_VALOR",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_SHARD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1660,6 +2252,39 @@
       "yields": [
         {
           "item": "BERRY_WINE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PRESS_BERRIES",
+      "skill": "BREWING",
+      "name": "压果浆",
+      "name_en": "Press berries",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BERRY_MASH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
           "qty": 1
         }
       ]
@@ -1685,6 +2310,12 @@
       "yields": [
         {
           "item": "MINT_DEW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
           "qty": 1
         }
       ]
@@ -1751,6 +2382,12 @@
           "item": "AGED_WINE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1780,6 +2417,12 @@
           "item": "GINSENG_BREW",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1807,6 +2450,12 @@
       "yields": [
         {
           "item": "HUA_DIAO",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
           "qty": 1
         }
       ]
@@ -1848,7 +2497,13 @@
         }
       ],
       "require_building": "WINE_CELLAR",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BURY_NUERHONG",
@@ -1875,6 +2530,12 @@
       "yields": [
         {
           "item": "NU_ER_HONG",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
           "qty": 1
         }
       ]
@@ -1906,6 +2567,12 @@
           "item": "DRAGON_BREW",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -1922,7 +2589,7 @@
           "qty": 1
         },
         {
-          "item": "IMMORTAL_PEACH",
+          "item": "CLOUDBERRY",
           "qty": 1
         },
         {
@@ -1933,6 +2600,12 @@
       "yields": [
         {
           "item": "IMMORTAL_BREW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
           "qty": 1
         }
       ]
@@ -1999,6 +2672,12 @@
           "item": "FIRE_BREW",
           "qty": 20
         }
+      ],
+      "rares": [
+        {
+          "item": "WINE_YEAST_CRYSTAL",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2020,67 +2699,10 @@
           "item": "FRESH_CHEESE",
           "qty": 1
         }
-      ]
-    },
-    {
-      "code": "MILL_FLOUR",
-      "skill": "DAIRY",
-      "name": "磨麦粉",
-      "name_en": "Mill flour",
-      "level": 1,
-      "seconds": 5,
-      "xp": 8,
-      "inputs": [
-        {
-          "item": "WHEAT",
-          "qty": 2
-        }
       ],
-      "yields": [
+      "rares": [
         {
-          "item": "WHEAT_FLOUR",
-          "qty": 1
-        }
-      ]
-    },
-    {
-      "code": "MILL_BEANS",
-      "skill": "DAIRY",
-      "name": "磨豆粉",
-      "name_en": "Mill bean flour",
-      "level": 1,
-      "seconds": 5,
-      "xp": 8,
-      "inputs": [
-        {
-          "item": "BEAN",
-          "qty": 2
-        }
-      ],
-      "yields": [
-        {
-          "item": "BEAN_MEAL",
-          "qty": 1
-        }
-      ]
-    },
-    {
-      "code": "PRESS_BERRIES",
-      "skill": "DAIRY",
-      "name": "压果浆",
-      "name_en": "Press berries",
-      "level": 1,
-      "seconds": 5,
-      "xp": 8,
-      "inputs": [
-        {
-          "item": "WILD_BERRY",
-          "qty": 2
-        }
-      ],
-      "yields": [
-        {
-          "item": "BERRY_MASH",
+          "item": "MILK_GOLD",
           "qty": 1
         }
       ]
@@ -2104,25 +2726,10 @@
           "item": "BUTTER",
           "qty": 1
         }
-      ]
-    },
-    {
-      "code": "MAKE_MALT",
-      "skill": "DAIRY",
-      "name": "制麦芽",
-      "name_en": "Prepare malt",
-      "level": 13,
-      "seconds": 8,
-      "xp": 17,
-      "inputs": [
-        {
-          "item": "WHEAT",
-          "qty": 2
-        }
       ],
-      "yields": [
+      "rares": [
         {
-          "item": "MALT",
+          "item": "MILK_GOLD",
           "qty": 1
         }
       ]
@@ -2138,6 +2745,10 @@
       "inputs": [
         {
           "item": "FRESH_CHEESE",
+          "qty": 1
+        },
+        {
+          "item": "EWE_MILK",
           "qty": 2
         }
       ],
@@ -2168,17 +2779,23 @@
           "qty": 1
         },
         {
-          "item": "WHEAT",
-          "qty": 2
+          "item": "WHEAT_FLOUR",
+          "qty": 1
         },
         {
-          "item": "EGG",
-          "qty": 2
+          "item": "DUCK_EGG",
+          "qty": 1
         }
       ],
       "yields": [
         {
           "item": "CREAM_CAKE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
           "qty": 1
         }
       ]
@@ -2206,6 +2823,12 @@
           "item": "CASHMERE_CHEESE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2229,6 +2852,12 @@
       "yields": [
         {
           "item": "GHEE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
           "qty": 1
         }
       ]
@@ -2258,7 +2887,13 @@
         }
       ],
       "require_building": "DAIRY_HOUSE",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BOIL_MILK_TEA",
@@ -2314,6 +2949,12 @@
           "item": "MILK_SKIN",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2337,6 +2978,12 @@
       "yields": [
         {
           "item": "JADE_MILK",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
           "qty": 1
         }
       ]
@@ -2363,6 +3010,12 @@
         {
           "item": "JADE_MILK",
           "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
         }
       ]
     },
@@ -2393,6 +3046,12 @@
           "item": "JADE_MILK",
           "qty": 6
         }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2414,6 +3073,12 @@
           "item": "LINEN_CLOTH",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2433,6 +3098,12 @@
       "yields": [
         {
           "item": "WOOL_CLOTH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
           "qty": 1
         }
       ]
@@ -2487,6 +3158,12 @@
           "item": "PADDED_COAT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2512,6 +3189,12 @@
           "item": "BROCADE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2535,6 +3218,12 @@
       "yields": [
         {
           "item": "SHU_BROCADE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
           "qty": 1
         }
       ]
@@ -2572,7 +3261,13 @@
         }
       ],
       "require_building": "DYE_WORKS",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CUT_MERMAID_SILK",
@@ -2595,6 +3290,12 @@
       "yields": [
         {
           "item": "MERMAID_SILK",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
           "qty": 1
         }
       ]
@@ -2622,6 +3323,12 @@
           "item": "DRAGON_SATIN",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2645,6 +3352,12 @@
       "yields": [
         {
           "item": "SILKWORM_ROBE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
           "qty": 1
         }
       ]
@@ -2703,6 +3416,12 @@
           "item": "SILKWORM_ROBE",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2722,6 +3441,12 @@
       "yields": [
         {
           "item": "WOODEN_BASIN",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
           "qty": 1
         }
       ]
@@ -2745,6 +3470,12 @@
           "item": "WOOD_PLANK",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2766,6 +3497,12 @@
           "item": "WOODEN_BUCKET",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2785,6 +3522,12 @@
       "yields": [
         {
           "item": "WOODEN_STOOL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
           "qty": 1
         }
       ]
@@ -2843,6 +3586,12 @@
           "item": "WOODEN_BOX",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2868,6 +3617,12 @@
           "item": "REDWOOD_CABINET",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -2891,6 +3646,12 @@
       "yields": [
         {
           "item": "CARVED_SHELF",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
           "qty": 1
         }
       ]
@@ -2928,7 +3689,13 @@
         }
       ],
       "require_building": "WORKSHOP",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BUILD_SCREEN",
@@ -2951,6 +3718,12 @@
       "yields": [
         {
           "item": "SANDALWOOD_SCREEN",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
           "qty": 1
         }
       ]
@@ -2978,6 +3751,12 @@
           "item": "MECHANISM_BOX",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3001,6 +3780,12 @@
       "yields": [
         {
           "item": "LU_BAN_LOCK",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
           "qty": 1
         }
       ]
@@ -3059,6 +3844,12 @@
           "item": "LU_BAN_LOCK",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3078,7 +3869,13 @@
       "battle": {
         "power": 4,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SHOOT_PHEASANT",
@@ -3097,7 +3894,13 @@
       "battle": {
         "power": 58,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "TRACK_DEER",
@@ -3141,7 +3944,13 @@
       "battle": {
         "power": 175,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "HUNT_BEAR",
@@ -3160,7 +3969,13 @@
       "battle": {
         "power": 247,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "AMBUSH_TIGER",
@@ -3179,7 +3994,13 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "PIERCE_CLOUD",
@@ -3206,7 +4027,13 @@
       "battle": {
         "power": 451,
         "kind": "BOSS"
-      }
+      },
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CHASE_LEOPARD",
@@ -3229,6 +4056,12 @@
       "inputs": [
         {
           "item": "ARROW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
           "qty": 1
         }
       ]
@@ -3256,6 +4089,12 @@
           "item": "ARROW",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3279,6 +4118,12 @@
       "inputs": [
         {
           "item": "ARROW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
           "qty": 1
         }
       ]
@@ -3337,6 +4182,12 @@
           "item": "ARROW",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "BEAST_KING_TOOTH",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3356,7 +4207,13 @@
       "battle": {
         "power": 4,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "GUARD_GRANARY",
@@ -3375,7 +4232,13 @@
       "battle": {
         "power": 58,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "FIGHT_MOUNTAIN_SPIRIT",
@@ -3419,7 +4282,13 @@
       "battle": {
         "power": 175,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "GUARD_VILLAGE_GATE",
@@ -3438,7 +4307,13 @@
       "battle": {
         "power": 247,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "GUARD_ANCESTRAL_HALL",
@@ -3457,7 +4332,13 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "ETERNAL_LAMP",
@@ -3484,7 +4365,13 @@
       "battle": {
         "power": 451,
         "kind": "BOSS"
-      }
+      },
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "FIGHT_YAKSHA",
@@ -3540,6 +4427,12 @@
           "item": "LAMP_OIL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3563,6 +4456,12 @@
       "inputs": [
         {
           "item": "LAMP_OIL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
           "qty": 1
         }
       ]
@@ -3590,6 +4489,12 @@
           "item": "LAMP_OIL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3615,6 +4520,12 @@
           "item": "LAMP_OIL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "ETERNAL_WICK_CORE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3634,7 +4545,13 @@
       "battle": {
         "power": 4,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "DRIVE_FRIGHT",
@@ -3653,7 +4570,13 @@
       "battle": {
         "power": 58,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "BREAK_CURSE",
@@ -3697,7 +4620,13 @@
       "battle": {
         "power": 175,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "CALM_SOUL",
@@ -3716,7 +4645,13 @@
       "battle": {
         "power": 247,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "FERRY_GHOST",
@@ -3735,7 +4670,13 @@
       "battle": {
         "power": 321,
         "kind": "NORMAL"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SEAL_NINE_NETHER",
@@ -3766,7 +4707,13 @@
       "battle": {
         "power": 451,
         "kind": "BOSS"
-      }
+      },
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SLAY_PHANTOM",
@@ -3830,6 +4777,12 @@
           "item": "POTION",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3857,6 +4810,12 @@
         },
         {
           "item": "POTION",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
           "qty": 1
         }
       ]
@@ -3888,6 +4847,12 @@
           "item": "POTION",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3917,6 +4882,12 @@
           "item": "POTION",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "SOUL_CALM_JADE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3942,6 +4913,12 @@
           "item": "STOP_BLEED",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -3965,6 +4942,12 @@
       "yields": [
         {
           "item": "EYE_DEW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
           "qty": 1
         }
       ]
@@ -4023,6 +5006,12 @@
           "item": "CALM_OINTMENT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4048,6 +5037,12 @@
           "item": "POISON_VENOM",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4071,6 +5066,12 @@
       "yields": [
         {
           "item": "REJUVENATE_PILL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
           "qty": 1
         }
       ]
@@ -4100,7 +5101,13 @@
         }
       ],
       "require_building": "ALCHEMY_LAB",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "MAKE_BARRIER_PILL",
@@ -4156,6 +5163,12 @@
           "item": "NINE_TURN_PILL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4179,6 +5192,12 @@
       "yields": [
         {
           "item": "TAIYI_PILL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
           "qty": 1
         }
       ]
@@ -4237,6 +5256,12 @@
           "item": "TAIYI_GOLD",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "HERB_ESSENCE",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4256,6 +5281,12 @@
       "yields": [
         {
           "item": "ROUGH_GRIND",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
           "qty": 1
         }
       ]
@@ -4283,6 +5314,12 @@
           "item": "IRON_INGOT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4308,6 +5345,12 @@
           "item": "IRON_SAND",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4331,6 +5374,12 @@
       "yields": [
         {
           "item": "STEEL_INGOT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
           "qty": 1
         }
       ]
@@ -4389,6 +5438,12 @@
           "item": "BLADE_PASTE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4418,6 +5473,12 @@
           "item": "STAR_STEEL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4438,13 +5499,19 @@
           "qty": 1
         },
         {
-          "item": "SOUL_NAIL",
+          "item": "PEACH_NAIL",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "DARK_IRON",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
           "qty": 1
         }
       ]
@@ -4478,7 +5545,13 @@
         }
       ],
       "require_building": "SMITHY",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "TEMPER_COLD_IRON",
@@ -4542,6 +5615,12 @@
           "item": "METEOR_CORE",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4553,6 +5632,10 @@
       "seconds": 100,
       "xp": 1270,
       "inputs": [
+        {
+          "item": "TUNGSTEN_ORE",
+          "qty": 1
+        },
         {
           "item": "IRON_BIRCH",
           "qty": 2
@@ -4569,6 +5652,12 @@
       "yields": [
         {
           "item": "HEAVEN_STONE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
           "qty": 1
         }
       ]
@@ -4627,6 +5716,12 @@
           "item": "MYRIAD_STEEL",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4646,6 +5741,12 @@
       "yields": [
         {
           "item": "WOOD_SCRAP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4669,6 +5770,12 @@
           "item": "RARE_SHARD",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4690,6 +5797,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4709,6 +5822,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4732,6 +5851,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4751,6 +5876,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4774,6 +5905,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4793,6 +5930,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4816,6 +5959,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4835,6 +5984,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4858,6 +6013,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4877,6 +6038,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4900,6 +6067,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4919,6 +6092,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4942,6 +6121,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -4961,6 +6146,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -4984,6 +6175,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5003,6 +6200,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5026,6 +6229,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5045,6 +6254,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5068,6 +6283,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5087,6 +6308,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5110,6 +6337,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5129,6 +6362,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5152,6 +6391,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5171,6 +6416,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5194,6 +6445,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5213,6 +6470,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5236,6 +6499,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5255,6 +6524,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5278,6 +6553,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5299,6 +6580,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5318,6 +6605,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5341,6 +6634,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5362,6 +6661,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5381,6 +6686,12 @@
       "yields": [
         {
           "item": "RARE_SHARD",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5404,6 +6715,12 @@
           "item": "RARE_SHARD",
           "qty": 2
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5425,6 +6742,12 @@
           "item": "RARE_SHARD",
           "qty": 3
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5444,6 +6767,12 @@
       "yields": [
         {
           "item": "OLD_NAIL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5494,6 +6823,12 @@
           "item": "BROKEN_STRING",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5515,6 +6850,12 @@
           "item": "COPPER_DROSS",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5534,6 +6875,12 @@
       "yields": [
         {
           "item": "PARTS_CRATE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5571,7 +6918,13 @@
         }
       ],
       "require_building": "SALVAGE_SHED",
-      "require_building_level": 5
+      "require_building_level": 5,
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
+      ]
     },
     {
       "code": "SMELT_COPPER",
@@ -5619,6 +6972,12 @@
           "item": "SILVER_INGOT",
           "qty": 1
         }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
       ]
     },
     {
@@ -5638,6 +6997,12 @@
       "yields": [
         {
           "item": "MITHRIL_INGOT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
           "qty": 1
         }
       ]
@@ -5687,6 +7052,1104 @@
         {
           "item": "MITHRIL_INGOT",
           "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "MITHRIL_DUST",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SALTED_MINNOW",
+      "skill": "FISHERY",
+      "name": "制腌溪鱼",
+      "name_en": "Prepare Salted minnow",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "STREAM_FISH",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SALTED_MINNOW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_DRIED_MINNOW",
+      "skill": "FISHERY",
+      "name": "制溪鱼干",
+      "name_en": "Make Dried minnow",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "SALTED_MINNOW",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRIED_MINNOW",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SHRIMP_PASTE",
+      "skill": "FISHERY",
+      "name": "制虾酱",
+      "name_en": "Prepare Shrimp paste",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "RIVER_SHRIMP",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SHRIMP_PASTE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SHRIMP_FLOSS",
+      "skill": "FISHERY",
+      "name": "制虾松",
+      "name_en": "Make Shrimp floss",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "SHRIMP_PASTE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SHRIMP_FLOSS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_ROCKFISH_FILLET",
+      "skill": "FISHERY",
+      "name": "制石斑鱼片",
+      "name_en": "Prepare Grouper fillet",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "ROCK_FISH",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "ROCKFISH_FILLET",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_ROCKFISH_STRIPS",
+      "skill": "FISHERY",
+      "name": "制炙石斑条",
+      "name_en": "Make Roasted grouper strips",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "ROCKFISH_FILLET",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "ROCKFISH_STRIPS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SILVER_FISH_SAUCE",
+      "skill": "FISHERY",
+      "name": "制银鱼露",
+      "name_en": "Prepare Silverfish sauce",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "SILVER_FISH",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILVER_FISH_SAUCE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SILVER_FISH_CRISPS",
+      "skill": "FISHERY",
+      "name": "制银鱼酥",
+      "name_en": "Make Crisp silverfish",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "SILVER_FISH_SAUCE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SILVER_FISH_CRISPS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_CURED_STURGEON",
+      "skill": "FISHERY",
+      "name": "制腊鲟肉",
+      "name_en": "Prepare Cured sturgeon",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "STURGEON",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "CURED_STURGEON",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_STURGEON_FLOSS",
+      "skill": "FISHERY",
+      "name": "制鲟鱼松",
+      "name_en": "Make Sturgeon floss",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "CURED_STURGEON",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "STURGEON_FLOSS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_KOI_BROTH",
+      "skill": "FISHERY",
+      "name": "制鲤鱼浓汤",
+      "name_en": "Prepare Carp stock",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "KOI",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "KOI_BROTH",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_KOI_JELLY",
+      "skill": "FISHERY",
+      "name": "制鲤鱼冻",
+      "name_en": "Make Jellied carp",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "KOI_BROTH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "KOI_JELLY",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_BUTTERFLIED_EEL",
+      "skill": "FISHERY",
+      "name": "制开背鳗",
+      "name_en": "Prepare Butterflied eel",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "EEL",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUTTERFLIED_EEL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SMOKED_EEL",
+      "skill": "FISHERY",
+      "name": "制熏鳗脯",
+      "name_en": "Make Smoked eel",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "BUTTERFLIED_EEL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SMOKED_EEL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SHARK_FLAKES",
+      "skill": "FISHERY",
+      "name": "制鲛鱼丝",
+      "name_en": "Prepare Shredded shark",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "SHARK",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SHARK_FLAKES",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SHARK_WAFERS",
+      "skill": "FISHERY",
+      "name": "制鲛鱼薄脆",
+      "name_en": "Make Shark wafers",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "SHARK_FLAKES",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SHARK_WAFERS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_DRAGON_ROE",
+      "skill": "FISHERY",
+      "name": "制龙鱼籽",
+      "name_en": "Prepare Dragonfish roe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "DRAGON_FISH",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRAGON_ROE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_CURED_DRAGON_ROE",
+      "skill": "FISHERY",
+      "name": "制盐渍龙鱼籽",
+      "name_en": "Make Cured dragonfish roe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "DRAGON_ROE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "CURED_DRAGON_ROE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "SMOKE_EEL_BATCH",
+      "skill": "FISHERY",
+      "name": "慢熏整笼鳗脯",
+      "name_en": "Smoke a rack of eels",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "BUTTERFLIED_EEL",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SMOKED_EEL",
+          "qty": 2
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "CURE_ROE_BATCH",
+      "skill": "FISHERY",
+      "name": "封坛龙鱼籽",
+      "name_en": "Barrel-cure dragonfish roe",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "DRAGON_ROE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "CURED_DRAGON_ROE",
+          "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MILL_BEANS",
+      "skill": "MILL",
+      "name": "磨豆粉",
+      "name_en": "Mill bean flour",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "BEAN",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BEAN_MEAL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SOY_MILK",
+      "skill": "MILL",
+      "name": "制豆浆",
+      "name_en": "Make Soy milk",
+      "level": 1,
+      "seconds": 5,
+      "xp": 8,
+      "inputs": [
+        {
+          "item": "BEAN_MEAL",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SOY_MILK",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MILL_FLOUR",
+      "skill": "MILL",
+      "name": "磨麦粉",
+      "name_en": "Mill flour",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "WHEAT",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_MALT",
+      "skill": "MILL",
+      "name": "制麦芽",
+      "name_en": "Prepare malt",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "WHEAT",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "MALT",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_MILLET_FLOUR",
+      "skill": "MILL",
+      "name": "制小米面",
+      "name_en": "Prepare Millet flour",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "MILLET",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "MILLET_FLOUR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_MILLET_CRACKER",
+      "skill": "MILL",
+      "name": "制小米锅巴",
+      "name_en": "Make Crisp millet cakes",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "MILLET_FLOUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "MILLET_CRACKER",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_BARLEY_GRITS",
+      "skill": "MILL",
+      "name": "制大麦糁",
+      "name_en": "Prepare Barley grits",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "BARLEY",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BARLEY_GRITS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BARLEY_TEA",
+      "skill": "MILL",
+      "name": "制炒麦茶",
+      "name_en": "Make Roasted barley tea",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "BARLEY_GRITS",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BARLEY_TEA",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_BUCKWHEAT_FLOUR",
+      "skill": "MILL",
+      "name": "制荞麦粉",
+      "name_en": "Prepare Buckwheat flour",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "BUCKWHEAT",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUCKWHEAT_FLOUR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BUCKWHEAT_CAKE",
+      "skill": "MILL",
+      "name": "制荞麦糕",
+      "name_en": "Make Buckwheat cake",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "BUCKWHEAT_FLOUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "BUCKWHEAT_CAKE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_RICE_FLOUR",
+      "skill": "MILL",
+      "name": "制米粉",
+      "name_en": "Prepare Rice flour",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "RICE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "RICE_FLOUR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_RICE_CAKE",
+      "skill": "MILL",
+      "name": "制米糕",
+      "name_en": "Make Rice cake",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "RICE_FLOUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "RICE_CAKE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SESAME_OIL",
+      "skill": "MILL",
+      "name": "制芝麻油",
+      "name_en": "Prepare Sesame oil",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "SESAME",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SESAME_OIL",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SESAME_CRISPS",
+      "skill": "MILL",
+      "name": "制芝麻薄酥",
+      "name_en": "Make Sesame crisps",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "SESAME_OIL",
+          "qty": 1
+        },
+        {
+          "item": "WHEAT_FLOUR",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SESAME_CRISPS",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_SESAME_PASTE",
+      "skill": "MILL",
+      "name": "制黑芝麻酱",
+      "name_en": "Prepare Black sesame paste",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "BLACK_SESAME",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SESAME_PASTE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SESAME_SOUP",
+      "skill": "MILL",
+      "name": "制芝麻糊",
+      "name_en": "Make Black sesame soup",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "SESAME_PASTE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "SESAME_SOUP",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "PREP_FINE_RICE_FLOUR",
+      "skill": "MILL",
+      "name": "制水磨米粉",
+      "name_en": "Prepare Wet-milled rice flour",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "RICE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "FINE_RICE_FLOUR",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PEACH_RICE_CAKE",
+      "skill": "MILL",
+      "name": "制仙桃米糕",
+      "name_en": "Make Peach rice cake",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "FINE_RICE_FLOUR",
+          "qty": 1
+        },
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "PEACH_RICE_CAKE",
+          "qty": 1
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "GRIND_SESAME_BATCH",
+      "skill": "MILL",
+      "name": "细磨一瓮芝麻糊",
+      "name_en": "Stone-grind a crock of sesame soup",
+      "level": 120,
+      "seconds": 66,
+      "xp": 554,
+      "inputs": [
+        {
+          "item": "SESAME_PASTE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "SESAME_SOUP",
+          "qty": 2
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "STEAM_PEACH_BATCH",
+      "skill": "MILL",
+      "name": "蒸整屉仙桃米糕",
+      "name_en": "Steam a tray of peach rice cakes",
+      "level": 140,
+      "seconds": 78,
+      "xp": 748,
+      "inputs": [
+        {
+          "item": "FINE_RICE_FLOUR",
+          "qty": 3
+        },
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "PEACH_RICE_CAKE",
+          "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
         }
       ]
     }
