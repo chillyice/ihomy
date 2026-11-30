@@ -37,22 +37,19 @@ const props = defineProps({ skillRows: Array, selected: String, workingSkill: St
 defineEmits(['select'])
 const { t } = useI18n()
 const groups = computed(() => {
-  const stage = (s) =>
-    ['COOKING', 'BREWING'].includes(s.code) ? 'finish' : s.kind === 'GATHER' ? 'gather' : s.kind === 'COMBAT' ? 'combat' : 'process'
   const pages = (map) => Object.entries(map).map(([code, key]) => ({ code, name: t('games.homestead.' + key) }))
-  const groups = ['gather', 'process', 'finish', 'combat'].map((key) => ({
+  const groups = ['gather', 'process', 'finish', 'service', 'combat'].map((key) => ({
     key,
     name: t('games.homestead.workshop.' + key),
-    entries: props.skillRows.filter((s) => stage(s) === key),
+    entries: props.skillRows.filter((s) => s.group === key).sort((left, right) => left.sort - right.sort),
   }))
-  groups[1].entries.push(...pages({ ENHANCE: 'gear.enhance' }))
   return [
     {
       key: 'yard',
       name: t('games.homestead.workshop.yard'),
       entries: pages({ BAG: 'tabBag', GEAR: 'tabGear', YARD: 'tabYard', QUEST: 'tabQuest', EXPLORE: 'tabExplore' }),
     },
-    ...groups,
+    ...groups.filter((group) => group.entries.length),
   ]
 })
 </script>

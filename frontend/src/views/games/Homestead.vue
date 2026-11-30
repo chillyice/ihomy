@@ -203,11 +203,23 @@
               enhancing
               :tools="ownedTools"
               :gear="gearInstRows"
-              v-bind="{ busy, charmQty, isCharm, toggleCharm, enhanceToolRow, enhanceGear, repairTool, repairGear }"
+              v-bind="{
+                busy,
+                charmQty,
+                isCharm,
+                toggleCharm,
+                enhanceToolRow,
+                enhanceGear,
+                repairTool,
+                repairGear,
+                protectionOptions,
+                protectionRules,
+              }"
             />
           </template>
           <BagPane
-            v-else-if="pane === 'BAG'"
+            v-else-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
+            :service-mode="pane === 'BAG' ? '' : pane"
             v-bind="{
               bagGroups,
               busy,
@@ -510,6 +522,8 @@ const {
   openReport,
   goBack,
   packCarry,
+  protectionOptions,
+  protectionRules,
   unpackCarry,
   textMode,
   setTextMode,
@@ -551,7 +565,10 @@ const visibleActions = computed(() => {
   )
 })
 function navigate(code) {
-  if (skillRows.value.some((s) => s.code === code)) {
+  qtyPanel.value = null
+  if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
+    pane.value = code
+  } else if (skillRows.value.some((s) => s.code === code)) {
     selectedSkill.value = code
     pane.value = 'WORK'
   } else pane.value = code

@@ -55,6 +55,10 @@ public record ItemDef(
         return expectedHours > 0;
     }
 
+    public boolean protectionMaterial() {
+        return CAT_MATERIAL.equals(category) || CAT_PRODUCT.equals(category);
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BuffDef(
             @JsonProperty("kind") String kind,

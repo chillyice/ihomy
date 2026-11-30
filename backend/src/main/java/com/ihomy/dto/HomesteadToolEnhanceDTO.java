@@ -1,5 +1,6 @@
 package com.ihomy.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -14,7 +15,10 @@ public class HomesteadToolEnhanceDTO {
     /** 带护符防掉级(背包没有护符时按不勾处理) */
     private Boolean charm;
 
+    @Valid
+    private HomesteadProtectionDTO protect;
+
     public boolean charmOrFalse() {
-        return Boolean.TRUE.equals(charm);
+        return Boolean.TRUE.equals(protect != null && protect.getCharm() != null ? protect.getCharm() : charm);
     }
 }

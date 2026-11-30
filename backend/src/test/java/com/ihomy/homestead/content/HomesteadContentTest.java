@@ -24,7 +24,8 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(17, CONTENT.skills().size(), "采集 6 + 加工 5 + 战斗 3 + 精炼 3");
+        assertEquals(20, CONTENT.skills().size());
+        assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
         assertEquals(244, CONTENT.items().size());
         assertEquals(252, CONTENT.actions().size());
         assertEquals(17, CONTENT.tools().size(), "一技能一件工具");
@@ -222,8 +223,12 @@ class HomesteadContentTest {
             }
             assertNull(tool.nextStep(HomesteadConst.MAX_TOOL_TIER));
         });
-        assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "一技能一件工具");
         for (SkillDef skill : CONTENT.skills()) {
+            if (CONTENT.actionsOf(skill.code()).isEmpty()) {
+                assertEquals(SkillDef.KIND_SERVICE, skill.kind());
+                assertTrue(CONTENT.toolsOfSkill(skill.code()).isEmpty());
+                continue;
+            }
             assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
             assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "每技能应有 1 件工具:" + skill.code());
         }
@@ -308,7 +313,8 @@ class HomesteadContentTest {
                 assertEquals(70, action.level(), "工坊动作门槛应为 70:" + action.code());
             }
         }
-        assertEquals(CONTENT.skills().size(), gated, "每门技能一个工坊动作");
+        assertEquals(CONTENT.skills().stream().filter(skill -> !CONTENT.actionsOf(skill.code()).isEmpty()).count(), gated,
+                "每门有工作的技能一个工坊动作");
     }
 
     @Test

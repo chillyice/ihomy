@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活技能表:采集 6 门(拾柴/采撷/垂钓/捡石/牧养/田作)+ 加工 5 门(灶台/酒瓮/乳酪/缝纫/木作)+ 战斗 3 门(狩猎/守夜/驱邪)+ 精炼 3 门(炼丹/精工/拆解)。xp_to_next 由 round(50 × 等级^1.5) 预生成,索引 0 = 1→2 级;上限 150 由内容表驱动,Java 不写死。",
+  "comment": "瓦舍炊烟技能目录由 group 与 sort 排列。高阶服务通过背包、强化与拆解结算经验。",
   "max_level": 150,
   "xp_to_next": [
     50,
@@ -160,7 +160,9 @@
       "kind": "GATHER",
       "icon": "🪵",
       "desc": "捡松枝、拾干柴，把山里的柴火归拢成堆。",
-      "desc_en": "Twigs and logs for the stove."
+      "desc_en": "Twigs and logs for the stove.",
+      "group": "gather",
+      "sort": 0
     },
     {
       "code": "FORAGE",
@@ -169,7 +171,9 @@
       "kind": "GATHER",
       "icon": "🌿",
       "desc": "莓子、薄荷、菌子与山参，认得草木就有饭吃。",
-      "desc_en": "Berries, mint, mushrooms and wild ginseng."
+      "desc_en": "Berries, mint, mushrooms and wild ginseng.",
+      "group": "gather",
+      "sort": 1
     },
     {
       "code": "FISHING",
@@ -178,7 +182,9 @@
       "kind": "GATHER",
       "icon": "🎣",
       "desc": "溪鱼、河虾、石斑与鲟鱼，水边的耐心都换成晚饭。",
-      "desc_en": "Stream fish, shrimp, rock fish and sturgeon."
+      "desc_en": "Stream fish, shrimp, rock fish and sturgeon.",
+      "group": "gather",
+      "sort": 2
     },
     {
       "code": "STONE",
@@ -187,7 +193,9 @@
       "kind": "GATHER",
       "icon": "🪨",
       "desc": "采集石料、铁矿与煤，为木作和冶炼备料。",
-      "desc_en": "Quarry stone and mine iron ore and coal for the workshops."
+      "desc_en": "Quarry stone and mine iron ore and coal for the workshops.",
+      "group": "gather",
+      "sort": 3
     },
     {
       "code": "RANCH",
@@ -196,7 +204,9 @@
       "kind": "GATHER",
       "icon": "🐐",
       "desc": "挤奶、捡蛋、剪毛、打奶油，院里几只牲口养得肥。",
-      "desc_en": "Milk, eggs, wool and cream from the yard."
+      "desc_en": "Milk, eggs, wool and cream from the yard.",
+      "group": "gather",
+      "sort": 4
     },
     {
       "code": "FARM",
@@ -205,7 +215,9 @@
       "kind": "GATHER",
       "icon": "🌾",
       "desc": "豆子、麦子、亚麻、大麦与桑叶，一亩地轮着种。",
-      "desc_en": "Beans, wheat, flax, barley and mulberry leaves."
+      "desc_en": "Beans, wheat, flax, barley and mulberry leaves.",
+      "group": "gather",
+      "sort": 5
     },
     {
       "code": "COOKING",
@@ -214,7 +226,9 @@
       "kind": "PROCESS",
       "icon": "🍲",
       "desc": "柴火饭、溪鱼汤、菌菇煲到百草宴，灶上总有热气。",
-      "desc_en": "Rice, fish soup, mushroom stew and herbal feasts."
+      "desc_en": "Rice, fish soup, mushroom stew and herbal feasts.",
+      "group": "finish",
+      "sort": 0
     },
     {
       "code": "BREWING",
@@ -223,7 +237,9 @@
       "kind": "PROCESS",
       "icon": "🍶",
       "desc": "莓子酿、薄荷露、菌香酱到参茸酒，坛子封得越久越香。",
-      "desc_en": "Berry wine, mint dew, mushroom sauce and ginseng brew."
+      "desc_en": "Berry wine, mint dew, mushroom sauce and ginseng brew.",
+      "group": "finish",
+      "sort": 1
     },
     {
       "code": "DAIRY",
@@ -232,7 +248,9 @@
       "kind": "PROCESS",
       "icon": "🧈",
       "desc": "磨豆、压果浆、加工乳品，给灶台和酒坊备料。",
-      "desc_en": "Mill beans, press fruit and prepare dairy for cooking and brewing."
+      "desc_en": "Mill beans, press fruit and prepare dairy for cooking and brewing.",
+      "group": "process",
+      "sort": 3
     },
     {
       "code": "SEWING",
@@ -241,7 +259,9 @@
       "kind": "PROCESS",
       "icon": "🧵",
       "desc": "亚麻布、羊毛呢、绢帛到云锦，针脚密了才挡风。",
-      "desc_en": "Linen, wool cloth, silk bolts and brocade."
+      "desc_en": "Linen, wool cloth, silk bolts and brocade.",
+      "group": "process",
+      "sort": 1
     },
     {
       "code": "CRAFT",
@@ -250,7 +270,9 @@
       "kind": "PROCESS",
       "icon": "🪚",
       "desc": "木盆、木凳、石磨、木匣到红木柜，榫卯一分不差。",
-      "desc_en": "Basins, stools, mills, boxes and redwood cabinets."
+      "desc_en": "Basins, stools, mills, boxes and redwood cabinets.",
+      "group": "process",
+      "sort": 0
     },
     {
       "code": "HUNT",
@@ -259,7 +281,9 @@
       "kind": "COMBAT",
       "icon": "🏹",
       "desc": "野兔、雉鸡、鹿与狼，一路追到龙鳞，凭战力分胜负。",
-      "desc_en": "Rabbits, pheasants, deer and wolves, all the way to dragon scales."
+      "desc_en": "Rabbits, pheasants, deer and wolves, all the way to dragon scales.",
+      "group": "combat",
+      "sort": 0
     },
     {
       "code": "WARD",
@@ -268,7 +292,9 @@
       "kind": "COMBAT",
       "icon": "🏮",
       "desc": "巡更守谷、斗山魈镇夜哭，灯火不灭就有人守。",
-      "desc_en": "Patrols, granary watches and keeping the lamps burning."
+      "desc_en": "Patrols, granary watches and keeping the lamps burning.",
+      "group": "combat",
+      "sort": 1
     },
     {
       "code": "EXORCISE",
@@ -277,7 +303,9 @@
       "kind": "COMBAT",
       "icon": "🧿",
       "desc": "净宅破煞、收妖渡幽，桃木剑与朱砂镇到九幽。",
-      "desc_en": "Purify houses, capture demons and seal the nine nethers."
+      "desc_en": "Purify houses, capture demons and seal the nine nethers.",
+      "group": "combat",
+      "sort": 2
     },
     {
       "code": "ALCHEMY",
@@ -286,7 +314,9 @@
       "kind": "REFINE",
       "icon": "⚗️",
       "desc": "采草入炉、文武火候，从止血散炼到太一丹。",
-      "desc_en": "Herbs into the furnace, gentle and fierce fire, from powders to the Taiyi pill."
+      "desc_en": "Herbs into the furnace, gentle and fierce fire, from powders to the Taiyi pill.",
+      "group": "finish",
+      "sort": 2
     },
     {
       "code": "SMITH",
@@ -295,16 +325,53 @@
       "kind": "REFINE",
       "icon": "🔨",
       "desc": "磨石、淬火、锻星纹钢，一锤一淬淬到天工石。",
-      "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone."
+      "desc_en": "Grind, quench and forge star-veined steel, all the way to heavenwork stone.",
+      "group": "process",
+      "sort": 2
     },
     {
       "code": "SALVAGE",
       "name": "拆解",
       "name_en": "Salvage",
-      "kind": "REFINE",
+      "kind": "SERVICE",
       "icon": "🪚",
       "desc": "拆旧木、熔铜渣、拆古机，旧物也能变成秘银锭。",
-      "desc_en": "Break old wood, melt dross and strip ancient machines down to mithril."
+      "desc_en": "Break old wood, melt dross and strip ancient machines down to mithril.",
+      "group": "service",
+      "sort": 3
+    },
+    {
+      "code": "CONVERT",
+      "name": "以物换物",
+      "name_en": "Barter",
+      "icon": "🔁",
+      "desc": "用同阶物品换取同类物品。",
+      "desc_en": "Exchange an item for another item of the same tier and group.",
+      "group": "service",
+      "sort": 0,
+      "kind": "SERVICE"
+    },
+    {
+      "code": "TRADE",
+      "name": "以物换钱",
+      "name_en": "Bargaining",
+      "icon": "🪙",
+      "desc": "议价卖出物品，成交价随结果变化。",
+      "desc_en": "Bargain for a better price when selling items.",
+      "group": "service",
+      "sort": 1,
+      "kind": "SERVICE"
+    },
+    {
+      "code": "ENHANCE",
+      "name": "强化",
+      "name_en": "Enhancement",
+      "icon": "🔨",
+      "desc": "强化工具或装备，每次尝试提升熟练度。",
+      "desc_en": "Gain experience each time you enhance a tool or piece of gear.",
+      "group": "service",
+      "sort": 2,
+      "kind": "SERVICE"
     }
   ]
 }

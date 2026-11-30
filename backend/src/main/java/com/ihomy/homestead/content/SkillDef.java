@@ -16,10 +16,13 @@ public record SkillDef(
         @JsonProperty("kind") String kind,
         @JsonProperty("icon") String icon,
         @JsonProperty("desc") String desc,
-        @JsonProperty("desc_en") String descEn) {
+        @JsonProperty("desc_en") String descEn,
+        @JsonProperty("group") String group,
+        @JsonProperty("sort") int sort) {
 
     public static final String KIND_GATHER = "GATHER";
     public static final String KIND_PROCESS = "PROCESS";
     public static final String KIND_COMBAT = "COMBAT";
     public static final String KIND_REFINE = "REFINE";
+    public static final String KIND_SERVICE = "SERVICE";
 }

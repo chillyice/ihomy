@@ -8,9 +8,8 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 小院慢生活强化掷点序列(game_homestead_enhance_stat):一件实例一行。
- * 等级/磨损/欠账存在工具与装备自己的行里,这张表只存 {@code attempt_seq}:
- * 同一件的强化/洗练/重铸共用同一个序号,每次操作 +1(失败也 +1,否则重试等于免费重摇)。
+ * 小院慢生活的掷点序列。装备和工具按件记录，换物和议价按玩家及技能累计件数。
+ * 等级和磨损存各自表，每次有效结算都推进序号，失败也推进。
  */
 @Data
 @TableName("game_homestead_enhance_stat")
@@ -18,9 +17,9 @@ public class HomesteadEnhanceStat {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long userId;
-    /** 对象类型:GEAR(装备实例)/ TOOL(工具) */
+    /** 装备 GEAR、工具 TOOL 或高阶服务 SERVICE */
     private String ownerType;
-    /** 对象标识:装备是实例 id,工具是 tool_code */
+    /** 装备实例编号、工具编码或服务技能编码 */
     private String ownerId;
     /** 掷点序号(每次强化/洗练/重铸 +1,给定序号可复算) */
     private Long attemptSeq;

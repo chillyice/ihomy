@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -18,4 +19,7 @@ public class HomesteadSellDTO {
     @Min(value = 1, message = "数量至少为 1")
     @Max(value = 9999, message = "一次最多卖 9999 件")
     private Long qty;
+
+    @Pattern(regexp = "DIRECT|BARGAIN", message = "请选择直接出售或议价出售")
+    private String mode;
 }

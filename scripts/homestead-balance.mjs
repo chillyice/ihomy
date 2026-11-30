@@ -60,7 +60,7 @@ const BAND_TABLE = {
 /** W(工坊动作):B7 档时间 + 场地 5 级 */
 const BAND_TABLE_W = [20, 150, 30, 180, 60, 700, 60, 700];
 /** 技能类 → §5 表里那一对的起始下标 */
-const BAND_COLUMN = { GATHER: 0, PROCESS: 2, COMBAT: 4, REFINE: 6 };
+const BAND_COLUMN = { GATHER: 0, PROCESS: 2, COMBAT: 4, REFINE: 6, SERVICE: 6 };
 
 const ITEM = new Map(items.map((item) => [item.code, item]));
 const skillKind = new Map(
@@ -142,7 +142,7 @@ function timeToLevel(skillCode, targetLevel, mastery) {
 
 function timeAccount() {
   console.log("\n[2] 时间账(裸挂,无装备/场地/buff)");
-  const codes = skillsDoc.skills.map((skill) => skill.code);
+  const codes = [...new Set(actions.map((action) => action.skill))];
   const rows = codes.map((code) => ({
     code,
     kind: skillKind.get(code),

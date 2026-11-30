@@ -1,12 +1,14 @@
 <template>
   <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.bag') }}</span>
-    <em v-if="itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
+    <span>{{ $t(serviceMode ? modeLabel(serviceMode) : 'games.homestead.bag') }}</span>
+    <em v-if="!serviceMode && itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
   </h2>
-  <p v-if="!bagGroups.length" class="hs-empty">{{ $t('games.homestead.bagEmpty') }}</p>
-  <div v-if="bagGroups.length" class="hs-bench">
+  <p v-if="!visibleGroups.length" class="hs-empty">
+    {{ $t(serviceMode ? 'games.homestead.services.empty' : 'games.homestead.bagEmpty') }}
+  </p>
+  <div v-if="visibleGroups.length" class="hs-bench">
     <div>
-      <section v-for="group in bagGroups" :key="group.category" class="hs-bag-group">
+      <section v-for="group in visibleGroups" :key="group.category" class="hs-bag-group">
         <h3 class="hs-sub">{{ $t('games.homestead.category.' + group.category) }}</h3>
         <ItemTiles
           :rows="group.rows.map((row) => ({ ...row, badge: compact(row.qty) }))"
@@ -19,33 +21,67 @@
     <div v-if="item" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
-      <p>{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
+      <p v-if="!serviceMode">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
       <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
       <div class="hs-item-acts">
-        <button type="button" v-if="item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
+        <button type="button" v-if="!serviceMode && item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
           {{ $t('games.homestead.sell') }}
         </button>
-        <button v-if="item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
+        <button v-if="!serviceMode && item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
           {{ $t('games.homestead.use') }}
         </button>
+        <button
+          v-if="serviceMode !== 'TRADE' && item.conversionRateBp > 0"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || coins < item.swapFee"
+          @click="openQty(item, 'CONVERT')"
+        >
+          {{ $t(modeLabel('CONVERT')) }}
+        </button>
+        <button
+          v-if="serviceMode !== 'CONVERT' && item.bargainRateBp > 0"
+          type="button"
+          class="hs-mini"
+          :disabled="busy"
+          @click="openQty(item, 'TRADE')"
+        >
+          {{ $t(modeLabel('TRADE')) }}
+        </button>
       </div>
+      <template v-if="shownMode === 'CONVERT'">
+        <p>
+          {{
+            $t('games.homestead.services.conversionHint', {
+              tier: item.tier,
+              rate: item.conversionRateBp / 100,
+              fee: compact(item.swapFee),
+            })
+          }}
+        </p>
+        <details>
+          <summary>{{ $t('games.homestead.services.pool', { n: item.swapNames.length }) }}</summary>
+          <p>{{ item.swapNames.join($t('games.homestead.services.separator')) }}</p>
+        </details>
+      </template>
+      <p v-else-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
       <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
         <QtyPicker
           :model-value="qtyValue"
           @update:model-value="$emit('update:qtyValue', $event)"
           :max="qtyMax"
-          :unit-price="qtyPanel.mode === 'SELL' ? item.price : 0"
+          :unit-price="qtyPanel.mode === 'SELL' ? item.price : qtyPanel.mode === 'CONVERT' ? item.swapFee : 0"
           :unit="$t('games.homestead.coins')"
           :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
         />
-        <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty">
-          {{ qtyPanel.mode === 'SELL' ? $t('games.homestead.sell') : $t('games.homestead.use') }}
+        <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty">
+          {{ $t(modeLabel(qtyPanel.mode)) }}
         </button>
       </div>
     </div>
   </div>
   <CarryDock
-    v-if="carryBags.length"
+    v-if="!serviceMode && carryBags.length"
     :bags="carryBags"
     :carryables="carryables"
     :auto-used-text="carryAutoText"
@@ -55,7 +91,7 @@
     @use="useCarry"
   />
 
-  <section v-if="marketOrders.length" class="hs-market">
+  <section v-if="!serviceMode && marketOrders.length" class="hs-market">
     <h2 class="hs-pane-title">
       <span>{{ $t('games.homestead.market.title') }}</span>
       <em>{{ marketResetText }}</em>
@@ -79,9 +115,6 @@ import QtyPicker from '@/components/games/QtyPicker.vue'
 import ItemTiles from './ItemTiles.vue'
 import { ref, computed } from 'vue'
 const selected = ref('')
-const item = computed(
-  () => props.bagGroups.flatMap((group) => group.rows).find((row) => row.code === selected.value) || props.bagGroups[0]?.rows[0],
-)
 defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
   bagGroups: null,
@@ -105,5 +138,24 @@ const props = defineProps({
   qtyValue: null,
   unpackCarry: null,
   useCarry: null,
+  serviceMode: { type: String, default: '' },
 })
+const visibleGroups = computed(() => {
+  if (!props.serviceMode) return props.bagGroups
+  const rate = props.serviceMode === 'CONVERT' ? 'conversionRateBp' : 'bargainRateBp'
+  return props.bagGroups
+    .map((group) => ({ ...group, rows: group.rows.filter((row) => row[rate] > 0) }))
+    .filter((group) => group.rows.length)
+})
+const item = computed(
+  () => visibleGroups.value.flatMap((group) => group.rows).find((row) => row.code === selected.value) || visibleGroups.value[0]?.rows[0],
+)
+const shownMode = computed(() => props.serviceMode || (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : ''))
+const modeLabel = (mode) =>
+  ({
+    SELL: 'games.homestead.sell',
+    USE: 'games.homestead.use',
+    CONVERT: 'games.homestead.services.convert',
+    TRADE: 'games.homestead.services.bargain',
+  })[mode]
 </script>

@@ -454,14 +454,25 @@ export const homesteadApi = {
   content: () => request.get('/game/homestead/content'),
   action: (actionCode, opId) => request.post('/game/homestead/action', { actionCode }, homesteadOp(opId)),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
-  sell: (itemCode, qty, opId) => request.post('/game/homestead/sell', { itemCode, qty }, homesteadOp(opId)),
+  sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
+  convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
   tool: (toolCode, opId) => request.post('/game/homestead/tool', { toolCode }, homesteadOp(opId)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   craftGear: (gearCode, opId) => request.post('/game/homestead/gear', { gearCode }, homesteadOp(opId)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
-  enhanceGear: (gearId, charm, opId) => request.post('/game/homestead/gear/enhance', { gearId, charm: !!charm }, homesteadOp(opId)),
+  enhanceGear: (gearId, charm, opId, materials = []) =>
+    request.post(
+      '/game/homestead/gear/enhance',
+      { gearId, charm: !!charm, protect: materials.length ? { materials } : undefined },
+      homesteadOp(opId),
+    ),
   // 工具按技能强化(一门技能一件工具),护符口径同装备
-  enhanceTool: (skill, charm, opId) => request.post('/game/homestead/tool/enhance', { skill, charm: !!charm }, homesteadOp(opId)),
+  enhanceTool: (skill, charm, opId, materials = []) =>
+    request.post(
+      '/game/homestead/tool/enhance',
+      { skill, charm: !!charm, protect: materials.length ? { materials } : undefined },
+      homesteadOp(opId),
+    ),
   // 磨损修复:ownerType=GEAR|TOOL,ownerId 装备实例 id 或工具编码
   repairEnhance: (ownerType, ownerId, opId) => request.post('/game/homestead/enhance/repair', { ownerType, ownerId }, homesteadOp(opId)),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC

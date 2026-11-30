@@ -234,6 +234,8 @@ export function useHomestead() {
         name: pickName(def, locale.value),
         icon: def.icon || '·',
         kind: def.kind || 'GATHER',
+        group: def.group || 'gather',
+        sort: def.sort || 0,
         level: Number(row.level) || 1,
         percent: xpRatio(row) * 100,
         maxed: Number(row.xpToNext) <= 0,
@@ -484,6 +486,11 @@ export function useHomestead() {
             // 赶集日额度内显示溢价,再叠上卖价加成(实际入账仍以服务端返回为准)
             price: sellCoinsWithBonus((boosted ? order.price : def.sellPrice) || 0, bonus.value.sellBonusBp),
             boosted,
+            tier: def.tier || 0,
+            swapFee: def.swapFee || 0,
+            swapNames: (def.swapPool || []).map(itemName),
+            conversionRateBp: row.conversionRateBp,
+            bargainRateBp: row.bargainRateBp,
             consumable: !!buff,
             buffText: buff
               ? t('games.homestead.buffText', {
@@ -497,6 +504,13 @@ export function useHomestead() {
     })).filter((group) => group.rows.length > 0),
   )
   const itemKinds = computed(() => bagGroups.value.reduce((sum, group) => sum + group.rows.length, 0))
+  const protectionOptions = computed(() =>
+    (state.value?.items || [])
+      .map(({ code, qty }) => ({ code, qty, tier: itemMap.value[code]?.tier, name: itemName(code) }))
+      .filter((row) => row.tier > 0 && itemMap.value[row.code].protectionMaterial)
+      .sort((left, right) => right.tier - left.tier),
+  )
+  const protectionRules = computed(() => content.value?.protection)
 
   // ---------- 随身行囊 ----------
   /** 两袋(食盒/水囊)的容量、增幅与格内物品;名字与增幅文案在这里拼好,组件只管排版 */
@@ -742,6 +756,7 @@ export function useHomestead() {
       const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
       const ascendTop = qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
       return {
+        tier: row.tier || 1,
         id: row.id,
         code: row.code,
         name: pickName(def, locale.value),
@@ -1433,15 +1448,38 @@ export function useHomestead() {
     if (!panel) return 1
     const row = (state.value?.items || []).find((one) => one.code === panel.code)
     const have = Math.max(1, Number(row?.qty) || 1)
-    return panel.mode === 'USE' ? Math.min(have, USE_MAX) : have
+    if (panel.mode === 'USE') return Math.min(have, USE_MAX)
+    if (panel.mode === 'CONVERT') {
+      const fee = itemMap.value[panel.code]?.swapFee || 0
+      return fee > 0 ? Math.min(have, Math.floor(coins.value / fee), 9999) : 0
+    }
+    return Math.min(have, 9999)
   })
   function confirmQty() {
     const panel = qtyPanel.value
-    if (!panel) return
+    if (!panel || qtyMax.value < 1) return
     const count = clampQty(qtyValue.value, { max: qtyMax.value })
-    if (panel.mode === 'SELL') sellItem(panel.code, count)
-    else eatItem(panel.code, count)
     qtyPanel.value = null
+    if (panel.mode === 'SELL') sellItem(panel.code, count)
+    else if (panel.mode === 'CONVERT' || panel.mode === 'TRADE') runTrade(panel, count)
+    else eatItem(panel.code, count)
+  }
+
+  async function runTrade(panel, count) {
+    if (panel.mode === 'CONVERT') {
+      const res = await runOp((key) => homesteadApi.convert(panel.code, count, key))
+      if (!res?.conversion) return
+      const { successes, failed, returned, gained } = res.conversion
+      const items = Object.entries(gained)
+        .map(([code, qty]) => `${itemName(code)} ×${qty}`)
+        .join(listSep.value)
+      ElMessage.info(t('games.homestead.services.conversionResult', { successes, failed, returned, items: items || '—' }))
+    } else {
+      const res = await runOp((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN'))
+      if (!res?.bargain) return
+      const { hits, misses, coins: earned } = res.bargain
+      ElMessage.info(t('games.homestead.services.bargainResult', { hits, misses, earned }))
+    }
   }
 
   function openShopQty(row) {
@@ -1463,9 +1501,10 @@ export function useHomestead() {
 
   // ---------- 装备 ----------
   const craftGear = (code) => runOp((key) => homesteadApi.craftGear(code, key))
-  const enhanceGear = (row) => runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key))
+  const enhanceGear = (row, materials = []) => runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials))
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
-  const enhanceToolRow = (tool) => runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key))
+  const enhanceToolRow = (tool, materials = []) =>
+    runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials))
   const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
   const wearGear = (row) => runOp((key) => homesteadApi.wear('', row.id, key))
@@ -1891,6 +1930,8 @@ export function useHomestead() {
     marketOrders,
     marketResetText,
     bagGroups,
+    protectionOptions,
+    protectionRules,
     itemKinds,
     carryBags,
     carryables,

@@ -7,6 +7,7 @@ import com.ihomy.dto.HomesteadActionDTO;
 import com.ihomy.dto.HomesteadBuildingDTO;
 import com.ihomy.dto.HomesteadCarryDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
+import com.ihomy.dto.HomesteadConvertDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
 import com.ihomy.dto.HomesteadGearDTO;
 import com.ihomy.dto.HomesteadGearAscendDTO;
@@ -97,6 +98,15 @@ public class HomesteadController {
                                             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.sell(
+                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), dto.getMode(), opId));
+    }
+
+    @Operation(summary = "用背包物品换取同阶物品")
+    @PostMapping("/conversion")
+    public Result<Map<String, Object>> convert(@RequestBody @Valid HomesteadConvertDTO dto,
+                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.convert(
                 user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), opId));
     }
 
@@ -124,7 +134,8 @@ public class HomesteadController {
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(),
+                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
     }
 
     @Operation(summary = "强化工具(概率,失败归零)")
@@ -133,7 +144,8 @@ public class HomesteadController {
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceTool(
-                user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(),
+                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
     }
 
     @Operation(summary = "修复磨损掉的强化等级")

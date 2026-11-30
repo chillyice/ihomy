@@ -25,6 +25,10 @@ public final class HomesteadEnhance {
     public static final int TIER_BP = 100;
     /** 每级本门场地 +0.5% 成功率 */
     public static final int BUILDING_BP = 50;
+    public static final int PROTECTION_BASE_BP = 5_000;
+    public static final int PROTECTION_STEP_BP = 1_500;
+    public static final int PROTECTION_MIN_BP = 500;
+    public static final int PROTECTION_MAX_BP = 9_000;
 
     private static final long GOLDEN = 0x9E3779B97F4A7C15L;
 
@@ -62,6 +66,18 @@ public final class HomesteadEnhance {
     public static boolean succeeds(long userId, String ownerType, String ownerId, long attemptSeq,
                                    int successBp) {
         return draw(userId, ownerType, ownerId, attemptSeq) < Math.max(0, successBp);
+    }
+
+    public static int protectionBp(int materialTier, int gearTier, long quantity) {
+        if (quantity == 0) {
+            return 0;
+        }
+        return Math.clamp(PROTECTION_BASE_BP + PROTECTION_STEP_BP * (materialTier - gearTier + quantity - 1),
+                PROTECTION_MIN_BP, PROTECTION_MAX_BP);
+    }
+
+    public static boolean materialProtects(long userId, String ownerType, String ownerId, long attemptSeq, int rate) {
+        return draw(userId, "PROTECTION:" + ownerType, ownerId, attemptSeq) < rate;
     }
 
     /**

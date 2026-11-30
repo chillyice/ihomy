@@ -37,6 +37,7 @@ public class HomesteadContent {
     private final Map<String, SkillDef> skillByCode;
     private final List<ItemDef> items;
     private final Map<String, ItemDef> itemByCode;
+    private final HomesteadItemTiers itemTiers;
     private final List<ActionDef> actions;
     private final Map<String, ActionDef> actionByCode;
     private final Map<String, List<ActionDef>> actionsBySkill;
@@ -110,6 +111,7 @@ public class HomesteadContent {
         }
         this.skillByCode = index(skills, SkillDef::code, "skill");
         this.itemByCode = index(items, ItemDef::code, "item");
+        this.itemTiers = new HomesteadItemTiers(skills, items, actions);
         this.actionByCode = index(actions, ActionDef::code, "action");
         this.toolByCode = index(tools, ToolDef::code, "tool");
         this.equipmentByCode = index(equipment, EquipmentDef::code, "equipment");
@@ -285,12 +287,12 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:max_level 至少 2");
         }
         Set<String> kinds = Set.of(SkillDef.KIND_GATHER, SkillDef.KIND_PROCESS,
-                SkillDef.KIND_COMBAT, SkillDef.KIND_REFINE);
+                SkillDef.KIND_COMBAT, SkillDef.KIND_REFINE, SkillDef.KIND_SERVICE);
         for (SkillDef skill : skills) {
             if (!kinds.contains(skill.kind())) {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " kind=" + skill.kind());
             }
-            if (actionsOf(skill.code()).isEmpty()) {
+            if (!SkillDef.KIND_SERVICE.equals(skill.kind()) && actionsOf(skill.code()).isEmpty()) {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有动作");
             }
         }
@@ -493,7 +495,7 @@ public class HomesteadContent {
                 }
             }
             for (SkillDef skill : skills) {
-                if (!toolSkills.contains(skill.code())) {
+                if (!SkillDef.KIND_SERVICE.equals(skill.kind()) && !toolSkills.contains(skill.code())) {
                     throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有工具");
                 }
             }
@@ -1310,6 +1312,14 @@ public class HomesteadContent {
 
     public ItemDef item(String code) {
         return code == null ? null : itemByCode.get(code);
+    }
+
+    public int tierOfItem(String code) {
+        return itemTiers.tier(code);
+    }
+
+    public List<String> swapPool(String code) {
+        return itemTiers.swapPool(code);
     }
 
     public List<ActionDef> actions() {
