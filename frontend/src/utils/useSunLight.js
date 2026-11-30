@@ -195,6 +195,8 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     { immediate: true },
   )
   const weatherMode = computed(() => resolveMorningWeather(activeWeather.value))
+  // 天气本身的昏暗档:不受特效总开关与临时挂起影响,只反映真实/预览天气
+  const weatherSceneMode = computed(() => resolveMorningWeather(selectedWeather.value))
   const setWeather = (condition, level = 0) => {
     previewWeather.value = { condition, precipLevel: level }
   }
@@ -253,9 +255,19 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
   }
 
   watch(() => weatherMode.value === 'cloud' && sunScene.value.hasDirectLight, startCloudFlicker)
-  watch([weatherMode, activeWeather], ([mode]) => {
-    if (DIM_MODES.includes(mode)) playTransient()
-    else stopTransient()
+  // 雾/阴的瞬态雾气只在天气本身刚转成昏暗(含 30 分钟一次的天气刷新)或手动预览切到雾/阴时播一次。
+  // 不能跟着「天气生效档」重播:进/出小游戏、阅读器等会临时挂起特效(activeWeather 变空),
+  // 恢复时生效档又从 clear 变回 fog,那样每返回一次就再起一次雾。
+  watch([weatherSceneMode, selectedWeather], ([mode]) => {
+    if (DIM_MODES.includes(mode)) {
+      if (weatherEffectEnabled.value) playTransient()
+    } else {
+      stopTransient()
+    }
+  })
+  // 特效被关掉/挂起时把已经浮起来的雾收掉;恢复时不重播。
+  watch(weatherEffectEnabled, (on) => {
+    if (!on) stopTransient()
   })
 
   const optics = computed(() => weatherOptics(weatherMode.value, activeWeather.value))

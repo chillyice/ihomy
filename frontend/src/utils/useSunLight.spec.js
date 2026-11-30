@@ -436,6 +436,29 @@ it('uses the same weather gate and scene rotation and keeps simulated storms out
   expect(light.precipLevel.value).toBe(2)
 })
 
+it('plays the transient fog once per foggy weather spell, not whenever effects resume after a game', async () => {
+  await mountLight(sunDay('2026-11-25'))
+  light.weather.value = { condition: 'fog' }
+  await nextTick()
+  expect(light.weatherMode.value).toBe('fog')
+  expect(light.fogVisible.value).toBe(true)
+  // 雾气几秒后自行消散
+  vi.advanceTimersByTime(4000)
+  expect(light.fogVisible.value).toBe(false)
+  // 进小游戏:特效挂起,天气生效档退回 clear;返回恢复——天气没变,不该再起雾
+  light.suspendEffects('game')
+  await nextTick()
+  expect(light.weatherMode.value).toBe('clear')
+  light.restoreEffects('game')
+  await nextTick()
+  expect(light.weatherMode.value).toBe('fog')
+  expect(light.fogVisible.value).toBe(false)
+  // 真正的天气刷新仍会重播一次(30 分钟一次的口径)
+  light.weather.value = { condition: 'fog', temp: 9 }
+  await nextTick()
+  expect(light.fogVisible.value).toBe(true)
+})
+
 // Jinan /public/sun-info samples: near the solstice the sun crosses each side
 // of the south window during daylight; in November it crosses the horizon first.
 it.each([
