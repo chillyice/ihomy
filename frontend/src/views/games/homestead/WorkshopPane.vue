@@ -1,6 +1,6 @@
 <template>
   <section v-if="!enhancing && research" class="hs-inspector">
-    <strong>{{ t('games.homestead.workshop.research', { n: research.tier }) }}</strong>
+    <strong>{{ t('games.homestead.workshop.research', { n: research.tier, name: bandName(research.tier) }) }}</strong>
     <p v-if="research.pending" role="status">{{ research.pending }}</p>
     <template v-if="research.next">
       <p>
@@ -12,7 +12,7 @@
       </button>
       <p v-if="!research.pending && research.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: research.lackText }) }}</p>
       <button v-if="!research.pending" class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
-        {{ t('games.homestead.workshop.study', { n: research.next.tier }) }}
+        {{ t('games.homestead.workshop.study', { n: research.next.tier, name: bandName(research.next.tier) }) }}
       </button>
     </template>
   </section>
@@ -160,7 +160,12 @@ const props = defineProps({
   serviceEtaText: Function,
 })
 defineEmits(['inspect'])
-const { t } = useI18n()
+const { t, te } = useI18n()
+/** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
+const bandName = (tier) => {
+  const key = 'games.homestead.workshop.gearBand.T' + tier
+  return te(key) ? t(key) : ''
+}
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
 // 强化页只给「还能动手」的:没到顶或磨损失修
 const canEnhance = (row, tool) => (tool ? row.enhance < row.maxEnhance : row.enhance < row.max) || row.wornDown > 0

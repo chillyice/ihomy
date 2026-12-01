@@ -343,7 +343,9 @@
           <template v-if="row.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(row.wornSlot) }) }}</template>
         </p>
         <p v-if="row.pending" role="status">{{ row.pending }}</p>
-        <p v-if="row.bandOk === false">{{ $t('games.homestead.workshop.bandGate', { n: row.band }) }}</p>
+        <p v-if="row.bandOk === false">
+          {{ $t('games.homestead.workshop.bandGate', { n: row.band, name: bandName(row.band) }) }}
+        </p>
         <p v-if="row.affixText" class="hs-inst-affix">{{ row.affixText }}</p>
         <p v-if="row.attrsText" class="hs-inst-attrs">{{ row.attrsText }}</p>
         <p v-if="row.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</p>
@@ -476,10 +478,18 @@
 // 装备页:纸娃娃 14 格(工作视图把两只手换成工具)、选中格详情、随身行囊、
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import { DOLL_SIDES, dollSlots } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
+
+const { t, te } = useI18n()
+/** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
+const bandName = (tier) => {
+  const key = 'games.homestead.workshop.gearBand.T' + tier
+  return te(key) ? t(key) : ''
+}
 
 const props = defineProps({
   itemName: { type: Function, required: true },

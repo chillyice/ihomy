@@ -70,6 +70,11 @@ export function useHomestead() {
 
   const router = useRouter()
   const { t, te, locale } = useI18n()
+  /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
+  const bandName = (tier) => {
+    const key = 'games.homestead.workshop.gearBand.T' + tier
+    return te(key) ? t(key) : ''
+  }
 
   const shellEl = ref(null)
   const isFullscreen = computed(() => !!shellEl.value?.isFullscreen)
@@ -386,7 +391,7 @@ export function useHomestead() {
       .sort((a, b) => (a.requireBuilding ? 9000 : 0) + a.level - ((b.requireBuilding ? 9000 : 0) + b.level)),
   )
 
-  /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就是素材二次加工 */
+  /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就算二次加工 */
   const processedItems = computed(() => processedItemCodes(content.value?.skills, content.value?.actions))
 
   const actionRows = computed(() =>
@@ -571,7 +576,9 @@ export function useHomestead() {
     const links = guideIndex.value[def.code] || { sources: [], uses: [] }
     const line = (entry) => {
       const name = pickName(entry.def, locale.value)
-      if (entry.kind === 'research') return t('games.homestead.workshop.study', { n: entry.level })
+      if (entry.kind === 'research') {
+        return t('games.homestead.workshop.study', { n: entry.level, name: bandName(entry.level) })
+      }
       if (entry.kind === 'ascendQuality') {
         const tiers = entry.tiers.map((tier) => 'T' + tier)
         const consecutive = entry.tiers.every((tier, index) => tier === entry.tiers[0] + index)
@@ -1126,7 +1133,7 @@ export function useHomestead() {
           lackText: craftable ? lackTextOf(gap) : '',
           pending,
           days: def.days,
-          gate: t('games.homestead.workshop.bandGate', { n: def.band || 1 }),
+          gate: t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
           skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
           ok: craftable && gap.ok && levelOk && !pending && bandOk,
           alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
