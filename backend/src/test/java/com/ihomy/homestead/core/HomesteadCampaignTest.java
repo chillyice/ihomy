@@ -21,11 +21,12 @@ class HomesteadCampaignTest {
         for (int i = 0; i < 25; i++) {
             var region = HomesteadDungeon.all().get(i % 9);
             var waves = new ArrayList<HomesteadCampaign.Wave>();
-            for (String monster : HomesteadDungeon.waves(region, i)) {
+            for (List<String> group : HomesteadDungeon.waves(region, i)) {
                 int ordinal = waves.size();
                 var outcome = new HomesteadDuel.Outcome(true, 1200 - ordinal, 62L + ordinal, 7, 6, 2, 1,
                         15, "CROSSBOW", 23L + ordinal);
-                waves.add(new HomesteadCampaign.Wave(monster, monster.equals(region.boss()), outcome));
+                String lead = group.getFirst();
+                waves.add(new HomesteadCampaign.Wave(lead, group.contains(region.boss()), outcome));
             }
             campaign.record(new HomesteadCampaign.Report(region.code(), null, i, 1000L + i,
                     true, waves, Map.of("WOLF_FANG", 5L), i % 2 == 0 ? "STEEL_SWORD" : null, 10L, 255L));

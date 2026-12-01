@@ -457,7 +457,7 @@ public class HomesteadContent {
         }
         Set<String> categories = Set.of(ItemDef.CAT_MATERIAL, ItemDef.CAT_PRODUCT, ItemDef.CAT_RARE,
                 ItemDef.CAT_FOOD, ItemDef.CAT_DRINK, ItemDef.CAT_REPAIR,
-                ItemDef.CAT_SUPPLY, ItemDef.CAT_BOOSTER);
+                ItemDef.CAT_SUPPLY, ItemDef.CAT_BOOSTER, ItemDef.CAT_BOOK);
         for (ItemDef item : items) {
             if (!categories.contains(item.category())) {
                 throw new IllegalStateException("homestead content 非法:物品 " + item.code() + " category=" + item.category());
@@ -486,6 +486,9 @@ public class HomesteadContent {
             }
             if (ItemDef.CAT_REPAIR.equals(item.category()) && (item.buff() != null || item.rareDrop())) {
                 throw new IllegalStateException("homestead content 非法:修具石 " + item.code() + " 不应带 buff/稀有标记");
+            }
+            if (ItemDef.CAT_BOOK.equals(item.category()) && (item.buff() != null || item.carryable() || item.rareDrop())) {
+                throw new IllegalStateException("homestead content 非法:技能书 " + item.code() + " 不应带 buff/carry/稀有标记");
             }
             if (item.rareDrop()) {
                 if (!ItemDef.CAT_RARE.equals(item.category()) || item.rarity() == null) {
@@ -690,7 +693,8 @@ public class HomesteadContent {
                 BattleSkillDef.STAT_DEFENSE, BattleSkillDef.STAT_EVADE, BattleSkillDef.STAT_CRIT,
                 BattleSkillDef.STAT_GUARD, BattleSkillDef.STAT_REFLECT, BattleSkillDef.STAT_EXPOSE,
                 BattleSkillDef.STAT_WEAKEN, BattleSkillDef.STAT_PIERCE, BattleSkillDef.STAT_LIFESTEAL,
-                BattleSkillDef.STAT_HIT, BattleSkillDef.STAT_DISPEL, BattleSkillDef.STAT_HEAL);
+                BattleSkillDef.STAT_HIT, BattleSkillDef.STAT_DISPEL, BattleSkillDef.STAT_HEAL,
+                BattleSkillDef.STAT_BLIND);
         if (battleMaxLevel < 2 || battleMaxLevel > 99) {
             throw new IllegalStateException("homestead content 非法:战斗技能 max_level 越界");
         }
@@ -729,6 +733,23 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:缺少怪物技能模板 " + code);
             }
         }
+        // 技能书与主动技能一一对应:每门玩家技能一本 BOOK_<code>(items.json 由 homestead-content-gen.mjs 生成)
+        for (BattleSkillDef def : battleSkills) {
+            String book = com.ihomy.homestead.core.HomesteadCombatBook.bookCode(def.code());
+            ItemDef item = itemByCode.get(book);
+            if (item == null || !ItemDef.CAT_BOOK.equals(item.category())) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少技能书 " + book);
+            }
+        }
+        String bookPrefix = com.ihomy.homestead.core.HomesteadCombatBook.bookCode("");
+        for (ItemDef item : items) {
+            if (!ItemDef.CAT_BOOK.equals(item.category())) {
+                continue;
+            }
+            if (!item.code().startsWith(bookPrefix) || battleSkillByCode.get(item.code().substring(bookPrefix.length())) == null) {
+                throw new IllegalStateException("homestead content 非法:技能书 " + item.code() + " 没有对应的主动技能");
+            }
+        }
     }
 
     private void validateBattleSkill(BattleSkillDef def, Set<String> types, Set<String> stats, boolean monster) {
@@ -749,6 +770,16 @@ public class HomesteadContent {
         }
         if (def.turns() < 0 || def.turns() > 20) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " turns 越界");
+        }
+        if (def.castMs() < 500 || def.castMs() > 5000) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cast_ms 越界");
+        }
+        if (!BattleSkillDef.TARGET_SINGLE.equals(def.target()) && !BattleSkillDef.TARGET_ALL.equals(def.target())) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " target=" + def.target());
+        }
+        if (!BattleSkillDef.DOT_DAMAGE.equals(def.dotKind()) && !BattleSkillDef.DOT_BURN.equals(def.dotKind())
+                && !BattleSkillDef.DOT_POISON.equals(def.dotKind())) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " dot_kind=" + def.dotKind());
         }
         if (!monster && (def.reqLevel() < 1 || def.reqLevel() > maxLevel)) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " req_level 越界");

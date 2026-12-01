@@ -9,6 +9,8 @@ import java.util.List;
  * 主动战斗技能条目(content/homestead/battle-skills.json),与生活技能(SkillDef)分开:
  * school = COMMON 全流派可用,HUNT/WARD/EXORCISE 只在本流派战斗中出现,MONSTER 只给怪物模板用。
  * 数值一律基点(10000 = 100%):power_bp 是伤害/治疗/回蓝倍率,effects 里的 value_bp 是增益/减益幅度。
+ * 读条与目标:cast_ms 是回放时这一手的读条时长(展示节奏),cast_turns 是施放后自己跳过的回合;
+ * target=ALL 是群体技能(同时结算全部存活怪),缺省 SINGLE 只打当前最前那只。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BattleSkillDef(
@@ -27,7 +29,17 @@ public record BattleSkillDef(
         @JsonProperty("turns") int turns,
         @JsonProperty("effects") List<Effect> effects,
         @JsonProperty("req_level") int reqLevel,
-        @JsonProperty("per_level_bp") int perLevelBp) {
+        @JsonProperty("per_level_bp") int perLevelBp,
+        @JsonProperty("target") String target,
+        @JsonProperty("cast_ms") int castMs,
+        @JsonProperty("dot_kind") String dotKind) {
+
+    public static final String TARGET_SINGLE = "SINGLE";
+    public static final String TARGET_ALL = "ALL";
+
+    public static final String DOT_DAMAGE = "DAMAGE";
+    public static final String DOT_BURN = "BURN";
+    public static final String DOT_POISON = "POISON";
 
     public static final String SCHOOL_COMMON = "COMMON";
     public static final String SCHOOL_HUNT = "HUNT";
@@ -56,9 +68,21 @@ public record BattleSkillDef(
     public static final String STAT_HIT = "HIT";
     public static final String STAT_DISPEL = "DISPEL";
     public static final String STAT_HEAL = "HEAL";
+    /** 致盲:持有者命中下降(施给对面,减免对方准确) */
+    public static final String STAT_BLIND = "BLIND";
 
     public BattleSkillDef {
         effects = effects == null ? List.of() : List.copyOf(effects);
+        target = target == null || target.isBlank() ? TARGET_SINGLE : target;
+        dotKind = dotKind == null || dotKind.isBlank() ? DOT_DAMAGE : dotKind;
+        if (castMs <= 0) {
+            castMs = 1500;
+        }
+    }
+
+    /** 是否群体技能 */
+    public boolean aoe() {
+        return TARGET_ALL.equals(target);
     }
 
     /** 单个增益/减益条目;turns 以持有者回合计。 */

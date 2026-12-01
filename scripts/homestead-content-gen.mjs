@@ -1567,6 +1567,18 @@ function main() {
     }
   }
 
+  // 主动战斗技能的技能书:每门非怪物技能一本,BOOK 分类;只从战斗掉落与宝箱开出(不进任何采集/加工产出)
+  const battleSkills = read('battle-skills.json');
+  for (const skill of battleSkills.skills) {
+    items.items.push({
+      code: `BOOK_${skill.code}`,
+      name: `${skill.name}秘籍`,
+      name_en: `${skill.name_en} Manual`,
+      category: 'BOOK',
+      sell_price: 0,
+    });
+  }
+
   const skillBook = read('skills.json');
   const lines = { CRAFT: 'WOOD', SEWING: 'FORAGE', FISHERY: 'FISHING', SMITH: 'STONE', DAIRY: 'RANCH', MILL: 'FARM' };
   for (const skill of skillBook.skills) {

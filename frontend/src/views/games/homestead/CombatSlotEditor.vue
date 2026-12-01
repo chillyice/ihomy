@@ -12,22 +12,36 @@
     </ol>
     <p v-if="!draft.length" class="cs-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
     <div class="cs-pool">
-      <button
-        v-for="one in row.skills"
-        :key="one.code"
-        type="button"
-        class="cs-pick"
-        :class="{ on: draft.includes(one.code) }"
-        :disabled="!one.unlocked || (full && !draft.includes(one.code))"
-        @click="$emit('toggle', one)"
-      >
-        <b>{{ skillTitleOf(one.code) }}</b>
-        <em v-if="!one.unlocked">{{ $t('games.homestead.battle.needLevel', { n: one.reqLevel }) }}</em>
-        <em v-else-if="one.xpToNext">
-          {{ $t('games.homestead.battle.proficiency', { level: one.level, max: maxLevel }) }} · {{ one.xp }}/{{ one.xpToNext }}
-        </em>
-        <em v-else>{{ $t('games.homestead.battle.proficiencyMax', { n: maxLevel }) }}</em>
-      </button>
+      <div v-for="one in row.skills" :key="one.code" class="cs-cell">
+        <button
+          type="button"
+          class="cs-pick"
+          :class="{ on: draft.includes(one.code) }"
+          :disabled="!canPick(one) || (full && !draft.includes(one.code))"
+          @click="$emit('toggle', one)"
+        >
+          <b>{{ skillTitleOf(one.code) }}</b>
+          <em v-if="!one.unlocked">{{ $t('games.homestead.battle.needLevel', { n: one.reqLevel }) }}</em>
+          <em v-else-if="!one.learned">
+            {{ $t('games.homestead.battle.needBook') }}
+            <template v-if="one.bookQty">{{ ' · ' + $t('games.homestead.battle.bookQty', { n: one.bookQty }) }}</template>
+          </em>
+          <em v-else-if="one.xpToNext">
+            {{ $t('games.homestead.battle.proficiency', { level: one.level, max: maxLevel }) }} · {{ one.xp }}/{{ one.xpToNext }}
+          </em>
+          <em v-else>{{ $t('games.homestead.battle.proficiencyMax', { n: maxLevel }) }}</em>
+        </button>
+        <button
+          v-if="one.unlocked && !one.learned"
+          type="button"
+          class="hs-mini cs-learn"
+          :disabled="busy || !one.bookQty"
+          :title="one.bookQty ? $t('games.homestead.battle.learnHint') : $t('games.homestead.battle.noBook')"
+          @click="$emit('learn', one.code)"
+        >
+          {{ $t('games.homestead.battle.learn') }}
+        </button>
+      </div>
     </div>
     <div class="hs-recipe-line">
       <button type="button" class="hs-card-go" :disabled="!dirty" @click="$emit('save')">
@@ -50,9 +64,12 @@ const props = defineProps({
   maxSlots: { type: Number, default: 5 },
   maxLevel: { type: Number, default: 1 },
   skillTitleOf: { type: Function, required: true },
+  busy: Boolean,
 })
-defineEmits(['move', 'remove', 'toggle', 'save', 'reset'])
+defineEmits(['move', 'remove', 'toggle', 'save', 'reset', 'learn'])
 const full = computed(() => props.draft.length >= props.maxSlots)
+/** 排进技能栏要同时满足:流派等级到了、也学过那本技能书 */
+const canPick = (one) => !!one.unlocked && !!one.learned
 const dirty = computed(() => {
   const now = props.draft
   const before = props.saved
@@ -96,6 +113,15 @@ const dirty = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.cs-cell {
+  display: inline-flex;
+  gap: 4px;
+  align-items: stretch;
+  min-width: 0;
+}
+.cs-learn {
+  align-self: center;
 }
 .cs-pick {
   display: inline-grid;

@@ -1,7 +1,9 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.mapper.*;
@@ -133,6 +135,80 @@ class HomesteadServiceBattleTest {
                         null), "最多 5 个");
         assertThrows(BizException.class,
                 () -> service.saveCombatSlots(USER, 1L, "RANCH", List.of(), null), "没有这个流派");
+    }
+
+    @Test
+    void learningASkillConsumesItsBookAndUnlocksTheBar() {
+        when(skills.selectList(any())).thenReturn(List.of(skill("HUNT", 13)));
+        var book = item("BOOK_HUNT_PIERCE", 2L);
+        when(items.selectList(any())).thenReturn(List.of(book));
+        // 显式存档(非老档):只学过 COMMON_STRIKE 与 HUNT_AIM
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("COMMON_STRIKE", "HUNT_AIM"))));
+
+        var state = service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null);
+        var combat = (Map<?, ?>) state.get("combatSkills");
+        var hunt = (Map<?, ?>) ((List<?>) combat.get("schools")).get(0);
+        var pierce = ((List<?>) hunt.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "HUNT_PIERCE".equals(row.get("code"))).findFirst().orElseThrow();
+        assertEquals(true, pierce.get("learned"));
+        assertEquals(1L, ((Number) pierce.get("bookQty")).longValue(), "学完扣掉一本");
+        verify(items).updateById(book);
+        var saved = mapper.readValue(player.getCombatSkills(), HomesteadCombatBook.Data.class);
+        assertTrue(saved.learned().contains("HUNT_PIERCE"), "已习得要落库");
+        assertThrows(BizException.class,
+                () -> service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null), "不能重复学");
+    }
+
+    @Test
+    void learningNeedsTheLevelGateAndABookInTheBag() {
+        var hunter = skill("HUNT", 1);
+        when(skills.selectList(any())).thenReturn(List.of(hunter));
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("COMMON_STRIKE", "HUNT_AIM"))));
+        assertThrows(BizException.class,
+                () -> service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null), "等级不够");
+        hunter.setLevel(13);
+        assertThrows(BizException.class,
+                () -> service.learnCombatSkill(USER, 1L, "HUNT_PIERCE", null), "背包里没有技能书");
+        assertThrows(BizException.class,
+                () -> service.learnCombatSkill(USER, 1L, "NO_SUCH_SKILL", null), "没有这个技能");
+        verify(items, never()).updateById(any(HomesteadItem.class));
+    }
+
+    @Test
+    void legacySavesKeepTheSkillsTheyCouldAlreadyCast() {
+        when(skills.selectList(any())).thenReturn(List.of(skill("HUNT", 13)));
+        // 技能书上线前的老档:没有 learned 字段
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), null)));
+
+        var state = service.state(USER, 1L);
+        var hunt = (Map<?, ?>) ((List<?>) ((Map<?, ?>) state.get("combatSkills")).get("schools")).get(0);
+        var learned = ((List<?>) hunt.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> Boolean.TRUE.equals(row.get("learned")))
+                .map(row -> row.get("code")).toList();
+        assertTrue(learned.contains("HUNT_AIM"), "老档原本能用的技能要保留: " + learned);
+        assertTrue(learned.contains("HUNT_PIERCE"), "等级已到的流派技能也要保留: " + learned);
+        assertTrue(learned.contains("COMMON_STRIKE"));
+        assertEquals(13, ((Number) hunt.get("level")).intValue());
+    }
+
+    private HomesteadSkill skill(String code, int level) {
+        var row = new HomesteadSkill();
+        row.setUserId(USER);
+        row.setSkillCode(code);
+        row.setLevel(level);
+        row.setXp(0L);
+        return row;
+    }
+
+    private HomesteadItem item(String code, long qty) {
+        var row = new HomesteadItem();
+        row.setUserId(USER);
+        row.setItemCode(code);
+        row.setQty(qty);
+        return row;
     }
 
     /** 把结算锚点往前推,模拟已经过去的毫秒 */

@@ -815,16 +815,123 @@
       "require_level": 105,
       "power_floor": 620,
       "fee_coins": 200000,
-      "supplies": [{ "item": "BROCADE", "qty": 1 }, { "item": "SHARK", "qty": 1 }],
+      "supplies": [
+        {
+          "item": "BROCADE",
+          "qty": 1
+        },
+        {
+          "item": "SHARK",
+          "qty": 1
+        }
+      ],
       "minutes": 100,
       "gear_quality_floor": "EPIC",
-      "gear_pool": ["HUNTER_VEST", "SPIRIT_BELL"],
+      "gear_pool": [
+        "HUNTER_VEST",
+        "SPIRIT_BELL"
+      ],
       "events": [
-        { "kind": "SCOUT", "skill": "FORAGE", "difficulty": 900, "points": 86, "fail_points": 0, "loot": [{ "item": "SNOW_LOTUS", "qty": 1, "weight": 40 }, { "item": "DENDROBIUM", "qty": 3, "weight": 60 }] },
-        { "kind": "FIGHT", "skill": "HUNT", "difficulty": 980, "points": 96, "fail_points": 10, "loot": [{ "item": "CAMPHOR_WOOD", "qty": 2, "weight": 40 }, { "item": "MUSK", "qty": 1, "weight": 30 }, { "gear": true, "weight": 10, "quality_floor": "EPIC" }] },
-        { "kind": "TRAP", "skill": "WOOD", "difficulty": 940, "points": 88, "fail_points": 0, "loot": [{ "item": "AGARWOOD", "qty": 1, "weight": 35 }, { "item": "INKSTONE", "qty": 2, "weight": 65 }] },
-        { "kind": "FIGHT", "skill": "WARD", "difficulty": 1020, "points": 100, "fail_points": 12, "loot": [{ "item": "STAR_SHARD", "qty": 2, "weight": 30 }, { "gear": true, "weight": 8, "quality_floor": "EPIC" }] },
-        { "kind": "SCOUT", "skill": "FISHING", "difficulty": 960, "points": 90, "fail_points": 0, "loot": [{ "item": "KOI", "qty": 1, "weight": 45 }, { "gear": true, "weight": 6, "quality_floor": "EPIC" }] }
+        {
+          "kind": "SCOUT",
+          "skill": "FORAGE",
+          "difficulty": 900,
+          "points": 86,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "SNOW_LOTUS",
+              "qty": 1,
+              "weight": 40
+            },
+            {
+              "item": "DENDROBIUM",
+              "qty": 3,
+              "weight": 60
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "HUNT",
+          "difficulty": 980,
+          "points": 96,
+          "fail_points": 10,
+          "loot": [
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 2,
+              "weight": 40
+            },
+            {
+              "item": "MUSK",
+              "qty": 1,
+              "weight": 30
+            },
+            {
+              "gear": true,
+              "weight": 10,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "TRAP",
+          "skill": "WOOD",
+          "difficulty": 940,
+          "points": 88,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "AGARWOOD",
+              "qty": 1,
+              "weight": 35
+            },
+            {
+              "item": "INKSTONE",
+              "qty": 2,
+              "weight": 65
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "WARD",
+          "difficulty": 1020,
+          "points": 100,
+          "fail_points": 12,
+          "loot": [
+            {
+              "item": "STAR_SHARD",
+              "qty": 2,
+              "weight": 30
+            },
+            {
+              "gear": true,
+              "weight": 8,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "SCOUT",
+          "skill": "FISHING",
+          "difficulty": 960,
+          "points": 90,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "KOI",
+              "qty": 1,
+              "weight": 45
+            },
+            {
+              "gear": true,
+              "weight": 6,
+              "quality_floor": "EPIC"
+            }
+          ]
+        }
       ]
     },
     {
@@ -835,16 +942,124 @@
       "require_level": 110,
       "power_floor": 700,
       "fee_coins": 500000,
-      "supplies": [{ "item": "NINE_LEAF_GANODERMA", "qty": 1 }, { "item": "STAR_VEIN_IRON", "qty": 1 }],
+      "supplies": [
+        {
+          "item": "NINE_LEAF_GANODERMA",
+          "qty": 1
+        },
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ],
       "minutes": 120,
       "gear_quality_floor": "EPIC",
-      "gear_pool": ["BREWER_BELT", "GRAIN_WRISTBAND", "MOSS_SANDALS"],
+      "gear_pool": [
+        "BREWER_BELT",
+        "GRAIN_WRISTBAND",
+        "MOSS_SANDALS"
+      ],
       "events": [
-        { "kind": "SCOUT", "skill": "ALCHEMY", "difficulty": 960, "points": 100, "fail_points": 0, "loot": [{ "item": "NINE_TURN_CINNABAR", "qty": 1, "weight": 30 }, { "item": "SPIRIT_IRON_INGOT", "qty": 1, "weight": 35 }] },
-        { "kind": "FIGHT", "skill": "HUNT", "difficulty": 1040, "points": 108, "fail_points": 12, "loot": [{ "item": "DRAGON_SCALE_SHARD", "qty": 1, "weight": 10 }, { "item": "MUSK", "qty": 2, "weight": 40 }, { "gear": true, "weight": 14, "quality_floor": "EPIC" }] },
-        { "kind": "TRAP", "skill": "SALVAGE", "difficulty": 980, "points": 100, "fail_points": 0, "loot": [{ "item": "ANCIENT_CORE", "qty": 1, "weight": 8 }, { "item": "MITHRIL_DUST", "qty": 1, "weight": 40 }] },
-        { "kind": "FIGHT", "skill": "SMITH", "difficulty": 1100, "points": 112, "fail_points": 14, "loot": [{ "item": "STAR_VEIN_IRON", "qty": 1, "weight": 30 }, { "gear": true, "weight": 12, "quality_floor": "EPIC" }] },
-        { "kind": "SCOUT", "skill": "ALCHEMY", "difficulty": 1000, "points": 102, "fail_points": 0, "loot": [{ "item": "TAIYI_TRUE_WATER", "qty": 1, "weight": 10 }, { "item": "HERB_ESSENCE", "qty": 2, "weight": 45 }] }
+        {
+          "kind": "SCOUT",
+          "skill": "ALCHEMY",
+          "difficulty": 960,
+          "points": 100,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "NINE_TURN_CINNABAR",
+              "qty": 1,
+              "weight": 30
+            },
+            {
+              "item": "SPIRIT_IRON_INGOT",
+              "qty": 1,
+              "weight": 35
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "HUNT",
+          "difficulty": 1040,
+          "points": 108,
+          "fail_points": 12,
+          "loot": [
+            {
+              "item": "DRAGON_SCALE_SHARD",
+              "qty": 1,
+              "weight": 10
+            },
+            {
+              "item": "MUSK",
+              "qty": 2,
+              "weight": 40
+            },
+            {
+              "gear": true,
+              "weight": 14,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "TRAP",
+          "skill": "SALVAGE",
+          "difficulty": 980,
+          "points": 100,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "ANCIENT_CORE",
+              "qty": 1,
+              "weight": 8
+            },
+            {
+              "item": "MITHRIL_DUST",
+              "qty": 1,
+              "weight": 40
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "SMITH",
+          "difficulty": 1100,
+          "points": 112,
+          "fail_points": 14,
+          "loot": [
+            {
+              "item": "STAR_VEIN_IRON",
+              "qty": 1,
+              "weight": 30
+            },
+            {
+              "gear": true,
+              "weight": 12,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "SCOUT",
+          "skill": "ALCHEMY",
+          "difficulty": 1000,
+          "points": 102,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "TAIYI_TRUE_WATER",
+              "qty": 1,
+              "weight": 10
+            },
+            {
+              "item": "HERB_ESSENCE",
+              "qty": 2,
+              "weight": 45
+            }
+          ]
+        }
       ]
     },
     {
@@ -855,16 +1070,119 @@
       "require_level": 115,
       "power_floor": 760,
       "fee_coins": 260000,
-      "supplies": [{ "item": "SNOW_MILK_CRYSTAL", "qty": 1 }],
+      "supplies": [
+        {
+          "item": "SNOW_MILK_CRYSTAL",
+          "qty": 1
+        }
+      ],
       "minutes": 110,
       "gear_quality_floor": "EPIC",
-      "gear_pool": ["FOREST_CROWN", "THORN_GLOVES"],
+      "gear_pool": [
+        "FOREST_CROWN",
+        "THORN_GLOVES"
+      ],
       "events": [
-        { "kind": "SCOUT", "skill": "STONE", "difficulty": 1000, "points": 94, "fail_points": 0, "loot": [{ "item": "INK_JADE", "qty": 1, "weight": 40 }, { "item": "QUARTZ", "qty": 2, "weight": 60 }] },
-        { "kind": "FIGHT", "skill": "HUNT", "difficulty": 1080, "points": 104, "fail_points": 12, "loot": [{ "item": "FERRET_DOWN", "qty": 1, "weight": 40 }, { "item": "AMBER", "qty": 2, "weight": 30 }, { "gear": true, "weight": 10, "quality_floor": "EPIC" }] },
-        { "kind": "TRAP", "skill": "FARM", "difficulty": 1020, "points": 92, "fail_points": 0, "loot": [{ "item": "SESAME", "qty": 2, "weight": 40 }, { "item": "SNOW_MILK_CRYSTAL", "qty": 1, "weight": 30 }] },
-        { "kind": "FIGHT", "skill": "EXORCISE", "difficulty": 1120, "points": 108, "fail_points": 12, "loot": [{ "item": "DRAGON_AMBER", "qty": 1, "weight": 45 }, { "gear": true, "weight": 8, "quality_floor": "EPIC" }] },
-        { "kind": "SCOUT", "skill": "SMITH", "difficulty": 1040, "points": 96, "fail_points": 0, "loot": [{ "item": "METEOR_IRON", "qty": 1, "weight": 35 }, { "item": "MITHRIL_DUST", "qty": 1, "weight": 30 }] }
+        {
+          "kind": "SCOUT",
+          "skill": "STONE",
+          "difficulty": 1000,
+          "points": 94,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "INK_JADE",
+              "qty": 1,
+              "weight": 40
+            },
+            {
+              "item": "QUARTZ",
+              "qty": 2,
+              "weight": 60
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "HUNT",
+          "difficulty": 1080,
+          "points": 104,
+          "fail_points": 12,
+          "loot": [
+            {
+              "item": "FERRET_DOWN",
+              "qty": 1,
+              "weight": 40
+            },
+            {
+              "item": "AMBER",
+              "qty": 2,
+              "weight": 30
+            },
+            {
+              "gear": true,
+              "weight": 10,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "TRAP",
+          "skill": "FARM",
+          "difficulty": 1020,
+          "points": 92,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "SESAME",
+              "qty": 2,
+              "weight": 40
+            },
+            {
+              "item": "SNOW_MILK_CRYSTAL",
+              "qty": 1,
+              "weight": 30
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "EXORCISE",
+          "difficulty": 1120,
+          "points": 108,
+          "fail_points": 12,
+          "loot": [
+            {
+              "item": "DRAGON_AMBER",
+              "qty": 1,
+              "weight": 45
+            },
+            {
+              "gear": true,
+              "weight": 8,
+              "quality_floor": "EPIC"
+            }
+          ]
+        },
+        {
+          "kind": "SCOUT",
+          "skill": "SMITH",
+          "difficulty": 1040,
+          "points": 96,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "METEOR_IRON",
+              "qty": 1,
+              "weight": 35
+            },
+            {
+              "item": "MITHRIL_DUST",
+              "qty": 1,
+              "weight": 30
+            }
+          ]
+        }
       ]
     },
     {
@@ -875,16 +1193,123 @@
       "require_level": 130,
       "power_floor": 980,
       "fee_coins": 360000,
-      "supplies": [{ "item": "SILK_BOLT", "qty": 1 }, { "item": "KOI", "qty": 1 }],
+      "supplies": [
+        {
+          "item": "SILK_BOLT",
+          "qty": 1
+        },
+        {
+          "item": "KOI",
+          "qty": 1
+        }
+      ],
       "minutes": 130,
       "gear_quality_floor": "LEGENDARY",
-      "gear_pool": ["HUNTER_VEST", "TIDE_AMULET"],
+      "gear_pool": [
+        "HUNTER_VEST",
+        "TIDE_AMULET"
+      ],
       "events": [
-        { "kind": "FIGHT", "skill": "HUNT", "difficulty": 1280, "points": 120, "fail_points": 14, "loot": [{ "item": "QILIN_HORN", "qty": 1, "weight": 30 }, { "item": "STAR_CORE_STONE", "qty": 1, "weight": 15 }, { "gear": true, "weight": 12, "quality_floor": "LEGENDARY" }] },
-        { "kind": "SCOUT", "skill": "WOOD", "difficulty": 1200, "points": 110, "fail_points": 0, "loot": [{ "item": "BLACK_EBONY", "qty": 1, "weight": 40 }, { "item": "IRON_BIRCH", "qty": 1, "weight": 25 }] },
-        { "kind": "TRAP", "skill": "ALCHEMY", "difficulty": 1240, "points": 112, "fail_points": 0, "loot": [{ "item": "NINE_LEAF_GANODERMA", "qty": 1, "weight": 20 }, { "item": "HERB_ESSENCE", "qty": 2, "weight": 45 }] },
-        { "kind": "FIGHT", "skill": "WARD", "difficulty": 1320, "points": 126, "fail_points": 16, "loot": [{ "item": "HEAVEN_ESSENCE", "qty": 1, "weight": 15 }, { "gear": true, "weight": 10, "quality_floor": "LEGENDARY" }] },
-        { "kind": "SCOUT", "skill": "FARM", "difficulty": 1220, "points": 112, "fail_points": 0, "loot": [{ "item": "IMMORTAL_PEACH", "qty": 1, "weight": 30 }, { "item": "COTTON", "qty": 2, "weight": 50 }] }
+        {
+          "kind": "FIGHT",
+          "skill": "HUNT",
+          "difficulty": 1280,
+          "points": 120,
+          "fail_points": 14,
+          "loot": [
+            {
+              "item": "QILIN_HORN",
+              "qty": 1,
+              "weight": 30
+            },
+            {
+              "item": "STAR_CORE_STONE",
+              "qty": 1,
+              "weight": 15
+            },
+            {
+              "gear": true,
+              "weight": 12,
+              "quality_floor": "LEGENDARY"
+            }
+          ]
+        },
+        {
+          "kind": "SCOUT",
+          "skill": "WOOD",
+          "difficulty": 1200,
+          "points": 110,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "BLACK_EBONY",
+              "qty": 1,
+              "weight": 40
+            },
+            {
+              "item": "IRON_BIRCH",
+              "qty": 1,
+              "weight": 25
+            }
+          ]
+        },
+        {
+          "kind": "TRAP",
+          "skill": "ALCHEMY",
+          "difficulty": 1240,
+          "points": 112,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "NINE_LEAF_GANODERMA",
+              "qty": 1,
+              "weight": 20
+            },
+            {
+              "item": "HERB_ESSENCE",
+              "qty": 2,
+              "weight": 45
+            }
+          ]
+        },
+        {
+          "kind": "FIGHT",
+          "skill": "WARD",
+          "difficulty": 1320,
+          "points": 126,
+          "fail_points": 16,
+          "loot": [
+            {
+              "item": "HEAVEN_ESSENCE",
+              "qty": 1,
+              "weight": 15
+            },
+            {
+              "gear": true,
+              "weight": 10,
+              "quality_floor": "LEGENDARY"
+            }
+          ]
+        },
+        {
+          "kind": "SCOUT",
+          "skill": "FARM",
+          "difficulty": 1220,
+          "points": 112,
+          "fail_points": 0,
+          "loot": [
+            {
+              "item": "IMMORTAL_PEACH",
+              "qty": 1,
+              "weight": 30
+            },
+            {
+              "item": "COTTON",
+              "qty": 2,
+              "weight": 50
+            }
+          ]
+        }
       ]
     }
   ],
@@ -902,6 +1327,7 @@
       "materials": 2,
       "gear_rolls": 0,
       "gear_quality_floor": "COMMON",
+      "book_ppm": 60000,
       "pool": [
         {
           "item": "WILD_BERRY",
@@ -933,6 +1359,7 @@
       "materials": 3,
       "gear_rolls": 1,
       "gear_quality_floor": "FINE",
+      "book_ppm": 120000,
       "pool": [
         {
           "item": "MUSHROOM",
@@ -969,6 +1396,7 @@
       "materials": 4,
       "gear_rolls": 2,
       "gear_quality_floor": "RARE",
+      "book_ppm": 220000,
       "pool": [
         {
           "item": "AMBER",

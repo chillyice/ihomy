@@ -76,7 +76,9 @@ final class HomesteadProductionRules {
         content.enhance().levels().forEach(s -> collect(used, s.materials()));
         content.regions().forEach(r -> collect(used, r.supplies()));
         for (ItemDef item : content.items()) {
-            if (!item.consumable() && item.serviceSkill() == null && !used.contains(item.code())) {
+            // 技能书不进任何配方,用途是「用掉一本学会一门主动技能」(见 HomesteadService.learnCombatSkill)
+            if (!item.consumable() && item.serviceSkill() == null && !used.contains(item.code())
+                    && !ItemDef.CAT_BOOK.equals(item.category())) {
                 throw new IllegalStateException("缺少用途: " + item.code());
             }
             if (item.rareDrop() && !item.consumable() && !crafted.contains(item.code())) {

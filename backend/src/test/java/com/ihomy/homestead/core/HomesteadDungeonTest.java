@@ -8,16 +8,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class HomesteadDungeonTest {
     private final HomesteadContent content = new HomesteadContent();
 
-    @Test void nineRoutesHaveFortyFiveDifferentTargetsAndASeededBossEveryFifthWave() {
+    @Test void fifteenWavesOfTwoToFiveMonstersWithASeededBossEveryFifthWave() {
         var targets = new HashSet<String>();
         for (var region : HomesteadDungeon.all()) {
             var order = HomesteadDungeon.waves(region, 926L);
             assertEquals(order, HomesteadDungeon.waves(region, 926L));
-            for (int start : List.of(0,5,10)) {
-                assertEquals(Set.copyOf(region.monsters()), Set.copyOf(order.subList(start,start+4)));
-                assertEquals(region.boss(), order.get(start+4));
+            assertEquals(15, order.size());
+            for (int wave = 0; wave < order.size(); wave++) {
+                var group = order.get(wave);
+                assertTrue(group.size() >= 2 && group.size() <= 5, region.code() + " wave " + wave);
+                assertEquals(group.size(), new HashSet<>(group).size(), "同一波不重复: " + group);
+                assertTrue(group.stream().allMatch(region::contains), region.code() + " " + group);
+                boolean bossWave = wave % 5 == 4;
+                assertEquals(bossWave, group.contains(region.boss()), region.code() + " wave " + wave);
+                if (bossWave) assertEquals(region.boss(), group.getLast());
             }
-            targets.addAll(order);
+            order.forEach(targets::addAll);
             assertNotNull(content.item(region.skill()+"_SHARD_"+region.tier()));
         }
         assertEquals(45, targets.size());
@@ -120,9 +126,16 @@ class HomesteadDungeonTest {
                 for(int seed=0;seed<128;seed++) {
                     long hp=max;
                     int wave=0;
-                    for(String code:HomesteadDungeon.waves(region,seed)) {
-                        var result=HomesteadDuel.fight(content.action(code).battle(),level,equipment,0,
-                                HomesteadEngine.mix64(seed+wave),max,hp,++wave==15,missing->0);
+                    for(List<String> group:HomesteadDungeon.waves(region,seed)) {
+                        wave++;
+                        boolean boss=group.contains(region.boss());
+                        int scale=10000*3/(group.size()+1);
+                        var foes=new ArrayList<HomesteadDuel.Foe>();
+                        for(String code:group) {
+                            foes.add(new HomesteadDuel.Foe(content.action(code).battle(),wave==15&&boss,List.of(),scale));
+                        }
+                        var result=HomesteadDuel.duel(foes,level,equipment,0,HomesteadEngine.mix64(seed+wave),
+                                max,hp,missing->0,HomesteadDuel.BattlePlan.NONE,0).outcome();
                         hp=result.hp();
                         if(!result.won())break;
                         score+=max;

@@ -21,16 +21,25 @@
         :hp-max="Number(wave?.hpMax) || 0"
         :mp="you.mp"
         :mp-max="Number(wave?.mpMax) || 0"
+        :casting="casting > 0 && !!current && current.actor === 0"
+        :cast-ms="casting"
+        :cast-key="pulse"
+        :paused="!playing"
       />
       <span class="bs-vs" aria-hidden="true">VS</span>
       <BattleBar
         tone="foe"
         :name="foeName"
         :boss="!!wave?.boss"
+        :count="foeCount"
         :hp="foe.hp"
         :hp-max="Number(wave?.ehpMax) || 0"
         :mp="foe.mp"
         :mp-max="Number(wave?.empMax) || 0"
+        :casting="casting > 0 && !!current && current.actor === 1"
+        :cast-ms="casting"
+        :cast-key="pulse"
+        :paused="!playing"
       />
     </div>
     <div v-if="casts.length" class="bs-skills">
@@ -61,7 +70,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
-import { EVENT_KIND, waveCasts, waveFrames } from '@/utils/games/homesteadBattle.js'
+import { CAST_HOLD_MS, EVENT_KIND, castMs, frameDuration, waveCasts, waveCount, waveFrames } from '@/utils/games/homesteadBattle.js'
 import BattleBar from './BattleBar.vue'
 
 const props = defineProps({
@@ -75,13 +84,13 @@ const props = defineProps({
 const emit = defineEmits(['done'])
 const { t } = useI18n()
 
-const STEP_MS = 420
 const WAVE_GAP_MS = 720
 
 const waves = computed(() => props.battle?.waves || [])
-const cursor = reactive({ wave: 0, step: -1 })
+/** phase:cast = 正在读条(血量还是上一手的结果),settle = 读条结束、这一手已结算 */
+const cursor = reactive({ wave: 0, step: -1, phase: 'settle' })
 const playing = ref(false)
-const rate = ref(2)
+const rate = ref(1)
 const finished = ref(false)
 let timer = null
 let doneId = ''
@@ -89,10 +98,15 @@ let doneId = ''
 const wave = computed(() => waves.value[cursor.wave] || null)
 const frames = computed(() => waveFrames(wave.value, props.table))
 const current = computed(() => frames.value[cursor.step] || null)
-const you = computed(() => current.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
-const foe = computed(() => current.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
+/** 正在读条的那一手要多久;0 = 这一帧是即时结算 */
+const casting = computed(() => (cursor.phase === 'cast' ? castMs(current.value, props.table) : 0))
+/** 画面上已经落定的那一手(读条中显示上一条,读条结束才换成新结果) */
+const shown = computed(() => (cursor.phase === 'cast' ? frames.value[cursor.step - 1] || null : current.value))
+const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
+const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
+const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
-const pulse = computed(() => cursor.wave + ':' + cursor.step)
+const pulse = computed(() => cursor.wave + ':' + cursor.step + ':' + cursor.phase)
 const title = computed(() => {
   const def = wave.value
   const custom = def?.code ? props.nameOf?.(def.code) : ''
@@ -101,7 +115,17 @@ const title = computed(() => {
 const foeName = computed(() => title.value || t('games.homestead.battle.foe'))
 const waveLabel = computed(() => t('games.homestead.battle.waveOf', { n: cursor.wave + 1, total: waves.value.length || 1 }))
 const lastCast = computed(() => (current.value?.skill ? current.value.skill : ''))
-const castLine = computed(() => (current.value ? labelOf(current.value) : t('games.homestead.battle.ready')))
+const castLine = computed(() => {
+  const frame = current.value
+  if (!frame) return t('games.homestead.battle.ready')
+  if (cursor.phase === 'cast') {
+    const who = frame.actor === 1 ? t('games.homestead.battle.foe') : t('games.homestead.battle.you')
+    return frame.skill
+      ? t('games.homestead.battle.castingSkill', { who, name: skillName(frame.skill) })
+      : t('games.homestead.battle.castingBasic', { who })
+  }
+  return labelOf(frame)
+})
 const tone = computed(() => {
   const frame = current.value
   if (!frame) return ''
@@ -112,7 +136,7 @@ const tone = computed(() => {
 })
 const feed = computed(() => {
   const rows = []
-  const limit = Math.min(cursor.step + 1, frames.value.length)
+  const limit = Math.min(cursor.phase === 'cast' ? cursor.step : cursor.step + 1, frames.value.length)
   for (let i = limit - 1; i >= 0 && rows.length < 6; i--) {
     const frame = frames.value[i]
     rows.push({ key: i, text: labelOf(frame), tone: toneOf(frame) })
@@ -135,7 +159,9 @@ function skillTitle(code) {
   const def = props.table?.get(code)
   if (!def) return code
   const desc = pickDesc(def, props.locale)
-  return [skillName(code), def.cdTurns ? t('games.homestead.battle.cdTurns', { n: def.cdTurns }) : '', desc].filter(Boolean).join(' · ')
+  const cast = def.castMs ? t('games.homestead.battle.castTime', { s: (Number(def.castMs) / 1000).toFixed(1) }) : ''
+  const cd = def.cdTurns ? t('games.homestead.battle.cdTurns', { n: def.cdTurns }) : ''
+  return [skillName(code), cast, cd, desc].filter(Boolean).join(' · ')
 }
 
 const skillMp = (code) => Number(props.table?.get(code)?.mp) || 0
@@ -180,10 +206,9 @@ const dotClass = (index) => {
 }
 const dotTitle = (one, index) => (one?.code ? props.nameOf?.(one.code) || one.name : '') + ' · ' + (index + 1)
 
-function schedule(gap = false) {
+function schedule(ms) {
   clearTimer()
-  const wait = (gap ? WAVE_GAP_MS : STEP_MS) / rate.value
-  timer = setTimeout(tick, wait)
+  timer = setTimeout(tick, Math.max(120, ms / rate.value))
 }
 
 function clearTimer() {
@@ -191,18 +216,37 @@ function clearTimer() {
   timer = null
 }
 
+/** 开始播放第 index 帧:要先读条的就停在 cast,即时结算的直接落到 settle */
+function beginFrame(index) {
+  cursor.step = index
+  const frame = frames.value[index]
+  const cast = castMs(frame, props.table)
+  if (cast > 0) {
+    cursor.phase = 'cast'
+    schedule(cast)
+    return
+  }
+  cursor.phase = 'settle'
+  schedule(frameDuration(frame, props.table))
+}
+
 function tick() {
   timer = null
   if (!playing.value) return
+  if (cursor.phase === 'cast') {
+    cursor.phase = 'settle'
+    schedule(CAST_HOLD_MS)
+    return
+  }
   if (cursor.step + 1 < frames.value.length) {
-    cursor.step++
-    schedule()
+    beginFrame(cursor.step + 1)
     return
   }
   if (cursor.wave + 1 < waves.value.length) {
     cursor.wave++
     cursor.step = -1
-    schedule(true)
+    cursor.phase = 'settle'
+    schedule(WAVE_GAP_MS)
     return
   }
   finish()
@@ -224,6 +268,7 @@ function skip() {
   finished.value = true
   cursor.wave = Math.max(0, waves.value.length - 1)
   cursor.step = Math.max(-1, (waveFrames(waves.value[cursor.wave], props.table).length || 1) - 1)
+  cursor.phase = 'settle'
   finish()
 }
 
@@ -233,6 +278,7 @@ function restart() {
   clearTimer()
   cursor.wave = 0
   cursor.step = -1
+  cursor.phase = 'settle'
   finished.value = !waves.value.length
   playing.value = false
   if (!waves.value.length) return
@@ -241,7 +287,7 @@ function restart() {
     return
   }
   playing.value = true
-  schedule(true)
+  schedule(WAVE_GAP_MS)
 }
 
 function toggle() {
@@ -250,7 +296,7 @@ function toggle() {
     return
   }
   playing.value = !playing.value
-  if (playing.value) schedule()
+  if (playing.value) schedule(cursor.phase === 'cast' ? casting.value : CAST_HOLD_MS)
   else clearTimer()
 }
 

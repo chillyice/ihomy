@@ -5,6 +5,7 @@ import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.BattleSkillDef;
 import com.ihomy.homestead.content.EquipmentDef.Attrs;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.ItemDef;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 主动战斗技能:蓝量、冷却、技能栏顺序、怪物模板与事件日志。 */
+/** 主动战斗技能:读条/蓝量/冷却、技能书、群体与单体目标、致盲/灼烧/中毒、怪物模板与事件日志。 */
 class HomesteadBattleSkillTest {
 
     private static final HomesteadContent CONTENT = new HomesteadContent();
@@ -45,6 +46,16 @@ class HomesteadBattleSkillTest {
                 HomesteadDuel.MAX_EVENTS);
     }
 
+    /** 一波多只怪:每只按同一模板入场,技能仍是这一套玩家技能栏。 */
+    private static HomesteadDuel.BattleReport runWave(List<String> roster, ActionDef action,
+                                                      List<String> skills, long mpMax, long seed) {
+        List<HomesteadDuel.Foe> foes = new ArrayList<>();
+        for (String code : roster) foes.add(new HomesteadDuel.Foe(CONTENT.action(code).battle(), false));
+        long hp = HomesteadDuel.maxHp(50, GEAR);
+        return HomesteadDuel.duel(foes, 50, GEAR, 0, seed, hp, hp, missing -> 0,
+                plan(action, skills, mpMax), HomesteadDuel.MAX_EVENTS);
+    }
+
     private static List<HomesteadDuel.Event> of(HomesteadDuel.BattleReport report, String kind, String skill) {
         return report.events().stream()
                 .filter(event -> kind.equals(event.kind()) && (skill == null || skill.equals(event.skill())))
@@ -52,15 +63,39 @@ class HomesteadBattleSkillTest {
     }
 
     @Test
-    void contentShipsSixPerSchoolAndMonsterTemplates() {
+    void contentShipsSixCommonEightPerSchoolBooksAndMonsterTemplates() {
         List<BattleSkillDef> skills = CONTENT.battleSkills();
-        assertEquals(24, skills.size());
-        for (String school : List.of("COMMON", "HUNT", "WARD", "EXORCISE")) {
-            assertEquals(6, skills.stream().filter(def -> school.equals(def.school())).count(), school);
+        assertEquals(30, skills.size());
+        assertEquals(6, skills.stream().filter(def -> "COMMON".equals(def.school())).count());
+        for (String school : List.of("HUNT", "WARD", "EXORCISE")) {
+            assertEquals(8, skills.stream().filter(def -> school.equals(def.school())).count(), school);
         }
         assertTrue(CONTENT.battleSkillsOf("WARD").stream().anyMatch(def -> "COMMON_STRIKE".equals(def.code())));
-        assertEquals(6, CONTENT.battleSkillsOf("WARD").stream()
-                .filter(def -> "WARD".equals(def.school())).count());
+        assertEquals(14, CONTENT.battleSkillsOf("WARD").size(), "6 通用 + 8 本流派");
+        assertEquals(List.of(1, 13, 25, 50), CONTENT.battleSkillsOf("HUNT").stream()
+                .filter(def -> "HUNT".equals(def.school())).map(BattleSkillDef::reqLevel).distinct().toList(),
+                "每门流派四档门槛");
+
+        for (BattleSkillDef def : skills) {
+            assertTrue(def.castMs() >= 500 && def.castMs() <= 5000, def.code() + " 读条时长越界");
+            assertTrue(def.reqLevel() >= 1 && def.reqLevel() <= CONTENT.maxLevel(), def.code());
+            var book = CONTENT.item(HomesteadCombatBook.bookCode(def.code()));
+            assertNotNull(book, "缺少技能书: " + def.code());
+            assertEquals(ItemDef.CAT_BOOK, book.category(), def.code());
+            assertEquals(0, book.sellPrice(), "技能书不出售: " + def.code());
+        }
+
+        assertEquals(List.of("HUNT_RAIN", "HUNT_KING", "WARD_SWEEP", "EXORCISE_PURGE"), skills.stream()
+                .filter(BattleSkillDef::aoe).map(BattleSkillDef::code).toList(), "群体技能名单");
+        assertEquals(BattleSkillDef.DOT_POISON, CONTENT.battleSkill("HUNT_POISON").dotKind());
+        assertEquals(BattleSkillDef.DOT_BURN, CONTENT.battleSkill("EXORCISE_BURN").dotKind());
+        assertEquals(BattleSkillDef.DOT_DAMAGE, CONTENT.battleSkill("HUNT_HOUND").dotKind());
+        assertTrue(CONTENT.battleSkill("WARD_BLIND").effects().stream()
+                .anyMatch(effect -> BattleSkillDef.STAT_BLIND.equals(effect.stat())), "致盲");
+        assertTrue(CONTENT.battleSkill("WARD_RIPOSTE").effects().stream()
+                .anyMatch(effect -> BattleSkillDef.STAT_REFLECT.equals(effect.stat())), "反伤");
+        assertTrue(CONTENT.battleSkill("HUNT_PIERCE").effects().stream()
+                .anyMatch(effect -> BattleSkillDef.STAT_PIERCE.equals(effect.stat())), "贯穿");
 
         assertTrue(CONTENT.monsterBattleSkills("NORMAL", AttackType.Group.MELEE).isEmpty());
         assertEquals(1, CONTENT.monsterBattleSkills("ELITE", AttackType.Group.MELEE).size());
@@ -70,6 +105,9 @@ class HomesteadBattleSkillTest {
         assertEquals(List.of("MON_HEAVY", "MON_DRAIN"),
                 CONTENT.monsterBattleSkills("BOSS", AttackType.Group.MAGIC).stream()
                         .map(BattleSkillDef::code).toList());
+        for (BattleSkillDef def : CONTENT.monsterSkills()) {
+            assertTrue(def.castMs() >= 500 && def.castMs() <= 5000, def.code() + " 读条时长越界");
+        }
     }
 
     @Test
@@ -90,7 +128,7 @@ class HomesteadBattleSkillTest {
         ActionDef boss = CONTENT.action("HUNT_BOSS_7");
         var report = run(boss, plan(boss, List.of("COMMON_STRIKE"), 400), 7L);
         var casts = of(report, HomesteadDuel.EVENT_SKILL, "COMMON_STRIKE");
-        assertTrue(casts.size() >= 2, "冷却 2 应能放至少两次: " + casts.size());
+        assertTrue(casts.size() >= 2, "冷却 3 应能放至少两次: " + casts.size());
         int cd = CONTENT.battleSkill("COMMON_STRIKE").cdTurns();
         for (int i = 1; i < casts.size(); i++) {
             assertTrue(casts.get(i).turn() - casts.get(i - 1).turn() >= cd,
@@ -101,8 +139,8 @@ class HomesteadBattleSkillTest {
     @Test
     void exhaustedManaFallsBackToBasicAttack() {
         ActionDef bear = CONTENT.action("HUNT_BEAR");
-        // 蓝条只够一次瞄准射击(14),自然回蓝 6/回合,放完必须回落普攻
-        var report = run(bear, plan(bear, List.of("HUNT_AIM"), 14), 9L);
+        // 蓝条只够一次瞄准射击(12),自然回蓝 6/回合,放完必须回落普攻
+        var report = run(bear, plan(bear, List.of("HUNT_AIM"), 12), 9L);
         assertTrue(of(report, HomesteadDuel.EVENT_SKILL, "HUNT_AIM").size() >= 1);
         assertTrue(of(report, HomesteadDuel.EVENT_BASIC, null).size() >= 1, "蓝尽只能普攻");
         long spent = report.casts().values().stream().mapToLong(Integer::longValue).sum();
@@ -117,6 +155,37 @@ class HomesteadBattleSkillTest {
         var skills = of(report, HomesteadDuel.EVENT_SKILL, null);
         assertFalse(skills.isEmpty());
         assertEquals("HUNT_AIM", skills.getFirst().skill());
+    }
+
+    @Test
+    void areaSkillFinishesAWholeWaveFasterThanSingleTargetShots() {
+        // 一波三只:群体技能一次结算全部存活怪,单体技能只能一只一只清
+        ActionDef boss = CONTENT.action("HUNT_BOSS_1");
+        List<String> roster = List.of("HUNT_BOSS_1", "HUNT_BOSS_1", "HUNT_BOSS_1");
+        var area = runWave(roster, boss, List.of("HUNT_RAIN"), 400, 17L);
+        var single = runWave(roster, boss, List.of("HUNT_PIERCE"), 400, 17L);
+        assertTrue(of(area, HomesteadDuel.EVENT_SKILL, "HUNT_RAIN").size() >= 1);
+        assertTrue(area.outcome().damage() > 0);
+        assertTrue(area.outcome().turns() < single.outcome().turns(),
+                "群体应更快清场: " + area.outcome().turns() + " vs " + single.outcome().turns());
+    }
+
+    @Test
+    void burnAndPoisonTickOnEnemyTurns() {
+        ActionDef boss = CONTENT.action("HUNT_BOSS_7");
+        for (String skill : List.of("HUNT_POISON", "EXORCISE_BURN")) {
+            var report = run(boss, plan(boss, List.of(skill), 400), 23L);
+            var dots = of(report, HomesteadDuel.EVENT_DOT, skill);
+            assertFalse(dots.isEmpty(), skill + " 应在敌方回合持续掉血");
+            assertTrue(dots.stream().allMatch(event -> event.value() > 0), skill);
+        }
+    }
+
+    @Test
+    void blindDebuffLandsOnTheFoe() {
+        ActionDef boss = CONTENT.action("HUNT_BOSS_7");
+        var report = run(boss, plan(boss, List.of("WARD_BLIND"), 400), 29L);
+        assertTrue(of(report, HomesteadDuel.EVENT_BUFF, "WARD_BLIND").size() >= 1, "致盲应挂到怪物身上");
     }
 
     @Test

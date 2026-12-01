@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { EVENT_KIND, battleTotals, hitSide, ratio, skillTable, waveCasts, waveFrames } from './homesteadBattle'
+import {
+  CAST_HOLD_MS,
+  EVENT_KIND,
+  battleTotals,
+  castMs,
+  frameDuration,
+  hitSide,
+  ratio,
+  skillTable,
+  waveCasts,
+  waveCount,
+  waveFrames,
+} from './homesteadBattle'
 
 const content = {
   battleSkills: [
-    { code: 'COMMON_STRIKE', type: 'ATTACK', cdTurns: 2, name: '奋力一击' },
-    { code: 'COMMON_HEAL', type: 'HEAL', cdTurns: 4, name: '疗伤' },
+    { code: 'COMMON_STRIKE', type: 'ATTACK', cdTurns: 2, castMs: 2600, name: '奋力一击' },
+    { code: 'COMMON_HEAL', type: 'HEAL', cdTurns: 4, castMs: 1200, name: '疗伤' },
   ],
-  battleMonsterSkills: [{ code: 'MON_HEAVY', type: 'ATTACK', cdTurns: 3, name: '重击' }],
+  battleMonsterSkills: [{ code: 'MON_HEAVY', type: 'ATTACK', cdTurns: 3, castMs: 3200, name: '重击' }],
 }
 
 const table = skillTable(content)
@@ -85,6 +97,34 @@ describe('homesteadBattle 回放帧', () => {
   it('技能栏只列真正施放过的技能,按首次出现排序', () => {
     expect(waveCasts(wave)).toEqual(['MON_HEAVY', 'COMMON_STRIKE', 'COMMON_HEAL'])
     expect(waveCasts({ events: [] })).toEqual([])
+  })
+
+  it('读条时长:技能按 cast_ms、普攻给固定档、即时结算不读条', () => {
+    const skill = { kind: EVENT_KIND.SKILL, skill: 'COMMON_STRIKE' }
+    expect(castMs(skill, table)).toBe(2600)
+    expect(castMs({ kind: EVENT_KIND.BASIC, skill: '' }, table)).toBe(800)
+    expect(castMs({ kind: EVENT_KIND.DOT, skill: 'COMMON_STRIKE' }, table)).toBe(0)
+    expect(castMs({ kind: EVENT_KIND.EAT, skill: '' }, table)).toBe(0)
+    expect(castMs({ kind: EVENT_KIND.END, skill: '' }, table)).toBe(0)
+    expect(castMs(null, table)).toBe(0)
+    // 没有 cast_ms 的老内容与越界值都收敛到 500~5000
+    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'UNKNOWN' }, table)).toBe(1500)
+    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'COMMON_HEAL' }, new Map([['COMMON_HEAL', { castMs: 60 }]]))).toBe(500)
+    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'COMMON_HEAL' }, new Map([['COMMON_HEAL', { castMs: 9000 }]]))).toBe(5000)
+  })
+
+  it('帧停留时长按读条结算,收尾留一拍', () => {
+    expect(frameDuration({ kind: EVENT_KIND.SKILL, skill: 'COMMON_STRIKE' }, table)).toBe(2600 + CAST_HOLD_MS)
+    expect(frameDuration({ kind: EVENT_KIND.BASIC, skill: '' }, table)).toBe(800 + CAST_HOLD_MS)
+    expect(frameDuration({ kind: EVENT_KIND.DOT, skill: '' }, table)).toBe(650)
+    expect(frameDuration({ kind: EVENT_KIND.END, skill: '' }, table)).toBe(1000)
+  })
+
+  it('一波只数按服务端 count,缺省与非法值按 1', () => {
+    expect(waveCount({ count: 4 })).toBe(4)
+    expect(waveCount({ count: 0 })).toBe(1)
+    expect(waveCount({})).toBe(1)
+    expect(waveCount(null)).toBe(1)
   })
 
   it('空日志不产帧', () => {

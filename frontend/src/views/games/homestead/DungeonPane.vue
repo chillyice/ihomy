@@ -82,11 +82,13 @@
             :max-slots="combatSkills?.maxSlots || 5"
             :max-level="combatSkills?.maxLevel || 1"
             :skill-title-of="skillTitleOf"
+            :busy="busy"
             @move="(i, step) => move(prepRow.school, i, step)"
             @remove="(i) => removeSlot(prepRow.school, i)"
             @toggle="(one) => toggle(prepRow, one)"
             @save="saveSlots(prepRow.school)"
             @reset="resetSlots(prepRow.school)"
+            @learn="(code) => learnCombatSkill?.(code)"
           />
         </details>
 
@@ -225,11 +227,13 @@
           :max-slots="combatSkills?.maxSlots || 5"
           :max-level="combatSkills?.maxLevel || 1"
           :skill-title-of="skillTitleOf"
+          :busy="busy"
           @move="(i, step) => move(row.school, i, step)"
           @remove="(i) => removeSlot(row.school, i)"
           @toggle="(one) => toggle(row, one)"
           @save="saveSlots(row.school)"
           @reset="resetSlots(row.school)"
+          @learn="(code) => learnCombatSkill?.(code)"
         />
       </article>
     </template>
@@ -263,6 +267,7 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
   saveCombatSlots: Function,
+  learnCombatSkill: Function,
   // 备战用的随身行囊(与装备页同一套意图)
   carryBags: { type: Array, default: () => [] },
   carryables: { type: Array, default: () => [] },
@@ -472,7 +477,7 @@ const toggle = (row, one) => {
   const list = draft[row.school]
   const at = list.indexOf(one.code)
   if (at >= 0) list.splice(at, 1)
-  else if (one.unlocked && list.length < (props.combatSkills?.maxSlots || 5)) list.push(one.code)
+  else if (one.unlocked && one.learned && list.length < (props.combatSkills?.maxSlots || 5)) list.push(one.code)
 }
 const saveSlots = (school) => props.saveCombatSlots?.(school, [...draft[school]])
 // 空列表 = 交还服务端默认编排(流派专属在前,再补通用技能)

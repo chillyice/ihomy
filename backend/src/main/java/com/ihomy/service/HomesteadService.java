@@ -1632,7 +1632,7 @@ public class HomesteadService {
             Map<String, Long> items = new LinkedHashMap<>();
             List<HomesteadLoot.Instance> drops = new ArrayList<>();
             for (int i = 0; i < qty; i++) {
-                openShop(shop, userId, seqBase + i, items, drops);
+                openShop(profile, shop, seqBase + i, items, drops);
             }
             profile.player.setExplorePoints(Math.max(0L,
                     Math.min(MAX_EXPLORE_POINTS, points - total)));
@@ -3207,6 +3207,8 @@ public class HomesteadService {
         // 旧台阶 1/4/7/9 的「4」等于四阶素材，新台阶 1/3/5/7/9 里是 5；在途研习跨版本完成也在这里归正
         if (Integer.valueOf(4).equals(player.getGearCraftTier())) player.setGearCraftTier(5);
         ensureRows(profile, userId);
+        // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后)
+        profile.combatBook.materialize(content, code -> skillOf(profile, code).getLevel());
         return profile;
     }
 
@@ -3657,12 +3659,52 @@ public class HomesteadService {
             if (def.reqLevel() > schoolLevel) {
                 throw new BizException(ResultCode.BAD_REQUEST, "这个技能还没有解锁");
             }
+            if (!profile.combatBook.learned(code)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这个技能还没有学会");
+            }
             if (!seen.add(code)) {
                 throw new BizException(ResultCode.BAD_REQUEST, "同一个技能只能占一个槽位");
             }
         }
         if (allowOp(userId, opId)) {
             profile.combatBook.setSlots(school, codes);
+            profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 用技能书学一个主动技能:书在背包里(学会扣 1 本),还要满足流派等级门槛。
+     * 通用技能按三门战斗技能里最高的一门算门槛;学会后才能在技能栏里排上。
+     */
+    @Transactional
+    public Map<String, Object> learnCombatSkill(Long userId, Long familyId, String code, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        BattleSkillDef def = content.battleSkill(code);
+        if (def == null || BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这个技能");
+        }
+        if (profile.combatBook.learned(code)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这个技能已经学会了");
+        }
+        int gate = BattleSkillDef.SCHOOL_COMMON.equals(def.school())
+                ? HomesteadCombatBook.SCHOOLS.stream().mapToInt(row -> skillOf(profile, row).getLevel()).max().orElse(1)
+                : skillOf(profile, def.school()).getLevel();
+        if (def.reqLevel() > gate) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    (BattleSkillDef.SCHOOL_COMMON.equals(def.school()) ? "三门战斗技能" : "这门战斗技能")
+                            + "要到 " + def.reqLevel() + " 级才能学这个技能");
+        }
+        String book = HomesteadCombatBook.bookCode(code);
+        boolean owned = profile.items.stream().anyMatch(row -> book.equals(row.getItemCode()) && nz(row.getQty()) > 0);
+        if (!owned) {
+            throw new BizException(ResultCode.BAD_REQUEST, "背包里还没有这本技能书");
+        }
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), Map.of(book, 1L));
+            profile.combatBook.learn(code);
             profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
             playerMapper.updateProgress(profile.player);
         }
@@ -4365,19 +4407,30 @@ public class HomesteadService {
     private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear, int level,
                                              int powerBp, long seed, long max, long at, boolean finalBoss, boolean boss,
                                              int tier, int maxEvents) {
+        var plan = battlePlan(profile, battleSchool(target.skill()), level, target.battle().power());
+        var foe = new HomesteadDuel.Foe(target.battle(), finalBoss, monsterSlots(target.battle()), 10000);
+        return fight(profile, List.of(foe), target.code(), target.battle().name(), level, powerBp, plan, gear,
+                seed, max, at, boss, tier, maxEvents);
+    }
+
+    /** 一波多只怪的同一套流程:蓝量与技能栏由整波共用,每只怪按自身模板出手 */
+    private HomesteadDuel.BattleReport fight(Profile profile, List<HomesteadDuel.Foe> foes, String code, String name,
+                                             int level, int powerBp, HomesteadDuel.BattlePlan plan,
+                                             HomesteadDuel.Loadout gear, long seed, long max, long at,
+                                             boolean boss, int tier, int maxEvents) {
         var journal = profile.campaign;
         journal.rest(max, at);
         long hp0 = journal.vitals.hp();
-        var plan = battlePlan(profile, target, level);
-        var report = HomesteadDuel.duel(target.battle(), level, gear, powerBp, seed, max, hp0, finalBoss,
+        var report = HomesteadDuel.duel(foes, level, gear, powerBp, seed, max, hp0,
                 missing -> useCombatMeal(profile, max, missing), plan, maxEvents);
         journal.vitals = journal.vitals.after(report.outcome().hp(), tier, at);
         profile.combatBook.grant(report.casts(), content);
         if (profile.battleWaves != null && maxEvents > 0) {
-            long enemyMax = HomesteadDuel.enemyMax(target.battle(), finalBoss);
-            profile.battleWaves.add(HomesteadBattleLog.wave(target.code(), target.battle().name(), boss,
+            long groupMax = HomesteadDuel.groupMax(foes);
+            long enemyMpMax = plan.enemyMpMax() * foes.size();
+            profile.battleWaves.add(HomesteadBattleLog.wave(code, name, boss, foes.size(),
                     report.outcome().won(), hp0, max, plan.playerMpMax(), plan.playerMpMax(),
-                    enemyMax, enemyMax, plan.enemyMpMax(), plan.enemyMpMax(), report));
+                    groupMax, groupMax, enemyMpMax, enemyMpMax, report));
         }
         return report;
     }
@@ -4387,24 +4440,49 @@ public class HomesteadService {
         return HomesteadCombatBook.SCHOOLS.contains(skill) ? skill : null;
     }
 
-    /** 本场的主动技能配置:玩家按自己编排的技能栏、怪物按 kind 模板,双方都有蓝条 */
-    private HomesteadDuel.BattlePlan battlePlan(Profile profile, ActionDef target, int level) {
+    /** 一只怪按模板能用的主动技能(与所在波的其他怪无关) */
+    private List<HomesteadDuel.SkillSlot> monsterSlots(ActionDef.BattleDef def) {
         List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
-        String school = battleSchool(target.skill());
+        for (BattleSkillDef skill : content.monsterBattleSkills(def.kind(), def.move().group)) {
+            if (skill != null) slots.add(new HomesteadDuel.SkillSlot(skill, 1));
+        }
+        return slots;
+    }
+
+    /**
+     * 本场的主动技能配置:玩家按自己编排的技能栏(只带已习得且已解锁的),怪物技能挂在各自模板上,
+     * 双方都有蓝条;敌方蓝量上限取本波战力最高的那只。
+     */
+    private HomesteadDuel.BattlePlan battlePlan(Profile profile, String school, int level, int enemyPower) {
+        List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
         if (school != null) {
             for (String code : profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel())) {
                 BattleSkillDef def = content.battleSkill(code);
-                if (def != null) {
+                if (def != null && profile.combatBook.learned(code)) {
                     slots.add(new HomesteadDuel.SkillSlot(def, profile.combatBook.levelOf(code)));
                 }
             }
         }
-        List<HomesteadDuel.SkillSlot> monster = new ArrayList<>();
-        for (BattleSkillDef def : content.monsterBattleSkills(target.battle().kind(), target.battle().move().group)) {
-            monster.add(new HomesteadDuel.SkillSlot(def, 1));
+        return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), List.of(),
+                HomesteadDuel.playerMpMax(level), HomesteadDuel.enemyMpMax(enemyPower));
+    }
+
+    /**
+     * 从还没学会的主动技能里挑一本技能书。门槛低的权重更高(1 票 / 2 票 / 3 票),
+     * school=null 时三门流派与通用技能都能出;全都学会了返回 null(不再掉重复的书)。
+     */
+    private String rollBookDrop(Profile profile, String school, long draw) {
+        var pool = new ArrayList<BattleSkillDef>();
+        for (BattleSkillDef def : content.battleSkills()) {
+            if (BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) continue;
+            if (school != null && !school.equals(def.school())
+                    && !BattleSkillDef.SCHOOL_COMMON.equals(def.school())) continue;
+            if (profile.combatBook.learned(def.code())) continue;
+            int tickets = def.reqLevel() >= 50 ? 1 : def.reqLevel() >= 20 ? 2 : 3;
+            for (int i = 0; i < tickets; i++) pool.add(def);
         }
-        return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), monster,
-                HomesteadDuel.playerMpMax(level), HomesteadDuel.enemyMpMax(target.battle().power()));
+        if (pool.isEmpty()) return null;
+        return HomesteadCombatBook.bookCode(pool.get((int) Long.remainderUnsigned(draw, pool.size())).code());
     }
 
     /** 开一局新日志:挂机一场打一次就重开;副本十五波共用一个信封 */
@@ -4434,8 +4512,12 @@ public class HomesteadService {
         }
     }
 
-    /** 主动技能视图:三流派的技能栏顺序、已练等级与熟练度;解锁看对应生活技能等级 */
+    /** 主动技能视图:三流派的技能栏顺序、已练等级与熟练度;解锁看生活技能等级,习得看技能书 */
     private Map<String, Object> combatSkillsView(Profile profile) {
+        Map<String, Long> books = new LinkedHashMap<>();
+        for (HomesteadItem row : profile.items) {
+            if (nz(row.getQty()) > 0) books.put(row.getItemCode(), nz(row.getQty()));
+        }
         List<Map<String, Object>> schools = new ArrayList<>();
         for (String school : HomesteadCombatBook.SCHOOLS) {
             int schoolLevel = skillOf(profile, school).getLevel();
@@ -4443,14 +4525,20 @@ public class HomesteadService {
             List<Map<String, Object>> skills = new ArrayList<>();
             for (BattleSkillDef def : content.battleSkillsOf(school)) {
                 int level = profile.combatBook.levelOf(def.code());
+                boolean learned = profile.combatBook.learned(def.code());
+                String book = HomesteadCombatBook.bookCode(def.code());
                 Map<String, Object> view = new LinkedHashMap<>();
                 view.put("code", def.code());
                 view.put("type", def.type());
                 view.put("unlocked", def.reqLevel() <= schoolLevel);
+                view.put("learned", learned);
+                view.put("book", book);
+                view.put("bookQty", books.getOrDefault(book, 0L));
                 view.put("reqLevel", def.reqLevel());
-                view.put("level", level);
-                view.put("xp", profile.combatBook.xpOf(def.code()));
-                view.put("xpToNext", level >= content.battleMaxLevel() ? 0 : content.battleXpForNextLevel(level));
+                view.put("level", learned ? level : 0);
+                view.put("xp", learned ? profile.combatBook.xpOf(def.code()) : 0);
+                view.put("xpToNext", !learned || level >= content.battleMaxLevel() ? 0
+                        : content.battleXpForNextLevel(level));
                 view.put("slot", order.indexOf(def.code()));
                 skills.add(view);
             }
@@ -4483,6 +4571,9 @@ public class HomesteadService {
         view.put("mp", def.mp());
         view.put("cdTurns", def.cdTurns());
         view.put("castTurns", def.castTurns());
+        view.put("castMs", def.castMs());
+        view.put("target", def.target());
+        view.put("dotKind", def.dotKind());
         view.put("powerBp", def.powerBp());
         view.put("turns", def.turns());
         view.put("reqLevel", def.reqLevel());
@@ -4580,39 +4671,65 @@ public class HomesteadService {
         String regionCode = region.code();
         var journal = profile.campaign;
         var skill = skillOf(profile, region.skill());
-        List<String> targets = monster == null ? HomesteadDungeon.waves(region, seed) : List.of(monster);
+        List<List<String>> roster = monster == null
+                ? HomesteadDungeon.waves(region, seed) : List.of(List.of(monster));
         var waves = new ArrayList<HomesteadCampaign.Wave>();
         var loot = new LinkedHashMap<String, Long>();
         var rareCounters = new LinkedHashMap<String, Long>();
         long max = maxCombatHp(profile), xp = 0, coins = 0;
         var loadout = combatLoadout(profile);
-        var openingAction = content.action(targets.getFirst());
+        var openingAction = content.action(roster.getFirst().getFirst());
         battleDrink(profile, userId, openingAction);
         // Each route uses one skill, one loadout and a single encounter timestamp.
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         String equipment = null;
+        long winsBefore = nz(profile.player.getTotalWins());
         beginBattle(profile, "DUNGEON", regionCode, monster, region.skill(), at);
-        for (String code : targets) {
-            ActionDef action = content.action(code);
+        for (List<String> group : roster) {
+            int count = group.size();
+            // 一窝怪的整体强度折算:2 只 100%、3 只 75%、4 只 60%(总血与总伤害 ≈ 单只的 2~2.4 倍)
+            int scaleBp = 10000 * 3 / (count + 1);
+            var foes = new ArrayList<HomesteadDuel.Foe>(count);
+            boolean boss = false;
+            int power = 1;
+            for (String code : group) {
+                ActionDef action = content.action(code);
+                boolean finalBoss = region.boss().equals(code) && waves.size() == 14;
+                boss |= region.boss().equals(code);
+                power = Math.max(power, action.battle().power());
+                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.battle()), scaleBp));
+            }
+            ActionDef lead = content.action(group.getFirst());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
-            boolean boss = region.boss().equals(code);
-            var outcome = fight(profile, action, loadout, skill.getLevel(), powerBp, waveSeed, max, at,
-                    waves.size() == 14, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
-            waves.add(new HomesteadCampaign.Wave(code, boss, outcome));
+            var plan = battlePlan(profile, battleSchool(region.skill()), skill.getLevel(), power);
+            String name = count == 1 ? lead.battle().name() : lead.battle().name() + " ×" + count;
+            var outcome = fight(profile, foes, lead.code(), name, skill.getLevel(), powerBp, plan, loadout,
+                    waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
+            waves.add(new HomesteadCampaign.Wave(lead.code(), boss, outcome));
             if (!outcome.won()) {
-                if (monster != null) xp += Math.max(1, action.xp() * 3 / 10);
+                if (monster != null) xp += Math.max(1, lead.xp() * 3 / 10);
                 break;
             }
-            xp += action.xp();
-            action.yields().forEach(drop -> loot.merge(drop.item(), 1L + Long.remainderUnsigned(waveSeed, 2), Long::sum));
+            // 一窝怪的奖励按整波给:经验按只数递减叠加(2 只 1.6 倍、4 只 2.8 倍),
+            // 采集物只滚领队那份,其余每只 55% 概率再掉一份
+            xp += lead.xp() * (10 + 6 * (count - 1)) / 10;
+            lead.yields().forEach(drop -> loot.merge(drop.item(), 1L + Long.remainderUnsigned(waveSeed, 2), Long::sum));
+            for (int extra = 1; extra < count; extra++) {
+                long drawExtra = HomesteadEngine.mix64(waveSeed ^ (extra * 0x632BE59BD9B4E019L));
+                if (Long.remainderUnsigned(drawExtra, 100) >= 55) continue;
+                ActionDef other = content.action(group.get(extra));
+                var yields = other.yields();
+                if (yields.isEmpty()) continue;
+                loot.merge(yields.getFirst().item(), 1L, Long::sum);
+            }
             int i = 0;
-            for (var rare : action.rares()) {
+            for (var rare : lead.rares()) {
                 long draw = HomesteadEngine.mix64(waveSeed ^ (++i * 0x94D049BB133111EBL));
                 long previous = rareCounters.computeIfAbsent(rare.item(), item -> {
                     var saved = profile.rareStats.get(item);
                     return saved == null ? 0L : nz(saved.getSince());
                 });
-                long since = HomesteadEngine.nextRareCount(rare, action.baseMs(), previous, draw, rare.chancePpm());
+                long since = HomesteadEngine.nextRareCount(rare, lead.baseMs(), previous, draw, rare.chancePpm());
                 if (since == 0) loot.merge(rare.item(), rare.qty(), Long::sum);
                 rareCounters.put(rare.item(), since);
             }
@@ -4620,8 +4737,19 @@ public class HomesteadService {
                 loot.merge(region.skill() + "_SHARD_" + region.tier(), 1L, Long::sum);
             }
             if (boss) journal.bossKills++;
+            // 技能书:普通波 2.5%、头目波 10%(整趟期望约半本),只掉还没学会的
+            int bookPpm = boss ? 100_000 : 25_000;
+            long bookDraw = HomesteadEngine.mix64(waveSeed ^ 0x51ED270B1D5F3A09L);
+            if (Long.remainderUnsigned(bookDraw, 1_000_000L) < bookPpm) {
+                String book = rollBookDrop(profile, region.skill(), bookDraw >>> 20);
+                if (book != null) loot.merge(book, 1L, Long::sum);
+            }
         }
         boolean won = waves.getLast().result().won();
+        // 从没赢过的第一场:保底送一本通用入门技能书,避免新手只能用普攻且永远等不到掉落
+        if (won && winsBefore == 0 && !profile.combatBook.learned("COMMON_STRIKE")) {
+            loot.merge(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L, Long::sum);
+        }
         if (won && monster == null) {
             coins = region.tier() * region.tier() * 5L;
             profile.player.setCoins(nz(profile.player.getCoins()) + coins);
@@ -6244,9 +6372,10 @@ public class HomesteadService {
         return row;
     }
 
-    /** 开箱 / 换物:宝箱按材料次数抽物品、按装备次数抽掉落专属蓝本(品质有下限) */
-    private void openShop(ExpeditionDef.Shop shop, Long userId, long seqBase,
+    /** 开箱 / 换物:宝箱按材料次数抽物品、按装备次数抽掉落专属蓝本(品质有下限),另有低概率技能书 */
+    private void openShop(Profile profile, ExpeditionDef.Shop shop, long seqBase,
                           Map<String, Long> items, List<HomesteadLoot.Instance> drops) {
+        Long userId = profile.player.getUserId();
         if (!shop.chest()) {
             if (shop.item() != null) {
                 items.merge(shop.item(), (long) shop.qty(), Long::sum);
@@ -6262,6 +6391,14 @@ public class HomesteadService {
                 continue;
             }
             items.merge(loot.item(), (long) loot.qty(), Long::sum);
+        }
+        // 技能书:越贵的箱子越容易开出来,只掉还没学会的;全学会了就不再掉
+        if (shop.bookPpm() > 0) {
+            long draw = HomesteadLoot.base(userId, salt + ":book", seqBase);
+            if (Long.remainderUnsigned(draw, 1_000_000L) < shop.bookPpm()) {
+                String book = rollBookDrop(profile, null, draw >>> 20);
+                if (book != null) items.merge(book, 1L, Long::sum);
+            }
         }
         List<EquipmentDef> pool = content.dropGear();
         if (pool.isEmpty()) {

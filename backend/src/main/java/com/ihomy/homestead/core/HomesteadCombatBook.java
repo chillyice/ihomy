@@ -13,6 +13,7 @@ import java.util.Map;
 
 /**
  * 玩家主动战斗技能的存档(game_homestead_player.combat_skills):
+ * learned 是已经用技能书学会的技能(没学会的技能不能进技能栏、也不会在战斗里施放);
  * slots 是各流派的技能栏顺序(最多 5 个,顺序即优先级),levels/xp 是已练出的技能等级与熟练度。
  * 未出现在 levels 里的技能按 1 级算;熟练度只由服务端按施放次数累加,满了自动升级(上限 battleMaxLevel)。
  */
@@ -28,11 +29,15 @@ public final class HomesteadCombatBook {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Data(@JsonProperty("slots") Map<String, List<String>> slots,
                        @JsonProperty("levels") Map<String, Integer> levels,
-                       @JsonProperty("xp") Map<String, Integer> xp) {}
+                       @JsonProperty("xp") Map<String, Integer> xp,
+                       @JsonProperty("learned") List<String> learned) {}
 
     private final Map<String, List<String>> slots = new LinkedHashMap<>();
     private final Map<String, Integer> levels = new LinkedHashMap<>();
     private final Map<String, Integer> xp = new LinkedHashMap<>();
+    private final java.util.LinkedHashSet<String> learned = new java.util.LinkedHashSet<>();
+    /** 老存档(没有 learned 字段):读过之后再按当前流派等级把原本能用的技能补进已习得 */
+    private boolean legacy;
     /** 本次请求刚升过级的技能(前端弹提示;不落库) */
     private final List<String> levelUps = new ArrayList<>();
 
@@ -44,11 +49,13 @@ public final class HomesteadCombatBook {
     public static HomesteadCombatBook read(String json, ObjectMapper mapper) {
         HomesteadCombatBook book = new HomesteadCombatBook();
         if (json == null || json.isBlank()) {
+            book.legacy = true;
             return book;
         }
         try {
             Data data = mapper.readValue(json, Data.class);
             if (data == null) {
+                book.legacy = true;
                 return book;
             }
             if (data.slots() != null) {
@@ -69,14 +76,61 @@ public final class HomesteadCombatBook {
                     if (value != null) book.xp.put(code, Math.max(0, value));
                 });
             }
+            if (data.learned() == null) {
+                book.legacy = true;
+            } else {
+                data.learned().forEach(code -> {
+                    if (code != null && !code.isBlank()) book.learned.add(code);
+                });
+            }
         } catch (RuntimeException ex) {
-            return new HomesteadCombatBook();
+            book.legacy = true;
+            return book;
         }
         return book;
     }
 
     public String write(ObjectMapper mapper) {
-        return mapper.writeValueAsString(new Data(slots, levels, xp));
+        return mapper.writeValueAsString(new Data(slots, levels, xp, List.copyOf(learned)));
+    }
+
+    /**
+     * 老存档迁移:技能书上线前,技能按「流派等级达到 req_level」自动可用,默认栏就是当时能用的那批。
+     * 把它们(以及已经练出等级的、写在技能栏里的)全部记为已习得,迁移后下次保存即写进 learned。
+     */
+    public void materialize(HomesteadContent content, java.util.function.ToIntFunction<String> schoolLevel) {
+        if (!legacy) {
+            return;
+        }
+        legacy = false;
+        for (String school : SCHOOLS) {
+            int level = schoolLevel.applyAsInt(school);
+            for (String code : defaultSlots(school, content, level)) {
+                learned.add(code);
+            }
+        }
+        learned.addAll(levels.keySet());
+        learned.addAll(xp.keySet());
+        slots.values().forEach(learned::addAll);
+    }
+
+    public boolean learned(String code) {
+        return code != null && learned.contains(code);
+    }
+
+    /** 记一次学习(技能书已在调用方扣掉) */
+    public boolean learn(String code) {
+        return code != null && learned.add(code);
+    }
+
+    /** 已习得的技能编码(存档写回与前端面板用) */
+    public List<String> learnedCodes() {
+        return List.copyOf(learned);
+    }
+
+    /** 技能书物品编码:BOOK_<技能编码>(items.json 里必须是 BOOK 分类) */
+    public static String bookCode(String skill) {
+        return "BOOK_" + skill;
     }
 
     public int levelOf(String code) {
@@ -89,14 +143,18 @@ public final class HomesteadCombatBook {
 
     /**
      * 本流派的技能栏:存过就用存的;没存过按「流派专属技能优先、其次通用,只取已解锁」推出默认栏。
-     * 关卡技能栏(空列表)等价于回到默认。
+     * 只会带回已习得的技能(没学过的书不会偷偷出现在栏里);空列表等价于回到默认。
      */
     public List<String> slotsOf(String school, HomesteadContent content, int schoolLevel) {
         List<String> saved = slots.get(school);
-        if (saved != null && !saved.isEmpty()) {
-            return saved;
+        List<String> codes = saved != null && !saved.isEmpty() ? saved : defaultSlots(school, content, schoolLevel);
+        List<String> out = new ArrayList<>(codes.size());
+        for (String code : codes) {
+            if (learned(code)) {
+                out.add(code);
+            }
         }
-        return defaultSlots(school, content, schoolLevel);
+        return out;
     }
 
     public static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel) {

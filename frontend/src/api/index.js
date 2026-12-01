@@ -465,6 +465,8 @@ export const homesteadApi = {
   battleAck: (id, opId) => request.post('/game/homestead/battle/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 主动战斗技能栏:顺序即施放优先级,最多 5 个
   combatSkills: (school, slots, opId) => request.post('/game/homestead/combat/skills', { school, slots: slots || [] }, homesteadOp(opId)),
+  // 学技能:消耗背包里那本技能书(BOOK_<技能编码>)
+  learnSkill: (code, opId) => request.post(`/game/homestead/combat/learn/${encodeURIComponent(code)}`, null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
   convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
   redeemFind: (token, target, opId) =>

@@ -35,6 +35,8 @@ public record ItemDef(
     public static final String CAT_REPAIR = "REPAIR";
     public static final String CAT_SUPPLY = "SUPPLY";
     public static final String CAT_BOOSTER = "BOOSTER";
+    /** 技能书:使用后学会对应的主动战斗技能(消耗一本),不可吃、不可装随身格 */
+    public static final String CAT_BOOK = "BOOK";
 
     public ItemDef {
         serviceTier = serviceTier == null ? 0 : serviceTier;

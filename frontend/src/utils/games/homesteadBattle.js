@@ -18,6 +18,15 @@ const ATTACK = 'ATTACK'
 /** 带技能码的施放类事件(普攻/干粮/反伤/收尾不算),持续伤害的每轮结算也不算 */
 const CAST_KINDS = new Set([EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF])
 
+/** 普攻没有技能定义,也给一小段读条,两边都能看见出手在蓄力 */
+const BASIC_CAST_MS = 800
+const MIN_CAST_MS = 500
+const MAX_CAST_MS = 5000
+/** 读条结束到下一手之间的停顿,让这次结算在画面上停一下 */
+export const CAST_HOLD_MS = 420
+/** 持续伤害/反伤/干粮这类即时结算的停留时长 */
+const TICK_MS = 650
+
 /** content 的主动技能表统一成 code → 定义(玩家战斗技能 + 怪物技能模板) */
 export function skillTable(content) {
   const table = new Map()
@@ -101,6 +110,34 @@ export function waveCasts(wave) {
     if (CAST_KINDS.has(kind) && code && !seen.includes(code)) seen.push(code)
   }
   return seen
+}
+
+/** 这一波有几只怪(服务端 count 为 2~5,单挑与老日志按 1) */
+export function waveCount(wave) {
+  return Math.max(1, Number(wave?.count) || 1)
+}
+
+/**
+ * 这一手要读条多久(毫秒):技能按内容里的 cast_ms 收敛到 500~5000,
+ * 普攻给固定短档;持续伤害/干粮/反伤/收尾都是即时结算,不读条返回 0。
+ */
+export function castMs(event, table) {
+  if (!event) return 0
+  const kind = Number(event.kind)
+  if (kind === EVENT_KIND.END || kind === EVENT_KIND.DOT || kind === EVENT_KIND.EAT || kind === EVENT_KIND.REFLECT) return 0
+  if (kind === EVENT_KIND.BASIC) return BASIC_CAST_MS
+  const def = event.skill ? table?.get(event.skill) : null
+  const raw = Number(def?.castMs) || 1500
+  return Math.min(MAX_CAST_MS, Math.max(MIN_CAST_MS, raw))
+}
+
+/** 这一帧整段在画面上停多久:读条 + 结算停顿;即时结算给短档,收尾留一拍 */
+export function frameDuration(event, table) {
+  if (!event) return TICK_MS
+  const kind = Number(event.kind)
+  if (kind === EVENT_KIND.END) return 1000
+  const cast = castMs(event, table)
+  return cast > 0 ? cast + CAST_HOLD_MS : TICK_MS
 }
 
 /** 整场对局的合计(波数/胜场/输出/承伤/回合),战报与文字模式共用 */

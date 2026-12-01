@@ -30,7 +30,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(485, CONTENT.items().size());
+        assertEquals(515, CONTENT.items().size(), "431 主表 + 30 技能书 + 54 地区特产");
         assertEquals(360 + 49 + 108, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(107, CONTENT.equipment().size());
@@ -495,6 +495,13 @@ class HomesteadContentTest {
         CONTENT.enhance().levels().forEach(level -> level.materials().forEach(m -> used.add(m.item())));
         CONTENT.regions().forEach(region -> region.supplies().forEach(m -> used.add(m.item())));
         for (ItemDef item : CONTENT.items()) {
+            if (ItemDef.CAT_BOOK.equals(item.category())) {
+                // 技能书走副本/宝箱的独立概率掷点,不进固定掉落池;用途是学技能而不是进配方
+                assertNotNull(CONTENT.battleSkill(item.code().substring("BOOK_".length())), "技能书没有对应技能: " + item.code());
+                assertTrue(CONTENT.shops().stream().anyMatch(shop -> shop.bookPpm() > 0), "宝箱不掉技能书");
+                assertEquals(0, item.sellPrice());
+                continue;
+            }
             assertTrue(reachable.contains(item.code()), "缺少来源: " + item.code());
             assertTrue(item.consumable() || used.contains(item.code()), "缺少用途: " + item.code());
         }

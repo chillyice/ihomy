@@ -86,6 +86,7 @@ public final class ExpeditionDef {
             @JsonProperty("materials") Integer materials,
             @JsonProperty("gear_rolls") Integer gearRolls,
             @JsonProperty("gear_quality_floor") String gearQualityFloor,
+            @JsonProperty("book_ppm") Integer bookPpm,
             @JsonProperty("pool") List<Loot> pool) {
 
         public Shop {
@@ -93,6 +94,8 @@ public final class ExpeditionDef {
             // ITEM 档不写 materials / gear_rolls:Jackson 3 不接受缺字段进基本类型,缺省按 0
             materials = materials == null || materials < 0 ? 0 : materials;
             gearRolls = gearRolls == null || gearRolls < 0 ? 0 : gearRolls;
+            // 宝箱开箱附带技能书的概率(百万分比),缺省 0 = 不开技能书
+            bookPpm = bookPpm == null || bookPpm < 0 ? 0 : bookPpm;
             pool = pool == null ? List.of() : List.copyOf(pool);
         }
 

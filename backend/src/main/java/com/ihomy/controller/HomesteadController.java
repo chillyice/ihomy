@@ -147,6 +147,15 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getSchool(), dto.getSlots(), opId));
     }
 
+    @Operation(summary = "用技能书学一个主动技能")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "学习战斗技能")
+    @PostMapping("/combat/learn/{code}")
+    public Result<Map<String, Object>> learnCombatSkill(@PathVariable String code,
+                                                        @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.learnCombatSkill(user.getUserId(), user.getFamilyId(), code, opId));
+    }
+
     @Operation(summary = "收工回到空闲")
     @PostMapping("/stop")
     public Result<Map<String, Object>> stop(@RequestHeader(value = "Idempotency-Key", required = false) String opId) {

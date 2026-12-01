@@ -35,7 +35,7 @@ public final class HomesteadBattleLog {
     }
 
     /** 一波战斗的头部与事件;事件行 = [回合, 出手者(0玩家/1怪物), 类型码, 技能编码, 数值, 血量, 蓝量] */
-    public static Map<String, Object> wave(String code, String name, boolean boss, boolean won,
+    public static Map<String, Object> wave(String code, String name, boolean boss, int count, boolean won,
                                            long hp0, long hpMax, long mp0, long mpMax,
                                            long ehp0, long ehpMax, long emp0, long empMax,
                                            HomesteadDuel.BattleReport report) {
@@ -43,6 +43,7 @@ public final class HomesteadBattleLog {
         wave.put("code", code);
         wave.put("name", name);
         wave.put("boss", boss);
+        wave.put("count", Math.max(1, count));
         wave.put("won", won);
         wave.put("hp0", hp0);
         wave.put("hpMax", hpMax);

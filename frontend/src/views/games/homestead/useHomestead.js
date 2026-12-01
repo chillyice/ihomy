@@ -1905,6 +1905,8 @@ export function useHomestead() {
     if (id) homesteadApi.battleAck(id).catch(() => {})
   }
   const saveCombatSlots = (school, slots) => runOp((key) => homesteadApi.combatSkills(school, slots, key))
+  /** 学一门主动技能:扣掉背包里那本书,返回的技能表里 learned/bookQty 随之更新 */
+  const learnCombatSkill = (code) => runOp((key) => homesteadApi.learnSkill(code, key))
 
   /** 一轮副本:服务端即时结算并在快照里带本轮战报,前端一轮播完再发下一轮 */
   const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
@@ -2493,6 +2495,7 @@ export function useHomestead() {
     dungeonTab,
     ackBattle,
     saveCombatSlots,
+    learnCombatSkill,
     skillName,
     loadState,
     pickName,

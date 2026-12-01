@@ -3,6 +3,7 @@
     <header class="bs-side-head">
       <b>{{ name }}</b>
       <span v-if="boss" class="bs-badge">{{ $t('games.homestead.battle.boss') }}</span>
+      <span v-if="count > 1" class="bs-badge count">{{ $t('games.homestead.battle.foeCount', { n: count }) }}</span>
     </header>
     <div class="bs-gauge hp" role="progressbar" :aria-label="$t('games.homestead.battle.hp')" :aria-valuenow="hp" :aria-valuemax="hpMax">
       <i :style="{ width: percent(hp, hpMax) }" />
@@ -11,6 +12,13 @@
     <div class="bs-gauge mp" role="progressbar" :aria-label="$t('games.homestead.battle.mp')" :aria-valuenow="mp" :aria-valuemax="mpMax">
       <i :style="{ width: percent(mp, mpMax) }" />
       <em>{{ mp }} / {{ mpMax }}</em>
+    </div>
+    <div class="bs-castbar" role="progressbar" :aria-label="$t('games.homestead.battle.casting')" :aria-valuemin="0" :aria-valuemax="100">
+      <i
+        v-if="casting"
+        :key="castKey"
+        :style="{ animationDuration: Math.max(120, Number(castMs) || 0) + 'ms', animationPlayState: paused ? 'paused' : 'running' }"
+      />
     </div>
   </article>
 </template>
@@ -26,6 +34,11 @@ const props = defineProps({
   mp: Number,
   mpMax: Number,
   boss: Boolean,
+  count: { type: Number, default: 1 },
+  casting: Boolean,
+  castMs: { type: Number, default: 0 },
+  castKey: { type: [String, Number], default: '' },
+  paused: Boolean,
 })
 const percent = (value, max) => (ratio(value, max) * 100).toFixed(1) + '%'
 const beaten = computed(() => Number(props.hp) <= 0)
@@ -54,6 +67,10 @@ const beaten = computed(() => Number(props.hp) <= 0)
   color: var(--color-danger);
   border: 1px solid currentColor;
   border-radius: 6px;
+}
+.bs-badge.count {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .bs-gauge {
   position: relative;
@@ -91,6 +108,37 @@ const beaten = computed(() => Number(props.hp) <= 0)
 }
 .bs-side.beaten {
   opacity: 0.6;
+}
+.bs-castbar {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  background: rgb(var(--color-brand-rgb) / 8%);
+  border-radius: 2px;
+}
+.bs-castbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--gs-accent, var(--color-brand));
+  animation: bs-cast-fill linear forwards;
+}
+.bs-side.foe .bs-castbar i {
+  background: var(--color-danger);
+}
+@keyframes bs-cast-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-castbar i {
+    width: 100%;
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .bs-gauge i {

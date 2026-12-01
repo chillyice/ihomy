@@ -3,7 +3,6 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.HomesteadContent;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /** Monster codes reference the same actions, defenses and loot tables as combat work. */
@@ -39,16 +38,33 @@ public final class HomesteadDungeon {
                 .filter(g -> g.power() > 0 && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
     }
 
-    public static List<String> waves(Region region, long seed) {
-        var result = new ArrayList<String>(15);
+    /**
+     * 一路十五波,每波 2~5 只怪(全部打死才进下一波):每星段 4 个普通波(2~4 只)+ 1 个头目波
+     * (两只小怪 + 头目)。同一波内优先不重复,怪池不够时才会重复出现。
+     */
+    public static List<List<String>> waves(Region region, long seed) {
+        var result = new ArrayList<List<String>>(15);
         for (int star = 0; star < 3; star++) {
-            var ordinary = new ArrayList<>(region.monsters());
-            for (int i = 3; i > 0; i--) {
-                long draw = HomesteadEngine.mix64(seed + star * 13L + i);
-                Collections.swap(ordinary, i, (int) Long.remainderUnsigned(draw, i + 1));
+            for (int i = 0; i < 4; i++) {
+                long roll = HomesteadEngine.mix64(seed + star * 31L + i);
+                int count = 2 + (int) Long.remainderUnsigned(roll, 3);
+                var pool = new ArrayList<>(region.monsters());
+                var wave = new ArrayList<String>(count);
+                for (int k = 0; k < count && !pool.isEmpty(); k++) {
+                    long draw = HomesteadEngine.mix64(seed + star * 53L + i * 7L + k);
+                    wave.add(pool.remove((int) Long.remainderUnsigned(draw, pool.size())));
+                }
+                result.add(List.copyOf(wave));
             }
-            result.addAll(ordinary);
-            result.add(region.boss());
+            var bossWave = new ArrayList<String>(4);
+            var bossPool = new ArrayList<>(region.monsters());
+            int minions = 2 + (int) Long.remainderUnsigned(HomesteadEngine.mix64(seed + star * 89L), 2);
+            for (int k = 0; k < minions && !bossPool.isEmpty(); k++) {
+                long draw = HomesteadEngine.mix64(seed + star * 97L + k);
+                bossWave.add(bossPool.remove((int) Long.remainderUnsigned(draw, bossPool.size())));
+            }
+            bossWave.add(region.boss());
+            result.add(List.copyOf(bossWave));
         }
         return List.copyOf(result);
     }
