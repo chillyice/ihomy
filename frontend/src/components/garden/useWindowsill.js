@@ -2,6 +2,15 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { gardenApi } from '@/api'
 import { ulid } from '@/utils/tools/generatorTool'
 
+// Keep existing first-pot saves readable: older clients placed three seeds separately (steps 2–5).
+export function plantingStage(step) {
+  if (step <= 0) return 'pebbles'
+  if (step === 1) return 'soil'
+  if (step === 2 || step === 8) return 'dig'
+  if (step <= 5) return 'seed'
+  return step === 6 ? 'water' : 'done'
+}
+
 // The server owns the pot. Local notes cover hand movements, pending requests and the last confirmed harvest.
 export function useWindowsill(props, inside, review = null) {
   const api = review || gardenApi
@@ -295,6 +304,41 @@ export function useWindowsill(props, inside, review = null) {
     if (!result && plot.value?.id === p.id && previous === 1 && plot.value.prepared && !plot.value.cropCode && draft.value < 2) saveDraft(2)
     if (!result && plot.value?.id === p.id && step.value === previous && alive) failed.value = true
   }
+  async function applyAtBench(action) {
+    const p = plot.value
+    if (
+      !inside.value ||
+      !alive ||
+      !p?.mine ||
+      p.id !== homePlot.value?.id ||
+      busy.value ||
+      reconciling.value ||
+      failed.value ||
+      plantingStage(step.value) !== action
+    )
+      return
+    switch (action) {
+      case 'pebbles':
+        // The first envelope supplies the seasonal seed packet. A player can also read it by hand.
+        if (step.value < 0 && !(await openMail())) return
+        if (inside.value && plot.value?.id === p.id && step.value === 0) await advance(0)
+        break
+      case 'soil':
+        await advance(1)
+        break
+      case 'dig':
+        saveDraft(5)
+        break
+      case 'seed':
+        if (!crop.value) return
+        saveDraft(5)
+        await advance(5)
+        break
+      case 'water':
+        await water()
+        break
+    }
+  }
   async function care(type) {
     const watering = type === 'water'
     if (!(watering ? canWater.value : canSun.value) || busy.value || reconciling.value) return
@@ -427,6 +471,7 @@ export function useWindowsill(props, inside, review = null) {
     receipt,
     harvestError,
     openMail,
+    applyAtBench,
     advance,
     harvest,
     refresh,

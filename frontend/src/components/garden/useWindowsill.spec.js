@@ -7,6 +7,8 @@ vi.mock('@/api', () => ({
   gardenApi: {
     panorama: vi.fn(),
     entry: vi.fn(),
+    openMail: vi.fn(),
+    prepare: vi.fn(),
     water: vi.fn(),
     sun: vi.fn(),
     harvest: vi.fn(),
@@ -59,6 +61,43 @@ it('keeps the art review independent of the member garden', async () => {
   await garden.refresh()
   expect(gardenApi.panorama).not.toHaveBeenCalled()
   expect(gardenApi.entry).not.toHaveBeenCalled()
+})
+
+it('plants directly in the first pot and restores the dug seed holes after a reload', async () => {
+  Object.assign(plot, { cropCode: null, plantedAt: null, prepared: false })
+  let firstLetter = true
+  gardenApi.panorama.mockImplementation(async () => ({
+    ...snapshot(),
+    letters: firstLetter ? [{ date: 'first', claimable: true }] : [],
+  }))
+  gardenApi.openMail.mockImplementation(async () => {
+    firstLetter = false
+    return { letters: [{ type: 'FIRST', seed: { cropCode: 'CATGRASS' } }] }
+  })
+  gardenApi.prepare.mockImplementation(async () => ({ plot: { ...Object.assign(plot, { prepared: true }) } }))
+  gardenApi.sow.mockImplementation(async () => ({ plot: { ...Object.assign(plot, { cropCode: 'CATGRASS', plantedAt: 'test-cycle' }) } }))
+  gardenApi.water.mockImplementation(async () => ({ plot: { ...Object.assign(plot, { lastWateredAt: 'watered' }) } }))
+  let garden = mount()
+  await garden.refresh()
+  expect(garden.step.value).toBe(-1)
+  await garden.applyAtBench('soil')
+  expect(gardenApi.prepare).not.toHaveBeenCalled()
+  await garden.applyAtBench('pebbles')
+  expect(garden.step.value).toBe(1)
+  await garden.applyAtBench('soil')
+  expect(garden.step.value).toBe(2)
+  await garden.applyAtBench('dig')
+  app.unmount()
+  garden = mount()
+  await garden.refresh()
+  expect(garden.step.value).toBe(5)
+  await garden.applyAtBench('seed')
+  expect(garden.step.value).toBe(6)
+  await garden.applyAtBench('seed')
+  await garden.applyAtBench('water')
+  expect(garden.step.value).toBe(7)
+  await garden.applyAtBench('water')
+  for (const action of ['openMail', 'prepare', 'sow', 'water']) expect(gardenApi[action]).toHaveBeenCalledTimes(1)
 })
 
 it('waits for the new visit before offering care, even when an older panorama arrives late', async () => {

@@ -19,6 +19,7 @@
         v-if="inside"
         ref="room"
         class="garden-room"
+        :class="{ 'planting-room': useBenchView }"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="
@@ -28,7 +29,7 @@
               ? 'pot-name'
               : reading
                 ? 'garden-letter-title'
-                : bookOpen
+                : bookOpen && !benchFromBook
                   ? 'garden-book-title'
                   : 'garden-name'
         "
@@ -36,65 +37,45 @@
         @keydown.esc.stop.prevent="goBack"
         @keydown.tab="cycleFocus"
       >
-        <button v-show="!tending && !bookOpen" ref="back" class="garden-back" @click="leave">
-          <el-icon><Back /></el-icon>{{ t('gardenEntry.back') }}
+        <button
+          v-show="!tending && !reading && (!bookOpen || benchFromBook)"
+          ref="back"
+          class="garden-back"
+          @click="benchFromBook ? closePot() : leave()"
+        >
+          <el-icon><Back /></el-icon>{{ t(benchFromBook ? 'garden.book.back' : 'gardenEntry.back') }}
         </button>
         <button v-if="!reading && !tending && !bookOpen && bookWorld" ref="bookTab" class="book-tab" @click="openBook">
           <img :src="journalArt" alt="" />{{ t('garden.book.title') }}
         </button>
-        <div class="garden-frame" :inert="bookOpen || tending || reading">
-          <div class="garden-view" aria-hidden="true"></div>
-          <div
-            v-if="sillPlant?.cropCode || sillPlant?.prepared"
-            class="sill-soil"
-            :class="{ thirsty: sillPlant.thirsty, clipped: sillClipped }"
-            aria-hidden="true"
-          >
-            <i
-              v-if="sillPlant.cropCode && sillPlant.stage > 0"
-              class="sill-shoot"
-              :class="{
-                leafy: sillPlant.stage >= 2,
-                tall: sillPlant.stage >= 3,
-                full: sillPlant.stage >= 4,
-                mature: sillPlant.harvestable,
-                broad: sillPlant.cropCode === 'MINT',
-              }"
-            >
-              <i></i><i v-if="sillPlant.stage >= 2"></i><i v-if="sillPlant.stage >= 2"></i> <i v-if="sillPlant.stage >= 3"></i
-              ><i v-if="sillPlant.stage >= 4"></i><template v-if="sillPlant.harvestable"><i></i><i></i></template>
-            </i>
-          </div>
-          <button
-            v-if="!reading && !tending && (preview ? progress < 0 : mail)"
-            ref="envelope"
-            class="garden-envelope"
-            :aria-label="t('gardenEntry.envelope')"
-            :disabled="busy"
-            @click="openLetter"
-          >
-            <img :src="envelopeArt" alt="" />
-            <span>{{ t('gardenEntry.envelope') }}</span>
-          </button>
-          <button
-            v-if="!reading && !tending && progress >= 0 && (preview || plot) && (planted || !mail || progress > 0)"
-            ref="packet"
-            class="garden-envelope garden-packet"
-            :class="{ 'at-pot': progress > 0 }"
-            @click="openPot"
-          >
-            <i v-if="progress === 0" class="seed-sachet" aria-hidden="true"><i></i></i>
-            <span>{{ potLabel }}</span>
-          </button>
-        </div>
-        <div v-show="!tending && !bookOpen" class="garden-title">
+        <GardenPlantingBench
+          v-if="useBenchView"
+          ref="plantingBench"
+          :inert="reading || tending || (bookOpen && !benchFromBook)"
+          :stage="benchStage"
+          :plant="sillPlant"
+          :busy="busy || applying || failed"
+          :crop-name="cropName"
+          :cost-hint="costHint"
+          @apply="plantDirectly"
+          @inspect="openPot"
+        />
+        <div v-show="!tending && !reading && (!bookOpen || benchFromBook)" class="garden-title">
           <h1 id="garden-name">{{ t('gardenEntry.name') }}</h1>
-          <p v-if="preview">{{ t('gardenEntry.preview') }}</p>
-          <p v-else-if="!world && !failed" role="status">{{ t('common.loading') }}</p>
+          <p v-if="!world && !failed" role="status">{{ t('common.loading') }}</p>
           <p v-else-if="world && !plot && !failed">{{ t('garden.noPot') }}</p>
-          <button v-if="!reading && (preview ? progress >= 0 : world && !mail)" class="garden-reread" :disabled="busy" @click="openLetter">
-            {{ t('gardenEntry.reread') }}
+          <button v-if="world" ref="letterLink" class="garden-reread" :disabled="busy || applying" @click="openLetter">
+            {{ t((preview ? progress < 0 : mail) ? 'gardenEntry.envelope' : 'gardenEntry.reread') }}
           </button>
+          <button v-if="progress === 8 && potReceipt" class="garden-reread" :disabled="busy || applying" @click="openPot">
+            {{ t('garden.look.seeCut') }}
+          </button>
+          <label v-if="useBenchView && !preview && seedPackets.length > 1 && [0, 1, 2, 8].includes(progress)" class="bench-seed-choice">
+            {{ t('garden.trade.choosePacket') }}
+            <select :value="crop?.code" :disabled="busy || applying" @change="selectSeed($event.target.value)">
+              <option v-for="pack in seedPackets" :key="pack.code" :value="pack.code">{{ pack.name }}</option>
+            </select>
+          </label>
         </div>
         <Transition name="garden-unfold">
           <article v-if="reading" class="garden-letter" aria-labelledby="garden-letter-title">
@@ -117,11 +98,11 @@
         </Transition>
         <GardenNotebook
           v-if="bookOpen && bookWorld"
-          v-show="!tending && !reading && !guideOpen"
+          v-show="!tending && !reading && !guideOpen && !benchFromBook"
           ref="book"
           :world="bookWorld"
           :busy="busy"
-          :active="!tending && !reading"
+          :active="!tending && !reading && !benchFromBook"
           :review="review"
           :trade="trade"
           :failed="failed"
@@ -195,13 +176,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Back } from '@element-plus/icons-vue'
 import { useAppBack } from '@/composables/useAppBack'
-import envelopeArt from '@/assets/windowdesk/envelope.webp'
 import journalArt from '@/assets/windowdesk/journal-linen.webp'
 import GardenNotebook from './GardenNotebook.vue'
+import GardenPlantingBench from './GardenPlantingBench.vue'
 import CatgrassGuide from './CatgrassGuide.vue'
 import { createGardenBookReview } from './gardenBookReview'
 import FirstPot from './FirstPot.vue'
-import { useWindowsill } from './useWindowsill'
+import { plantingStage, useWindowsill } from './useWindowsill'
 
 const props = defineProps({ member: [Number, String], family: [Number, String], preview: Boolean })
 const route = useRoute()
@@ -210,8 +191,6 @@ const { t } = useI18n()
 const note = ref(null)
 const room = ref(null)
 const back = ref(null)
-const envelope = ref(null)
-const packet = ref(null)
 const fold = ref(null)
 const bookOpen = ref(false)
 const guideOpen = ref(false)
@@ -225,12 +204,16 @@ async function closeGuide() {
   await nextTick()
   if (guideTrigger?.getClientRects().length) guideTrigger.focus({ preventScroll: true })
   else if (bookOpen.value) await book.value?.focus()
-  else packet.value?.focus({ preventScroll: true })
+  else back.value?.focus({ preventScroll: true })
   guideTrigger = undefined
 }
 const bookTab = ref(null)
 const book = ref(null)
 const potScene = ref(null)
+const plantingBench = ref(null)
+const letterLink = ref(null)
+const benchFromBook = ref(false)
+const applying = ref(false)
 const taskVisit = ref(false)
 const saveKey = 'ihomy:garden:first-pot-preview:v1:' + (props.member ?? 'guest') + ':' + (props.family ?? 'guest')
 function savedStep() {
@@ -265,6 +248,7 @@ const {
   harvestError,
   step,
   openMail,
+  applyAtBench,
   advance: advanceLive,
   harvest: harvestLive,
   water: waterLive,
@@ -371,18 +355,41 @@ const potReceipt = computed(() =>
       : null
     : receipt.value,
 )
-const sillClipped = computed(
-  () => !sillPlant.value?.cropCode && plot.value?.id === homePlot.value?.id && potReceipt.value?.cropCode === 'CATGRASS',
-)
-const potLabel = computed(() => {
-  if (harvestable.value) return t('garden.ripePot')
-  if (thirsty.value) return t('garden.dryPot')
-  if (sillClipped.value) return t('garden.look.seeCut')
-  if (progress.value === 8) return t('garden.soilPot')
-  if (progress.value === 0) return props.preview ? t('gardenEntry.seeds') : t('garden.seedPacket', { crop: cropName.value })
-  if (cropCode.value === 'CATGRASS' && progress.value >= 6) return t('garden.look.inspect')
-  return t('gardenEntry.visitPot')
+const useBenchView = computed(() => !!homePlot.value)
+const benchStage = computed(() => {
+  if (plot.value?.id === homePlot.value?.id) return plantingStage(progress.value)
+  const p = sillPlant.value
+  if (p?.cropCode) return p.harvestable || p.lastWateredAt ? 'done' : 'water'
+  return p?.prepared ? 'dig' : 'pebbles'
 })
+async function plantDirectly(action) {
+  if (
+    applying.value ||
+    busy.value ||
+    failed.value ||
+    !inside.value ||
+    reading.value ||
+    tending.value ||
+    (bookOpen.value && !benchFromBook.value) ||
+    !useBenchView.value ||
+    plot.value?.id !== homePlot.value?.id ||
+    action !== benchStage.value ||
+    action === 'done'
+  )
+    return
+  applying.value = true
+  try {
+    if (!props.preview) {
+      await applyAtBench(action)
+      return
+    }
+    if (action === 'water') setSample(0)
+    const next = { pebbles: 1, soil: 2, dig: 5, seed: 6, water: 7 }
+    save(next[action])
+  } finally {
+    applying.value = false
+  }
+}
 const costHint = computed(() => {
   if (props.preview || !world.value) return ''
   if (progress.value === 1 && world.value.plots.some((p) => p.prepared)) return t('garden.prepareCost')
@@ -399,6 +406,7 @@ function viewedStage(n) {
   return (props.preview ? 'review' : plot.value?.plantedAt) + ':' + n
 }
 function openPot() {
+  benchFromBook.value = false
   resumeGrowth()
   firstShoot.value = false
   previousStage.value = null
@@ -490,12 +498,13 @@ function sun() {
 async function closePot() {
   const id = plot.value?.id
   tending.value = false
+  benchFromBook.value = false
   if (bookOpen.value) {
     await book.value?.focus(id)
     return
   }
   await nextTick()
-  packet.value?.focus({ preventScroll: true })
+  back.value?.focus({ preventScroll: true })
 }
 async function openBook() {
   bookOpen.value = true
@@ -511,12 +520,18 @@ async function viewTasks() {
 function visitPlot(id, fromTask = false) {
   if (busy.value || !selectPlot(id)) return
   taskVisit.value = fromTask
+  if (id === homePlot.value?.id && useBenchView.value && benchStage.value !== 'done') {
+    benchFromBook.value = true
+    nextTick(() => back.value?.focus({ preventScroll: true }))
+    return
+  }
   if (progress.value < 0) {
     if (!fromTask) closeBook()
     openLetter()
   } else openPot()
 }
 async function closeBook() {
+  benchFromBook.value = false
   bookOpen.value = false
   taskVisit.value = false
   selectPlot(null)
@@ -540,7 +555,7 @@ async function replay() {
   selectPlot(null)
   save(-1)
   await nextTick()
-  envelope.value?.focus({ preventScroll: true })
+  back.value?.focus({ preventScroll: true })
 }
 const reading = ref(false)
 
@@ -567,13 +582,13 @@ async function openLetter() {
 
 async function closeLetter(continuePlanting = false) {
   reading.value = false
-  if (bookOpen.value && taskVisit.value) {
+  if (bookOpen.value && taskVisit.value && !benchFromBook.value) {
     if (continuePlanting && progress.value >= 0) openPot()
     else await book.value?.showTasks()
     return
   }
   await nextTick()
-  packet.value?.focus({ preventScroll: true })
+  ;(letterLink.value || back.value)?.focus({ preventScroll: true })
 }
 
 function goBack() {
@@ -583,8 +598,10 @@ function goBack() {
     return true
   }
   if (tending.value && potScene.value?.cancelSun()) return true
+  if (!tending.value && !reading.value && (!bookOpen.value || benchFromBook.value) && plantingBench.value?.cancel()) return true
   if (tending.value) closePot()
   else if (reading.value) closeLetter()
+  else if (benchFromBook.value) closePot()
   else if (bookOpen.value) closeBook()
   else leave()
   return true
@@ -619,6 +636,7 @@ watch(
       guideTrigger = undefined
       reading.value = false
       tending.value = false
+      benchFromBook.value = false
       bookOpen.value = false
       selectPlot(null)
       return
@@ -701,20 +719,6 @@ onBeforeUnmount(() => releaseHome?.())
   background: #e6d5b8;
   color: #433b2d;
 }
-.garden-frame {
-  position: absolute;
-  left: 50%;
-  top: 74%;
-  translate: -50% -74%;
-  width: max(100cqw, 150cqh);
-  aspect-ratio: 3 / 2;
-  transform-origin: 50% 77%;
-}
-.garden-view {
-  position: absolute;
-  inset: 0;
-  background: #d7c4a0 url('@/assets/garden/windowsill.webp') center / cover no-repeat;
-}
 .garden-room button {
   font-family: inherit;
   color: inherit;
@@ -785,40 +789,6 @@ onBeforeUnmount(() => releaseHome?.())
   color: #645942;
   font-size: 13px;
 }
-.garden-envelope {
-  display: grid;
-  justify-items: center;
-  position: absolute;
-  left: min(77%, calc(50% + 50cqw - 56px - env(safe-area-inset-right, 0px)));
-  bottom: 23%;
-  translate: -50% 0;
-  width: clamp(82px, 9cqw, 135px);
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.garden-envelope img {
-  width: 100%;
-  display: block;
-  transform: scaleY(0.66) rotate(-5deg);
-  transform-origin: center bottom;
-  filter: drop-shadow(2px 4px 3px #31251460);
-}
-.garden-envelope:hover img,
-.garden-envelope:focus-visible img {
-  transform: translateY(-2px) scaleY(0.68) rotate(-3deg);
-}
-.garden-envelope span {
-  position: absolute;
-  top: 100%;
-  width: max-content;
-  max-width: 108px;
-  padding: 3px 9px;
-  border-radius: 2px;
-  background: #f9f0d7;
-  font-size: 13px;
-}
 .garden-letter {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -841,167 +811,54 @@ onBeforeUnmount(() => releaseHome?.())
   background: none;
   border: none;
 }
-.garden-packet {
-  justify-items: center;
+.planting-room .garden-back,
+.planting-room .book-tab {
+  top: max(12px, env(safe-area-inset-top));
 }
-.seed-sachet {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 66px;
-  border: 1px solid #aa8555;
-  border-block: 4px double #b19266;
-  background: linear-gradient(110deg, #ddbd83, #f8e6bb 30%, #e8cc93);
-  color: #526946;
-  transform: rotate(7deg);
-  box-shadow: 1px 3px 4px #62452755;
-}
-.seed-sachet i,
-.seed-sachet i::before,
-.seed-sachet i::after {
-  display: block;
-  width: 5px;
-  height: 29px;
-  border-radius: 0 90% 0 90%;
-  background: #647448;
-  transform: rotate(-6deg);
-}
-.seed-sachet i {
-  position: relative;
-}
-.seed-sachet i::before,
-.seed-sachet i::after {
-  content: '';
-  position: absolute;
-  bottom: 1px;
-  height: 22px;
-  transform-origin: bottom;
-}
-.seed-sachet i::before {
-  transform: rotate(-23deg);
-}
-.seed-sachet i::after {
-  transform: rotate(27deg);
-}
-.garden-packet.at-pot {
-  left: var(--rim-x, 49.2%);
-  top: var(--rim-y, 56.9%);
+.planting-room .garden-title {
+  top: max(12px, env(safe-area-inset-top));
   bottom: auto;
-  width: max(10%, 52px);
-  height: max(7%, 44px);
-  translate: -50% -12%;
-}
-.garden-packet.at-pot span {
-  top: 100%;
-}
-.sill-soil {
-  position: absolute;
-  left: 49.2%;
-  top: 56.9%;
-  width: 10.1%;
-  height: 1.35%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #655039;
-  pointer-events: none;
-}
-.sill-shoot {
-  position: absolute;
-  left: 28%;
-  translate: -50% 0;
-  bottom: 45%;
-  width: 12%;
-  aspect-ratio: 1 / 1.8;
-}
-.sill-shoot i {
-  position: absolute;
-  bottom: 0;
   left: 50%;
-  width: 45%;
-  height: 100%;
-  transform-origin: bottom;
-  border-radius: 100% 0 90% 15%;
-  background: linear-gradient(90deg, #536932 50%, #a4b86a 51%);
-  transform: rotate(12deg);
+  transform: translateX(-50%);
+  max-width: min(42%, 360px);
+  padding: 5px 13px;
+  border: 1px solid #b6a384;
+  border-radius: 5px;
+  text-align: center;
+  background: #fff6e2f2;
 }
-.sill-shoot.leafy {
-  width: 23%;
+.planting-room .garden-title h1 {
+  font-size: clamp(16px, 1.7vw, 24px);
 }
-.sill-shoot.tall {
-  width: 27%;
+.planting-room .garden-reread {
+  margin: 0;
+  min-height: 36px;
 }
-.sill-shoot.full {
-  width: 31%;
+.bench-seed-choice {
+  display: block;
+  font-size: 13px;
 }
-.sill-soil.clipped::after {
-  content: '';
-  position: absolute;
-  left: 25%;
-  bottom: 40%;
-  width: 18%;
-  height: 90%;
-  background: repeating-linear-gradient(81deg, #78894d 0 2px, transparent 2px 4px);
-  border-radius: 30% 18% 25% 10%;
+.bench-seed-choice select {
+  padding: 4px;
+  max-width: 100%;
+  color: inherit;
 }
-.sill-shoot.leafy i:nth-child(2) {
-  transform: rotate(-35deg);
-  height: 77%;
-}
-.sill-shoot.leafy i:nth-child(3) {
-  transform: rotate(39deg);
-  height: 70%;
-}
-.sill-shoot.broad i {
-  width: 68%;
-  border-radius: 70% 30%;
-}
-.sill-soil.thirsty {
-  background: #aa8660;
-  background-image: linear-gradient(15deg, transparent 44%, #79593c 45% 48%, transparent 49%);
-}
-.thirsty .sill-shoot {
-  scale: 1.16 0.7;
-  transform-origin: bottom;
-}
-.thirsty .sill-shoot i {
-  border-radius: 100% 0 75% 10%;
-  background: linear-gradient(90deg, #6e773f 50%, #a5a866 51%);
-  rotate: 20deg;
-}
-.thirsty .sill-shoot i:nth-child(2) {
-  rotate: -24deg;
-}
-.sill-shoot.mature {
-  width: 36%;
-}
-.sill-shoot.tall i:nth-child(4) {
-  transform: rotate(-17deg);
-  height: 90%;
-}
-.sill-shoot.full i:nth-child(5) {
-  transform: rotate(27deg);
-  height: 87%;
-}
-.sill-shoot.mature i:nth-child(6) {
-  transform: rotate(-52deg);
-  height: 61%;
-}
-.sill-shoot.mature i:nth-child(7) {
-  transform: rotate(53deg);
-  height: 54%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sill-shoot.leafy {
-    transform-origin: 50% 100%;
-    animation: sill-leaves 1.75s ease-in-out infinite alternate;
+@media (max-width: 580px) {
+  .planting-room .garden-back {
+    left: max(8px, env(safe-area-inset-left));
+    padding-inline: 8px;
   }
-  @keyframes sill-leaves {
-    from {
-      transform: rotate(-1deg);
-    }
-    to {
-      transform: rotate(1deg);
-    }
+  .planting-room .book-tab {
+    right: max(8px, env(safe-area-inset-right));
+    padding-inline: 6px;
+  }
+  .planting-room .book-tab img {
+    width: 24px;
+    height: 24px;
+  }
+  .planting-room .garden-title {
+    top: max(68px, calc(env(safe-area-inset-top) + 56px));
+    max-width: 84%;
   }
 }
 .garden-sync {
@@ -1037,30 +894,13 @@ onBeforeUnmount(() => releaseHome?.())
   outline: 3px solid #405744;
   outline-offset: 3px;
 }
-.garden-visit-enter-active {
-  transition: background-color 1.8s ease;
-}
+.garden-visit-enter-active,
 .garden-visit-leave-active {
-  transition: background-color 1.4s ease;
-}
-.garden-visit-enter-active .garden-frame {
-  transition:
-    transform 1.8s cubic-bezier(0.16, 0.68, 0.2, 1),
-    opacity 0.55s ease;
-}
-.garden-visit-leave-active .garden-frame {
-  transition:
-    transform 1.4s ease-in,
-    opacity 0.5s 0.9s ease;
+  transition: opacity 0.25s ease;
 }
 .garden-visit-enter-from,
 .garden-visit-leave-to {
-  background-color: #dfc9a6;
-}
-.garden-visit-enter-from .garden-frame,
-.garden-visit-leave-to .garden-frame {
   opacity: 0;
-  transform: perspective(900px) rotateX(12deg) translateY(-9%) scale(1.38);
 }
 .garden-unfold-enter-active,
 .garden-unfold-leave-active {
@@ -1079,40 +919,12 @@ onBeforeUnmount(() => releaseHome?.())
     min-height: 62px;
   }
 }
-@media (orientation: portrait) {
-  .garden-frame {
-    --rim-x: 47.4%;
-    --rim-y: 59.4%;
-    width: max(100cqw, calc(100cqh * 2 / 3));
-    aspect-ratio: 2 / 3;
-  }
-  .garden-view {
-    background-image: url('@/assets/garden/windowsill-portrait.webp');
-  }
-  .sill-soil {
-    left: 47.4%;
-    top: 59.4%;
-    width: 11.5%;
-    height: 0.9%;
-  }
-  .garden-envelope {
-    bottom: 29%;
-  }
-}
-@media (orientation: portrait), (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .garden-visit-enter-active,
-  .garden-visit-leave-active {
-    transition: background-color 0.3s;
-  }
-  .garden-visit-enter-active .garden-frame,
-  .garden-visit-leave-active .garden-frame {
-    transition: opacity 0.3s;
-    transform: none;
-  }
+  .garden-visit-leave-active,
   .garden-unfold-enter-active,
   .garden-unfold-leave-active {
     transition: none;
-    transform: none;
   }
 }
 </style>

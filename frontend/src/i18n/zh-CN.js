@@ -41,6 +41,22 @@ export default {
     fold: '折好信纸',
   },
   garden: {
+    planting: {
+      seedling: '种子',
+      place: '把{item}放到盆口',
+      carry: '拿着{item}，放到盆口。',
+      wrong: '这一步要用{item}。',
+      miss: '差一点。把道具移到盆口再松手。',
+      tools: { pebbles: '陶粒', soil: '营养土', dig: '小铲子', seed: '种子包', water: '洒水壶' },
+      steps: {
+        pebbles: '把桌上的陶粒倒进空盆。',
+        soil: '拿起土袋，给陶粒铺上一层土。',
+        dig: '用窗台上的小铲子挖出种窝。',
+        seed: '把种子撒进种窝。',
+        water: '用洒水壶轻轻浇透土面。',
+        done: '土已经湿润了。等{crop}慢慢发芽。',
+      },
+    },
     bench: {
       title: '园艺工具台',
       open: '使用轻量工具台',

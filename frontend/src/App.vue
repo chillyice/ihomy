@@ -28,16 +28,7 @@
       <Teleport v-if="lightAvailable && lightTestMode" to="body"><LightTestConsole /></Teleport>
       <SiteFooter v-if="!isMobile && !immersive" />
       <GardenEntry
-        v-if="
-          (devGardenReview || localGardenReview) &&
-          route.name === 'Home' &&
-          !route.query.hid &&
-          !route.query.home_id &&
-          !userStore.isPureOps &&
-          !userStore.mustChangePassword &&
-          !appStore.homeEditMode &&
-          (userStore.isLoggedIn || route.query.gardenPreview === '1')
-        "
+        v-if="gardenAvailable"
         :key="String(userStore.userInfo?.id) + ':' + String(userStore.userInfo?.familyId) + ':' + (route.query.gardenPreview === '1')"
         :preview="route.query.gardenPreview === '1'"
         :member="userStore.userInfo?.id"
@@ -67,7 +58,7 @@
     </div>
     <!-- 每日首屏早安页(手机/桌面同一份):每天第一次进站时盖一层全屏,内部自守卫登录态/
          纯 OPS/首登改密/儿童模式/通话/独立页/沉浸页/弹窗,并自带「今天看过」记账 -->
-    <MorningOverlay v-if="routeReady && !standalone && userStore.isLoggedIn" />
+    <MorningOverlay v-if="routeReady && !standalone && userStore.isLoggedIn && !(gardenAvailable && route.query.garden === 'window')" />
     <!-- 首登强制改密(种子账号):全局弹窗,由 store 标记驱动 -->
     <ChangePasswordDialog v-if="userStore.mustChangePassword" />
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
@@ -152,6 +143,17 @@ const themeStore = useThemeStore()
 const floatsStore = useFloatsStore()
 const desk = useWindowDeskStore()
 const route = useRoute()
+const gardenAvailable = computed(
+  () =>
+    (devGardenReview || localGardenReview) &&
+    route.name === 'Home' &&
+    !route.query.hid &&
+    !route.query.home_id &&
+    !userStore.isPureOps &&
+    !userStore.mustChangePassword &&
+    !appStore.homeEditMode &&
+    (userStore.isLoggedIn || route.query.gardenPreview === '1'),
+)
 const router = useRouter()
 // 显示模式(老人/儿童):按登录账号贴回这台设备上属于他的记录;登出/切号时跟着换
 const { isChild, isElder } = useDisplayMode()

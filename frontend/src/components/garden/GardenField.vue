@@ -28,25 +28,12 @@
 import { useI18n } from 'vue-i18n'
 import yardWall from '@/assets/garden/yard-wall.webp'
 import specimens from '@/assets/garden/yard-specimens.webp'
+import { plantStyle } from './gardenSpecimen'
 
 defineProps({ plots: { type: Array, required: true }, busy: Boolean })
 const emit = defineEmits(['visit'])
 const { t } = useI18n()
 const specimenSheet = `url("${specimens}")`
-// The atlas contains one soil study and seven plant silhouettes. A sown bed shows bare earth.
-const shapes = { ROSETTE: 4, FLOAT: 4, TRAP: 4, MAT: 4, BUSH: 5, TREE: 6, CLIMB: 7, HANGING: 7, CRAWL: 7, ERECT: 7 }
-const stageSize = [0, 0.29, 0.58, 0.76, 0.89, 1]
-function plantStyle(plot) {
-  const stage = Math.min(5, plot.stage)
-  let tile = shapes[plot.form] ?? 5
-  if (plot.cropCode === 'CATGRASS') tile = stage <= 3 ? 2 : 3
-  else if (stage === 1) tile = 1
-  return {
-    '--sheet-x': `${((tile % 4) * 100) / 3}%`,
-    '--sheet-y': tile < 4 ? '0%' : '100%',
-    '--plant-scale': stageSize[stage],
-  }
-}
 function status(plot) {
   if (plot.harvestable) return t('garden.book.ripe')
   if (plot.thirsty) return t('garden.book.dry')

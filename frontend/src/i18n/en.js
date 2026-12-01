@@ -47,6 +47,22 @@ export default {
     fold: 'Fold the letter',
   },
   garden: {
+    planting: {
+      seedling: 'the seeds',
+      place: 'Place {item} over the pot',
+      carry: 'Holding {item}. Place it over the pot.',
+      wrong: 'Use {item} for this step.',
+      miss: 'Almost. Bring the tool over the pot before letting go.',
+      tools: { pebbles: 'clay pebbles', soil: 'potting soil', dig: 'the trowel', seed: 'the seed packet', water: 'the watering can' },
+      steps: {
+        pebbles: 'Pour the clay pebbles into the empty pot.',
+        soil: 'Cover the pebbles with soil from the sack.',
+        dig: 'Use the trowel on the sill to make seed holes.',
+        seed: 'Sprinkle seeds into the holes.',
+        water: 'Gently water the soil with the can.',
+        done: 'The soil is damp. Give {crop} time to sprout.',
+      },
+    },
     bench: {
       title: 'Potting bench',
       open: 'Use the simple bench',
