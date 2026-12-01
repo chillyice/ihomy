@@ -47,6 +47,7 @@ import com.ihomy.homestead.core.HomesteadWorkHand;
 import com.ihomy.homestead.core.HomesteadCarryRules;
 import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
+import com.ihomy.homestead.core.HomesteadGearValue;
 import com.ihomy.homestead.core.HomesteadDuel;
 import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.homestead.core.HomesteadDungeon;
@@ -854,6 +855,36 @@ public class HomesteadService {
                     new LinkedHashMap<>());
         }
         return snapshot(profile, settle);
+    }
+
+    /** 卖出实例:按阶层 × 品质 × 强化折成铜板(唯一口径 HomesteadGearValue);锁定或穿在身上不能卖 */
+    @Transactional
+    public Map<String, Object> sellGear(Long userId, Long familyId, Long gearId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        HomesteadGear row = requireGear(profile, gearId);
+        EquipmentDef def = requireGearDef(row);
+        if (nzInt(row.getLocked()) > 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件装备锁着呢,先解锁再卖出");
+        }
+        if (wornSlotOf(profile, row.getId()) != null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "先把这件装备脱下来再卖出");
+        }
+        long price = gearSellPrice(bonusOf(profile, null), row, def);
+        if (allowOp(userId, opId)) {
+            gearMapper.deleteById(row.getId());
+            profile.gear.remove(row);
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + price));
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 卖出价:阶层底价 × 品质 × 强化,再乘卖价加成(与卖物品同一口径,预览与成交同值) */
+    private long gearSellPrice(HomesteadBonus.Bonus sellBonus, HomesteadGear row, EquipmentDef def) {
+        long base = HomesteadGearValue.sellValue(content, HomesteadTier.of(def.requireLevel()),
+                qualityOf(row), nzInt(row.getEnhance()));
+        return sellBonus.sellCoins(base);
     }
 
     /** 锁定 / 解锁(防误分解与误重铸) */
@@ -4288,11 +4319,13 @@ public class HomesteadService {
 
         List<HomesteadBonus.WornGear> worn = wornList(profile);
         List<Map<String, Object>> gear = new ArrayList<>();
+        // 卖价加成与穿戴无关,整份快照只算一次,避免每件装备重算一遍加成
+        HomesteadBonus.Bonus sellBonus = bonusOf(profile, null);
         for (HomesteadGear row : profile.gear) {
             if (content.gear(row.getGearCode()) == null) {
                 continue;
             }
-            gear.add(gearView(profile, row));
+            gear.add(gearView(profile, row, sellBonus));
         }
 
         List<Map<String, Object>> wear = new ArrayList<>();
@@ -4392,7 +4425,7 @@ public class HomesteadService {
     }
 
     /** 一件实例的下发视图:蓝本 + 品质 + 词缀 + 强化 + 锁定 + 单体战力 + 穿在哪格 */
-    private Map<String, Object> gearView(Profile profile, HomesteadGear row) {
+    private Map<String, Object> gearView(Profile profile, HomesteadGear row, HomesteadBonus.Bonus sellBonus) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", row.getId());
         view.put("code", row.getGearCode());
@@ -4421,6 +4454,7 @@ public class HomesteadService {
         int nextQuality = rarityIndex(content.rarities(), qualityOf(row)) + 1;
         if (def != null && nextQuality >= 1 && nextQuality <= 3) view.put("ascendCost", ascendCost(HomesteadTier.of(def.requireLevel()), nextQuality));
         view.put("wornSlot", wornSlotOf(profile, row.getId()));
+        view.put("sellPrice", def == null ? 0L : gearSellPrice(sellBonus, row, def));
         return view;
     }
 

@@ -47,8 +47,7 @@
     <p v-if="!tools.length" class="hs-empty">{{ $t('games.homestead.workshop.noTools') }}</p>
     <div class="hs-slots">
       <div v-for="tool in tools" :key="tool.code" class="hs-slot is-filled">
-        <span class="hs-slot-name">{{ tool.skillName }}</span
-        ><b>{{ tool.name }}</b>
+        <span class="hs-slot-name">{{ tool.skillName }}</span><b>{{ tool.name }}</b>
         <small>{{ $t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) }} · +{{ tool.enhance }}</small>
         <button v-if="tool.canCrown" class="hs-mini" :title="crownToolCostText" :disabled="busy || !tool.crownOk" @click="crownTool(tool)">
           {{ $t('games.homestead.gear.crownTool') }}
@@ -221,6 +220,15 @@
             type="button"
             class="hs-mini is-danger"
             :disabled="busy || !!row.wornSlot || row.locked || !!row.pending"
+            :title="row.sellPrice > 0 ? $t('games.homestead.gear.sellPreview', { n: compact(row.sellPrice) }) : ''"
+            @click="sellGear(row)"
+          >
+            {{ $t('games.homestead.gear.sell') }}
+          </button>
+          <button
+            type="button"
+            class="hs-mini is-danger"
+            :disabled="busy || !!row.wornSlot || row.locked || !!row.pending"
             :title="row.dismantleText ? $t('games.homestead.gear.dismantlePreview', { list: row.dismantleText }) : ''"
             @click="dismantleGear(row)"
           >
@@ -315,6 +323,7 @@ defineProps({
   rerollCostText: null,
   rerollGear: null,
   saveLoadout: null,
+  sellGear: null,
   setLoadoutName: null,
   setRows: null,
   slotName: null,

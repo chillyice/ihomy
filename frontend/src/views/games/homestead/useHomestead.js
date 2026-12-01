@@ -1001,6 +1001,8 @@ export function useHomestead() {
         attrsText: attrsTextOf(row.attrs),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
+        // 卖价只认服务端下发的 sellPrice(阶层 × 品质 × 强化,含卖价加成),前端不重算
+        sellPrice: Number(row.sellPrice) || 0,
         canReroll: !pending && rerollOk,
         rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
         canRefine: !pending && refineOk,
@@ -1945,6 +1947,24 @@ export function useHomestead() {
     if (res) noticeStarted('SALVAGE', row.name, serviceEtaMs('SALVAGE', row.tier, 1))
   }
 
+  /** 卖出装备:即时成交换铜板,价格只读服务端下发的 sellPrice */
+  async function sellGear(row) {
+    try {
+      await ElMessageBox.confirm(
+        t('games.homestead.gear.sellAsk', { name: row.name, n: compact(row.sellPrice) }),
+        t('games.homestead.gear.sell'),
+        {
+          type: 'warning',
+          confirmButtonText: t('games.homestead.gear.sell'),
+          cancelButtonText: t('common.cancel'),
+        },
+      )
+    } catch {
+      return
+    }
+    await runOp((key) => homesteadApi.sellGear(row.id, key))
+  }
+
   // ---------- 探险 ----------
   const dispatch = (row) => runOp((key) => homesteadApi.startExpedition(row.code, key))
   function openReport(report) {
@@ -2340,6 +2360,7 @@ export function useHomestead() {
     pickName,
     bpToPercent,
     dismantleGear,
+    sellGear,
     guideCode,
     guide,
     codex,

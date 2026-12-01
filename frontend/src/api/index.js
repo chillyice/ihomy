@@ -490,6 +490,8 @@ export const homesteadApi = {
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),
+  // 卖出:按阶层 × 品质 × 强化折铜板(价格由 /state 的 sellPrice 下发)
+  sellGear: (gearId, opId) => request.post('/game/homestead/gear/sell', { gearId }, homesteadOp(opId)),
   lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
   rerollGear: (gearId, opId) => request.post('/game/homestead/gear/reroll', { gearId }, homesteadOp(opId)),
   // 洗练:重掷三维分配与战力档(95%–105%),不改品质/词缀/强化

@@ -229,6 +229,15 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
     }
 
+    @Operation(summary = "卖出装备换铜板")
+    @PostMapping("/gear/sell")
+    public Result<Map<String, Object>> sellGear(@RequestBody @Valid HomesteadGearIdDTO dto,
+                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.sellGear(
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+    }
+
     @Operation(summary = "锁定或解锁装备")
     @PostMapping("/gear/lock")
     public Result<Map<String, Object>> lockGear(@RequestBody @Valid HomesteadGearLockDTO dto,
