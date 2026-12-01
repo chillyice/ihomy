@@ -103,18 +103,10 @@
 
         </activity>
 
-        <activity
-            android:name=".launcher.LauncherActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity="top.ihomy.app.launcher"
-            android:theme="@style/IhomyLauncher" />
-
-        <!-- 桌面入口只负责唤起独立的主任务，切图标不会关闭用户正在操作的页面。 -->
+        <!-- 四个桌面图标直接打开同一个主窗口。保留别名以兼容已安装用户的图标选择。 -->
         <activity-alias
             android:name=".WindowDarkLauncher"
-            android:targetActivity=".launcher.LauncherActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/logo_window_dark">
@@ -126,7 +118,7 @@
         </activity-alias>
         <activity-alias
             android:name=".WindowLightLauncher"
-            android:targetActivity=".launcher.LauncherActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/logo_window_light">
@@ -138,7 +130,7 @@
         </activity-alias>
         <activity-alias
             android:name=".LeafDarkLauncher"
-            android:targetActivity=".launcher.LauncherActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/logo_leaf_dark">
@@ -150,7 +142,7 @@
         </activity-alias>
         <activity-alias
             android:name=".LeafLightLauncher"
-            android:targetActivity=".launcher.LauncherActivity"
+            android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/logo_leaf_light">

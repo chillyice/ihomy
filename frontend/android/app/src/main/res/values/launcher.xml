@@ -4,33 +4,10 @@
     <color name="logo_umber">#4A3A2B</color>
     <color name="logo_splash_canvas">@color/logo_paper</color>
 
-    <style name="IhomyLauncherBase" parent="Theme.SplashScreen">
+    <style name="IhomyMainBase" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/logo_splash_canvas</item>
-        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <!-- 退场方向也必须清空:进/退两个窗口的动画不是各读各的主题——
-             activityOpen* 读「进场方」主题(IhomyMain),activityClose* 读「退场方」主题(这里)。
-             只清进场方时,LauncherActivity 交班后系统按关闭动画演:默认 activity_close_exit
-             把启动页窗口向右滑走——正是 open_exit(向左)的镜像,看起来就是「切换应用」。 -->
-        <item name="android:windowAnimationStyle">@style/IhomyNoWindowAnimation</item>
-    </style>
-    <style name="IhomyLauncher" parent="IhomyLauncherBase">
-        <!-- 启动页必须有图形:以前这里是 transparent,冷启动看到的是一张纯纸色空白页。
-             用品牌窗标(自适应图标,自带 umber 圆底):浅色纸面与夜间 umber 底上都看得见;
-             桌面各 alias 的图标不受影响(选择由 AppIconPlugin 管)。
-             Android 10–11 只有一个启动主题,四个 alias 共用这一张图。 -->
         <item name="windowSplashScreenAnimatedIcon">@mipmap/logo_window_dark</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
-
-    <!-- 主窗口不要自己的进出动画:启动页(LauncherActivity)与主任务交接时,两个窗口背景同色,
-         无动画才是无缝的一跳。有动画时华为/鸿蒙会把它画成任务切换(横向滑入),像换了个 app。 -->
-    <style name="IhomyNoWindowAnimation">
-        <item name="android:activityOpenEnterAnimation">@null</item>
-        <item name="android:activityOpenExitAnimation">@null</item>
-        <item name="android:activityCloseEnterAnimation">@null</item>
-        <item name="android:activityCloseExitAnimation">@null</item>
-    </style>
-    <!-- MainActivity 专用:桌面入口(多个 alias)先开启动页,再把前台交给主任务 -->
-    <style name="IhomyMain" parent="IhomyLauncher">
-        <item name="android:windowAnimationStyle">@style/IhomyNoWindowAnimation</item>
-    </style>
+    <style name="IhomyMain" parent="IhomyMainBase" />
 </resources>

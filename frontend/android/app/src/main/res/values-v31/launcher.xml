@@ -2,7 +2,7 @@
 <resources>
     <!-- 12+ 的平台启动页只画「底色 + 图标」:这里显式给品牌窗标。
          以前写 @null 想「让平台用 alias 的图标」,实际画出来是空白纸页(华为/鸿蒙实测)。 -->
-    <style name="IhomyLauncher" parent="IhomyLauncherBase">
+    <style name="IhomyMain" parent="IhomyMainBase">
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/logo_window_dark</item>
     </style>
 </resources>
