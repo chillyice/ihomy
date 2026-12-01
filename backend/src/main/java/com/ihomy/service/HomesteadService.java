@@ -4610,9 +4610,10 @@ public class HomesteadService {
     }
 
     /**
-     * 打一轮副本:当场结算(不再占工作位、没有路程等待),入场费开打即扣,快照里带回本轮战报。
-     * 一轮 = 满程十五波(5/10/15 三只头目)或单挑一只;连续进本是前端一轮播完再发下一轮,
-     * 血量与吃喝在轮间无缝衔接,死了要休养。旧存档里在途的 DUNGEON 服务任务仍由 dungeonUnit 兼容结算。
+     * 打一轮战斗:当场结算(不再占工作位、没有路程等待),入场费开打即扣,快照里带回本轮战报。
+     * 区域一轮 = 十波(前九波 2~5 只小怪、第十波首领);副本是同一张图的精英版(门票与奖励更高);
+     * 单挑一只不收入场费。连续进本是前端一轮播完再发下一轮,血量与吃喝在轮间无缝衔接,死了要休养。
+     * 旧存档里在途的 DUNGEON 服务任务仍由 dungeonUnit 兼容结算。
      */
     @Transactional
     public Map<String,Object> challenge(Long userId, Long familyId, String regionCode, String monster, long expected,
@@ -4621,7 +4622,8 @@ public class HomesteadService {
         var settle = advance(profile, familyId);
         var region = HomesteadDungeon.get(regionCode);
         if (region == null || (monster != null && !region.contains(monster)))
-            throw new BizException(ResultCode.BAD_REQUEST, "请选择副本内的对手");
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择地图内的对手");
+        if (monster != null && region.deep()) throw new BizException(ResultCode.BAD_REQUEST, "副本只能整轮挑战");
         var journal = profile.campaign;
         if (expected != journal.seq) {
             var previous = journal.reports.stream().filter(row -> row.sequence() == expected && regionCode.equals(row.region())
@@ -4687,6 +4689,7 @@ public class HomesteadService {
         beginBattle(profile, "DUNGEON", regionCode, monster, region.skill(), at);
         for (List<String> group : roster) {
             int count = group.size();
+            boolean lastWave = waves.size() + 1 == roster.size();
             // 一窝怪的整体强度折算:2 只 100%、3 只 75%、4 只 60%(总血与总伤害 ≈ 单只的 2~2.4 倍)
             int scaleBp = 10000 * 3 / (count + 1);
             var foes = new ArrayList<HomesteadDuel.Foe>(count);
@@ -4694,10 +4697,11 @@ public class HomesteadService {
             int power = 1;
             for (String code : group) {
                 ActionDef action = content.action(code);
-                boolean finalBoss = region.boss().equals(code) && waves.size() == 14;
+                boolean finalBoss = monster == null && lastWave && region.boss().equals(code);
                 boss |= region.boss().equals(code);
                 power = Math.max(power, action.battle().power());
-                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.battle()), scaleBp));
+                foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.battle()), scaleBp,
+                        region.toughBp()));
             }
             ActionDef lead = content.action(group.getFirst());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
@@ -4734,11 +4738,12 @@ public class HomesteadService {
                 rareCounters.put(rare.item(), since);
             }
             if (boss && monster == null) {
-                loot.merge(region.skill() + "_SHARD_" + region.tier(), 1L, Long::sum);
+                // 副本的首领多掉一块碎片
+                loot.merge(region.skill() + "_SHARD_" + region.tier(), region.deep() ? 2L : 1L, Long::sum);
             }
             if (boss) journal.bossKills++;
-            // 技能书:普通波 2.5%、头目波 10%(整趟期望约半本),只掉还没学会的
-            int bookPpm = boss ? 100_000 : 25_000;
+            // 技能书:普通波 2.5%、头目波 10%(整趟期望约半本),副本同档翻倍;只掉还没学会的
+            int bookPpm = (boss ? 100_000 : 25_000) * (region.deep() ? 2 : 1);
             long bookDraw = HomesteadEngine.mix64(waveSeed ^ 0x51ED270B1D5F3A09L);
             if (Long.remainderUnsigned(bookDraw, 1_000_000L) < bookPpm) {
                 String book = rollBookDrop(profile, region.skill(), bookDraw >>> 20);
@@ -4746,16 +4751,19 @@ public class HomesteadService {
             }
         }
         boolean won = waves.getLast().result().won();
+        // 副本的经验同档多五成
+        if (region.deep() && xp > 0) xp = xp * 3 / 2;
         // 从没赢过的第一场:保底送一本通用入门技能书,避免新手只能用普攻且永远等不到掉落
         if (won && winsBefore == 0 && !profile.combatBook.learned("COMMON_STRIKE")) {
             loot.merge(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L, Long::sum);
         }
         if (won && monster == null) {
-            coins = region.tier() * region.tier() * 5L;
+            // 副本门票三倍、铜板也三倍,装备也多掷一次概率
+            coins = region.tier() * region.tier() * (region.deep() ? 15L : 5L);
             profile.player.setCoins(nz(profile.player.getCoins()) + coins);
             for (String code : region.monsters()) loot.merge(content.action(code).yields().getFirst().item(), 1L, Long::sum);
             long roll = HomesteadEngine.mix64(seed ^ 0x7A962105AF073C49L);
-            int chance = region.tier() == 1 ? 5 : region.tier() == 4 ? 10 : 15;
+            int chance = (region.tier() == 1 ? 5 : region.tier() == 4 ? 10 : 15) * (region.deep() ? 2 : 1);
             if (Long.remainderUnsigned(roll, 100) < chance) {
                 var pool = HomesteadDungeon.equipmentPool(content, region);
                 if (!pool.isEmpty()) {
@@ -5679,6 +5687,7 @@ public class HomesteadService {
         out.put("xpToNext", xp);
         out.put("tierLevels", HomesteadTier.LEVELS);
         out.put("dungeons", HomesteadDungeon.all());
+        out.put("deepDungeons", HomesteadDungeon.deep());
         out.put("protection", Map.of("baseBp", HomesteadEnhance.PROTECTION_BASE_BP,
                 "stepBp", HomesteadEnhance.PROTECTION_STEP_BP, "minBp", HomesteadEnhance.PROTECTION_MIN_BP,
                 "maxBp", HomesteadEnhance.PROTECTION_MAX_BP));

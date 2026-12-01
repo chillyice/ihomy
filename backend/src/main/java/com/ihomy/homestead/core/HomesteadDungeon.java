@@ -8,15 +8,24 @@ import java.util.List;
 /** Monster codes reference the same actions, defenses and loot tables as combat work. */
 public final class HomesteadDungeon {
     private HomesteadDungeon() {}
+
+    /**
+     * 一张战斗地图。普通区域一轮十波(前九波 2~5 只小怪、第十波首领)按轮收 15*tier²;
+     * 副本是同一张图的精英版:等级门槛更高、怪更硬(toughBp)、门票与奖励都更高。
+     */
     public record Region(String code, String name, String nameEn, String skill, int tier, int level,
-                         List<String> monsters, String boss) {
-        public int entryFee() { return 15 * tier * tier; }
+                         List<String> monsters, String boss, int toughBp, boolean deep) {
+        public Region {
+            monsters = monsters == null ? List.of() : List.copyOf(monsters);
+        }
+
+        public int entryFee() { return 15 * tier * tier * (deep ? 3 : 1); }
         public boolean contains(String target) { return monsters.contains(target) || boss.equals(target); }
     }
 
     private static Region region(String skill, int tier, String name, String en, String... monsters) {
         return new Region(skill + "_" + tier, name, en, skill, tier, tier == 1 ? 1 : tier == 4 ? 37 : 75,
-                List.of(monsters), skill + "_BOSS_" + tier);
+                List.of(monsters), skill + "_BOSS_" + tier, 10000, false);
     }
     private static final List<Region> REGIONS = List.of(
         region("HUNT",1,"青篱猎径","Hedgerow trail","HUNT_RABBIT","SHOOT_PHEASANT","TRACK_DEER","FIGHT_WOLF"),
@@ -29,9 +38,24 @@ public final class HomesteadDungeon {
         region("EXORCISE",4,"雾渡鬼市","Mist ferry market","CALM_SOUL","FERRY_GHOST","SEAL_NINE_NETHER","SLAY_PHANTOM"),
         region("EXORCISE",7,"九幽镜宫","Nether mirror palace","SEAL_DEMON","PURGE_EVIL","TAIYI_CLEANSE","LUOTIAN_RITE")
     );
+
+    /** 副本比同图区域多要 25 级、怪的血与伤害抬到 160% */
+    private static final int DEEP_LEVEL_STEP = 25;
+    private static final int DEEP_TOUGH_BP = 16000;
+    private static final List<Region> DEEP = REGIONS.stream().map(HomesteadDungeon::deepen).toList();
+
+    private static Region deepen(Region base) {
+        return new Region(base.code() + "_DEEP", base.name() + "·深处", base.nameEn() + " Depths",
+                base.skill(), base.tier(), Math.min(100, base.level() + DEEP_LEVEL_STEP),
+                base.monsters(), base.boss(), DEEP_TOUGH_BP, true);
+    }
+
     public static List<Region> all() { return REGIONS; }
+    public static List<Region> deep() { return DEEP; }
     public static Region get(String code) {
-        return REGIONS.stream().filter(r -> r.code().equals(code)).findFirst().orElse(null);
+        for (Region region : REGIONS) if (region.code().equals(code)) return region;
+        for (Region region : DEEP) if (region.code().equals(code)) return region;
+        return null;
     }
     public static List<EquipmentDef> equipmentPool(HomesteadContent content, Region region) {
         return content.equipment().stream()
@@ -39,33 +63,25 @@ public final class HomesteadDungeon {
     }
 
     /**
-     * 一路十五波,每波 2~5 只怪(全部打死才进下一波):每星段 4 个普通波(2~4 只)+ 1 个头目波
-     * (两只小怪 + 头目)。同一波内优先不重复,怪池不够时才会重复出现。
+     * 一轮十波:前九波每波 2~5 只本区小怪(同一波优先不重复,波与波之间可重复),
+     * 第十波首领独自压阵。种子固定即可复算。
      */
     public static List<List<String>> waves(Region region, long seed) {
-        var result = new ArrayList<List<String>>(15);
-        for (int star = 0; star < 3; star++) {
-            for (int i = 0; i < 4; i++) {
-                long roll = HomesteadEngine.mix64(seed + star * 31L + i);
-                int count = 2 + (int) Long.remainderUnsigned(roll, 3);
-                var pool = new ArrayList<>(region.monsters());
-                var wave = new ArrayList<String>(count);
-                for (int k = 0; k < count && !pool.isEmpty(); k++) {
-                    long draw = HomesteadEngine.mix64(seed + star * 53L + i * 7L + k);
-                    wave.add(pool.remove((int) Long.remainderUnsigned(draw, pool.size())));
-                }
-                result.add(List.copyOf(wave));
+        var result = new ArrayList<List<String>>(10);
+        int normalWaves = 9;
+        for (int i = 0; i < normalWaves; i++) {
+            long roll = HomesteadEngine.mix64(seed + i * 31L);
+            int count = 2 + (int) Long.remainderUnsigned(roll, 4);
+            var pool = new ArrayList<>(region.monsters());
+            var wave = new ArrayList<String>(count);
+            for (int k = 0; k < count; k++) {
+                if (pool.isEmpty()) pool.addAll(region.monsters());
+                long draw = HomesteadEngine.mix64(seed + i * 53L + k * 7L);
+                wave.add(pool.remove((int) Long.remainderUnsigned(draw, pool.size())));
             }
-            var bossWave = new ArrayList<String>(4);
-            var bossPool = new ArrayList<>(region.monsters());
-            int minions = 2 + (int) Long.remainderUnsigned(HomesteadEngine.mix64(seed + star * 89L), 2);
-            for (int k = 0; k < minions && !bossPool.isEmpty(); k++) {
-                long draw = HomesteadEngine.mix64(seed + star * 97L + k);
-                bossWave.add(bossPool.remove((int) Long.remainderUnsigned(draw, bossPool.size())));
-            }
-            bossWave.add(region.boss());
-            result.add(List.copyOf(bossWave));
+            result.add(List.copyOf(wave));
         }
+        result.add(List.of(region.boss()));
         return List.copyOf(result);
     }
 }

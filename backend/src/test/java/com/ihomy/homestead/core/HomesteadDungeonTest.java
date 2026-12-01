@@ -8,26 +8,43 @@ import static org.junit.jupiter.api.Assertions.*;
 class HomesteadDungeonTest {
     private final HomesteadContent content = new HomesteadContent();
 
-    @Test void fifteenWavesOfTwoToFiveMonstersWithASeededBossEveryFifthWave() {
+    @Test void tenWavesOfTwoToFiveMonstersWithTheRegionBossAloneLast() {
         var targets = new HashSet<String>();
         for (var region : HomesteadDungeon.all()) {
             var order = HomesteadDungeon.waves(region, 926L);
             assertEquals(order, HomesteadDungeon.waves(region, 926L));
-            assertEquals(15, order.size());
-            for (int wave = 0; wave < order.size(); wave++) {
+            assertEquals(10, order.size());
+            for (int wave = 0; wave < 9; wave++) {
                 var group = order.get(wave);
                 assertTrue(group.size() >= 2 && group.size() <= 5, region.code() + " wave " + wave);
-                assertEquals(group.size(), new HashSet<>(group).size(), "同一波不重复: " + group);
                 assertTrue(group.stream().allMatch(region::contains), region.code() + " " + group);
-                boolean bossWave = wave % 5 == 4;
-                assertEquals(bossWave, group.contains(region.boss()), region.code() + " wave " + wave);
-                if (bossWave) assertEquals(region.boss(), group.getLast());
+                assertFalse(group.contains(region.boss()), region.code() + " wave " + wave);
+                if (group.size() <= region.monsters().size())
+                    assertEquals(group.size(), new HashSet<>(group).size(), "同一波不重复: " + group);
             }
+            assertEquals(List.of(region.boss()), order.getLast(), "第十波首领独自压阵");
             order.forEach(targets::addAll);
             assertNotNull(content.item(region.skill()+"_SHARD_"+region.tier()));
         }
         assertEquals(45, targets.size());
         for (String target : targets) assertNotNull(content.action(target).battle());
+    }
+
+    @Test void deepDungeonsAreTheSameMapsWithAHigherBarAndBetterPay() {
+        assertEquals(HomesteadDungeon.all().size(), HomesteadDungeon.deep().size());
+        for (int i = 0; i < HomesteadDungeon.all().size(); i++) {
+            var base = HomesteadDungeon.all().get(i);
+            var deep = HomesteadDungeon.deep().get(i);
+            assertEquals(base.code() + "_DEEP", deep.code());
+            assertTrue(deep.deep());
+            assertTrue(deep.level() > base.level(), deep.code() + " 等级门槛更高");
+            assertTrue(deep.toughBp() > base.toughBp(), deep.code() + " 怪更硬");
+            assertEquals(base.entryFee() * 3, deep.entryFee(), deep.code() + " 门票三倍");
+            assertEquals(base.monsters(), deep.monsters());
+            assertEquals(base.boss(), deep.boss());
+            assertSame(deep, HomesteadDungeon.get(deep.code()));
+            assertEquals(10, HomesteadDungeon.waves(deep, 926L).size());
+        }
     }
 
     @Test void gearCraftLadderGoesOneThreeFiveSevenNineWhileDropPoolsKeepTheOldBands() {
@@ -132,7 +149,7 @@ class HomesteadDungeonTest {
                         int scale=10000*3/(group.size()+1);
                         var foes=new ArrayList<HomesteadDuel.Foe>();
                         for(String code:group) {
-                            foes.add(new HomesteadDuel.Foe(content.action(code).battle(),wave==15&&boss,List.of(),scale));
+                            foes.add(new HomesteadDuel.Foe(content.action(code).battle(),wave==10&&boss,List.of(),scale));
                         }
                         var result=HomesteadDuel.duel(foes,level,equipment,0,HomesteadEngine.mix64(seed+wave),
                                 max,hp,missing->0,HomesteadDuel.BattlePlan.NONE,0).outcome();

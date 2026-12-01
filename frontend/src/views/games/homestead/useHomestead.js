@@ -445,6 +445,8 @@ export function useHomestead() {
               t('games.homestead.enemyMove', { style: styleName(battle.move) }),
             ].join(' · ')
           : '',
+        // 战斗动作只从战斗页发起,工作清单里不再列(入口合并)
+        battle: !!battle,
         defenseRows: battleDefenses(battle, attackStyle.value, state.value?.campaign?.stats).map((entry) => ({
           ...entry,
           name: styleName(entry.type),
@@ -1977,14 +1979,16 @@ export function useHomestead() {
   const devGrantGear = (gearCode, quality, enhance) => runOp(() => homesteadApi.devGear(gearCode, quality, enhance))
 
   const campaign = computed(() => state.value?.campaign || {})
-  const dungeons = computed(() =>
-    (content.value?.dungeons || []).map((region) => ({
-      ...region,
-      label: pickName(region, locale.value),
-      open: levelOf(region.skill) >= region.level,
-      skillName: pickName(skillMap.value[region.skill], locale.value),
-    })),
-  )
+  /** 地图卡片与战报标签共用一套派生:名字 / 门槛是否够 / 流派名 */
+  const mapRegion = (region) => ({
+    ...region,
+    label: pickName(region, locale.value),
+    open: levelOf(region.skill) >= region.level,
+    skillName: pickName(skillMap.value[region.skill], locale.value),
+  })
+  const dungeons = computed(() => (content.value?.dungeons || []).map(mapRegion))
+  /** 副本是同一批地图的精英版(门槛更高、怪更硬、奖励更好) */
+  const deepDungeons = computed(() => (content.value?.deepDungeons || []).map(mapRegion))
   const arenaClock = computed(() => Number(state.value?.serverNow || 0) + elapsedMs.value)
 
   // ---------- 战斗回放:最近一场的逐回合日志 + 各流派主动技能栏 ----------
@@ -2297,8 +2301,10 @@ export function useHomestead() {
           })
         : [t('games.homestead.textMode.idle')]
     const pct = Math.round((currentAction.value ? progress.value.ratio : serviceProgress.value.ratio) * 100)
+    // 战斗只从战斗页发起,文字模式也不列战斗动作(入口合并)
+    const listedActions = actionRows.value.filter((row) => !row.battle)
     const actionTextRows = actionLines(
-      actionRows.value.map((row, i) => ({
+      listedActions.map((row, i) => ({
         index: i + 1,
         name: row.name,
         timeText: row.per + 's',
@@ -2363,7 +2369,7 @@ export function useHomestead() {
         key: 'actions',
         title: t('games.homestead.textMode.actions'),
         rows: actionTextRows.flatMap((text, i) => {
-          const row = actionRows.value[i]
+          const row = listedActions[i]
           return [
             { text, action: row.state === 'READY' ? { type: 'action', code: row.code } : null },
             ...(row.battleText ? [{ text: [row.battleText, t('games.homestead.weakTo', { types: row.weakText })].join(' · ') }] : []),
@@ -2455,6 +2461,10 @@ export function useHomestead() {
       return
     }
     if (cmd.kind === 'START') {
+      if (actionRows.value.some((one) => one.name === cmd.name && one.battle)) {
+        pushTextLog({ text: t('games.homestead.textMode.battleOnly'), tone: 'warn' })
+        return
+      }
       const row = actionRows.value.find((one) => one.name === cmd.name)
       if (!row) return textNoItem(cmd.name)
       startAction(row.code)
@@ -2579,6 +2589,7 @@ export function useHomestead() {
     AUTO_FOCUS,
     campaign,
     dungeons,
+    deepDungeons,
     arenaClock,
     runDungeon,
     actionMap,

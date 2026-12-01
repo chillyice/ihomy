@@ -41,16 +41,43 @@
         <p v-if="remaining(campaign.reviveAt)">{{ $t('games.homestead.arena.revive', { s: remaining(campaign.reviveAt) }) }}</p>
       </header>
 
-      <!-- 备战:选副本、调装补、排技能,准备好才开打 -->
+      <!-- 备战:选地图 → 选玩法(单挑一只 / 区域十波 / 更难的副本) → 调装补、排技能 -->
       <article v-if="phase === 'PREP'" class="hs-inspector arena-prep">
-        <p class="arena-rule">{{ $t('games.homestead.arena.itinerary', { fee }) }}</p>
-        <p class="arena-note">{{ $t('games.homestead.arena.loopHint') }}</p>
-        <label
-          >{{ $t('games.homestead.tabDungeon') }}
-          <select v-model="selected" class="arena-select">
-            <option v-for="r in dungeons" :key="r.code" :value="r.code">{{ r.label }} · {{ r.skillName }} {{ r.level }}</option>
-          </select>
-        </label>
+        <h3 class="arena-block-title">{{ $t('games.homestead.arena.chooseMap') }}</h3>
+        <div class="arena-maps">
+          <section v-for="group in mapGroups" :key="group.skill" class="arena-map-group">
+            <h4 class="arena-map-school">{{ group.name }}</h4>
+            <div class="arena-map-grid">
+              <button
+                v-for="map in group.maps"
+                :key="map.code"
+                type="button"
+                class="arena-map"
+                :class="{ on: map.code === selected, locked: !map.open }"
+                :disabled="running"
+                @click="selected = map.code"
+              >
+                <b>{{ map.label }}</b>
+                <em>{{ $t('games.homestead.arena.mapLevel', { level: map.level }) }}</em>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="arena-modes" role="group" :aria-label="$t('games.homestead.arena.chooseMode')">
+          <button
+            v-for="item in MODES"
+            :key="item"
+            type="button"
+            class="arena-mode"
+            :class="{ on: mode === item }"
+            :disabled="running"
+            @click="mode = item"
+          >
+            {{ $t('games.homestead.arena.modes.' + item.toLowerCase()) }}
+          </button>
+        </div>
+        <p class="arena-rule">{{ $t('games.homestead.arena.modeRule.' + mode.toLowerCase(), { fee }) }}</p>
         <p>{{ $t('games.homestead.arena.entry', { skill: region.skillName, level: region.level, fee }) }}</p>
         <p v-if="!region.open" class="arena-warn">
           {{ $t('games.homestead.arena.locked', { skill: region.skillName, level: region.level }) }}
@@ -92,48 +119,50 @@
           />
         </details>
 
-        <label
-          >{{ $t('games.homestead.arena.opponent') }}
-          <select v-model="chosen" class="arena-select">
-            <option v-for="code in pool" :key="code" :value="code">
-              {{ monsterName(code) }}{{ code === region.boss ? ' · ' + $t('games.homestead.battleKind.BOSS') : '' }}
-            </option>
-          </select>
-        </label>
-        <template v-if="action">
-          <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
-          <table class="arena-table">
-            <thead>
-              <tr>
-                <th v-for="key in ['style', 'hit', 'evade', 'resist']" :key="key">{{ $t('games.homestead.defenseColumns.' + key) }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in defenses" :key="row.type">
-                <th>{{ styleName(row.type) }}{{ row.equipped ? ' ✓' : '' }}</th>
-                <td>{{ row.hitBp / 100 }}%</td>
-                <td>{{ row.dodgeBp / 100 }}%</td>
-                <td>{{ row.resistBp / 100 }}%</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="hs-recipe-line">
-            <strong>{{ $t('games.homestead.workshop.outputs') }}</strong>
-            <button v-for="item in drops" :key="item" type="button" class="hs-mini" @click="$emit('inspect', item)">
-              {{ itemName(item) }}
-            </button>
-          </div>
+        <template v-if="mode === 'ONE'">
+          <label
+            >{{ $t('games.homestead.arena.opponent') }}
+            <select v-model="chosen" class="arena-select">
+              <option v-for="code in pool" :key="code" :value="code">
+                {{ monsterName(code) }}{{ code === region.boss ? ' · ' + $t('games.homestead.battleKind.BOSS') : '' }}
+              </option>
+            </select>
+          </label>
+          <template v-if="action">
+            <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
+            <table class="arena-table">
+              <thead>
+                <tr>
+                  <th v-for="key in ['style', 'hit', 'evade', 'resist']" :key="key">{{ $t('games.homestead.defenseColumns.' + key) }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in defenses" :key="row.type">
+                  <th>{{ styleName(row.type) }}{{ row.equipped ? ' ✓' : '' }}</th>
+                  <td>{{ row.hitBp / 100 }}%</td>
+                  <td>{{ row.dodgeBp / 100 }}%</td>
+                  <td>{{ row.resistBp / 100 }}%</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="hs-recipe-line">
+              <strong>{{ $t('games.homestead.workshop.outputs') }}</strong>
+              <button v-for="item in drops" :key="item" type="button" class="hs-mini" @click="$emit('inspect', item)">
+                {{ itemName(item) }}
+              </button>
+            </div>
+          </template>
         </template>
 
         <div class="arena-start">
-          <button type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="begin('RUN')">
-            {{ $t('games.homestead.arena.startRun', { fee }) }}
-          </button>
-          <button type="button" class="hs-card-go" :disabled="blocked" @click="begin('ONE')">
+          <button v-if="mode === 'ONE'" type="button" class="hs-card-go" :disabled="blocked" @click="begin()">
             {{ $t('games.homestead.arena.startOne', { name: monsterName(chosen) }) }}
           </button>
+          <button v-else type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="begin()">
+            {{ $t('games.homestead.arena.startRun', { fee }) }}
+          </button>
         </div>
-        <p v-if="coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
+        <p v-if="mode !== 'ONE' && coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
         <p v-if="serviceJob" class="arena-note">{{ $t('games.homestead.arena.serviceBusy') }}</p>
         <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
       </article>
@@ -185,7 +214,7 @@
         <h3>{{ $t('games.homestead.arena.history') }}</h3>
         <details v-for="(report, index) in campaign.reports" :key="report.at + '-' + index" :open="index === 0">
           <summary>
-            {{ report.region ? dungeons?.find((r) => r.code === report.region)?.label : monsterName(report.target) }} ·
+            {{ report.region ? labelOf(report.region) : monsterName(report.target) }} ·
             {{ $t(report.won ? 'games.homestead.arena.win' : 'games.homestead.arena.loss') }} ·
             {{ new Date(report.at).toLocaleTimeString(locale) }}
           </summary>
@@ -249,6 +278,9 @@ import CombatSlotEditor from './CombatSlotEditor.vue'
 const props = defineProps({
   campaign: Object,
   dungeons: Array,
+  deepDungeons: { type: Array, default: () => [] },
+  /** 从左侧流派点进来时,先把该流派的地图选上 */
+  focusSchool: { type: String, default: '' },
   arenaClock: Number,
   runDungeon: Function,
   actionMap: Object,
@@ -279,9 +311,43 @@ const props = defineProps({
 const emit = defineEmits(['inspect', 'update:tab'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
+/** 三种玩法:单挑一只循环打、区域一轮十波、副本(同一张图的精英版) */
+const MODES = ['REGION', 'ONE', 'DEEP']
+const mode = ref('REGION')
 const selected = ref(props.dungeons?.[0]?.code || 'HUNT_1')
 const chosen = ref('')
-const region = computed(() => (props.dungeons || []).find((r) => r.code === selected.value) || props.dungeons?.[0])
+const base = computed(() => (props.dungeons || []).find((r) => r.code === selected.value) || props.dungeons?.[0])
+/** 副本按「原图 + _DEEP」取精英版,怪物与首领相同、门槛与强度更高 */
+const region = computed(() => {
+  const map = base.value
+  if (!map) return undefined
+  if (mode.value !== 'DEEP') return map
+  return (props.deepDungeons || []).find((r) => r.code === map.code + '_DEEP') || map
+})
+/** 地图卡片按流派分组(与采集的地区分栏同一口径) */
+const mapGroups = computed(() => {
+  const order = []
+  const bySchool = new Map()
+  for (const map of props.dungeons || []) {
+    if (!bySchool.has(map.skill)) {
+      bySchool.set(map.skill, { skill: map.skill, name: props.skillName?.(map.skill) || map.skill, maps: [] })
+      order.push(map.skill)
+    }
+    bySchool.get(map.skill).maps.push(map)
+  }
+  return order.map((skill) => bySchool.get(skill))
+})
+/** 战报里的地图码可能是原图也可能是副本,两组都查 */
+const labelOf = (code) => ([...(props.dungeons || []), ...(props.deepDungeons || [])].find((r) => r.code === code) || {}).label || code
+watch(
+  () => props.focusSchool,
+  (school) => {
+    if (!school) return
+    const first = (props.dungeons || []).find((r) => r.skill === school)
+    if (first) selected.value = first.code
+  },
+  { immediate: true },
+)
 const pool = computed(() => (region.value ? [...region.value.monsters, region.value.boss] : []))
 watch(
   pool,
@@ -295,7 +361,7 @@ const monsterName = (code) => pickName(props.actionMap[code]?.battle, locale.val
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
 const defenses = computed(() => battleDefenses(action.value?.battle, props.attackStyle, props.campaign?.stats))
 const drops = computed(() => [...new Set([...(action.value?.yields || []), ...(action.value?.rares || [])].map((x) => x.item))])
-const fee = computed(() => 15 * region.value.tier ** 2)
+const fee = computed(() => Number(region.value?.entryFee) || 15 * (region.value?.tier || 1) ** 2 * (region.value?.deep ? 3 : 1))
 const remaining = (at) => Math.max(0, Math.ceil(((at || 0) - props.arenaClock) / 1000))
 const wait = computed(() => remaining(props.campaign.reviveAt))
 // 服务类工作还占着唯一工作位时不另开:铁匠/兑换做完再来
@@ -305,7 +371,6 @@ const blocked = computed(() => props.busy || !!props.serviceJob || !region.value
 const LOAD_MS = 2400
 const GAP_MS = 1000
 const phase = ref('PREP')
-const mode = ref('RUN')
 // 战场只留最近一份非空日志:播完 ack 清的是服务端那份,面板里的回放还能重看
 const lastBattle = ref(null)
 watch(
@@ -350,10 +415,9 @@ function clearTimers() {
 function switchTab(key) {
   if (!running.value) emit('update:tab', key)
 }
-function begin(which) {
+function begin() {
   if (blocked.value || running.value) return
   clearTimers()
-  mode.value = which
   stopped = false
   doneFor = ''
   endReason.value = ''
@@ -409,7 +473,7 @@ function afterRound() {
     finish('DEFEAT')
     return
   }
-  if (mode.value === 'RUN' && props.coins < fee.value) {
+  if (mode.value !== 'ONE' && props.coins < fee.value) {
     finish('COINS')
     return
   }
@@ -551,6 +615,66 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
 }
 .arena-block-title {
   font-size: 14px;
+}
+.arena-maps {
+  display: grid;
+  gap: 10px;
+}
+.arena-map-school {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.arena-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+.arena-map {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.arena-map b {
+  font-size: 13px;
+}
+.arena-map em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--color-text-secondary);
+}
+.arena-map.on {
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 8%);
+}
+.arena-map.locked {
+  opacity: 0.55;
+}
+.arena-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arena-mode {
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.arena-mode.on {
+  color: var(--color-text);
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 8%);
 }
 .arena-block {
   border: 1px dashed var(--color-border);

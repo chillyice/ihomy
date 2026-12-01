@@ -51,19 +51,26 @@ public final class HomesteadDuel {
      * 一只敌人的模板、它的技能模板与血量档(终局首领 ×1.3)。
      * scaleBp 是整波只数的强度折算:一窝怪总血与总伤害控制在单只的 2~2.5 倍内,
      * 否则三只同时出手会让副本变成数值墙。
+     * toughBp 是更高难度的整体系数(副本精英 16000):同一只怪的血量与伤害一起抬,
+     * 单独一档,不破坏 scaleBp 的只数折算。
      */
-    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp) {
+    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp) {
         public Foe {
             skills = skills == null ? List.of() : List.copyOf(skills);
             scaleBp = scaleBp <= 0 ? 10000 : Math.clamp(scaleBp, 1000, 10000);
+            toughBp = toughBp <= 0 ? 10000 : Math.clamp(toughBp, 1000, 20000);
+        }
+
+        public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp) {
+            this(def, finalBoss, skills, scaleBp, 10000);
         }
 
         public Foe(BattleDef def, boolean finalBoss) {
-            this(def, finalBoss, List.of(), 10000);
+            this(def, finalBoss, List.of(), 10000, 10000);
         }
 
         public long maxHp() {
-            return Math.max(1, enemyMax(def, finalBoss) * scaleBp / 10000);
+            return Math.max(1, enemyMax(def, finalBoss) * scaleBp / 10000 * toughBp / 10000);
         }
     }
 
@@ -228,6 +235,7 @@ public final class HomesteadDuel {
         final boolean finalBoss;
         final List<SkillSlot> skills;
         final int scaleBp;
+        final int toughBp;
         final long maxHp;
         long hp;
         long mp;
@@ -243,6 +251,7 @@ public final class HomesteadDuel {
             this.finalBoss = foe.finalBoss();
             this.skills = foe.skills();
             this.scaleBp = foe.scaleBp();
+            this.toughBp = foe.toughBp();
             this.index = index;
             this.maxHp = foe.maxHp();
             this.hp = this.maxHp;
@@ -623,12 +632,12 @@ public final class HomesteadDuel {
             return Math.clamp(foe.def.move().accuracy - ratings.evadeBp() - evade - blind, 500, HIT_CAP_BP);
         }
 
-        /** 单只怪的裸伤害(终局首领 ×1.15;整波只数按 scaleBp 折算) */
+        /** 单只怪的裸伤害(终局首领 ×1.15;整波只数按 scaleBp、难度按 toughBp 折算) */
         private long foeDamage(FoeState foe) {
             int interval = foe.def.move().interval;
             long base = Math.max(1, (4L + foe.def.power() / 6) * interval / 12 - gear.attrs().def() / 3);
             if (foe.finalBoss) base = Math.max(1, base * 115 / 100);
-            return Math.max(1, base * foe.scaleBp / 10000);
+            return Math.max(1, base * foe.scaleBp / 10000 * foe.toughBp / 10000);
         }
 
         private int foeResistance(FoeState foe) {

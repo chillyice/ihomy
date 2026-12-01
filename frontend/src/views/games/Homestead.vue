@@ -511,6 +511,8 @@
             v-bind="{
               campaign,
               dungeons,
+              deepDungeons,
+              focusSchool: battleSchool,
               arenaClock,
               runDungeon,
               actionMap,
@@ -578,6 +580,7 @@ const {
   attributeSummary,
   campaign,
   dungeons,
+  deepDungeons,
   arenaClock,
   runDungeon,
   actionMap,
@@ -799,6 +802,8 @@ const queuePending = computed(() => (queueRows.value || []).slice(1))
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
+/** 从左侧战斗流派点进战斗页时,让战斗页先选上该流派的地图 */
+const battleSchool = ref('')
 const categories = {
   // 只剩石工按矿脉/石料分栏;加工类手艺改由工作台里「单素材 / 二次加工」分组(见 WorkPane)
   STONE: { primary: 'mining', other: 'stone', codes: ['MINE_IRON_ORE', 'MINE_COAL', 'MINE_JADE', 'DIG_METEOR', 'MINE_STARSTONE'] },
@@ -814,6 +819,8 @@ const sections = computed(() => {
 const visibleActions = computed(() => {
   const group = categories[activeSkill.value]
   return actionRows.value.filter((row) => {
+    // 战斗只从战斗页发起,工作清单里不再列(入口合并)
+    if (row.battle) return false
     // 地区采集属于野外收集,石工也放进「矿脉」那一栏,不跟矿脉/石料编码名单走
     if (row.zone) return section.value === 'work'
     return group
@@ -830,8 +837,15 @@ function navigate(code) {
   if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
     pane.value = code
   } else if (skillRows.value.some((s) => s.code === code)) {
-    selectedSkill.value = code
-    pane.value = 'WORK'
+    const row = skillRows.value.find((s) => s.code === code)
+    if (row?.group === 'combat') {
+      // 战斗技能并进战斗页:点哪个流派就先把那张地图选上
+      battleSchool.value = code
+      pane.value = 'DUNGEON'
+    } else {
+      selectedSkill.value = code
+      pane.value = 'WORK'
+    }
   } else pane.value = code
 }
 /** 详情里的来源/用途:物品就地换一份详情,技能与页签直接跳过去 */
