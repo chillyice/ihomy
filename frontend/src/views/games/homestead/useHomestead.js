@@ -87,8 +87,8 @@ export function useHomestead() {
   const busy = ref(false)
   const syncing = ref(false)
   const contentLoading = ref(false)
-  /** 六个页签共用一个状态:工作与工具两页左侧还要挂门类栏 */
-  const pane = ref('WORK')
+  /** 图形模式从小院开工，详细玩法和文字模式继续共用原有导航。 */
+  const pane = ref('VILLAGE')
   const selectedSkill = ref('')
   const filterFamily = ref('ALL')
 
@@ -395,15 +395,16 @@ export function useHomestead() {
   /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就算二次加工 */
   const processedItems = computed(() => processedItemCodes(content.value?.skills, content.value?.actions))
 
-  const actionRows = computed(() =>
-    activeActions.value.map((def) => {
+  const stateOfAction = (def) => actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
+  const buildActionRows = (defs) =>
+    defs.map((def) => {
       const level = levelOf(def.skill)
       const own = bonusOf(def.code)
       const perItem = msPerItem(def, level, own.speedBp)
       const inputs = def.inputs || []
       const missing = inputs.filter((need) => (inventory.value[need.item] || 0) < need.qty)
       const amountText = (need) => `${itemName(need.item)} ×${need.qty}`
-      const state_ = actionState(def, level, inventory.value, buildingLevel(def.requireBuilding))
+      const state_ = stateOfAction(def)
       const tool = toolOf(def)
       const tier = tool ? tierByTool.value[tool.code] || 0 : 0
       const rares = def.rares || (def.rare ? [def.rare] : [])
@@ -419,6 +420,7 @@ export function useHomestead() {
       const battle = def.battle || null
       return {
         code: def.code,
+        skill: def.skill,
         name: pickName(def, locale.value),
         level: Number(def.level) || 1,
         xp: xpText(def.xp, own.xpBp),
@@ -456,7 +458,17 @@ export function useHomestead() {
           .map(([type]) => styleName(type))
           .join(listSep.value),
       }
-    }),
+    })
+  const actionRows = computed(() => buildActionRows(activeActions.value))
+
+  // 首页每处只摆一件可开工的入门工作；目录按等级排好，库存与场地变化只重新挑选。
+  const idleCandidates = computed(() =>
+    ['WOOD', 'FISHING', 'COOKING', 'FARM'].map((skill) =>
+      (content.value?.actions || []).filter((def) => def.skill === skill && !def.zone && !def.battle).sort((a, b) => a.level - b.level),
+    ),
+  )
+  const idleChoices = computed(() =>
+    buildActionRows(idleCandidates.value.map((group) => group.find((def) => stateOfAction(def) === 'READY') || group[0]).filter(Boolean)),
   )
 
   // ---------- 技能动作队列(队头就是正在做的那件) ----------
@@ -2011,9 +2023,7 @@ export function useHomestead() {
   const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
   const startAction = async (code, times = 0) => {
     const def = actionMap.value[code]
-    if (!def) return
-    const next = actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
-    if (next !== 'READY') return
+    if (!def || stateOfAction(def) !== 'READY') return
     const res = await runOp((key) => homesteadApi.action(code, times, key))
     // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
     const drink = res?.carryUsed?.item
@@ -2025,9 +2035,7 @@ export function useHomestead() {
   /** 把动作排到队尾(队头=正在做);队满时服务端会拒绝并提示 */
   const enqueueAction = async (code, times = 0) => {
     const def = actionMap.value[code]
-    if (!def) return
-    const next = actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
-    if (next !== 'READY') return
+    if (!def || stateOfAction(def) !== 'READY') return
     await runOp((key) => homesteadApi.queue(code, times, key))
   }
   /** 花铜板给队列加一格 */
@@ -2674,6 +2682,9 @@ export function useHomestead() {
     etaText,
     buffRows,
     actionRows,
+    idleChoices,
+    progress,
+    inventory,
     market,
     marketBonusPercent,
     marketOrders,

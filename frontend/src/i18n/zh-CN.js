@@ -1652,6 +1652,18 @@ export default {
     },
     homestead: {
       title: '瓦舍炊烟',
+      village: {
+        map: '我的小院',
+        choose: '选件活儿',
+        more: '更多玩法',
+        ready: '准备开工',
+        stock: '库存',
+        cycle: '每次耗时',
+        output: '每次产出',
+        progress: '本轮进度',
+        seconds: '{n} 秒',
+        offline: '离开小院后，手里的活也会继续。',
+      },
       desc: '拾柴、垂钓、做饭、打家具，关掉页面也慢慢攒',
       coins: '铜板',
       points: '积分',

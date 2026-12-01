@@ -11,45 +11,49 @@
       />
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
-    <template v-else>
-      <!-- 采集:先挑地区(点一下就进这一带),再摆这一带的活;最后一块是这个地区本身,扫一片随机出一件 -->
-      <div v-if="regions.length" class="hs-regions">
-        <div class="hs-region-pick" role="group" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
+    <div v-else class="hs-bench-list">
+      <section v-if="regions.length">
+        <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.ZONE') }}</h3>
+        <div class="hs-work-choices" role="group" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
           <button
             v-for="group in regions"
             :key="group.key"
             type="button"
-            class="hs-filter-chip hs-region-chip"
+            class="hs-filter-chip work-stop"
             :class="{ 'is-on': group.key === region?.key, 'is-locked': group.locked }"
             :aria-pressed="group.key === region?.key"
             @click="pickRegion(group)"
           >
-            {{ group.name }}
+            <el-icon aria-hidden="true"><Lock v-if="group.locked" /><Location v-else /></el-icon>
+            <span>{{ group.name }}</span>
             <small v-if="group.locked">{{ $t('games.homestead.level', { n: group.level }) }}</small>
           </button>
         </div>
-        <ItemTiles :rows="regionTiles" :selected="row?.code" :label="region?.name" @select="chosen = $event.code" />
-      </div>
-      <div v-else-if="staged.length > 1" class="hs-bench-list">
-        <section v-for="group in staged" :key="group.stage" class="hs-bench-group">
-          <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.' + group.stage) }}</h3>
-          <ItemTiles
-            :rows="group.tiles"
-            :selected="row?.code"
-            :label="$t('games.homestead.workshop.stage.' + group.stage)"
-            @select="chosen = $event.code"
-          />
-        </section>
-      </div>
-      <ItemTiles v-else :rows="tiles" :selected="row?.code" :label="$t('games.homestead.tabWork')" @select="chosen = $event.code" />
-    </template>
+      </section>
+      <section v-for="group in tileGroups" :key="group.key">
+        <h3 v-if="group.heading" class="hs-sub">{{ group.label }}</h3>
+        <ItemTiles class="work-cards" :rows="group.tiles" :selected="row?.code" :label="group.label" @select="chosen = $event.code">
+          <template #default="{ row: job }">
+            <span class="work-name">
+              <el-icon aria-hidden="true">
+                <Timer v-if="job.current" /><Lock v-else-if="job.state === 'LOCKED'" /><Location v-else-if="job.zone" /><Box v-else />
+              </el-icon>
+              {{ job.name }}
+            </span>
+            <small>{{ job.tagText || job.badge }}</small>
+          </template>
+        </ItemTiles>
+      </section>
+    </div>
     <article v-if="row" class="hs-inspector">
       <header class="hs-card-head">
-        <b class="hs-card-name">{{ row.name }}</b>
+        <h3 class="hs-card-name">{{ row.name }}</h3>
         <span class="hs-card-lv">{{ $t('games.homestead.level', { n: row.level }) }}</span>
       </header>
       <p v-if="row.state !== 'READY'" class="hs-card-tag" :class="'is-' + row.state.toLowerCase()">{{ row.tagText }}</p>
-      <p class="hs-card-line">{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}</p>
+      <p class="hs-card-line work-metrics">
+        <el-icon aria-hidden="true"><Timer /></el-icon>{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}
+      </p>
       <template v-if="row.battleText">
         <p class="hs-card-line is-battle">{{ row.battleText }} · {{ $t('games.homestead.weakTo', { types: row.weakText }) }}</p>
         <details class="hs-defenses">
@@ -77,7 +81,13 @@
       </template>
       <div v-if="row.inputs.length" class="hs-recipe-line">
         <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
-        <button v-for="need in row.inputs" :key="need.item" class="hs-mini" @click="$emit('inspect', need.item)">
+        <button
+          v-for="need in row.inputs"
+          :key="need.item"
+          class="hs-mini"
+          :class="{ 'hs-short': need.have < need.qty }"
+          @click="$emit('inspect', need.item)"
+        >
           {{ need.name }} · {{ need.have }} / {{ need.qty }}
         </button>
       </div>
@@ -154,6 +164,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Box, Location, Lock, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
 import { buildRegions } from './workRegions'
@@ -182,11 +193,6 @@ const runTimesValue = computed(() => {
   if (!Number.isFinite(n) || n <= 0) return 0
   return Math.min(n, 9999)
 })
-const row = computed(
-  () =>
-    props.actionRows.find((r) => r.code === chosen.value) ||
-    (props.picker ? null : props.actionRows.find((r) => r.current) || props.actionRows[0]),
-)
 const pickerRows = computed(() => props.actionRows.filter((r) => r.inputs.some((need) => Number(need.have) > 0)))
 const pickerGroups = computed(() => [
   {
@@ -219,53 +225,69 @@ const staged = computed(() => {
 // 采集地区:同阶的单采工作、特产与地区动作合成一块,先挑地区再挑活
 const regions = computed(() => (props.zoneSplit ? buildRegions(props.actionRows) : []))
 const pickedRegion = ref('')
-const runningRegion = computed(() => props.actionRows.find((r) => r.zone && r.current)?.code || '')
 const region = computed(() => {
-  if (!regions.value.length) return null
-  const code = pickedRegion.value || runningRegion.value
-  return regions.value.find((group) => group.key === code) || regions.value.find((group) => !group.locked) || regions.value[0]
+  return (
+    regions.value.find((group) => group.key === pickedRegion.value) ||
+    regions.value.find((group) => group.zone.current || group.rows.some((r) => r.current)) ||
+    regions.value.find((group) => !group.locked) ||
+    regions.value[0]
+  )
 })
-const regionTiles = computed(() => {
+const tileGroups = computed(() => {
   const group = region.value
-  return group ? [...group.rows, group.zone].map(tile) : []
+  if (group) return [{ key: group.key, label: group.name, heading: true, tiles: [...group.rows, group.zone].map(tile) }]
+  if (staged.value.length)
+    return staged.value.map((part) => ({
+      key: part.stage,
+      label: t('games.homestead.workshop.stage.' + part.stage),
+      heading: true,
+      tiles: part.tiles,
+    }))
+  return [{ key: 'all', label: t('games.homestead.tabWork'), tiles: tiles.value }]
+})
+const row = computed(() => {
+  const group = region.value
+  const choices = group ? [...group.rows, group.zone] : props.actionRows
+  return choices.find((r) => r.code === chosen.value) || (props.picker ? null : choices.find((r) => r.current) || choices[0])
 })
 function pickRegion(group) {
   pickedRegion.value = group.key
   const first = group.rows.find((one) => one.state === 'READY') || group.rows[0]
-  if (first) chosen.value = first.code
+  chosen.value = (first || group.zone).code
 }
 </script>
 
 <style scoped>
-/* 采集:上面一排地区(点一下就进这一带),下面摆这一带的活 */
-.hs-regions {
-  display: grid;
-  gap: 8px;
-  align-content: start;
+.work-stop,
+.work-name,
+.work-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
-.hs-region-pick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.work-cards.hs-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
 }
-.hs-region-chip {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
+.hs-bench-list .work-cards :deep(.hs-tile) {
+  align-content: center;
+  justify-items: start;
+  min-height: 52px;
+  padding: 6px 9px;
+  gap: 3px;
+  text-align: start;
+  background: var(--color-card);
+  box-shadow: none;
 }
-.hs-region-chip small {
-  margin-left: 4px;
-  font-size: 10px;
-  color: var(--color-text-tertiary);
+.hs-bench-list .work-cards :deep(.hs-tile.is-chosen) {
+  border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 9%, var(--color-card));
 }
-.hs-region-chip.is-locked {
-  opacity: 0.55;
+.work-name {
+  font-weight: 650;
 }
-.hs-region-chip.is-locked:hover,
-.hs-region-chip.is-locked.is-on {
-  opacity: 1;
+.work-cards small {
+  color: var(--color-text-secondary);
 }
-
 .hs-defenses summary {
   cursor: pointer;
 }
@@ -286,22 +308,26 @@ function pickRegion(group) {
 /* 开工一行:左边「执行 x 次」,右边开工/收工;空着就一直做 */
 .hs-run-row {
   display: flex;
+  width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-border);
 }
 .hs-runs {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 0 0 auto;
+  flex: 1 0 100%;
   font-size: 11px;
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
 .hs-runs-input {
-  width: 52px;
-  height: 26px;
+  width: 110px;
+  max-width: 55%;
+  height: 30px;
   padding: 0 4px;
   border: 1px solid var(--color-border);
   border-radius: 8px;

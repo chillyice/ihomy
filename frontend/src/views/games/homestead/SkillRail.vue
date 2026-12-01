@@ -1,11 +1,12 @@
 <template>
-  <nav class="hs-navigation" :aria-label="$t('games.homestead.workshop.navigation')">
+  <nav class="hs-navigation" :class="{ 'is-compact': showVillage }" :aria-label="$t('games.homestead.workshop.navigation')">
     <select
       class="hs-nav-select"
       :value="selected"
       :aria-label="$t('games.homestead.workshop.navigation')"
       @change="$emit('select', $event.target.value)"
     >
+      <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
       <optgroup v-for="group in groups" :key="group.key" :label="group.name">
         <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
           {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
@@ -13,6 +14,16 @@
       </optgroup>
     </select>
     <div class="hs-directory">
+      <button
+        v-if="showVillage"
+        class="hs-home-link"
+        type="button"
+        :aria-current="selected === 'VILLAGE' ? 'page' : undefined"
+        @click="$emit('select', 'VILLAGE')"
+      >
+        <el-icon aria-hidden="true"><House /></el-icon>
+        <span>{{ $t('games.homestead.village.map') }}</span>
+      </button>
       <section v-for="group in groups" :key="group.key" :class="'is-' + group.key">
         <h3>{{ group.name }}</h3>
         <button
@@ -23,6 +34,9 @@
           :title="entry.level != null ? xpTitle(entry) : undefined"
           @click="$emit('select', entry.code)"
         >
+          <el-icon v-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
+            <component :is="placeIcons[entry.code]" />
+          </el-icon>
           <span>{{ entry.name }}</span
           ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
           <small v-if="entry.level != null">{{ entry.level }}</small>
@@ -35,10 +49,27 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase, Trophy } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
-const props = defineProps({ skillRows: Array, professions: { type: Array, default: () => [] }, selected: String, workingSkill: String })
+const props = defineProps({
+  skillRows: Array,
+  professions: { type: Array, default: () => [] },
+  selected: String,
+  workingSkill: String,
+  showVillage: Boolean,
+})
 defineEmits(['select'])
 const { t } = useI18n()
+const placeIcons = {
+  YARD: OfficeBuilding,
+  BAG: Suitcase,
+  CODEX: Reading,
+  GEAR: SetUp,
+  SHOP: Shop,
+  QUEST: Flag,
+  EXPLORE: Compass,
+  DUNGEON: Trophy,
+}
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
 const xpPercent = (entry) => {
   const value = Number(entry.percent)
@@ -266,3 +297,4 @@ const groups = computed(() => {
   }
 }
 </style>
+<style scoped src="./village-directory.css"></style>

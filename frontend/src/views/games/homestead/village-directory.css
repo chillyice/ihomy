@@ -1,0 +1,67 @@
+.hs-navigation.is-compact {
+  --rail-accent: var(--color-green);
+  background: var(--color-card);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+.is-compact h3 {
+  margin: 12px 4px 4px;
+}
+.is-compact h3::before,
+.is-compact h3::after {
+  content: none;
+}
+.is-compact .is-yard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+.is-compact .is-yard h3 {
+  grid-column: 1 / -1;
+}
+.is-compact .is-yard button,
+.is-compact .hs-home-link {
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.is-compact .el-icon {
+  flex: none;
+  font-size: 15px;
+}
+.is-compact button[aria-current] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--rail-accent) 15%, var(--color-card));
+  box-shadow: none;
+}
+.is-compact small {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.is-compact .hs-skill-bar {
+  height: 2px;
+  background: var(--color-border);
+  box-shadow: none;
+}
+.is-compact .hs-skill-bar span {
+  background: var(--rail-accent);
+  box-shadow: none;
+}
+.is-compact button:focus-visible,
+.is-compact select:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+@container (max-width: 680px) {
+  .hs-navigation.is-compact {
+    background: none;
+  }
+  .is-compact .hs-nav-select {
+    min-height: 44px;
+    box-shadow: none;
+  }
+}

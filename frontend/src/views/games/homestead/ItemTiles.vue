@@ -14,8 +14,10 @@
       :aria-pressed="(row.key ?? row.code) === selected"
       @click="select(row, $event)"
     >
-      <span class="hs-tile-name">{{ row.name }}</span>
-      <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
+      <slot :row="row">
+        <span class="hs-tile-name">{{ row.name }}</span>
+        <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
+      </slot>
     </button>
   </div>
 </template>

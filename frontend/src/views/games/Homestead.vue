@@ -197,8 +197,10 @@
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
 
-      <div v-else class="hs-grid">
+      <div v-else class="hs-grid" :class="{ 'is-village': pane === 'VILLAGE' }">
         <SkillRail
+          v-if="pane !== 'VILLAGE'"
+          :show-village="!textMode"
           :skill-rows="skillRows"
           :professions="professions?.rows"
           :selected="pane === 'DUNGEON' && focusProfession ? 'PROF:' + focusProfession : pane === 'WORK' ? activeSkill : pane"
@@ -206,7 +208,20 @@
           @select="navigate"
         />
         <section class="hs-main" :key="pane === 'WORK' ? activeSkill : pane">
-          <details v-if="serviceFinds.length" class="hs-inspector">
+          <IdlePanel
+            v-if="pane === 'VILLAGE'"
+            :choices="idleChoices"
+            :busy="busy"
+            :skill-name="skillName"
+            :inventory="inventory"
+            :activity="villageActivity"
+            :progress-ratio="serviceJob && !currentAction ? serviceProgress.ratio : progress.ratio"
+            :seconds-left="serviceJob && !currentAction ? serviceRemainingSec : remainingSec"
+            @start="startAction"
+            @stop="stopAction"
+            @select="navigate"
+          />
+          <details v-if="pane !== 'VILLAGE' && serviceFinds.length" class="hs-inspector">
             <summary>{{ $t('games.homestead.services.findGuide') }}</summary>
             <p>{{ $t('games.homestead.services.findTrigger.' + serviceFinds[0].serviceSkill, { n: serviceFinds[0].interval }) }}</p>
             <div class="hs-recipe-line">
@@ -231,7 +246,7 @@
             }"
           />
           <CurrentWork
-            v-if="!textMode && (currentAction || serviceJob || queuePending.length || pane === 'WORK')"
+            v-if="pane !== 'VILLAGE' && !textMode && (currentAction || serviceJob || queuePending.length || pane === 'WORK')"
             v-bind="{
               bpToPercent,
               buffRows,
@@ -559,6 +574,7 @@ import TextMode from '@/components/games/TextMode.vue'
 import TextPrompt from './homestead/TextPrompt.vue'
 import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
+import IdlePanel from './homestead/IdlePanel.vue'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
@@ -648,8 +664,11 @@ const {
   currentPerMs,
   currentXp,
   currentYieldText,
+  idleChoices,
+  inventory,
   currentMaterialsOut,
   remainingSec,
+  progress,
   progressStyle,
   serviceJob,
   serviceKindText,
@@ -795,6 +814,29 @@ const {
 } = useHomestead()
 
 const { t } = useI18n()
+watch(textMode, (on) => {
+  if (on && pane.value === 'VILLAGE') pane.value = 'WORK'
+})
+const villageActivity = computed(() => {
+  if (currentAction.value) {
+    const outputs = currentAction.value.yields || []
+    return {
+      name: pickName(currentAction.value, locale.value),
+      skill: currentAction.value.skill,
+      per: perText(currentPerMs.value),
+      yield: currentAction.value.zone ? '' : currentYieldText.value,
+      stock: !currentAction.value.zone && outputs.length === 1 ? inventory.value[outputs[0].item] || 0 : null,
+      paused: currentMaterialsOut.value,
+    }
+  }
+  if (serviceJob.value) {
+    return {
+      name: [serviceKindText(serviceJob.value.kind), serviceTargetName.value].filter(Boolean).join(' · '),
+      per: perText(serviceJob.value.perMs),
+    }
+  }
+  return null
+})
 /** 调试面板开关(仅测试环境按钮可见) */
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
@@ -939,6 +981,10 @@ watch([activeSkill, pane, textMode], () => {
   flex: 1;
   gap: clamp(10px, 2cqw, 26px);
   min-height: 0;
+}
+.hs-grid.is-village {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .hs-bench {
   display: grid;

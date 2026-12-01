@@ -1694,6 +1694,18 @@ export default {
     },
     homestead: {
       title: 'Hearthside Village',
+      village: {
+        map: 'My homestead',
+        choose: 'Choose an activity',
+        more: 'Explore the village',
+        ready: 'Ready to start',
+        stock: 'In storage',
+        cycle: 'Cycle time',
+        output: 'Per cycle',
+        progress: 'Cycle progress',
+        seconds: '{n} s',
+        offline: 'Work continues while you’re away.',
+      },
       desc: 'Gather, fish, cook and craft; progress keeps ticking while you are away',
       coins: 'Coins',
       points: 'Points',
