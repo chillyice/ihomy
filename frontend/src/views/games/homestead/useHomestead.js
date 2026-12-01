@@ -2054,16 +2054,17 @@ export function useHomestead() {
     if (res?.loadoutApplied) ElMessage.success(t('games.homestead.preparation.changed', { n: res.loadoutApplied }))
     // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
     const drink = res?.carryUsed?.item
-    if (!drink) return
+    if (!drink) return res
     const text = t('games.homestead.carry.battleDrink', { item: itemName(drink) })
     if (textMode.value) pushTextLog({ text })
     else ElMessage.info(text)
+    return res
   }
   /** 把动作排到队尾(队头=正在做);队满时服务端会拒绝并提示 */
   const enqueueAction = async (code, times = 0) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
-    await runOp((key) => homesteadApi.queue(code, times, key))
+    return runOp((key) => homesteadApi.queue(code, times, key))
   }
   /** 花铜板给队列加一格 */
   const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
@@ -2239,7 +2240,7 @@ export function useHomestead() {
     reportOpen.value = true
   }
 
-  const goBack = () => router.push('/games')
+  const goBack = () => router.push('/')
 
   // ---------- 随身行囊:装/卸的格位算术只此一处(组件与文字命令共用) ----------
   function packCarry(bagCode, code, qty = 1) {
@@ -2548,6 +2549,7 @@ export function useHomestead() {
   /** Alt+T 切文字/图形;文字模式下 1–9 选动作、空格暂停/继续(焦点在输入框时不接管) */
   function onTextHotkey(event) {
     const el = event.target
+    if (el?.closest?.('[role="dialog"]')) return
     const tag = el && el.tagName ? el.tagName : ''
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el?.isContentEditable
     if (event.altKey && !event.ctrlKey && !event.metaKey && String(event.key || '').toLowerCase() === 't') {

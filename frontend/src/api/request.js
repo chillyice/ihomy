@@ -78,10 +78,11 @@ request.interceptors.request.use(async (config) => {
   return config
 })
 
-// 独立产品页(meta.standalone:/wallpaper、/kada、/bit-pouch)不套 ihomy 外壳、也没有登录页可跳 ——
+// 公开独立产品页没有登录页可跳，需登录的独立游戏仍沿用站内续期与登录流程。
 // 续期失败就地保持未登录,不要把整页顶到 /login(壁纸场景尤其糟:墙上会变成 ihomy 登录页)
 const redirectToLogin = (query) => {
-  if (router.currentRoute.value.meta?.standalone) return
+  const { standalone, requiresAuth } = router.currentRoute.value.meta || {}
+  if (standalone && !requiresAuth) return
   router.push(query ? { name: 'Login', query } : '/login')
 }
 

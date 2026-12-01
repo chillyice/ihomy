@@ -51,7 +51,7 @@
       :arrangement="desk.arrangement"
       :plan="desk.plan"
     />
-    <PawTrail v-if="routeReady && desk.enabled && route.name !== 'Wallpaper'" />
+    <PawTrail v-if="routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'" />
     <div v-if="route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword" class="home-load-error" role="status">
       <span>{{ $t('home.familyLoadFailed') }}</span>
       <el-button text :loading="appStore.loading" @click="appStore.init()">{{ $t('common.retry') }}</el-button>

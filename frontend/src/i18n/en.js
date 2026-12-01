@@ -1753,6 +1753,8 @@ export default {
     },
     homestead: {
       title: 'Hearthside Village',
+      backToSite: 'Back to ihomy',
+      activityDetails: 'Activity details',
       village: {
         map: 'My homestead',
         choose: 'Choose an activity',
@@ -2052,6 +2054,10 @@ export default {
         cd: 'Cooldown {s}s',
       },
       preparation: {
+        recipe: 'Materials & yields',
+        estimate: 'Returns',
+        scouting: 'Opponent',
+        drops: 'Drops',
         multipliers:
           'Enemy HP ×{hp} · Attack ×{attack}. Difficulty bonuses: XP ×{xp}, coins ×{coins}, materials ×{loot}, rare drop rate ×{rare}.',
         noBonuses: 'No bonuses are active for this job.',
@@ -2075,6 +2081,7 @@ export default {
         opponents: 'Opponents on this route',
       },
       professions: {
+        traits: 'Combat traits',
         group: 'Combat attributes',
         title: 'Combat training',
         combatLevel: 'Combat level {n}',
@@ -2165,6 +2172,8 @@ export default {
       battleKind: { NORMAL: 'Common', ELITE: 'Elite', BOSS: 'Boss' },
       battleEnemy: 'Enemy power {p}',
       arena: {
+        summary: 'Summary',
+        waves: 'Waves',
         health: 'Health {hp} / {max}',
         hp: 'Health',
         stats: 'Attack {attack} · Speed {speed}× · Crit {crit}% · Hit +{hit}%',
@@ -2222,6 +2231,11 @@ export default {
         reward: 'XP +{xp} · Coins +{coins}',
       },
       battle: {
+        slots: 'Skill slots',
+        addSlot: 'Equip skill',
+        removeSlot: 'Remove skill',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
         tabs: {
           field: 'Prepare',
           stage: 'Arena',

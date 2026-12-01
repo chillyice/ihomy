@@ -1,0 +1,209 @@
+<template>
+  <article v-if="chosen" class="battle-report">
+    <label class="report-picker">
+      <span>{{ $t('games.homestead.arena.history') }}</span>
+      <select :value="chosen.key" @change="selection = $event.target.value">
+        <option v-for="entry in entries" :key="entry.key" :value="entry.key">
+          {{ entry.name }} · {{ $t(entry.report.won ? 'games.homestead.arena.win' : 'games.homestead.arena.loss') }} · {{ entry.time }}
+        </option>
+      </select>
+    </label>
+    <p class="report-summary">
+      <span>{{ $t('games.homestead.preparation.' + (report.difficulty || 'NORMAL')) }}</span>
+      <span v-if="report.loadoutApplied">{{ $t('games.homestead.preparation.changed', { n: report.loadoutApplied }) }}</span>
+      <strong v-if="report.xp || report.coins">{{
+        $t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 })
+      }}</strong>
+    </p>
+    <div class="report-choices">
+      <button v-if="waves.length" type="button" class="hs-mini" aria-haspopup="dialog" @click="show('WAVES')">
+        {{ $t('games.homestead.arena.waves') }} ({{ waves.length }})
+      </button>
+      <button v-if="rewards.length" type="button" class="hs-mini" aria-haspopup="dialog" @click="show('REWARDS')">
+        {{ $t('games.homestead.arena.loot') }} ({{ rewards.length }})
+      </button>
+    </div>
+    <ActionDialog
+      v-model="open"
+      :title="chosen.name + ' · ' + $t(detail === 'WAVES' ? 'games.homestead.arena.waves' : 'games.homestead.arena.loot')"
+    >
+      <div v-if="detail === 'WAVES' && wave" class="report-detail">
+        <label class="report-picker">
+          <span>{{ $t('games.homestead.battle.waveOf', { n: page, total: waves.length }) }}</span>
+          <select v-model="page">
+            <option v-for="(row, index) in waves" :key="index" :value="index + 1">{{ index + 1 }} · {{ monsterName(row.monster) }}</option>
+          </select>
+        </label>
+        <strong v-if="wave.result.attackType">{{ styleName(wave.result.attackType) }}</strong>
+        <p>
+          {{
+            $t('games.homestead.arena.wave', {
+              hp: wave.result.hp,
+              damage: wave.result.damage,
+              taken: wave.result.damageTaken ?? 0,
+              hits: wave.result.hits,
+              misses: wave.result.swings - wave.result.hits,
+              crits: wave.result.crits,
+              meals: wave.result.meals,
+            })
+          }}
+        </p>
+      </div>
+      <div v-else class="report-detail">
+        <div v-for="row in pageRewards" :key="row.key" class="report-reward">
+          <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">{{ row.name }}</button>
+          <span v-else>{{ row.name }}</span
+          ><strong>{{ row.value }}</strong>
+        </div>
+      </div>
+      <template v-if="pageCount > 1" #footer>
+        <el-pagination
+          size="small"
+          layout="prev, slot, next"
+          :page-size="1"
+          :total="pageCount"
+          v-model:current-page="page"
+          class="report-pages"
+        >
+          <span>{{ page }} / {{ pageCount }}</span>
+        </el-pagination>
+      </template>
+    </ActionDialog>
+  </article>
+  <p v-else class="hs-inspector">{{ $t('games.homestead.battle.noReports') }}</p>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import ActionDialog from './ActionDialog.vue'
+
+const props = defineProps({
+  reports: { type: Array, default: () => [] },
+  itemName: { type: Function, required: true },
+  gearName: { type: Function, required: true },
+  monsterName: { type: Function, required: true },
+  regionName: { type: Function, required: true },
+  styleName: { type: Function, required: true },
+})
+defineEmits(['inspect'])
+const { locale, t } = useI18n()
+const selection = ref('')
+const entries = computed(() =>
+  (props.reports || []).map((report) => ({
+    key: [report.at, report.region, report.target, report.sequence].join('/'),
+    report,
+    name: report.region ? props.regionName(report.region) : props.monsterName(report.target),
+    time: new Date(report.at).toLocaleTimeString(locale.value),
+  })),
+)
+const chosen = computed(() => entries.value.find((entry) => entry.key === selection.value) || entries.value[0])
+const report = computed(() => chosen.value?.report)
+const waves = computed(() => report.value?.waves || [])
+const rewards = computed(() => {
+  const result = report.value
+  if (!result) return []
+  return [
+    ...Object.entries(result.loot || {}).map(([item, qty]) => ({
+      key: 'item:' + item,
+      item,
+      name: props.itemName(item),
+      value: '×' + qty,
+    })),
+    ...(result.gear ? [{ key: 'gear', name: props.gearName(result.gear), value: '×1' }] : []),
+    ...Object.entries(result.professionXp || {}).map(([code, xp]) => ({
+      key: 'profession:' + code,
+      name: t('games.homestead.professions.gains') + ' · ' + t('games.homestead.professions.' + code),
+      value: '+' + xp,
+    })),
+  ]
+})
+const detail = ref('WAVES')
+const open = ref(false)
+const page = ref(1)
+const rewardsPerPage = 3
+const pageRewards = computed(() => rewards.value.slice((page.value - 1) * rewardsPerPage, page.value * rewardsPerPage))
+const pageCount = computed(() => (detail.value === 'WAVES' ? waves.value.length : Math.ceil(rewards.value.length / rewardsPerPage)))
+const wave = computed(() => waves.value[page.value - 1])
+function show(kind) {
+  selection.value = chosen.value.key
+  detail.value = kind
+  page.value = 1
+  open.value = true
+}
+watch(
+  () => chosen.value?.key,
+  () => {
+    open.value = false
+    page.value = 1
+  },
+)
+</script>
+
+<style scoped>
+.battle-report,
+.report-detail {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+}
+.report-picker,
+.report-summary,
+.report-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.report-picker {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.report-picker select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+}
+.report-summary,
+.report-detail p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.report-reward {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+.report-reward strong,
+.report-pages {
+  font-variant-numeric: tabular-nums;
+}
+.report-pages {
+  justify-content: center;
+  gap: 8px;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .battle-report {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+  }
+  .report-summary {
+    grid-area: 2/1 / auto/-1;
+  }
+  .report-choices {
+    grid-area: 1/2;
+  }
+}
+</style>

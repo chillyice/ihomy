@@ -70,7 +70,7 @@
             {{ $t('games.newGame') }}
           </el-button>
           <el-button
-            v-if="!roomMode"
+            v-if="viewControls && !roomMode"
             class="gs-icon-btn gs-fullscreen"
             size="small"
             round
@@ -82,6 +82,7 @@
             <el-icon><FullScreen /></el-icon>
           </el-button>
           <el-button
+            v-if="viewControls"
             class="gs-icon-btn gs-wide"
             size="small"
             round
@@ -182,6 +183,7 @@ const props = defineProps({
   /** 返回按钮文案,缺省「返回」 */
   backLabel: { type: String, default: '' },
   showBack: { type: Boolean, default: true },
+  viewControls: { type: Boolean, default: true },
   /** 是否把页面锁成一屏高(牌桌类自己算高度的页面传 false) */
   fit: { type: Boolean, default: true },
   /** 页面自身管高度与滚动(与 .game-page-readable 同义) */

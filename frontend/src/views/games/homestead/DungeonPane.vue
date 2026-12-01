@@ -1,5 +1,5 @@
 <template>
-  <section v-if="region" class="arena">
+  <section v-if="region" class="arena" :data-phase="phase" :data-tab="tab">
     <ProfessionSheet
       v-if="professions?.rows?.length"
       :professions="professions"
@@ -23,161 +23,124 @@
     </nav>
 
     <template v-if="tab === 'FIELD'">
-      <header class="hs-inspector">
+      <header v-if="phase === 'PREP'" class="arena-health">
         <b>{{ $t('games.homestead.arena.health', { hp: campaign.hp, max: campaign.maxHp }) }}</b>
         <progress :value="campaign.hp" :max="campaign.maxHp" :aria-label="$t('games.homestead.arena.hp')" />
-        <p v-if="campaign.stats">
-          {{ styleName(attackStyle) }} ·
-          {{
-            $t('games.homestead.arena.stats', {
-              attack: campaign.attack?.[region.skill],
-              speed: +(campaign.stats.speedBp / 10000).toFixed(2),
-              crit: (professions?.derived?.critBp ?? campaign.stats.critBp) / 100,
-              hit: campaign.stats.hitBonusBp / 100,
-            })
-          }}
-        </p>
-        <p v-if="campaign.stats">
-          {{
-            $t('games.homestead.arena.protection', {
-              evade: campaign.stats.evadeBp / 100,
-              armor: campaign.stats.physicalResistBp / 100,
-              ward: campaign.stats.magicResistBp / 100,
-            })
-          }}
-        </p>
-        <p v-if="remaining(campaign.reviveAt)">{{ $t('games.homestead.arena.revive', { s: remaining(campaign.reviveAt) }) }}</p>
+        <small v-if="wait">{{ $t('games.homestead.arena.revive', { s: wait }) }}</small>
       </header>
 
       <article v-if="phase === 'PREP'" class="arena-prep">
-        <nav class="arena-destinations" :aria-label="$t('games.homestead.arena.chooseMap')">
-          <button
-            v-for="map in dungeons"
-            :key="map.code"
-            type="button"
-            class="hs-filter-chip"
-            :aria-pressed="selected === map.code"
-            :class="{ 'is-on': selected === map.code }"
-            @click="selectMap(map.code)"
-          >
-            {{ map.rank }} · {{ map.label }}
-          </button>
-          <button
-            type="button"
-            class="hs-filter-chip"
-            :class="{ 'is-on': selected === 'DEEP' }"
-            :aria-pressed="selected === 'DEEP'"
-            @click="selectMap('DEEP')"
-          >
-            {{ $t('games.homestead.arena.modes.deep') }}
-          </button>
-        </nav>
-        <div class="hs-bench">
-          <ItemTiles :rows="tiles" :selected="chosen" :label="$t('games.homestead.arena.opponent')" @select="chosen = $event.code" />
-          <div class="hs-inspector">
-            <h3>{{ mode === 'ONE' ? monsterName(chosen) : region.label }}</h3>
-            <p>{{ $t('games.homestead.arena.modeRule.' + mode.toLowerCase(), { fee }) }}</p>
-            <p v-if="multipliers">{{ $t('games.homestead.preparation.multipliers', multipliers) }}</p>
-            <p class="arena-note">{{ $t('games.homestead.arena.prepGear', { style: styleName(attackStyle) }) }}</p>
-            <details class="arena-block">
-              <summary>{{ $t('games.homestead.arena.prepCarry') }}</summary>
-              <CarryDock
-                v-if="carryBags.length"
-                :bags="carryBags"
-                :carryables="carryables"
-                :auto-used-text="carryAutoText"
-                :busy="busy"
-                @pack="packCarry"
-                @unpack="unpackCarry"
-                @use="useCarry"
-              />
-              <p v-else class="arena-note">{{ $t('games.homestead.arena.prepCarryEmpty') }}</p>
-            </details>
-            <details v-if="prepRow" class="arena-block">
-              <summary>{{ $t('games.homestead.arena.prepSkills', { school: skillName(region.skill) }) }}</summary>
-              <CombatSlotEditor
-                :row="prepRow"
-                :title="skillName(region.skill)"
-                :draft="draft[prepRow.school]"
-                :saved="saved[prepRow.school]"
-                :max-slots="combatSkills?.maxSlots || 5"
-                :max-level="combatSkills?.maxLevel || 1"
-                :skill-title-of="skillTitleOf"
-                :busy="busy"
-                @move="(i, step) => move(prepRow.school, i, step)"
-                @remove="(i) => removeSlot(prepRow.school, i)"
-                @toggle="(one) => toggle(prepRow, one)"
-                @save="saveSlots(prepRow.school, $event)"
-                @reset="resetSlots(prepRow.school)"
-                @learn="(code) => learnCombatSkill?.(code)"
-              />
-            </details>
+        <label class="arena-map">
+          <el-icon aria-hidden="true"><Location /></el-icon>
+          <span>{{ $t('games.homestead.arena.chooseMap') }}</span>
+          <select :value="selected" @change="selectMap($event.target.value)">
+            <option v-for="map in dungeons" :key="map.code" :value="map.code">{{ map.rank }} · {{ map.label }}</option>
+            <option v-if="deepDungeons.length" value="DEEP">{{ $t('games.homestead.arena.modes.deep') }}</option>
+          </select>
+        </label>
+        <ItemTiles
+          class="arena-targets"
+          :rows="tiles"
+          :selected="prepOpen ? chosen : ''"
+          :label="$t('games.homestead.arena.opponent')"
+          @select="openTarget"
+        >
+          <template #default="{ row }">
+            <BestiaryPortrait :code="selected === 'DEEP' ? 'MAP_DEEP' : row.accent ? 'MAP_RIDGE' : row.code" />
+            <span class="arena-card-name">{{ row.name }}</span>
+            <small v-if="row.badge != null" class="arena-badge">{{ row.badge }}</small>
+          </template>
+        </ItemTiles>
+        <ActionDialog v-model="prepOpen" :title="mode === 'ONE' ? monsterName(chosen) : region.label">
+          <nav class="action-tabs arena-views" :aria-label="$t('games.homestead.arena.prep')">
+            <button
+              v-for="view in prepViews"
+              :key="view"
+              type="button"
+              :aria-pressed="prepTab === view"
+              :class="{ 'is-on': prepTab === view }"
+              @click="prepTab = view"
+            >
+              {{ $t(view) }}
+            </button>
+          </nav>
 
-            <label v-if="mode !== 'ONE'"
-              >{{ $t('games.homestead.preparation.opponents') }}
-              <select v-model="inspectedMonster">
-                <option v-for="code in routeMonsters" :key="code" :value="code">{{ monsterName(code) }}</option>
-              </select>
-            </label>
-            <template v-if="action">
-              <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
-              <table class="arena-table">
-                <thead>
-                  <tr>
-                    <th v-for="key in ['style', 'hit', 'evade', 'resist']" :key="key">{{ $t('games.homestead.defenseColumns.' + key) }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in defenses" :key="row.type">
-                    <th>{{ styleName(row.type) }}{{ row.equipped ? ' ✓' : '' }}</th>
-                    <td>{{ row.hitBp / 100 }}%</td>
-                    <td>{{ row.dodgeBp / 100 }}%</td>
-                    <td>{{ row.resistBp / 100 }}%</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div class="hs-recipe-line">
-                <strong>{{ $t('games.homestead.workshop.outputs') }}</strong>
-                <button v-for="item in drops" :key="item" type="button" class="hs-mini" @click="$emit('inspect', item)">
+          <template v-if="prepTab === prepViews[0]">
+            <div class="action-fields arena-fields">
+              <label>
+                <span>{{ $t('games.homestead.preparation.difficulty') }}</span>
+                <select v-model="difficulty">
+                  <option v-for="key in ['NORMAL', 'HARD', 'NIGHTMARE']" :key="key" :value="key">
+                    {{ $t('games.homestead.preparation.' + key) }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                <span>{{ $t('games.homestead.queue.times') }}</span>
+                <input
+                  v-model="runTimes"
+                  type="number"
+                  min="1"
+                  max="9999"
+                  step="1"
+                  inputmode="numeric"
+                  :placeholder="$t('games.homestead.queue.timesHint')"
+                />
+              </label>
+              <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
+            </div>
+            <p v-if="serviceJob" class="arena-note">{{ $t('games.homestead.arena.serviceBusy') }}</p>
+            <p v-else-if="wait" class="arena-note">{{ $t('games.homestead.arena.revive', { s: wait }) }}</p>
+            <p v-else-if="mode !== 'ONE' && coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
+            <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
+          </template>
+          <template v-else>
+            <div v-if="mode !== 'ONE'" class="action-fields arena-fields">
+              <label>
+                <span>{{ $t('games.homestead.preparation.opponents') }}</span>
+                <select v-model="inspectedMonster">
+                  <option v-for="code in routeMonsters" :key="code" :value="code">{{ monsterName(code) }}</option>
+                </select>
+              </label>
+            </div>
+            <template v-if="prepTab === prepViews[1] && action?.battle">
+              <p class="arena-note">{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
+              <div v-if="defenses.length" class="action-fields arena-fields">
+                <label>
+                  <span>{{ $t('games.homestead.defenseColumns.style') }}</span>
+                  <select :value="defenseRow.type" @change="defenseType = $event.target.value">
+                    <option v-for="row in defenses" :key="row.type" :value="row.type">
+                      {{ styleName(row.type) }}{{ row.equipped ? ' ✓' : '' }}
+                    </option>
+                  </select>
+                </label>
+              </div>
+              <dl v-if="defenseRow" class="arena-defense">
+                <div v-for="stat in defenseStats" :key="stat.key">
+                  <dt>{{ $t('games.homestead.defenseColumns.' + stat.key) }}</dt>
+                  <dd>{{ defenseRow[stat.value] / 100 }}%</dd>
+                </div>
+              </dl>
+            </template>
+            <template v-else-if="prepTab === prepViews[2]">
+              <p v-if="multipliers" class="arena-note">{{ $t('games.homestead.preparation.multipliers', multipliers) }}</p>
+              <div class="action-buttons arena-drops">
+                <button v-for="item in drops" :key="item" type="button" class="hs-mini" @click="inspectDrop(item)">
                   {{ itemName(item) }}
                 </button>
               </div>
             </template>
-
-            <label
-              >{{ $t('games.homestead.preparation.difficulty') }}
-              <select v-model="difficulty">
-                <option v-for="key in ['NORMAL', 'HARD', 'NIGHTMARE']" :key="key" :value="key">
-                  {{ $t('games.homestead.preparation.' + key) }}
-                </option>
-              </select>
-            </label>
-            <label
-              >{{ $t('games.homestead.queue.times') }}
-              <input
-                v-model="runTimes"
-                type="number"
-                min="1"
-                max="9999"
-                step="1"
-                inputmode="numeric"
-                :placeholder="$t('games.homestead.queue.timesHint')"
-              />
-            </label>
-            <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
-            <div class="arena-start">
-              <button v-if="mode === 'ONE'" type="button" class="hs-card-go" :disabled="blocked" @click="begin()">
-                {{ $t('games.homestead.arena.startOne', { name: monsterName(chosen) }) }}
-              </button>
-              <button v-else type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="begin()">
-                {{ mode === 'DEEP' ? $t('games.homestead.arena.startDeep', { fee }) : $t('games.homestead.arena.startRun', { fee }) }}
-              </button>
-            </div>
-            <p v-if="mode !== 'ONE' && coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
-            <p v-if="serviceJob" class="arena-note">{{ $t('games.homestead.arena.serviceBusy') }}</p>
-            <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
-          </div>
-        </div>
+          </template>
+          <template #footer>
+            <button type="button" class="hs-card-go" :disabled="blocked" @click="begin">
+              {{
+                mode === 'ONE'
+                  ? $t('games.homestead.arena.startOne', { name: monsterName(chosen) })
+                  : $t(mode === 'DEEP' ? 'games.homestead.arena.startDeep' : 'games.homestead.arena.startRun', { fee })
+              }}
+            </button>
+          </template>
+        </ActionDialog>
       </article>
 
       <!-- 开打:加载几秒 → 逐轮战斗 → 每轮间隔 1 秒 → 自动下一轮 / 随时终止 -->
@@ -203,16 +166,28 @@
         </p>
         <template v-else>
           <p>{{ endText }}</p>
-          <div v-if="lootRows.length" class="hs-recipe-line">
-            <strong>{{ $t('games.homestead.arena.loot') }}</strong>
-            <button v-for="row in lootRows" :key="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
-              {{ row.name }} ×{{ row.qty }}
+          <div class="arena-results">
+            <label v-if="lootRows.length" class="arena-map">
+              <span>{{ $t('games.homestead.arena.loot') }}</span>
+              <select :value="selectedLoot?.item" @change="lootCode = $event.target.value">
+                <option v-for="row in lootRows" :key="row.item" :value="row.item">{{ row.name }} ×{{ row.qty }}</option>
+              </select>
+            </label>
+            <button v-if="selectedLoot" type="button" class="hs-mini" @click="$emit('inspect', selectedLoot.item)">
+              {{ $t('games.homestead.workshop.itemGuide') }}
             </button>
+            <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
           </div>
-          <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
         </template>
         <p v-if="appliedLoadout">{{ $t('games.homestead.preparation.changed', { n: appliedLoadout }) }}</p>
-        <ProfessionGains v-if="phase === 'GAP' || phase === 'END'" :gains="roundGains" />
+        <button
+          v-if="(phase === 'GAP' || phase === 'END') && Object.keys(roundGains || {}).length"
+          type="button"
+          class="hs-mini arena-gains"
+          @click="showGains(roundGains)"
+        >
+          {{ $t('games.homestead.professions.gains') }}
+        </button>
         <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" @click="stop()">
           {{ $t('games.homestead.arena.stop') }}
         </button>
@@ -222,90 +197,76 @@
     <template v-else-if="tab === 'STAGE'">
       <BattleStage v-if="lastBattle" :battle="lastBattle" :table="battleTable" :name-of="monsterName" :locale="locale" @done="ackBattle" />
       <p v-else class="hs-inspector">{{ $t('games.homestead.battle.empty') }}</p>
-      <ProfessionGains :gains="lastBattle?.professionXp" />
+      <button
+        v-if="Object.keys(lastBattle?.professionXp || {}).length"
+        type="button"
+        class="hs-mini arena-gains"
+        @click="showGains(lastBattle.professionXp)"
+      >
+        {{ $t('games.homestead.professions.gains') }}
+      </button>
     </template>
 
-    <template v-else-if="tab === 'LOG'">
-      <article v-if="campaign.reports?.length" class="hs-inspector">
-        <h3>{{ $t('games.homestead.arena.history') }}</h3>
-        <details v-for="(report, index) in campaign.reports" :key="report.at + '-' + index" :open="index === 0">
-          <summary>
-            {{ report.region ? labelOf(report.region) : monsterName(report.target) }} ·
-            {{ $t(report.won ? 'games.homestead.arena.win' : 'games.homestead.arena.loss') }} ·
-            {{ new Date(report.at).toLocaleTimeString(locale) }}
-          </summary>
-          <ol>
-            <li v-for="(wave, i) in report.waves" :key="i">
-              {{ monsterName(wave.monster) }} · <template v-if="wave.result.attackType">{{ styleName(wave.result.attackType) }} · </template
-              >{{
-                $t('games.homestead.arena.wave', {
-                  hp: wave.result.hp,
-                  damage: wave.result.damage,
-                  taken: wave.result.damageTaken ?? 0,
-                  hits: wave.result.hits,
-                  misses: wave.result.swings - wave.result.hits,
-                  crits: wave.result.crits,
-                  meals: wave.result.meals,
-                })
-              }}
-            </li>
-          </ol>
-          <p>
-            {{ $t('games.homestead.preparation.' + (report.difficulty || 'NORMAL')) }}
-            <span v-if="report.loadoutApplied"> · {{ $t('games.homestead.preparation.changed', { n: report.loadoutApplied }) }}</span>
-          </p>
-          <p v-if="report.xp || report.coins">{{ $t('games.homestead.arena.reward', { xp: report.xp, coins: report.coins }) }}</p>
-          <ProfessionGains :gains="report.professionXp" />
-          <div class="hs-recipe-line">
-            <button v-for="(qty, item) in report.loot" :key="item" class="hs-mini" @click="$emit('inspect', item)">
-              {{ itemName(item) }} ×{{ qty }}
-            </button>
-            <b v-if="report.gear">{{ pickName(gearMap[report.gear], locale) }}</b>
-          </div>
-        </details>
-      </article>
-      <p v-else class="hs-inspector">{{ $t('games.homestead.battle.noReports') }}</p>
-    </template>
+    <BattleReport
+      v-else-if="tab === 'LOG'"
+      :reports="campaign.reports || []"
+      :item-name="itemName"
+      :monster-name="monsterName"
+      :style-name="styleName"
+      :region-name="labelOf"
+      :gear-name="(code) => pickName(gearMap[code], locale)"
+      @inspect="$emit('inspect', $event)"
+    />
 
-    <template v-else-if="tab === 'SKILL'">
-      <article v-for="row in schoolRows" :key="row.school" class="hs-inspector">
-        <CombatSlotEditor
-          :row="row"
-          :title="skillName(row.school)"
-          :draft="draft[row.school]"
-          :saved="saved[row.school]"
-          :max-slots="combatSkills?.maxSlots || 5"
-          :max-level="combatSkills?.maxLevel || 1"
-          :skill-title-of="skillTitleOf"
-          :busy="busy"
-          @move="(i, step) => move(row.school, i, step)"
-          @remove="(i) => removeSlot(row.school, i)"
-          @toggle="(one) => toggle(row, one)"
-          @save="saveSlots(row.school, $event)"
-          @reset="resetSlots(row.school)"
-          @learn="(code) => learnCombatSkill?.(code)"
-        />
-      </article>
-    </template>
+    <div v-else-if="tab === 'SKILL'" class="arena-schools">
+      <CombatSlotEditor
+        v-for="row in schoolRows"
+        :key="row.school"
+        :row="row"
+        :title="skillName(row.school)"
+        :draft="draft[row.school]"
+        :saved="saved[row.school]"
+        :max-slots="combatSkills?.maxSlots || 5"
+        :max-level="combatSkills?.maxLevel || 1"
+        :skill-title-of="skillTitleOf"
+        :busy="busy"
+        @move="(i, step) => move(row.school, i, step)"
+        @remove="(i) => removeSlot(row.school, i)"
+        @toggle="(one) => toggle(row, one)"
+        @save="saveSlots(row.school, $event)"
+        @reset="resetSlots(row.school)"
+        @learn="(code) => learnCombatSkill?.(code)"
+      />
+    </div>
+    <ActionDialog v-model="gainsOpen" :title="$t('games.homestead.professions.gains')">
+      <dl class="arena-gain-values">
+        <div v-for="(xp, code) in displayedGains" :key="code">
+          <dt>{{ $t('games.homestead.professions.' + code) }}</dt>
+          <dd>+{{ xp }}</dd>
+        </div>
+      </dl>
+    </ActionDialog>
   </section>
 </template>
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Location } from '@element-plus/icons-vue'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import BattleStage from './BattleStage.vue'
+import BestiaryPortrait from './BestiaryPortrait.vue'
+import BattleReport from './BattleReport.vue'
 import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import ProfessionSheet from './ProfessionSheet.vue'
-import ProfessionGains from './ProfessionGains.vue'
-import CarryDock from '@/components/games/CarryDock.vue'
+import ActionDialog from './ActionDialog.vue'
 import CombatSlotEditor from './CombatSlotEditor.vue'
 const props = defineProps({
   campaign: Object,
   loadouts: Array,
   professions: Object,
   focusProfession: String,
-  dungeons: Array,
+  dungeons: { type: Array, default: () => [] },
   difficulties: { type: Array, default: () => [] },
   deepDungeons: { type: Array, default: () => [] },
   /** 从左侧流派点进来时,先把该流派的地图选上 */
@@ -329,19 +290,21 @@ const props = defineProps({
   ackBattle: Function,
   saveCombatSlots: Function,
   learnCombatSkill: Function,
-  // 备战用的随身行囊(与装备页同一套意图)
-  carryBags: { type: Array, default: () => [] },
-  carryables: { type: Array, default: () => [] },
-  carryAutoText: { type: String, default: '' },
-  packCarry: Function,
-  unpackCarry: Function,
-  useCarry: Function,
 })
 const emit = defineEmits(['inspect', 'update:tab', 'clear-focus'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
-const selected = ref(props.dungeons?.[0]?.code || 'HUNT_1')
+const selected = ref(props.dungeons?.[0]?.code || '')
 const chosen = ref('')
+const prepOpen = ref(false)
+const prepViews = ['games.homestead.arena.prep', 'games.homestead.preparation.scouting', 'games.homestead.preparation.drops']
+const prepTab = ref(prepViews[0])
+const defenseType = ref('')
+const defenseStats = [
+  { key: 'hit', value: 'hitBp' },
+  { key: 'evade', value: 'dodgeBp' },
+  { key: 'resist', value: 'resistBp' },
+]
 const difficulty = ref('NORMAL')
 const runTimes = ref('')
 const loadoutIndex = ref(null)
@@ -361,28 +324,38 @@ const tiles = computed(() =>
           name: monsterName(code),
           badge: code === region.value.boss ? t('games.homestead.battleKind.BOSS') : null,
         }))
-        .concat([{ code: 'REGION', name: t('games.homestead.arena.regionBadge'), accent: true }]),
+        .concat([{ code: 'REGION', name: region.value?.label, accent: true }]),
 )
 function selectMap(code) {
+  prepOpen.value = false
   selected.value = code
-  chosen.value = code === 'DEEP' ? props.deepDungeons[0]?.code : region.value?.monsters[0]
+  chosen.value = ''
 }
+function openTarget(row) {
+  chosen.value = row.code
+  inspectedMonster.value = routeMonsters.value[0] || ''
+  defenseType.value = ''
+  prepTab.value = prepViews[0]
+  prepOpen.value = targetValid.value
+}
+function inspectDrop(item) {
+  prepOpen.value = false
+  emit('inspect', item)
+}
+watch(
+  () => [...props.dungeons.map((map) => map.code), ...(props.deepDungeons.length ? ['DEEP'] : [])],
+  (codes) => {
+    if (!codes.includes(selected.value)) selectMap(codes[0] || '')
+  },
+  { immediate: true },
+)
 const feeOf = (map) => (map ? Number(map.entryFee) || 15 * map.tier ** 2 * (map.deep ? 3 : 1) : 0)
 /** 战报里的地图码可能是原图也可能是副本,两组都查 */
 const labelOf = (code) => ([...(props.dungeons || []), ...(props.deepDungeons || [])].find((r) => r.code === code) || {}).label || code
 watch(
-  () => props.focusSchool,
-  (school) => {
-    if (!school) return
-    const first = (props.dungeons || []).find((r) => r.skill === school)
-    if (first) selectMap(first.code)
-  },
-  { immediate: true },
-)
-watch(
-  () => region.value?.code,
-  () => {
-    if (!chosen.value) selectMap(selected.value)
+  () => props.focusSchool && props.dungeons.find((map) => map.skill === props.focusSchool)?.code,
+  (code) => {
+    if (code) selectMap(code)
   },
   { immediate: true },
 )
@@ -399,6 +372,17 @@ const action = computed(() => props.actionMap[mode.value === 'ONE' ? chosen.valu
 const monsterName = (code) => pickName(props.actionMap[code]?.battle, locale.value)
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
 const defenses = computed(() => battleDefenses(action.value?.battle, props.attackStyle, props.campaign?.stats))
+const defenseRow = computed(
+  () => defenses.value.find((row) => row.type === defenseType.value) || defenses.value.find((row) => row.equipped) || defenses.value[0],
+)
+const targetValid = computed(() => {
+  if (!region.value) return false
+  if (mode.value === 'DEEP') return chosen.value === region.value.code
+  return selected.value === region.value.code && (mode.value === 'REGION' || (routeMonsters.value.includes(chosen.value) && !!action.value))
+})
+watch([targetValid, () => props.tab], ([valid, tab]) => {
+  if (!valid || tab !== 'FIELD') prepOpen.value = false
+})
 const drops = computed(() => [...new Set([...(action.value?.yields || []), ...(action.value?.rares || [])].map((x) => x.item))])
 const multipliers = computed(() => {
   const grade = props.difficulties.find((one) => one.code === difficulty.value)
@@ -421,7 +405,8 @@ const blocked = computed(
   () =>
     props.busy ||
     !!props.serviceJob ||
-    !region.value ||
+    !targetValid.value ||
+    (mode.value !== 'ONE' && props.coins < fee.value) ||
     wait.value > 0 ||
     (runTimes.value !== '' && (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > 9999)),
 )
@@ -462,6 +447,14 @@ const tally = computed(() =>
   }),
 )
 const lootRows = computed(() => Object.entries(session.loot).map(([item, qty]) => ({ item, qty, name: props.itemName?.(item) || item })))
+const lootCode = ref('')
+const selectedLoot = computed(() => lootRows.value.find((row) => row.item === lootCode.value) || lootRows.value[0])
+const gainsOpen = ref(false)
+const displayedGains = ref({})
+function showGains(gains) {
+  displayedGains.value = gains
+  gainsOpen.value = true
+}
 const endText = computed(() => {
   if (endReason.value === 'DEFEAT') return t('games.homestead.arena.endDefeat', { s: remaining(props.campaign.reviveAt) })
   if (endReason.value === 'COINS') return t('games.homestead.arena.endCoins')
@@ -480,6 +473,7 @@ function switchTab(key) {
 }
 function begin() {
   if (blocked.value || running.value) return
+  prepOpen.value = false
   clearTimers()
   stopped = false
   doneFor = ''
@@ -504,7 +498,17 @@ function begin() {
 async function playRound() {
   if (stopped) return
   const id = sessionId
-  const res = await props.runDungeon?.(region.value.code, mode.value === 'ONE' ? chosen.value : null, difficulty.value, loadoutIndex.value)
+  if (!targetValid.value) {
+    finish('ERROR')
+    return
+  }
+  let res
+  try {
+    res = await props.runDungeon?.(region.value.code, mode.value === 'ONE' ? chosen.value : null, difficulty.value, loadoutIndex.value)
+  } catch {
+    if (!stopped && id === sessionId) finish('ERROR')
+    return
+  }
   const report = res?.battleReport
   if (stopped || id !== sessionId || phase.value === 'PREP') return
   if (!report) {
@@ -576,6 +580,10 @@ function restart() {
   stopped = false
   endReason.value = ''
   phase.value = 'PREP'
+  if (targetValid.value) {
+    prepTab.value = prepViews[0]
+    prepOpen.value = true
+  }
 }
 onBeforeUnmount(() => {
   stopped = true
@@ -599,8 +607,6 @@ watch(
   { immediate: true },
 )
 const schoolRows = computed(() => props.combatSkills?.schools || [])
-/** 备战只编当前副本那一流派;内容表里九个副本都是 HUNT/WARD/EXORCISE 三流之一 */
-const prepRow = computed(() => schoolRows.value.find((row) => row.school === region.value?.skill) || null)
 const skillTitleOf = (code) => pickName(props.battleTable?.get(code), locale.value) || code
 const move = (school, index, step) => {
   const list = draft[school]
@@ -618,30 +624,119 @@ const toggle = (row, one) => {
 }
 const saveSlots = (school, triggers) => props.saveCombatSlots?.(school, [...draft[school]], triggers)
 // 空列表 = 交还服务端默认编排(流派专属在前,再补通用技能)
-const resetSlots = (school) => props.saveCombatSlots?.(school, [])
+async function resetSlots(school) {
+  const result = await props.saveCombatSlots?.(school, [])
+  if (result) draft[school] = []
+}
 </script>
 <style scoped>
-.arena-destinations {
+.arena-schools {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.arena-prep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-content: start;
+  gap: 12px;
+}
+.arena-health,
+.arena-map {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
 }
-.arena-prep select,
-.arena-prep input {
+.arena-map select {
   max-width: 100%;
   color: var(--color-text);
   background: var(--color-card);
   border: 1px solid var(--hs-line);
-  padding: 0.35rem;
+  padding: 5px 8px;
   border-radius: 6px;
+  font: inherit;
 }
-.arena-prep input[type='number'] {
-  width: 7em;
+.arena-targets.hs-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+  width: 100%;
+  min-width: 0;
+  max-width: 62rem;
+}
+.arena-targets :deep(.hs-tile) {
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 2px;
+  min-height: 76px;
+  padding: 5px 4px;
+}
+.arena-card-name {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.arena-badge {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 4px;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+.arena-views {
+  margin-bottom: 12px;
+}
+.arena-fields > label {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.arena-fields :deep(select),
+.arena-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+}
+.arena-drops {
+  flex-wrap: wrap;
+}
+.arena-drops > button {
+  overflow-wrap: anywhere;
+}
+.arena-defense {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  text-align: center;
+}
+.arena-defense dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.arena-defense dd {
+  margin: 3px 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .arena {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   min-width: 0;
+  align-content: start;
 }
 .arena .hs-inspector {
   display: grid;
@@ -650,7 +745,7 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
 }
 .arena progress {
   display: block;
-  width: 100%;
+  width: min(9em, 40%);
   max-width: 100%;
 }
 /* 血量条:粗一号的凹槽条,满格时像仪表盘 */
@@ -745,45 +840,32 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   opacity: 1;
 }
 .arena-note {
+  margin: 8px 0;
   font-size: 12px;
   color: var(--color-text-secondary);
 }
-.arena-block {
-  border: 1px solid var(--hs-line-soft, var(--color-border));
-  border-radius: 10px;
-  padding: 9px 12px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 60%), var(--color-card);
-}
-.arena-block summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-  list-style: none;
-}
-.arena-block summary::-webkit-details-marker {
-  display: none;
-}
-.arena-block summary::before {
-  content: '▸';
-  display: inline-block;
-  margin-inline-end: 6px;
-  color: var(--gs-accent);
-  transition: transform 0.12s ease;
-}
-.arena-block[open] > summary {
-  color: var(--color-text);
-}
-.arena-block[open] > summary::before {
-  transform: rotate(90deg);
-}
-.arena-block[open] > * + * {
-  margin-block-start: 8px;
-}
-.arena-start {
+.arena-results {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 6px;
+}
+.arena-gains {
+  justify-self: start;
+}
+.arena-gain-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  margin: 0;
+}
+.arena-gain-values dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.arena-gain-values dd {
+  margin: 0;
+  font-weight: 650;
 }
 .arena-session-head {
   display: flex;
@@ -827,18 +909,40 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
 .arena-stop {
   justify-self: start;
 }
-.arena-table {
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-.arena-table td,
-.arena-table th {
-  text-align: end;
-}
-.arena-table th:first-child {
-  text-align: start;
-}
 .arena summary {
   cursor: pointer;
+}
+@media (max-width: 680px) {
+  .arena-targets.hs-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-height: 480px) {
+  .arena:is([data-tab='STAGE'], [data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > :deep(.prof-sheet),
+  .arena:is([data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > .arena-tabs {
+    display: none;
+  }
+  .arena .arena-session {
+    gap: 5px;
+  }
+
+  .arena-targets :deep(.hs-tile) {
+    min-height: 56px;
+    padding: 3px 4px;
+  }
+  .arena-views {
+    margin-bottom: 4px;
+  }
+  .arena-note {
+    margin: 3px 0;
+  }
+  .arena-fields :deep(select),
+  .arena-fields input {
+    min-height: 26px;
+    padding-block: 2px;
+  }
+  .arena-defense {
+    margin-top: 3px;
+  }
 }
 </style>

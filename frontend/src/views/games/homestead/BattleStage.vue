@@ -2,8 +2,7 @@
   <section class="bs-stage">
     <header class="bs-head">
       <div class="bs-title">
-        <b>{{ title }}</b>
-        <span class="bs-chip">{{ waveLabel }}</span>
+        <button type="button" class="bs-chip" aria-haspopup="dialog" @click="showDetails('WAVES')">{{ waveLabel }}</button>
         <span>{{ $t('games.homestead.combatTime.seconds', { s: ((current?.atMs || 0) / 1000).toFixed(1) }) }}</span>
       </div>
       <div class="bs-controls">
@@ -12,6 +11,9 @@
         </button>
         <button type="button" class="hs-mini" @click="cycleRate">{{ $t('games.homestead.battle.rate', { n: rate }) }}</button>
         <button type="button" class="hs-mini" @click="skip">{{ $t('games.homestead.battle.skip') }}</button>
+        <button type="button" class="hs-mini" aria-haspopup="dialog" @click="showDetails('LOG')">
+          {{ $t('games.homestead.textMode.log') }}
+        </button>
       </div>
     </header>
     <div class="bs-arena">
@@ -43,28 +45,56 @@
         :paused="!playing"
       />
     </div>
-    <div v-if="casts.length" class="bs-skills">
-      <span
-        v-for="code in casts"
-        :key="code"
-        class="bs-skill"
-        :class="{ cast: lastCast === code, cooling: cooldown(code) > 0 }"
-        :title="skillTitle(code)"
-      >
-        <b>{{ skillName(code) }}</b>
-        <em>{{ $t('games.homestead.battle.manaNeed', { n: skillMp(code) }) }}</em>
-        <i v-if="cooldown(code) > 0">{{ cooldown(code) }}</i>
-      </span>
-    </div>
     <p :key="pulse" class="bs-cast" :class="tone">{{ castLine }}</p>
-    <ol class="bs-feed">
-      <li v-for="row in feed" :key="row.key" :class="row.tone">{{ row.text }}</li>
-    </ol>
-    <div class="bs-waves">
-      <span v-for="(one, index) in waves" :key="index" class="bs-dot" :class="dotClass(index)" :title="dotTitle(one, index)">
-        {{ index + 1 }}
-      </span>
-    </div>
+    <ActionDialog :model-value="detailOpen" :title="foeName" @update:model-value="closeDetails">
+      <template v-if="detailOpen">
+        <div class="action-tabs" role="group" :aria-label="foeName">
+          <button v-for="tab in detailTabs" :key="tab.key" type="button" :aria-pressed="detail === tab.key" @click="chooseDetail(tab.key)">
+            {{ tab.name }}
+          </button>
+        </div>
+        <template v-if="detail === 'LOG'">
+          <ol v-if="history.length" class="bs-history">
+            <li v-for="row in visibleHistory" :key="row.key" :class="row.tone">
+              <small>{{ row.time }}</small> {{ row.text }}
+            </li>
+          </ol>
+          <p v-else class="bs-note">{{ $t('games.homestead.battle.ready') }}</p>
+        </template>
+        <div v-else-if="detail === 'SKILLS' && detailSkill" class="bs-skill-detail">
+          <b
+            >{{ skillName(detailSkill) }}<small v-if="current?.skill === detailSkill"> · {{ $t('games.homestead.current') }}</small></b
+          >
+          <span
+            >{{ $t('games.homestead.battle.manaNeed', { n: skillMp(detailSkill) }) }}
+            <template v-if="cooldown(detailSkill) > 0"> · {{ $t('games.homestead.remaining', { s: cooldown(detailSkill) }) }}</template>
+          </span>
+          <p>{{ skillTitle(detailSkill) }}</p>
+        </div>
+        <div v-else class="bs-wave-list">
+          <div v-for="{ one, index } in visibleWaves" :key="index">
+            <span class="bs-dot" :class="dotClass(index)">{{ index + 1 }}</span>
+            <span>{{ nameOf?.(one.code) || one.name }}</span>
+            <small v-if="dotClass(index) === 'now'">{{ $t('games.homestead.current') }}</small>
+            <small v-else-if="dotClass(index) !== 'todo'">{{
+              $t(dotClass(index) === 'won' ? 'games.homestead.arena.win' : 'games.homestead.arena.loss')
+            }}</small>
+          </div>
+        </div>
+      </template>
+      <template v-if="detailOpen && pageCount > 1" #footer>
+        <el-pagination
+          size="small"
+          layout="prev, slot, next"
+          v-model:current-page="detailPage"
+          :page-size="1"
+          :total="pageCount"
+          class="bs-pages"
+        >
+          <span>{{ detailPage }} / {{ pageCount }}</span>
+        </el-pagination>
+      </template>
+    </ActionDialog>
   </section>
 </template>
 <script setup>
@@ -73,6 +103,7 @@ import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFrames } from '@/utils/games/homesteadBattle.js'
 import BattleBar from './BattleBar.vue'
+import ActionDialog from './ActionDialog.vue'
 
 const props = defineProps({
   battle: Object,
@@ -113,7 +144,6 @@ const title = computed(() => {
 })
 const foeName = computed(() => title.value || t('games.homestead.battle.foe'))
 const waveLabel = computed(() => t('games.homestead.battle.waveOf', { n: cursor.wave + 1, total: waves.value.length || 1 }))
-const lastCast = computed(() => (current.value?.skill ? current.value.skill : ''))
 const castLine = computed(() => {
   const frame = current.value
   if (!frame) return t('games.homestead.battle.ready')
@@ -127,15 +157,59 @@ const tone = computed(() => {
   if (frame.kind === EVENT_KIND.HEAL || frame.kind === EVENT_KIND.EAT) return 'heal'
   return 'hit'
 })
-const feed = computed(() => {
+const detailOpen = ref(false)
+const detail = ref('LOG')
+const detailPage = ref(1)
+let resumeAfterDetails = false
+const detailTabs = computed(() => [
+  { key: 'LOG', name: t('games.homestead.textMode.log') },
+  ...(casts.value.length ? [{ key: 'SKILLS', name: t('games.homestead.battle.tabs.skill') }] : []),
+  { key: 'WAVES', name: t('games.homestead.arena.waves') },
+])
+const history = computed(() => {
+  if (!detailOpen.value || detail.value !== 'LOG') return []
   const rows = []
-  const limit = Math.min(cursor.step + 1, frames.value.length)
-  for (let i = limit - 1; i >= 0 && rows.length < 6; i--) {
-    const frame = frames.value[i]
-    rows.push({ key: i, text: labelOf(frame), tone: toneOf(frame) })
+  for (let w = cursor.wave; w >= 0; w--) {
+    const steps = w === cursor.wave ? frames.value.slice(0, cursor.step + 1) : waveFrames(waves.value[w], props.table)
+    for (let i = steps.length - 1; i >= 0; i--) {
+      rows.push({ key: w + ':' + i, waveIndex: w, frame: steps[i] })
+    }
   }
   return rows
 })
+const rowsPerPage = 3
+const firstRow = computed(() => (detailPage.value - 1) * rowsPerPage)
+const visibleHistory = computed(() =>
+  history.value.slice(firstRow.value, firstRow.value + rowsPerPage).map(({ key, waveIndex, frame }) => {
+    const waveText = t('games.homestead.battle.waveOf', { n: waveIndex + 1, total: waves.value.length })
+    const time = t('games.homestead.combatTime.seconds', { s: (frame.atMs / 1000).toFixed(1) })
+    return { key, time: waveText + ' · ' + time, text: labelOf(frame), tone: toneOf(frame) }
+  }),
+)
+const visibleWaves = computed(() =>
+  waves.value.slice(firstRow.value, firstRow.value + rowsPerPage).map((one, i) => ({ one, index: firstRow.value + i })),
+)
+const detailSkill = computed(() => casts.value[detailPage.value - 1])
+const pageCount = computed(() =>
+  detail.value === 'SKILLS'
+    ? casts.value.length
+    : Math.ceil((detail.value === 'WAVES' ? waves.value.length : history.value.length) / rowsPerPage),
+)
+function chooseDetail(key) {
+  detail.value = key
+  detailPage.value = key === 'WAVES' ? Math.floor(cursor.wave / rowsPerPage) + 1 : 1
+}
+function showDetails(key) {
+  resumeAfterDetails = playing.value
+  if (playing.value) toggle()
+  chooseDetail(key)
+  detailOpen.value = true
+}
+function closeDetails() {
+  detailOpen.value = false
+  if (resumeAfterDetails && !playing.value && !finished.value) toggle()
+  resumeAfterDetails = false
+}
 
 function toneOf(frame) {
   if (frame.kind === EVENT_KIND.HEAL || frame.kind === EVENT_KIND.EAT) return 'heal'
@@ -154,7 +228,7 @@ function skillTitle(code) {
   const desc = pickDesc(def, props.locale)
   const cast = def.castMs ? t('games.homestead.battle.castTime', { s: (Number(def.castMs) / 1000).toFixed(1) }) : ''
   const cd = def.cdMs ? t('games.homestead.combatTime.cd', { s: def.cdMs / 1000 }) : ''
-  return [skillName(code), cast, cd, desc].filter(Boolean).join(' · ')
+  return [cast, cd, desc].filter(Boolean).join(' · ')
 }
 
 const skillMp = (code) => Number(props.table?.get(code)?.mp) || 0
@@ -203,7 +277,6 @@ const dotClass = (index) => {
   if (index < cursor.wave) return waves.value[index]?.won ? 'won' : 'lost'
   return current.value?.kind === EVENT_KIND.END ? (current.value.value > 0 ? 'won' : 'lost') : 'now'
 }
-const dotTitle = (one, index) => (one?.code ? props.nameOf?.(one.code) || one.name : '') + ' · ' + (index + 1)
 
 function schedule(ms) {
   clearTimer()
@@ -264,6 +337,8 @@ const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(p
 
 function restart() {
   clearTimer()
+  detailOpen.value = false
+  resumeAfterDetails = false
   cursor.wave = 0
   cursor.step = -1
   finished.value = !waves.value.length
@@ -327,11 +402,6 @@ onBeforeUnmount(clearTimer)
   align-items: baseline;
   min-width: 0;
 }
-.bs-title b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .bs-chip {
   padding: 0 8px;
   font-size: 12px;
@@ -339,6 +409,9 @@ onBeforeUnmount(clearTimer)
   border: 1px solid var(--color-border);
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
+  min-height: 28px;
+  background: var(--color-card);
+  cursor: pointer;
 }
 .bs-controls {
   display: flex;
@@ -364,48 +437,6 @@ onBeforeUnmount(clearTimer)
   letter-spacing: 0.08em;
   color: var(--color-text-tertiary);
 }
-.bs-skills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.bs-skill {
-  position: relative;
-  display: inline-grid;
-  gap: 1px;
-  padding: 4px 10px;
-  font-size: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card);
-}
-.bs-skill b {
-  font-weight: 600;
-}
-.bs-skill em {
-  font-style: normal;
-  color: var(--color-text-tertiary);
-}
-.bs-skill i {
-  position: absolute;
-  inset: -6px -6px auto auto;
-  min-width: 18px;
-  padding: 0 4px;
-  font-size: 11px;
-  font-style: normal;
-  line-height: 18px;
-  color: var(--color-card);
-  text-align: center;
-  background: var(--color-text-secondary);
-  border-radius: 9px;
-}
-.bs-skill.cooling {
-  opacity: 0.55;
-}
-.bs-skill.cast {
-  border-color: var(--gs-accent);
-  box-shadow: 0 0 0 2px rgba(var(--color-brand-rgb), 0.18);
-}
 .bs-cast {
   min-height: 22px;
   margin: 0;
@@ -428,24 +459,78 @@ onBeforeUnmount(clearTimer)
 .bs-cast.loss {
   color: var(--color-danger);
 }
-.bs-feed {
+.bs-history {
   display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0 0 0 18px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.4;
 }
-.bs-feed li.heal {
+.bs-history small,
+.bs-wave-list small,
+.bs-skill-detail span {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.bs-history small {
+  display: block;
+}
+.bs-history li.heal,
+.bs-history li.win {
   color: var(--color-green);
 }
-.bs-feed li.hit {
-  color: var(--color-text-secondary);
+.bs-history li.loss {
+  color: var(--color-danger);
 }
-.bs-waves {
+.bs-wave-list,
+.bs-skill-detail {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.bs-wave-list > div,
+.bs-pages {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
+}
+.bs-pages {
+  justify-content: center;
+}
+.bs-note,
+.bs-skill-detail p {
+  margin: 6px 0 0;
+}
+.bs-wave-list small {
+  margin-inline-start: auto;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .bs-stage {
+    gap: 4px;
+  }
+  .bs-arena {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .bs-title,
+  .bs-head,
+  .bs-controls {
+    gap: 4px;
+  }
+  .bs-chip,
+  .bs-controls .hs-mini {
+    min-height: 26px;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  .bs-cast {
+    min-height: 18px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
 }
 .bs-dot {
   min-width: 20px;
@@ -488,7 +573,7 @@ onBeforeUnmount(clearTimer)
     animation: none;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 560px) and (orientation: portrait) {
   .bs-arena {
     grid-template-columns: minmax(0, 1fr);
   }

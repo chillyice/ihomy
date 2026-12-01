@@ -9,7 +9,37 @@
           <template v-else-if="serviceJob">{{ serviceKindText(serviceJob.kind) }} · {{ serviceTargetName }}</template>
           <template v-else>{{ $t('games.homestead.idle') }}</template>
         </b>
-        <span class="hs-now-sub">
+        <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
+        <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
+          $t('games.homestead.remaining', { s: currentAction ? remainingSec : serviceRemainingSec })
+        }}</span>
+      </div>
+      <el-button size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
+      <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
+        {{ $t('games.homestead.stop') }}
+      </el-button>
+    </div>
+    <div v-if="currentAction || serviceJob" class="hs-progress">
+      <i v-if="currentAction && !currentMaterialsOut" class="hs-progress-fill" :style="progressStyle"></i>
+      <i v-else-if="serviceJob" class="hs-progress-fill" :style="serviceProgressStyle"></i>
+    </div>
+    <ActionDialog
+      v-model="details"
+      :title="currentAction ? pickName(currentAction, locale) : serviceTargetName || $t('games.homestead.current')"
+    >
+      <div v-if="queuePending.length || buffRows.length" class="action-tabs">
+        <button type="button" :aria-pressed="view === 'summary'" @click="view = 'summary'">
+          {{ $t('games.homestead.arena.summary') }}
+        </button>
+        <button v-if="queuePending.length" type="button" :aria-pressed="view === 'queue'" @click="view = 'queue'">
+          {{ $t('games.homestead.queue.upNext', { n: queuePending.length }) }}
+        </button>
+        <button v-if="buffRows.length" type="button" :aria-pressed="view === 'buffs'" @click="view = 'buffs'">
+          {{ $t('games.homestead.buffs') }}
+        </button>
+      </div>
+      <template v-if="view === 'summary' || (view === 'queue' && !queuePending.length) || (view === 'buffs' && !buffRows.length)">
+        <p>
           <template v-if="currentAction">
             {{ $t('games.homestead.actionMeta', { s: perText(currentPerMs), xp: currentXp }) }}
           </template>
@@ -23,52 +53,35 @@
             }}
           </template>
           <template v-else>{{ $t('games.homestead.idleHint') }}</template>
+        </p>
+        <p v-if="combat && currentAction" class="hs-now-battle">
+          {{ pickName(currentAction?.battle, locale) }} · {{ $t('games.homestead.attackTypes.' + attackStyle) }} ·
+          {{ $t('games.homestead.hitChance', { p: combat.hitBp / 100 }) }}
+        </p>
+        <p v-if="currentYieldText">
+          {{ $t('games.homestead.actionOut', { list: currentYieldText }) }}
+        </p>
+      </template>
+      <div v-else-if="view === 'queue'" class="hs-now-queue">
+        <span v-for="(item, index) in queuePending" :key="index" class="hs-now-queue-item">
+          <b>{{ item.name }}</b>
+          <em>{{
+            item.times ? $t('games.homestead.queue.progress', { done: item.done, n: item.times }) : $t('games.homestead.queue.endless')
+          }}</em>
         </span>
       </div>
-      <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
-        {{ $t('games.homestead.stop') }}
-      </el-button>
-    </div>
-    <p v-if="combat && currentAction" class="hs-now-battle">
-      {{ pickName(currentAction?.battle, locale) }} · {{ $t('games.homestead.attackTypes.' + attackStyle) }} ·
-      {{ $t('games.homestead.hitChance', { p: combat.hitBp / 100 }) }}
-    </p>
-    <div v-if="currentAction || serviceJob" class="hs-progress">
-      <i v-if="currentAction && !currentMaterialsOut" class="hs-progress-fill" :style="progressStyle"></i>
-      <i v-else-if="serviceJob" class="hs-progress-fill" :style="serviceProgressStyle"></i>
-    </div>
-    <div class="hs-now-foot">
-      <span v-if="currentAction && !currentMaterialsOut" class="hs-now-left">
-        {{ $t('games.homestead.remaining', { s: remainingSec }) }}
-      </span>
-      <span v-else-if="serviceJob" class="hs-now-left">
-        {{ $t('games.homestead.serviceJob.left', { s: serviceRemainingSec }) }}
-      </span>
-      <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
-      <span v-else-if="currentYieldText" class="hs-now-out">
-        {{ $t('games.homestead.actionOut', { list: currentYieldText }) }}
-      </span>
-    </div>
-    <div v-if="queuePending.length" class="hs-now-queue">
-      <span class="hs-now-queue-label">{{ $t('games.homestead.queue.upNext', { n: queuePending.length }) }}</span>
-      <span v-for="(item, index) in queuePending" :key="index" class="hs-now-queue-item">
-        <b>{{ item.name }}</b>
-        <em>{{
-          item.times ? $t('games.homestead.queue.progress', { done: item.done, n: item.times }) : $t('games.homestead.queue.endless')
-        }}</em>
-      </span>
-    </div>
-    <div v-if="buffRows.length" class="hs-buffs">
-      <span class="hs-buffs-label">{{ $t('games.homestead.buffs') }}</span>
-      <span v-for="buff in buffRows" :key="buff.item" class="hs-buff" :class="'is-' + buff.kind.toLowerCase()">
-        {{ buff.name }} · {{ $t('games.homestead.buffKind.' + buff.kind) }} +{{ bpToPercent(buff.bp) }}%
-        <em>{{ buff.leftText }}</em>
-      </span>
-    </div>
+      <div v-else class="hs-buffs">
+        <span v-for="buff in buffRows" :key="buff.item" class="hs-buff" :class="'is-' + buff.kind.toLowerCase()">
+          {{ buff.name }} · {{ $t('games.homestead.buffKind.' + buff.kind) }} +{{ bpToPercent(buff.bp) }}%
+          <em>{{ buff.leftText }}</em>
+        </span>
+      </div>
+    </ActionDialog>
   </header>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import ActionDialog from './ActionDialog.vue'
 import { skillArt } from './skillArt.js'
 const props = defineProps({
   bpToPercent: null,
@@ -98,4 +111,10 @@ const props = defineProps({
   stopAction: null,
 })
 const art = computed(() => skillArt[props.currentAction?.skill ?? props.serviceJob?.kind])
+const details = ref(false)
+const view = ref('summary')
+function showDetails() {
+  view.value = 'summary'
+  details.value = true
+}
 </script>

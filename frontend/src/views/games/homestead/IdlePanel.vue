@@ -6,57 +6,46 @@
     </header>
 
     <div v-if="!activity && choices.length" class="idle-skills" role="group" :aria-label="$t('games.homestead.village.choose')">
-      <button
-        v-for="row in choices"
-        :key="row.skill"
-        type="button"
-        :aria-pressed="choice?.skill === row.skill"
-        @click="selected = row.skill"
-      >
+      <button v-for="row in choices" :key="row.skill" type="button" aria-haspopup="dialog" @click="$emit('prepare', row)">
         <img v-if="skillArt[row.skill]" class="idle-art" :src="skillArt[row.skill]" alt="" width="112" height="112" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
-        {{ skillName(row.skill) }}
+        <span class="idle-caption">
+          <strong>{{ row.name }}</strong>
+          <small>{{ skillName(row.skill) }}</small>
+        </span>
       </button>
     </div>
 
-    <article class="idle-work">
+    <button v-else-if="!activity" type="button" class="hearth-primary" @click="$emit('select', 'WORK')">
+      {{ $t('games.homestead.village.choose') }}
+    </button>
+
+    <article v-if="activity" class="idle-work">
       <header class="hearth-job">
-        <img v-if="skillArt[skill]" class="idle-art" :src="skillArt[skill]" alt="" width="112" height="112" />
+        <img v-if="skillArt[activity.skill]" class="idle-art" :src="skillArt[activity.skill]" alt="" width="112" height="112" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
-        <h3>{{ activity?.name || choice?.name || $t('games.homestead.idle') }}</h3>
-        <button v-if="activity" type="button" class="hearth-primary" :disabled="busy" @click="$emit('stop')">
+        <h3>{{ activity.name }}</h3>
+        <button type="button" class="hearth-primary" :disabled="busy" @click="$emit('stop')">
           <el-icon aria-hidden="true"><VideoPause /></el-icon>{{ $t('games.homestead.stop') }}
-        </button>
-        <button
-          v-else-if="choice"
-          type="button"
-          class="hearth-primary"
-          :disabled="busy || choice.state !== 'READY'"
-          @click="$emit('start', choice.code)"
-        >
-          <el-icon aria-hidden="true"><VideoPlay /></el-icon>{{ $t('games.homestead.start') }}
-        </button>
-        <button v-else type="button" class="hearth-primary" @click="$emit('select', 'WORK')">
-          {{ $t('games.homestead.village.choose') }}
         </button>
       </header>
 
-      <dl v-if="activity || choice" class="hearth-detail">
+      <dl class="hearth-detail">
         <div>
           <dt>{{ $t('games.homestead.village.cycle') }}</dt>
-          <dd>{{ $t('games.homestead.village.seconds', { n: activity?.per ?? choice?.per }) }}</dd>
+          <dd>{{ $t('games.homestead.village.seconds', { n: activity.per }) }}</dd>
         </div>
-        <div v-if="output">
+        <div v-if="activity.yield">
           <dt>{{ $t('games.homestead.village.output') }}</dt>
-          <dd>{{ output }}</dd>
+          <dd>{{ activity.yield }}</dd>
         </div>
-        <div v-if="stock != null">
+        <div v-if="activity.stock != null">
           <dt>{{ $t('games.homestead.village.stock') }}</dt>
-          <dd>{{ stock.toLocaleString($i18n.locale) }}</dd>
+          <dd>{{ activity.stock.toLocaleString($i18n.locale) }}</dd>
         </div>
       </dl>
 
-      <div v-if="activity && !activity.paused" class="idle-cycle">
+      <div v-if="!activity.paused" class="idle-cycle">
         <div class="idle-clock">
           <span
             >{{ $t('games.homestead.village.progress') }} <b>{{ percent }}%</b></span
@@ -74,10 +63,7 @@
           <i :style="{ transform: 'scaleX(' + ratio + ')' }" />
         </div>
       </div>
-      <p v-else-if="activity?.paused" class="idle-note">{{ $t('games.homestead.materialsAuto') }}</p>
-      <p v-else-if="choice && choice.state !== 'READY'" class="idle-note">
-        {{ choice.tagText }}<template v-if="choice.missingText"> · {{ choice.missingText }}</template>
-      </p>
+      <p v-else class="idle-note">{{ $t('games.homestead.materialsAuto') }}</p>
     </article>
 
     <footer class="village-foot">
@@ -97,36 +83,24 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, Clock, Handbag, Timer, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+import { ArrowRight, Clock, Handbag, Timer, VideoPause } from '@element-plus/icons-vue'
 import { skillArt } from './skillArt.js'
 
 const props = defineProps({
   choices: { type: Array, required: true },
-  inventory: { type: Object, required: true },
   skillName: { type: Function, required: true },
   activity: Object,
   busy: Boolean,
   progressRatio: Number,
   secondsLeft: Number,
 })
-defineEmits(['start', 'stop', 'select'])
+defineEmits(['prepare', 'stop', 'select'])
 const { t } = useI18n()
-const selected = ref('')
-const choice = computed(
-  () => props.choices.find((row) => row.skill === selected.value) || props.choices.find((row) => row.state === 'READY') || props.choices[0],
-)
-const skill = computed(() => (props.activity ? props.activity.skill : choice.value?.skill))
 const status = computed(() => {
   if (props.activity) return t(props.activity.paused ? 'games.homestead.actionLack' : 'games.homestead.current')
-  return t(choice.value?.state === 'READY' ? 'games.homestead.village.ready' : 'games.homestead.idle')
-})
-const output = computed(() => (props.activity ? props.activity.yield : choice.value?.outputsText))
-const stock = computed(() => {
-  if (props.activity) return props.activity.stock
-  const outputs = choice.value?.outputs
-  return outputs?.length === 1 ? props.inventory[outputs[0].item] || 0 : null
+  return t(props.choices.some((row) => row.state === 'READY') ? 'games.homestead.village.ready' : 'games.homestead.idle')
 })
 const ratio = computed(() => Math.max(0, Math.min(1, Number(props.progressRatio) || 0)))
 const percent = computed(() => Math.round(ratio.value * 100))
@@ -213,11 +187,15 @@ const percent = computed(() => Math.round(ratio.value * 100))
   background: var(--color-card);
   font-size: 14px;
 }
-.idle-skills button[aria-pressed='true'] {
-  border-color: var(--gs-accent);
-  box-shadow: inset 0 -2px var(--gs-accent);
-  font-weight: 750;
-  background: color-mix(in srgb, var(--gs-accent) 9%, var(--color-card));
+.idle-caption {
+  display: grid;
+  gap: 2px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.idle-caption small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
 }
 .idle-art,
 .village .idle-fallback {
@@ -353,6 +331,9 @@ const percent = computed(() => Math.round(ratio.value * 100))
     gap: 2px;
     padding: 4px 2px 6px;
     font-size: 12px;
+  }
+  .idle-caption {
+    text-align: center;
   }
   .hearth-job {
     gap: 6px;

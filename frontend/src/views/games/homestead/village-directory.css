@@ -51,6 +51,46 @@
   background: var(--rail-accent);
   box-shadow: none;
 }
+.hs-directory h3:has(.hs-nav-group) {
+  display: block;
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  padding: 0;
+  background: none;
+}
+.hs-directory h3::after,
+.hs-directory h3::before {
+  content: none;
+}
+.hs-directory h3 .hs-nav-group {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 8px;
+  border: none;
+  border-bottom: 1px solid var(--hs-line-soft);
+  border-radius: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hs-directory h3 .hs-nav-group[aria-expanded='true'] {
+  color: var(--color-green);
+}
+.hs-nav-group .el-icon {
+  font-size: 12px;
+  transform: rotate(-90deg);
+}
+.hs-nav-group[aria-expanded='true'] .el-icon {
+  transform: none;
+}
 .is-compact button:focus-visible,
 .is-compact select:focus-visible {
   outline: 2px solid var(--color-green);

@@ -2,6 +2,7 @@
   <GameShell
     ref="shellEl"
     class="hs-shell"
+    :back-label="$t('games.homestead.backToSite')"
     :title="$t('games.homestead.title')"
     :rules-pages="[
       $t('games.homestead.rules.pagePlay'),
@@ -9,15 +10,17 @@
       $t('games.homestead.rules.pageGear'),
       $t('games.homestead.rules.pageNum'),
     ]"
-    default-wide
+    :fit="false"
+    :view-controls="false"
     body-align="stretch"
     @back="goBack"
   >
-    <template #titleExtra
-      ><span class="hs-purse"
+    <template #titleExtra>
+      <span class="hs-purse"
         >{{ $t('games.homestead.coins') }} <b>{{ compact(coins) }}</b></span
-      ></template
-    >
+      >
+      <div id="homestead-nav-dock"></div>
+    </template>
     <template #head>
       <!-- 文字 / 图形切换(计划 §12.4):偏好跨设备同步,Alt+T 与 Esc 也在页面内 -->
       <el-button
@@ -30,11 +33,23 @@
         :aria-pressed="textMode"
         @click="setTextMode(!textMode)"
       >
-        {{ textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on') }}
+        <el-icon aria-hidden="true"><View v-if="textMode" /><Tickets v-else /></el-icon>
+        <span class="hs-utility-label">{{ textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on') }}</span>
       </el-button>
       <!-- 测试环境调试面板入口(生产 content.devTools=false 时不渲染) -->
-      <el-button v-if="devTools" class="hs-mode-btn" size="small" round type="danger" plain @click="devOpen = true">
-        {{ $t('games.homestead.dev.button') }}
+      <el-button
+        v-if="devTools"
+        class="hs-mode-btn"
+        size="small"
+        round
+        type="danger"
+        plain
+        :title="$t('games.homestead.dev.button')"
+        :aria-label="$t('games.homestead.dev.button')"
+        @click="devOpen = true"
+      >
+        <el-icon aria-hidden="true"><Setting /></el-icon>
+        <span class="hs-utility-label">{{ $t('games.homestead.dev.button') }}</span>
       </el-button>
     </template>
 
@@ -71,6 +86,7 @@
     </template>
 
     <template #overlay>
+      <div id="homestead-action-layer"></div>
       <HomesteadDialogs
         v-model:offline-open="offlineOpen"
         v-model:report-open="reportOpen"
@@ -119,7 +135,7 @@
         :model-value="!!guide"
         class="dialog-md"
         :title="guide?.name"
-        :append-to-body="!isFullscreen"
+        append-to="#homestead-action-layer"
         @update:model-value="guideCode = ''"
       >
         <template v-if="guide">
@@ -197,9 +213,8 @@
         <el-button type="primary" @click="loadState">{{ $t('games.homestead.retry') }}</el-button>
       </div>
 
-      <div v-else class="hs-grid" :class="{ 'is-village': pane === 'VILLAGE' }">
+      <div v-else class="hs-grid">
         <SkillRail
-          v-if="pane !== 'VILLAGE'"
           :show-village="!textMode"
           :skill-rows="skillRows"
           :professions="professions?.rows"
@@ -213,11 +228,10 @@
             :choices="idleChoices"
             :busy="busy"
             :skill-name="skillName"
-            :inventory="inventory"
             :activity="villageActivity"
             :progress-ratio="serviceJob && !currentAction ? serviceProgress.ratio : progress.ratio"
             :seconds-left="serviceJob && !currentAction ? serviceRemainingSec : remainingSec"
-            @start="startAction"
+            @prepare="prepareVillageWork"
             @stop="stopAction"
             @select="navigate"
           />
@@ -246,7 +260,7 @@
             }"
           />
           <CurrentWork
-            v-if="pane !== 'VILLAGE' && !textMode && (currentAction || serviceJob || queuePending.length || pane === 'WORK')"
+            v-if="pane !== 'VILLAGE' && !textMode && (currentAction || serviceJob || queuePending.length)"
             v-bind="{
               bpToPercent,
               buffRows,
@@ -320,6 +334,8 @@
               v-else
               :key="section"
               :action-rows="visibleActions"
+              :initial-work="pendingWork"
+              @prepared="pendingWork = ''"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
               :loadouts="loadoutRows"
@@ -559,12 +575,6 @@
               saveCombatSlots,
               learnCombatSkill,
               currentAction,
-              carryBags,
-              carryables,
-              carryAutoText,
-              packCarry,
-              unpackCarry,
-              useCarry,
             }"
             @inspect="inspectItem"
             @clear-focus="focusProfession = ''"
@@ -585,6 +595,7 @@
 <script setup>
 // 小院慢生活(放置):页面只做外壳与页签编排,状态与展示行全部来自 useHomestead。
 import { useI18n } from 'vue-i18n'
+import { Setting, Tickets, View } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
 import TextMode from '@/components/games/TextMode.vue'
 import TextPrompt from './homestead/TextPrompt.vue'
@@ -902,7 +913,20 @@ const visibleActions = computed(() =>
 const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
 // 采集技能按地区分块:先挑地区,再挑这一带的活(见 WorkPane)
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
+const pendingWork = ref('')
+watch(
+  [textMode, pane],
+  ([text, currentPane]) => {
+    if (text && currentPane === 'VILLAGE') pane.value = 'WORK'
+  },
+  { immediate: true },
+)
+function prepareVillageWork(row) {
+  navigate(row.skill)
+  pendingWork.value = row.code
+}
 function navigate(code) {
+  pendingWork.value = ''
   qtyPanel.value = null
   focusProfession.value = ''
   if (code.startsWith('PROF:')) {
@@ -1001,10 +1025,6 @@ watch([activeSkill, pane, textMode], () => {
   flex: 1;
   gap: clamp(10px, 2cqw, 26px);
   min-height: 0;
-}
-.hs-grid.is-village {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
 }
 .hs-bench {
   display: grid;
@@ -2851,3 +2871,4 @@ watch([activeSkill, pane, textMode], () => {
   }
 }
 </style>
+<style src="./homestead/game-window.css"></style>

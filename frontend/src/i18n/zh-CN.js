@@ -1711,6 +1711,8 @@ export default {
     },
     homestead: {
       title: '瓦舍炊烟',
+      backToSite: '返回 ihomy',
+      activityDetails: '进度详情',
       village: {
         map: '我的小院',
         choose: '选件活儿',
@@ -2009,6 +2011,10 @@ export default {
         cd: '冷却 {s} 秒',
       },
       preparation: {
+        recipe: '材料与产出',
+        estimate: '收益',
+        scouting: '对手情报',
+        drops: '掉落',
         multipliers: '敌方生命 ×{hp} · 攻击 ×{attack}。本档经验 ×{xp}、铜板 ×{coins}、材料 ×{loot}、稀有掉率 ×{rare}。',
         noBonuses: '当前工作没有生效中的加成。',
         NORMAL: '普通',
@@ -2031,6 +2037,7 @@ export default {
         opponents: '本轮出现的对手',
       },
       professions: {
+        traits: '战斗特性',
         group: '战斗属性',
         title: '修为',
         combatLevel: '战斗等级 {n}',
@@ -2121,6 +2128,8 @@ export default {
       battleKind: { NORMAL: '寻常', ELITE: '强敌', BOSS: '首领' },
       battleEnemy: '对手战力 {p}',
       arena: {
+        summary: '概况',
+        waves: '逐波战况',
         health: '生命 {hp} / {max}',
         hp: '生命',
         stats: '攻击 {attack} · 攻速 {speed} 倍 · 暴击 {crit}% · 命中加成 +{hit}%',
@@ -2177,6 +2186,11 @@ export default {
         reward: '经验 +{xp} · 铜板 +{coins}',
       },
       battle: {
+        slots: '技能栏',
+        addSlot: '装入技能栏',
+        removeSlot: '移出技能栏',
+        moveUp: '上移',
+        moveDown: '下移',
         tabs: {
           field: '备战',
           stage: '战场',

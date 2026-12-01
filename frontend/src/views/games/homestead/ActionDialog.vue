@@ -1,0 +1,116 @@
+<template>
+  <el-dialog
+    v-model="open"
+    :title="title"
+    class="hs-action-dialog"
+    width="min(420px, calc(100vw - 24px))"
+    append-to="#homestead-action-layer"
+    align-center
+    destroy-on-close
+    :lock-scroll="false"
+  >
+    <slot />
+    <template v-if="$slots.footer" #footer><slot name="footer" /></template>
+  </el-dialog>
+</template>
+
+<script setup>
+defineProps({ title: { type: String, required: true } })
+const open = defineModel({ type: Boolean, default: false })
+</script>
+
+<style>
+.hs-shell .el-overlay-dialog .hs-action-dialog {
+  --gs-accent: var(--color-green);
+  margin: auto;
+  margin-block: auto !important;
+  padding: 0;
+  border: 1px solid var(--hs-line);
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-text);
+}
+.hs-shell .el-overlay-dialog:has(> .hs-action-dialog) {
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.hs-action-dialog.el-dialog > .el-dialog__header {
+  min-height: 44px;
+  padding: 12px 48px 10px 18px;
+  margin: 0;
+  background: var(--hs-grain), var(--hs-wood);
+  border-radius: 13px 13px 0 0;
+  border-bottom: 1px solid var(--hs-line);
+}
+.hs-action-dialog .el-dialog__title {
+  color: var(--hs-wood-ink);
+  font-weight: 750;
+  font-size: 17px;
+}
+.hs-shell .el-overlay-dialog .hs-action-dialog > .el-dialog__body {
+  max-height: none;
+  padding: 14px 18px;
+  color: var(--color-text);
+}
+.hs-action-dialog.el-dialog > .el-dialog__footer {
+  padding: 0 18px 14px;
+  border: 0;
+  background: transparent;
+}
+.hs-action-dialog .action-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--color-bg-2);
+}
+.hs-action-dialog .action-tabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.hs-action-dialog .action-tabs button:is([aria-selected='true'], [aria-pressed='true'], .is-on, .is-active) {
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow: var(--hs-lift);
+  font-weight: 700;
+}
+.hs-action-dialog .action-fields {
+  display: grid;
+  gap: 8px;
+}
+.hs-action-dialog .action-buttons {
+  display: flex;
+  gap: 8px;
+}
+.hs-action-dialog .action-buttons > button {
+  flex: 1;
+  min-height: 38px;
+  margin: 0;
+}
+.hs-action-dialog :is(button, select, input):focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 1px;
+}
+@media (max-height: 480px) {
+  .hs-action-dialog.el-dialog > .el-dialog__header {
+    min-height: 36px;
+    padding-block: 7px;
+  }
+  .hs-shell .el-overlay-dialog .hs-action-dialog > .el-dialog__body {
+    padding-block: 8px;
+  }
+  .hs-action-dialog.el-dialog > .el-dialog__footer {
+    padding-bottom: 8px;
+  }
+}
+</style>

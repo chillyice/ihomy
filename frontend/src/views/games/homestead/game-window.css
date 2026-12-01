@@ -1,0 +1,178 @@
+.page.game-shell.hs-shell,
+html.theme-warm .page.game-shell.hs-shell {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--color-bg);
+}
+.hs-shell > .gs-rail {
+  overflow: visible;
+  border-bottom: 1px solid var(--hs-line);
+  background: var(--hs-grain), var(--color-card);
+}
+.hs-shell.game-shell .gs-head {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px clamp(12px, 2vw, 32px);
+}
+.hs-shell.game-shell .gs-head .gs-title {
+  order: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  color: var(--color-text);
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  font-size: clamp(17px, 1.7vw, 24px);
+  letter-spacing: 0.045em;
+}
+.hs-shell .gs-title::before {
+  content: '';
+  width: 36px;
+  height: 36px;
+  flex: none;
+  background: url('@/assets/games/icons/homestead.svg') center / contain no-repeat;
+}
+.hs-shell .gs-head .gs-title-extra {
+  flex: 0 0 auto;
+  order: 1;
+}
+#homestead-nav-dock {
+  display: none;
+}
+@media (max-width: 680px), (orientation: landscape) and (max-height: 550px) {
+  #homestead-nav-dock {
+    display: block;
+    min-width: 0;
+  }
+  #homestead-nav-dock .hs-nav-select {
+    display: block;
+    width: 100%;
+    max-width: 170px;
+    height: 34px;
+    padding: 0 6px;
+    border: 1px solid var(--hs-line);
+    border-radius: 6px;
+    background: var(--color-card);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 13px;
+  }
+  .hs-shell .hs-grid > .hs-navigation {
+    display: none;
+  }
+  .hs-shell.game-shell .hs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+.hs-shell .gs-head .gs-end {
+  order: 2;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  gap: 6px;
+}
+.hs-shell .gs-head .gs-back {
+  order: 3;
+}
+.hs-shell .gs-head .gs-back-label {
+  display: inline;
+}
+.hs-shell .gs-head .hs-utility-label {
+  margin-inline-start: 4px;
+}
+.hs-shell > .gs-body {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+.hs-shell .hs-grid {
+  grid-template-columns: clamp(176px, 17vw, 230px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.hs-shell .hs-navigation {
+  border-width: 0 1px 0 0;
+  border-radius: 0;
+  padding: 12px;
+}
+.hs-shell .hs-grid > .hs-main {
+  padding: clamp(10px, 1.65vw, 24px) clamp(12px, 2vw, 32px);
+}
+@media (max-width: 680px) {
+  .hs-shell.game-shell .gs-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title back' 'coins tools';
+    gap: 4px 8px;
+    padding-block: 6px;
+  }
+  .hs-shell .gs-title {
+    grid-area: title;
+  }
+  .hs-shell .gs-title::before {
+    width: 26px;
+    height: 26px;
+  }
+  .hs-shell .gs-head .gs-title-extra {
+    grid-area: coins;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .hs-shell .gs-head .gs-end {
+    grid-area: tools;
+  }
+  .hs-shell .gs-head .gs-back {
+    grid-area: back;
+    justify-self: end;
+  }
+  .hs-shell .gs-head .hs-utility-label {
+    display: none;
+  }
+  .hs-shell .hs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .hs-shell .hs-navigation {
+    padding: 6px 12px 0;
+    border: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .hs-main:has(.arena[data-phase='FIGHT'], .arena[data-tab='STAGE']) > :is(.hs-outfit, .hs-inspector, .hs-now) {
+    display: none;
+  }
+  .hs-shell.game-shell .gs-head .gs-title-extra {
+    flex-wrap: nowrap;
+  }
+  .hs-shell.game-shell .gs-head .gs-title-extra > * {
+    flex: none;
+    width: auto;
+  }
+  .hs-shell.game-shell .gs-head {
+    min-height: 42px;
+    padding-block: 3px;
+  }
+  .hs-shell .gs-title::before {
+    width: 26px;
+    height: 26px;
+  }
+  .hs-shell .hs-grid > .hs-main {
+    padding-block: 8px;
+  }
+  .hs-shell .hs-navigation {
+    padding: 4px 8px;
+  }
+}

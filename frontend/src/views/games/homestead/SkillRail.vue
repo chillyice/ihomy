@@ -1,18 +1,20 @@
 <template>
   <nav class="hs-navigation" :class="{ 'is-compact': showVillage }" :aria-label="$t('games.homestead.workshop.navigation')">
-    <select
-      class="hs-nav-select"
-      :value="selected"
-      :aria-label="$t('games.homestead.workshop.navigation')"
-      @change="$emit('select', $event.target.value)"
-    >
-      <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
-      <optgroup v-for="group in groups" :key="group.key" :label="group.name">
-        <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
-          {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
-        </option>
-      </optgroup>
-    </select>
+    <Teleport to="#homestead-nav-dock">
+      <select
+        class="hs-nav-select"
+        :value="selected"
+        :aria-label="$t('games.homestead.workshop.navigation')"
+        @change="$emit('select', $event.target.value)"
+      >
+        <option v-if="showVillage" value="VILLAGE">{{ $t('games.homestead.village.map') }}</option>
+        <optgroup v-for="group in groups" :key="group.key" :label="group.name">
+          <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
+            {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
+          </option>
+        </optgroup>
+      </select>
+    </Teleport>
     <div class="hs-directory">
       <button
         v-if="showVillage"
@@ -25,32 +27,44 @@
         <span>{{ $t('games.homestead.village.map') }}</span>
       </button>
       <section v-for="group in groups" :key="group.key" :class="'is-' + group.key">
-        <h3>{{ group.name }}</h3>
-        <button
-          v-for="entry in group.entries"
-          :key="entry.code"
-          type="button"
-          :aria-current="selected === entry.code ? 'page' : undefined"
-          :title="entry.level != null ? xpTitle(entry) : undefined"
-          @click="$emit('select', entry.code)"
-        >
-          <img v-if="showVillage && skillArt[entry.code]" class="hs-rail-art" :src="skillArt[entry.code]" alt="" width="28" height="28" />
-          <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
-            <component :is="placeIcons[entry.code]" />
-          </el-icon>
-          <span>{{ entry.name }}</span
-          ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
-          <small v-if="entry.level != null">{{ entry.level }}</small>
-          <i v-if="entry.level != null" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
-        </button>
+        <h3>
+          <button
+            type="button"
+            class="hs-nav-group"
+            :aria-expanded="expanded === group.key"
+            @click="expanded = expanded === group.key ? '' : group.key"
+          >
+            {{ group.name }}
+            <el-icon aria-hidden="true"><ArrowDown /></el-icon>
+          </button>
+        </h3>
+        <template v-if="expanded === group.key">
+          <button
+            v-for="entry in group.entries"
+            :key="entry.code"
+            type="button"
+            :aria-current="selected === entry.code ? 'page' : undefined"
+            :title="entry.level != null ? xpTitle(entry) : undefined"
+            @click="$emit('select', entry.code)"
+          >
+            <img v-if="showVillage && skillArt[entry.code]" class="hs-rail-art" :src="skillArt[entry.code]" alt="" width="28" height="28" />
+            <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
+              <component :is="placeIcons[entry.code]" />
+            </el-icon>
+            <span>{{ entry.name }}</span
+            ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
+            <small v-if="entry.level != null">{{ entry.level }}</small>
+            <i v-if="entry.level != null" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
+          </button>
+        </template>
       </section>
     </div>
   </nav>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase, Trophy } from '@element-plus/icons-vue'
+import { ArrowDown, Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase, Trophy } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 const props = defineProps({
@@ -96,6 +110,14 @@ const groups = computed(() => {
     ...railGroups(props.skillRows, props.professions, t),
   ]
 })
+const expanded = ref('gather')
+watch(
+  () => groups.value.find((group) => group.entries.some((entry) => entry.code === props.selected))?.key,
+  (group) => {
+    if (group) expanded.value = group
+  },
+  { immediate: true },
+)
 </script>
 <style src="../../../styles/homestead-game.css"></style>
 <style scoped>

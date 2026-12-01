@@ -57,9 +57,8 @@ const beaten = computed(() => Number(props.hp) <= 0)
   min-width: 0;
 }
 .bs-side-head b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .bs-badge {
   padding: 0 6px;
@@ -132,6 +131,26 @@ const beaten = computed(() => Number(props.hp) <= 0)
   }
   to {
     width: 100%;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .bs-side {
+    gap: 2px;
+  }
+  .bs-side-head {
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .bs-gauge {
+    height: 14px;
+  }
+  .bs-gauge em {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .bs-castbar {
+    height: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

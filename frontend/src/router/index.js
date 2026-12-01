@@ -220,7 +220,7 @@ const routes = [
     path: '/games/homestead',
     name: 'Homestead',
     component: () => import('@/views/games/Homestead.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, standalone: true },
   },
   { path: '/games/pool', redirect: '/games/eight-ball' },
   {

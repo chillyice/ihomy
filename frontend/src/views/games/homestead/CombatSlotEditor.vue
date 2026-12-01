@@ -1,86 +1,116 @@
 <template>
-  <article class="cs-school">
-    <h3>
-      {{ title }} · {{ $t('games.homestead.battle.schoolLevel', { n: row.level }) }}
-      <small v-if="row.xpToNext != null" class="cs-note">{{
-        row.xpToNext > 0 ? $t('games.homestead.professions.progress', { xp: row.xp, next: row.xpToNext }) : $t('games.homestead.skillXpMax')
-      }}</small>
-    </h3>
-    <p class="cs-note">{{ $t('games.homestead.battle.slotHint', { n: maxSlots }) }}</p>
-    <ol class="cs-order">
-      <li v-for="(code, index) in draft" :key="code">
-        <span>{{ index + 1 }}. {{ skillTitleOf(code) }}</span>
+  <div class="cs-school">
+    <button class="hs-filter-chip cs-entry" type="button" @click="showSchool">
+      <b>{{ title }}</b>
+      <span>{{ $t('games.homestead.level', { n: row.level }) }}</span>
+    </button>
+    <ActionDialog v-model="open" :title="title">
+      <nav class="action-tabs" :aria-label="title">
+        <button type="button" :aria-pressed="view === 'pool'" @click="view = 'pool'">{{ $t('games.homestead.battle.tabs.skill') }}</button>
+        <button type="button" :aria-pressed="view === 'slots'" @click="view = 'slots'">
+          {{ $t('games.homestead.battle.slots') }} · {{ draft.length }}/{{ maxSlots }}
+        </button>
+      </nav>
+      <template v-if="view === 'pool'">
+        <p v-if="row.xpToNext != null" class="cs-note">
+          {{ $t('games.homestead.battle.schoolLevel', { n: row.level }) }} ·
+          {{
+            row.xpToNext > 0
+              ? $t('games.homestead.professions.progress', { xp: row.xp, next: row.xpToNext })
+              : $t('games.homestead.skillXpMax')
+          }}
+        </p>
+        <template v-if="skill">
+          <select
+            class="cs-picker"
+            :aria-label="$t('games.homestead.battle.tabs.skill')"
+            :value="skill.code"
+            @change="chosen = $event.target.value"
+          >
+            <option v-for="one in row.skills" :key="one.code" :value="one.code">{{ skillTitleOf(one.code) }}</option>
+          </select>
+          <p v-if="!skill.unlocked" class="cs-note">{{ $t('games.homestead.battle.needLevel', { n: skill.reqLevel }) }}</p>
+          <p v-else-if="!skill.learned" class="cs-note">
+            {{ $t('games.homestead.battle.needBook') }}
+            <template v-if="skill.bookQty"> · {{ $t('games.homestead.battle.bookQty', { n: skill.bookQty }) }}</template>
+          </p>
+          <p v-else-if="skill.xpToNext" class="cs-note">
+            {{ $t('games.homestead.battle.proficiency', { level: skill.level, max: maxLevel }) }} · {{ skill.xp }}/{{ skill.xpToNext }}
+          </p>
+          <p v-else class="cs-note">{{ $t('games.homestead.battle.proficiencyMax', { n: maxLevel }) }}</p>
+          <button
+            v-if="skill.unlocked && !skill.learned"
+            type="button"
+            class="hs-mini"
+            :disabled="busy || !skill.bookQty"
+            :title="skill.bookQty ? $t('games.homestead.battle.learnHint') : $t('games.homestead.battle.noBook')"
+            @click="$emit('learn', skill.code)"
+          >
+            {{ $t('games.homestead.battle.learn') }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="hs-mini"
+            :disabled="!canPick(skill) || (full && !draft.includes(skill.code))"
+            @click="$emit('toggle', skill)"
+          >
+            {{ $t(draft.includes(skill.code) ? 'games.homestead.battle.removeSlot' : 'games.homestead.battle.addSlot') }}
+          </button>
+        </template>
+      </template>
+      <template v-else-if="slot">
+        <select class="cs-picker" :aria-label="$t('games.homestead.battle.slots')" :value="slot" @change="chosenSlot = $event.target.value">
+          <option v-for="(code, index) in draft" :key="code" :value="code">{{ index + 1 }}. {{ skillTitleOf(code) }}</option>
+        </select>
         <label class="cs-trigger">
           {{ $t('games.homestead.combatTime.trigger') }}
-          <select :value="triggerOf(code).kind" @change="setKind(code, $event.target.value)">
-            <option v-for="kind in triggerKinds" :key="kind" :value="kind" :disabled="kind === 'ON_CONTROL' && code !== 'COMMON_CLEANSE'">
+          <select :value="triggerOf(slot).kind" @change="setKind(slot, $event.target.value)">
+            <option v-for="kind in triggerKinds" :key="kind" :value="kind" :disabled="kind === 'ON_CONTROL' && slot !== 'COMMON_CLEANSE'">
               {{ $t('games.homestead.combatTime.' + kind) }}
             </option>
           </select>
-          <template v-if="threshold(triggerOf(code).kind)">
+          <template v-if="threshold(triggerOf(slot).kind)">
             <input
               type="number"
               min="1"
               max="99"
               step="1"
               :aria-label="$t('games.homestead.combatTime.threshold')"
-              :value="triggerOf(code).value_bp / 100"
-              @input="setThreshold(code, $event.target.value)"
+              :value="triggerOf(slot).value_bp / 100"
+              @input="setThreshold(slot, $event.target.value)"
             />
             %
           </template>
         </label>
-        <button type="button" class="hs-mini" :disabled="index === 0" @click="$emit('move', index, -1)">↑</button>
-        <button type="button" class="hs-mini" :disabled="index === draft.length - 1" @click="$emit('move', index, 1)">↓</button>
-        <button type="button" class="hs-mini" @click="$emit('remove', index)">×</button>
-      </li>
-    </ol>
-    <p v-if="!draft.length" class="cs-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
-    <div class="cs-pool">
-      <div v-for="one in row.skills" :key="one.code" class="cs-cell">
-        <button
-          type="button"
-          class="cs-pick"
-          :class="{ on: draft.includes(one.code) }"
-          :disabled="!canPick(one) || (full && !draft.includes(one.code))"
-          @click="$emit('toggle', one)"
-        >
-          <b>{{ skillTitleOf(one.code) }}</b>
-          <em v-if="!one.unlocked">{{ $t('games.homestead.battle.needLevel', { n: one.reqLevel }) }}</em>
-          <em v-else-if="!one.learned">
-            {{ $t('games.homestead.battle.needBook') }}
-            <template v-if="one.bookQty">{{ ' · ' + $t('games.homestead.battle.bookQty', { n: one.bookQty }) }}</template>
-          </em>
-          <em v-else-if="one.xpToNext">
-            {{ $t('games.homestead.battle.proficiency', { level: one.level, max: maxLevel }) }} · {{ one.xp }}/{{ one.xpToNext }}
-          </em>
-          <em v-else>{{ $t('games.homestead.battle.proficiencyMax', { n: maxLevel }) }}</em>
-        </button>
-        <button
-          v-if="one.unlocked && !one.learned"
-          type="button"
-          class="hs-mini cs-learn"
-          :disabled="busy || !one.bookQty"
-          :title="one.bookQty ? $t('games.homestead.battle.learnHint') : $t('games.homestead.battle.noBook')"
-          @click="$emit('learn', one.code)"
-        >
-          {{ $t('games.homestead.battle.learn') }}
-        </button>
-      </div>
-    </div>
-    <div class="hs-recipe-line">
-      <button type="button" class="hs-card-go" :disabled="!dirty" @click="$emit('save', draft.map(triggerOf))">
-        {{ $t('games.homestead.battle.saveOrder') }}
-      </button>
-      <button type="button" class="hs-mini" :disabled="!draft.length" @click="$emit('reset')">
-        {{ $t('games.homestead.battle.resetOrder') }}
-      </button>
-    </div>
-  </article>
+        <div class="cs-actions">
+          <button type="button" class="hs-mini" :disabled="slotIndex === 0" @click="moveSlot(-1)">
+            {{ $t('games.homestead.battle.moveUp') }}
+          </button>
+          <button type="button" class="hs-mini" :disabled="slotIndex === draft.length - 1" @click="moveSlot(1)">
+            {{ $t('games.homestead.battle.moveDown') }}
+          </button>
+          <button type="button" class="hs-mini" @click="$emit('remove', slotIndex)">{{ $t('games.homestead.battle.removeSlot') }}</button>
+        </div>
+      </template>
+      <p v-else class="cs-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
+      <template #footer>
+        <div class="action-buttons">
+          <button type="button" class="hs-mini" :disabled="busy || (!draft.length && !saved.length)" @click="$emit('reset')">
+            {{ $t('games.homestead.battle.resetOrder') }}
+          </button>
+          <button type="button" class="hs-card-go" :disabled="busy || !dirty" @click="$emit('save', draft.map(triggerOf))">
+            {{ $t('games.homestead.battle.saveOrder') }}
+          </button>
+        </div>
+      </template>
+    </ActionDialog>
+  </div>
 </template>
+
 <script setup>
-// 战斗技能栏编排:备战页只编当前副本那一流派,技能页三个流派都列;草稿状态由页面持有
 import { computed, ref, watch } from 'vue'
+import ActionDialog from './ActionDialog.vue'
 const props = defineProps({
   row: { type: Object, required: true },
   title: { type: String, default: '' },
@@ -91,7 +121,22 @@ const props = defineProps({
   skillTitleOf: { type: Function, required: true },
   busy: Boolean,
 })
-defineEmits(['move', 'remove', 'toggle', 'save', 'reset', 'learn'])
+const emit = defineEmits(['move', 'remove', 'toggle', 'save', 'reset', 'learn'])
+const open = ref(false)
+const view = ref('pool')
+const chosen = ref('')
+const chosenSlot = ref('')
+const skill = computed(() => props.row.skills?.find((one) => one.code === chosen.value) || props.row.skills?.[0])
+const slot = computed(() => (props.draft.includes(chosenSlot.value) ? chosenSlot.value : props.draft[0]))
+const slotIndex = computed(() => props.draft.indexOf(slot.value))
+function moveSlot(step) {
+  chosenSlot.value = slot.value
+  emit('move', slotIndex.value, step)
+}
+function showSchool() {
+  view.value = 'pool'
+  open.value = true
+}
 const full = computed(() => props.draft.length >= props.maxSlots)
 /** 排进技能栏要同时满足:流派等级到了、也学过那本技能书 */
 const canPick = (one) => !!one.unlocked && !!one.learned
@@ -126,92 +171,45 @@ const dirty = computed(() => {
 })
 </script>
 <style scoped>
-.cs-school {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.cs-school h3 {
-  margin: 0;
-}
-.cs-note {
-  margin: 0;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-.cs-order {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cs-order li {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-}
-.cs-order li span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.cs-entry,
+.cs-actions,
 .cs-trigger {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3em;
-  font-size: 0.85em;
-}
-.cs-trigger input {
-  width: 4.5em;
-}
-@media (max-width: 680px) {
-  .cs-order li {
-    flex-wrap: wrap;
-  }
-  .cs-trigger {
-    order: 1;
-    width: 100%;
-  }
-}
-.cs-pool {
-  display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  flex-wrap: wrap;
 }
-.cs-cell {
-  display: inline-flex;
-  gap: 4px;
-  align-items: stretch;
-  min-width: 0;
+.cs-entry {
+  gap: 10px;
 }
-.cs-learn {
-  align-self: center;
-}
-.cs-pick {
-  display: inline-grid;
-  gap: 1px;
-  padding: 4px 10px;
+.cs-entry span,
+.cs-note {
+  color: var(--color-text-secondary);
   font-size: 12px;
-  text-align: start;
+}
+.cs-note,
+.cs-picker,
+.cs-trigger,
+.cs-actions {
+  margin: 8px 0;
+}
+.cs-picker,
+.cs-trigger select,
+.cs-trigger input {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--hs-line);
+  border-radius: 7px;
+  padding: 5px 8px;
   color: var(--color-text);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  cursor: pointer;
+  font: inherit;
 }
-.cs-pick em {
-  font-style: normal;
-  color: var(--color-text-tertiary);
+.cs-picker {
+  width: 100%;
+  box-sizing: border-box;
 }
-.cs-pick.on {
-  border-color: var(--gs-accent);
-}
-.cs-pick:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.cs-trigger input {
+  width: 4em;
 }
 </style>

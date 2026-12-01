@@ -1,65 +1,107 @@
 <template>
-  <details ref="sheet" class="hs-inspector prof-sheet" @toggle="onToggle">
-    <summary>
+  <div class="prof-sheet">
+    <button type="button" class="hs-filter-chip prof-trigger" @click="showSheet()">
       <strong>{{ $t('games.homestead.professions.title') }}</strong>
-      <i18n-t keypath="games.homestead.professions.combatLevel" scope="global" tag="span">
-        <template #n
-          ><b>{{ professions.combatLevel }}</b></template
+      <span>{{ $t('games.homestead.professions.combatLevel', { n: professions.combatLevel }) }}</span>
+    </button>
+    <ActionDialog v-model="open" :title="$t('games.homestead.professions.combatLevel', { n: professions.combatLevel })">
+      <nav class="action-tabs" :aria-label="$t('games.homestead.professions.title')">
+        <button v-for="key in views" :key="key" type="button" :aria-pressed="view === key" @click="selectView(key)">
+          {{ $t('games.homestead.professions.' + key) }}
+        </button>
+      </nav>
+      <template v-if="view === 'title' && current">
+        <label class="prof-picker">
+          <span>{{ $t('games.homestead.professions.title') }}</span>
+          <select :value="current.code" @change="chosen = $event.target.value">
+            <option v-for="row in choices" :key="row.code" :value="row.code">{{ row.label }}</option>
+          </select>
+        </label>
+        <div class="prof-progress">
+          <b>{{ $t('games.homestead.level', { n: current.level }) }}</b>
+          <span v-if="current.next != null">{{
+            current.next > 0
+              ? $t('games.homestead.professions.progress', { xp: current.xp, next: current.next })
+              : $t(current.school ? 'games.homestead.skillXpMax' : 'games.homestead.professions.mastered')
+          }}</span>
+        </div>
+        <p v-if="!current.school" class="prof-description">{{ $t('games.homestead.professions.desc.' + current.code) }}</p>
+      </template>
+      <template v-else-if="view !== 'title'">
+        <dl class="prof-stats">
+          <div v-for="row in stats.slice((page - 1) * pageSize, page * pageSize)" :key="row.code">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
+          </div>
+        </dl>
+        <el-pagination
+          v-if="stats.length > pageSize"
+          v-model:current-page="page"
+          :page-size="pageSize"
+          :total="stats.length"
+          size="small"
+          layout="prev, slot, next"
+          class="prof-pages"
         >
-      </i18n-t>
-    </summary>
-    <dl class="prof-rows">
-      <div v-for="row in professions.rows" :key="row.code" :class="{ 'is-focused': focus === row.code }" tabindex="-1">
-        <dt :title="$t('games.homestead.professions.desc.' + row.code)">
-          <span aria-hidden="true">{{ row.icon }}</span> {{ $t('games.homestead.professions.' + row.code) }}
-        </dt>
-        <dd>
-          <b>{{ $t('games.homestead.level', { n: row.level }) }}</b>
-          <small>{{
-            row.nextXp > 0
-              ? $t('games.homestead.professions.progress', { xp: row.xp, next: row.nextXp })
-              : $t('games.homestead.professions.mastered')
-          }}</small>
-        </dd>
-        <dd v-if="row.code === focus" class="prof-description">{{ $t('games.homestead.professions.desc.' + row.code) }}</dd>
-      </div>
-    </dl>
-    <dl class="prof-derived">
-      <div v-for="key in derivedKeys" :key="key">
-        <dt>{{ $t('games.homestead.professions.stats.' + key) }}</dt>
-        <dd>{{ displayStat(key) }}</dd>
-      </div>
-    </dl>
-    <dl v-if="professions.traits" class="prof-derived">
-      <div v-for="[key, label] in secondary" :key="key">
-        <dt>{{ $t('games.homestead.combatTime.' + label) }}</dt>
-        <dd>{{ secondaryValue(key) }}</dd>
-      </div>
-    </dl>
-    <dl v-if="schools.length" class="prof-rows">
-      <div v-for="row in schools" :key="row.school">
-        <dt>{{ skillName(row.school) }}</dt>
-        <dd>
-          <b>{{ $t('games.homestead.level', { n: row.level }) }}</b>
-          <small v-if="row.xpToNext != null">{{
-            row.xpToNext > 0
-              ? $t('games.homestead.professions.progress', { xp: row.xp, next: row.xpToNext })
-              : $t('games.homestead.skillXpMax')
-          }}</small>
-        </dd>
-      </div>
-    </dl>
-  </details>
+          <span>{{ page }} / {{ Math.ceil(stats.length / pageSize) }}</span>
+        </el-pagination>
+      </template>
+    </ActionDialog>
+  </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ActionDialog from './ActionDialog.vue'
 
 const props = defineProps({ professions: Object, focus: String, schools: { type: Array, default: () => [] }, skillName: Function })
 const emit = defineEmits(['clear-focus'])
 const { t } = useI18n()
-const sheet = ref(null)
+const open = ref(false)
+const view = ref('title')
+const views = computed(() => (props.professions.traits ? ['title', 'group', 'traits'] : ['title', 'group']))
+const chosen = ref('')
+const choices = computed(() => [
+  ...props.professions.rows.map((row) => ({
+    code: row.code,
+    label: t('games.homestead.professions.' + row.code),
+    level: row.level,
+    xp: row.xp,
+    next: row.nextXp,
+  })),
+  ...props.schools.map((row) => ({
+    code: row.school,
+    school: true,
+    label: props.skillName(row.school),
+    level: row.level,
+    xp: row.xp,
+    next: row.xpToNext,
+  })),
+])
+const current = computed(() => choices.value.find((row) => row.code === chosen.value) || choices.value[0])
+const page = ref(1)
+const pageSize = 4
+function selectView(key) {
+  view.value = key
+  page.value = 1
+}
+function showSheet(focus) {
+  if (focus) chosen.value = focus
+  selectView('title')
+  open.value = true
+}
+watch(
+  () => props.focus,
+  (focus, before) => {
+    if (focus) showSheet(focus)
+    else if (before) open.value = false
+  },
+  { immediate: true },
+)
+watch(open, (shown) => {
+  if (!shown && props.focus) emit('clear-focus')
+})
 const derivedKeys = ['maxHp', 'maxMp', 'armor', 'elementResist', 'hitBp', 'intervalMs', 'critBp', 'damage']
 const secondary = [
   ['lifeStealBp', 'LIFESTEAL'],
@@ -86,69 +128,63 @@ function displayStat(key) {
   if (key === 'hitBp' || key === 'critBp') return value / 100 + '%'
   return value
 }
-watch(
-  [() => props.focus, sheet],
-  ([focus, element]) => {
-    if (!focus || !element) return
-    element.open = true
-    const row = element.querySelector('.is-focused')
-    row?.focus({ preventScroll: true })
-    row?.scrollIntoView({ block: 'nearest' })
-  },
-  { flush: 'post' },
+
+const stats = computed(() =>
+  view.value === 'traits'
+    ? secondary.map(([code, label]) => ({ code, label: t('games.homestead.combatTime.' + label), value: secondaryValue(code) }))
+    : derivedKeys.map((code) => ({ code, label: t('games.homestead.professions.stats.' + code), value: displayStat(code) })),
 )
-function onToggle(event) {
-  if (!event.currentTarget.open && props.focus) emit('clear-focus')
-}
 </script>
 
 <style scoped>
-.prof-sheet summary {
-  cursor: pointer;
-}
-.prof-sheet summary span {
-  margin-inline-start: 0.75em;
-  color: var(--color-text-secondary);
-}
-.prof-sheet summary b {
-  color: var(--color-text);
-  font-size: 1.4em;
-  font-variant-numeric: tabular-nums;
-}
-.prof-rows,
-.prof-derived {
-  margin: 0.75em 0 0;
-}
-.prof-rows > div,
-.prof-derived > div {
+.prof-trigger,
+.prof-picker,
+.prof-progress {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25em 0.6em;
-  padding: 5px 8px;
-  border-bottom: 1px solid var(--hs-line-soft);
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }
-.prof-rows dd,
-.prof-derived dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.prof-rows small {
-  margin-inline-start: 0.7em;
+.prof-trigger span,
+.prof-description,
+.prof-progress span,
+.prof-stats dt {
   color: var(--color-text-secondary);
 }
-.prof-rows .is-focused {
-  background: color-mix(in srgb, var(--tier-9) 12%, var(--color-card));
-  border-radius: 6px;
+.prof-picker {
+  margin: 12px 0;
+}
+.prof-picker select {
+  min-width: 0;
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--hs-line);
+  border-radius: 7px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
 }
 .prof-description {
-  flex-basis: 100%;
-  color: var(--color-text-secondary);
+  margin: 8px 0 0;
+  font-size: 13px;
 }
-.prof-derived {
+.prof-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
-  gap: 0 0.75em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 10px 0;
+}
+.prof-stats dt {
+  font-size: 12px;
+}
+.prof-stats dd {
+  margin: 1px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.prof-pages {
+  justify-content: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
 }
 </style>
