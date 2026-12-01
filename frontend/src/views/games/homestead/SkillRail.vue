@@ -13,7 +13,7 @@
       </optgroup>
     </select>
     <div class="hs-directory">
-      <section v-for="group in groups" :key="group.key">
+      <section v-for="group in groups" :key="group.key" :class="'is-' + group.key">
         <h3>{{ group.name }}</h3>
         <button
           v-for="entry in group.entries"
@@ -65,20 +65,70 @@ const groups = computed(() => {
   ]
 })
 </script>
+<style src="../../../styles/homestead-game.css"></style>
 <style scoped>
+/* 游戏菜单:一块木架,每组手艺有自己的色签,选中项是钉在架上的木牌 */
 .hs-navigation {
   min-height: 0;
   overflow: auto;
-  background: color-mix(in srgb, var(--gs-accent) 8%, var(--color-card));
-  border-inline-end: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 8px 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(var(--color-brand-rgb), 0.028), transparent 1px 4px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-brand) 10%, var(--color-card)),
+      color-mix(in srgb, var(--color-brand) 4%, var(--color-card))
+    );
+  border: 1px solid var(--hs-line);
+  border-radius: 12px;
+  box-shadow:
+    var(--hs-inset),
+    0 2px 8px -6px rgba(var(--color-brand-rgb), 0.6);
+  padding: 8px 9px;
+}
+/* 每组的色签:采集/加工/精修/服务/战斗/院子各一色(走阶位色,深色档自动变亮) */
+.hs-directory section {
+  --rail-accent: var(--gs-accent);
+}
+.hs-directory section.is-gather {
+  --rail-accent: var(--tier-2);
+}
+.hs-directory section.is-process {
+  --rail-accent: var(--tier-7);
+}
+.hs-directory section.is-finish {
+  --rail-accent: var(--tier-4);
+}
+.hs-directory section.is-service {
+  --rail-accent: var(--tier-5);
+}
+.hs-directory section.is-combat {
+  --rail-accent: var(--tier-9);
 }
 .hs-directory h3 {
-  margin: 14px 8px 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 7px 5px;
   color: var(--color-text-secondary);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.hs-directory h3::before {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rail-accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--rail-accent) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255 / 45%);
+}
+.hs-directory h3::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rail-accent) 30%, transparent), transparent);
 }
 .hs-directory section:first-child h3 {
   margin-top: 4px;
@@ -86,46 +136,90 @@ const groups = computed(() => {
 .hs-directory button {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   width: 100%;
-  min-height: 32px;
-  border: 0;
-  border-radius: 5px;
-  padding: 5px 10px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 9px 10px;
   background: none;
-  color: inherit;
+  color: var(--color-text-secondary);
   text-align: start;
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   position: relative;
+  transition:
+    background 0.12s ease,
+    transform 0.12s ease,
+    border-color 0.12s ease;
 }
 .hs-directory button:hover {
-  background: rgb(var(--color-brand-rgb) / 7%);
+  background: rgba(var(--color-card-rgb), 0.55);
+  border-color: var(--hs-line-soft);
+  color: var(--color-text);
+  transform: translateX(1px);
 }
 .hs-directory button[aria-current] {
-  color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 14%);
-  font-weight: 700;
-  box-shadow: inset 3px 0 var(--gs-accent);
+  color: var(--color-text);
+  font-weight: 800;
+  border-color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rail-accent) 18%, var(--color-card)),
+    color-mix(in srgb, var(--rail-accent) 8%, var(--color-card))
+  );
+  box-shadow:
+    inset 3px 0 var(--rail-accent),
+    inset 0 1px 0 rgba(255, 255, 255 / 45%),
+    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.7);
 }
+.hs-directory button[aria-current] span {
+  color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-text));
+}
+/* 等级:圆形小章 */
 .hs-directory small {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
   margin-inline-start: auto;
+  padding-inline: 5px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 999px;
+  background: rgba(var(--color-card-rgb), 0.7);
+  box-shadow: var(--hs-inset);
   color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.hs-directory em {
-  color: var(--gs-accent);
-  font-size: 8px;
+.hs-directory button[aria-current] small {
+  border-color: color-mix(in srgb, var(--rail-accent) 45%, var(--color-border));
+  color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-text));
 }
-/* 当前等级的经验进度条:贴按钮底边,悬停整行看经验明细 */
+.hs-directory em {
+  color: var(--rail-accent);
+  font-size: 9px;
+  line-height: 1;
+  animation: hs-pulse 1.6s ease-in-out infinite;
+}
+@keyframes hs-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* 当前等级的经验进度条:嵌在按钮底边的凹槽里 */
 .hs-skill-bar {
   position: absolute;
-  inset-inline: 10px;
-  bottom: 3px;
-  height: 2px;
-  border-radius: 2px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  inset-inline: 9px;
+  bottom: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.12);
+  box-shadow: inset 0 1px 2px rgba(var(--color-brand-rgb), 0.24);
   overflow: hidden;
   pointer-events: none;
 }
@@ -133,16 +227,26 @@ const groups = computed(() => {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--gs-accent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rail-accent) 70%, transparent), var(--rail-accent));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--rail-accent) 55%, transparent);
 }
 .hs-nav-select {
   display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-directory em {
+    animation: none;
+  }
+  .hs-directory button:hover {
+    transform: none;
+  }
 }
 @container (max-width: 680px) {
   .hs-navigation {
     padding: 0;
     border: none;
     background: none;
+    box-shadow: none;
     overflow: visible;
   }
   .hs-directory {
@@ -151,13 +255,15 @@ const groups = computed(() => {
   .hs-nav-select {
     display: block;
     width: 100%;
-    height: 38px;
-    border-radius: 7px;
-    border: 1px solid var(--color-border);
+    height: 40px;
+    border-radius: 9px;
+    border: 1px solid var(--hs-line);
     padding-inline: 10px;
     color: var(--color-text);
     background: var(--color-card);
+    box-shadow: var(--hs-inset);
     font: inherit;
+    font-weight: 600;
   }
 }
 </style>

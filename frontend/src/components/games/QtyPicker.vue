@@ -183,7 +183,7 @@ onBeforeUnmount(releaseHold)
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 8px;
-  background: rgb(var(--color-brand-rgb) / 6%);
+  background: rgba(var(--color-brand-rgb), 0.06);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 12px;

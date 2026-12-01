@@ -1001,7 +1001,7 @@ watch([activeSkill, pane, textMode], () => {
   border-radius: 8px;
   border: 1px solid var(--color-border);
   border-inline-start: 3px solid var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 4%);
+  background: rgba(var(--color-brand-rgb), 0.04);
   font-size: 13px;
 }
 .hs-inspector h3,
@@ -1043,14 +1043,14 @@ watch([activeSkill, pane, textMode], () => {
   padding: 9px 11px;
   border: 1px solid var(--color-border);
   border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 55%);
+  background: rgba(var(--color-card-rgb), 0.55);
 }
 .hs-now.is-warn {
-  border-color: rgb(var(--color-danger-rgb) / 35%);
+  border-color: rgba(var(--color-danger-rgb), 0.35);
 }
 .hs-now.is-trip {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
 }
 .hs-now-top {
   display: flex;
@@ -1086,7 +1086,7 @@ watch([activeSkill, pane, textMode], () => {
   position: relative;
   height: 6px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 14%);
+  background: rgba(var(--color-brand-rgb), 0.14);
   overflow: hidden;
 }
 /* 连续进度:一个循环的 scaleX 动画,时长=单次耗时、负延迟=已走部分;不占 JS 帧 */
@@ -1130,7 +1130,7 @@ watch([activeSkill, pane, textMode], () => {
 .hs-bonus {
   padding: 0 6px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   color: var(--gs-accent);
   font-size: 10.5px;
   line-height: 17px;
@@ -1154,7 +1154,7 @@ watch([activeSkill, pane, textMode], () => {
   gap: 4px;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgb(var(--color-card-rgb) / 60%);
+  background: rgba(var(--color-card-rgb), 0.6);
   border: 1px solid var(--color-border);
   line-height: 17px;
 }
@@ -1190,7 +1190,7 @@ watch([activeSkill, pane, textMode], () => {
   gap: 4px;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgb(var(--color-card-rgb) / 60%);
+  background: rgba(var(--color-card-rgb), 0.6);
   border: 1px solid var(--color-border);
   line-height: 17px;
 }
@@ -1217,11 +1217,11 @@ watch([activeSkill, pane, textMode], () => {
   padding: 8px 9px;
   border: 1px solid var(--color-border);
   border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 45%);
+  background: rgba(var(--color-card-rgb), 0.45);
 }
 .hs-card.is-current {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
 }
 .hs-card.is-locked,
 .hs-card.is-building {
@@ -1250,11 +1250,11 @@ watch([activeSkill, pane, textMode], () => {
   border-radius: 4px;
   font-size: 10px;
   line-height: 16px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   color: var(--color-text-secondary);
 }
 .hs-card-tag.is-materials {
-  background: rgb(var(--color-danger-rgb) / 12%);
+  background: rgba(var(--color-danger-rgb), 0.12);
   color: var(--color-danger);
 }
 .hs-card-line {
@@ -1346,7 +1346,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px dashed var(--color-border);
   border-radius: 10px;
-  background: rgb(var(--color-card-rgb) / 35%);
+  background: rgba(var(--color-card-rgb), 0.35);
 }
 .hs-market-hint {
   margin: 0 0 1px;
@@ -1409,7 +1409,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 5px 8px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
   font-size: 12px;
 }
 .hs-item-top {
@@ -1571,10 +1571,10 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-tool.is-maxed {
-  background: rgb(var(--color-brand-rgb) / 7%);
+  background: rgba(var(--color-brand-rgb), 0.07);
 }
 .hs-tool-head {
   display: flex;
@@ -1614,7 +1614,7 @@ watch([activeSkill, pane, textMode], () => {
   flex: 1 1 0;
   height: 3px;
   border-radius: 2px;
-  background: rgb(var(--color-brand-rgb) / 14%);
+  background: rgba(var(--color-brand-rgb), 0.14);
 }
 .hs-steps b.is-on {
   background: var(--gs-accent);
@@ -1692,12 +1692,12 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-mini.is-main {
   border-color: transparent;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   color: var(--gs-accent);
   font-weight: 600;
 }
 .hs-mini.is-danger {
-  border-color: rgb(var(--color-danger-rgb) / 30%);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
   color: var(--color-danger);
 }
 .hs-mini:disabled {
@@ -1774,7 +1774,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 4px 6px;
   border: 1px dashed var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 35%);
+  background: rgba(var(--color-card-rgb), 0.35);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -1783,7 +1783,7 @@ watch([activeSkill, pane, textMode], () => {
 .hs-doll-slot.is-filled {
   border-style: solid;
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
 }
 .hs-doll-slot.is-on {
   outline: 2px solid var(--gs-accent);
@@ -1835,7 +1835,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 6px 8px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
   font-size: 11.5px;
 }
 .hs-doll-detail p {
@@ -1894,7 +1894,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 6px 8px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-loadout.is-locked {
   border-style: dashed;
@@ -1902,7 +1902,7 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-loadout.is-active {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
 }
 .hs-loadout-head {
   display: flex;
@@ -1930,7 +1930,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 0 6px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: rgb(var(--color-card-rgb) / 60%);
+  background: rgba(var(--color-card-rgb), 0.6);
   color: inherit;
   font: inherit;
   font-size: 11.5px;
@@ -1955,7 +1955,7 @@ watch([activeSkill, pane, textMode], () => {
   height: 22px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: rgb(var(--color-card-rgb) / 60%);
+  background: rgba(var(--color-card-rgb), 0.6);
   color: inherit;
   font: inherit;
   font-size: 11px;
@@ -1974,10 +1974,10 @@ watch([activeSkill, pane, textMode], () => {
   padding: 6px 8px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 35%);
+  background: rgba(var(--color-card-rgb), 0.35);
 }
 .hs-set.is-on {
-  border-color: rgb(var(--color-brand-rgb) / 45%);
+  border-color: rgba(var(--color-brand-rgb), 0.45);
 }
 .hs-set-head {
   display: flex;
@@ -2003,7 +2003,7 @@ watch([activeSkill, pane, textMode], () => {
   flex: 0 0 16px;
   height: 16px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   font-style: normal;
   font-size: 10px;
   line-height: 16px;
@@ -2057,7 +2057,7 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-filter-chip.is-on {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   color: var(--gs-accent);
   font-weight: 600;
 }
@@ -2076,10 +2076,10 @@ watch([activeSkill, pane, textMode], () => {
   border: 1px solid var(--color-border);
   border-left-width: 3px;
   border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-inst.is-common {
-  border-left-color: rgb(var(--color-brand-rgb) / 25%);
+  border-left-color: rgba(var(--color-brand-rgb), 0.25);
 }
 .hs-inst.is-fine {
   border-left-color: var(--color-green);
@@ -2094,7 +2094,7 @@ watch([activeSkill, pane, textMode], () => {
   border-left-color: var(--color-danger);
 }
 .hs-inst.is-worn {
-  background: rgb(var(--color-brand-rgb) / 9%);
+  background: rgba(var(--color-brand-rgb), 0.09);
 }
 .hs-inst.is-locked {
   border-style: dashed;
@@ -2117,7 +2117,7 @@ watch([activeSkill, pane, textMode], () => {
   flex: 0 0 auto;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 10%);
+  background: rgba(var(--color-brand-rgb), 0.1);
   font-size: 10px;
   font-weight: 600;
   line-height: 16px;
@@ -2170,7 +2170,7 @@ watch([activeSkill, pane, textMode], () => {
 /* 护符开关:开着表示「失败只掉 1 级」,用描边而不是实心,和主按钮区分 */
 .hs-mini.is-charm {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 10%);
+  background: rgba(var(--color-brand-rgb), 0.1);
   color: var(--gs-accent);
 }
 .hs-ascend {
@@ -2206,7 +2206,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-craft-card.is-drop {
   border-style: dashed;
@@ -2271,7 +2271,7 @@ watch([activeSkill, pane, textMode], () => {
   flex: 0 0 auto;
   padding: 0 7px;
   border-radius: 6px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  background: rgba(var(--color-brand-rgb), 0.12);
   color: var(--gs-accent);
   font-size: 11px;
   font-weight: 600;
@@ -2290,7 +2290,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: var(--gs-radius);
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-region.is-blocked {
   opacity: 0.75;
@@ -2321,7 +2321,7 @@ watch([activeSkill, pane, textMode], () => {
 .hs-ev {
   padding: 0 5px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 10%);
+  background: rgba(var(--color-brand-rgb), 0.1);
   font-size: 10px;
   line-height: 16px;
   color: var(--color-text-secondary);
@@ -2352,7 +2352,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-shop-head {
   display: flex;
@@ -2382,7 +2382,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 5px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 35%);
+  background: rgba(var(--color-card-rgb), 0.35);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -2417,7 +2417,7 @@ watch([activeSkill, pane, textMode], () => {
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-danger);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-report-step.is-pass {
   border-left-color: var(--color-green);
@@ -2439,13 +2439,13 @@ watch([activeSkill, pane, textMode], () => {
   margin-left: auto;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgb(var(--color-danger-rgb) / 12%);
+  background: rgba(var(--color-danger-rgb), 0.12);
   font-size: 10px;
   line-height: 16px;
   color: var(--color-danger);
 }
 .hs-report-step.is-pass .hs-report-tag {
-  background: rgb(var(--color-brand-rgb) / 14%);
+  background: rgba(var(--color-brand-rgb), 0.14);
   color: var(--gs-accent);
 }
 .hs-report-gain {
@@ -2504,12 +2504,12 @@ watch([activeSkill, pane, textMode], () => {
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  background: rgb(var(--color-brand-rgb) / 10%);
+  background: rgba(var(--color-brand-rgb), 0.1);
   font-size: 12px;
   line-height: 1;
 }
 .hs-settle-row.is-lead .hs-settle-icon {
-  background: rgb(var(--color-brand-rgb) / 16%);
+  background: rgba(var(--color-brand-rgb), 0.16);
 }
 .hs-settle-label {
   color: var(--color-text-secondary);
@@ -2532,7 +2532,7 @@ watch([activeSkill, pane, textMode], () => {
   flex: 0 0 auto;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgb(var(--color-brand-rgb) / 14%);
+  background: rgba(var(--color-brand-rgb), 0.14);
   font-size: 10px;
   font-style: normal;
   line-height: 16px;
@@ -2563,7 +2563,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 2px 8px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: rgb(var(--color-card-rgb) / 55%);
+  background: rgba(var(--color-card-rgb), 0.55);
   font-size: 11.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2581,7 +2581,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 6px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 35%);
+  background: rgba(var(--color-card-rgb), 0.35);
   font-size: 12px;
 }
 .hs-taskgear-worn {
@@ -2609,11 +2609,11 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
 }
 .hs-quest.is-claim {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
 }
 .hs-quest.is-cooldown {
   opacity: 0.72;
@@ -2631,7 +2631,7 @@ watch([activeSkill, pane, textMode], () => {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  background: rgb(var(--color-card-rgb) / 60%);
+  background: rgba(var(--color-card-rgb), 0.6);
   font-size: 10.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -2676,7 +2676,7 @@ watch([activeSkill, pane, textMode], () => {
   height: 12px;
   overflow: hidden;
   border-radius: 6px;
-  background: rgb(var(--color-brand-rgb) / 14%);
+  background: rgba(var(--color-brand-rgb), 0.14);
 }
 .hs-quest-bar i {
   display: block;
@@ -2712,7 +2712,7 @@ watch([activeSkill, pane, textMode], () => {
   padding: 7px 9px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-card-rgb) / 40%);
+  background: rgba(var(--color-card-rgb), 0.4);
   font-size: 12px;
 }
 .hs-visitor-item {

@@ -113,7 +113,7 @@ const beaten = computed(() => Number(props.hp) <= 0)
   position: relative;
   height: 4px;
   overflow: hidden;
-  background: rgb(var(--color-brand-rgb) / 8%);
+  background: rgba(var(--color-brand-rgb), 0.08);
   border-radius: 2px;
 }
 .bs-castbar i {

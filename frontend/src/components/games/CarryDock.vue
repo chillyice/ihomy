@@ -182,7 +182,7 @@ function useOne(itemCode) {
   gap: 4px 8px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: rgb(var(--color-brand-rgb) / 6%);
+  background: rgba(var(--color-brand-rgb), 0.06);
 }
 .cd-slot-name {
   min-width: 0;

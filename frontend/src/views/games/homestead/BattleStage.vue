@@ -361,7 +361,7 @@ onBeforeUnmount(clearTimer)
   padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: rgb(var(--color-brand-rgb) / 4%);
+  background: rgba(var(--color-brand-rgb), 0.04);
 }
 .bs-arena > .bs-side:last-child {
   text-align: end;
@@ -412,7 +412,7 @@ onBeforeUnmount(clearTimer)
 }
 .bs-skill.cast {
   border-color: var(--gs-accent);
-  box-shadow: 0 0 0 2px rgb(var(--color-brand-rgb) / 18%);
+  box-shadow: 0 0 0 2px rgba(var(--color-brand-rgb), 0.18);
 }
 .bs-cast {
   min-height: 22px;

@@ -564,6 +564,43 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   width: 100%;
   max-width: 100%;
 }
+/* 血量条:粗一号的凹槽条,满格时像仪表盘 */
+.hs-shell .arena progress {
+  appearance: none;
+  height: 15px;
+  overflow: hidden;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.1);
+  box-shadow: inset 0 2px 4px rgba(var(--color-brand-rgb), 0.2);
+}
+.hs-shell .arena progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.1);
+}
+.hs-shell .arena progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-green) 78%, white), var(--color-green));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+.hs-shell .arena progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-green) 78%, white), var(--color-green));
+}
+/* 属性那两行:嵌在木头里的读数条,数字等宽 */
+.hs-shell .arena .hs-inspector > p {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(var(--color-brand-rgb), 0.05);
+  font-size: 11.5px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.hs-shell .arena .hs-inspector > b {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
 .arena-select {
   padding: 0.5rem;
   color: var(--color-text);
@@ -573,24 +610,48 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
 .arena h3 {
   margin: 0;
 }
+/* 战斗页:木架标签条、地图木牌、分段式打法开关,与工坊皮肤同一套材质 */
 .arena-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hs-line, var(--color-border));
+  border-radius: 11px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-brand) 12%, var(--color-card)),
+    color-mix(in srgb, var(--color-brand) 4%, var(--color-card))
+  );
+  box-shadow: var(--hs-inset, inset 0 1px 0 rgb(255 255 255 / 45%));
 }
 .arena-tab {
-  padding: 4px 12px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 1px solid var(--color-border);
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid transparent;
   border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.arena-tab:hover:not(:disabled) {
+  background: rgba(var(--color-card-rgb), 0.6);
+  color: var(--color-text);
 }
 .arena-tab.on {
   color: var(--color-text);
-  border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  font-weight: 800;
+  border-color: color-mix(in srgb, var(--gs-accent) 55%, var(--color-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 90%, var(--gs-accent)), var(--color-card));
+  box-shadow:
+    inset 0 2px 0 var(--gs-accent),
+    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.7);
 }
 .arena-tab:disabled {
   opacity: 0.45;
@@ -604,46 +665,92 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   color: var(--color-text-secondary);
 }
 .arena-rule {
-  padding: 6px 8px;
+  padding: 7px 10px;
+  border-inline-start: 3px solid color-mix(in srgb, var(--gs-accent) 60%, transparent);
+  border-radius: 0 8px 8px 0;
+  background: rgba(var(--color-brand-rgb), 0.07);
   font-size: 12px;
   color: var(--color-text-secondary);
-  background: rgb(var(--color-brand-rgb) / 6%);
-  border-radius: 8px;
 }
 .arena-warn {
   color: var(--color-warning, var(--color-text-secondary));
 }
-.arena-block-title {
-  font-size: 14px;
+/* 内部分区标题比栏头(木牌)小一档,左缘一根色条当书签 */
+.hs-shell .arena .arena-block-title {
+  position: relative;
+  padding-inline-start: 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.hs-shell .arena .arena-block-title::before {
+  content: '';
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--gs-accent);
 }
 .arena-maps {
   display: grid;
   gap: 10px;
 }
 .arena-map-school {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   color: var(--color-text-secondary);
+}
+.arena-map-school::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gs-accent) 28%, transparent), transparent);
 }
 .arena-map-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .arena-map {
+  position: relative;
   display: grid;
-  gap: 2px;
-  padding: 8px 10px;
+  gap: 3px;
+  padding: 10px 12px 10px 15px;
   text-align: start;
   color: var(--color-text);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  background: linear-gradient(170deg, rgb(255 255 255 / 34%), rgb(255 255 255 / 0%) 42%), var(--color-card);
+  border: 1px solid var(--hs-line-soft, var(--color-border));
+  border-radius: 11px;
+  box-shadow: var(--hs-inset, inset 0 1px 0 rgb(255 255 255 / 45%));
   cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+/* 左缘色条:选中的木牌是钉死的那块 */
+.arena-map::before {
+  content: '';
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in srgb, var(--gs-accent) 40%, var(--color-border));
+}
+.arena-map:hover:not(.locked):not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--gs-accent) 45%, var(--color-border));
+  box-shadow: var(--hs-lift, 0 2px 4px rgba(var(--color-brand-rgb), 0.1));
 }
 .arena-map b {
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .arena-map em {
   font-size: 11px;
@@ -651,39 +758,95 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   color: var(--color-text-secondary);
 }
 .arena-map.on {
-  border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--color-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 16%, var(--color-card)), var(--color-card));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--gs-accent) 28%, transparent),
+    0 2px 10px -6px rgba(var(--color-brand-rgb), 0.8);
+}
+.arena-map.on::before {
+  background: var(--gs-accent);
+}
+.arena-map.on::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gs-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gs-accent) 24%, transparent);
 }
 .arena-map.locked {
   opacity: 0.55;
 }
 .arena-modes {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--hs-line-soft, var(--color-border));
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.06);
 }
 .arena-mode {
-  padding: 4px 12px;
-  font-size: 13px;
+  min-height: 28px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
   color: var(--color-text-secondary);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.arena-mode:hover:not(:disabled) {
+  color: var(--color-text);
 }
 .arena-mode.on {
-  color: var(--color-text);
-  border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 8%);
+  color: var(--color-brand-text, var(--color-card));
+  font-weight: 800;
+  border-color: color-mix(in srgb, var(--gs-accent) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 88%, white), var(--gs-accent));
+  box-shadow: 0 2px 8px -4px rgba(var(--color-brand-rgb), 0.7);
+}
+.arena-mode:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .arena-block {
-  border: 1px dashed var(--color-border);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border: 1px solid var(--hs-line-soft, var(--color-border));
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 0%) 60%), var(--color-card);
 }
 .arena-block summary {
   cursor: pointer;
   font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  list-style: none;
+}
+.arena-block summary::-webkit-details-marker {
+  display: none;
+}
+.arena-block summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-inline-end: 6px;
+  color: var(--gs-accent);
+  transition: transform 0.12s ease;
+}
+.arena-block[open] > summary {
+  color: var(--color-text);
+}
+.arena-block[open] > summary::before {
+  transform: rotate(90deg);
 }
 .arena-block[open] > * + * {
   margin-block-start: 8px;
@@ -704,16 +867,20 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   font-style: normal;
   color: var(--color-text-secondary);
 }
+/* 读条:嵌进木头里的凹槽,进度条带一点光 */
 .arena-load {
-  height: 6px;
+  height: 8px;
   overflow: hidden;
-  border-radius: 3px;
-  background: rgb(var(--color-brand-rgb) / 12%);
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.12);
+  box-shadow: inset 0 1px 2px rgba(var(--color-brand-rgb), 0.24);
 }
 .arena-load i {
   display: block;
   height: 100%;
-  background: var(--gs-accent);
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gs-accent) 70%, transparent), var(--gs-accent));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--gs-accent) 55%, transparent);
   transition: width 0.12s linear;
 }
 .arena-loading,

@@ -115,7 +115,7 @@ async function select(row, event) {
 /* 地区动作(在这一带扫一片):常亮描边 + 淡底,和普通单采分开 */
 .hs-tile.is-region {
   border-color: var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 7%);
+  background: rgba(var(--color-brand-rgb), 0.07);
 }
 .hs-tile.is-region .hs-tile-name {
   font-weight: 700;
@@ -127,6 +127,6 @@ async function select(row, event) {
 }
 .hs-tile.is-chosen {
   box-shadow: inset 0 -3px var(--gs-accent);
-  background: rgb(var(--color-brand-rgb) / 9%);
+  background: rgba(var(--color-brand-rgb), 0.09);
 }
 </style>

@@ -1,0 +1,794 @@
+/*
+ * 瓦舍炊烟游戏皮肤层(homestead)。
+ *
+ * 目的:让整页读起来像「一间进了院子的手作工坊」,而不是一张后台统计报表:
+ * 木牌分区标题、油纸面板、黄铜钉、按在纸上的按钮、带火漆印的任务笺、格子化的物品。
+ *
+ * 约定:
+ * - 只在 .hs-shell(本游戏外壳根节点)内生效,不影响其它 26 个游戏;
+ * - 颜色全部由 main.css 的语义 token 混出来(暖居/光尘 × 晨暮自动跟随),
+ *   不在浅色规则里写死色板 hex(themeTokens.spec 守门);
+ * - 只加视觉层,不改网格/尺寸契约:要放大的是标题、按钮、卡片留白与进度条,
+ *   纵向会长高,由 .hs-main 自己的滚动兜住;
+ * - 本文件由 SkillRail.vue 的 <style src> 引入(游戏页按需加载,不进首屏 CSS)。
+ */
+
+/* ===== 令牌 ===== */
+.hs-shell {
+  /* 木牌:分组标题、分区标题的底板 */
+  --hs-line: color-mix(in srgb, var(--color-brand) 26%, var(--color-border));
+  --hs-line-soft: color-mix(in srgb, var(--color-brand) 14%, var(--color-border));
+  --hs-wood: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-brand) 16%, var(--color-card)) 0%,
+    color-mix(in srgb, var(--color-brand) 28%, var(--color-bg-2)) 100%
+  );
+  --hs-wood-ink: color-mix(in srgb, var(--color-brand) 42%, var(--color-text));
+  /* 油纸:卡片、HUD、检视面板的底板 */
+  --hs-paper: linear-gradient(170deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 42%), var(--color-card);
+  --hs-grain: repeating-linear-gradient(90deg, rgba(var(--color-brand-rgb), 0.028) 0 1px, transparent 1px 4px);
+  --hs-inset: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --hs-press: inset 0 2px 5px rgba(var(--color-brand-rgb), 0.2);
+  --hs-lift: 0 2px 4px rgba(var(--color-brand-rgb), 0.1), 0 12px 26px -16px rgba(var(--color-brand-rgb), 0.45);
+  --hs-radius: 12px;
+}
+
+html.dark .hs-shell {
+  --hs-paper: linear-gradient(160deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 45%), var(--color-card);
+  --hs-inset: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --hs-press: inset 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+/* ===== 顶栏:HUD ===== */
+.hs-shell .gs-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--hs-wood-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* 钱袋:铜钱圆章 + 大号数字 */
+.hs-shell .hs-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 12px 3px 5px;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: var(--hs-paper);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 2px rgba(var(--color-brand-rgb), 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.hs-shell .hs-purse::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--color-warning) 40%, white),
+    var(--color-warning) 58%,
+    color-mix(in srgb, var(--color-warning) 72%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.hs-shell .hs-purse b {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--hs-wood-ink);
+}
+
+/* ===== 分区标题:木牌 + 黄铜钉 ===== */
+.hs-shell .hs-pane-title {
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 6px;
+  padding: 7px 12px 7px 30px;
+  border: 1px solid var(--hs-line);
+  border-radius: 9px;
+  background: var(--hs-grain), var(--hs-wood);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.16);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--hs-wood-ink);
+  position: relative;
+}
+.hs-shell .hs-pane-title::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    rgba(255, 255, 255, 0.95),
+    color-mix(in srgb, var(--color-brand) 55%, var(--color-bg-2)) 62%,
+    color-mix(in srgb, var(--color-brand) 80%, transparent) 100%
+  );
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+.hs-shell .hs-pane-title em {
+  flex: 0 1 auto;
+  max-width: 62%;
+  padding: 2px 9px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 999px;
+  background: rgba(var(--color-card-rgb), 0.62);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  white-space: normal;
+}
+
+/* 小节名:左侧色条 + 向右淡出的细分割线 */
+.hs-shell .hs-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--color-text-secondary);
+}
+.hs-shell .hs-sub::before {
+  content: '';
+  flex: 0 0 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--gs-accent), color-mix(in srgb, var(--gs-accent) 35%, transparent));
+}
+.hs-shell .hs-sub::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, var(--hs-line-soft), transparent);
+}
+
+/* ===== HUD 卡(.hs-now):图标圆章 + 大标题 + 状态条 ===== */
+.hs-shell .hs-now {
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow: var(--hs-inset), var(--hs-lift);
+}
+.hs-shell .hs-now-top {
+  align-items: center;
+  gap: 11px;
+}
+.hs-shell .hs-now-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 18px;
+  background: radial-gradient(
+    circle at 34% 28%,
+    rgba(255, 255, 255, 0.85),
+    color-mix(in srgb, var(--color-brand) 18%, var(--color-card)) 62%
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--hs-line),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.28);
+}
+.hs-shell .hs-now-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+}
+.hs-shell .hs-now-sub {
+  font-size: 11.5px;
+  color: var(--color-text-tertiary);
+}
+.hs-shell .hs-now-sub b {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.hs-shell .hs-exp-points,
+.hs-shell .hs-quest-token {
+  padding: 2px 10px;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: rgba(var(--color-card-rgb), 0.6);
+  box-shadow: var(--hs-inset);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--hs-wood-ink);
+}
+.hs-shell .hs-now.is-trip {
+  border-color: var(--hs-line);
+  background: var(--hs-grain), linear-gradient(120deg, color-mix(in srgb, var(--gs-accent) 12%, var(--color-card)), var(--color-card));
+}
+
+/* ===== 按钮:按得下去的木头块 ===== */
+.hs-shell .hs-mini {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--hs-line);
+  border-radius: 9px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 70%),
+    color-mix(in srgb, var(--color-card) 86%, var(--color-brand));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 1px 2px rgba(var(--color-brand-rgb), 0.16);
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    color 0.12s ease;
+}
+.hs-shell .hs-mini:hover:not(:disabled) {
+  color: var(--hs-wood-ink);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 4px 10px -4px rgba(var(--color-brand-rgb), 0.5);
+}
+.hs-shell .hs-mini:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--hs-press);
+}
+.hs-shell .hs-mini.is-main {
+  border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand) 82%, white), var(--color-brand));
+  color: var(--color-brand-text);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 3px 8px -3px rgba(var(--color-brand-rgb), 0.65);
+}
+.hs-shell .hs-mini.is-main:hover:not(:disabled) {
+  color: var(--color-brand-text);
+}
+.hs-shell .hs-mini.is-danger {
+  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--color-border));
+  color: var(--color-danger);
+}
+
+/* 主操作(开工/派遣/领取) */
+.hs-shell .hs-card-go {
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 84%, white), var(--gs-accent));
+  color: var(--color-brand-text);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 4px 10px -4px rgba(var(--color-brand-rgb), 0.7);
+}
+.hs-shell .hs-card-go:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--hs-press);
+}
+
+/* 选项胶囊(文字/图形、部位、地区) */
+.hs-shell .hs-filter-chip {
+  height: 27px;
+  padding: 0 12px;
+  border: 1px solid var(--hs-line);
+  border-radius: 999px;
+  background: rgba(var(--color-card-rgb), 0.5);
+  box-shadow: var(--hs-inset);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    transform 0.12s ease,
+    background 0.12s ease;
+}
+.hs-shell .hs-filter-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.hs-shell .hs-filter-chip.is-on {
+  border-color: transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 84%, white), var(--gs-accent));
+  color: var(--color-brand-text);
+  box-shadow: 0 3px 8px -3px rgba(var(--color-brand-rgb), 0.65);
+}
+
+/* ===== 卡片:油纸底 + 细木框 ===== */
+.hs-shell .hs-region,
+.hs-shell .hs-quest,
+.hs-shell .hs-shop-item,
+.hs-shell .hs-taskgear-slot,
+.hs-shell .hs-visitor {
+  padding: 11px 12px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: var(--hs-radius);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.12);
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.hs-shell .hs-region:hover,
+.hs-shell .hs-shop-item:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--hs-lift);
+}
+.hs-shell .hs-region.is-blocked,
+.hs-shell .hs-quest.is-cooldown,
+.hs-shell .hs-shop-item.is-sold {
+  opacity: 0.72;
+}
+.hs-shell .hs-region.is-blocked:hover,
+.hs-shell .hs-shop-item.is-sold:hover {
+  transform: none;
+  box-shadow:
+    var(--hs-inset),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.12);
+}
+
+/* 价格:铜钱胶囊,和正文拉开 */
+.hs-shell .hs-shop-head em,
+.hs-shell .hs-market-price {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  font-weight: 800;
+  line-height: 20px;
+}
+
+/* 地区卡:左缘一条地形色条,难度标签像小挂签 */
+.hs-shell .hs-region {
+  position: relative;
+  padding-left: 16px;
+}
+.hs-shell .hs-region::before {
+  content: '';
+  position: absolute;
+  inset-block: 10px;
+  left: 6px;
+  width: 4px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--gs-accent), color-mix(in srgb, var(--gs-accent) 30%, transparent));
+  opacity: 0.85;
+}
+.hs-shell .hs-region-head b {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.hs-shell .hs-ev {
+  padding: 1px 7px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 6px;
+  background: rgba(var(--color-card-rgb), 0.55);
+  box-shadow: var(--hs-inset);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+/* 任务笺:左侧骑缝 + 品质火漆印 + 厚进度条 */
+.hs-shell .hs-quest {
+  position: relative;
+  padding-left: 18px;
+}
+.hs-shell .hs-quest::before {
+  content: '';
+  position: absolute;
+  inset-block: 9px;
+  left: 7px;
+  width: 4px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(180deg, var(--hs-line) 0 4px, transparent 4px 8px);
+}
+.hs-shell .hs-quest.is-claim {
+  border-color: color-mix(in srgb, var(--gs-accent) 55%, var(--color-border));
+  box-shadow:
+    var(--hs-inset),
+    0 0 0 1px color-mix(in srgb, var(--gs-accent) 22%, transparent),
+    0 6px 16px -10px rgba(var(--color-brand-rgb), 0.7);
+}
+.hs-shell .hs-quest-head {
+  align-items: center;
+  font-size: 13px;
+}
+.hs-shell .hs-quest-index {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(var(--color-brand-rgb), 0.14);
+  box-shadow: var(--hs-inset);
+  font-size: 11px;
+  font-weight: 800;
+}
+.hs-shell .hs-quest-name {
+  font-weight: 700;
+}
+.hs-shell .hs-quest-rarity {
+  border: 1px solid color-mix(in srgb, currentcolor 42%, transparent);
+  background: color-mix(in srgb, currentcolor 12%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  letter-spacing: 0.08em;
+}
+.hs-shell .hs-quest-target {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* 进度条:凹槽 + 斜纹 */
+.hs-shell .hs-quest-bar,
+.hs-shell .hs-progress {
+  height: 14px;
+  border-radius: 8px;
+  background: rgba(var(--color-brand-rgb), 0.12);
+  box-shadow: var(--hs-press);
+}
+.hs-shell .hs-quest-bar i {
+  opacity: 1;
+  border-radius: 7px;
+  background: repeating-linear-gradient(135deg, var(--gs-accent) 0 6px, color-mix(in srgb, var(--gs-accent) 72%, transparent) 6px 12px);
+}
+.hs-shell .hs-quest-bar span {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.hs-shell .hs-progress {
+  height: 8px;
+}
+.hs-shell .hs-progress-fill {
+  border-radius: 999px;
+  background: repeating-linear-gradient(135deg, var(--gs-accent) 0 6px, color-mix(in srgb, var(--gs-accent) 70%, transparent) 6px 12px);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--gs-accent) 45%, transparent);
+}
+
+/* ===== 物品格:格子化背包 ===== */
+/* 物品格里有 scoped 同名规则(0,2,0,与本表打平且注入更晚),这里用 html 前缀提一级 */
+html .hs-shell .hs-tile {
+  min-height: 74px;
+  padding: 10px 7px 22px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 10px;
+  background: var(--hs-paper);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 2px rgba(var(--color-brand-rgb), 0.12);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+html .hs-shell .hs-tile:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--hs-line);
+  box-shadow: var(--hs-lift);
+}
+html .hs-shell .hs-tile:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--hs-press);
+}
+/* 阶位:底边一条色条,像书架上的分类签 */
+html .hs-shell .hs-tile[class*='is-tier-'] {
+  border-width: 1px;
+  border-bottom: 3px solid var(--tile-border);
+}
+html .hs-shell .hs-tile-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+html .hs-shell .hs-tile-count {
+  right: 6px;
+  bottom: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.14);
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+}
+html .hs-shell .hs-tile.is-chosen {
+  border-color: var(--gs-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 14%, transparent), transparent), var(--color-card);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--gs-accent) 30%, transparent),
+    0 6px 14px -8px rgba(var(--color-brand-rgb), 0.75);
+}
+html .hs-shell .hs-tile.is-muted {
+  background: transparent;
+  opacity: 0.55;
+}
+
+/* ===== 检视面板(物品/动作详情):贴在纸上的说明卡 ===== */
+.hs-shell .hs-inspector {
+  padding: 14px 16px;
+  border: 1px solid var(--hs-line);
+  border-inline-start: 4px solid var(--gs-accent);
+  border-radius: var(--hs-radius);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow: var(--hs-inset), var(--hs-lift);
+}
+.hs-shell .hs-inspector .hs-card-name,
+.hs-shell .hs-inspector h3 {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.hs-shell .hs-card-line {
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.hs-shell .hs-card-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.hs-shell .hs-inspector .hs-mini {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+/* 资源条(输入/产出)里的小按钮:做成贴纸 */
+.hs-shell .hs-recipe-line strong {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-secondary);
+}
+
+/* ===== 空态 / 提示 ===== */
+.hs-shell .hs-empty,
+.hs-shell .hs-bag-hint,
+.hs-shell .hs-codex-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
+/* ===== 院子与工位:建筑卡、纸娃娃、货架 ===== */
+.hs-shell .hs-tool,
+html .hs-shell .hs-upgrade-card,
+.hs-shell .hs-craft-card,
+.hs-shell .hs-taskgear-slot {
+  padding: 11px 12px;
+  border: 1px solid var(--hs-line-soft);
+  border-radius: var(--hs-radius);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.12);
+}
+.hs-shell .hs-tool.is-maxed {
+  background: var(--hs-grain), linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 10%, var(--color-card)), var(--color-card));
+}
+/* 建筑图标:圆章,和 HUD 图标同一套 */
+.hs-shell .hs-tool-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    rgba(255, 255, 255, 0.85),
+    color-mix(in srgb, var(--color-brand) 16%, var(--color-card)) 62%
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--hs-line),
+    0 1px 2px rgba(var(--color-brand-rgb), 0.24);
+  font-size: 14px;
+}
+.hs-shell .hs-tool-head {
+  align-items: center;
+  gap: 8px;
+}
+.hs-shell .hs-tool-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+/* 等级刻槽:像木尺上的刻度 */
+.hs-shell .hs-steps {
+  gap: 4px;
+}
+.hs-shell .hs-steps b {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.12);
+  box-shadow: inset 0 1px 2px rgba(var(--color-brand-rgb), 0.24);
+}
+.hs-shell .hs-steps b.is-on {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gs-accent) 70%, transparent), var(--gs-accent));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--gs-accent) 45%, transparent);
+}
+
+/* 纸娃娃:人形剪影站在纸面上,格子是刻出来的凹槽 */
+.hs-shell .hs-doll-figure {
+  position: relative;
+  color: var(--hs-wood-ink);
+  opacity: 0.34;
+}
+.hs-shell .hs-doll-figure::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 62%;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--color-brand-rgb), 0.35), transparent 70%);
+}
+.hs-shell .hs-doll-slot {
+  min-height: 46px;
+  padding: 6px 8px;
+  border: 1px dashed var(--hs-line-soft);
+  border-radius: 10px;
+  background: rgba(var(--color-card-rgb), 0.45);
+  box-shadow: var(--hs-inset);
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+.hs-shell .hs-doll-slot:hover {
+  border-color: var(--hs-line);
+  background: rgba(var(--color-card-rgb), 0.7);
+}
+.hs-shell .hs-doll-slot.is-filled {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--color-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 12%, var(--color-card)), var(--color-card));
+  box-shadow:
+    var(--hs-inset),
+    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.6);
+}
+.hs-shell .hs-doll-slot.is-on {
+  border-color: var(--gs-accent);
+  outline: 2px solid color-mix(in srgb, var(--gs-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+.hs-shell .hs-doll-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.hs-shell .hs-doll-gear {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 图鉴 / 背包分组:一条纸带托住物品格 */
+.hs-shell .hs-codex-group,
+.hs-shell .hs-bag-group {
+  padding: 2px 2px 6px;
+}
+.hs-shell .hs-codex-group + .hs-codex-group,
+.hs-shell .hs-bag-group + .hs-bag-group {
+  border-top: 1px dashed var(--hs-line-soft);
+  padding-top: 8px;
+}
+
+/* 已拥有装备卡:保留品质左条,只换纸底与投影 */
+.hs-shell .hs-inst {
+  border-radius: var(--hs-radius);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow:
+    var(--hs-inset),
+    0 1px 3px rgba(var(--color-brand-rgb), 0.1);
+}
+
+/* 任务/地区/商店卡的入场:纸片被摆上桌(只用 backwards,不动 hover 的 transform) */
+@keyframes hs-deal {
+  from {
+    opacity: 0;
+    transform: translateY(7px) rotate(-0.4deg);
+  }
+}
+.hs-shell .hs-region,
+.hs-shell .hs-quest,
+.hs-shell .hs-shop-item,
+.hs-shell .hs-tool {
+  animation: hs-deal 0.3s ease backwards;
+}
+.hs-shell .hs-region:nth-child(2),
+.hs-shell .hs-quest:nth-child(2),
+.hs-shell .hs-shop-item:nth-child(2),
+.hs-shell .hs-tool:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.hs-shell .hs-region:nth-child(3),
+.hs-shell .hs-quest:nth-child(3),
+.hs-shell .hs-shop-item:nth-child(3),
+.hs-shell .hs-tool:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.hs-shell .hs-region:nth-child(4),
+.hs-shell .hs-quest:nth-child(4),
+.hs-shell .hs-shop-item:nth-child(4),
+.hs-shell .hs-tool:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.hs-shell .hs-region:nth-child(n + 5),
+.hs-shell .hs-quest:nth-child(n + 5),
+.hs-shell .hs-shop-item:nth-child(n + 5),
+.hs-shell .hs-tool:nth-child(n + 5) {
+  animation-delay: 0.16s;
+}
+
+/* ===== 正文可读性:卡片说明从「报表小字」抬一档 ===== */
+.hs-shell .hs-region-line,
+.hs-shell .hs-quest-line,
+.hs-shell .hs-craft-line,
+.hs-shell .hs-tool-desc,
+.hs-shell .hs-tool-sub,
+.hs-shell .hs-market-hint,
+.hs-shell .hs-loadout-hint,
+.hs-shell .hs-bag-hint,
+.hs-shell .hs-doll-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.hs-shell .hs-region-head,
+.hs-shell .hs-shop-head,
+.hs-shell .hs-craft-head,
+.hs-shell .hs-tool-head,
+.hs-shell .hs-loadout-head {
+  font-size: 13px;
+}
+.hs-shell .hs-region-head b,
+.hs-shell .hs-quest-name,
+.hs-shell .hs-shop-head b,
+.hs-shell .hs-craft-head b {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.hs-shell .hs-tool-effect {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* ===== 动效降级 ===== */
+@media (prefers-reduced-motion: reduce) {
+  .hs-shell .hs-mini,
+  .hs-shell .hs-filter-chip,
+  .hs-shell .hs-tile,
+  .hs-shell .hs-region,
+  .hs-shell .hs-shop-item {
+    transition: none;
+  }
+  .hs-shell .hs-mini:hover:not(:disabled),
+  .hs-shell .hs-filter-chip:hover:not(:disabled),
+  .hs-shell .hs-tile:hover:not(:disabled),
+  .hs-shell .hs-region:hover,
+  .hs-shell .hs-shop-item:hover {
+    transform: none;
+  }
+  .hs-shell .hs-region,
+  .hs-shell .hs-quest,
+  .hs-shell .hs-shop-item,
+  .hs-shell .hs-tool {
+    animation: none;
+  }
+}
