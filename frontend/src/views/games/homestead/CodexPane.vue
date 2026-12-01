@@ -64,6 +64,7 @@ function toTile(entry) {
     key: entry.key,
     code: entry.code,
     name: entry.name,
+    tier: entry.kind === 'ITEM' ? entry.tier : 0,
     badge: entry.kind === 'TOOL' ? (entry.tier > 0 ? 'T' + entry.tier : '') : entry.qty > 0 ? String(entry.qty) : '',
     muted: !entry.owned,
   }

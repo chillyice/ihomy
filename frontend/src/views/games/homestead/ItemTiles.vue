@@ -5,7 +5,11 @@
       :key="row.key ?? row.code"
       type="button"
       class="hs-tile"
-      :class="{ 'is-chosen': (row.key ?? row.code) === selected, 'is-muted': row.muted }"
+      :class="{
+        'is-chosen': (row.key ?? row.code) === selected,
+        'is-muted': row.muted,
+        ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
+      }"
       :aria-pressed="(row.key ?? row.code) === selected"
       @click="select(row, $event)"
     >
@@ -47,12 +51,47 @@ async function select(row, event) {
   place-items: center;
   min-height: 68px;
   padding: 10px 6px 20px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--tile-border, var(--color-border));
   border-radius: 8px;
   background: var(--color-card);
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+/* 阶位描边:物品按 T1–T9 给边框上色,未配置阶位的仍走默认描边 */
+.hs-tile.is-tier-1 {
+  --tile-border: var(--tier-1);
+}
+.hs-tile.is-tier-2 {
+  --tile-border: var(--tier-2);
+}
+.hs-tile.is-tier-3 {
+  --tile-border: var(--tier-3);
+}
+.hs-tile.is-tier-4 {
+  --tile-border: var(--tier-4);
+}
+.hs-tile.is-tier-5 {
+  --tile-border: var(--tier-5);
+}
+.hs-tile.is-tier-6 {
+  --tile-border: var(--tier-6);
+}
+.hs-tile.is-tier-7 {
+  --tile-border: var(--tier-7);
+}
+.hs-tile.is-tier-8 {
+  --tile-border: var(--tier-8);
+}
+.hs-tile.is-tier-9 {
+  --tile-border: var(--tier-9);
+}
+/* 有阶位的加粗一档,让九种颜色在卡片底色上更好分 */
+.hs-tile[class*='is-tier-'] {
+  border-width: 2px;
 }
 .hs-tile-name {
   font-size: 13px;
@@ -74,7 +113,8 @@ async function select(row, event) {
 }
 .hs-tile.is-chosen,
 .hs-tile:hover {
-  border-color: var(--gs-accent);
+  /* 有阶位的保持阶位色,无阶位的才用主题强调色 */
+  border-color: var(--tile-border, var(--gs-accent));
 }
 .hs-tile.is-chosen {
   box-shadow: inset 0 -3px var(--gs-accent);

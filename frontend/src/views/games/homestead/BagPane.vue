@@ -189,7 +189,7 @@ watch(
 const ownedToolRows = computed(() =>
   (props.toolRows || [])
     .filter((row) => Number(row.tier) > 0)
-    .map((row) => ({ key: 'TOOL:' + row.code, code: row.code, name: row.name, badge: 'T' + row.tier })),
+    .map((row) => ({ key: 'TOOL:' + row.code, code: row.code, name: row.name, tier: row.tier, badge: 'T' + row.tier })),
 )
 const ownedGearRows = computed(() =>
   (props.gearRows || []).map((row) => ({

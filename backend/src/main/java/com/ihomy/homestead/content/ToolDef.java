@@ -18,7 +18,9 @@ public record ToolDef(
         @JsonProperty("skill") String skill,
         @JsonProperty("craft_skill") String craftSkill,
         @JsonProperty("name") String name,
+        @JsonProperty("names") List<String> names,
         @JsonProperty("name_en") String nameEn,
+        @JsonProperty("names_en") List<String> namesEn,
         @JsonProperty("desc") String desc,
         @JsonProperty("desc_en") String descEn,
         @JsonProperty("require_level") int requireLevel,
@@ -26,8 +28,22 @@ public record ToolDef(
         @JsonProperty("steps") List<ToolStep> steps) {
 
     public ToolDef {
+        names = names == null ? List.of() : List.copyOf(names);
+        namesEn = namesEn == null ? List.of() : List.copyOf(namesEn);
         effects = effects == null ? List.of() : List.copyOf(effects);
         steps = steps == null ? List.of() : List.copyOf(steps);
+    }
+
+    /** 某阶的工具名:names[tier-1];越界或未配置时回退基础名(tier 0 按一阶)。 */
+    public String nameAt(int tier) {
+        int index = Math.max(1, tier) - 1;
+        return index < names.size() ? names.get(index) : name;
+    }
+
+    /** 某阶的工具名(英文),回退规则同 {@link #nameAt(int)}。 */
+    public String nameEnAt(int tier) {
+        int index = Math.max(1, tier) - 1;
+        return index < namesEn.size() ? namesEn.get(index) : nameEn;
     }
 
     /** 升到下一阶的花费(tier 为当前阶,0 = 还没制造) */

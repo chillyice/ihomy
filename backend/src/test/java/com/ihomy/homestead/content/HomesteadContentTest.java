@@ -273,6 +273,23 @@ class HomesteadContentTest {
     }
 
     @Test
+    void everyToolHasAPerTierNameLadder() {
+        for (ToolDef tool : CONTENT.tools()) {
+            assertEquals(HomesteadConst.MAX_TOOL_TIER, tool.names().size(), "工具缺逐阶名字:" + tool.code());
+            assertEquals(HomesteadConst.MAX_TOOL_TIER, tool.namesEn().size(), "工具缺逐阶英文名:" + tool.code());
+            assertEquals(tool.name(), tool.names().get(0), "一阶名应与基础名一致:" + tool.code());
+            assertEquals(tool.nameEn(), tool.namesEn().get(0), "一阶英文名应与基础名一致:" + tool.code());
+            for (int tier = 1; tier <= HomesteadConst.MAX_TOOL_TIER; tier++) {
+                assertEquals(tool.names().get(tier - 1), tool.nameAt(tier), "nameAt 取错阶:" + tool.code());
+                assertEquals(tool.namesEn().get(tier - 1), tool.nameEnAt(tier), "nameEnAt 取错阶:" + tool.code());
+            }
+            // tier 0(未制造)按一阶显示,越界回退基础名
+            assertEquals(tool.names().get(0), tool.nameAt(0), "未制造应按一阶名:" + tool.code());
+            assertEquals(tool.name(), tool.nameAt(HomesteadConst.MAX_TOOL_TIER + 3), "越界应回退基础名:" + tool.code());
+        }
+    }
+
+    @Test
     void gatherSkillsNeverConsumeMaterials() {
         for (SkillDef skill : CONTENT.skills()) {
             for (ActionDef action : CONTENT.actionsOf(skill.code())) {

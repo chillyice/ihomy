@@ -5678,7 +5678,9 @@ public class HomesteadService {
             view.put("action", def.action());
             view.put("skill", def.skill());
             view.put("name", def.name());
+            view.put("names", def.names());
             view.put("nameEn", def.nameEn());
+            view.put("namesEn", def.namesEn());
             view.put("desc", def.desc());
             view.put("descEn", def.descEn());
             view.put("craftSkill", def.craftSkill());

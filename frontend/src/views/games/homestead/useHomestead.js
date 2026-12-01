@@ -188,6 +188,14 @@ export function useHomestead() {
 
   const itemName = (code) => pickName(itemMap.value[code], locale.value)
   const skillName = (code) => pickName(skillMap.value[code], locale.value)
+  /** 工具按当前阶取名:names[tier-1],未配置或越界回退基础名(tier 0 显示一阶名) */
+  const toolName = (tool, tier = 0) => {
+    if (!tool) return ''
+    const en = typeof locale.value === 'string' && locale.value.toLowerCase().startsWith('en')
+    const list = (en ? tool.namesEn : tool.names) || []
+    const index = Math.max(1, Number(tier) || 0) - 1
+    return list[index] || pickName(tool, locale.value)
+  }
   const slotName = (slot) => {
     const key = 'games.homestead.slot.' + slot
     return te(key) ? t(key) : slot
@@ -351,7 +359,7 @@ export function useHomestead() {
       const gear = (state.value?.gear || []).find((one) => String(one.id) === code)
       if (gear) return pickName(gearMap.value[gear.code], locale.value) || code
       const tool = (content.value?.tools || []).find((one) => one.code === code)
-      if (tool) return pickName(tool, locale.value) || code
+      if (tool) return toolName(tool, tierByTool.value[tool.code] || 0) || code
     }
     return itemName(code)
   })
@@ -423,9 +431,7 @@ export function useHomestead() {
           text: amountText(rare),
         })),
         missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
-        toolText: tool
-          ? pickName(tool, locale.value) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length })
-          : '',
+        toolText: tool ? toolName(tool, tier) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
         battleText: battle
           ? [
               pickName(battle, locale.value),
@@ -522,7 +528,7 @@ export function useHomestead() {
     const tier = tierByTool.value[tool.code] || 0
     const steps = tool.steps || []
     return {
-      name: pickName(tool, locale.value),
+      name: toolName(tool, tier),
       category: 'TOOL',
       desc: pickDesc(tool, locale.value),
       owned: tier > 0 ? t('games.homestead.codex.ownedTool', { n: tier }) : t('games.homestead.codex.notOwned'),
@@ -777,7 +783,7 @@ export function useHomestead() {
         skill: tool.skill,
         craftSkill: tool.craftSkill,
         skillName: skillName(tool.skill),
-        name: pickName(tool, locale.value),
+        name: toolName(tool, tier),
         subText: pickDesc(tool, locale.value),
         tier,
         max: steps.length,
@@ -1845,7 +1851,7 @@ export function useHomestead() {
       const cur = (state.value?.tools || []).find((one) => one.code === row.code) || {}
       return {
         code: row.code,
-        name: pickName(row, locale.value),
+        name: toolName(row, Number(cur.tier) || 0),
         hand: false,
         tier: Number(cur.tier) || 0,
         enhance: Number(cur.enhance) || 0,

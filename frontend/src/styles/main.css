@@ -31,6 +31,16 @@
   --color-danger: #c45656;
   --color-danger-rgb: 196, 86, 86;
   --color-warning: #9c6f1a;
+  /* 物品阶位色板(小院慢生活 T1–T9):边框描边用,九档由低到高递增,深色由 html.dark 提亮 */
+  --tier-1: #9a8b78;
+  --tier-2: #6d8a5a;
+  --tier-3: #4f8a7d;
+  --tier-4: #4a7aa8;
+  --tier-5: #7a63a8;
+  --tier-6: #a85a86;
+  --tier-7: #b5793a;
+  --tier-8: #b8912a;
+  --tier-9: #b8443c;
   /* 成员在线状态点(头像右下角):在线绿/忙碌红/离开黄/离线灰,四档互斥,深色由 html.dark 提亮 */
   --presence-online: #3f8f4f;
   --presence-busy: #cf4b3f;
@@ -200,6 +210,16 @@ html.dark {
   --color-danger: #f78989;
   --color-danger-rgb: 247, 137, 137;
   --color-warning: #e8c07a;
+  /* 物品阶位色板深色版:提亮一档,保证深色卡片上边框仍可分辨 */
+  --tier-1: #a99b88;
+  --tier-2: #8caf76;
+  --tier-3: #6fc0ad;
+  --tier-4: #6fa6d6;
+  --tier-5: #a692d6;
+  --tier-6: #d680a9;
+  --tier-7: #e0a45e;
+  --tier-8: #e6c14f;
+  --tier-9: #e0786f;
   /* 深色底上状态点提亮一档,保证在深卡片色上有足够辨识度 */
   --presence-online: #5fca77;
   --presence-busy: #ff7b6e;
