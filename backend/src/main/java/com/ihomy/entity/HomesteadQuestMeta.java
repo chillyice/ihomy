@@ -20,6 +20,8 @@ public class HomesteadQuestMeta {
     private Long userId;
     /** 持有的屏蔽牌数(上限 3,买来未用时留在这里) */
     private Integer blocks;
+    /** 上次补充任务的生成轮次(满了也照常前移,间隙不补) */
+    private Long lastSpawnEpoch;
     /** 上次领取访客赠礼的日期(等于今天即已领) */
     private LocalDate visitorDate;
     private LocalDateTime createdAt;

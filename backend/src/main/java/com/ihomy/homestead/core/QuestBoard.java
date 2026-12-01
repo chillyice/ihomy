@@ -19,9 +19,9 @@ import java.util.Set;
 /**
  * 任务板生成与任务口径(纯函数,唯一来源)。
  * <p>
- * 内容不落库:同一 (userId, boardEpoch, slot) 无论重算多少次,产出的任务逐字段一致
+ * 内容不落库:同一 (userId, spawnEpoch, slot, nonce) 无论重算多少次,产出的任务逐字段一致
  * (技能等级、已建场地与战力作为入参,变了才会换内容)。任务进度只由已经发生的动作累计,
- * 不存在「挂着任务又挂着动作」的双份计时。
+ * 不存在「挂着任务又挂着动作」的双份计时。刷新同一条任务成本逐次翻倍(基础价 × 2^nonce)。
  * <p>
  * 四类任务:DELIVER(交物品,领奖时扣)、PRACTICE(完成指定动作次数)、
  * HUNT(战斗伤害累计)、REFINE(精炼动作次数)。目标次数按「模板时长 ÷ 动作耗时」折算,
@@ -63,11 +63,25 @@ public final class QuestBoard {
         }
     }
 
-    /** 当前板面轮次:日期 × 每天几轮 + 时段(默认 6 小时一轮,一天 4 轮) */
-    public static long epochOf(LocalDate date, int hour, QuestDef.Board board) {
-        int rounds = Math.max(1, 24 / board.epochHours());
-        int part = Math.max(0, Math.min(rounds - 1, hour / board.epochHours()));
+    /** 当前生成轮次:日期 × 每天几轮 + 时段(spawn_hours 决定每轮几小时,默认 8 小时一轮、一天 3 轮) */
+    public static long spawnEpochOf(LocalDate date, int hour, QuestDef.Board board) {
+        int hours = board.spawnHours();
+        int rounds = Math.max(1, 24 / hours);
+        int part = Math.max(0, Math.min(rounds - 1, hour / hours));
         return date.toEpochDay() * rounds + part;
+    }
+
+    /**
+     * 单条任务刷新一次的铜板成本:refresh_coins × 2^nonce(逐次翻倍)。
+     * nonce 是这条任务已经刷新过的次数,所以第一次刷新是基础价,之后每刷一次翻一倍。
+     */
+    public static long refreshCost(QuestDef.Board board, int nonce) {
+        int times = Math.max(0, nonce);
+        long cost = Math.max(1L, board.refreshCoins());
+        for (int i = 0; i < times && cost < (1L << 40); i++) {
+            cost <<= 1;
+        }
+        return cost;
     }
 
     /** Draw from a fixed skill family and fall back to practice at a reachable template level. */

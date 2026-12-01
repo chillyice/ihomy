@@ -418,7 +418,16 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
     }
 
-    @Operation(summary = "花铜板刷新一格任务内容")
+    @Operation(summary = "删除一条还没接的任务")
+    @PostMapping("/quest/delete")
+    public Result<Map<String, Object>> deleteQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.deleteQuest(
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+    }
+
+    @Operation(summary = "花铜板刷新一条任务内容")
     @PostMapping("/quest/refresh")
     public Result<Map<String, Object>> refreshQuest(@RequestBody @Valid HomesteadQuestSlotDTO dto,
                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {

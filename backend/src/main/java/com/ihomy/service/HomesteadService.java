@@ -1,7 +1,9 @@
 package com.ihomy.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.PointsRuleConst;
 import com.ihomy.common.ResultCode;
@@ -1559,19 +1561,20 @@ public class HomesteadService {
     private static final int MAX_TASK_TOKENS = 999_999;
 
     /** 任务板当前轮次(默认 6 小时一轮,内容不落库、同轮重算逐字段一致) */
-    private long questEpoch(QuestDef.Board board) {
+    private long questSpawnEpoch(QuestDef.Board board) {
         LocalDateTime at = LocalDateTime.now(ZONE);
-        return QuestBoard.epochOf(at.toLocalDate(), at.getHour(), board);
+        return QuestBoard.spawnEpochOf(at.toLocalDate(), at.getHour(), board);
     }
 
-    /** 本轮结束时刻(界面上的「几小时后换新任务」) */
-    private long questEpochEndAt(QuestDef.Board board) {
+    /** 下一个新增任务的时刻(界面上的「几小时后出新任务」) */
+    private long questNextSpawnAt(QuestDef.Board board) {
         LocalDateTime at = LocalDateTime.now(ZONE);
-        int rounds = Math.max(1, 24 / board.epochHours());
-        int part = Math.max(0, Math.min(rounds - 1, at.getHour() / board.epochHours()));
+        int hours = board.spawnHours();
+        int rounds = Math.max(1, 24 / hours);
+        int part = Math.max(0, Math.min(rounds - 1, at.getHour() / hours));
         LocalDateTime end = part + 1 >= rounds
                 ? at.toLocalDate().plusDays(1).atStartOfDay()
-                : at.toLocalDate().atTime((part + 1) * board.epochHours(), 0);
+                : at.toLocalDate().atTime((part + 1) * hours, 0);
         return toMillis(end);
     }
 
@@ -1608,7 +1611,7 @@ public class HomesteadService {
     private HomesteadQuestState requireQuestRow(Profile profile, int slot) {
         HomesteadQuestState row = questRowOf(profile, slot);
         if (row == null) {
-            throw new BizException(ResultCode.BAD_REQUEST, "没有这一格任务");
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这一条任务");
         }
         return row;
     }
@@ -1675,14 +1678,14 @@ public class HomesteadService {
         return false;
     }
 
-    /** 按当前等级/场地/战力现算某格这一轮的任务 */
-    private QuestBoard.Quest boardQuest(Profile profile, HomesteadQuestState row, long epoch,
+    /** 按当前等级/场地/战力现算某条任务(内容只由生成轮次/行号/刷新次数决定,不随刷新时间变) */
+    private QuestBoard.Quest boardQuest(Profile profile, HomesteadQuestState row, long spawnEpoch,
                                        int deskLevel, QuestAccess access) {
         QuestDef.QuestsFile quests = content.questContent();
         if (quests == null) {
             return null;
         }
-        return QuestBoard.generate(content, quests, nz(profile.player.getUserId()), epoch,
+        return QuestBoard.generate(content, quests, nz(profile.player.getUserId()), spawnEpoch,
                 nzInt(row.getSlot()), nzInt(row.getNonce()), access, nzInt(row.getBlocked()) > 0, deskLevel);
     }
 
@@ -1737,15 +1740,18 @@ public class HomesteadService {
             return out;
         }
         QuestDef.Board board = quests.board();
-        long epoch = questEpoch(board);
+        long spawnEpoch = questSpawnEpoch(board);
         int deskLevel = buildingLevel(profile, HomesteadConst.TASK_DESK);
         QuestAccess access = questAccess(profile, nowMs);
         List<HomesteadBonus.WornGear> taskGear = taskGearList(profile);
         int[] taskBonus = QuestBoard.taskBonus(content, taskGear);
         int rewardBp = QuestBoard.rewardBp(quests, taskGear.size());
         out.put("enabled", true);
-        out.put("epoch", epoch);
-        out.put("nextEpochAt", questEpochEndAt(board));
+        out.put("spawnEpoch", spawnEpoch);
+        out.put("spawnHours", board.spawnHours());
+        out.put("maxTasks", board.maxTasks());
+        out.put("count", profile.quests.size());
+        out.put("nextSpawnAt", questNextSpawnAt(board));
         out.put("parallel", board.parallel(deskLevel));
         out.put("active", questActiveCount(profile));
         out.put("deskLevel", deskLevel);
@@ -1760,26 +1766,21 @@ public class HomesteadService {
         out.put("setBonusBp", rewardBp - HomesteadConst.BP_BASE);
         out.put("setRewardBp", board.rewardSetBonusBp());
 
+        List<HomesteadQuestState> rows = new ArrayList<>(profile.quests);
+        rows.sort(Comparator.comparingLong((HomesteadQuestState r) -> nz(r.getSpawnEpoch()))
+                .thenComparingLong(r -> nz(r.getId())));
         List<Map<String, Object>> slots = new ArrayList<>();
-        for (int slot = 0; slot < board.slots(); slot++) {
+        for (HomesteadQuestState row : rows) {
             Map<String, Object> view = new LinkedHashMap<>();
-            view.put("slot", slot);
-            HomesteadQuestState row = questRowOf(profile, slot);
-            if (row == null) {
-                view.put("state", QuestDef.STATE_IDLE);
-                view.put("blocked", false);
-                slots.add(view);
-                continue;
-            }
+            view.put("slot", nzInt(row.getSlot()));
+            view.put("spawnEpoch", nz(row.getSpawnEpoch()));
+            view.put("nonce", nzInt(row.getNonce()));
+            view.put("refreshCost", QuestBoard.refreshCost(board, nzInt(row.getNonce())));
             String state = questState(row);
             view.put("state", state);
             view.put("blocked", nzInt(row.getBlocked()) > 0);
-            if (QuestDef.STATE_COOLDOWN.equals(state)) {
-                long until = toMillis(row.getCooldownUntil());
-                view.put("cooldownUntil", until);
-                view.put("cooldownRemainingMs", Math.max(0L, until - nowMs));
-            } else if (QuestDef.STATE_IDLE.equals(state)) {
-                QuestBoard.Quest quest = boardQuest(profile, row, epoch, deskLevel, access);
+            if (QuestDef.STATE_IDLE.equals(state)) {
+                QuestBoard.Quest quest = boardQuest(profile, row, nz(row.getSpawnEpoch()), deskLevel, access);
                 view.put("quest", quest == null ? null : questBrief(quest, 0, false));
             } else {
                 QuestBoard.Quest quest = questFromRow(row);
@@ -1840,32 +1841,94 @@ public class HomesteadService {
         return out;
     }
 
-    /** 任务格轮转:上一轮接的任务过期作废,冷却到点回空闲(只写真要变的那几行) */
-    private void refreshQuestStates(Profile profile, long nowMs) {
+    /**
+     * 每 spawn_hours 小时补一条任务,列表满 max_tasks 就不再补;满期间错过的轮次不追溯(计时不以删除重置)。
+     * 旧模型的冷却格直接物理清掉;旧行没有生成轮次的(升版前的行)按当前轮次盖章,内容从此固定。
+     */
+    private void ensureQuestSpawns(Profile profile, long nowMs) {
         QuestDef.QuestsFile quests = content.questContent();
         if (quests == null) {
             return;
         }
-        long epoch = questEpoch(quests.board());
-        for (HomesteadQuestState row : profile.quests) {
-            String state = questState(row);
-            boolean expired = (QuestDef.STATE_ACTIVE.equals(state) || QuestDef.STATE_QUEUED.equals(state))
-                    && nz(row.getBoardEpoch()) != epoch;
-            boolean cooled = QuestDef.STATE_COOLDOWN.equals(state)
-                    && toMillis(row.getCooldownUntil()) <= nowMs;
-            if (!expired && !cooled) {
+        QuestDef.Board board = quests.board();
+        long epoch = questSpawnEpoch(board);
+        for (HomesteadQuestState row : new ArrayList<>(profile.quests)) {
+            if (QuestDef.STATE_COOLDOWN.equals(questState(row))) {
+                deleteQuestRow(profile, row);
                 continue;
             }
-            row.setState(QuestDef.STATE_IDLE);
-            row.setProgress(0);
-            row.setCooldownUntil(null);
-            questStateMapper.update(null, new LambdaUpdateWrapper<HomesteadQuestState>()
-                    .eq(HomesteadQuestState::getUserId, row.getUserId())
-                    .eq(HomesteadQuestState::getSlot, row.getSlot())
-                    .set(HomesteadQuestState::getState, QuestDef.STATE_IDLE)
-                    .set(HomesteadQuestState::getProgress, 0)
-                    .set(HomesteadQuestState::getCooldownUntil, null));
+            if (nz(row.getSpawnEpoch()) <= 0) {
+                row.setSpawnEpoch(epoch);
+                questStateMapper.update(null, new UpdateWrapper<HomesteadQuestState>()
+                        .eq("user_id", row.getUserId())
+                        .eq("slot", row.getSlot())
+                        .set("spawn_epoch", epoch));
+            }
         }
+        if (profile.questMeta == null) {
+            return;
+        }
+        long last = nz(profile.questMeta.getLastSpawnEpoch());
+        if (last >= epoch) {
+            return;
+        }
+        if (last <= 0) {
+            last = epoch - 1;
+        }
+        long from = Math.max(last + 1, epoch - MAX_CATCHUP_SPAWNS + 1);
+        for (long at = from; at <= epoch; at++) {
+            if (profile.quests.size() >= board.maxTasks()) {
+                break;
+            }
+            spawnQuestRow(profile, at, board.maxTasks());
+        }
+        profile.questMeta.setLastSpawnEpoch(epoch);
+        questMetaMapper.update(null, new UpdateWrapper<HomesteadQuestMeta>()
+                .eq("user_id", profile.questMeta.getUserId())
+                .set("last_spawn_epoch", epoch));
+    }
+
+    /** 补任务最多一次推进的轮次数(久未登录时只补最近的几十个轮次) */
+    private static final int MAX_CATCHUP_SPAWNS = 64;
+
+    /** 在最小的空行号上插一条新任务(IDLE,内容按生成轮次现算) */
+    private void spawnQuestRow(Profile profile, long spawnEpoch, int maxTasks) {
+        Set<Integer> used = new HashSet<>();
+        profile.quests.forEach(q -> used.add(nzInt(q.getSlot())));
+        int slot = -1;
+        for (int index = 0; index < maxTasks; index++) {
+            if (used.add(index)) {
+                slot = index;
+                break;
+            }
+        }
+        if (slot < 0) {
+            return;
+        }
+        HomesteadQuestState fresh = new HomesteadQuestState();
+        fresh.setUserId(nz(profile.player.getUserId()));
+        fresh.setSlot(slot);
+        fresh.setState(QuestDef.STATE_IDLE);
+        fresh.setBoardEpoch(0L);
+        fresh.setSpawnEpoch(spawnEpoch);
+        fresh.setNonce(0);
+        fresh.setTarget(0);
+        fresh.setHits(0);
+        fresh.setMinutes(0);
+        fresh.setCoins(0L);
+        fresh.setTokens(0);
+        fresh.setProgress(0);
+        fresh.setBlocked(0);
+        questStateMapper.insert(fresh);
+        profile.quests.add(fresh);
+    }
+
+    /** 物理删掉一条任务,空出的行号留给下一次补充 */
+    private void deleteQuestRow(Profile profile, HomesteadQuestState row) {
+        questStateMapper.delete(new QueryWrapper<HomesteadQuestState>()
+                .eq("user_id", row.getUserId())
+                .eq("slot", row.getSlot()));
+        profile.quests.remove(row);
     }
 
     /**
@@ -1908,10 +1971,10 @@ public class HomesteadService {
         int next = (int)Math.min(nzInt(row.getTarget()), previous + (long)add);
         if (next <= previous) return;
         row.setProgress(next);
-        questStateMapper.update(null, new LambdaUpdateWrapper<HomesteadQuestState>()
-                .eq(HomesteadQuestState::getUserId, row.getUserId())
-                .eq(HomesteadQuestState::getSlot, row.getSlot())
-                .set(HomesteadQuestState::getProgress, next));
+        questStateMapper.update(null, new UpdateWrapper<HomesteadQuestState>()
+                .eq("user_id", row.getUserId())
+                .eq("slot", row.getSlot())
+                .set("progress", next));
     }
 
     private long huntQuestXp(QuestBoard.Quest quest) {
@@ -1919,32 +1982,33 @@ public class HomesteadService {
         return QuestDef.TYPE_HUNT.equals(quest.type()) && action != null ? Math.max(1L, action.xp() / 2) : 0L;
     }
 
-    /** 整行写回任务格(用显式 set:清空 item_code / cooldown_until 这类列必须写 NULL,MP 默认会跳过) */
+    /** 整行写回任务行(用显式 set:清空 item_code / cooldown_until 这类列必须写 NULL,MP 默认会跳过) */
     private void persistQuestState(HomesteadQuestState row) {
-        questStateMapper.update(null, new LambdaUpdateWrapper<HomesteadQuestState>()
-                .eq(HomesteadQuestState::getUserId, row.getUserId())
-                .eq(HomesteadQuestState::getSlot, row.getSlot())
-                .set(HomesteadQuestState::getState, row.getState())
-                .set(HomesteadQuestState::getBoardEpoch, row.getBoardEpoch())
-                .set(HomesteadQuestState::getNonce, row.getNonce())
-                .set(HomesteadQuestState::getQuestCode, row.getQuestCode())
-                .set(HomesteadQuestState::getType, row.getType())
-                .set(HomesteadQuestState::getRarity, row.getRarity())
-                .set(HomesteadQuestState::getSkill, row.getSkill())
-                .set(HomesteadQuestState::getActionCode, row.getActionCode())
-                .set(HomesteadQuestState::getItemCode, row.getItemCode())
-                .set(HomesteadQuestState::getTarget, row.getTarget())
-                .set(HomesteadQuestState::getHits, row.getHits())
-                .set(HomesteadQuestState::getMinutes, row.getMinutes())
-                .set(HomesteadQuestState::getCoins, row.getCoins())
-                .set(HomesteadQuestState::getTokens, row.getTokens())
-                .set(HomesteadQuestState::getProgress, row.getProgress())
-                .set(HomesteadQuestState::getBlocked, row.getBlocked())
-                .set(HomesteadQuestState::getCooldownUntil, row.getCooldownUntil())
-                .set(HomesteadQuestState::getAcceptedAt, row.getAcceptedAt()));
+        questStateMapper.update(null, new UpdateWrapper<HomesteadQuestState>()
+                .eq("user_id", row.getUserId())
+                .eq("slot", row.getSlot())
+                .set("state", row.getState())
+                .set("board_epoch", row.getBoardEpoch())
+                .set("spawn_epoch", row.getSpawnEpoch())
+                .set("nonce", row.getNonce())
+                .set("quest_code", row.getQuestCode())
+                .set("type", row.getType())
+                .set("rarity", row.getRarity())
+                .set("skill", row.getSkill())
+                .set("action_code", row.getActionCode())
+                .set("item_code", row.getItemCode())
+                .set("target", row.getTarget())
+                .set("hits", row.getHits())
+                .set("minutes", row.getMinutes())
+                .set("coins", row.getCoins())
+                .set("tokens", row.getTokens())
+                .set("progress", row.getProgress())
+                .set("blocked", row.getBlocked())
+                .set("cooldown_until", row.getCooldownUntil())
+                .set("accepted_at", row.getAcceptedAt()));
     }
 
-    /** 有并行的空位时把排队里最早的一格顶上来(quests 已按格位排序) */
+    /** 有并行的空位时把排队里最早的一条顶上来(quests 已按生成顺序排序) */
     private void promoteQueued(Profile profile, int parallel) {
         while (true) {
             HomesteadQuestState next = null;
@@ -1952,7 +2016,8 @@ public class HomesteadService {
             for (HomesteadQuestState row : profile.quests) {
                 if (QuestDef.STATE_ACTIVE.equals(questState(row))) {
                     active++;
-                } else if (next == null && QuestDef.STATE_QUEUED.equals(questState(row))) {
+                } else if (QuestDef.STATE_QUEUED.equals(questState(row))
+                        && (next == null || nz(row.getSpawnEpoch()) < nz(next.getSpawnEpoch()))) {
                     next = row;
                 }
             }
@@ -1975,7 +2040,7 @@ public class HomesteadService {
         if (missing.isEmpty()) {
             return null;
         }
-        long seed = HomesteadEngine.mix64(userId ^ nz(row.getBoardEpoch()) ^ (nzInt(row.getSlot()) + 1L) * 977L);
+        long seed = HomesteadEngine.mix64(userId ^ nz(row.getSpawnEpoch()) ^ (nzInt(row.getSlot()) + 1L) * 977L);
         HomesteadLoot.Instance inst = new HomesteadLoot.Instance(
                 missing.get((int) Math.floorMod(seed, missing.size())), HomesteadConst.QUALITY_COMMON, "");
         insertGear(profile, userId, inst);
@@ -2008,7 +2073,7 @@ public class HomesteadService {
     }
 
     /**
-     * 接取一格任务:内容按当前状态现算并快照落库(接了就不随等级变化)。
+     * 接取一条任务:内容按生成轮次现算并快照落库(接了就不随等级变化)。
      * 并行数由任务台决定(默认 2,任务台 5 级 3),超出的进排队。
      */
     @Transactional
@@ -2020,19 +2085,22 @@ public class HomesteadService {
         HomesteadQuestState row = requireQuestRow(profile, slot);
         String state = questState(row);
         if (!QuestDef.STATE_IDLE.equals(state)) {
-            throw new BizException(ResultCode.BAD_REQUEST, QuestDef.STATE_COOLDOWN.equals(state)
-                    ? "这一格还在冷却,过一会儿再来" : "这一格已经接了任务");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条已经接了任务");
         }
-        long epoch = questEpoch(board);
+        long spawnEpoch = nz(row.getSpawnEpoch());
+        if (spawnEpoch <= 0) {
+            spawnEpoch = questSpawnEpoch(board);
+            row.setSpawnEpoch(spawnEpoch);
+        }
         int deskLevel = buildingLevel(profile, HomesteadConst.TASK_DESK);
-        QuestBoard.Quest quest = boardQuest(profile, row, epoch, deskLevel, questAccess(profile, Instant.now().toEpochMilli()));
+        QuestBoard.Quest quest = boardQuest(profile, row, spawnEpoch, deskLevel, questAccess(profile, Instant.now().toEpochMilli()));
         if (quest == null) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这一格暂时没有合适的委托");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条暂时没有合适的委托");
         }
         if (allowOp(userId, opId)) {
             row.setState(questActiveCount(profile) < board.parallel(deskLevel)
                     ? QuestDef.STATE_ACTIVE : QuestDef.STATE_QUEUED);
-            row.setBoardEpoch(epoch);
+            row.setBoardEpoch(spawnEpoch);
             row.setQuestCode(QuestDef.TYPE_HUNT.equals(quest.type()) ? "DUEL_" + quest.code() : quest.code());
             row.setType(quest.type());
             row.setRarity(quest.rarity());
@@ -2055,7 +2123,7 @@ public class HomesteadService {
 
     /**
      * 领取任务奖励:交付类要背包里有足量物品(领奖时扣),其余看累计进度。
-     * 领完这一格进冷却(任务台每级 −4%,下限 18 分钟),排队里的下一格顶上来。
+     * 领完这条任务移出列表(空出的位置等下一次 8 小时补充),排队里的下一条顶上来。
      * 三件任务装备齐了奖励 +5%;EPIC 任务另保底一件还没持有的蓝本。
      */
     @Transactional
@@ -2065,12 +2133,12 @@ public class HomesteadService {
         QuestDef.QuestsFile quests = requireQuestContent();
         HomesteadQuestState row = requireQuestRow(profile, slot);
         if (!QuestDef.STATE_ACTIVE.equals(questState(row))) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这一格还没有进行中的任务");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条还没有进行中的任务");
         }
         QuestBoard.Quest quest = questFromRow(row);
         int target = nzInt(row.getTarget());
         if (target <= 0) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这一格的任务数据不完整,换一格吧");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条的任务数据不完整,换一条吧");
         }
         Map<String, Long> need = Map.of();
         if (QuestDef.TYPE_DELIVER.equals(quest.type())) {
@@ -2107,12 +2175,8 @@ public class HomesteadService {
             HomesteadLoot.Instance blueprint = !row.getQuestCode().startsWith("DUEL_") && QuestBoard.RARITY_EPIC.equals(row.getRarity())
                     ? grantTaskBlueprint(profile, userId, row)
                     : null;
-            long nowMs = Instant.now().toEpochMilli();
             row.setCoins(coins);
-            row.setState(QuestDef.STATE_COOLDOWN);
-            row.setProgress(0);
-            row.setCooldownUntil(fromMillis(nowMs + quests.board().cooldown(deskLevel) * 60_000L));
-            persistQuestState(row);
+            deleteQuestRow(profile, row);
             promoteQueued(profile, quests.board().parallel(deskLevel));
             Map<String, Object> claim = new LinkedHashMap<>();
             claim.put("kind", "QUEST");
@@ -2130,7 +2194,7 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 放弃已接的任务:同样进冷却(不吃惩罚,但这一轮的格子空掉) */
+    /** 放弃已接的任务:直接移出列表,空出的行号留给下一次补充(不吃惩罚,也不立刻出新任务) */
     @Transactional
     public Map<String, Object> abandonQuest(Long userId, Long familyId, int slot, String opId) {
         Profile profile = load(userId, familyId);
@@ -2139,22 +2203,35 @@ public class HomesteadService {
         HomesteadQuestState row = requireQuestRow(profile, slot);
         String state = questState(row);
         if (!QuestDef.STATE_ACTIVE.equals(state) && !QuestDef.STATE_QUEUED.equals(state)) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这一格没有可以放弃的任务");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条没有可以放弃的任务");
         }
         if (allowOp(userId, opId)) {
             int deskLevel = buildingLevel(profile, HomesteadConst.TASK_DESK);
-            row.setState(QuestDef.STATE_COOLDOWN);
-            row.setProgress(0);
-            row.setCooldownUntil(fromMillis(Instant.now().toEpochMilli()
-                    + quests.board().cooldown(deskLevel) * 60_000L));
-            persistQuestState(row);
+            deleteQuestRow(profile, row);
             promoteQueued(profile, quests.board().parallel(deskLevel));
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
     }
 
-    /** 花铜板换这一格的内容(只限没接取的那一格;屏蔽牌与冷却不影响) */
+    /** 删除一条还没接的任务:腾出列表位置,但不重置 8 小时的补充计时 */
+    @Transactional
+    public Map<String, Object> deleteQuest(Long userId, Long familyId, int slot, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        requireQuestContent();
+        HomesteadQuestState row = requireQuestRow(profile, slot);
+        if (!QuestDef.STATE_IDLE.equals(questState(row))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "接了任务就不能删了,先放弃再来");
+        }
+        if (allowOp(userId, opId)) {
+            deleteQuestRow(profile, row);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 花铜板换一条任务的内容(只限没接取的那条;成本 基础价 × 2^已刷新次数,逐次翻倍) */
     @Transactional
     public Map<String, Object> refreshQuest(Long userId, Long familyId, int slot, String opId) {
         Profile profile = load(userId, familyId);
@@ -2164,7 +2241,7 @@ public class HomesteadService {
         if (!QuestDef.STATE_IDLE.equals(questState(row))) {
             throw new BizException(ResultCode.BAD_REQUEST, "接了任务就不能换内容了");
         }
-        long cost = quests.board().refreshCoins();
+        long cost = QuestBoard.refreshCost(quests.board(), nzInt(row.getNonce()));
         long coins = nz(profile.player.getCoins());
         if (coins < cost) {
             throw new BizException(ResultCode.BAD_REQUEST, "铜板不够刷新(要 " + cost + " 文)");
@@ -2178,7 +2255,7 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 买一张屏蔽牌挂在一格上:该格以后只出 FINE 及以上,最多三张,价格按已挂张数递增 */
+    /** 买一张屏蔽牌挂在一条任务上:这条以后只出 FINE 及以上,最多三张,价格按已挂张数递增 */
     @Transactional
     public Map<String, Object> blockQuest(Long userId, Long familyId, int slot, String opId) {
         Profile profile = load(userId, familyId);
@@ -2187,10 +2264,10 @@ public class HomesteadService {
         QuestDef.Board board = quests.board();
         HomesteadQuestState row = requireQuestRow(profile, slot);
         if (!QuestDef.STATE_IDLE.equals(questState(row))) {
-            throw new BizException(ResultCode.BAD_REQUEST, "只有没接任务的那一格能挂屏蔽牌");
+            throw new BizException(ResultCode.BAD_REQUEST, "只有没接任务的那一条能挂屏蔽牌");
         }
         if (nzInt(row.getBlocked()) > 0) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这一格已经挂了屏蔽牌");
+            throw new BizException(ResultCode.BAD_REQUEST, "这一条已经挂了屏蔽牌");
         }
         int blocked = questBlockedCount(profile);
         if (blocked >= board.blockMax()) {
@@ -2707,7 +2784,7 @@ public class HomesteadService {
         List<HomesteadLoadout> loadouts;
         /** 随身格(按袋与格位排序;一格一种) */
         List<HomesteadCarry> carry;
-        /** 任务六格(按格位排序;缺行由 ensureRows 补齐) */
+        /** 任务列表(每 8 小时补一条,满 20 条不再补;领取/放弃/删除即移出) */
         List<HomesteadQuestState> quests;
         /** 任务元数据(屏蔽牌/访客赠礼);一人一行 */
         HomesteadQuestMeta questMeta;
@@ -2867,27 +2944,6 @@ public class HomesteadService {
         if (quests == null) {
             return;
         }
-        Set<Integer> questSlots = new HashSet<>();
-        profile.quests.forEach(q -> questSlots.add(nzInt(q.getSlot())));
-        for (int slot = 0; slot < quests.board().slots(); slot++) {
-            if (questSlots.add(slot)) {
-                HomesteadQuestState fresh = new HomesteadQuestState();
-                fresh.setUserId(userId);
-                fresh.setSlot(slot);
-                fresh.setState(QuestDef.STATE_IDLE);
-                fresh.setBoardEpoch(0L);
-                fresh.setNonce(0);
-                fresh.setTarget(0);
-                fresh.setHits(0);
-                fresh.setMinutes(0);
-                fresh.setCoins(0L);
-                fresh.setTokens(0);
-                fresh.setProgress(0);
-                fresh.setBlocked(0);
-                questStateMapper.insert(fresh);
-                profile.quests.add(fresh);
-            }
-        }
         profile.quests.sort(Comparator.comparingInt(q -> nzInt(q.getSlot())));
         if (profile.questMeta == null) {
             HomesteadQuestMeta fresh = new HomesteadQuestMeta();
@@ -2923,8 +2979,8 @@ public class HomesteadService {
 
     private HomesteadEngine.SettleResult settleToNow(Profile profile, Long familyId) {
         long nowMs = Instant.now().toEpochMilli();
-        // 任务格先清理过期/冷却完成的格,再结算动作:过期任务不参与本次进度,避免「上一轮的任务」继续涨
-        refreshQuestStates(profile, nowMs);
+        // 先补齐到点的任务(每 8 小时一条),再结算动作
+        ensureQuestSpawns(profile, nowMs);
         var due = new TreeMap<Long, List<HomesteadBuilding>>();
         for (HomesteadBuilding row : profile.buildings) {
             long finish = nz(row.getFinishAt());

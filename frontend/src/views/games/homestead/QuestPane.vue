@@ -6,7 +6,11 @@
         <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
         <span class="hs-now-sub">
           {{ $t('games.homestead.quest.parallelLine', { active: questInfo.active, n: questInfo.parallel }) }} ·
-          {{ $t('games.homestead.quest.epochIn', { time: questResetText }) }}
+          {{
+            questInfo.count >= questInfo.maxTasks
+              ? $t('games.homestead.quest.boardFull', { max: questInfo.maxTasks })
+              : $t('games.homestead.quest.epochIn', { time: questResetText })
+          }}
         </span>
       </div>
       <span class="hs-quest-token">🎟 {{ $t('games.homestead.quest.token') }} {{ compact(questInfo.taskToken) }}</span>
@@ -30,12 +34,20 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.quest.boardTitle') }}</span>
-    <em>{{ $t('games.homestead.quest.boardHint') }}</em>
+    <em>
+      {{
+        $t('games.homestead.quest.boardHint', {
+          count: questInfo.count,
+          max: questInfo.maxTasks,
+          h: questInfo.spawnHours,
+        })
+      }}
+    </em>
   </h2>
   <div class="hs-quest-grid">
-    <article v-for="row in questSlotRows" :key="row.slot" class="hs-quest" :class="'is-' + row.tone">
+    <article v-for="(row, index) in questSlotRows" :key="row.slot" class="hs-quest" :class="'is-' + row.tone">
       <header class="hs-quest-head">
-        <span class="hs-quest-index">{{ row.slot + 1 }}</span>
+        <span class="hs-quest-index">{{ index + 1 }}</span>
         <b class="hs-quest-name">{{ row.name }}</b>
         <span v-if="row.rarity" class="hs-quest-rarity" :class="'is-' + String(row.rarity).toLowerCase()">
           {{ $t('games.homestead.quest.rarity.' + row.rarity) }}
@@ -54,8 +66,8 @@
           <button type="button" class="hs-mini is-main" :disabled="busy" @click="acceptQuest(row.slot)">
             {{ $t('games.homestead.quest.accept') }}
           </button>
-          <button type="button" class="hs-mini" :disabled="busy || coins < questInfo.refreshCoins" @click="refreshQuest(row.slot)">
-            {{ $t('games.homestead.quest.refresh', { n: questInfo.refreshCoins }) }}
+          <button type="button" class="hs-mini" :disabled="busy || coins < row.refreshCost" @click="refreshQuest(row.slot)">
+            {{ $t('games.homestead.quest.refresh', { n: row.refreshCost }) }}
           </button>
           <button
             v-if="!row.blocked && questInfo.blocks < questInfo.blockMax"
@@ -65,6 +77,9 @@
             @click="blockQuest(row.slot)"
           >
             {{ $t('games.homestead.quest.block', { n: row.blockCost }) }}
+          </button>
+          <button type="button" class="hs-mini" :disabled="busy" @click="deleteQuest(row.slot)">
+            {{ $t('games.homestead.quest.delete') }}
           </button>
         </template>
         <template v-else-if="row.state === 'ACTIVE' || row.state === 'QUEUED'">
@@ -131,6 +146,7 @@ defineProps({
   claimVisitorRow: null,
   coins: null,
   compact: null,
+  deleteQuest: null,
   exchangeQuestRow: null,
   exchangeRows: null,
   heldTallies: Array,

@@ -4520,10 +4520,11 @@ DEALLOCATE PREPARE hs_add_task_token_stmt;
 CREATE TABLE IF NOT EXISTS `game_homestead_quest_state` (
   `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
-  `slot`           INT         NOT NULL COMMENT '任务格位(0–5,顺序即界面顺序)',
-  `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中 / COOLDOWN 冷却',
-  `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(每 6 小时一轮,过轮即过期)',
-  `nonce`          INT         NOT NULL DEFAULT 0 COMMENT '刷新次数(并入确定性种子,付费换内容)',
+  `slot`           INT         NOT NULL COMMENT '任务行号(0–19,重删后复用最小空位)',
+  `state`          VARCHAR(12) NOT NULL DEFAULT 'IDLE' COMMENT 'IDLE 空闲 / QUEUED 排队 / ACTIVE 进行中',
+  `board_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '接取时的板面轮次(保留列,新模型不再按轮次过期)',
+  `spawn_epoch`    BIGINT      NOT NULL DEFAULT 0 COMMENT '生成该任务的 8 小时轮次(未接取时按此现算内容)',
+  `nonce`          INT         NOT NULL DEFAULT 0 COMMENT '刷新次数(并入确定性种子,成本 基础价×2^nonce)',
   `quest_code`     VARCHAR(24) DEFAULT NULL COMMENT '任务模板编码(Q_DELIVER_C 等,见 quests.json)',
   `type`           VARCHAR(12) DEFAULT NULL COMMENT '任务类型(DELIVER/PRACTICE/HUNT/REFINE)',
   `rarity`         VARCHAR(12) DEFAULT NULL COMMENT '任务品质(COMMON/FINE/RARE/EPIC)',
@@ -4548,6 +4549,7 @@ CREATE TABLE IF NOT EXISTS `game_homestead_quest_meta` (
   `id`           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`      BIGINT   NOT NULL COMMENT '用户ID',
   `blocks`       INT      NOT NULL DEFAULT 0 COMMENT '持有的屏蔽牌数(上限 3,买来未用时留在这里)',
+  `last_spawn_epoch` BIGINT NOT NULL DEFAULT 0 COMMENT '上次补充任务的生成轮次(满了也照常前移,间隙不补)',
   `visitor_date` DATE     DEFAULT NULL COMMENT '上次领取访客赠礼的日期(等于今天即已领)',
   `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -4694,3 +4696,19 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE battle_log_stmt FROM @ddl;
 EXECUTE battle_log_stmt;
 DEALLOCATE PREPARE battle_log_stmt;
+
+-- 瓦舍炊烟任务板改为「每 8 小时新增一条、上限 20 条」的累计列表:
+--   每行记住生成轮次(内容按它现算),元数据记住上次补充轮次(满了也照常前移,间隙不补)。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'spawn_epoch'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_state ADD COLUMN spawn_epoch BIGINT NOT NULL DEFAULT 0 COMMENT ''生成该任务的 8 小时轮次'' AFTER board_epoch');
+PREPARE quest_spawn_stmt FROM @ddl;
+EXECUTE quest_spawn_stmt;
+DEALLOCATE PREPARE quest_spawn_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_meta' AND column_name = 'last_spawn_epoch'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_meta ADD COLUMN last_spawn_epoch BIGINT NOT NULL DEFAULT 0 COMMENT ''上次补充任务的生成轮次'' AFTER blocks');
+PREPARE quest_last_spawn_stmt FROM @ddl;
+EXECUTE quest_last_spawn_stmt;
+DEALLOCATE PREPARE quest_last_spawn_stmt;

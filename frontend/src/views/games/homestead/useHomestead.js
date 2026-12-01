@@ -1161,8 +1161,8 @@ export function useHomestead() {
   })
 
   // ---------- 任务板 ----------
-  // 板面内容由服务端按 (账号, 轮次, 格位) 现算,这里只渲染 /state 给的 quest 段:
-  // 进度条按 progress/target 画,DELIVER 的 progress 是库存里现存的件数(卖了就会退)。
+  // 任务内容由服务端按 (账号, 生成轮次, 行号, 刷新次数) 现算,这里只渲染 /state 给的 quest 段:
+  // 每 8 小时补一条、列表上限 20 条;刷新成本按这条已刷次数逐次翻倍。
   const questInfo = computed(
     () =>
       state.value?.quest || {
@@ -1172,6 +1172,10 @@ export function useHomestead() {
         visitor: { min: 1, max: 3, claimed: true, gift: [] },
         taskGear: [],
         blockCosts: [],
+        maxTasks: 20,
+        count: 0,
+        spawnHours: 8,
+        nextSpawnAt: 0,
         taskSpeedBp: 0,
         taskDamageBp: 0,
         setBonusBp: 0,
@@ -1179,7 +1183,7 @@ export function useHomestead() {
       },
   )
   const questResetText = computed(() => {
-    const resetAt = Number(questInfo.value.nextEpochAt) || 0
+    const resetAt = Number(questInfo.value.nextSpawnAt) || 0
     const serverNow = Number(state.value?.serverNow) || 0
     if (!resetAt || !serverNow) return '—'
     const left = Math.max(0, resetAt - serverNow - elapsedMs.value)
@@ -1188,10 +1192,6 @@ export function useHomestead() {
     if (hours > 0) return `${pad2(hours)}:${pad2(minutes)}`
     return `${pad2(minutes)}:${pad2(Math.floor((left % 60000) / 1000))}`
   })
-  const questCooldownText = (ms) => {
-    const left = countdownParts(Math.max(0, Number(ms) || 0))
-    return t('games.homestead.quest.cooldownNote', { m: left.minutes, s: pad2(left.seconds) })
-  }
   function questTargetText(quest) {
     const minutes = t('games.homestead.quest.minutes', { n: Number(quest.minutes) || 0 })
     if (quest.type === 'DELIVER') {
@@ -1216,6 +1216,8 @@ export function useHomestead() {
         state: String(slot.state || 'IDLE'),
         blocked: !!slot.blocked,
         blockCost,
+        refreshCost: Number(slot.refreshCost) || 0,
+        nonce: Number(slot.nonce) || 0,
         tone: 'idle',
         name: '—',
         rarity: '',
@@ -1227,12 +1229,6 @@ export function useHomestead() {
         ratio: 0,
         claimable: false,
         note: '',
-      }
-      if (row.state === 'COOLDOWN') {
-        row.tone = 'cooldown'
-        row.name = t('games.homestead.quest.cooldownName')
-        row.note = questCooldownText(Number(slot.cooldownRemainingMs) - elapsedMs.value)
-        return row
       }
       const quest = slot.quest || null
       if (!quest) return row
@@ -1330,6 +1326,7 @@ export function useHomestead() {
   const claimQuest = (slot) => runOp((key) => homesteadApi.questClaim(slot, key))
   const abandonQuest = (slot) => runOp((key) => homesteadApi.questAbandon(slot, key))
   const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
+  const deleteQuest = (slot) => runOp((key) => homesteadApi.questDelete(slot, key))
   const blockQuest = (slot) => runOp((key) => homesteadApi.questBlock(slot, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
   const exchangeQuestRow = async (row) => {
@@ -2092,8 +2089,8 @@ export function useHomestead() {
       .filter(Boolean)
       .join(' ')
     const questRows = questLines(
-      questSlotRows.value.map((row) => ({
-        index: row.slot + 1,
+      questSlotRows.value.map((row, position) => ({
+        index: position + 1,
         name: row.name,
         meta: row.targetText,
         progress: row.progress,
@@ -2473,6 +2470,7 @@ export function useHomestead() {
     claimQuest,
     abandonQuest,
     refreshQuest,
+    deleteQuest,
     blockQuest,
     claimVisitorRow,
     exchangeQuestRow,

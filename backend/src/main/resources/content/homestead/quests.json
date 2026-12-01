@@ -1,14 +1,11 @@
 {
-  "comment": "任务模式内容:任务板规则 / 16 个模板(四类 × 四档)/ 凭证兑换所 / 访客赠礼池。模板只写时长与奖励系数,具体动作、目标次数与奖励铜板由 QuestBoard 按玩家等级现算(纯函数,内容不落库)。reward_bp 是「奖励 = 目标动作产出 × 系数」的万分比,1200 = 12%,整周任务收益因此天然低于同期挂机产出的 15%。",
+  "comment": "任务模式内容:任务板规则 / 16 个模板(四类 × 四档)/ 凭证兑换所 / 访客赠礼池。模板只写时长与奖励系数,具体动作、目标次数与奖励铜板由 QuestBoard 按玩家等级现算(纯函数,内容不落库)。reward_bp 是「奖励 = 目标动作产出 × 系数」的万分比,1200 = 12%,整周任务收益因此天然低于同期挂机产出的 15%。任务板是累计列表:每 spawn_hours 小时新增一条,最多 max_tasks 条;满了不再新增(间隙不补),刷新单条按 refresh_coins × 2^刷新次数收费,未接取的任务可删除。",
   "board": {
-    "slots": 6,
-    "epoch_hours": 6,
+    "max_tasks": 20,
+    "spawn_hours": 8,
     "parallel_base": 2,
     "parallel_desk_level": 5,
     "parallel_desk_slots": 3,
-    "cooldown_minutes": 30,
-    "cooldown_step_bp": 400,
-    "cooldown_minutes_min": 18,
     "epic_bp_base": 200,
     "epic_bp_max": 1200,
     "refresh_coins": 200,

@@ -43,7 +43,8 @@ class HomesteadContentTest {
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
-        assertEquals(6, CONTENT.questContent().board().slots(), "任务板六格");
+        assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
+        assertEquals(8, CONTENT.questContent().board().spawnHours(), "每 8 小时补一条");
         assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
     }
 

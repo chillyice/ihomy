@@ -9,9 +9,10 @@ import java.util.List;
 /**
  * 任务模式内容(content/homestead/quests.json):任务板规则 + 模板 + 兑换所 + 访客赠礼。
  * <p>
- * 任务内容不落库:板面由 {@code QuestBoard.generate} 按 (userId, boardEpoch, slot) 现算,
- * 数据库只存每格状态(排队/进行中/已完成/冷却)。模板按四类 × 四档写死数量与奖励,
- * 技能与交付物由确定性掷点在合法池里挑,所以同一格重算结果逐字节一致。
+ * 任务内容不落库:每条任务由 {@code QuestBoard.generate} 按 (userId, spawnEpoch, slot, nonce) 现算,
+ * 数据库只存任务列表本身(IDLE 待接 / QUEUED 排队 / ACTIVE 进行中)。模板按四类 × 四档写死数量与奖励,
+ * 技能与交付物由确定性掷点在合法池里挑,所以同一条任务重算结果逐字节一致。
+ * 任务板每 spawn_hours 小时补一条,列表上限 max_tasks;领取/放弃/删除都直接移出列表。
  */
 public final class QuestDef {
 
@@ -38,14 +39,11 @@ public final class QuestDef {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Board(
-            @JsonProperty("slots") int slots,
-            @JsonProperty("epoch_hours") int epochHours,
+            @JsonProperty("max_tasks") int maxTasks,
+            @JsonProperty("spawn_hours") int spawnHours,
             @JsonProperty("parallel_base") int parallelBase,
             @JsonProperty("parallel_desk_level") int parallelDeskLevel,
             @JsonProperty("parallel_desk_slots") int parallelDeskSlots,
-            @JsonProperty("cooldown_minutes") int cooldownMinutes,
-            @JsonProperty("cooldown_step_bp") int cooldownStepBp,
-            @JsonProperty("cooldown_minutes_min") int cooldownMinutesMin,
             @JsonProperty("epic_bp_base") int epicBpBase,
             @JsonProperty("epic_bp_max") int epicBpMax,
             @JsonProperty("refresh_coins") long refreshCoins,
@@ -54,16 +52,14 @@ public final class QuestDef {
             @JsonProperty("reward_set_bonus_bp") int rewardSetBonusBp) {
 
         public Board {
-            slots = slots <= 0 ? 6 : slots;
-            epochHours = epochHours <= 0 ? 6 : epochHours;
+            maxTasks = maxTasks <= 0 ? 20 : maxTasks;
+            spawnHours = spawnHours <= 0 || 24 % spawnHours != 0 ? 8 : spawnHours;
             parallelBase = parallelBase <= 0 ? 2 : parallelBase;
             parallelDeskLevel = parallelDeskLevel <= 0 ? 5 : parallelDeskLevel;
             parallelDeskSlots = parallelDeskSlots <= 0 ? 3 : parallelDeskSlots;
-            cooldownMinutes = cooldownMinutes <= 0 ? 30 : cooldownMinutes;
-            cooldownStepBp = cooldownStepBp < 0 ? 0 : cooldownStepBp;
-            cooldownMinutesMin = cooldownMinutesMin <= 0 ? 18 : cooldownMinutesMin;
             epicBpBase = epicBpBase < 0 ? 0 : epicBpBase;
             epicBpMax = Math.max(epicBpBase, epicBpMax);
+            refreshCoins = refreshCoins <= 0 ? 200 : refreshCoins;
             blockCosts = blockCosts == null ? List.of() : List.copyOf(blockCosts);
             blockMax = blockMax < 0 ? 0 : blockMax;
             rewardSetBonusBp = rewardSetBonusBp < 0 ? 0 : rewardSetBonusBp;
@@ -72,13 +68,6 @@ public final class QuestDef {
         /** 并行上限:任务台到 5 级升到 3 */
         public int parallel(int deskLevel) {
             return deskLevel >= parallelDeskLevel ? parallelDeskSlots : parallelBase;
-        }
-
-        /** 冷却分钟:任务台每级 −4%,下限 18 分钟 */
-        public int cooldown(int deskLevel) {
-            long factor = HomesteadConst.BP_BASE - (long) cooldownStepBp * Math.max(0, deskLevel);
-            long minutes = (long) cooldownMinutes * Math.max(0, factor) / HomesteadConst.BP_BASE;
-            return (int) Math.max(cooldownMinutesMin, minutes);
         }
 
         /** EPIC 任务权重(基点):随任务台等级从 2% 线性抬到 12% */

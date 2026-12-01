@@ -1242,14 +1242,17 @@ public class HomesteadContent {
         if (board == null) {
             throw new IllegalStateException("homestead content 非法:quests.json 缺少 board");
         }
-        if (board.epochHours() < 1 || board.epochHours() > 24) {
-            throw new IllegalStateException("homestead content 非法:任务板 epoch_hours 越界");
+        if (board.spawnHours() < 1 || 24 % board.spawnHours() != 0) {
+            throw new IllegalStateException("homestead content 非法:任务板 spawn_hours 必须整除 24");
+        }
+        if (board.maxTasks() < 1 || board.maxTasks() > 200) {
+            throw new IllegalStateException("homestead content 非法:任务列表上限越界");
+        }
+        if (board.refreshCoins() < 1) {
+            throw new IllegalStateException("homestead content 非法:任务刷新基础价非法");
         }
         if (board.parallelBase() < 1 || board.parallelDeskSlots() < board.parallelBase()) {
             throw new IllegalStateException("homestead content 非法:任务并行上限非法");
-        }
-        if (board.cooldownMinutesMin() < 1 || board.cooldownMinutesMin() > board.cooldownMinutes()) {
-            throw new IllegalStateException("homestead content 非法:任务冷却下限非法");
         }
         if (board.blockCosts().size() != board.blockMax() || board.blockMax() < 1) {
             throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位与上限不一致");

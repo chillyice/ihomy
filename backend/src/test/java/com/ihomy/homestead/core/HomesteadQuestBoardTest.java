@@ -41,7 +41,7 @@ class HomesteadQuestBoardTest {
 
     @Test
     void boardIsByteIdenticalWhenRecomputed() {
-        for (int slot = 0; slot < QUESTS.board().slots(); slot++) {
+        for (int slot = 0; slot < QUESTS.board().maxTasks(); slot++) {
             QuestBoard.Quest first = generate(7L, 20600L, slot, 0, 0);
             QuestBoard.Quest again = generate(7L, 20600L, slot, 0, 0);
             assertEquals(first, again, "同一格重算应逐字段一致:slot=" + slot);
@@ -84,7 +84,7 @@ class HomesteadQuestBoardTest {
 
     @Test
     void questShapeMatchesTemplate() {
-        for (int slot = 0; slot < QUESTS.board().slots(); slot++) {
+        for (int slot = 0; slot < QUESTS.board().maxTasks(); slot++) {
             QuestBoard.Quest quest = generate(11L, 20600L + slot, slot, 0, 5);
             assertNotNull(quest);
             QuestDef.Template template = QUEST_TEMPLATE(quest.code());
@@ -162,12 +162,11 @@ class HomesteadQuestBoardTest {
     @Test
     void boardConfigIsSane() {
         QuestDef.Board board = QUESTS.board();
-        assertEquals(6, board.slots());
-        assertEquals(6, board.epochHours());
+        assertEquals(20, board.maxTasks(), "任务列表上限 20 条");
+        assertEquals(8, board.spawnHours(), "每 8 小时补一条");
         assertEquals(2, board.parallel(0));
         assertEquals(3, board.parallel(board.parallelDeskLevel()), "任务台到门槛解锁第三条并行");
-        assertEquals(30, board.cooldown(0));
-        assertEquals(18, board.cooldown(10), "冷却下限 18 分钟");
+        assertTrue(board.refreshCoins() >= 1, "刷新基础价至少 1 文");
         assertTrue(board.blockCosts().get(0) < board.blockCosts().get(1));
         assertTrue(board.blockCosts().get(1) < board.blockCosts().get(2));
         assertEquals(board.blockMax(), board.blockCosts().size(), "屏蔽牌张数与价格档一致");
@@ -175,5 +174,27 @@ class HomesteadQuestBoardTest {
         assertFalse(QUESTS.visitor().pool().isEmpty(), "访客赠礼池不能为空");
         List<QuestDef.Template> templates = QUESTS.templates();
         assertEquals(16, templates.size());
+    }
+
+    @Test
+    void spawnEpochAdvancesEveryEightHours() {
+        QuestDef.Board board = QUESTS.board();
+        long morning = QuestBoard.spawnEpochOf(java.time.LocalDate.of(2026, 12, 1), 7, board);
+        long noon = QuestBoard.spawnEpochOf(java.time.LocalDate.of(2026, 12, 1), 8, board);
+        long evening = QuestBoard.spawnEpochOf(java.time.LocalDate.of(2026, 12, 1), 23, board);
+        long nextDay = QuestBoard.spawnEpochOf(java.time.LocalDate.of(2026, 12, 2), 0, board);
+        assertEquals(morning + 1, noon, "08:00 跨到下一轮");
+        assertEquals(noon + 1, evening, "同一天最后一轮 16:00–24:00");
+        assertEquals(evening + 1, nextDay, "跨日连续递增,不重置");
+    }
+
+    @Test
+    void refreshCostDoublesEveryTime() {
+        QuestDef.Board board = QUESTS.board();
+        long base = board.refreshCoins();
+        assertEquals(base, QuestBoard.refreshCost(board, 0), "第一次刷新是基础价");
+        assertEquals(base * 2, QuestBoard.refreshCost(board, 1));
+        assertEquals(base * 4, QuestBoard.refreshCost(board, 2));
+        assertEquals(base * 8, QuestBoard.refreshCost(board, 3));
     }
 }

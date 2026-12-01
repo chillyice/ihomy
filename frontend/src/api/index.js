@@ -519,11 +519,12 @@ export const homesteadApi = {
   // 整袋全量提交(空列表=清空),服务端按差额守恒:背包扣数、卸下原数回背包
   carry: (bag, slots, opId) => request.put('/game/homestead/carry', { bag, slots: slots || [] }, homesteadOp(opId)),
   ranking: () => request.get('/game/homestead/ranking'),
-  // 任务板:板面内容由服务端按 (账号, 轮次, 格位) 现算,这里只报格位与操作
+  // 任务板:内容由服务端按 (账号, 生成轮次, 行号, 刷新次数) 现算,这里只报行号与操作
   questAccept: (slot, opId) => request.post('/game/homestead/quest/accept', { slot }, homesteadOp(opId)),
   questClaim: (slot, opId) => request.post('/game/homestead/quest/claim', { slot }, homesteadOp(opId)),
   questAbandon: (slot, opId) => request.post('/game/homestead/quest/abandon', { slot }, homesteadOp(opId)),
   questRefresh: (slot, opId) => request.post('/game/homestead/quest/refresh', { slot }, homesteadOp(opId)),
+  questDelete: (slot, opId) => request.post('/game/homestead/quest/delete', { slot }, homesteadOp(opId)),
   questBlock: (slot, opId) => request.post('/game/homestead/quest/block', { slot }, homesteadOp(opId)),
   questVisitor: (opId) => request.post('/game/homestead/quest/visitor', null, homesteadOp(opId)),
   questExchange: (code, opId) => request.post('/game/homestead/quest/exchange', { code }, homesteadOp(opId)),
