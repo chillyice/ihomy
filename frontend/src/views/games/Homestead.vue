@@ -304,14 +304,9 @@
                 startAction,
                 stopAction,
                 enqueueAction,
-                queueRows,
-                queueSlots,
-                queueMax,
-                queueExpandCost,
                 queueFull,
               }"
               @inspect="inspectItem"
-              @goto-shop="navigate('SHOP')"
             />
           </template>
           <template v-else-if="pane === 'ENHANCE'">

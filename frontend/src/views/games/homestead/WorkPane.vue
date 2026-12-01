@@ -148,26 +148,6 @@
         {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
       </button>
     </article>
-    <section v-if="!picker" class="hs-queue">
-      <div class="hs-queue-head">
-        <strong>{{ $t('games.homestead.queue.title') }}</strong>
-        <span class="hs-queue-slots">{{ $t('games.homestead.queue.slots', { n: queueRows.length, max: queueSlots }) }}</span>
-        <button v-if="queueExpandCost > 0" type="button" class="hs-mini" :disabled="busy" @click="$emit('gotoShop')">
-          {{ $t('games.homestead.queue.expandShop') }}
-        </button>
-        <em v-else class="hs-queue-cap">{{ $t('games.homestead.queue.expandMax', { n: queueMax }) }}</em>
-      </div>
-      <ol v-if="queueRows.length" class="hs-queue-list">
-        <li v-for="(item, index) in queueRows" :key="index" :class="{ 'is-now': item.current }">
-          <span class="hs-queue-name">{{ item.name }}</span>
-          <em>{{
-            item.times ? $t('games.homestead.queue.progress', { done: item.done, n: item.times }) : $t('games.homestead.queue.endless')
-          }}</em>
-          <span v-if="item.current" class="hs-queue-now">{{ $t('games.homestead.current') }}</span>
-        </li>
-      </ol>
-      <p v-else class="hs-empty hs-queue-empty">{{ $t('games.homestead.queue.empty') }}</p>
-    </section>
   </div>
 </template>
 
@@ -184,11 +164,7 @@ const props = defineProps({
   startAction: Function,
   stopAction: Function,
   enqueueAction: Function,
-  /** 队列扩容挪到集市,这里只留状态与入口 */
-  queueRows: Array,
-  queueSlots: Number,
-  queueMax: Number,
-  queueExpandCost: Number,
+  /** 队列明细显示在顶部「当前工作」卡里,这里只留加入队列按钮的满员状态 */
   queueFull: Boolean,
   /** 只有加工/精炼手艺分「初步加工 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
   stageSplit: Boolean,
@@ -197,7 +173,7 @@ const props = defineProps({
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
 })
-defineEmits(['inspect', 'gotoShop'])
+defineEmits(['inspect'])
 const chosen = ref('')
 /** 开工/加入队列共用的「执行 x 次」:空或 0 = 不限(做到材料断掉) */
 const runTimes = ref('')
@@ -364,61 +340,5 @@ function pickRegion(group) {
 .hs-queue-add:disabled {
   cursor: not-allowed;
   opacity: 0.45;
-}
-
-/* 队列条:横跨工作台两栏,列全队与扩容入口 */
-.hs-queue {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: rgb(var(--color-brand-rgb) / 4%);
-}
-.hs-queue-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-.hs-queue-head strong {
-  font-size: 12.5px;
-}
-.hs-queue-slots,
-.hs-queue-cap {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--color-text-tertiary);
-}
-.hs-queue-head .hs-mini {
-  margin-left: auto;
-}
-.hs-queue-list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-}
-.hs-queue-list li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.hs-queue-list li.is-now .hs-queue-name {
-  color: var(--gs-accent);
-  font-weight: 600;
-}
-.hs-queue-list em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-.hs-queue-now {
-  margin-left: auto;
-  font-size: 10.5px;
-  color: var(--gs-accent);
 }
 </style>
