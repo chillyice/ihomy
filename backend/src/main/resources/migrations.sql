@@ -4712,3 +4712,7 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE quest_last_spawn_stmt FROM @ddl;
 EXECUTE quest_last_spawn_stmt;
 DEALLOCATE PREPARE quest_last_spawn_stmt;
+
+-- 瓦舍炊烟装备工艺台阶由 1/4/7/9 改为 1/3/5/7/9:旧「4」是四阶素材(37 级)的钥匙,新口径下叫 T5。
+-- 新台阶不再产生 4,重复执行无副作用;在途研习跨版本完成由服务端归正。
+UPDATE game_homestead_player SET gear_craft_tier = 5 WHERE gear_craft_tier = 4;

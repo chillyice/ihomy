@@ -24,6 +24,20 @@ class HomesteadDungeonTest {
         for (String target : targets) assertNotNull(content.action(target).battle());
     }
 
+    @Test void gearCraftLadderGoesOneThreeFiveSevenNineWhileDropPoolsKeepTheOldBands() {
+        assertEquals(1, HomesteadTier.equipmentBand(1));
+        assertEquals(3, HomesteadTier.equipmentBand(13));
+        assertEquals(5, HomesteadTier.equipmentBand(37));
+        assertEquals(7, HomesteadTier.equipmentBand(75));
+        assertEquals(9, HomesteadTier.equipmentBand(100));
+        // 掉落池仍按旧三档(1/4/7)归组:入口区域不能因为工艺台阶改名就掉不出装备
+        assertEquals(4, HomesteadTier.dropBand(37));
+        assertEquals(7, HomesteadTier.dropBand(75));
+        for (var region : HomesteadDungeon.all()) {
+            assertFalse(HomesteadDungeon.equipmentPool(content, region).isEmpty(), region.code());
+        }
+    }
+
     @Test void speedRatioEightToFivePersistsAcrossRepeatedSimultaneousTurns() {
         var timeline = new HomesteadDuel.Timeline(16000,10000);
         for (int cycle=0; cycle<100; cycle++) {

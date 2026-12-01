@@ -45,7 +45,7 @@ public final class HomesteadDungeon {
 
     public static List<EquipmentDef> equipmentPool(HomesteadContent content, Region region) {
         return content.equipment().stream()
-                .filter(g -> g.power() > 0 && HomesteadTier.equipmentBand(g.requireLevel()) == region.tier()).toList();
+                .filter(g -> g.power() > 0 && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
     }
     /** Travel occupies game time even when an overlevelled character wins in one swing. */
     public static long travelMs(HomesteadContent content, Region region, List<String> route, boolean fullRun) {

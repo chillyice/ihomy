@@ -2490,11 +2490,11 @@ public class HomesteadService {
     }
 
     private static int craftDays(int band) {
-        return switch (band) { case 4 -> 3; case 7 -> 7; case 9 -> 14; default -> 0; };
+        return switch (band) { case 5 -> 3; case 7 -> 7; case 9 -> 14; default -> 0; };
     }
 
     private static int nextBand(int band) {
-        return switch (band) { case 1 -> 4; case 4 -> 7; case 7 -> 9; default -> 0; };
+        return switch (band) { case 1 -> 3; case 3 -> 5; case 5 -> 7; case 7 -> 9; default -> 0; };
     }
 
     private static String workshopOf(String skill) {
@@ -2509,9 +2509,18 @@ public class HomesteadService {
 
     private static WorkCost researchCost(int tier) {
         return switch (tier) {
-            case 4 -> new WorkCost(4, 14, 12000, List.of(new ActionDef.ItemAmount("WOOD_PLANK", 24), new ActionDef.ItemAmount("IRON_INGOT", 12)));
-            case 7 -> new WorkCost(7, 28, 150000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 8), new ActionDef.ItemAmount("IRON_BRACKET", 12), new ActionDef.ItemAmount("AGATE", 1)));
-            case 9 -> new WorkCost(9, 48, 800000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 24), new ActionDef.ItemAmount("IRON_BRACKET", 30), new ActionDef.ItemAmount("AGATE", 2), new ActionDef.ItemAmount("STAR_DUST", 1)));
+            // 研习一档要真金白银与成套材料,不只是等时间;四档合计仍是 90 天
+            case 3 -> new WorkCost(3, 10, 60000, List.of(new ActionDef.ItemAmount("WOOD_PLANK", 200),
+                    new ActionDef.ItemAmount("IRON_INGOT", 120), new ActionDef.ItemAmount("STEEL_INGOT", 40)));
+            case 5 -> new WorkCost(5, 20, 400000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 40),
+                    new ActionDef.ItemAmount("IRON_BRACKET", 36), new ActionDef.ItemAmount("STEEL_INGOT", 80),
+                    new ActionDef.ItemAmount("AGATE", 4)));
+            case 7 -> new WorkCost(7, 28, 1600000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 100),
+                    new ActionDef.ItemAmount("IRON_BRACKET", 90), new ActionDef.ItemAmount("DARK_IRON", 40),
+                    new ActionDef.ItemAmount("AGATE", 8)));
+            case 9 -> new WorkCost(9, 32, 5000000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 200),
+                    new ActionDef.ItemAmount("IRON_BRACKET", 180), new ActionDef.ItemAmount("DARK_IRON", 100),
+                    new ActionDef.ItemAmount("AGATE", 16), new ActionDef.ItemAmount("STAR_DUST", 4)));
             default -> throw new IllegalArgumentException("Unknown research tier " + tier);
         };
     }
@@ -2871,6 +2880,8 @@ public class HomesteadService {
             }
             player.setGearCraftTier(established);
         }
+        // 旧台阶 1/4/7/9 的「4」等于四阶素材，新台阶 1/3/5/7/9 里是 5；在途研习跨版本完成也在这里归正
+        if (Integer.valueOf(4).equals(player.getGearCraftTier())) player.setGearCraftTier(5);
         ensureRows(profile, userId);
         return profile;
     }

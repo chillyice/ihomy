@@ -445,17 +445,28 @@ class HomesteadConstructionTest {
 
     @Test
     void researchUnlocksCraftingThenBlueprintTakesItsOwnTime() {
+        // 装备工艺台阶 1/3/5/7/9:37 级蓝本(四阶素材)要研习到 T5 才能造,中间还有一道 T3
         var blueprint = content.gear("HERB_HAT");
         assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, null));
         var state = service.state(USER, 1L);
-        var research = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
-        stock(research.materials());
-        service.researchGear(USER, 1L, 4, null);
+        var first = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
+        assertEquals(3, first.tier());
+        stock(first.materials());
+        service.researchGear(USER, 1L, 3, null);
         assertEquals(1, player.getGearCraftTier());
         var work = currentProject();
-        assertEquals(14 * DAY, work.finishAt() - work.startedAt());
+        assertEquals(10 * DAY, work.finishAt() - work.startedAt());
         finish(work);
-        assertEquals(4, player.getGearCraftTier());
+        assertEquals(3, player.getGearCraftTier());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, null));
+        var second = (HomesteadService.WorkCost)((Map<?,?>)service.state(USER, 1L).get("player")).get("research");
+        assertEquals(5, second.tier());
+        stock(second.materials());
+        service.researchGear(USER, 1L, 5, null);
+        work = currentProject();
+        assertEquals(20 * DAY, work.finishAt() - work.startedAt());
+        finish(work);
+        assertEquals(5, player.getGearCraftTier());
         var sewing = new HomesteadSkill();
         sewing.setSkillCode("SEWING");
         sewing.setLevel(45);
