@@ -19,7 +19,26 @@
   <p v-if="!entries.length" class="hs-empty">{{ $t('games.homestead.workshop.emptyForge') }}</p>
   <template v-else>
     <div class="hs-bench">
-      <ItemTiles :rows="entries" :selected="entry.key" :label="title" @select="chosen = $event.key" />
+      <div class="hs-bench-list">
+        <section v-if="toolEntries.length" class="hs-bench-group">
+          <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
+          <ItemTiles
+            :rows="toolEntries"
+            :selected="entry?.key"
+            :label="$t('games.homestead.category.TOOL')"
+            @select="chosen = $event.key"
+          />
+        </section>
+        <section v-if="gearEntries.length" class="hs-bench-group">
+          <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
+          <ItemTiles
+            :rows="gearEntries"
+            :selected="entry?.key"
+            :label="$t('games.homestead.category.GEAR')"
+            @select="chosen = $event.key"
+          />
+        </section>
+      </div>
       <article class="hs-inspector">
         <h3>{{ entry.name }}</h3>
         <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
@@ -131,23 +150,26 @@ const props = defineProps({
 })
 defineEmits(['inspect'])
 const { t } = useI18n()
-const title = computed(() => t(props.enhancing ? 'games.homestead.gear.enhance' : 'games.homestead.gear.craft'))
-const entries = computed(() => [
-  ...props.tools.map((row) => ({
+// 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
+const toolEntries = computed(() =>
+  props.tools.map((row) => ({
     key: row.code,
     name: row.name,
     badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
     row,
     tool: true,
   })),
-  ...props.gear.map((row) => ({
+)
+const gearEntries = computed(() =>
+  props.gear.map((row) => ({
     key: row.id ?? row.code,
     name: row.name,
     badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
     row,
     tool: false,
   })),
-])
+)
+const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
 const chosen = ref(null)
 const entry = computed(() => entries.value.find((r) => r.key === chosen.value) || entries.value[0])
 const cost = computed(() => (props.enhancing ? entry.value?.row.enhanceCost : entry.value?.row.craftCost))
@@ -190,3 +212,14 @@ async function attempt() {
   choices.value = ['', '', '']
 }
 </script>
+<style scoped>
+.hs-bench-list {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.hs-bench-group {
+  display: grid;
+  gap: 4px;
+}
+</style>
