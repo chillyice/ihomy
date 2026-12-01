@@ -1942,6 +1942,7 @@ export default {
       actionMissing: 'Missing {list}',
       queue: {
         title: 'Action queue',
+        upNext: 'Up next · {n}',
         slots: '{n}/{max} slots',
         expand: 'Add slot · {n} coins',
         expandMax: 'Queue is at its {n}-slot limit',

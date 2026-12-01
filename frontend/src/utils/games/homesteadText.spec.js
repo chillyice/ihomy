@@ -11,6 +11,7 @@ import {
   padWide,
   parseCommand,
   questLines,
+  queueLines,
   skillLines,
   textWidth,
   workLines,
@@ -169,6 +170,18 @@ describe('homesteadText 排版纯函数', () => {
     expect(parseCommand('做 伐松木')).toMatchObject({ kind: 'START', name: '伐松木', qty: 1 })
     // 数量夹到 9999,避免手滑打出一长串
     expect(parseCommand('卖 干柴 99999').qty).toBe(9999)
+  })
+
+  it('动作队列只列队头之后,带格数', () => {
+    const rows = [
+      { name: '拾柴', times: 0, done: 0 },
+      { name: '挖矿', times: 20, done: 3 },
+      { name: '砍柴', times: 0, done: 0 },
+    ]
+    expect(queueLines(rows, { title: '动作队列', slots: 5, endless: '一直做' })).toEqual(['  动作队列 3/5  挖矿 3/20 · 砍柴 一直做'])
+    // 只有队头(或空数组)时不出这一行
+    expect(queueLines([rows[0]], { title: '动作队列', slots: 5 })).toEqual([])
+    expect(queueLines([])).toEqual([])
   })
 
   it('任务行:序号 / 目标 / 进度条 / 状态', () => {

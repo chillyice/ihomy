@@ -1899,6 +1899,7 @@ export default {
       actionMissing: '还缺 {list}',
       queue: {
         title: '动作队列',
+        upNext: '接下来 {n} 项',
         slots: '{n}/{max} 格',
         expand: '加一格 · {n} 铜板',
         expandMax: '队列已经到 {n} 格上限',

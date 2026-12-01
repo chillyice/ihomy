@@ -18,6 +18,7 @@ import {
   logLine,
   parseCommand,
   questLines,
+  queueLines,
   skillLines,
   workLines,
 } from '@/utils/games/homesteadText'
@@ -2249,11 +2250,19 @@ export function useHomestead() {
       {
         key: 'work',
         title: t('games.homestead.textMode.work'),
-        rows: workRows.map((text, i) => ({
-          text,
-          bar: i === 0 ? { pct } : null,
-          action: i === 0 && (currentAction.value || serviceJob.value) ? { type: 'stop' } : null,
-        })),
+        rows: [
+          ...workRows.map((text, i) => ({
+            text,
+            bar: i === 0 ? { pct } : null,
+            action: i === 0 && (currentAction.value || serviceJob.value) ? { type: 'stop' } : null,
+          })),
+          // 队头已经在上一行,这里只补「接下来」那几件
+          ...queueLines(queueRows.value, {
+            title: t('games.homestead.queue.title'),
+            slots: queueSlots.value,
+            endless: t('games.homestead.queue.endless'),
+          }).map((text) => ({ text })),
+        ],
       },
       {
         key: 'actions',

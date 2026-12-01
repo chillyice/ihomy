@@ -76,6 +76,21 @@ export function workLines(work) {
 }
 
 /**
+ * 动作队列:队头就是「当前工作」那行,这里只列等待中的,单行;
+ * rows = queueRows(含队头),labels = { title, slots, endless }
+ */
+export function queueLines(rows, labels = {}) {
+  const list = (rows || []).slice(1)
+  if (!list.length) return []
+  const parts = list.map((row) => {
+    const name = row.name || row.action || ''
+    return `${name} ${row.times ? `${Number(row.done) || 0}/${row.times}` : labels.endless || '∞'}`
+  })
+  const count = labels.slots ? ` ${rows.length}/${labels.slots}` : ''
+  return [`  ${(labels.title || 'queue') + count}  ${parts.join(labels.sep || ' · ')}`]
+}
+
+/**
  * 可选动作:序号取 1–9,锁住的写「需 N 级」,进行中的标 <- 进行中
  * rows = [{ index, name, timeText, xpText, locked, lockedText, running }]
  */

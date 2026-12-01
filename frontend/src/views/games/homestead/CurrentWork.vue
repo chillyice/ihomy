@@ -48,6 +48,15 @@
         {{ $t('games.homestead.actionOut', { list: currentYieldText }) }}
       </span>
     </div>
+    <div v-if="queuePending.length" class="hs-now-queue">
+      <span class="hs-now-queue-label">{{ $t('games.homestead.queue.upNext', { n: queuePending.length }) }}</span>
+      <span v-for="(item, index) in queuePending" :key="index" class="hs-now-queue-item">
+        <b>{{ item.name }}</b>
+        <em>{{
+          item.times ? $t('games.homestead.queue.progress', { done: item.done, n: item.times }) : $t('games.homestead.queue.endless')
+        }}</em>
+      </span>
+    </div>
     <div v-if="buffRows.length" class="hs-buffs">
       <span class="hs-buffs-label">{{ $t('games.homestead.buffs') }}</span>
       <span v-for="buff in buffRows" :key="buff.item" class="hs-buff" :class="'is-' + buff.kind.toLowerCase()">
@@ -74,6 +83,8 @@ defineProps({
   perText: null,
   pickName: null,
   progressStyle: null,
+  /** 队列里排在队头(正在做)之后的部分,只读展示 */
+  queuePending: null,
   remainingSec: null,
   serviceJob: null,
   serviceTargetName: null,

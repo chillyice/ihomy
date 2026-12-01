@@ -188,7 +188,7 @@
             }"
           />
           <CurrentWork
-            v-if="!textMode && (currentAction || serviceJob || pane === 'WORK')"
+            v-if="!textMode && (currentAction || serviceJob || queuePending.length || pane === 'WORK')"
             v-bind="{
               bpToPercent,
               buffRows,
@@ -205,6 +205,7 @@
               perText,
               pickName,
               progressStyle,
+              queuePending,
               remainingSec,
               serviceJob,
               serviceKindText,
@@ -738,6 +739,8 @@ const { t } = useI18n()
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
 const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
+/** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条 */
+const queuePending = computed(() => (queueRows.value || []).slice(1))
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
@@ -1083,6 +1086,40 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-buff-empty {
   opacity: 0.75;
+}
+/* 队列里等待中的动作:队头已在标题与进度条上,这里只列后面几件 */
+.hs-now-queue {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--color-border);
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.hs-now-queue-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+.hs-now-queue-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgb(var(--color-card-rgb) / 60%);
+  border: 1px solid var(--color-border);
+  line-height: 17px;
+}
+.hs-now-queue-item b {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.hs-now-queue-item em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--gs-accent);
 }
 .hs-cards {
   flex: 1 1 auto;
