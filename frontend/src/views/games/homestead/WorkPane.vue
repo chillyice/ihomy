@@ -103,16 +103,15 @@ const tile = (r) => ({
 })
 const tiles = computed(() => props.actionRows.map(tile))
 // 单素材加工(本阶原料直接做)与素材二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
-const staged = computed(() =>
-  props.stageSplit
-    ? [
-        { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
-        { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
-      ]
-        .filter((group) => group.rows.length)
-        .map((group) => ({ ...group, tiles: group.rows.map(tile) }))
-    : [],
-)
+// 任一档只剩一条时小标题比内容还抢眼(酿造压浆、炼金研粉就是这种),这种手艺直接平铺
+const staged = computed(() => {
+  if (!props.stageSplit) return []
+  const groups = [
+    { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
+    { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
+  ]
+  return groups.every((group) => group.rows.length > 1) ? groups.map((group) => ({ ...group, tiles: group.rows.map(tile) })) : []
+})
 </script>
 
 <style scoped>
