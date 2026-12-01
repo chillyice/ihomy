@@ -64,17 +64,23 @@
           </section>
         </div>
 
-        <div class="arena-modes" role="group" :aria-label="$t('games.homestead.arena.chooseMode')">
+        <!-- 打法:同一处地图的几种打法是这块地的子项,区域十波排最后(扫这一整片) -->
+        <h3 class="arena-block-title">{{ $t('games.homestead.arena.chooseMode') }}</h3>
+        <div class="arena-ways" role="group" :aria-label="$t('games.homestead.arena.chooseMode')">
           <button
-            v-for="item in MODES"
-            :key="item"
+            v-for="way in ways"
+            :key="way.key"
             type="button"
-            class="arena-mode"
-            :class="{ on: mode === item }"
+            class="arena-way"
+            :class="{ on: mode === way.key, 'is-region': way.key === 'REGION' }"
             :disabled="running"
-            @click="mode = item"
+            @click="mode = way.key"
           >
-            {{ $t('games.homestead.arena.modes.' + item.toLowerCase()) }}
+            <b>
+              {{ $t('games.homestead.arena.modes.' + way.key.toLowerCase()) }}
+              <span v-if="way.key === 'REGION'" class="arena-way-badge">{{ $t('games.homestead.arena.regionBadge') }}</span>
+            </b>
+            <em>{{ $t('games.homestead.arena.wayHint.' + way.key.toLowerCase(), { fee: way.fee }) }}</em>
           </button>
         </div>
         <p class="arena-rule">{{ $t('games.homestead.arena.modeRule.' + mode.toLowerCase(), { fee }) }}</p>
@@ -120,14 +126,22 @@
         </details>
 
         <template v-if="mode === 'ONE'">
-          <label
-            >{{ $t('games.homestead.arena.opponent') }}
-            <select v-model="chosen" class="arena-select">
-              <option v-for="code in pool" :key="code" :value="code">
-                {{ monsterName(code) }}{{ code === region.boss ? ' · ' + $t('games.homestead.battleKind.BOSS') : '' }}
-              </option>
-            </select>
-          </label>
+          <p class="arena-note">{{ $t('games.homestead.arena.opponent') }}</p>
+          <div class="arena-foes" role="group" :aria-label="$t('games.homestead.arena.opponent')">
+            <button
+              v-for="code in pool"
+              :key="code"
+              type="button"
+              class="hs-filter-chip arena-foe"
+              :class="{ 'is-on': code === chosen }"
+              :aria-pressed="code === chosen"
+              :disabled="running"
+              @click="chosen = code"
+            >
+              {{ monsterName(code) }}
+              <small v-if="code === region.boss">{{ $t('games.homestead.battleKind.BOSS') }}</small>
+            </button>
+          </div>
           <template v-if="action">
             <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
             <table class="arena-table">
@@ -159,7 +173,7 @@
             {{ $t('games.homestead.arena.startOne', { name: monsterName(chosen) }) }}
           </button>
           <button v-else type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="begin()">
-            {{ $t('games.homestead.arena.startRun', { fee }) }}
+            {{ mode === 'DEEP' ? $t('games.homestead.arena.startDeep', { fee }) : $t('games.homestead.arena.startRun', { fee }) }}
           </button>
         </div>
         <p v-if="mode !== 'ONE' && coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
@@ -311,18 +325,28 @@ const props = defineProps({
 const emit = defineEmits(['inspect', 'update:tab'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
-/** 三种玩法:单挑一只循环打、区域一轮十波、副本(同一张图的精英版) */
-const MODES = ['REGION', 'ONE', 'DEEP']
+/** 三种打法:单挑一只循环打、副本(同一张图的精英版)、区域一轮十波 */
 const mode = ref('REGION')
 const selected = ref(props.dungeons?.[0]?.code || 'HUNT_1')
 const chosen = ref('')
 const base = computed(() => (props.dungeons || []).find((r) => r.code === selected.value) || props.dungeons?.[0])
+const deepOf = (map) => (props.deepDungeons || []).find((r) => r.code === map?.code + '_DEEP')
+/** 门票价:后端给 entryFee 就用它,否则按 15×阶²(副本 ×3)兜底 */
+const feeOf = (map) => (map ? Number(map.entryFee) || 15 * (map.tier || 1) ** 2 * (map.deep ? 3 : 1) : 0)
 /** 副本按「原图 + _DEEP」取精英版,怪物与首领相同、门槛与强度更高 */
 const region = computed(() => {
   const map = base.value
   if (!map) return undefined
   if (mode.value !== 'DEEP') return map
-  return (props.deepDungeons || []).find((r) => r.code === map.code + '_DEEP') || map
+  return deepOf(map) || map
+})
+/** 这处地图的打法子项:单挑 → 副本(有精英版才列) → 区域十波(扫整片,排最后) */
+const ways = computed(() => {
+  const map = base.value
+  const list = [{ key: 'ONE', fee: 0 }]
+  if (deepOf(map)) list.push({ key: 'DEEP', fee: feeOf(deepOf(map)) })
+  list.push({ key: 'REGION', fee: feeOf(map) })
+  return list
 })
 /** 地图卡片按流派分组(与采集的地区分栏同一口径) */
 const mapGroups = computed(() => {
@@ -348,6 +372,10 @@ watch(
   },
   { immediate: true },
 )
+// 换到没有精英版的地图时,副本打法自动退回区域十波
+watch(selected, () => {
+  if (mode.value === 'DEEP' && !deepOf(base.value)) mode.value = 'REGION'
+})
 const pool = computed(() => (region.value ? [...region.value.monsters, region.value.boss] : []))
 watch(
   pool,
@@ -361,7 +389,7 @@ const monsterName = (code) => pickName(props.actionMap[code]?.battle, locale.val
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
 const defenses = computed(() => battleDefenses(action.value?.battle, props.attackStyle, props.campaign?.stats))
 const drops = computed(() => [...new Set([...(action.value?.yields || []), ...(action.value?.rares || [])].map((x) => x.item))])
-const fee = computed(() => Number(region.value?.entryFee) || 15 * (region.value?.tier || 1) ** 2 * (region.value?.deep ? 3 : 1))
+const fee = computed(() => feeOf(region.value))
 const remaining = (at) => Math.max(0, Math.ceil(((at || 0) - props.arenaClock) / 1000))
 const wait = computed(() => remaining(props.campaign.reviveAt))
 // 服务类工作还占着唯一工作位时不另开:铁匠/兑换做完再来
@@ -558,8 +586,7 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   gap: 8px;
   min-width: 0;
 }
-.arena progress,
-.arena-select {
+.arena progress {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -600,11 +627,6 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.02em;
-}
-.arena-select {
-  padding: 0.5rem;
-  color: var(--color-text);
-  background: var(--color-card);
 }
 .arena p,
 .arena h3 {
@@ -717,7 +739,8 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
 }
-.arena-map {
+.arena-map,
+.arena-way {
   position: relative;
   display: grid;
   gap: 3px;
@@ -735,7 +758,8 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
     border-color 0.12s ease;
 }
 /* 左缘色条:选中的木牌是钉死的那块 */
-.arena-map::before {
+.arena-map::before,
+.arena-way::before {
   content: '';
   position: absolute;
   inset-block: 9px;
@@ -744,30 +768,36 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   border-radius: 0 3px 3px 0;
   background: color-mix(in srgb, var(--gs-accent) 40%, var(--color-border));
 }
-.arena-map:hover:not(.locked):not(:disabled) {
+.arena-map:hover:not(.locked):not(:disabled),
+.arena-way:hover:not(.locked):not(:disabled) {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--gs-accent) 45%, var(--color-border));
   box-shadow: var(--hs-lift, 0 2px 4px rgba(var(--color-brand-rgb), 0.1));
 }
-.arena-map b {
+.arena-map b,
+.arena-way b {
   font-size: 13.5px;
 }
-.arena-map em {
+.arena-map em,
+.arena-way em {
   font-size: 11px;
   font-style: normal;
   color: var(--color-text-secondary);
 }
-.arena-map.on {
+.arena-map.on,
+.arena-way.on {
   border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--color-border));
   background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 16%, var(--color-card)), var(--color-card));
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--gs-accent) 28%, transparent),
     0 2px 10px -6px rgba(var(--color-brand-rgb), 0.8);
 }
-.arena-map.on::before {
+.arena-map.on::before,
+.arena-way.on::before {
   background: var(--gs-accent);
 }
-.arena-map.on::after {
+.arena-map.on::after,
+.arena-way.on::after {
   content: '';
   position: absolute;
   inset-block-start: 8px;
@@ -778,44 +808,48 @@ const resetSlots = (school) => props.saveCombatSlots?.(school, [])
   background: var(--gs-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--gs-accent) 24%, transparent);
 }
-.arena-map.locked {
+.arena-map.locked,
+.arena-way.locked {
   opacity: 0.55;
 }
-.arena-modes {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--hs-line-soft, var(--color-border));
+.arena-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+/* 区域十波 = 把这整片扫一遍的收尾动作:底色偏暖、带角标,排在最后 */
+.arena-way.is-region:not(.on) {
+  border-color: color-mix(in srgb, var(--gs-accent) 38%, var(--color-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 9%, var(--color-card)), var(--color-card));
+}
+.arena-way-badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: rgba(var(--color-brand-rgb), 0.06);
-}
-.arena-mode {
-  min-height: 28px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-.arena-mode:hover:not(:disabled) {
-  color: var(--color-text);
-}
-.arena-mode.on {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
   color: var(--color-brand-text, var(--color-card));
-  font-weight: 800;
-  border-color: color-mix(in srgb, var(--gs-accent) 70%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 88%, white), var(--gs-accent));
-  box-shadow: 0 2px 8px -4px rgba(var(--color-brand-rgb), 0.7);
+  background: color-mix(in srgb, var(--gs-accent) 78%, transparent);
+  vertical-align: 1px;
 }
-.arena-mode:disabled {
+.arena-way:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* 单挑的对手:一排名字牌,首领带小角标 */
+.arena-foes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arena-foe small {
+  margin-inline-start: 4px;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.arena-foe:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
