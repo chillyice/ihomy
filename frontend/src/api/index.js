@@ -454,8 +454,11 @@ export const homesteadApi = {
   content: () => request.get('/game/homestead/content'),
   dungeon: (region, monster, expected, opId) =>
     request.post('/game/homestead/dungeon', null, { ...homesteadOp(opId), params: { region, monster, expected } }),
-  action: (actionCode, opId) => request.post('/game/homestead/action', { actionCode }, homesteadOp(opId)),
+  action: (actionCode, times, opId) => request.post('/game/homestead/action', { actionCode, times }, homesteadOp(opId)),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
+  // 动作排到队尾:队头做完(或做满次数)自动接着做下一件
+  queue: (actionCode, times, opId) => request.post('/game/homestead/queue', { actionCode, times }, homesteadOp(opId)),
+  expandQueue: (opId) => request.post('/game/homestead/queue/expand', null, homesteadOp(opId)),
   // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
   serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清

@@ -120,6 +120,8 @@
             `gear_craft_tier`    = #{gearCraftTier},
             `combat_journal`     = #{combatJournal},
             `service_job`        = #{serviceJob},
+            `queue_slots`        = COALESCE(#{queueSlots}, 1),
+            `action_queue`       = #{actionQueue},
             `combat_skills`      = #{combatSkills},
             `battle_log`         = #{battleLog},
             `active_hand`        = COALESCE(#{activeHand}, 'WEAPON'),

@@ -85,13 +85,31 @@ public class HomesteadController {
         return Result.success(out);
     }
 
-    @Operation(summary = "开始做某个动作")
+    @Operation(summary = "开始做某个动作(可指定做几次)")
     @PostMapping("/action")
     public Result<Map<String, Object>> action(@RequestBody @Valid HomesteadActionDTO dto,
                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.startAction(
-                user.getUserId(), user.getFamilyId(), dto.getActionCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), opId));
+    }
+
+    @Operation(summary = "把动作排到队列尾")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "动作排队")
+    @PostMapping("/queue")
+    public Result<Map<String, Object>> queue(@RequestBody @Valid HomesteadActionDTO dto,
+                                             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.enqueueAction(
+                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), opId));
+    }
+
+    @Operation(summary = "扩容动作队列(一次加一格)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "扩容动作队列")
+    @PostMapping("/queue/expand")
+    public Result<Map<String, Object>> expandQueue(@RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.expandQueue(user.getUserId(), user.getFamilyId(), opId));
     }
 
     @Operation(summary = "出发副本(行程走完才结算十五波)")

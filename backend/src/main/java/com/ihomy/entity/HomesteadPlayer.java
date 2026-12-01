@@ -50,6 +50,10 @@ public class HomesteadPlayer {
     private String combatJournal;
     /** 在途服务类工作与最近一次完成回执(JSON 信封:job + last;与 action_code 共用唯一工作位) */
     private String serviceJob;
+    /** 技能动作队列格数(含正在做的那格,初始 1,铜板扩容到 5) */
+    private Integer queueSlots;
+    /** 技能动作队列(JSON 列表:[{action,times,done}];队头即 action_code,做满即换下一件) */
+    private String actionQueue;
     /** 主动战斗技能:各流派技能栏顺序、技能等级与施放熟练度(JSON 信封:{slots,levels,xp}) */
     private String combatSkills;
     /** 最近一场对局的逐回合日志(JSON 信封;前端回放后 ack 清空) */

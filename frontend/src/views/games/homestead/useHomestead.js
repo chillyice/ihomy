@@ -441,6 +441,24 @@ export function useHomestead() {
     }),
   )
 
+  // ---------- 技能动作队列(队头就是正在做的那件) ----------
+  const queueRows = computed(() =>
+    (state.value?.player?.queue || []).map((row, index) => {
+      const def = actionMap.value[row.action]
+      return {
+        action: row.action,
+        name: def ? pickName(def, locale.value) : row.action,
+        times: Number(row.times) || 0,
+        done: Number(row.done) || 0,
+        current: index === 0,
+      }
+    }),
+  )
+  const queueSlots = computed(() => Number(state.value?.player?.queueSlots) || 1)
+  const queueMax = computed(() => Number(state.value?.player?.queueMax) || queueSlots.value)
+  const queueExpandCost = computed(() => Number(state.value?.player?.queueExpandCost) || 0)
+  const queueFull = computed(() => queueRows.value.length >= queueSlots.value)
+
   // ---------- 物品栏 ----------
   const market = computed(() => state.value?.market || { quota: 0, orders: [] })
   const marketOrderMap = computed(() => {
@@ -1871,12 +1889,12 @@ export function useHomestead() {
     const travelMs = content.value?.dungeonTravelMs?.[monster || region] || 0
     noticeStarted('DUNGEON', pickName(regionMap.value[region], locale.value) || region, travelMs)
   }
-  const startAction = async (code) => {
+  const startAction = async (code, times = 0) => {
     const def = actionMap.value[code]
     if (!def) return
     const next = actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
     if (next !== 'READY') return
-    const res = await runOp((key) => homesteadApi.action(code, key))
+    const res = await runOp((key) => homesteadApi.action(code, times, key))
     // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
     const drink = res?.carryUsed?.item
     if (!drink) return
@@ -1884,6 +1902,16 @@ export function useHomestead() {
     if (textMode.value) pushTextLog({ text })
     else ElMessage.info(text)
   }
+  /** 把动作排到队尾(队头=正在做);队满时服务端会拒绝并提示 */
+  const enqueueAction = async (code, times = 0) => {
+    const def = actionMap.value[code]
+    if (!def) return
+    const next = actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
+    if (next !== 'READY') return
+    await runOp((key) => homesteadApi.queue(code, times, key))
+  }
+  /** 花铜板给队列加一格 */
+  const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
   const stopAction = () => runOp((key) => homesteadApi.stop(key))
   const sellItem = (code, qty) => {
     if (qty > 0) runOp((key) => homesteadApi.sell(code, qty, key))
@@ -2557,6 +2585,13 @@ export function useHomestead() {
     offlineItemRows,
     offlineXpRows,
     startAction,
+    enqueueAction,
+    expandQueue,
+    queueRows,
+    queueSlots,
+    queueMax,
+    queueExpandCost,
+    queueFull,
     stopAction,
     qtyPanel,
     qtyValue,

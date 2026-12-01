@@ -326,6 +326,40 @@ class HomesteadEngineTest {
         assertTrue(withBarn.completions() > withoutBarn.completions());
     }
 
+    @Test
+    void completionLimitStopsAndHandsBackLeftoverTime() {
+        // 队列任务做满 2 次就收:3 秒一件,10 秒窗口里还剩 4 秒交给下一件任务
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in("PICK_TWIG", 1, 0, 0, 0, 0, 10_000, Map.of()), CONTENT, null, null, 2L);
+        assertEquals(2, r.completions());
+        assertEquals(HomesteadConst.STOP_TIMES, r.stopReason());
+        assertTrue(r.stopped());
+        assertEquals(0, r.progressMs());
+        assertEquals(4_000, r.leftoverMs());
+        assertEquals(2L, r.gained().getOrDefault("PINE_TWIG", 0L));
+    }
+
+    @Test
+    void completionLimitBeyondWindowDoesNotStop() {
+        // 窗口只够 3 件、却排了 5 件:按窗口收,不算做满,也不留余时
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in("PICK_TWIG", 1, 0, 0, 0, 0, 10_000, Map.of()), CONTENT, null, null, 5L);
+        assertEquals(3, r.completions());
+        assertFalse(r.stopped());
+        assertEquals(1_000, r.progressMs());
+        assertEquals(0, r.leftoverMs());
+    }
+
+    @Test
+    void carriedProgressCountsTowardTheCompletionLimit() {
+        // 上一趟留了 2500ms:第一件只再走 500ms,10 秒窗口做满 2 件还剩 6500ms
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in("PICK_TWIG", 1, 0, 0, 0, 2500, 10_000, Map.of()), CONTENT, null, null, 2L);
+        assertEquals(2, r.completions());
+        assertEquals(HomesteadConst.STOP_TIMES, r.stopReason());
+        assertEquals(6_500, r.leftoverMs());
+    }
+
     /** 与引擎同口径:逐次完成时某条产出多出的件数合计(seq 从 1 数到 upto) */
     private static long extras(String actionCode, long seed, long upto, long qty, int bp,
                                long salt, int index) {

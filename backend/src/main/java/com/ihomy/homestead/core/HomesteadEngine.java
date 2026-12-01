@@ -124,9 +124,11 @@ public final class HomesteadEngine {
             String stopReason,
             Map<String, Long> rareSinceAfter,
             long battles,
-            long wins, long wonDamage) {
+            long wins, long wonDamage,
+            /** 本件停在中途时窗口里没用完的毫秒(做满次数/材料断掉),交给队列下一件接着算 */
+            long leftoverMs) {
 
-        /** 是否停下来了(材料耗尽) */
+        /** 是否停下来了(材料耗尽/做满次数) */
         public boolean stopped() {
             return stopReason != null;
         }
@@ -137,7 +139,8 @@ public final class HomesteadEngine {
                     earlier.levelUps + levelUps, levelAfter, xpAfter, actionSeqAfter,
                     sum(earlier.consumed, consumed), sum(earlier.gained, gained),
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
-                    rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage);
+                    rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage,
+                    leftoverMs);
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -194,6 +197,15 @@ public final class HomesteadEngine {
     public record WorkBattle(long at, HomesteadDuel.Outcome outcome, Map<String,Long> loot, long xp) {}
     public static SettleResult settle(SettleInput in, HomesteadContent content, Encounter encounter,
                                       java.util.function.Consumer<WorkBattle> report) {
+        return settle(in, content, encounter, report, 0L);
+    }
+
+    /**
+     * 带「本次最多做几次」的结算(队列任务用):做满 limit 次即停,stopReason=TIMES,
+     * 窗口里剩下的时间放进 leftoverMs,由调用方交给下一件任务;limit<=0 表示不限。
+     */
+    public static SettleResult settle(SettleInput in, HomesteadContent content, Encounter encounter,
+                                      java.util.function.Consumer<WorkBattle> report, long limit) {
         ActionDef action = in.action();
         int maxLevel = content.maxLevel();
         int level = Math.min(Math.max(in.level(), 1), maxLevel);
@@ -252,7 +264,6 @@ public final class HomesteadEngine {
             }
             if (action.consumesMaterials() && !hasMaterials(action, stock)) {
                 stopReason = HomesteadConst.STOP_MATERIALS;
-                remaining = 0;
                 break;
             }
 
@@ -351,6 +362,10 @@ public final class HomesteadEngine {
 
             remaining -= perItem;
             cursor += perItem;
+            if (limit > 0 && completions >= limit) {
+                stopReason = HomesteadConst.STOP_TIMES;
+                break;
+            }
             if (!won && encounter != null) {
                 stopReason = "DEFEATED";
                 break;
@@ -372,7 +387,8 @@ public final class HomesteadEngine {
                 stopReason,
                 Map.copyOf(rareSince),
                 battles,
-                wins, wonDamage);
+                wins, wonDamage,
+                stopReason != null ? remaining : 0L);
     }
 
     /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */

@@ -244,7 +244,18 @@
               :action-rows="visibleActions"
               :stage-split="stageSplit"
               :picker="section === 'recycle'"
-              v-bind="{ busy, startAction, stopAction }"
+              v-bind="{
+                busy,
+                startAction,
+                stopAction,
+                enqueueAction,
+                expandQueue,
+                queueRows,
+                queueSlots,
+                queueMax,
+                queueExpandCost,
+                queueFull,
+              }"
               @inspect="inspectItem"
             />
           </template>
@@ -620,6 +631,13 @@ const {
   offlineItemRows,
   offlineXpRows,
   startAction,
+  enqueueAction,
+  expandQueue,
+  queueRows,
+  queueSlots,
+  queueMax,
+  queueExpandCost,
+  queueFull,
   stopAction,
   qtyPanel,
   qtyValue,

@@ -127,6 +127,21 @@ public final class HomesteadConst {
 
     /** 动作停止原因(写入结算结果,前端据此提示) */
     public static final String STOP_MATERIALS = "MATERIALS";
+    /** 队列任务做满设定次数后停下(由服务端按完成边界切段) */
+    public static final String STOP_TIMES = "TIMES";
+
+    /**
+     * 技能动作队列:一格任务 = 一个动作 + 执行次数(0 = 不限,做到材料断掉为止)。
+     * 初始 1 格(只排得下正在做的那件),用铜板一格格扩容;格数含正在做的那格。
+     */
+    public static final int QUEUE_SLOTS_INITIAL = 1;
+    public static final int QUEUE_SLOTS_MAX = 5;
+    /** 扩容到下一格要花的铜板,下标 = 当前格数(1 → 2 花 2 千,依次抬到 30 万) */
+    public static final long[] QUEUE_EXPAND_COINS = {0L, 2_000L, 12_000L, 60_000L, 300_000L};
+    /** 单个任务最多排几次 */
+    public static final int QUEUE_TIMES_MAX = 9999;
+    /** 一次请求最多补算几个队列任务的切换(防内容写错导致死循环) */
+    public static final int QUEUE_HANDOFF_LIMIT = 64;
 
     // ---------------------------------------------------------------- 战斗
 

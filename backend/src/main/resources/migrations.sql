@@ -4716,3 +4716,19 @@ DEALLOCATE PREPARE quest_last_spawn_stmt;
 -- 瓦舍炊烟装备工艺台阶由 1/4/7/9 改为 1/3/5/7/9:旧「4」是四阶素材(37 级)的钥匙,新口径下叫 T5。
 -- 新台阶不再产生 4,重复执行无副作用;在途研习跨版本完成由服务端归正。
 UPDATE game_homestead_player SET gear_craft_tier = 5 WHERE gear_craft_tier = 4;
+
+-- 瓦舍炊烟技能动作队列:一格任务 = 动作 + 执行次数,做完自动接下一件。
+-- 格数(含正在做的那格)初始 1,铜板扩容;队列本体存 JSON(队头与 action_code 同一行,便于离线切段结算)。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'queue_slots'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN queue_slots TINYINT NOT NULL DEFAULT 1 COMMENT ''技能动作队列格数(含正在做的那格)'' AFTER service_job');
+PREPARE queue_slots_stmt FROM @ddl;
+EXECUTE queue_slots_stmt;
+DEALLOCATE PREPARE queue_slots_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'action_queue'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN action_queue JSON DEFAULT NULL COMMENT ''技能动作队列([{action,times,done}];队头即 action_code)'' AFTER queue_slots');
+PREPARE action_queue_stmt FROM @ddl;
+EXECUTE action_queue_stmt;
+DEALLOCATE PREPARE action_queue_stmt;
