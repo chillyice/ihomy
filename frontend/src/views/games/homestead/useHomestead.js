@@ -1881,7 +1881,6 @@ export function useHomestead() {
       ...region,
       label: pickName(region, locale.value),
       open: levelOf(region.skill) >= region.level,
-      travelMs: content.value?.dungeonTravelMs || {},
       skillName: pickName(skillMap.value[region.skill], locale.value),
     })),
   )
@@ -1900,15 +1899,8 @@ export function useHomestead() {
   }
   const saveCombatSlots = (school, slots) => runOp((key) => homesteadApi.combatSkills(school, slots, key))
 
-  /** 整轮副本也要走完行程才发战报:开工只占工作位,行程结束回执里带 report */
-  async function runDungeon(region, monster = null) {
-    const before = serviceJob.value
-    const res = await runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
-    // 行程中再点只会拿回同一份快照:不重复提示,免得像重开了一趟
-    if (!res || before?.kind === 'DUNGEON') return
-    const travelMs = content.value?.dungeonTravelMs?.[monster || region] || 0
-    noticeStarted('DUNGEON', pickName(regionMap.value[region], locale.value) || region, travelMs)
-  }
+  /** 一轮副本:服务端即时结算并在快照里带本轮战报,前端一轮播完再发下一轮 */
+  const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
   const startAction = async (code, times = 0) => {
     const def = actionMap.value[code]
     if (!def) return

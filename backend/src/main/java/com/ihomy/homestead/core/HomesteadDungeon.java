@@ -2,7 +2,6 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.HomesteadContent;
-import com.ihomy.homestead.content.SkillDef;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,48 +34,9 @@ public final class HomesteadDungeon {
     public static Region get(String code) {
         return REGIONS.stream().filter(r -> r.code().equals(code)).findFirst().orElse(null);
     }
-    /** Average unbuffed gathering at the entrance band, in copper/hour. */
-    public static double gatheringRate(HomesteadContent content, Region region) {
-        return content.actions().stream().filter(a -> a.level() == region.level()
-                        && SkillDef.KIND_GATHER.equals(content.skill(a.skill()).kind()))
-                .mapToDouble(a -> a.yields().stream().mapToLong(d -> d.qty() * content.item(d.item()).sellPrice()).sum()
-                        * 3600.0 / a.seconds()).average().orElseThrow();
-    }
-
     public static List<EquipmentDef> equipmentPool(HomesteadContent content, Region region) {
         return content.equipment().stream()
                 .filter(g -> g.power() > 0 && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
-    }
-    /** Travel occupies game time even when an overlevelled character wins in one swing. */
-    public static long travelMs(HomesteadContent content, Region region, List<String> route, boolean fullRun) {
-        double coins = 0;
-        long time = 0;
-        for (String target : route) {
-            var fight = content.action(target);
-            time += fight.baseMs();
-            for (var drop : fight.yields()) coins += 1.5 * content.item(drop.item()).sellPrice();
-            for (var rare : fight.rares()) {
-                double chance = rare.chancePpm() / 1_000_000.0;
-                long pity = HomesteadEngine.hardPity(rare, fight.baseMs());
-                if (pity > 0 && chance > 0 && chance < 1)
-                    chance /= -Math.expm1(pity * Math.log1p(-chance));
-                coins += rare.qty() * chance * content.item(rare.item()).sellPrice();
-            }
-            if (fullRun && region.boss().equals(target))
-                coins += content.item(region.skill() + "_SHARD_" + region.tier()).sellPrice();
-        }
-        if (fullRun && route.size() == 15) {
-            coins += region.tier() * region.tier() * 5L;
-            for (String target : region.monsters()) coins += content.item(content.action(target).yields().getFirst().item()).sellPrice();
-            // Include the dismantle value of an equipment drop, using the most valuable eligible blueprint.
-            String bestQuality = content.rarities().getLast().code();
-            long equipmentValue = equipmentPool(content, region).stream()
-                    .mapToLong(g -> HomesteadLoot.dismantle(content, g.code(), bestQuality).stream()
-                            .mapToLong(d -> d.qty() * content.item(d.item()).sellPrice()).sum())
-                    .max().orElse(0);
-            coins += equipmentValue * (region.tier()==1 ? .05 : region.tier()==4 ? .10 : .15);
-        }
-        return Math.max(time, (long)Math.ceil(coins * 3_600_000 / Math.max(1,1.5 * gatheringRate(content,region))));
     }
 
     public static List<String> waves(Region region, long seed) {

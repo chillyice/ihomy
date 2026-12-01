@@ -3854,7 +3854,7 @@ public class HomesteadService {
         return new JobOutcome(1, false, null, summary);
     }
 
-    /** 整轮副本:完成时才结算十五波(战报随回执下发),行程期间只占工作位 */
+    /** 旧存档兼容:老流程里出发会占工作位走完路程再结算,现在新开打即时结算,只余在途任务由这里收尾 */
     private JobOutcome dungeonUnit(Profile profile, ServiceJob job, Map<String, Object> summary) {
         Map<String, Object> extra = job.extra() == null ? Map.of() : job.extra();
         HomesteadDungeon.Region region = HomesteadDungeon.get(job.target());
@@ -4513,8 +4513,9 @@ public class HomesteadService {
     }
 
     /**
-     * 出发副本:开工只校验并占用工作位(入场费当场扣),路程走完才结算十五波并发战报。
-     * 行程时长即战斗耗时(HomesteadDungeon.travelMs),不再额外吃冷却。
+     * 打一轮副本:当场结算(不再占工作位、没有路程等待),入场费开打即扣,快照里带回本轮战报。
+     * 一轮 = 满程十五波(5/10/15 三只头目)或单挑一只;连续进本是前端一轮播完再发下一轮,
+     * 血量与吃喝在轮间无缝衔接,死了要休养。旧存档里在途的 DUNGEON 服务任务仍由 dungeonUnit 兼容结算。
      */
     @Transactional
     public Map<String,Object> challenge(Long userId, Long familyId, String regionCode, String monster, long expected,
@@ -4529,6 +4530,7 @@ public class HomesteadService {
             var previous = journal.reports.stream().filter(row -> row.sequence() == expected && regionCode.equals(row.region())
                     && java.util.Objects.equals(monster, row.target())).findFirst();
             if (previous.isPresent()) {
+                // 同一次点击重放:返回当时那一轮的战报,不扣费也不再打
                 var result = snapshot(profile, settle);
                 result.put("battleReport", previous.get());
                 return result;
@@ -4537,30 +4539,29 @@ public class HomesteadService {
         }
         requireAlive(profile);
         requireSkillLevel(profile, region.skill(), region.level(), "进入此地");
-        if (profile.serviceSlot != null && profile.serviceSlot.job() != null
-                && HomesteadServiceTime.DUNGEON.equals(profile.serviceSlot.job().kind())) {
-            // 一趟行程未结束:重复点击只回当前状态,不再扣费也不重开
-            return snapshot(profile, settle);
-        }
         int fee = monster == null ? region.entryFee() : 0;
         if (nz(profile.player.getCoins()) < fee) throw new BizException(ResultCode.BAD_REQUEST, "入场铜板不足");
         if (allowOp(userId, opId)) {
             // 这门技能绑了预设就先换上;重放命中历史时已在上面提前返回,不会二次换装
             autoApplyBoundLoadout(profile, userId, region.skill());
+            long at = Instant.now().toEpochMilli();
             long seed = HomesteadEngine.mix64(userId ^ ((long)regionCode.hashCode() << 32) ^ journal.seq);
-            List<String> route = monster == null ? HomesteadDungeon.waves(region, seed) : List.of(monster);
-            long perMs = HomesteadDungeon.travelMs(content, region, route, monster == null);
-            Map<String, Object> extra = new LinkedHashMap<>();
-            extra.put("monster", monster);
-            extra.put("expected", expected);
-            extra.put("seed", seed);
             profile.player.setCoins(nz(profile.player.getCoins()) - fee);
-            var job = startServiceJob(profile, HomesteadServiceTime.DUNGEON, regionCode, 1, perMs, extra);
-            journal.readyAt = job.finishAt();
-            saveCampaign(profile);
-            playerMapper.updateProgress(profile.player);
+            stopWorkForBattle(profile, at);
+            var report = resolveRun(profile, region, monster, expected, seed, at);
+            var result = snapshot(profile, settle);
+            result.put("battleReport", report);
+            return result;
         }
         return snapshot(profile, settle);
+    }
+
+    /** 开打收工:挂机动作当场让位(动作队列保持暂停,和原来出战占工作位是同一口径) */
+    private void stopWorkForBattle(Profile profile, long at) {
+        profile.player.setActionCode(null);
+        profile.player.setActionSeq(0L);
+        profile.player.setActionProgressMs(0L);
+        profile.player.setLastSettleAt(fromMillis(at));
     }
 
     /**
@@ -5541,13 +5542,6 @@ public class HomesteadService {
         out.put("xpToNext", xp);
         out.put("tierLevels", HomesteadTier.LEVELS);
         out.put("dungeons", HomesteadDungeon.all());
-        Map<String,Long> travelTimes = new LinkedHashMap<>();
-        for (var region : HomesteadDungeon.all()) {
-            travelTimes.put(region.code(), HomesteadDungeon.travelMs(content,region,HomesteadDungeon.waves(region,0),true));
-            for (String target : HomesteadDungeon.waves(region,0).stream().distinct().toList())
-                travelTimes.put(target, HomesteadDungeon.travelMs(content,region,List.of(target),false));
-        }
-        out.put("dungeonTravelMs", travelTimes);
         out.put("protection", Map.of("baseBp", HomesteadEnhance.PROTECTION_BASE_BP,
                 "stepBp", HomesteadEnhance.PROTECTION_STEP_BP, "minBp", HomesteadEnhance.PROTECTION_MIN_BP,
                 "maxBp", HomesteadEnhance.PROTECTION_MAX_BP));

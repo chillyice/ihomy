@@ -128,7 +128,7 @@ class HomesteadConstructionTest {
     }
 
     @Test
-    void dungeonCompletesFifteenWavesAndAReplyReplayCannotChargeOrPayTwice() {
+    void dungeonRoundSettlesImmediatelyAndAReplayCannotChargeOrPayTwice() {
         HomesteadSkill hunter = new HomesteadSkill();
         hunter.setUserId(USER);
         hunter.setSkillCode("HUNT");
@@ -140,32 +140,35 @@ class HomesteadConstructionTest {
         previousLoot.setQty(HomesteadConst.MAX_ITEM_QTY - 1);
         when(items.selectList(any())).thenReturn(List.of(previousLoot));
         var started = service.challenge(USER, 1L, "HUNT_1", null, 0, null);
-        assertNull(started.get("battleReport"), "出发只占工作位,战报要等行程走完");
-        var onTheRoad = (Map<?, ?>) started.get("serviceJob");
-        assertEquals("DUNGEON", onTheRoad.get("kind"));
-        assertEquals(1999985L, player.getCoins(), "入场费开工即扣");
-        var again = service.challenge(USER, 1L, "HUNT_1", null, 0, null);
-        assertNull(again.get("battleReport"));
-        assertEquals(1999985L, player.getCoins(), "行程中重复点击不再扣费也不重开");
-        var receipt = completedReceipt(finishServiceJob());
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) receipt.summary().get("report");
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) started.get("battleReport");
+        assertNotNull(report, "一轮副本当场结算并回战报");
+        assertNull(started.get("serviceJob"), "不再占用工作位");
+        assertEquals(1999990L, player.getCoins(), "入场费开打即扣,通关奖励也随本轮当场到账");
         assertTrue(report.won());
         assertEquals(15, report.waves().size());
         assertEquals(3, report.waves().stream().filter(w -> w.boss()).count());
         assertTrue(report.loot().get("HUNT_SHARD_1") >= 3);
         assertEquals(1999990L, player.getCoins());
-        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", null, 0, null).get("battleReport"));
+        assertEquals(report, service.challenge(USER, 1L, "HUNT_1", null, 0, null).get("battleReport"),
+                "同一序号重放只回当时的战报");
         assertEquals(15L, player.getTotalBattles());
         assertEquals(1999990L, player.getCoins());
         assertEquals(HomesteadConst.MAX_ITEM_QTY, previousLoot.getQty());
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
         verify(rareStats).saveDungeonCounters(eq(USER), anyMap());
+        // 下一轮:序号 +1、再扣一次入场费;血量延续,赢不赢都算进总场次
+        long before = player.getCoins();
+        var second = (com.ihomy.homestead.core.HomesteadCampaign.Report)
+                service.challenge(USER, 1L, "HUNT_1", null, 1, null).get("battleReport");
+        assertNotEquals(report, second);
+        assertEquals(before - 15 + (second.won() ? 5 : 0), player.getCoins(), "每轮各扣一次入场费");
+        assertEquals(15L + second.waves().size(), player.getTotalBattles());
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 99, null));
     }
 
     @Test
-    void dungeonVictoryContinuesTheWorkRareCounterAndReplayKeepsTheSameDrop() {
+    void singleChallengeSettlesAtOnceAndKeepsTheRareCounterRunning() {
         var hunter = new HomesteadSkill();
         hunter.setSkillCode("HUNT");
         hunter.setLevel(150);
@@ -176,9 +179,10 @@ class HomesteadConstructionTest {
         counter.setSince(HomesteadEngine.hardPity(drop, action.baseMs()) - 1);
         when(skills.selectList(any())).thenReturn(List.of(hunter));
         when(rareStats.selectList(any())).thenReturn(List.of(counter));
-        service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null);
-        var receipt = completedReceipt(finishServiceJob());
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) receipt.summary().get("report");
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)
+                service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null).get("battleReport");
+        assertNotNull(report, "单挑也即时结算");
+        assertEquals(2000000L, player.getCoins(), "单挑不收入场费");
         assertEquals(drop.qty(), report.loot().get(drop.item()));
         assertEquals(0L, counter.getSince());
         assertEquals(report, service.challenge(USER, 1L, "HUNT_1", action.code(), 0, null).get("battleReport"));
@@ -188,15 +192,15 @@ class HomesteadConstructionTest {
 
     @Test
     void singleFailureWritesReviveTimeLeavesProductionAvailableAndBlocksCombat() {
-        service.challenge(USER, 1L, "HUNT_1", "FIGHT_WOLF", 0, null);
-        var finished = finishServiceJob();
-        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) completedReceipt(finished).summary().get("report");
+        var finished = service.challenge(USER, 1L, "HUNT_1", "FIGHT_WOLF", 0, null);
+        var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) finished.get("battleReport");
         assertFalse(report.won());
         var campaign = (Map<?,?>)finished.get("campaign");
         assertEquals(0L,campaign.get("hp"));
         assertTrue((long)campaign.get("reviveAt") > System.currentTimeMillis());
         assertEquals(1,report.waves().size());
         assertTrue(report.loot().isEmpty());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.challenge(USER, 1L, "HUNT_1", "FIGHT_WOLF", 1, null));
         assertThrows(com.ihomy.common.BizException.class, () -> service.startAction(USER,1L,"HUNT_RABBIT",null));
         service.startAction(USER,1L,"PICK_TWIG",null);
         assertEquals("PICK_TWIG",player.getActionCode());

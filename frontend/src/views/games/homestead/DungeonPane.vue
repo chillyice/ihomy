@@ -1,7 +1,15 @@
 <template>
   <section v-if="region" class="arena">
     <nav class="arena-tabs">
-      <button v-for="key in TABS" :key="key" type="button" class="arena-tab" :class="{ on: tab === key }" @click="$emit('update:tab', key)">
+      <button
+        v-for="key in TABS"
+        :key="key"
+        type="button"
+        class="arena-tab"
+        :class="{ on: tab === key }"
+        :disabled="running"
+        @click="switchTab(key)"
+      >
         {{ $t('games.homestead.battle.tabs.' + key.toLowerCase()) }}
       </button>
     </nav>
@@ -31,20 +39,57 @@
           }}
         </p>
         <p v-if="remaining(campaign.reviveAt)">{{ $t('games.homestead.arena.revive', { s: remaining(campaign.reviveAt) }) }}</p>
-        <p v-if="remaining(campaign.readyAt)">{{ $t('games.homestead.arena.travel', { s: remaining(campaign.readyAt) }) }}</p>
       </header>
-      <article class="hs-inspector">
+
+      <!-- 备战:选副本、调装补、排技能,准备好才开打 -->
+      <article v-if="phase === 'PREP'" class="hs-inspector arena-prep">
+        <p class="arena-rule">{{ $t('games.homestead.arena.itinerary', { fee }) }}</p>
+        <p class="arena-note">{{ $t('games.homestead.arena.loopHint') }}</p>
         <label
           >{{ $t('games.homestead.tabDungeon') }}
           <select v-model="selected" class="arena-select">
             <option v-for="r in dungeons" :key="r.code" :value="r.code">{{ r.label }} · {{ r.skillName }} {{ r.level }}</option>
           </select>
         </label>
-        <p>{{ $t('games.homestead.arena.itinerary', { fee }) }} {{ travel(region.code) }}</p>
-        <button type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="runDungeon(region.code)">
-          {{ $t('games.homestead.arena.depart', { eta: travel(region.code) }) }}
-        </button>
-        <p v-if="!region.open">{{ $t('games.homestead.arena.locked', { skill: region.skillName, level: region.level }) }}</p>
+        <p>{{ $t('games.homestead.arena.entry', { skill: region.skillName, level: region.level, fee }) }}</p>
+        <p v-if="!region.open" class="arena-warn">
+          {{ $t('games.homestead.arena.locked', { skill: region.skillName, level: region.level }) }}
+        </p>
+
+        <h3 class="arena-block-title">{{ $t('games.homestead.arena.prep') }}</h3>
+        <p class="arena-note">{{ $t('games.homestead.arena.prepGear', { style: styleName(attackStyle) }) }}</p>
+        <details class="arena-block">
+          <summary>{{ $t('games.homestead.arena.prepCarry') }}</summary>
+          <CarryDock
+            v-if="carryBags.length"
+            :bags="carryBags"
+            :carryables="carryables"
+            :auto-used-text="carryAutoText"
+            :busy="busy"
+            @pack="packCarry"
+            @unpack="unpackCarry"
+            @use="useCarry"
+          />
+          <p v-else class="arena-note">{{ $t('games.homestead.arena.prepCarryEmpty') }}</p>
+        </details>
+        <details v-if="prepRow" class="arena-block">
+          <summary>{{ $t('games.homestead.arena.prepSkills', { school: skillName(region.skill) }) }}</summary>
+          <CombatSlotEditor
+            :row="prepRow"
+            :title="skillName(region.skill)"
+            :draft="draft[prepRow.school]"
+            :saved="saved[prepRow.school]"
+            :max-slots="combatSkills?.maxSlots || 5"
+            :max-level="combatSkills?.maxLevel || 1"
+            :skill-title-of="skillTitleOf"
+            @move="(i, step) => move(prepRow.school, i, step)"
+            @remove="(i) => removeSlot(prepRow.school, i)"
+            @toggle="(one) => toggle(prepRow, one)"
+            @save="saveSlots(prepRow.school)"
+            @reset="resetSlots(prepRow.school)"
+          />
+        </details>
+
         <label
           >{{ $t('games.homestead.arena.opponent') }}
           <select v-model="chosen" class="arena-select">
@@ -54,7 +99,7 @@
           </select>
         </label>
         <template v-if="action">
-          <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }} · {{ travel(action.code) }}</p>
+          <p>{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
           <table class="arena-table">
             <thead>
               <tr>
@@ -76,10 +121,55 @@
               {{ itemName(item) }}
             </button>
           </div>
-          <button type="button" class="hs-card-go" :disabled="blocked" @click="runDungeon(region.code, action.code)">
-            {{ $t('games.homestead.arena.departOne', { eta: travel(action.code) }) }}
-          </button>
         </template>
+
+        <div class="arena-start">
+          <button type="button" class="hs-card-go" :disabled="blocked || coins < fee" @click="begin('RUN')">
+            {{ $t('games.homestead.arena.startRun', { fee }) }}
+          </button>
+          <button type="button" class="hs-card-go" :disabled="blocked" @click="begin('ONE')">
+            {{ $t('games.homestead.arena.startOne', { name: monsterName(chosen) }) }}
+          </button>
+        </div>
+        <p v-if="coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
+        <p v-if="serviceJob" class="arena-note">{{ $t('games.homestead.arena.serviceBusy') }}</p>
+        <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
+      </article>
+
+      <!-- 开打:加载几秒 → 逐轮战斗 → 每轮间隔 1 秒 → 自动下一轮 / 随时终止 -->
+      <article v-else class="hs-inspector arena-session" aria-live="polite">
+        <header class="arena-session-head">
+          <b>{{ $t('games.homestead.arena.roundN', { n: phase === 'END' ? session.rounds : session.rounds + 1 }) }}</b>
+          <em>{{ tally }}</em>
+        </header>
+        <div v-if="phase === 'LOADING'" class="arena-loading" role="status">
+          <div class="arena-load"><i :style="{ width: loadPct + '%' }" /></div>
+          <p>{{ $t('games.homestead.arena.loading') }}</p>
+        </div>
+        <BattleStage
+          v-else-if="phase === 'FIGHT' && lastBattle"
+          :battle="lastBattle"
+          :table="battleTable"
+          :name-of="monsterName"
+          :locale="locale"
+          @done="onStageDone"
+        />
+        <p v-else-if="phase === 'GAP'" class="arena-gap" role="status">
+          {{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}
+        </p>
+        <template v-else>
+          <p>{{ endText }}</p>
+          <div v-if="lootRows.length" class="hs-recipe-line">
+            <strong>{{ $t('games.homestead.arena.loot') }}</strong>
+            <button v-for="row in lootRows" :key="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
+              {{ row.name }} ×{{ row.qty }}
+            </button>
+          </div>
+          <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
+        </template>
+        <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" @click="stop()">
+          {{ $t('games.homestead.arena.stop') }}
+        </button>
       </article>
     </template>
 
@@ -93,7 +183,7 @@
         <h3>{{ $t('games.homestead.arena.history') }}</h3>
         <details v-for="(report, index) in campaign.reports" :key="report.at + '-' + index" :open="index === 0">
           <summary>
-            {{ report.region ? dungeons.find((r) => r.code === report.region)?.label : monsterName(report.target) }} ·
+            {{ report.region ? dungeons?.find((r) => r.code === report.region)?.label : monsterName(report.target) }} ·
             {{ $t(report.won ? 'games.homestead.arena.win' : 'games.homestead.arena.loss') }} ·
             {{ new Date(report.at).toLocaleTimeString(locale) }}
           </summary>
@@ -127,56 +217,31 @@
 
     <template v-else-if="tab === 'SKILL'">
       <article v-for="row in schoolRows" :key="row.school" class="hs-inspector">
-        <h3>{{ skillName(row.school) }} · {{ $t('games.homestead.battle.schoolLevel', { n: row.level }) }}</h3>
-        <p class="arena-note">{{ $t('games.homestead.battle.slotHint', { n: combatSkills.maxSlots }) }}</p>
-        <ol class="bs-order">
-          <li v-for="(code, index) in draft[row.school]" :key="code">
-            <span>{{ index + 1 }}. {{ skillTitleOf(code) }}</span>
-            <button type="button" class="hs-mini" :disabled="index === 0" @click="move(row.school, index, -1)">↑</button>
-            <button type="button" class="hs-mini" :disabled="index === draft[row.school].length - 1" @click="move(row.school, index, 1)">
-              ↓
-            </button>
-            <button type="button" class="hs-mini" @click="removeSlot(row.school, index)">×</button>
-          </li>
-        </ol>
-        <p v-if="!draft[row.school].length" class="arena-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
-        <div class="bs-pool">
-          <button
-            v-for="one in row.skills"
-            :key="one.code"
-            type="button"
-            class="bs-pick"
-            :class="{ on: draft[row.school].includes(one.code) }"
-            :disabled="!one.unlocked || (isFull(row.school) && !draft[row.school].includes(one.code))"
-            @click="toggle(row, one)"
-          >
-            <b>{{ skillTitleOf(one.code) }}</b>
-            <em v-if="!one.unlocked">{{ $t('games.homestead.battle.needLevel', { n: one.reqLevel }) }}</em>
-            <em v-else-if="one.xpToNext">
-              {{ $t('games.homestead.battle.proficiency', { level: one.level, max: combatSkills.maxLevel }) }} · {{ one.xp }}/{{
-                one.xpToNext
-              }}
-            </em>
-            <em v-else>{{ $t('games.homestead.battle.proficiencyMax', { n: combatSkills.maxLevel }) }}</em>
-          </button>
-        </div>
-        <div class="hs-recipe-line">
-          <button type="button" class="hs-card-go" :disabled="!dirty(row.school)" @click="save(row.school)">
-            {{ $t('games.homestead.battle.saveOrder') }}
-          </button>
-          <button type="button" class="hs-mini" :disabled="!draft[row.school].length" @click="reset(row.school)">
-            {{ $t('games.homestead.battle.resetOrder') }}
-          </button>
-        </div>
+        <CombatSlotEditor
+          :row="row"
+          :title="skillName(row.school)"
+          :draft="draft[row.school]"
+          :saved="saved[row.school]"
+          :max-slots="combatSkills?.maxSlots || 5"
+          :max-level="combatSkills?.maxLevel || 1"
+          :skill-title-of="skillTitleOf"
+          @move="(i, step) => move(row.school, i, step)"
+          @remove="(i) => removeSlot(row.school, i)"
+          @toggle="(one) => toggle(row, one)"
+          @save="saveSlots(row.school)"
+          @reset="resetSlots(row.school)"
+        />
       </article>
     </template>
   </section>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import BattleStage from './BattleStage.vue'
+import CarryDock from '@/components/games/CarryDock.vue'
+import CombatSlotEditor from './CombatSlotEditor.vue'
 const props = defineProps({
   campaign: Object,
   dungeons: Array,
@@ -189,6 +254,7 @@ const props = defineProps({
   busy: Boolean,
   itemName: Function,
   serviceJob: Object,
+  currentAction: Object,
   // 战斗回放与主动技能栏(useHomestead 派生)
   battle: Object,
   battleTable: Object,
@@ -197,13 +263,20 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
   saveCombatSlots: Function,
+  // 备战用的随身行囊(与装备页同一套意图)
+  carryBags: { type: Array, default: () => [] },
+  carryables: { type: Array, default: () => [] },
+  carryAutoText: { type: String, default: '' },
+  packCarry: Function,
+  unpackCarry: Function,
+  useCarry: Function,
 })
-defineEmits(['inspect', 'update:tab'])
+const emit = defineEmits(['inspect', 'update:tab'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
-const selected = ref('HUNT_1'),
-  chosen = ref('')
-const region = computed(() => props.dungeons.find((r) => r.code === selected.value) || props.dungeons[0])
+const selected = ref(props.dungeons?.[0]?.code || 'HUNT_1')
+const chosen = ref('')
+const region = computed(() => (props.dungeons || []).find((r) => r.code === selected.value) || props.dungeons?.[0])
 const pool = computed(() => (region.value ? [...region.value.monsters, region.value.boss] : []))
 watch(
   pool,
@@ -219,11 +292,15 @@ const defenses = computed(() => battleDefenses(action.value?.battle, props.attac
 const drops = computed(() => [...new Set([...(action.value?.yields || []), ...(action.value?.rares || [])].map((x) => x.item))])
 const fee = computed(() => 15 * region.value.tier ** 2)
 const remaining = (at) => Math.max(0, Math.ceil(((at || 0) - props.arenaClock) / 1000))
-const travel = (code) => t('games.homestead.arena.journey', { m: Math.ceil((region.value.travelMs?.[code] || 0) / 60000) })
-const wait = computed(() => Math.max(0, Math.ceil((Math.max(props.campaign.readyAt, props.campaign.reviveAt) - props.arenaClock) / 1000)))
-// 副本也占单工作位:有服务任务在跑时先不让人另开一趟
+const wait = computed(() => remaining(props.campaign.reviveAt))
+// 服务类工作还占着唯一工作位时不另开:铁匠/兑换做完再来
 const blocked = computed(() => props.busy || !!props.serviceJob || !region.value?.open || wait.value > 0)
 
+// ---------- 整轮:加载 → 逐轮结算与回放 → 每轮间隔 1 秒 ----------
+const LOAD_MS = 2400
+const GAP_MS = 1000
+const phase = ref('PREP')
+const mode = ref('RUN')
 // 战场只留最近一份非空日志:播完 ack 清的是服务端那份,面板里的回放还能重看
 const lastBattle = ref(null)
 watch(
@@ -233,6 +310,135 @@ watch(
   },
   { immediate: true },
 )
+const roundWon = ref(true)
+const session = reactive({ rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
+const loadPct = ref(0)
+const gapLeft = ref(1)
+const endReason = ref('')
+let stopped = false
+let doneFor = ''
+let tickTimer = null
+let stepTimer = null
+const running = computed(() => phase.value !== 'PREP' && phase.value !== 'END')
+const tally = computed(() =>
+  t('games.homestead.arena.tally', {
+    rounds: session.rounds,
+    wins: session.wins,
+    waves: session.waves,
+    xp: session.xp,
+    coins: session.coins,
+  }),
+)
+const lootRows = computed(() => Object.entries(session.loot).map(([item, qty]) => ({ item, qty, name: props.itemName?.(item) || item })))
+const endText = computed(() => {
+  if (endReason.value === 'DEFEAT') return t('games.homestead.arena.endDefeat', { s: remaining(props.campaign.reviveAt) })
+  if (endReason.value === 'COINS') return t('games.homestead.arena.endCoins')
+  if (endReason.value === 'STOP') return t('games.homestead.arena.endStop', { rounds: session.rounds, waves: session.waves })
+  return t('games.homestead.arena.endError')
+})
+function clearTimers() {
+  clearInterval(tickTimer)
+  clearTimeout(stepTimer)
+  tickTimer = null
+  stepTimer = null
+}
+function switchTab(key) {
+  if (!running.value) emit('update:tab', key)
+}
+function begin(which) {
+  if (blocked.value || running.value) return
+  clearTimers()
+  mode.value = which
+  stopped = false
+  doneFor = ''
+  endReason.value = ''
+  Object.assign(session, { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
+  phase.value = 'LOADING'
+  loadPct.value = 0
+  const started = performance.now()
+  tickTimer = setInterval(() => {
+    loadPct.value = Math.min(100, Math.round(((performance.now() - started) / LOAD_MS) * 100))
+  }, 60)
+  stepTimer = setTimeout(() => {
+    clearTimers()
+    loadPct.value = 100
+    playRound()
+  }, LOAD_MS)
+}
+/** 发一轮:服务端当场结算并回本轮战报,拿不到就把这一轮记成没打起来 */
+async function playRound() {
+  if (stopped) return
+  const res = await props.runDungeon?.(region.value.code, mode.value === 'ONE' ? chosen.value : null)
+  const report = res?.battleReport
+  if (stopped) return
+  if (!report) {
+    finish('ERROR')
+    return
+  }
+  session.rounds += 1
+  session.waves += Number(report.waves?.length) || 0
+  if (report.won) session.wins += 1
+  session.xp += Number(report.xp) || 0
+  session.coins += Number(report.coins) || 0
+  for (const [item, qty] of Object.entries(report.loot || {})) session.loot[item] = (session.loot[item] || 0) + qty
+  if (res.battle?.id) lastBattle.value = res.battle
+  roundWon.value = !!report.won
+  if (!lastBattle.value) {
+    afterRound()
+    return
+  }
+  phase.value = 'FIGHT'
+}
+function onStageDone(id) {
+  if (phase.value !== 'FIGHT') return
+  const key = id || lastBattle.value?.id
+  if (key && key === doneFor) return
+  doneFor = key || doneFor
+  props.ackBattle?.(key)
+  afterRound()
+}
+/** 一轮播完:被打倒或铜板不够就收工,否则等 1 秒自动下一轮 */
+function afterRound() {
+  if (stopped) return
+  if (!roundWon.value) {
+    finish('DEFEAT')
+    return
+  }
+  if (mode.value === 'RUN' && props.coins < fee.value) {
+    finish('COINS')
+    return
+  }
+  phase.value = 'GAP'
+  const until = performance.now() + GAP_MS
+  gapLeft.value = 1
+  tickTimer = setInterval(() => {
+    gapLeft.value = Math.max(0, Math.ceil((until - performance.now()) / 1000))
+  }, 100)
+  stepTimer = setTimeout(() => {
+    clearTimers()
+    playRound()
+  }, GAP_MS)
+}
+function finish(reason) {
+  clearTimers()
+  stopped = true
+  endReason.value = reason
+  phase.value = 'END'
+}
+function stop() {
+  if (phase.value === 'END') return
+  finish('STOP')
+}
+function restart() {
+  clearTimers()
+  stopped = false
+  endReason.value = ''
+  phase.value = 'PREP'
+}
+onBeforeUnmount(() => {
+  stopped = true
+  clearTimers()
+})
 
 // ---------- 技能栏编排:草稿 + 已保存副本,服务端顺序变了才覆盖草稿 ----------
 const draft = reactive({ HUNT: [], WARD: [], EXORCISE: [] })
@@ -251,13 +457,9 @@ watch(
   { immediate: true },
 )
 const schoolRows = computed(() => props.combatSkills?.schools || [])
+/** 备战只编当前副本那一流派;内容表里九个副本都是 HUNT/WARD/EXORCISE 三流之一 */
+const prepRow = computed(() => schoolRows.value.find((row) => row.school === region.value?.skill) || null)
 const skillTitleOf = (code) => pickName(props.battleTable?.get(code), locale.value) || code
-const isFull = (school) => draft[school].length >= (props.combatSkills?.maxSlots || 5)
-const dirty = (school) => {
-  const now = draft[school] || []
-  const before = saved[school] || []
-  return now.length !== before.length || now.some((code, i) => code !== before[i])
-}
 const move = (school, index, step) => {
   const list = draft[school]
   const to = index + step
@@ -270,11 +472,11 @@ const toggle = (row, one) => {
   const list = draft[row.school]
   const at = list.indexOf(one.code)
   if (at >= 0) list.splice(at, 1)
-  else if (one.unlocked && !isFull(row.school)) list.push(one.code)
+  else if (one.unlocked && list.length < (props.combatSkills?.maxSlots || 5)) list.push(one.code)
 }
-const save = (school) => props.saveCombatSlots?.(school, [...draft[school]])
+const saveSlots = (school) => props.saveCombatSlots?.(school, [...draft[school]])
 // 空列表 = 交还服务端默认编排(流派专属在前,再补通用技能)
-const reset = (school) => props.saveCombatSlots?.(school, [])
+const resetSlots = (school) => props.saveCombatSlots?.(school, [])
 </script>
 <style scoped>
 .arena {
@@ -321,9 +523,84 @@ const reset = (school) => props.saveCombatSlots?.(school, [])
   border-color: var(--gs-accent);
   background: rgb(var(--color-brand-rgb) / 8%);
 }
+.arena-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.arena-tab:disabled.on {
+  opacity: 1;
+}
 .arena-note {
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+.arena-rule {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  background: rgb(var(--color-brand-rgb) / 6%);
+  border-radius: 8px;
+}
+.arena-warn {
+  color: var(--color-warning, var(--color-text-secondary));
+}
+.arena-block-title {
+  font-size: 14px;
+}
+.arena-block {
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.arena-block summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.arena-block[open] > * + * {
+  margin-block-start: 8px;
+}
+.arena-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.arena-session-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.arena-session-head em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--color-text-secondary);
+}
+.arena-load {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(var(--color-brand-rgb) / 12%);
+}
+.arena-load i {
+  display: block;
+  height: 100%;
+  background: var(--gs-accent);
+  transition: width 0.12s linear;
+}
+.arena-loading,
+.arena-gap {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.arena-gap {
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.arena-stop {
+  justify-self: start;
 }
 .arena-table {
   width: 100%;
@@ -338,52 +615,5 @@ const reset = (school) => props.saveCombatSlots?.(school, [])
 }
 .arena summary {
   cursor: pointer;
-}
-.bs-order {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.bs-order li {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-}
-.bs-order li span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bs-pool {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.bs-pick {
-  display: inline-grid;
-  gap: 1px;
-  padding: 4px 10px;
-  font-size: 12px;
-  text-align: start;
-  color: var(--color-text);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.bs-pick em {
-  font-style: normal;
-  color: var(--color-text-tertiary);
-}
-.bs-pick.on {
-  border-color: var(--gs-accent);
-}
-.bs-pick:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 </style>

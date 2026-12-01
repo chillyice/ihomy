@@ -20,7 +20,7 @@ public final class HomesteadServiceTime {
     public static final String REDEEM = "REDEEM";
     /** 兑换所(无技能,固定秒数) */
     public static final String EXCHANGE = "EXCHANGE";
-    /** 副本整轮(时长由 HomesteadDungeon.travelMs 决定,不走本表) */
+    /** 旧版副本整轮任务(现已改为即时结算;仅用于兼容旧存档里在途的一趟) */
     public static final String DUNGEON = "DUNGEON";
 
     /** 有技能参与的服务:单件基准秒数,下标 = 阶位 - 1 */

@@ -459,6 +459,8 @@
               unwearTaskGear,
               wearTaskGear,
             }"
+            @enhance="openTaskGearEnhance"
+            @ascend="openTaskGearAscend"
           />
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
@@ -481,6 +483,13 @@
               skillName,
               ackBattle,
               saveCombatSlots,
+              currentAction,
+              carryBags,
+              carryables,
+              carryAutoText,
+              packCarry,
+              unpackCarry,
+              useCarry,
             }"
             @inspect="inspectItem"
           />
