@@ -52,6 +52,8 @@ import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.homestead.core.HomesteadGearValue;
 import com.ihomy.homestead.core.HomesteadDuel;
+import com.ihomy.homestead.core.HomesteadProfessions;
+import com.ihomy.homestead.core.HomesteadVitals;
 import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.homestead.core.HomesteadDungeon;
 import com.ihomy.homestead.core.HomesteadIndex;
@@ -1462,6 +1464,7 @@ public class HomesteadService {
      * 全部属性(只读):装备/词条/套装/工具/副手/料理饮品/行囊/加冕/场地全部折进一组数字。
      * 代表动作取该技能第一条动作(与副本同口径);skill 留空只折全局加成(卖价、离线上限等)。
      */
+    @Transactional
     public Map<String, Object> statSheet(Long userId, Long familyId, String skill) {
         Profile profile = load(userId, familyId);
         long nowMs = Instant.now().toEpochMilli();
@@ -1471,15 +1474,13 @@ public class HomesteadService {
         HomesteadBonus.Bonus bonus = effectiveBonus(profile, action, nowMs);
         HomesteadDuel.Loadout loadout = combatLoadout(profile);
         HomesteadDuel.CombatStats stats = loadout.stats();
-        int topLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
-        int level = Math.max(1, def == null ? topLevel : skillOf(profile, def.code()).getLevel());
-
         Map<String, Object> combat = new LinkedHashMap<>();
-        combat.put("maxHp", HomesteadDuel.maxHp(Math.max(1, topLevel), loadout));
-        combat.put("mpMax", HomesteadDuel.playerMpMax(level));
-        combat.put("damage", HomesteadDuel.attack(level, loadout, bonus.powerBp()));
+        var derived = HomesteadDuel.derived(loadout, bonus.powerBp());
+        combat.put("maxHp", derived.maxHp());
+        combat.put("mpMax", derived.maxMp());
+        combat.put("damage", derived.damage());
         combat.put("speedBp", stats.speedBp());
-        combat.put("critBp", stats.critBp());
+        combat.put("critBp", derived.critBp());
         combat.put("hitBonusBp", stats.hitBonusBp());
         combat.put("evadeBp", stats.evadeBp());
         combat.put("physicalResistBp", stats.physicalResistBp());
@@ -1516,7 +1517,8 @@ public class HomesteadService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("skill", def == null ? "" : def.code());
-        out.put("level", level);
+        out.put("level", def == null ? profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1)
+                : skillOf(profile, def.code()).getLevel());
         out.put("attrs", attrView(HomesteadBonus.attrsOf(content, wornList(profile))));
         out.put("power", HomesteadBonus.powerOf(content, wornList(profile)));
         out.put("combat", combat);
@@ -2464,7 +2466,12 @@ public class HomesteadService {
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
             profile.player.setTaskToken(tokens);
             long huntXp = huntQuestXp(quest);
-            if (huntXp > 0) grantServiceExperience(profile, skillOf(profile, quest.skill()), huntXp);
+            Map<String, Long> professionXp = Map.of();
+            if (huntXp > 0) {
+                grantServiceExperience(profile, skillOf(profile, quest.skill()), huntXp);
+                professionXp = profile.professions.grant(huntXp, true, equippedWeapon(profile), content);
+                profile.player.setProfessions(profile.professions.write(objectMapper));
+            }
             HomesteadLoot.Instance blueprint = !row.getQuestCode().startsWith("DUEL_") && QuestBoard.RARITY_EPIC.equals(row.getRarity())
                     ? grantTaskBlueprint(profile, userId, row)
                     : null;
@@ -2480,6 +2487,7 @@ public class HomesteadService {
             claim.put("tokens", quest.tokens());
             claim.put("materials", gained);
             claim.put("xp", huntXp);
+            claim.put("professionXp", professionXp);
             claim.put("gear", blueprint == null ? null : blueprint.code());
             profile.lastQuestClaim = claim;
             playerMapper.updateProgress(profile.player);
@@ -2719,13 +2727,18 @@ public class HomesteadService {
                     stock.getOrDefault(id, Map.of()),
                     content);
             Map<String, Object> row = new LinkedHashMap<>(member);
+            String saved = (String) row.remove("professions");
+            int legacyLevel = levels.getOrDefault(id, Map.of()).values().stream().mapToInt(Integer::intValue).max().orElse(1);
+            // The folded level depends on the highest school, regardless of which weapon the old save used.
+            row.put("combatLevel", HomesteadProfessions.read(saved, objectMapper, legacyLevel, null).combatLevel());
             row.put("score", score);
             row.put("isMe", userId != null && userId.equals(id));
             rows.add(row);
         }
-        // 指数降序;同分按最近动静在前(updatedAt 越新越靠前)
+        // 战斗等级优先，同级按小院指数、最近动静排序。
         rows.sort(Comparator
-                .comparingLong((Map<String, Object> r) -> (Long) r.get("score")).reversed()
+                .comparingInt((Map<String, Object> r) -> (int) r.get("combatLevel")).reversed()
+                .thenComparing(Comparator.comparingLong((Map<String, Object> r) -> (long) r.get("score")).reversed())
                 .thenComparing((Map<String, Object> r) -> String.valueOf(r.get("updatedAt")), Comparator.reverseOrder()));
 
         List<Map<String, Object>> top = new ArrayList<>();
@@ -3088,6 +3101,7 @@ public class HomesteadService {
         int queueSlots = HomesteadConst.QUEUE_SLOTS_INITIAL;
         /** 主动战斗技能:各流派技能栏顺序、等级与熟练度 */
         HomesteadCombatBook combatBook = HomesteadCombatBook.empty();
+        HomesteadProfessions professions;
         /** 正在拼的对局日志(副本十五波或挂机一场);结算完落 battle_log 供前端回放 */
         Map<String, Object> battle;
         List<Map<String, Object>> battleWaves;
@@ -3142,6 +3156,7 @@ public class HomesteadService {
             fresh.setMarketUsed(0);
             fresh.setLastSettleAt(now());
             fresh.setContentVersion(content.contentVersion());
+            fresh.setProfessions(HomesteadProfessions.fresh().write(objectMapper));
             playerMapper.insertPlayerIfAbsent(fresh);
             player = playerMapper.selectByUserForUpdate(userId);
             if (player == null) {
@@ -3209,6 +3224,17 @@ public class HomesteadService {
         ensureRows(profile, userId);
         // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后)
         profile.combatBook.materialize(content, code -> skillOf(profile, code).getLevel());
+        int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
+        profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile));
+        if (profile.professions.migrated()) {
+            HomesteadVitals vitals = profile.campaign.vitals;
+            if (vitals != null) {
+                profile.campaign.vitals = new HomesteadVitals(Math.min(vitals.hp(), maxCombatHp(profile)), vitals.at(), vitals.reviveAt());
+                saveCampaign(profile);
+            }
+            player.setProfessions(profile.professions.write(objectMapper));
+            playerMapper.updateProgress(player);
+        }
         return profile;
     }
 
@@ -3310,6 +3336,7 @@ public class HomesteadService {
             return;
         }
         profile.player.setBattleLog(objectMapper.writeValueAsString(profile.battle));
+        profile.player.setProfessions(profile.professions.write(objectMapper));
         profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
         profile.battle = null;
         profile.battleWaves = null;
@@ -3481,17 +3508,19 @@ public class HomesteadService {
                 nz(profile.player.getUserId()),
                 rareSince,
                 action.battle() == null ? null : combatLoadout(profile));
-        long maxHp = action.battle() == null ? 0 : maxCombatHp(profile);
         settle = HomesteadEngine.settle(input, content, action.battle() == null ? null : (level, bp, seed, at) -> {
             beginBattle(profile, "WORK", null, action.code(), action.skill(), at);
-            return fight(profile, action, input.loadout(), level, bp, seed, maxHp, at, false,
+            return fight(profile, action, input.loadout(), bp, seed, HomesteadDuel.maxHp(input.loadout()), at, false,
                     ActionDef.BATTLE_BOSS.equals(action.battle().kind()), HomesteadTier.of(action.level()),
                     HomesteadDuel.MAX_EVENTS).outcome();
         },
-                action.battle() == null ? null : result -> profile.campaign.record(new HomesteadCampaign.Report(
-                        null, action.code(), -1, result.at(), result.outcome().won(),
-                        List.of(new HomesteadCampaign.Wave(action.code(), ActionDef.BATTLE_BOSS.equals(action.battle().kind()), result.outcome())),
-                        result.loot(), null, 0, result.xp())),
+                action.battle() == null ? null : result -> {
+                    var awarded = profile.professions.grant(action.xp(), result.outcome().won(), input.loadout().weapon(), content);
+                    profile.battle.put("professionXp", awarded);
+                    profile.campaign.record(new HomesteadCampaign.Report(null, action.code(), -1, result.at(), result.outcome().won(),
+                            List.of(new HomesteadCampaign.Wave(action.code(), ActionDef.BATTLE_BOSS.equals(action.battle().kind()), result.outcome())),
+                            result.loot(), null, 0, result.xp(), awarded));
+                },
                 limit);
         flushMeals(profile);
         if (settle.completions() > 0) {
@@ -4366,8 +4395,7 @@ public class HomesteadService {
     }
 
     private long maxCombatHp(Profile profile) {
-        int highest = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
-        return HomesteadDuel.maxHp(Math.max(1, highest), combatLoadout(profile));
+        return HomesteadDuel.maxHp(combatLoadout(profile));
     }
 
     private void requireAlive(Profile profile) {
@@ -4392,8 +4420,7 @@ public class HomesteadService {
         for (var skill : content.skills()) {
             if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
                 var action = content.actionsOf(skill.code()).getFirst();
-                attack.put(skill.code(), HomesteadDuel.attack(skillOf(profile, skill.code()).getLevel(),
-                        loadout, effectiveBonus(profile, action, now).powerBp()));
+                attack.put(skill.code(), HomesteadDuel.derived(loadout, effectiveBonus(profile, action, now).powerBp()).damage());
             }
         }
         view.put("attack", attack);
@@ -4404,24 +4431,24 @@ public class HomesteadService {
      * 打一场:被动数值与旧口径逐位一致,再叠加主动技能(蓝量 / 冷却 / 技能栏顺序)并记录对局事件。
      * maxEvents<=0 时不记事件;挂机补算可能一次打很多场,只保留最近一场(每场开打前 beginBattle 重开日志)。
      */
-    private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear, int level,
+    private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear,
                                              int powerBp, long seed, long max, long at, boolean finalBoss, boolean boss,
                                              int tier, int maxEvents) {
-        var plan = battlePlan(profile, battleSchool(target.skill()), level, target.battle().power());
+        var plan = battlePlan(profile, battleSchool(target.skill()), gear, target.battle().power());
         var foe = new HomesteadDuel.Foe(target.battle(), finalBoss, monsterSlots(target.battle()), 10000);
-        return fight(profile, List.of(foe), target.code(), target.battle().name(), level, powerBp, plan, gear,
+        return fight(profile, List.of(foe), target.code(), target.battle().name(), powerBp, plan, gear,
                 seed, max, at, boss, tier, maxEvents);
     }
 
     /** 一波多只怪的同一套流程:蓝量与技能栏由整波共用,每只怪按自身模板出手 */
     private HomesteadDuel.BattleReport fight(Profile profile, List<HomesteadDuel.Foe> foes, String code, String name,
-                                             int level, int powerBp, HomesteadDuel.BattlePlan plan,
+                                             int powerBp, HomesteadDuel.BattlePlan plan,
                                              HomesteadDuel.Loadout gear, long seed, long max, long at,
                                              boolean boss, int tier, int maxEvents) {
         var journal = profile.campaign;
         journal.rest(max, at);
         long hp0 = journal.vitals.hp();
-        var report = HomesteadDuel.duel(foes, level, gear, powerBp, seed, max, hp0,
+        var report = HomesteadDuel.duel(foes, gear, powerBp, seed, max, hp0,
                 missing -> useCombatMeal(profile, max, missing), plan, maxEvents);
         journal.vitals = journal.vitals.after(report.outcome().hp(), tier, at);
         profile.combatBook.grant(report.casts(), content);
@@ -4453,7 +4480,7 @@ public class HomesteadService {
      * 本场的主动技能配置:玩家按自己编排的技能栏(只带已习得且已解锁的),怪物技能挂在各自模板上,
      * 双方都有蓝条;敌方蓝量上限取本波战力最高的那只。
      */
-    private HomesteadDuel.BattlePlan battlePlan(Profile profile, String school, int level, int enemyPower) {
+    private HomesteadDuel.BattlePlan battlePlan(Profile profile, String school, HomesteadDuel.Loadout gear, int enemyPower) {
         List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
         if (school != null) {
             for (String code : profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel())) {
@@ -4464,7 +4491,7 @@ public class HomesteadService {
             }
         }
         return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), List.of(),
-                HomesteadDuel.playerMpMax(level), HomesteadDuel.enemyMpMax(enemyPower));
+                HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(enemyPower));
     }
 
     /**
@@ -4520,7 +4547,8 @@ public class HomesteadService {
         }
         List<Map<String, Object>> schools = new ArrayList<>();
         for (String school : HomesteadCombatBook.SCHOOLS) {
-            int schoolLevel = skillOf(profile, school).getLevel();
+            var schoolSkill = skillOf(profile, school);
+            int schoolLevel = schoolSkill.getLevel();
             List<String> order = profile.combatBook.slotsOf(school, content, schoolLevel);
             List<Map<String, Object>> skills = new ArrayList<>();
             for (BattleSkillDef def : content.battleSkillsOf(school)) {
@@ -4545,6 +4573,8 @@ public class HomesteadService {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("school", school);
             row.put("level", schoolLevel);
+            row.put("xp", nz(schoolSkill.getXp()));
+            row.put("xpToNext", schoolLevel >= content.maxLevel() ? 0 : content.xpForNextLevel(schoolLevel));
             row.put("order", order);
             row.put("skills", skills);
             schools.add(row);
@@ -4705,9 +4735,9 @@ public class HomesteadService {
             }
             ActionDef lead = content.action(group.getFirst());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
-            var plan = battlePlan(profile, battleSchool(region.skill()), skill.getLevel(), power);
+            var plan = battlePlan(profile, battleSchool(region.skill()), loadout, power);
             String name = count == 1 ? lead.battle().name() : lead.battle().name() + " ×" + count;
-            var outcome = fight(profile, foes, lead.code(), name, skill.getLevel(), powerBp, plan, loadout,
+            var outcome = fight(profile, foes, lead.code(), name, powerBp, plan, loadout,
                     waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
             waves.add(new HomesteadCampaign.Wave(lead.code(), boss, outcome));
             if (!outcome.won()) {
@@ -4753,6 +4783,11 @@ public class HomesteadService {
         boolean won = waves.getLast().result().won();
         // 副本的经验同档多五成
         if (region.deep() && xp > 0) xp = xp * 3 / 2;
+        // Regions award cleared waves. A lost single duel still grants the loss share.
+        var professionXp = monster != null && !won
+                ? profile.professions.grant(openingAction.xp(), false, loadout.weapon(), content)
+                : profile.professions.grant(xp, true, loadout.weapon(), content);
+        profile.battle.put("professionXp", professionXp);
         // 从没赢过的第一场:保底送一本通用入门技能书,避免新手只能用普攻且永远等不到掉落
         if (won && winsBefore == 0 && !profile.combatBook.learned("COMMON_STRIKE")) {
             loot.merge(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L, Long::sum);
@@ -4779,7 +4814,7 @@ public class HomesteadService {
         profile.player.setTotalBattles(nz(profile.player.getTotalBattles()) + waves.size());
         profile.player.setTotalWins(nz(profile.player.getTotalWins()) + waves.stream().filter(w -> w.result().won()).count());
         journal.readyAt = 0L;
-        var report = new HomesteadCampaign.Report(regionCode, monster, expected, at, won, waves, loot, equipment, coins, xp);
+        var report = new HomesteadCampaign.Report(regionCode, monster, expected, at, won, waves, loot, equipment, coins, xp, professionXp);
         journal.record(report);
         journal.seq++;
         ActionDef active = content.action(profile.player.getActionCode());
@@ -4829,7 +4864,7 @@ public class HomesteadService {
     }
 
     private HomesteadDuel.Loadout combatLoadout(Profile profile) {
-        return new HomesteadDuel.Loadout(equippedWeapon(profile), HomesteadBonus.attrsOf(content, wornList(profile)));
+        return new HomesteadDuel.Loadout(equippedWeapon(profile), HomesteadBonus.attrsOf(content, wornList(profile)), profile.professions);
     }
 
     private Map<String, Object> snapshot(Profile profile, HomesteadEngine.SettleResult settle) {
@@ -4985,6 +5020,7 @@ public class HomesteadService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("player", playerView);
         out.put("skills", skills);
+        out.put("professions", professionView(profile, bonus.powerBp()));
         out.put("items", items);
         out.put("tools", tools);
         out.put("offhandTools", workHandViews(profile));
@@ -5121,11 +5157,21 @@ public class HomesteadService {
     }
 
     /** 探险:每日余次 + 在途一趟 + 最近手记 + 本次新结算的手记 */
+    private Map<String, Object> professionView(Profile profile, int powerBp) {
+        var p = profile.professions;
+        var rows = content.professions().stream().map(def -> Map.of(
+                "code", def.code(), "icon", def.icon(), "level", p.levelOf(def.code()), "xp", p.xpOf(def.code()),
+                "nextXp", p.xpToNext(def.code(), content))).toList();
+        return Map.of("rows", rows, "combatLevel", p.combatLevel(), "migrated", p.migrated(),
+                "derived", HomesteadDuel.derived(combatLoadout(profile), powerBp));
+    }
+
     private Map<String, Object> expeditionView(Profile profile, long nowMs) {
         LocalDate today = LocalDate.now(ZONE);
         int used = expeditionUsed(profile.player, today);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("limit", HomesteadConst.EXPEDITION_PER_DAY);
+        out.put("combatLevel", profile.professions.combatLevel());
         out.put("used", used);
         out.put("resetAt", today.plusDays(1).atStartOfDay(ZONE).toInstant().toEpochMilli());
         HomesteadExpedition active = activeTrip(profile);

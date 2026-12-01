@@ -1979,6 +1979,7 @@ export function useHomestead() {
   const devGrantGear = (gearCode, quality, enhance) => runOp(() => homesteadApi.devGear(gearCode, quality, enhance))
 
   const campaign = computed(() => state.value?.campaign || {})
+  const professions = computed(() => state.value?.professions)
   /** 地图卡片与战报标签共用一套派生:名字 / 门槛是否够 / 流派名 */
   const mapRegion = (region) => ({
     ...region,
@@ -2588,6 +2589,7 @@ export function useHomestead() {
   return {
     AUTO_FOCUS,
     campaign,
+    professions,
     dungeons,
     deepDungeons,
     arenaClock,

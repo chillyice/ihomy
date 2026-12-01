@@ -3,6 +3,7 @@ package com.ihomy.homestead.content;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadTier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -35,6 +36,7 @@ public class HomesteadContent {
     private final int maxLevel;
     private final int[] xpToNext;
     private final List<SkillDef> skills;
+    private final List<ProfessionDef> professions;
     private final Map<String, SkillDef> skillByCode;
     private final List<ItemDef> items;
     private final Map<String, ItemDef> itemByCode;
@@ -87,6 +89,11 @@ public class HomesteadContent {
         ZonesFile zonesFile;
         try {
             skillsFile = load(mapper, "skills.json", SkillsFile.class);
+            professions = List.of(load(mapper, "professions.json", ProfessionDef[].class));
+            if (!professions.stream().map(ProfessionDef::code).toList().equals(HomesteadProfessions.CODES)
+                    || professions.stream().anyMatch(p -> p.icon() == null || p.icon().isBlank())) {
+                throw new IllegalStateException("professions.json 的七维编码、顺序或图标有误");
+            }
             // 地区特产与地区动作跟主表合并:物品/动作只有一份装载口径,内容版本也算上 zones.json
             zonesFile = load(mapper, "zones.json", ZonesFile.class);
             List<ItemDef> rawItems = new ArrayList<>(load(mapper, "items.json", ItemsFile.class).items());
@@ -1597,7 +1604,7 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "equipment.json", "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json",
+                    "equipment.json", "expeditions.json", "items.json", "professions.json", "quests.json", "skills.json", "tools.json",
                     "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
@@ -1628,6 +1635,10 @@ public class HomesteadContent {
     /** 从 level 升到 level+1 所需经验;已满级返回 0 */
     public int xpForNextLevel(int level) {
         return level >= 1 && level <= xpToNext.length ? xpToNext[level - 1] : 0;
+    }
+
+    public List<ProfessionDef> professions() {
+        return professions;
     }
 
     public List<SkillDef> skills() {

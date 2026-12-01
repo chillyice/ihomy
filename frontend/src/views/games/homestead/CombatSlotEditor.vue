@@ -1,6 +1,11 @@
 <template>
   <article class="cs-school">
-    <h3>{{ title }} · {{ $t('games.homestead.battle.schoolLevel', { n: row.level }) }}</h3>
+    <h3>
+      {{ title }} · {{ $t('games.homestead.battle.schoolLevel', { n: row.level }) }}
+      <small v-if="row.xpToNext != null" class="cs-note">{{
+        row.xpToNext > 0 ? $t('games.homestead.professions.progress', { xp: row.xp, next: row.xpToNext }) : $t('games.homestead.skillXpMax')
+      }}</small>
+    </h3>
     <p class="cs-note">{{ $t('games.homestead.battle.slotHint', { n: maxSlots }) }}</p>
     <ol class="cs-order">
       <li v-for="(code, index) in draft" :key="code">

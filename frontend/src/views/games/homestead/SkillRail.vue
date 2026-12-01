@@ -8,7 +8,7 @@
     >
       <optgroup v-for="group in groups" :key="group.key" :label="group.name">
         <option v-for="entry in group.entries" :key="entry.code" :value="entry.code">
-          {{ entry.name }} {{ entry.level ? $t('games.homestead.level', { n: entry.level }) : '' }}
+          {{ entry.name }} {{ entry.level != null ? $t('games.homestead.level', { n: entry.level }) : '' }}
         </option>
       </optgroup>
     </select>
@@ -20,13 +20,13 @@
           :key="entry.code"
           type="button"
           :aria-current="selected === entry.code ? 'page' : undefined"
-          :title="entry.level ? xpTitle(entry) : undefined"
+          :title="entry.level != null ? xpTitle(entry) : undefined"
           @click="$emit('select', entry.code)"
         >
           <span>{{ entry.name }}</span
           ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
-          <small v-if="entry.level">{{ entry.level }}</small>
-          <i v-if="entry.level" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
+          <small v-if="entry.level != null">{{ entry.level }}</small>
+          <i v-if="entry.level != null" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
         </button>
       </section>
     </div>
@@ -35,8 +35,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { groupedSkills, yardPages } from '@/utils/games/homesteadNavigation.js'
-const props = defineProps({ skillRows: Array, selected: String, workingSkill: String })
+import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
+const props = defineProps({ skillRows: Array, professions: { type: Array, default: () => [] }, selected: String, workingSkill: String })
 defineEmits(['select'])
 const { t } = useI18n()
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
@@ -54,14 +54,13 @@ const xpTitle = (entry) => {
 }
 const groups = computed(() => {
   const pages = (map) => Object.entries(map).map(([code, key]) => ({ code, name: t('games.homestead.' + key) }))
-  const groups = groupedSkills(props.skillRows).map((group) => ({ ...group, name: t('games.homestead.workshop.' + group.key) }))
   return [
     {
       key: 'yard',
       name: t('games.homestead.workshop.yard'),
       entries: pages(yardPages),
     },
-    ...groups,
+    ...railGroups(props.skillRows, props.professions, t),
   ]
 })
 </script>

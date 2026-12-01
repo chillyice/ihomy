@@ -15,6 +15,7 @@ import java.util.function.ToIntFunction;
 /** One player's renewable inputs and viable opponents, shared by all slots in a board snapshot. */
 public final class QuestAccess {
     private final Map<String,Integer> levels;
+    private final Set<String> combatSkills;
     private final Set<String> reachable = new HashSet<>();
     private final List<ActionDef> unlocked;
     private final Map<String, Integer> winDamage = new HashMap<>();
@@ -25,11 +26,13 @@ public final class QuestAccess {
     public QuestAccess(HomesteadContent content, Map<String,Integer> levels, Map<String,Integer> buildings,
                        HomesteadDuel.Loadout gear, ToIntFunction<ActionDef> powerBp) {
         this.levels = Map.copyOf(levels);
-        this.gear = gear;
+        this.gear = gear.atLevel(levels.values().stream().mapToInt(Integer::intValue).max().orElse(1));
+        this.combatSkills = content.skills().stream().filter(s -> SkillDef.KIND_COMBAT.equals(s.kind()))
+                .map(SkillDef::code).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.powerBp = powerBp;
-        this.maxHp = HomesteadDuel.maxHp(levels.values().stream().mapToInt(Integer::intValue).max().orElse(1), gear);
+        this.maxHp = HomesteadDuel.maxHp(this.gear);
         unlocked = content.actions().stream()
-                .filter(a -> a.level() <= level(a.skill()))
+                .filter(a -> a.level() <= this.levels.getOrDefault(a.skill(), 1))
                 .filter(a -> !a.needsBuilding() || buildings.getOrDefault(a.requireBuilding(), 0) >= a.requireBuildingLevel())
                 .toList();
         int count;
@@ -42,7 +45,10 @@ public final class QuestAccess {
         } while (reachable.size() != count);
     }
 
-    public int level(String skill) { return levels.getOrDefault(skill, 1); }
+    public int level(String skill) {
+        int level = levels.getOrDefault(skill, 1);
+        return combatSkills.contains(skill) ? Math.min(level, Math.max(1, gear.professions().combatLevel())) : level;
+    }
 
     private boolean hasInputs(ActionDef action) {
         return action.inputs().stream().allMatch(input -> reachable.contains(input.item()));
@@ -70,11 +76,12 @@ public final class QuestAccess {
     public List<ActionDef> options(HomesteadContent content, SkillDef skill, String type) {
         int band = HomesteadTier.of(level(skill.code()));
         return unlocked.stream().filter(a -> a.skill().equals(skill.code()))
+                .filter(a -> a.level() <= level(skill.code()))
                 .filter(a -> HomesteadTier.of(a.level()) >= band - 1)
                 .filter(this::hasInputs)
                 .filter(a -> !QuestDef.TYPE_HUNT.equals(type) || a.battle() != null
                         && HomesteadDungeon.all().stream().anyMatch(r -> r.skill().equals(skill.code())
-                                && level(skill.code()) >= r.level() && r.contains(a.code()))
+                                && levels.getOrDefault(skill.code(), 1) >= r.level() && r.contains(a.code()))
                         && expectedDamage(a) > 0)
                 .filter(a -> {
                     if (!QuestDef.TYPE_DELIVER.equals(type)) return true;

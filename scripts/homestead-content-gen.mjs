@@ -1585,6 +1585,15 @@ function main() {
     if (skill.group === 'gather' || lines[skill.code]) skill.line = lines[skill.code] || skill.code;
   }
   write('skills.json', skillBook);
+  write('professions.json', [
+    { code: 'VITALITY', icon: '🩸' },
+    { code: 'QI', icon: '🛡️' },
+    { code: 'SPIRIT', icon: '🔷' },
+    { code: 'ATTACK', icon: '⚔️' },
+    { code: 'MELEE', icon: '🗡️' },
+    { code: 'RANGED', icon: '🏹' },
+    { code: 'MAGIC', icon: '✨' },
+  ]);
   write('items.json', items);
   write('actions.json', actions);
   write('tools.json', tools);

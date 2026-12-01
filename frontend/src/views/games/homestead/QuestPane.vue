@@ -48,6 +48,7 @@
       }}
     </em>
   </h2>
+  <ProfessionGains :gains="claimGains" />
   <div class="hs-quest-grid">
     <article v-for="(row, index) in questSlotRows" :key="row.slot" class="hs-quest" :class="'is-' + row.tone">
       <header class="hs-quest-head">
@@ -87,7 +88,7 @@
           </button>
         </template>
         <template v-else-if="row.state === 'ACTIVE' || row.state === 'QUEUED'">
-          <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claimQuest(row.slot)">
+          <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claim(row.slot)">
             {{ $t('games.homestead.quest.claim') }}
           </button>
           <button type="button" class="hs-mini" :disabled="busy" @click="abandonQuest(row.slot)">
@@ -139,8 +140,10 @@
 // 任务页:任务板、任务装备、访客、凭证兑换。委托内容不落库,只落每格状态。
 import FindRedemption from './FindRedemption.vue'
 import TaskGearStrip from './TaskGearStrip.vue'
+import ProfessionGains from './ProfessionGains.vue'
+import { ref } from 'vue'
 
-defineProps({
+const props = defineProps({
   abandonQuest: null,
   acceptQuest: null,
   blockQuest: null,
@@ -169,4 +172,9 @@ defineProps({
   wearTaskGear: null,
 })
 defineEmits(['enhance', 'ascend'])
+const claimGains = ref(null)
+async function claim(slot) {
+  const result = await props.claimQuest(slot)
+  if (result) claimGains.value = result.questClaim?.professionXp
+}
 </script>

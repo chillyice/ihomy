@@ -63,6 +63,23 @@ class HomesteadBattleSkillTest {
     }
 
     @Test
+    void shieldAttacksScaleWithQiAndUseTheirOwnDamageMultipliers() {
+        var target = CONTENT.action("EXORCISE_BOSS_4");
+        for (int level : List.of(1, 100)) {
+            var training = HomesteadProfessions.migrate(level, null);
+            var gear = new HomesteadDuel.Loadout(null, new Attrs(80, 0, 0), training);
+            long hp = HomesteadDuel.maxHp(gear);
+            for (String code : List.of("WARD_BASH", "WARD_SWEEP")) {
+                var report = HomesteadDuel.duel(target.battle(), level, gear, 0, 0L, hp, hp, false,
+                        missing -> 0, plan(target, List.of(code), 100), HomesteadDuel.MAX_EVENTS);
+                // Unarmed against a slow earth attacker, seed zero gives a critical first cast.
+                long base = (10L + training.levelOf("QI")) * CONTENT.battleSkill(code).scaledPower(1) / 10000;
+                assertEquals(base + (base + 1) / 2, of(report, HomesteadDuel.EVENT_SKILL, code).getFirst().value(), code);
+            }
+        }
+    }
+
+    @Test
     void contentShipsSixCommonEightPerSchoolBooksAndMonsterTemplates() {
         List<BattleSkillDef> skills = CONTENT.battleSkills();
         assertEquals(30, skills.size());

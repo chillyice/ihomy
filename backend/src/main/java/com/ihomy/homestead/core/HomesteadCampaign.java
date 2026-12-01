@@ -33,10 +33,19 @@ public final class HomesteadCampaign {
 
     public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {}
     public record Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
-                         Map<String,Long> loot, String gear, long coins, long xp) {}
+                         Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp) {
+        public Report {
+            professionXp = professionXp == null ? Map.of() : Map.copyOf(professionXp);
+        }
+
+        public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
+                      Map<String,Long> loot, String gear, long coins, long xp) {
+            this(region, target, sequence, at, won, waves, loot, gear, coins, xp, Map.of());
+        }
+    }
     // Persisted tuples are append-only. The public JSON mapper retains the named record fields.
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
-    @JsonPropertyOrder({"region", "target", "sequence", "at", "won", "waves", "loot", "gear", "coins", "xp"})
+    @JsonPropertyOrder({"region", "target", "sequence", "at", "won", "waves", "loot", "gear", "coins", "xp", "professionXp"})
     private interface StoredReport {}
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)

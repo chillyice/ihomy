@@ -52,6 +52,15 @@ class HomesteadCampaignTest {
         assertEquals(campaign.reports, HomesteadCampaign.read(publicJson).reports);
     }
 
+    @Test void readsCompactReportsWrittenBeforeProfessionExperience() {
+        var old = """
+                {"seq":1,"history":[["HUNT_1","HUNT_RABBIT",0,1998,true,[],{},null,0,24]]}
+                """;
+        var report = HomesteadCampaign.read(old).reports.getFirst();
+        assertEquals(24, report.xp());
+        assertEquals(Map.of(), report.professionXp());
+    }
+
     @Test void readsOlderNamedJournalAndDefaultsFieldsIntroducedLater() {
         String old = """
                 {"seq":3,"reports":[{"target":"HUNT_RABBIT","sequence":2,"at":998,"won":true,

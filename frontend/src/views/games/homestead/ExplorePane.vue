@@ -11,7 +11,12 @@
       </div>
       <span class="hs-exp-points">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
     </div>
-    <p class="hs-now-sub">{{ $t('games.homestead.explore.hint', { n: power }) }}</p>
+    <p class="hs-now-sub">
+      <strong v-if="expedition.combatLevel != null"
+        >{{ $t('games.homestead.professions.combatLevel', { n: expedition.combatLevel }) }} ·
+      </strong>
+      {{ $t('games.homestead.explore.hint', { n: power }) }}
+    </p>
   </header>
 
   <section v-if="activeTrip" class="hs-now is-trip">

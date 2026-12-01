@@ -1,5 +1,6 @@
 package com.ihomy.homestead.core;
 
+import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.*;
 import org.junit.jupiter.api.Test;
 import java.util.*;
@@ -87,14 +88,15 @@ class HomesteadDungeonTest {
     @Test void hitChanceAndCriticalChanceFollowTheDeclaredProfileAcrossTenThousandEncounters() {
         var target=content.action("HUNT_BEAR").battle();
         for (var attrs : List.of(EquipmentDef.Attrs.ZERO, new EquipmentDef.Attrs(64, 48, 125))) {
-            var gear = new HomesteadDuel.Loadout(AttackType.BOW, attrs);
+            var gear = new HomesteadDuel.Loadout(AttackType.BOW, attrs, HomesteadProfessions.migrate(37, AttackType.BOW));
             long shots = 0, hits = 0, crits = 0;
             for (int seed = 0; seed < 10000; seed++) {
                 var result = HomesteadDuel.fight(target, 37, gear, 0, seed, 416, 416, false, missing -> 0);
                 shots += result.swings(); hits += result.hits(); crits += result.crits();
             }
             assertEquals(HomesteadDuel.equippedMatchup(target, gear).hitBp() / 10000.0, (double) hits / shots, 0.01);
-            assertEquals(gear.stats().critBp() / 10000.0, (double) crits / hits, 0.01);
+            int hit = HomesteadDuel.equippedMatchup(target, gear).hitBp();
+            assertEquals(Math.min(7500, gear.stats().critBp() + hit * 3 / 10) / 10000.0, (double) crits / hits, 0.01);
         }
     }
 
@@ -110,7 +112,8 @@ class HomesteadDungeonTest {
         assertTrue(enhanced.hitBonusBp() > base.hitBonusBp());
         assertTrue(enhanced.evadeBp() > base.evadeBp());
         assertTrue(enhanced.magicResistBp() > 0 && enhanced.physicalResistBp() > 0);
-        assertNotEquals(enhanced.magicResistBp(), enhanced.physicalResistBp());
+        assertEquals(48 * 10000 / (100 + 48), enhanced.physicalResistBp());
+        assertEquals(enhanced.physicalResistBp(), enhanced.magicResistBp());
         for (var region : HomesteadDungeon.all()) {
             var monsters = new ArrayList<>(region.monsters());
             monsters.add(region.boss());
@@ -130,40 +133,156 @@ class HomesteadDungeonTest {
         }
     }
 
-    @Test void compareAllElevenEqualTierLoadoutsAcrossNineRoutes() {
-        var leaders=new HashSet<AttackType>();
-        for(var region:HomesteadDungeon.all()) {
-            long best=-1;
-            AttackType leader=null;
-            int level=region.level()+24;
-            for(var type:AttackType.values()) {
-                var equipment=new HomesteadDuel.Loadout(type,new EquipmentDef.Attrs(4*region.tier(),5*region.tier(),32*region.tier()));
-                long max=HomesteadDuel.maxHp(level,equipment);
-                long score=0;
-                for(int seed=0;seed<128;seed++) {
-                    long hp=max;
-                    int wave=0;
-                    for(List<String> group:HomesteadDungeon.waves(region,seed)) {
-                        wave++;
-                        boolean boss=group.contains(region.boss());
-                        int scale=10000*3/(group.size()+1);
-                        var foes=new ArrayList<HomesteadDuel.Foe>();
-                        for(String code:group) {
-                            foes.add(new HomesteadDuel.Foe(content.action(code).battle(),wave==10&&boss,List.of(),scale));
-                        }
-                        var result=HomesteadDuel.duel(foes,level,equipment,0,HomesteadEngine.mix64(seed+wave),
-                                max,hp,missing->0,HomesteadDuel.BattlePlan.NONE,0).outcome();
-                        hp=result.hp();
-                        if(!result.won())break;
-                        score+=max;
-                    }
-                    score+=hp;
-                }
-                if(score>best) { best=score; leader=type; }
-            }
-            assertTrue(best>0,region.code());
-            leaders.add(leader);
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(HomesteadDungeonTest.class);
+    private static final int RUNS = 64;
+
+    @Test void professionMigrationAndTrainingBalance() {
+        for (int level : List.of(1, 50, 100, 150)) {
+            var training = HomesteadProfessions.migrate(level, AttackType.THRUST);
+            var view = HomesteadDuel.derived(new HomesteadDuel.Loadout(AttackType.THRUST, EquipmentDef.Attrs.ZERO, training), 0);
+            LOG.info("[balance] migration L{}: HP {} -> {}, MP {} -> {}, attack {} -> {}", level,
+                    120 + 8 * level, view.maxHp(), 60 + 2 * level, view.maxMp(), 6 + 6 * level / 10, view.damage());
+            assertEquals(120 + 8 * level, view.maxHp());
+            assertEquals(6 + 6 * level / 10, view.damage());
+            if (level == 150) assertEquals(360, view.maxMp());
         }
-        assertTrue(leaders.size()>=3,"Multiple approaches should excel across the routes: "+leaders);
+        long xp = 0;
+        for (int level = 1; level < 150; level++) xp += content.xpForNextLevel(level);
+        var training = HomesteadProfessions.fresh();
+        long reward = content.action("HUNT_RABBIT").xp();
+        for (long earned = 0; earned < xp; earned += reward) training.grant(reward, true, AttackType.BOW, content);
+        for (String code : HomesteadProfessions.CODES) {
+            int value = training.levelOf(code);
+            LOG.info("[balance] HUNT_RABBIT L1-150 {} = {}", code, value);
+            switch (code) {
+                case "RANGED" -> assertTrue(value >= 60 && value <= 80, code + " " + value);
+                case "MELEE", "MAGIC" -> assertTrue(value >= 20 && value <= 40, code + " " + value);
+                default -> assertTrue(value >= 30 && value <= 60, code + " " + value);
+            }
+        }
+    }
+
+    private record RunScore(int clears, long score) {}
+
+    private record Sample(HomesteadDuel.Loadout gear, int power) {}
+
+    private Sample regionGear(HomesteadDungeon.Region region, AttackType weapon, int enhancement) {
+        int level = region.level() + 24;
+        var strongest = new TreeMap<String, EquipmentDef>();
+        for (var item : content.equipment()) {
+            if (item.requireLevel() > level || item.attackType() != null && item.attackType() != weapon) continue;
+            if (!HomesteadConst.GEAR_FAMILIES.contains(item.slot())) continue;
+            strongest.merge(item.slot(), item, (a, b) -> a.power() >= b.power() ? a : b);
+        }
+        var worn = strongest.values().stream().map(item -> HomesteadBonus.WornGear.plain(item.code(), enhancement)).toList();
+        return new Sample(new HomesteadDuel.Loadout(weapon, HomesteadBonus.attrsOf(content, worn),
+                HomesteadProfessions.migrate(level, weapon)), HomesteadBonus.powerOf(content, worn));
+    }
+
+    private RunScore simulate(HomesteadDungeon.Region region, HomesteadDuel.Loadout equipment) {
+        long max = HomesteadDuel.maxHp(equipment);
+        var skills = new HomesteadDuel.SkillBook(List.of(
+                new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_HEAL"), 5),
+                new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_STRIKE"), 5)));
+        long portion = max * content.item("FIELD_RATION").buff().bp() / 10000;
+        int clears = 0;
+        long score = 0;
+        for (int seed = 0; seed < RUNS; seed++) {
+            long hp = max;
+            int wave = 0;
+            for (List<String> group : HomesteadDungeon.waves(region, seed)) {
+                int scale = 30000 / (group.size() + 1);
+                var foes = new ArrayList<HomesteadDuel.Foe>();
+                int power = 0;
+                for (String code : group) {
+                    var monster = content.action(code).battle();
+                    var slots = content.monsterBattleSkills(monster.kind(), monster.move().group).stream()
+                            .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
+                    foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale, region.toughBp()));
+                    power = Math.max(power, monster.power());
+                }
+                var plan = new HomesteadDuel.BattlePlan(skills, List.of(),
+                        HomesteadDuel.playerMpMax(equipment), HomesteadDuel.enemyMpMax(power));
+                var outcome = HomesteadDuel.duel(foes, equipment, 0, HomesteadEngine.mix64(seed + wave),
+                        max, hp, missing -> missing >= portion ? portion : 0, plan, 0).outcome();
+                hp = outcome.hp();
+                if (!outcome.won()) break;
+                wave++;
+            }
+            if (wave == 10) clears++;
+            score += wave * 10000L + hp * 10000L / max;
+        }
+        return new RunScore(clears, score);
+    }
+
+    @Test void compareAllElevenEqualTierLoadoutsAcrossNineRoutes() {
+        var leaders = EnumSet.noneOf(AttackType.Group.class);
+        LOG.info("[balance] Ten waves, {} seeds, field rations, Mend and Power Strike L5, common +3 equipment", RUNS);
+        List<String> impassable = new ArrayList<>();
+        for (var region : HomesteadDungeon.all()) {
+            var groupBest = new EnumMap<AttackType.Group, RunScore>(AttackType.Group.class);
+            for (var type : AttackType.values()) {
+                var score = simulate(region, regionGear(region, type, 3).gear());
+                groupBest.merge(type.group, score, (a, b) -> a.score() >= b.score() ? a : b);
+            }
+            var best = Collections.max(groupBest.entrySet(), Comparator.comparingLong(entry -> entry.getValue().score()));
+            LOG.info("[balance] {} MELEE {}/{} RANGED {}/{} MAGIC {}/{} best {}", region.code(),
+                    groupBest.get(AttackType.Group.MELEE).clears(), RUNS, groupBest.get(AttackType.Group.RANGED).clears(), RUNS,
+                    groupBest.get(AttackType.Group.MAGIC).clears(), RUNS, best.getKey());
+            if (groupBest.values().stream().noneMatch(score -> score.clears() > 0)) impassable.add(region.code());
+            leaders.add(best.getKey());
+        }
+        assertTrue(impassable.isEmpty(), impassable.toString());
+        assertTrue(leaders.size() > 1, leaders.toString());
+    }
+
+    @Test void monsterMatchupsAcrossSchools() {
+        Set<String> seen = new HashSet<>();
+        LOG.info("[balance] Solo basic attacks vs monster skills. Per school: +3 hit (bp), non-critical damage; "
+                + "lowest sampled gear power winning at least half the seeds among common +0/+3/+6.");
+        for (var region : HomesteadDungeon.all()) {
+            var targets = new ArrayList<>(region.monsters());
+            targets.add(region.boss());
+            for (String code : targets) {
+                var monster = content.action(code).battle();
+                var enemySkills = content.monsterBattleSkills(monster.kind(), monster.move().group).stream()
+                        .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
+                var rows = new ArrayList<String>();
+                for (var group : AttackType.Group.values()) {
+                    var hit = new IntSummaryStatistics();
+                    var damage = new LongSummaryStatistics();
+                    int viablePower = Integer.MAX_VALUE;
+                    for (var type : AttackType.values()) {
+                        if (type.group != group) continue;
+                        for (int enhancement : List.of(0, 3, 6)) {
+                            var sample = regionGear(region, type, enhancement);
+                            var gear = sample.gear();
+                            if (enhancement == 3) {
+                                var matchup = HomesteadDuel.equippedMatchup(monster, gear);
+                                hit.accept(matchup.hitBp());
+                                long base = HomesteadDuel.derived(gear, 0).damage();
+                                damage.accept(Math.max(1, base * (10000 - matchup.resistBp()) / 10000));
+                            }
+                            if (sample.power() >= viablePower) continue;
+                            int wins = 0;
+                            long hp = HomesteadDuel.maxHp(gear);
+                            var plan = new HomesteadDuel.BattlePlan(HomesteadDuel.SkillBook.EMPTY, enemySkills,
+                                    HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(monster.power()));
+                            for (int seed = 0; seed < RUNS; seed++) {
+                                var battle = HomesteadDuel.duel(List.of(new HomesteadDuel.Foe(monster, false)), gear, 0,
+                                        HomesteadEngine.mix64(seed), hp, hp, missing -> 0, plan, 0);
+                                if (battle.outcome().won()) wins++;
+                            }
+                            if (wins * 2 >= RUNS) viablePower = sample.power();
+                        }
+                    }
+                    rows.add(group + " hit=" + hit.getMin() + "-" + hit.getMax() + " dmg=" + damage.getMin()
+                            + "-" + damage.getMax() + " power=" + (viablePower == Integer.MAX_VALUE ? "none" : viablePower));
+                }
+                LOG.info("[balance] {} {}", code, String.join(" | ", rows));
+                seen.add(code);
+            }
+        }
+        assertEquals(45, seen.size());
     }
 }

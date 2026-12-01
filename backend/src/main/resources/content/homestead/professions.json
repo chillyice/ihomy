@@ -1,0 +1,30 @@
+[
+  {
+    "code": "VITALITY",
+    "icon": "🩸"
+  },
+  {
+    "code": "QI",
+    "icon": "🛡️"
+  },
+  {
+    "code": "SPIRIT",
+    "icon": "🔷"
+  },
+  {
+    "code": "ATTACK",
+    "icon": "⚔️"
+  },
+  {
+    "code": "MELEE",
+    "icon": "🗡️"
+  },
+  {
+    "code": "RANGED",
+    "icon": "🏹"
+  },
+  {
+    "code": "MAGIC",
+    "icon": "✨"
+  }
+]

@@ -1,5 +1,13 @@
 <template>
   <section v-if="region" class="arena">
+    <ProfessionSheet
+      v-if="professions?.rows?.length"
+      :professions="professions"
+      :schools="schoolRows"
+      :skill-name="skillName"
+      :focus="focusProfession"
+      @clear-focus="$emit('clear-focus')"
+    />
     <nav class="arena-tabs">
       <button
         v-for="key in TABS"
@@ -24,7 +32,7 @@
             $t('games.homestead.arena.stats', {
               attack: campaign.attack?.[region.skill],
               speed: +(campaign.stats.speedBp / 10000).toFixed(2),
-              crit: campaign.stats.critBp / 100,
+              crit: (professions?.derived?.critBp ?? campaign.stats.critBp) / 100,
               hit: campaign.stats.hitBonusBp / 100,
             })
           }}
@@ -212,6 +220,7 @@
           </div>
           <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
         </template>
+        <ProfessionGains v-if="phase === 'GAP' || phase === 'END'" :gains="roundGains" />
         <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" @click="stop()">
           {{ $t('games.homestead.arena.stop') }}
         </button>
@@ -221,6 +230,7 @@
     <template v-else-if="tab === 'STAGE'">
       <BattleStage v-if="lastBattle" :battle="lastBattle" :table="battleTable" :name-of="monsterName" :locale="locale" @done="ackBattle" />
       <p v-else class="hs-inspector">{{ $t('games.homestead.battle.empty') }}</p>
+      <ProfessionGains :gains="lastBattle?.professionXp" />
     </template>
 
     <template v-else-if="tab === 'LOG'">
@@ -249,6 +259,7 @@
             </li>
           </ol>
           <p v-if="report.xp || report.coins">{{ $t('games.homestead.arena.reward', { xp: report.xp, coins: report.coins }) }}</p>
+          <ProfessionGains :gains="report.professionXp" />
           <div class="hs-recipe-line">
             <button v-for="(qty, item) in report.loot" :key="item" class="hs-mini" @click="$emit('inspect', item)">
               {{ itemName(item) }} ×{{ qty }}
@@ -287,10 +298,14 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
 import BattleStage from './BattleStage.vue'
+import ProfessionSheet from './ProfessionSheet.vue'
+import ProfessionGains from './ProfessionGains.vue'
 import CarryDock from '@/components/games/CarryDock.vue'
 import CombatSlotEditor from './CombatSlotEditor.vue'
 const props = defineProps({
   campaign: Object,
+  professions: Object,
+  focusProfession: String,
   dungeons: Array,
   deepDungeons: { type: Array, default: () => [] },
   /** 从左侧流派点进来时,先把该流派的地图选上 */
@@ -322,7 +337,7 @@ const props = defineProps({
   unpackCarry: Function,
   useCarry: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab'])
+const emit = defineEmits(['inspect', 'update:tab', 'clear-focus'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
 /** 三种打法:单挑一只循环打、副本(同一张图的精英版)、区域一轮十波 */
@@ -409,6 +424,7 @@ watch(
   { immediate: true },
 )
 const roundWon = ref(true)
+const roundGains = ref(null)
 const session = reactive({ rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
 const loadPct = ref(0)
 const gapLeft = ref(1)
@@ -448,6 +464,7 @@ function begin() {
   clearTimers()
   stopped = false
   doneFor = ''
+  roundGains.value = null
   endReason.value = ''
   Object.assign(session, { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
   phase.value = 'LOADING'
@@ -473,6 +490,7 @@ async function playRound() {
     return
   }
   session.rounds += 1
+  roundGains.value = report.professionXp
   session.waves += Number(report.waves?.length) || 0
   if (report.won) session.wins += 1
   session.xp += Number(report.xp) || 0

@@ -4762,3 +4762,11 @@ PREPARE loadout_bind_idx_stmt FROM @ddl;
 EXECUTE loadout_bind_idx_stmt;
 DEALLOCATE PREPARE loadout_bind_idx_stmt;
 
+-- 瓦舍炊烟七维修为。存量玩家在持有玩家行锁时按技能与当前武器折算。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'professions'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN professions JSON DEFAULT NULL');
+PREPARE homestead_professions_stmt FROM @ddl;
+EXECUTE homestead_professions_stmt;
+DEALLOCATE PREPARE homestead_professions_stmt;
+

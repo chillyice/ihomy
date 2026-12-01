@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * 小院慢生活平衡回归(内容侧,只读 JSON,不连库)。
+ * 小院慢生活平衡回归。经济报表只读 JSON，七维报表用 JDK 21 运行实际战斗引擎。均不连库。
  *
  * 用法(仓库根目录):
  *   node scripts/homestead-balance.mjs           # 四段报表 + 校验,违规退出码 1
  *   node scripts/homestead-balance.mjs --table   # 只看第 1 段(内容 vs §5 时间表)
+ *   node scripts/homestead-balance.mjs --professions  # 只看七维成长、迁移与九图通关率
  *
  * 校验与报表(口径见 docs/设计想法/功能/小院慢生活-内容扩展计划.md):
  *   [1] 档位时间表:每门技能每个档的 秒/经验 与 §5 表的偏差 ≤5%
@@ -19,6 +20,7 @@
  *
  * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +37,7 @@ const CONTENT = join(
 );
 
 const onlyTable = process.argv.includes("--table");
+const onlyProfessions = process.argv.includes("--professions");
 
 function read(name) {
   return JSON.parse(readFileSync(join(CONTENT, name), "utf8"));
@@ -596,6 +599,11 @@ function recipeAccess() {
   const gear = read("equipment.json").slots;
   const gearInputs = new Set(gear.flatMap(g => (g.craft?.materials || []).map(m => m.item)));
   const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", ...gearInputs]);
+  for (const skill of read("battle-skills.json").skills) {
+    const book = "BOOK_" + skill.code;
+    if (ITEM.get(book)?.category === "BOOK") used.add(book);
+    else red.push("战斗技能缺少对应秘籍 " + book);
+  }
   for (const action of actions) for (const material of action.inputs || []) used.add(material.item);
   for (const owner of [...gear, ...read("tools.json").tools, ...read("buildings.json").buildings]) {
     for (const step of owner.steps) for (const m of step.materials) used.add(m.item);
@@ -614,8 +622,21 @@ function recipeAccess() {
   if (missingUses.length) red.push("怪物素材缺少生活或装备配方 " + missingUses.join(" "));
 }
 
-checkBandTable();
-if (!onlyTable) {
+// Run the actual duel engine so this report tracks changes to equipment, monsters and profession growth.
+function professionReport() {
+  console.log("\n[8] 七维旧档迁移、同一动作 1→150 级成长与三流派九图十波通关率");
+  const filter = "-Dtest=HomesteadDungeonTest#professionMigrationAndTrainingBalance+compareAllElevenEqualTierLoadoutsAcrossNineRoutes+monsterMatchupsAcrossSchools";
+  const windows = process.platform === "win32";
+  const result = spawnSync(
+    windows ? "cmd.exe" : "./mvnw",
+    windows ? ["/d", "/c", "mvnw.cmd", "-B", "-q", filter, "test"] : ["-B", "-q", filter, "test"],
+    { cwd: join(ROOT, "backend"), stdio: "inherit" },
+  );
+  if (result.status !== 0) red.push("七维战斗回归失败 " + (result.error?.message || result.status));
+}
+
+if (!onlyProfessions) checkBandTable();
+if (!onlyTable && !onlyProfessions) {
   timeAccount();
   netIncome();
   rareHours();
@@ -623,6 +644,7 @@ if (!onlyTable) {
   questReport();
   recipeAccess();
 }
+if (!onlyTable) professionReport();
 
 if (yellow.length) {
   console.log("\n[黄] 需要人工判断(不阻断):");

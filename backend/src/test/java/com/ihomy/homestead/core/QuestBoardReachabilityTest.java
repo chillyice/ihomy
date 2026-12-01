@@ -45,7 +45,9 @@ class QuestBoardReachabilityTest {
                         assertTrue(action.level() <= level);
                         assertTrue(action.inputs().stream().allMatch(input -> obtainable.contains(input.item())), action.code());
                         assertTrue(!action.needsBuilding() || sites.getOrDefault(action.requireBuilding(),0) >= action.requireBuildingLevel());
-                        assertTrue(HomesteadTier.of(action.level()) >= HomesteadTier.of(level) - 1);
+                        int band = SkillDef.KIND_COMBAT.equals(skill.kind())
+                                ? Math.max(1, HomesteadProfessions.migrate(level, gear.weapon()).combatLevel()) : level;
+                        assertTrue(HomesteadTier.of(action.level()) >= HomesteadTier.of(band) - 1);
                         var template = CONTENT.questContent().templates().stream().filter(t -> t.code().equals(q.code())).findFirst().orElseThrow();
                         assertTrue(template.minLevel() <= level);
                         if (QuestDef.TYPE_DELIVER.equals(q.type())) {

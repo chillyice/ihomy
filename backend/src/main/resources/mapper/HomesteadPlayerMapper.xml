@@ -15,7 +15,7 @@
         `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
         `service_job` AS `serviceJob`,
         `queue_slots` AS `queueSlots`, `action_queue` AS `actionQueue`,
-        `combat_skills` AS `combatSkills`, `battle_log` AS `battleLog`,
+        `combat_skills` AS `combatSkills`, `professions`, `battle_log` AS `battleLog`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
     </sql>
@@ -91,10 +91,10 @@
     <insert id="insertPlayerIfAbsent">
         INSERT IGNORE INTO `game_homestead_player`
             (`user_id`, `family_id`, `coins`, `action_code`, `action_seq`,
-             `action_progress_ms`, `last_settle_at`, `total_actions`, `content_version`)
+             `action_progress_ms`, `last_settle_at`, `total_actions`, `content_version`, `professions`)
         VALUES
             (#{userId}, #{familyId}, #{coins}, #{actionCode}, #{actionSeq},
-             #{actionProgressMs}, #{lastSettleAt}, #{totalActions}, #{contentVersion})
+             #{actionProgressMs}, #{lastSettleAt}, #{totalActions}, #{contentVersion}, #{professions})
     </insert>
 
     <!-- 整行回写:action_code 可为 NULL(空闲),所以不能用 MP 的默认 null 跳过策略 -->
@@ -124,6 +124,7 @@
             `queue_slots`        = COALESCE(#{queueSlots}, 2),
             `action_queue`       = #{actionQueue},
             `combat_skills`      = #{combatSkills},
+            `professions`        = #{professions},
             `battle_log`         = #{battleLog},
             `active_hand`        = COALESCE(#{activeHand}, 'WEAPON'),
             `content_version`    = #{contentVersion}
@@ -137,6 +138,7 @@
     <select id="selectFamilyPlayers" resultType="java.util.Map">
         SELECT p.`user_id` AS `userId`,
                p.`coins`   AS `coins`,
+               CAST(p.`professions` AS CHAR) AS `professions`,
                p.`total_actions` AS `totalActions`,
                p.`updated_at`    AS `updatedAt`,
                COALESCE(NULLIF(u.`nickname`, ''), u.`username`) AS `name`,

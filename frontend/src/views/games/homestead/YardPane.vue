@@ -3,6 +3,17 @@
     <span>{{ $t('games.homestead.yard.title') }}</span>
     <em>{{ $t('games.homestead.yard.hint') }}</em>
   </h2>
+  <details class="hs-inspector" @toggle="loadRanking">
+    <summary>{{ $t('games.homestead.ranking.title') }}</summary>
+    <p v-if="loading" role="status">{{ $t('common.loading') }}</p>
+    <p v-else-if="failed">{{ $t('games.homestead.ranking.failed') }}</p>
+    <ol v-else-if="ranking.length">
+      <li v-for="row in ranking" :key="row.userId" :value="row.rank">
+        {{ row.name }} · {{ $t('games.homestead.professions.combatLevel', { n: row.combatLevel }) }}
+      </li>
+    </ol>
+    <p v-else>{{ $t('games.homestead.ranking.empty') }}</p>
+  </details>
   <div class="hs-yard-grid">
     <article v-for="row in buildingRows" :key="row.code" class="hs-tool hs-building" :class="{ 'is-maxed': row.maxed }">
       <div class="hs-tool-head">
@@ -48,6 +59,8 @@
 
 <script setup>
 // 场地页:21 栋建筑的建造与升级。
+import { ref } from 'vue'
+import { homesteadApi } from '@/api/index.js'
 
 defineEmits(['inspect'])
 defineProps({
@@ -57,4 +70,21 @@ defineProps({
   pane: null,
   upgradeBuilding: null,
 })
+const ranking = ref([])
+const loading = ref(false)
+const failed = ref(false)
+async function loadRanking(event) {
+  if (!event.currentTarget.open || loading.value) return
+  loading.value = true
+  failed.value = false
+  try {
+    const result = await homesteadApi.ranking()
+    ranking.value = [...(result.ranking || [])]
+    if (result.me && !ranking.value.some((row) => row.userId === result.me.userId)) ranking.value.push(result.me)
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+  }
+}
 </script>

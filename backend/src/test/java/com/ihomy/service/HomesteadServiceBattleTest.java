@@ -6,6 +6,7 @@ import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.HomesteadCombatBook;
+import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,38 @@ class HomesteadServiceBattleTest {
         assertFalse(events.isEmpty(), "回放要有逐回合事件");
         assertEquals(7, ((List<?>) events.getLast()).get(2), "最后一件事是收尾");
         assertNotNull(player.getBattleLog(), "日志随存档落库");
+        var awards = (Map<?, ?>) battle.get("professionXp");
+        assertEquals(7, awards.size());
+        var latest = HomesteadCampaign.read(player.getCombatJournal()).reports.getFirst();
+        assertEquals(latest.professionXp().get("MELEE").longValue(), ((Number) awards.get("MELEE")).longValue());
+    }
+
+    @Test
+    void migrationClampsHealthPreservesRevivalAndRunsOnce() {
+        when(skills.selectList(any())).thenReturn(List.of(skill("HUNT", 50)));
+        long reviveAt = System.currentTimeMillis() + 180_000;
+        player.setCombatJournal("{\"vitals\":{\"hp\":900,\"at\":1000,\"reviveAt\":" + reviveAt + "}}");
+        var first = service.state(USER, 1L);
+        assertEquals(true, ((Map<?, ?>) first.get("professions")).get("migrated"));
+        var savedVitals = HomesteadCampaign.read(player.getCombatJournal()).vitals;
+        assertEquals(520, savedVitals.hp());
+        assertEquals(reviveAt, savedVitals.reviveAt());
+        String saved = player.getProfessions();
+        var again = service.state(USER, 1L);
+        assertEquals(false, ((Map<?, ?>) again.get("professions")).get("migrated"));
+        assertEquals(saved, player.getProfessions());
+    }
+
+    @Test
+    void replayingSingleDuelReturnsOriginalAwardWithoutTrainingTwice() {
+        var first = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        var receipt = (HomesteadCampaign.Report) first.get("battleReport");
+        assertEquals(7, receipt.professionXp().size());
+        assertTrue(receipt.professionXp().values().stream().mapToLong(Long::longValue).sum() > 0);
+        var saved = player.getProfessions();
+        var replay = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        assertEquals(receipt, replay.get("battleReport"));
+        assertEquals(saved, player.getProfessions());
     }
 
     @Test

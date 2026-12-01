@@ -83,6 +83,29 @@ class HomesteadQuestFlowTest {
     }
 
     @Test
+    void huntQuestCreditsProfessionExperienceWithItsReceipt() {
+        long epoch = currentEpoch();
+        var quest = idleRow(0, epoch, 0);
+        metaRow(epoch);
+        quest.setState(QuestDef.STATE_ACTIVE);
+        quest.setType(QuestDef.TYPE_HUNT);
+        quest.setSkill("HUNT");
+        quest.setActionCode("HUNT_RABBIT");
+        quest.setQuestCode("DUEL_HUNT");
+        quest.setRarity(QuestBoard.RARITY_COMMON);
+        quest.setTarget(3);
+        quest.setProgress(3);
+        var state = service.claimQuest(USER, 1L, 0, null);
+        var claim = (Map<?, ?>) state.get("questClaim");
+        var awarded = (Map<?, ?>) claim.get("professionXp");
+        assertEquals(7, awarded.size());
+        assertTrue(((Number) awarded.get("MELEE")).longValue() > 0);
+        var saved = new ObjectMapper().readTree(player.getProfessions());
+        assertEquals(((Number) awarded.get("MELEE")).intValue(), saved.get("xp").get("MELEE").asInt());
+        verify(questStates).delete(any());
+    }
+
+    @Test
     void firstVisitSpawnsExactlyOneTaskAndThenWaitsForTheNextRound() {
         metaRow(0);
         service.state(USER, 1L);

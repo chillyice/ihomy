@@ -200,7 +200,8 @@
       <div v-else class="hs-grid">
         <SkillRail
           :skill-rows="skillRows"
-          :selected="pane === 'WORK' ? activeSkill : pane"
+          :professions="professions?.rows"
+          :selected="pane === 'DUNGEON' && focusProfession ? 'PROF:' + focusProfession : pane === 'WORK' ? activeSkill : pane"
           :working-skill="workingSkill"
           @select="navigate"
         />
@@ -505,6 +506,8 @@
             v-model:tab="dungeonTab"
             v-bind="{
               campaign,
+              professions,
+              focusProfession,
               dungeons,
               deepDungeons,
               focusSchool: battleSchool,
@@ -533,6 +536,7 @@
               useCarry,
             }"
             @inspect="inspectItem"
+            @clear-focus="focusProfession = ''"
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
         </section>
@@ -570,10 +574,13 @@ import YardPane from './homestead/YardPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
 import { computed, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
 
 const {
   attributeSummary,
   campaign,
+  professions,
   dungeons,
   deepDungeons,
   arenaClock,
@@ -799,6 +806,23 @@ const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill 
 const section = ref('work')
 /** 从左侧战斗流派点进战斗页时,让战斗页先选上该流派的地图 */
 const battleSchool = ref('')
+const focusProfession = ref('')
+const user = useUserStore()
+watch(
+  [() => professions.value?.migrated, pane, () => user.userInfo?.id],
+  ([migrated, currentPane, userId]) => {
+    if (!userId) return
+    const key = 'ihomy:homestead:profession-migration:' + userId
+    const status = localStorage.getItem(key)
+    if (status === 'seen') return
+    if (migrated && !status) localStorage.setItem(key, 'pending')
+    if (currentPane === 'DUNGEON' && (migrated || status === 'pending')) {
+      localStorage.setItem(key, 'seen')
+      ElMessage.info(t('games.homestead.professions.migrated'))
+    }
+  },
+  { immediate: true },
+)
 const sections = computed(() => {
   const parts = [{ key: 'work', name: t('games.homestead.tabWork') }]
   if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
@@ -818,7 +842,11 @@ const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
 function navigate(code) {
   qtyPanel.value = null
-  if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
+  focusProfession.value = ''
+  if (code.startsWith('PROF:')) {
+    focusProfession.value = code.slice(5)
+    pane.value = 'DUNGEON'
+  } else if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
     pane.value = code
   } else if (skillRows.value.some((s) => s.code === code)) {
     const row = skillRows.value.find((s) => s.code === code)
