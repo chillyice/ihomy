@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { itemRoutes } from './homesteadItems'
 import {
   actionBonus,
+  actionStage,
   actionState,
   battleDefenses,
   bpToPercent,
@@ -17,6 +18,7 @@ import {
   hasMaterials,
   msPerItem,
   pickName,
+  processedItemCodes,
   progressOf,
   serviceEta,
   serviceJobProgress,
@@ -26,6 +28,8 @@ import {
   sellCoinsWithBonus,
   slotFamily,
   speedBp,
+  STAGE_FIRST,
+  STAGE_SECOND,
   toolContribution,
   xpRatio,
 } from './homestead'
@@ -325,5 +329,44 @@ describe('work clock reconciliation', () => {
     const state = { player: { actionCode: 'SMELT_IRON', progressMs: 100 }, msPerItem: 2000 }
     expect(progressOf(state, 1560 - at)).toEqual({ ratio: 0.2, remainingMs: 1600, due: 0 })
     expect(snapshotAnchor({ at, serverNow: 11200 }, 500, 1600, 1700)).toBe(1650)
+  })
+})
+
+describe('two-stage processing split', () => {
+  const skills = [
+    { code: 'WOOD', kind: 'GATHER' },
+    { code: 'CRAFT', kind: 'PROCESS' },
+    { code: 'SMITH', kind: 'REFINE' },
+    { code: 'SALVAGE', kind: 'SERVICE' },
+  ]
+  const actions = [
+    { code: 'GATHER_WOOD', skill: 'WOOD', inputs: [], yields: [{ item: 'SMALL_TIMBER', qty: 1 }] },
+    { code: 'SAW_PLANK', skill: 'CRAFT', inputs: [{ item: 'SMALL_TIMBER', qty: 2 }], yields: [{ item: 'WOOD_PLANK', qty: 1 }] },
+    { code: 'COOPER_BUCKET', skill: 'CRAFT', inputs: [{ item: 'WOOD_PLANK', qty: 3 }], yields: [{ item: 'WOODEN_BUCKET', qty: 1 }] },
+    { code: 'GRIND_ROUGH', skill: 'SMITH', inputs: [{ item: 'IRON_ORE', qty: 1 }], yields: [{ item: 'ROUGH_GRIND', qty: 1 }] },
+    {
+      code: 'SMELT_IRON',
+      skill: 'SMITH',
+      inputs: [
+        { item: 'ROUGH_GRIND', qty: 1 },
+        { item: 'IRON_ORE', qty: 1 },
+      ],
+      yields: [{ item: 'IRON_INGOT', qty: 1 }],
+    },
+    { code: 'RECYCLE_GEAR', skill: 'SALVAGE', inputs: [], yields: [{ item: 'WOOD_SCRAP', qty: 1 }] },
+    { code: 'GLUE_SCRAP', skill: 'CRAFT', inputs: [{ item: 'WOOD_SCRAP', qty: 1 }], yields: [] },
+  ]
+  it('counts processing and refining outputs as materials, but not gathering or salvage finds', () => {
+    const items = processedItemCodes(skills, actions)
+    expect([...items].sort()).toEqual(['IRON_INGOT', 'ROUGH_GRIND', 'WOODEN_BUCKET', 'WOOD_PLANK'])
+    expect(items.has('WOOD_SCRAP')).toBe(false)
+  })
+  it('puts actions fed only by gathered goods first and material consumers second', () => {
+    const items = processedItemCodes(skills, actions)
+    expect(actionStage(actions[1], items)).toBe(STAGE_FIRST)
+    expect(actionStage(actions[2], items)).toBe(STAGE_SECOND)
+    expect(actionStage(actions[3], items)).toBe(STAGE_FIRST)
+    expect(actionStage(actions[4], items)).toBe(STAGE_SECOND)
+    expect(actionStage(actions[6], items)).toBe(STAGE_FIRST)
   })
 })

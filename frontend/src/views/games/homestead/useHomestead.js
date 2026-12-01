@@ -23,6 +23,7 @@ import {
 } from '@/utils/games/homesteadText'
 import {
   actionBonus,
+  actionStage,
   actionState,
   battleDefenses,
   bpToPercent,
@@ -36,6 +37,7 @@ import {
   msPerItem,
   pickDesc,
   pickName,
+  processedItemCodes,
   progressOf,
   serviceEta,
   serviceJobProgress,
@@ -372,6 +374,9 @@ export function useHomestead() {
       .sort((a, b) => (a.requireBuilding ? 9000 : 0) + a.level - ((b.requireBuilding ? 9000 : 0) + b.level)),
   )
 
+  /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就是素材二次加工 */
+  const processedItems = computed(() => processedItemCodes(content.value?.skills, content.value?.actions))
+
   const actionRows = computed(() =>
     activeActions.value.map((def) => {
       const level = levelOf(def.skill)
@@ -403,6 +408,7 @@ export function useHomestead() {
         state: state_,
         tagText,
         current: currentCode.value === def.code,
+        stage: actionStage(def, processedItems.value),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),
         inputsText: inputs.map(amountText).join(listSep.value),

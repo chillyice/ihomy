@@ -212,14 +212,3 @@ async function attempt() {
   choices.value = ['', '', '']
 }
 </script>
-<style scoped>
-.hs-bench-list {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
-.hs-bench-group {
-  display: grid;
-  gap: 4px;
-}
-</style>

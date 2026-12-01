@@ -6,6 +6,27 @@
 export const SKILL_GATHER = 'GATHER'
 export const SKILL_PROCESS = 'PROCESS'
 export const SKILL_COMBAT = 'COMBAT'
+export const SKILL_REFINE = 'REFINE'
+
+/** 加工两段式的两档:只吃采集料 = 单素材加工,吃到加工/精炼品 = 素材二次加工 */
+export const STAGE_FIRST = 'FIRST'
+export const STAGE_SECOND = 'SECOND'
+
+/** 加工/精炼手艺产出过的物品,都算「素材」 */
+export function processedItemCodes(skills = [], actions = []) {
+  const makers = new Set(skills.filter((def) => def.kind === SKILL_PROCESS || def.kind === SKILL_REFINE).map((def) => def.code))
+  const items = new Set()
+  for (const action of actions) {
+    if (!makers.has(action.skill)) continue
+    for (const out of action.yields || []) items.add(out.item)
+  }
+  return items
+}
+
+/** 配方里只要用到一件素材,这一步就是素材二次加工 */
+export function actionStage(action, processedItems = new Set()) {
+  return (action.inputs || []).some((need) => processedItems.has(need.item)) ? STAGE_SECOND : STAGE_FIRST
+}
 
 /** 服务端常量镜像(与 HomesteadConst 一致,只在显示层用) */
 export const SPEED_BASE_BP = 10000

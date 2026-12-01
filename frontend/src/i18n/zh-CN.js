@@ -1670,6 +1670,10 @@ export default {
         dairy: '乳品',
         metals: '冶炼',
         finishing: '精加工',
+        stage: {
+          FIRST: '单素材加工',
+          SECOND: '素材二次加工',
+        },
         navigation: '工坊导航',
         yard: '院中事务',
         gather: '采集原料',

@@ -1712,6 +1712,10 @@ export default {
         dairy: 'Dairy',
         metals: 'Smelting',
         finishing: 'Finishing',
+        stage: {
+          FIRST: 'Single-material processing',
+          SECOND: 'Secondary processing',
+        },
         navigation: 'Workshop navigation',
         yard: 'Courtyard',
         gather: 'Gathering',

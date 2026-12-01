@@ -216,6 +216,7 @@
               v-else
               :key="section"
               :action-rows="visibleActions"
+              :stage-split="stageSplit"
               v-bind="{ busy, startAction, stopAction }"
               @inspect="inspectItem"
             />
@@ -645,13 +646,8 @@ const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
 const categories = {
+  // 只剩石工按矿脉/石料分栏;加工类手艺改由工作台里「单素材 / 二次加工」分组(见 WorkPane)
   STONE: { primary: 'mining', other: 'stone', codes: ['MINE_IRON_ORE', 'MINE_COAL', 'MINE_JADE', 'DIG_METEOR', 'MINE_STARSTONE'] },
-  CRAFT: { primary: 'components', other: 'furniture', codes: ['SAW_PLANK', 'COOPER_BUCKET', 'CRAFT_BASIN', 'CRAFT_BOX'] },
-  SMITH: {
-    primary: 'metals',
-    other: 'finishing',
-    codes: ['SMELT_IRON', 'MAKE_STEEL', 'SIFT_IRON_SAND', 'FORGE_STAR_STEEL', 'SMELT_DARK_IRON', 'TEMPER_COLD_IRON', 'HUNDRED_FORGINGS'],
-  },
 }
 const sections = computed(() => {
   const group = categories[activeSkill.value]
@@ -669,6 +665,8 @@ const visibleActions = computed(() => {
       : row.code.startsWith('RECYCLE_') === (section.value === 'recycle'),
   )
 })
+// 两段式只对加工/精炼手艺成立:采集、战斗、服务的工作清单仍是一张平铺网格
+const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
 function navigate(code) {
   qtyPanel.value = null
   if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
@@ -739,6 +737,15 @@ watch([activeSkill, pane, textMode], () => {
   grid-template-columns: minmax(0, 1.7fr) minmax(210px, 1fr);
   align-items: start;
   gap: clamp(10px, 1.5cqw, 18px);
+}
+.hs-bench-list {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.hs-bench-group {
+  display: grid;
+  gap: 4px;
 }
 .hs-bench > .hs-inspector {
   position: sticky;

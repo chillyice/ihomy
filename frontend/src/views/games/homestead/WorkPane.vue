@@ -1,6 +1,17 @@
 <template>
   <div class="hs-bench">
-    <ItemTiles :rows="tiles" :selected="row?.code" :label="$t('games.homestead.tabWork')" @select="chosen = $event.code" />
+    <div v-if="staged.length > 1" class="hs-bench-list">
+      <section v-for="group in staged" :key="group.stage" class="hs-bench-group">
+        <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.' + group.stage) }}</h3>
+        <ItemTiles
+          :rows="group.tiles"
+          :selected="row?.code"
+          :label="$t('games.homestead.workshop.stage.' + group.stage)"
+          @select="chosen = $event.code"
+        />
+      </section>
+    </div>
+    <ItemTiles v-else :rows="tiles" :selected="row?.code" :label="$t('games.homestead.tabWork')" @select="chosen = $event.code" />
     <article v-if="row" class="hs-inspector">
       <header class="hs-card-head">
         <b class="hs-card-name">{{ row.name }}</b>
@@ -72,18 +83,35 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 const { t } = useI18n()
-const props = defineProps({ actionRows: Array, busy: Boolean, startAction: Function, stopAction: Function })
+const props = defineProps({
+  actionRows: Array,
+  busy: Boolean,
+  startAction: Function,
+  stopAction: Function,
+  /** 只有加工/精炼手艺分「单素材 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
+  stageSplit: Boolean,
+})
 defineEmits(['inspect'])
 const chosen = ref('')
 const row = computed(
   () => props.actionRows.find((r) => r.code === chosen.value) || props.actionRows.find((r) => r.current) || props.actionRows[0],
 )
-const tiles = computed(() =>
-  props.actionRows.map((r) => ({
-    ...r,
-    badge: r.current ? t('games.homestead.current') : t('games.homestead.level', { n: r.level }),
-    muted: r.state !== 'READY',
-  })),
+const tile = (r) => ({
+  ...r,
+  badge: r.current ? t('games.homestead.current') : t('games.homestead.level', { n: r.level }),
+  muted: r.state !== 'READY',
+})
+const tiles = computed(() => props.actionRows.map(tile))
+// 单素材加工(本阶原料直接做)与素材二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
+const staged = computed(() =>
+  props.stageSplit
+    ? [
+        { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
+        { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
+      ]
+        .filter((group) => group.rows.length)
+        .map((group) => ({ ...group, tiles: group.rows.map(tile) }))
+    : [],
 )
 </script>
 
