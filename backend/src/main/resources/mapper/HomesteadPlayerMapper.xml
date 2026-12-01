@@ -14,6 +14,7 @@
         `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
         `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
         `service_job` AS `serviceJob`,
+        `queue_slots` AS `queueSlots`, `action_queue` AS `actionQueue`,
         `combat_skills` AS `combatSkills`, `battle_log` AS `battleLog`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
@@ -120,7 +121,7 @@
             `gear_craft_tier`    = #{gearCraftTier},
             `combat_journal`     = #{combatJournal},
             `service_job`        = #{serviceJob},
-            `queue_slots`        = COALESCE(#{queueSlots}, 1),
+            `queue_slots`        = COALESCE(#{queueSlots}, 2),
             `action_queue`       = #{actionQueue},
             `combat_skills`      = #{combatSkills},
             `battle_log`         = #{battleLog},

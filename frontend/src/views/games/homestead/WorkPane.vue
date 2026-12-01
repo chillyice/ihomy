@@ -126,6 +126,15 @@
         >
           {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
         </button>
+        <!-- 有活在干时就在开工后面排下一件,不打断正在做的 -->
+        <button
+          type="button"
+          class="hs-queue-add"
+          :disabled="busy || queueFull || row.state !== 'READY'"
+          @click="enqueueAction(row.code, runTimesValue)"
+        >
+          {{ queueFull ? $t('games.homestead.queue.full') : $t('games.homestead.queue.add') }}
+        </button>
       </div>
       <!-- 拆解页只处理挑中的那件稀有物,没有次数和队列 -->
       <button
@@ -137,15 +146,6 @@
         @click="row.current ? stopAction() : startAction(row.code)"
       >
         {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
-      </button>
-      <button
-        v-if="!picker"
-        type="button"
-        class="hs-queue-add"
-        :disabled="busy || queueFull || row.state !== 'READY'"
-        @click="enqueueAction(row.code, runTimesValue)"
-      >
-        {{ queueFull ? $t('games.homestead.queue.full') : $t('games.homestead.queue.add') }}
       </button>
     </article>
     <section v-if="!picker" class="hs-queue">
@@ -344,16 +344,21 @@ function pickRegion(group) {
 }
 .hs-run-row .hs-card-go {
   flex: 1;
+  min-width: 0;
   margin-top: 0;
 }
+/* 加入队列紧跟开工,排在开工后面的次要按钮 */
 .hs-queue-add {
-  height: 26px;
-  border: 1px dashed var(--color-border);
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: none;
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 11.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .hs-queue-add:disabled {

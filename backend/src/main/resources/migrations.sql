@@ -4720,13 +4720,18 @@ DEALLOCATE PREPARE quest_last_spawn_stmt;
 UPDATE game_homestead_player SET gear_craft_tier = 5 WHERE gear_craft_tier = 4;
 
 -- 瓦舍炊烟技能动作队列:一格任务 = 动作 + 执行次数,做完自动接下一件。
--- 格数(含正在做的那格)初始 1,铜板扩容;队列本体存 JSON(队头与 action_code 同一行,便于离线切段结算)。
+-- 格数(含正在做的那格)初始 2(正在做 + 能排一件),铜板扩容;队列本体存 JSON(队头与 action_code 同一行,便于离线切段结算)。
 SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
   AND table_name = 'game_homestead_player' AND column_name = 'queue_slots'), 'SELECT 1',
-  'ALTER TABLE game_homestead_player ADD COLUMN queue_slots TINYINT NOT NULL DEFAULT 1 COMMENT ''技能动作队列格数(含正在做的那格)'' AFTER service_job');
+  'ALTER TABLE game_homestead_player ADD COLUMN queue_slots TINYINT NOT NULL DEFAULT 2 COMMENT ''技能动作队列格数(含正在做的那格)'' AFTER service_job');
 PREPARE queue_slots_stmt FROM @ddl;
 EXECUTE queue_slots_stmt;
 DEALLOCATE PREPARE queue_slots_stmt;
+
+-- 队列默认格数由 1 抬到 2:建列之前的老库已经按 DEFAULT 1 落过,这里把列默认值与存量 1 格一起抬到 2,
+-- 否则「有活在干时排下一件」在默认档位下会被判队列已满。重复执行无副作用。
+ALTER TABLE game_homestead_player MODIFY COLUMN queue_slots TINYINT NOT NULL DEFAULT 2 COMMENT '技能动作队列格数(含正在做的那格,铜板扩容到 5)';
+UPDATE game_homestead_player SET queue_slots = 2 WHERE queue_slots < 2;
 
 SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
   AND table_name = 'game_homestead_player' AND column_name = 'action_queue'), 'SELECT 1',

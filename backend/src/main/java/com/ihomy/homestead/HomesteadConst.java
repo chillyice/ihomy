@@ -138,11 +138,11 @@ public final class HomesteadConst {
 
     /**
      * 技能动作队列:一格任务 = 一个动作 + 执行次数(0 = 不限,做到材料断掉为止)。
-     * 初始 1 格(只排得下正在做的那件),用铜板一格格扩容;格数含正在做的那格。
+     * 初始 2 格(正在做的一件 + 能排一件下一项),用铜板一格格扩容;格数含正在做的那格。
      */
-    public static final int QUEUE_SLOTS_INITIAL = 1;
+    public static final int QUEUE_SLOTS_INITIAL = 2;
     public static final int QUEUE_SLOTS_MAX = 5;
-    /** 扩容到下一格要花的铜板,下标 = 当前格数(1 → 2 花 2 千,依次抬到 30 万) */
+    /** 扩容到下一格要花的铜板,下标 = 当前格数(2 → 3 花 1.2 万,依次抬到 30 万) */
     public static final long[] QUEUE_EXPAND_COINS = {0L, 2_000L, 12_000L, 60_000L, 300_000L};
     /** 单个任务最多排几次 */
     public static final int QUEUE_TIMES_MAX = 9999;

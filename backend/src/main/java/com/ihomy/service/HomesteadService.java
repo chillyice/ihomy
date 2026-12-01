@@ -240,7 +240,7 @@ public class HomesteadService {
 
     /**
      * 排队:把手艺动作排到队尾(队头就是正在做的)。队满不排;空闲时这一件直接开工。
-     * 队列格数含正在做的那格,默认 1 格 = 只能排一件。
+     * 队列格数含正在做的那格,默认 2 格 = 正在做一件 + 能排下一件。
      */
     @Transactional
     public Map<String, Object> enqueueAction(Long userId, Long familyId, String actionCode, Integer times, String opId) {

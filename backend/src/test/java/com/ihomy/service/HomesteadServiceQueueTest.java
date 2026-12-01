@@ -67,27 +67,43 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void enqueueRespectsSlotsAndExpandingCostsCoins() {
+    void enqueueRespectsSlotsAndExpandingCosts() {
         service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        assertEquals(2, player.getQueueSlots(), "默认 2 格:正在做一件 + 还能排下一件");
+        // 有活在干时直接能把下一件排进去
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        assertEquals(2, queue().size());
+        assertEquals(5, queue().get(1).times());
+
         var full = assertThrows(BizException.class,
                 () -> service.enqueueAction(USER, 1L, "PICK_TWIG", 5, null));
         assertEquals("队列已经排满,先收工或扩容队列", full.getMessage());
 
         service.expandQueue(USER, 1L, null);
-        assertEquals(2, player.getQueueSlots());
-        assertEquals(2_000_000L - 2_000L, player.getCoins(), "第一格按当前 1 格计价");
+        assertEquals(3, player.getQueueSlots());
+        assertEquals(2_000_000L - 12_000L, player.getCoins(), "2 → 3 按当前 2 格计价");
 
-        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
-        assertEquals(2, queue().size());
-        assertEquals(5, queue().get(1).times());
+        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        assertEquals(3, queue().size());
+        assertEquals(1, queue().get(2).times());
 
-        service.expandQueue(USER, 1L, null);
         service.expandQueue(USER, 1L, null);
         service.expandQueue(USER, 1L, null);
         assertEquals(HomesteadConst.QUEUE_SLOTS_MAX, player.getQueueSlots());
-        assertEquals(2_000_000L - 374_000L, player.getCoins());
+        assertEquals(2_000_000L - 372_000L, player.getCoins());
         var capped = assertThrows(BizException.class, () -> service.expandQueue(USER, 1L, null));
         assertEquals("队列已经扩到最大了", capped.getMessage());
+    }
+
+    /** 读档 SQL 必须带队列两列:漏了的话每次 load 都当空队列 + 1 格,加入队列与扩容全被打回默认档。 */
+    @Test
+    void loadQueryProjectsQueueColumns() throws Exception {
+        try (var in = getClass().getResourceAsStream("/mapper/HomesteadPlayerMapper.xml")) {
+            assertNotNull(in);
+            String xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(xml.contains("`queue_slots` AS `queueSlots`"), "progressColumns 要带 queue_slots");
+            assertTrue(xml.contains("`action_queue` AS `actionQueue`"), "progressColumns 要带 action_queue");
+        }
     }
 
     @Test

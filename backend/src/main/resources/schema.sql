@@ -3477,7 +3477,7 @@ CREATE TABLE `game_homestead_player` (
   `gear_craft_tier` TINYINT DEFAULT NULL COMMENT '已完成的装备工艺档位',
   `combat_journal` JSON DEFAULT NULL COMMENT '生命、复活、挑战序号与最近二十份战报',
   `service_job` JSON DEFAULT NULL COMMENT '在途服务类工作(换物/换钱/强化/分解/兑换/副本)与最近一次完成回执',
-  `queue_slots` TINYINT NOT NULL DEFAULT 1 COMMENT '技能动作队列格数(含正在做的那格,铜板扩容到 5)',
+  `queue_slots` TINYINT NOT NULL DEFAULT 2 COMMENT '技能动作队列格数(含正在做的那格,默认 2 = 正在做一件 + 排一件;铜板扩容到 5)',
   `action_queue` JSON DEFAULT NULL COMMENT '技能动作队列([{action,times,done}];队头即 action_code)',
   `combat_skills` JSON DEFAULT NULL COMMENT '主动战斗技能:各流派技能栏顺序、技能等级与施放熟练度',
   `battle_log` JSON DEFAULT NULL COMMENT '最近一场对局的逐回合日志(副本十五波或挂机一场)',
