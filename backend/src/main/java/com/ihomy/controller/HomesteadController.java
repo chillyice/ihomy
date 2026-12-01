@@ -33,6 +33,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -55,6 +56,10 @@ public class HomesteadController {
     private final HomesteadService homesteadService;
     private final SecurityHelper securityHelper;
 
+    /** 调试面板开关(仅测试环境的 external.yml 打开;生产基线 false) */
+    @Value("${app.dev-tools-enabled:false}")
+    private boolean devToolsEnabled;
+
     private LoginUser current() {
         LoginUser user = securityHelper.current();
         if (user == null || user.getUserId() == null) {
@@ -74,7 +79,10 @@ public class HomesteadController {
     @GetMapping("/content")
     public Result<Map<String, Object>> content() {
         current();
-        return Result.success(homesteadService.contentView());
+        Map<String, Object> out = homesteadService.contentView();
+        // 前端据此决定是否显示调试面板入口
+        out.put("devTools", devToolsEnabled);
+        return Result.success(out);
     }
 
     @Operation(summary = "开始做某个动作")

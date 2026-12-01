@@ -1782,6 +1782,61 @@ export function useHomestead() {
     else ElMessage.info(text)
   }
 
+  // ---------- 调试面板(仅 app.dev-tools-enabled=true 的测试环境;生产 content 不带 devTools) ----------
+  const devTools = computed(() => !!content.value?.devTools)
+  const devMaxLevel = computed(() => Number(content.value?.maxLevel) || 1)
+  /** 装备品质下拉:内容表的稀有度顺序即品质高低 */
+  const devRarities = computed(() => (content.value?.rarities || []).map((row) => ({ code: row.code, name: pickName(row, locale.value) })))
+  /** 材料下拉:物品目录 + 当前持有数(数量为 0 的也列出来,方便直接发) */
+  const devItems = computed(() =>
+    (content.value?.items || []).map((row) => ({
+      code: row.code,
+      name: pickName(row, locale.value),
+      qty: Number(inventory.value[row.code]) || 0,
+    })),
+  )
+  /** 技能下拉:等级/经验取当前存档,供面板回填 */
+  const devSkills = computed(() =>
+    (content.value?.skills || []).map((row) => {
+      const cur = (state.value?.skills || []).find((one) => one.code === row.code) || {}
+      return {
+        code: row.code,
+        name: pickName(row, locale.value),
+        level: Number(cur.level) || 1,
+        xp: Number(cur.xp) || 0,
+      }
+    }),
+  )
+  /** 工具下拉:副手工具(阶 0–3)+ 制造工具(阶 0–9) */
+  const devToolList = computed(() => {
+    const hands = (state.value?.offhandTools || []).map((row) => ({
+      code: row.code,
+      name: t('games.homestead.hands.' + row.code),
+      hand: true,
+      tier: Number(row.rank) || 0,
+      enhance: 0,
+      wear: 0,
+    }))
+    const tools = (content.value?.tools || []).map((row) => {
+      const cur = (state.value?.tools || []).find((one) => one.code === row.code) || {}
+      return {
+        code: row.code,
+        name: pickName(row, locale.value),
+        hand: false,
+        tier: Number(cur.tier) || 0,
+        enhance: Number(cur.enhance) || 0,
+        wear: Number(cur.wear) || 0,
+      }
+    })
+    return [...hands, ...tools]
+  })
+  const devGears = computed(() => (content.value?.equipment || []).map((row) => ({ code: row.code, name: pickName(row, locale.value) })))
+  const devSetItem = (itemCode, qty) => runOp(() => homesteadApi.devItem(itemCode, qty))
+  const devSetWallet = (nextCoins, nextPoints) => runOp(() => homesteadApi.devWallet(nextCoins, nextPoints))
+  const devSetSkill = (skillCode, level, xp) => runOp(() => homesteadApi.devSkill(skillCode, level, xp))
+  const devSetTool = (toolCode, tier, enhance, wear) => runOp(() => homesteadApi.devTool(toolCode, tier, enhance, wear))
+  const devGrantGear = (gearCode, quality, enhance) => runOp(() => homesteadApi.devGear(gearCode, quality, enhance))
+
   const campaign = computed(() => state.value?.campaign || {})
   const dungeons = computed(() =>
     (content.value?.dungeons || []).map((region) => ({
@@ -2545,5 +2600,17 @@ export function useHomestead() {
     textLogRows,
     onTextPick,
     runTextCommand,
+    devTools,
+    devMaxLevel,
+    devRarities,
+    devItems,
+    devSkills,
+    devToolList,
+    devGears,
+    devSetItem,
+    devSetWallet,
+    devSetSkill,
+    devSetTool,
+    devGrantGear,
   }
 }

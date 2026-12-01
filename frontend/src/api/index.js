@@ -528,6 +528,13 @@ export const homesteadApi = {
   questBlock: (slot, opId) => request.post('/game/homestead/quest/block', { slot }, homesteadOp(opId)),
   questVisitor: (opId) => request.post('/game/homestead/quest/visitor', null, homesteadOp(opId)),
   questExchange: (code, opId) => request.post('/game/homestead/quest/exchange', { code }, homesteadOp(opId)),
+  // 调试面板:只在 app.dev-tools-enabled=true 的测试环境可用(生产后端按 404 处理);
+  // 写入后服务端直接回全量存档,前端沿用正常写操作的 applyState 回填
+  devItem: (itemCode, qty) => request.post('/game/homestead/dev/item', null, { params: { itemCode, qty } }),
+  devWallet: (coins, explorePoints) => request.post('/game/homestead/dev/wallet', null, { params: { coins, explorePoints } }),
+  devSkill: (skillCode, level, xp) => request.post('/game/homestead/dev/skill', null, { params: { skillCode, level, xp } }),
+  devTool: (toolCode, tier, enhance, wear) => request.post('/game/homestead/dev/tool', null, { params: { toolCode, tier, enhance, wear } }),
+  devGear: (gearCode, quality, enhance) => request.post('/game/homestead/dev/gear', null, { params: { gearCode, quality, enhance } }),
 }
 
 // 「一起玩」房间(2~8 人,PK/COOP):点「一起玩」直接进房、房内选游戏;状态变化经 WS game-signal(event=room)推送

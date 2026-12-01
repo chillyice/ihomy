@@ -89,6 +89,8 @@ app:
     # 站内下载 zip 的体积上限;更大的包请直接在服务器上复制备份目录
     download-max-gb: 4
   captcha-fixed-code:
+  # 瓦舍炊烟调试面板(/api/game/homestead/dev/*):只在测试环境经 external.yml 打开,生产基线必须 false
+  dev-tools-enabled: false
   # 跨域白名单(逗号分隔):生产域名 + 开发前端地址;经 external.yml 按环境覆盖
   # https://localhost 是 Android 客户端壳的固定 origin(Capacitor androidScheme=https + hostname=localhost),
   # capacitor://localhost 是 iOS 客户端壳的默认 origin;

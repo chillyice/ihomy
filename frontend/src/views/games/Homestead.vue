@@ -32,6 +32,10 @@
       >
         {{ textMode ? $t('games.homestead.textMode.off') : $t('games.homestead.textMode.on') }}
       </el-button>
+      <!-- 测试环境调试面板入口(生产 content.devTools=false 时不渲染) -->
+      <el-button v-if="devTools" class="hs-mode-btn" size="small" round type="danger" plain @click="devOpen = true">
+        {{ $t('games.homestead.dev.button') }}
+      </el-button>
     </template>
 
     <template #rules="{ page }">
@@ -87,6 +91,28 @@
           power,
           index,
           points,
+        }"
+      />
+      <DevPanel
+        v-if="devTools"
+        v-model="devOpen"
+        v-bind="{
+          busy,
+          isFullscreen,
+          compact,
+          coins,
+          points,
+          maxLevel: devMaxLevel,
+          items: devItems,
+          skills: devSkills,
+          tools: devToolList,
+          gears: devGears,
+          rarities: devRarities,
+          setItem: devSetItem,
+          setWallet: devSetWallet,
+          setSkill: devSetSkill,
+          setTool: devSetTool,
+          grantGear: devGrantGear,
         }"
       />
       <el-dialog
@@ -445,6 +471,7 @@ import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
+import DevPanel from './homestead/DevPanel.vue'
 import { computed, ref, watch } from 'vue'
 
 const {
@@ -638,9 +665,23 @@ const {
   textLogRows,
   onTextPick,
   runTextCommand,
+  devTools,
+  devMaxLevel,
+  devRarities,
+  devItems,
+  devSkills,
+  devToolList,
+  devGears,
+  devSetItem,
+  devSetWallet,
+  devSetSkill,
+  devSetTool,
+  devGrantGear,
 } = useHomestead()
 
 const { t } = useI18n()
+/** 调试面板开关(仅测试环境按钮可见) */
+const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
 const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
