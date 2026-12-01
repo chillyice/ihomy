@@ -171,7 +171,7 @@ const props = defineProps({
   queueMax: Number,
   queueExpandCost: Number,
   queueFull: Boolean,
-  /** 只有加工/精炼手艺分「单素材 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
+  /** 只有加工/精炼手艺分「初步加工 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
   stageSplit: Boolean,
   /** 采集技能:同阶「地区」(扫一片随机出一件)与「逐个采集」分成两块 */
   zoneSplit: Boolean,
@@ -206,7 +206,7 @@ const tile = (r) => ({
   muted: r.state !== 'READY',
 })
 const tiles = computed(() => props.actionRows.map(tile))
-// 单素材加工(本阶原料直接做)与素材二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
+// 初步加工(本阶原料直接做)与二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
 // 任一档只剩一条时小标题比内容还抢眼(酿造压浆、炼金研粉就是这种),这种手艺直接平铺
 // 采集技能按「地区 / 逐个采集」分栏:地区一次随机出一件,逐个采集盯单样
 const staged = computed(() => {

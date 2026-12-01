@@ -1713,7 +1713,7 @@ export default {
         metals: 'Smelting',
         finishing: 'Finishing',
         stage: {
-          FIRST: 'Single-material processing',
+          FIRST: 'Primary processing',
           SECOND: 'Secondary processing',
           ZONE: 'Area gathering',
           SINGLE: 'Picking one item',

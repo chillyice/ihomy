@@ -1671,8 +1671,8 @@ export default {
         metals: '冶炼',
         finishing: '精加工',
         stage: {
-          FIRST: '单素材加工',
-          SECOND: '素材二次加工',
+          FIRST: '初步加工',
+          SECOND: '二次加工',
           ZONE: '地区采集',
           SINGLE: '逐个采集',
         },
