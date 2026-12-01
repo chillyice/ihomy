@@ -26,6 +26,7 @@ import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.BattleSkillDef;
 import com.ihomy.homestead.content.BuildingDef;
 import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
@@ -39,6 +40,8 @@ import com.ihomy.homestead.content.RarityDef;
 import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.content.ToolDef;
 import com.ihomy.homestead.core.HomesteadBonus;
+import com.ihomy.homestead.core.HomesteadBattleLog;
+import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.homestead.core.HomesteadHands;
 import com.ihomy.homestead.core.HomesteadWorkHand;
 import com.ihomy.homestead.core.HomesteadCarryRules;
@@ -2655,6 +2658,11 @@ public class HomesteadService {
         HomesteadCampaign campaign;
         /** 服务工作位(与 actionCode 互斥)与最近一次完成回执 */
         ServiceSlot serviceSlot;
+        /** 主动战斗技能:各流派技能栏顺序、等级与熟练度 */
+        HomesteadCombatBook combatBook = HomesteadCombatBook.empty();
+        /** 正在拼的对局日志(副本十五波或挂机一场);结算完落 battle_log 供前端回放 */
+        Map<String, Object> battle;
+        List<Map<String, Object>> battleWaves;
         final Map<String, Long> foodUsed = new LinkedHashMap<>();
         final Map<String, Long> workFinds = new LinkedHashMap<>();
         List<Project> projects = new ArrayList<>();
@@ -2721,6 +2729,7 @@ public class HomesteadService {
         profile.serviceSlot = player.getServiceJob() == null
                 ? new ServiceSlot(null, null)
                 : objectMapper.readValue(player.getServiceJob(), ServiceSlot.class);
+        profile.combatBook = HomesteadCombatBook.read(player.getCombatSkills(), objectMapper);
         var rows = playerMapper.settlementRows(userId, objectMapper);
         profile.skills = new ArrayList<>(rows.skills());
         profile.items = new ArrayList<>(rows.items());
@@ -2865,8 +2874,20 @@ public class HomesteadService {
     private HomesteadEngine.SettleResult advance(Profile profile, Long familyId) {
         var result = settleToNow(profile, familyId);
         saveCampaign(profile);
+        saveBattle(profile);
         playerMapper.updateProgress(profile.player);
         return result;
+    }
+
+    /** 战斗日志与技能熟练度随玩家行落库(对局结束才写,平时不动这两列) */
+    private void saveBattle(Profile profile) {
+        if (profile.battle == null) {
+            return;
+        }
+        profile.player.setBattleLog(objectMapper.writeValueAsString(profile.battle));
+        profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
+        profile.battle = null;
+        profile.battleWaves = null;
     }
 
     private HomesteadEngine.SettleResult settleToNow(Profile profile, Long familyId) {
@@ -2979,8 +3000,12 @@ public class HomesteadService {
                     rareSince,
                     action.battle() == null ? null : combatLoadout(profile));
             long maxHp = action.battle() == null ? 0 : maxCombatHp(profile);
-            settle = HomesteadEngine.settle(input, content, action.battle() == null ? null : (level, bp, seed, at) ->
-                    fight(profile, action, input.loadout(), level, bp, seed, maxHp, at, false, HomesteadTier.of(action.level())),
+            settle = HomesteadEngine.settle(input, content, action.battle() == null ? null : (level, bp, seed, at) -> {
+                beginBattle(profile, "WORK", null, action.code(), action.skill(), at);
+                return fight(profile, action, input.loadout(), level, bp, seed, maxHp, at, false,
+                        ActionDef.BATTLE_BOSS.equals(action.battle().kind()), HomesteadTier.of(action.level()),
+                        HomesteadDuel.MAX_EVENTS).outcome();
+            },
                     action.battle() == null ? null : result -> profile.campaign.record(new HomesteadCampaign.Report(
                             null, action.code(), -1, result.at(), result.outcome().won(),
                             List.of(new HomesteadCampaign.Wave(action.code(), ActionDef.BATTLE_BOSS.equals(action.battle().kind()), result.outcome())),
@@ -3104,6 +3129,62 @@ public class HomesteadService {
         if (last != null && (id == null || id.isBlank() || id.equals(last.id()))) {
             profile.serviceSlot = new ServiceSlot(profile.serviceSlot.job(), null);
             saveServiceSlot(profile);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 领取对局日志(前端播放完调用一次;id 不匹配时不动,防把新开的一局清掉) */
+    @Transactional
+    public Map<String, Object> ackBattle(Long userId, Long familyId, String id) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String stored = profile.player.getBattleLog();
+        if (stored != null) {
+            String storedId = null;
+            try {
+                Map<String, Object> log = objectMapper.readValue(stored, new TypeReference<Map<String, Object>>() {});
+                storedId = log.get("id") == null ? null : String.valueOf(log.get("id"));
+            } catch (RuntimeException ignored) {
+                // 日志坏掉就不再比对,直接清掉
+            }
+            if (id == null || id.isBlank() || id.equals(storedId)) {
+                profile.player.setBattleLog(null);
+                playerMapper.updateProgress(profile.player);
+            }
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 保存某流派的技能栏顺序(最多 5 个、只能放已解锁且同流派的技能;空列表=恢复默认) */
+    @Transactional
+    public Map<String, Object> saveCombatSlots(Long userId, Long familyId, String school, List<String> slots, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (!HomesteadCombatBook.SCHOOLS.contains(school)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这个流派");
+        }
+        int schoolLevel = skillOf(profile, school).getLevel();
+        List<String> codes = slots == null ? List.of() : slots;
+        if (codes.size() > HomesteadCombatBook.MAX_SLOTS) {
+            throw new BizException(ResultCode.BAD_REQUEST, "技能栏最多放 5 个技能");
+        }
+        Set<String> seen = new HashSet<>();
+        for (String code : codes) {
+            BattleSkillDef def = content.battleSkill(code);
+            if (def == null || !(school.equals(def.school()) || BattleSkillDef.SCHOOL_COMMON.equals(def.school()))) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这个技能不属于本流派");
+            }
+            if (def.reqLevel() > schoolLevel) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这个技能还没有解锁");
+            }
+            if (!seen.add(code)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "同一个技能只能占一个槽位");
+            }
+        }
+        if (allowOp(userId, opId)) {
+            profile.combatBook.setSlots(school, codes);
+            profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -3798,14 +3879,145 @@ public class HomesteadService {
         return view;
     }
 
-    private HomesteadDuel.Outcome fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear, int level,
-                                        int powerBp, long seed, long max, long at, boolean finalBoss, int tier) {
+    /**
+     * 打一场:被动数值与旧口径逐位一致,再叠加主动技能(蓝量 / 冷却 / 技能栏顺序)并记录对局事件。
+     * maxEvents<=0 时不记事件;挂机补算可能一次打很多场,只保留最近一场(每场开打前 beginBattle 重开日志)。
+     */
+    private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear, int level,
+                                             int powerBp, long seed, long max, long at, boolean finalBoss, boolean boss,
+                                             int tier, int maxEvents) {
         var journal = profile.campaign;
         journal.rest(max, at);
-        var outcome = HomesteadDuel.fight(target.battle(), level, gear, powerBp, seed, max,
-                journal.vitals.hp(), finalBoss, missing -> useCombatMeal(profile, max, missing));
-        journal.vitals = journal.vitals.after(outcome.hp(), tier, at);
-        return outcome;
+        long hp0 = journal.vitals.hp();
+        var plan = battlePlan(profile, target, level);
+        var report = HomesteadDuel.duel(target.battle(), level, gear, powerBp, seed, max, hp0, finalBoss,
+                missing -> useCombatMeal(profile, max, missing), plan, maxEvents);
+        journal.vitals = journal.vitals.after(report.outcome().hp(), tier, at);
+        profile.combatBook.grant(report.casts(), content);
+        if (profile.battleWaves != null && maxEvents > 0) {
+            long enemyMax = HomesteadDuel.enemyMax(target.battle(), finalBoss);
+            profile.battleWaves.add(HomesteadBattleLog.wave(target.code(), target.battle().name(), boss,
+                    report.outcome().won(), hp0, max, plan.playerMpMax(), plan.playerMpMax(),
+                    enemyMax, enemyMax, plan.enemyMpMax(), plan.enemyMpMax(), report));
+        }
+        return report;
+    }
+
+    /** 战斗流派 = 对战动作所属的生活技能;不是三个战斗技能之一就按通用技能栏打 */
+    private static String battleSchool(String skill) {
+        return HomesteadCombatBook.SCHOOLS.contains(skill) ? skill : null;
+    }
+
+    /** 本场的主动技能配置:玩家按自己编排的技能栏、怪物按 kind 模板,双方都有蓝条 */
+    private HomesteadDuel.BattlePlan battlePlan(Profile profile, ActionDef target, int level) {
+        List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
+        String school = battleSchool(target.skill());
+        if (school != null) {
+            for (String code : profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel())) {
+                BattleSkillDef def = content.battleSkill(code);
+                if (def != null) {
+                    slots.add(new HomesteadDuel.SkillSlot(def, profile.combatBook.levelOf(code)));
+                }
+            }
+        }
+        List<HomesteadDuel.SkillSlot> monster = new ArrayList<>();
+        for (BattleSkillDef def : content.monsterBattleSkills(target.battle().kind(), target.battle().move().group)) {
+            monster.add(new HomesteadDuel.SkillSlot(def, 1));
+        }
+        return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), monster,
+                HomesteadDuel.playerMpMax(level), HomesteadDuel.enemyMpMax(target.battle().power()));
+    }
+
+    /** 开一局新日志:挂机一场打一次就重开;副本十五波共用一个信封 */
+    private void beginBattle(Profile profile, String kind, String region, String monster, String school, long at) {
+        Map<String, Object> log = new LinkedHashMap<>();
+        log.put("id", kind + ":" + at + ":" + profile.campaign.seq);
+        log.put("at", at);
+        log.put("kind", kind);
+        log.put("region", region);
+        log.put("monster", monster);
+        log.put("school", school);
+        profile.battleWaves = new ArrayList<>();
+        log.put("waves", profile.battleWaves);
+        profile.battle = log;
+    }
+
+    private Map<String, Object> battleView(Profile profile) {
+        String json = profile.player.getBattleLog();
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+        } catch (RuntimeException ex) {
+            log.warn("战斗日志解析失败,按空处理: userId={}", profile.player.getUserId(), ex);
+            return null;
+        }
+    }
+
+    /** 主动技能视图:三流派的技能栏顺序、已练等级与熟练度;解锁看对应生活技能等级 */
+    private Map<String, Object> combatSkillsView(Profile profile) {
+        List<Map<String, Object>> schools = new ArrayList<>();
+        for (String school : HomesteadCombatBook.SCHOOLS) {
+            int schoolLevel = skillOf(profile, school).getLevel();
+            List<String> order = profile.combatBook.slotsOf(school, content, schoolLevel);
+            List<Map<String, Object>> skills = new ArrayList<>();
+            for (BattleSkillDef def : content.battleSkillsOf(school)) {
+                int level = profile.combatBook.levelOf(def.code());
+                Map<String, Object> view = new LinkedHashMap<>();
+                view.put("code", def.code());
+                view.put("type", def.type());
+                view.put("unlocked", def.reqLevel() <= schoolLevel);
+                view.put("reqLevel", def.reqLevel());
+                view.put("level", level);
+                view.put("xp", profile.combatBook.xpOf(def.code()));
+                view.put("xpToNext", level >= content.battleMaxLevel() ? 0 : content.battleXpForNextLevel(level));
+                view.put("slot", order.indexOf(def.code()));
+                skills.add(view);
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("school", school);
+            row.put("level", schoolLevel);
+            row.put("order", order);
+            row.put("skills", skills);
+            schools.add(row);
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("maxLevel", content.battleMaxLevel());
+        view.put("maxSlots", HomesteadCombatBook.MAX_SLOTS);
+        view.put("schools", schools);
+        view.put("levelUps", profile.combatBook.takeLevelUps());
+        return view;
+    }
+
+    /** 主动技能的内容视图(名称/描述/数值/解锁门槛),前端拼技能面板与日志文案 */
+    private static Map<String, Object> battleSkillView(BattleSkillDef def) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("code", def.code());
+        view.put("school", def.school());
+        view.put("type", def.type());
+        view.put("name", def.name());
+        view.put("nameEn", def.nameEn());
+        view.put("desc", def.desc());
+        view.put("descEn", def.descEn());
+        view.put("icon", def.icon());
+        view.put("mp", def.mp());
+        view.put("cdTurns", def.cdTurns());
+        view.put("castTurns", def.castTurns());
+        view.put("powerBp", def.powerBp());
+        view.put("turns", def.turns());
+        view.put("reqLevel", def.reqLevel());
+        view.put("perLevelBp", def.perLevelBp());
+        List<Map<String, Object>> effects = new ArrayList<>();
+        for (BattleSkillDef.Effect effect : def.effects()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("stat", effect.stat());
+            one.put("valueBp", effect.valueBp());
+            one.put("turns", effect.turns());
+            effects.add(one);
+        }
+        view.put("effects", effects);
+        return view;
     }
 
     private long useCombatMeal(Profile profile, long max, long missing) {
@@ -3897,12 +4109,13 @@ public class HomesteadService {
         // Each route uses one skill, one loadout and a single encounter timestamp.
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         String equipment = null;
+        beginBattle(profile, "DUNGEON", regionCode, monster, region.skill(), at);
         for (String code : targets) {
             ActionDef action = content.action(code);
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
             boolean boss = region.boss().equals(code);
             var outcome = fight(profile, action, loadout, skill.getLevel(), powerBp, waveSeed, max, at,
-                    waves.size() == 14, region.tier());
+                    waves.size() == 14, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
             waves.add(new HomesteadCampaign.Wave(code, boss, outcome));
             if (!outcome.won()) {
                 if (monster != null) xp += Math.max(1, action.xp() * 3 / 10);
@@ -3957,6 +4170,7 @@ public class HomesteadService {
             profile.player.setActionProgressMs(0L);
         }
         saveCampaign(profile);
+        saveBattle(profile);
         playerMapper.updateProgress(profile.player);
         return report;
     }
@@ -4158,6 +4372,8 @@ public class HomesteadService {
         out.put("questClaim", profile.lastQuestClaim);
         out.put("bonus", bonusView);
         out.put("campaign", campaignView(profile));
+        out.put("battle", battleView(profile));
+        out.put("combatSkills", combatSkillsView(profile));
         out.put("index", HomesteadIndex.compute(levelMap(profile.skills), nz(player.getCoins()),
                 qtyMap(profile.items), content));
         out.put("serverNow", nowMs);
@@ -4854,6 +5070,23 @@ public class HomesteadService {
             skills.add(view);
         }
         out.put("skills", skills);
+
+        List<Map<String, Object>> battleSkills = new ArrayList<>();
+        for (BattleSkillDef def : content.battleSkills()) {
+            battleSkills.add(battleSkillView(def));
+        }
+        out.put("battleSkills", battleSkills);
+        List<Map<String, Object>> monsterSkills = new ArrayList<>();
+        for (BattleSkillDef def : content.monsterSkills()) {
+            monsterSkills.add(battleSkillView(def));
+        }
+        out.put("battleMonsterSkills", monsterSkills);
+        out.put("battleMaxLevel", content.battleMaxLevel());
+        List<Integer> battleXp = new ArrayList<>();
+        for (int level = 1; level < content.battleMaxLevel(); level++) {
+            battleXp.add(content.battleXpForNextLevel(level));
+        }
+        out.put("battleXpToNext", battleXp);
 
         List<Map<String, Object>> items = new ArrayList<>();
         for (ItemDef def : content.items()) {

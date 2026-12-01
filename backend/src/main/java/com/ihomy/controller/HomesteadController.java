@@ -6,6 +6,7 @@ import com.ihomy.common.ResultCode;
 import com.ihomy.dto.HomesteadActionDTO;
 import com.ihomy.dto.HomesteadBuildingDTO;
 import com.ihomy.dto.HomesteadCarryDTO;
+import com.ihomy.dto.HomesteadCombatDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
 import com.ihomy.dto.HomesteadConvertDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
@@ -101,6 +102,23 @@ public class HomesteadController {
     public Result<Map<String, Object>> ackService(@RequestParam(required = false) String id) {
         LoginUser user = current();
         return Result.success(homesteadService.ackService(user.getUserId(), user.getFamilyId(), id));
+    }
+
+    @Operation(summary = "领取对局回放日志(播放完清空)")
+    @PostMapping("/battle/ack")
+    public Result<Map<String, Object>> ackBattle(@RequestParam(required = false) String id) {
+        LoginUser user = current();
+        return Result.success(homesteadService.ackBattle(user.getUserId(), user.getFamilyId(), id));
+    }
+
+    @Operation(summary = "保存某一流派的主动技能栏顺序")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "调整战斗技能栏")
+    @PostMapping("/combat/skills")
+    public Result<Map<String, Object>> saveCombatSkills(@RequestBody @Valid HomesteadCombatDTO dto,
+                                                        @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.saveCombatSlots(
+                user.getUserId(), user.getFamilyId(), dto.getSchool(), dto.getSlots(), opId));
     }
 
     @Operation(summary = "收工回到空闲")

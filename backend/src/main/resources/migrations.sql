@@ -4678,3 +4678,19 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE service_job_stmt FROM @ddl;
 EXECUTE service_job_stmt;
 DEALLOCATE PREPARE service_job_stmt;
+
+-- 瓦舍炊烟主动战斗技能:各流派技能栏顺序、技能等级与施放熟练度(JSON 信封)。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'combat_skills'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN combat_skills JSON DEFAULT NULL');
+PREPARE combat_skills_stmt FROM @ddl;
+EXECUTE combat_skills_stmt;
+DEALLOCATE PREPARE combat_skills_stmt;
+
+-- 瓦舍炊烟对局回放:最近一场战斗的逐回合日志(副本十五波或挂机一场),前端播放后 ack 清空。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'battle_log'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN battle_log JSON DEFAULT NULL');
+PREPARE battle_log_stmt FROM @ddl;
+EXECUTE battle_log_stmt;
+DEALLOCATE PREPARE battle_log_stmt;

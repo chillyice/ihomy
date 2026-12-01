@@ -1,0 +1,120 @@
+// 小院慢生活·战斗回放:展示侧纯函数。
+// 服务端把每场对局压成有界事件行 [回合, 出手者(0 你 / 1 敌), 类型码, 技能码, 数值, 血量, 蓝量],
+// 这里只把它还原成可播放的画面帧,不做任何数值模拟(伤害/回复/冷却全按日志走,和服务端一致)。
+
+export const EVENT_KIND = Object.freeze({
+  BASIC: 0,
+  SKILL: 1,
+  HEAL: 2,
+  BUFF: 3,
+  DOT: 4,
+  EAT: 5,
+  REFLECT: 6,
+  END: 7,
+})
+
+const ATTACK = 'ATTACK'
+
+/** 带技能码的施放类事件(普攻/干粮/反伤/收尾不算),持续伤害的每轮结算也不算 */
+const CAST_KINDS = new Set([EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF])
+
+/** content 的主动技能表统一成 code → 定义(玩家战斗技能 + 怪物技能模板) */
+export function skillTable(content) {
+  const table = new Map()
+  for (const def of [...(content?.battleSkills || []), ...(content?.battleMonsterSkills || [])]) {
+    if (def?.code) table.set(def.code, def)
+  }
+  return table
+}
+
+/** 血条/蓝条比例(0~1,上限兜底 0 不除零) */
+export function ratio(value, max) {
+  const top = Number(max) || 0
+  if (top <= 0) return 0
+  return Math.min(1, Math.max(0, (Number(value) || 0) / top))
+}
+
+/** 这一下打给了谁:'foe' 敌人挨打、'you' 自己挨打、null 只是增益/回复 */
+export function hitSide(event, def) {
+  const kind = event?.kind
+  const actor = Number(event?.actor) === 1 ? 1 : 0
+  if (kind === EVENT_KIND.DOT || kind === EVENT_KIND.REFLECT) return actor === 0 ? 'foe' : 'you'
+  const attack = kind === EVENT_KIND.BASIC || (kind === EVENT_KIND.SKILL && (!def || def.type === ATTACK))
+  if (!attack) return null
+  return actor === 0 ? 'foe' : 'you'
+}
+
+/**
+ * 把一波战斗还原成逐帧画面:
+ * 帧 = { turn, actor, kind, skill, value, you:{hp,mp}, foe:{hp,mp}, cds:{code:剩余回合} }
+ * 冷却口径同后端:玩家每轮出手先 −1,施放后重置为该技能的 cd_turns。
+ */
+export function waveFrames(wave, table) {
+  const frames = []
+  const cds = {}
+  let youHp = Number(wave?.hp0) || 0
+  let youMp = Number(wave?.mp0) || 0
+  let foeHp = Number(wave?.ehp0) || 0
+  let foeMp = Number(wave?.emp0) || 0
+  let lastTurn = null
+  for (const row of wave?.events || []) {
+    const [turn, actor, kind, skill, value, hp, mp] = Array.isArray(row) ? row : []
+    const def = skill ? table?.get(skill) : null
+    if (actor === 0 && turn !== lastTurn) {
+      lastTurn = turn
+      for (const code of Object.keys(cds)) cds[code] = Math.max(0, cds[code] - 1)
+    }
+    if (actor === 0) {
+      youHp = Math.max(0, Number(hp) || 0)
+      youMp = Math.max(0, Number(mp) || 0)
+    } else {
+      foeHp = Math.max(0, Number(hp) || 0)
+      foeMp = Math.max(0, Number(mp) || 0)
+    }
+    const amount = Number(value) || 0
+    if (skill && CAST_KINDS.has(kind)) cds[skill] = Math.max(0, Number(def?.cdTurns) || 0)
+    if (kind !== EVENT_KIND.END) {
+      const side = hitSide({ kind, actor }, def)
+      if (side === 'foe') foeHp = Math.max(0, foeHp - amount)
+      else if (side === 'you') youHp = Math.max(0, youHp - amount)
+    }
+    frames.push({
+      turn: Number(turn) || 0,
+      actor: actor === 1 ? 1 : 0,
+      kind,
+      skill: skill || '',
+      value: amount,
+      you: { hp: youHp, mp: youMp },
+      foe: { hp: foeHp, mp: foeMp },
+      cds: { ...cds },
+    })
+  }
+  return frames
+}
+
+/** 这一波实际施放过的技能(按首次出现的先后),对局画面的技能栏按它排 */
+export function waveCasts(wave) {
+  const seen = []
+  for (const row of wave?.events || []) {
+    const kind = row?.[2]
+    const code = row?.[3]
+    if (CAST_KINDS.has(kind) && code && !seen.includes(code)) seen.push(code)
+  }
+  return seen
+}
+
+/** 整场对局的合计(波数/胜场/输出/承伤/回合),战报与文字模式共用 */
+export function battleTotals(battle) {
+  const waves = battle?.waves || []
+  let damage = 0
+  let taken = 0
+  let turns = 0
+  let wins = 0
+  for (const wave of waves) {
+    damage += Number(wave?.damage) || 0
+    taken += Number(wave?.taken) || 0
+    turns += Number(wave?.turns) || 0
+    if (wave?.won) wins++
+  }
+  return { waves: waves.length, wins, damage, taken, turns, won: waves.length > 0 && !!waves.at(-1)?.won }
+}

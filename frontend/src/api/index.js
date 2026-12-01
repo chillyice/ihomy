@@ -458,6 +458,10 @@ export const homesteadApi = {
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
   // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
   serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
+  // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清
+  battleAck: (id, opId) => request.post('/game/homestead/battle/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
+  // 主动战斗技能栏:顺序即施放优先级,最多 5 个
+  combatSkills: (school, slots, opId) => request.post('/game/homestead/combat/skills', { school, slots: slots || [] }, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
   convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
   redeemFind: (token, target, opId) =>

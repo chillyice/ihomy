@@ -64,11 +64,20 @@ public class HomesteadContent {
     private final EnhanceDef enhance;
     /** 任务模式内容(quests.json);缺失时任务相关接口整体关闭 */
     private final QuestDef.QuestsFile quests;
+    /** 主动战斗技能(battle-skills.json):通用 6 门 + 各流派 6 门,等级上限与生活技能分离 */
+    private final List<BattleSkillDef> battleSkills;
+    private final Map<String, BattleSkillDef> battleSkillByCode;
+    private final int battleMaxLevel;
+    private final int[] battleXpToNext;
+    /** 怪物技能模板(按 battle.kind 取,不单独入库) */
+    private final List<BattleSkillDef> monsterSkills;
+    private final Map<String, BattleSkillDef> monsterSkillByCode;
     private final String contentVersion;
 
     public HomesteadContent() {
         ObjectMapper mapper = new ObjectMapper();
         SkillsFile skillsFile;
+        BattleSkillsFile battleFile;
         EquipmentFile equipmentFile;
         ExpeditionsFile expeditionsFile;
         try {
@@ -92,6 +101,7 @@ public class HomesteadContent {
             this.shops = List.copyOf(expeditionsFile.shop());
             this.enhance = loadOptional(mapper, "enhance.json", EnhanceDef.class);
             this.quests = loadOptional(mapper, "quests.json", QuestDef.QuestsFile.class);
+            battleFile = load(mapper, "battle-skills.json", BattleSkillsFile.class);
         } catch (Exception e) {
             throw new IllegalStateException("homestead content 加载失败:检查 resources/content/homestead/*.json", e);
         }
@@ -113,6 +123,26 @@ public class HomesteadContent {
             this.xpToNext[i] = (int) v;
         }
         this.skillByCode = index(skills, SkillDef::code, "skill");
+        if (battleFile == null || battleFile.skills() == null || battleFile.skills().isEmpty()) {
+            throw new IllegalStateException("homestead content 非法:battle-skills.json 缺少 skills");
+        }
+        this.battleSkills = List.copyOf(battleFile.skills());
+        this.monsterSkills = battleFile.monsterSkills() == null ? List.of() : List.copyOf(battleFile.monsterSkills());
+        this.battleMaxLevel = battleFile.maxLevel();
+        List<Long> battleXpList = battleFile.xpToNext();
+        if (battleXpList == null || battleXpList.size() != Math.max(0, battleMaxLevel - 1)) {
+            throw new IllegalStateException("homestead content 非法:battle xp_to_next 长度应为 max_level-1");
+        }
+        this.battleXpToNext = new int[battleXpList.size()];
+        for (int i = 0; i < battleXpList.size(); i++) {
+            long v = battleXpList.get(i);
+            if (v <= 0 || v > Integer.MAX_VALUE) {
+                throw new IllegalStateException("homestead content 非法:battle xp_to_next 第 " + (i + 1) + " 项越界");
+            }
+            this.battleXpToNext[i] = (int) v;
+        }
+        this.battleSkillByCode = index(battleSkills, BattleSkillDef::code, "battle_skill");
+        this.monsterSkillByCode = index(monsterSkills, BattleSkillDef::code, "monster_skill");
         this.itemByCode = index(items, ItemDef::code, "item");
         this.itemTiers = new HomesteadItemTiers(skills, items, actions);
         this.actionByCode = index(actions, ActionDef::code, "action");
@@ -168,6 +198,14 @@ public class HomesteadContent {
             @JsonProperty("max_level") int maxLevel,
             @JsonProperty("xp_to_next") List<Long> xpToNext,
             @JsonProperty("skills") List<SkillDef> skills) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record BattleSkillsFile(
+            @JsonProperty("max_level") int maxLevel,
+            @JsonProperty("xp_to_next") List<Long> xpToNext,
+            @JsonProperty("monster_skills") List<BattleSkillDef> monsterSkills,
+            @JsonProperty("skills") List<BattleSkillDef> skills) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -529,6 +567,112 @@ public class HomesteadContent {
         validateExpeditions();
         validateNewRules();
         validateQuests();
+        validateBattleSkills();
+    }
+
+    /**
+     * 主动战斗技能规则:通用恰好 6 门、每流派至少 6 门,冷却/蓝耗/门槛合法,
+     * 增益条目只能引用引擎认识的属性;怪物模板按 battle.kind 使用,重击/硬甲/汲取必须齐全。
+     */
+    private void validateBattleSkills() {
+        Set<String> types = Set.of(BattleSkillDef.TYPE_ATTACK, BattleSkillDef.TYPE_HEAL,
+                BattleSkillDef.TYPE_RESTORE, BattleSkillDef.TYPE_BUFF, BattleSkillDef.TYPE_DEBUFF,
+                BattleSkillDef.TYPE_DOT);
+        Set<String> stats = Set.of(BattleSkillDef.STAT_SPEED, BattleSkillDef.STAT_ATTACK,
+                BattleSkillDef.STAT_DEFENSE, BattleSkillDef.STAT_EVADE, BattleSkillDef.STAT_CRIT,
+                BattleSkillDef.STAT_GUARD, BattleSkillDef.STAT_REFLECT, BattleSkillDef.STAT_EXPOSE,
+                BattleSkillDef.STAT_WEAKEN, BattleSkillDef.STAT_PIERCE, BattleSkillDef.STAT_LIFESTEAL,
+                BattleSkillDef.STAT_HIT, BattleSkillDef.STAT_DISPEL, BattleSkillDef.STAT_HEAL);
+        if (battleMaxLevel < 2 || battleMaxLevel > 99) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 max_level 越界");
+        }
+        Map<String, Integer> counts = new HashMap<>();
+        Map<String, Integer> previousReq = new HashMap<>();
+        for (BattleSkillDef def : battleSkills) {
+            validateBattleSkill(def, types, stats, false);
+            if (!Set.of(BattleSkillDef.SCHOOL_COMMON, BattleSkillDef.SCHOOL_HUNT,
+                    BattleSkillDef.SCHOOL_WARD, BattleSkillDef.SCHOOL_EXORCISE).contains(def.school())) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " school=" + def.school());
+            }
+            counts.merge(def.school(), 1, Integer::sum);
+            int previous = previousReq.getOrDefault(def.school(), 0);
+            if (def.reqLevel() < previous) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " req_level 未递增");
+            }
+            previousReq.put(def.school(), def.reqLevel());
+        }
+        if (counts.getOrDefault(BattleSkillDef.SCHOOL_COMMON, 0) != 6) {
+            throw new IllegalStateException("homestead content 非法:通用战斗技能应为 6 门");
+        }
+        for (String school : List.of(BattleSkillDef.SCHOOL_HUNT, BattleSkillDef.SCHOOL_WARD,
+                BattleSkillDef.SCHOOL_EXORCISE)) {
+            if (counts.getOrDefault(school, 0) < 6) {
+                throw new IllegalStateException("homestead content 非法:流派 " + school + " 战斗技能少于 6 门");
+            }
+        }
+        for (BattleSkillDef def : monsterSkills) {
+            validateBattleSkill(def, types, stats, true);
+            if (!BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) {
+                throw new IllegalStateException("homestead content 非法:怪物技能 " + def.code() + " school=" + def.school());
+            }
+        }
+        for (String code : List.of("MON_HEAVY", "MON_GUARD", "MON_DRAIN")) {
+            if (!monsterSkillByCode.containsKey(code)) {
+                throw new IllegalStateException("homestead content 非法:缺少怪物技能模板 " + code);
+            }
+        }
+    }
+
+    private void validateBattleSkill(BattleSkillDef def, Set<String> types, Set<String> stats, boolean monster) {
+        if (!types.contains(def.type())) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " type=" + def.type());
+        }
+        if (def.mp() < 0 || def.mp() > 500) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " mp 越界");
+        }
+        if (def.cdTurns() < 1 || def.cdTurns() > 30) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cd_turns 越界");
+        }
+        if (def.castTurns() < 0 || def.castTurns() > 2) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cast_turns 越界");
+        }
+        if (def.perLevelBp() < 0 || def.perLevelBp() > 5000) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " per_level_bp 越界");
+        }
+        if (def.turns() < 0 || def.turns() > 20) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " turns 越界");
+        }
+        if (!monster && (def.reqLevel() < 1 || def.reqLevel() > maxLevel)) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " req_level 越界");
+        }
+        boolean damaging = BattleSkillDef.TYPE_ATTACK.equals(def.type()) || BattleSkillDef.TYPE_DOT.equals(def.type());
+        if (damaging && def.powerBp() <= 0) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " power_bp 缺失");
+        }
+        if ((BattleSkillDef.TYPE_HEAL.equals(def.type()) || BattleSkillDef.TYPE_RESTORE.equals(def.type()))
+                && (def.powerBp() <= 0 || def.powerBp() > 10000)) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 回复倍率越界");
+        }
+        if ((BattleSkillDef.TYPE_DOT.equals(def.type()) || BattleSkillDef.TYPE_BUFF.equals(def.type())
+                || BattleSkillDef.TYPE_DEBUFF.equals(def.type())) && def.turns() <= 0) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少持续回合");
+        }
+        if ((BattleSkillDef.TYPE_BUFF.equals(def.type()) || BattleSkillDef.TYPE_DEBUFF.equals(def.type()))
+                && def.effects().isEmpty()) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少 effects");
+        }
+        for (BattleSkillDef.Effect effect : def.effects()) {
+            if (!stats.contains(effect.stat())) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code()
+                        + " effect=" + effect.stat());
+            }
+            if (Math.abs(effect.valueBp()) > 9000 || effect.valueBp() == 0) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " effect 数值越界");
+            }
+            if (effect.turns() < 1 || effect.turns() > 20) {
+                throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " effect 回合越界");
+            }
+        }
     }
 
     /** Every regular production/combat skill has the same two-slot tier ladder. */
@@ -1307,8 +1451,8 @@ public class HomesteadContent {
     private String computeVersion() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            List<String> names = List.of("actions.json", "buildings.json", "enhance.json", "equipment.json",
-                    "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json");
+            List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
+                    "equipment.json", "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -1346,6 +1490,56 @@ public class HomesteadContent {
 
     public SkillDef skill(String code) {
         return code == null ? null : skillByCode.get(code);
+    }
+
+    public List<BattleSkillDef> battleSkills() {
+        return battleSkills;
+    }
+
+    public BattleSkillDef battleSkill(String code) {
+        return code == null ? null : battleSkillByCode.get(code);
+    }
+
+    /** 怪物技能模板:前端把对局日志里的技能码翻译成名字与图标 */
+    public List<BattleSkillDef> monsterSkills() {
+        return monsterSkills;
+    }
+
+    public int battleMaxLevel() {
+        return battleMaxLevel;
+    }
+
+    /** 主动战斗技能从 level 升到 level+1 需要施放几次;已满级返回 0 */
+    public int battleXpForNextLevel(int level) {
+        return level >= 1 && level <= battleXpToNext.length ? battleXpToNext[level - 1] : 0;
+    }
+
+    /** 某流派可用的主动技能(通用 + 本流派),文件顺序即界面与默认技能栏顺序 */
+    public List<BattleSkillDef> battleSkillsOf(String school) {
+        List<BattleSkillDef> out = new ArrayList<>();
+        for (BattleSkillDef def : battleSkills) {
+            if (BattleSkillDef.SCHOOL_COMMON.equals(def.school()) || def.school().equals(school)) {
+                out.add(def);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * 怪物按 kind 取技能模板:NORMAL 无、ELITE 重击、BOSS 重击 + (法术怪汲取 / 其余硬甲)。
+     * 内容缺模板时 validateBattleSkills 已阻止启动,这里只做取值。
+     */
+    public List<BattleSkillDef> monsterBattleSkills(String kind, AttackType.Group move) {
+        if (kind == null || ActionDef.BATTLE_NORMAL.equals(kind)) {
+            return List.of();
+        }
+        BattleSkillDef heavy = monsterSkillByCode.get("MON_HEAVY");
+        if (ActionDef.BATTLE_ELITE.equals(kind) || heavy == null) {
+            return List.of(heavy);
+        }
+        BattleSkillDef second = move == AttackType.Group.MAGIC
+                ? monsterSkillByCode.get("MON_DRAIN") : monsterSkillByCode.get("MON_GUARD");
+        return List.of(heavy, second);
     }
 
     public List<ItemDef> items() {

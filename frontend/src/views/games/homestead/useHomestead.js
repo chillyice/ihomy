@@ -53,6 +53,7 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { itemRoutes } from '@/utils/games/homesteadItems.js'
+import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
 export function useHomestead() {
   /** 站在页面里对账的节奏:数字 1 秒重画一次,状态 60 秒拉一次(写操作直接回全量状态) */
@@ -1411,8 +1412,9 @@ export function useHomestead() {
       qty: Number(qty) || 0,
     })),
   )
+  // 探险手记的 gear 是实例数组;副本战报里的 gear 是单个编码串(走战场页签),这里只吃数组
   const reportGear = computed(() =>
-    (reportInfo.value?.gear || []).map((row) => ({
+    (Array.isArray(reportInfo.value?.gear) ? reportInfo.value.gear : []).map((row) => ({
       name: pickName(gearMap.value[row.code], locale.value),
       quality: rarityNameOf(row.quality),
       affixText: affixTextOf(row.affixes),
@@ -1534,11 +1536,18 @@ export function useHomestead() {
       openedInfo.value = res.opened
       if (!textMode.value) openedOpen.value = true
     }
-    // 服务做完(或中途停下)的回执:展示一次再确认掉,副本直接弹战报
+    // 服务做完(或中途停下)的回执:展示一次再确认掉,副本切到战场开演
     const done = res.serviceDone
     if (done?.id && done.id !== ackedReceiptId) {
       ackedReceiptId = done.id
       showServiceReceipt(done)
+    }
+    // 主动技能用即成长:熟练度打满自动升级,升级只在发生的那一次快照里出现
+    const ups = res.combatSkills?.levelUps || []
+    if (ups.length) {
+      const names = ups.map((code) => pickName(battleTable.value.get(code), locale.value) || code).join(listSep.value)
+      if (textMode.value) pushTextLog({ text: t('games.homestead.battle.levelUp', { list: names }) })
+      else ElMessage.success(t('games.homestead.battle.levelUp', { list: names }))
     }
   }
 
@@ -1609,10 +1618,14 @@ export function useHomestead() {
     const summary = receipt.summary || {}
     if (receipt.kind === 'DUNGEON' && summary.report) {
       const report = summary.report
+      // 副本的逐回合日志随这次快照一起回来:图形模式直接切到「战场」开演,文字模式只写摘要
+      const totals = battleTotals(battle.value)
       if (textMode.value) {
+        pushTextLog({ text: t('games.homestead.battle.textSummary', { ...totals }) })
         pushTextLog({ text: t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 }) })
       } else {
-        openReport(report)
+        pane.value = 'DUNGEON'
+        dungeonTab.value = 'STAGE'
       }
     } else {
       const text = serviceReceiptText(receipt)
@@ -1715,6 +1728,20 @@ export function useHomestead() {
     })),
   )
   const arenaClock = computed(() => Number(state.value?.serverNow || 0) + elapsedMs.value)
+
+  // ---------- 战斗回放:最近一场的逐回合日志 + 各流派主动技能栏 ----------
+  const battle = computed(() => state.value?.battle || null)
+  const combatSkills = computed(() => state.value?.combatSkills || null)
+  /** 日志里只有技能码,名字/图标/说明从内容表取 */
+  const battleTable = computed(() => skillTable(content.value))
+  /** 副本跑完自动切到「战场」页签;挂机战斗只更新,不抢页签 */
+  const dungeonTab = ref('FIELD')
+  /** 播完确认掉服务端那份日志(不清响应,面板自己留最后一份) */
+  const ackBattle = (id) => {
+    if (id) homesteadApi.battleAck(id).catch(() => {})
+  }
+  const saveCombatSlots = (school, slots) => runOp((key) => homesteadApi.combatSkills(school, slots, key))
+
   /** 整轮副本也要走完行程才发战报:开工只占工作位,行程结束回执里带 report */
   async function runDungeon(region, monster = null) {
     const before = serviceJob.value
@@ -2249,6 +2276,13 @@ export function useHomestead() {
     runDungeon,
     actionMap,
     gearMap,
+    battle,
+    combatSkills,
+    battleTable,
+    dungeonTab,
+    ackBattle,
+    saveCombatSlots,
+    skillName,
     loadState,
     pickName,
     bpToPercent,

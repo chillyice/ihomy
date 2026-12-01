@@ -14,6 +14,7 @@
         `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
         `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
         `service_job` AS `serviceJob`,
+        `combat_skills` AS `combatSkills`, `battle_log` AS `battleLog`,
         `content_version` AS `contentVersion`,
         `created_at` AS `createdAt`, `updated_at` AS `updatedAt`
     </sql>
@@ -119,6 +120,8 @@
             `gear_craft_tier`    = #{gearCraftTier},
             `combat_journal`     = #{combatJournal},
             `service_job`        = #{serviceJob},
+            `combat_skills`      = #{combatSkills},
+            `battle_log`         = #{battleLog},
             `active_hand`        = COALESCE(#{activeHand}, 'WEAPON'),
             `content_version`    = #{contentVersion}
         WHERE `user_id` = #{userId}

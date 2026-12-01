@@ -1,0 +1,609 @@
+{
+  "comment": "主动战斗技能:通用 6 门全流派可用，HUNT/WARD/EXORCISE 各 6 门只在本流派战斗中出现。技能栏 5 槽按玩家编排顺序寻找第一个冷却好且蓝量足够的技能，否则普攻。mp 为蓝耗，cd_turns 为施放后跳过的己方回合数，cast_turns 为施放后需要硬直的己方回合数，power_bp 为伤害/治疗/回蓝倍率(基点)，per_level_bp 为每级增量，req_level 为对应生活技能等级门槛。",
+  "max_level": 10,
+  "xp_to_next": [
+    3,
+    5,
+    8,
+    12,
+    16,
+    21,
+    27,
+    34,
+    42
+  ],
+  "monster_skills": [
+    {
+      "code": "MON_HEAVY",
+      "school": "MONSTER",
+      "type": "ATTACK",
+      "name": "重击",
+      "name_en": "Heavy blow",
+      "desc": "蓄力砸下的一击，伤害高于寻常招式。",
+      "desc_en": "A delayed crushing strike.",
+      "icon": "💢",
+      "mp": 8,
+      "cd_turns": 3,
+      "cast_turns": 0,
+      "power_bp": 15000,
+      "turns": 0,
+      "req_level": 0,
+      "per_level_bp": 0
+    },
+    {
+      "code": "MON_GUARD",
+      "school": "MONSTER",
+      "type": "BUFF",
+      "name": "硬甲",
+      "name_en": "Hardened hide",
+      "desc": "绷紧甲壳，短时间大幅减伤。",
+      "desc_en": "Braces its shell to soften blows.",
+      "icon": "🪨",
+      "mp": 6,
+      "cd_turns": 8,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 0,
+      "per_level_bp": 0,
+      "effects": [
+        {
+          "stat": "GUARD",
+          "value_bp": 3000,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "MON_DRAIN",
+      "school": "MONSTER",
+      "type": "ATTACK",
+      "name": "汲取",
+      "name_en": "Drain",
+      "desc": "吸走伤口里的生气，替自己回复少量生命。",
+      "desc_en": "Siphons a little life from the wound.",
+      "icon": "🩸",
+      "mp": 8,
+      "cd_turns": 5,
+      "cast_turns": 0,
+      "power_bp": 12000,
+      "turns": 0,
+      "req_level": 0,
+      "per_level_bp": 0,
+      "effects": [
+        {
+          "stat": "LIFESTEAL",
+          "value_bp": 5000,
+          "turns": 1
+        }
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "code": "COMMON_STRIKE",
+      "school": "COMMON",
+      "type": "ATTACK",
+      "name": "奋力一击",
+      "name_en": "Power strike",
+      "desc": "把全身力气压在一击上，伤害为普攻的 180%。",
+      "desc_en": "Puts the whole body behind one blow.",
+      "icon": "💥",
+      "mp": 12,
+      "cd_turns": 2,
+      "cast_turns": 0,
+      "power_bp": 18000,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 600
+    },
+    {
+      "code": "COMMON_GALE",
+      "school": "COMMON",
+      "type": "BUFF",
+      "name": "疾风步",
+      "name_en": "Gale step",
+      "desc": "步法转快，短时间内攻速提高 30%。",
+      "desc_en": "Quicken the feet for a while.",
+      "icon": "🌀",
+      "mp": 10,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 1,
+      "per_level_bp": 200,
+      "effects": [
+        {
+          "stat": "SPEED",
+          "value_bp": 3000,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "COMMON_FURY",
+      "school": "COMMON",
+      "type": "BUFF",
+      "name": "战意",
+      "name_en": "Battle fury",
+      "desc": "提起战意，攻击提高 25%。",
+      "desc_en": "Raises attack for a short while.",
+      "icon": "🔥",
+      "mp": 10,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 5,
+      "req_level": 1,
+      "per_level_bp": 250,
+      "effects": [
+        {
+          "stat": "ATTACK",
+          "value_bp": 2500,
+          "turns": 5
+        }
+      ]
+    },
+    {
+      "code": "COMMON_BULWARK",
+      "school": "COMMON",
+      "type": "BUFF",
+      "name": "铁壁",
+      "name_en": "Iron wall",
+      "desc": "收势架挡，受到伤害降低 30%。",
+      "desc_en": "Set the guard to blunt blows.",
+      "icon": "🛡️",
+      "mp": 10,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 5,
+      "req_level": 1,
+      "per_level_bp": 250,
+      "effects": [
+        {
+          "stat": "DEFENSE",
+          "value_bp": 3000,
+          "turns": 5
+        }
+      ]
+    },
+    {
+      "code": "COMMON_HEAL",
+      "school": "COMMON",
+      "type": "HEAL",
+      "name": "疗伤",
+      "name_en": "Mend wounds",
+      "desc": "按住伤口，回复 20% 生命。",
+      "desc_en": "Restores part of your health.",
+      "icon": "✨",
+      "mp": 16,
+      "cd_turns": 4,
+      "cast_turns": 0,
+      "power_bp": 2000,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 200
+    },
+    {
+      "code": "COMMON_FOCUS",
+      "school": "COMMON",
+      "type": "RESTORE",
+      "name": "凝神",
+      "name_en": "Focus",
+      "desc": "收心凝神，回复 25% 蓝量。",
+      "desc_en": "Breathe and recover mana.",
+      "icon": "🔵",
+      "mp": 0,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 2500,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 300
+    },
+    {
+      "code": "HUNT_AIM",
+      "school": "HUNT",
+      "type": "ATTACK",
+      "name": "瞄准射击",
+      "name_en": "Aimed shot",
+      "desc": "屏息瞄准，伤害 150% 且本击命中大幅提高。",
+      "desc_en": "A steady shot with surer aim.",
+      "icon": "🎯",
+      "mp": 14,
+      "cd_turns": 2,
+      "cast_turns": 0,
+      "power_bp": 15000,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 500,
+      "effects": [
+        {
+          "stat": "HIT",
+          "value_bp": 2000,
+          "turns": 1
+        }
+      ]
+    },
+    {
+      "code": "HUNT_PIERCE",
+      "school": "HUNT",
+      "type": "ATTACK",
+      "name": "贯甲箭",
+      "name_en": "Armor-piercing bolt",
+      "desc": "挑甲缝下手，本击无视一半物抗。",
+      "desc_en": "Slips half the resistance.",
+      "icon": "🏹",
+      "mp": 16,
+      "cd_turns": 4,
+      "cast_turns": 0,
+      "power_bp": 13000,
+      "turns": 0,
+      "req_level": 13,
+      "per_level_bp": 500,
+      "effects": [
+        {
+          "stat": "PIERCE",
+          "value_bp": 5000,
+          "turns": 1
+        }
+      ]
+    },
+    {
+      "code": "HUNT_SNARE",
+      "school": "HUNT",
+      "type": "DEBUFF",
+      "name": "绊索",
+      "name_en": "Snare",
+      "desc": "收紧绊索，对手攻速降低 40%。",
+      "desc_en": "Slows the foe with a trip line.",
+      "icon": "🪢",
+      "mp": 12,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 13,
+      "per_level_bp": 250,
+      "effects": [
+        {
+          "stat": "SPEED",
+          "value_bp": -4000,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "HUNT_MARK",
+      "school": "HUNT",
+      "type": "DEBUFF",
+      "name": "猎标记",
+      "name_en": "Hunter's mark",
+      "desc": "在对手身上做下记号，其受到的伤害提高 20%。",
+      "desc_en": "The marked foe takes extra damage.",
+      "icon": "🐾",
+      "mp": 12,
+      "cd_turns": 8,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 5,
+      "req_level": 25,
+      "per_level_bp": 300,
+      "effects": [
+        {
+          "stat": "EXPOSE",
+          "value_bp": 2000,
+          "turns": 5
+        }
+      ]
+    },
+    {
+      "code": "HUNT_HOUND",
+      "school": "HUNT",
+      "type": "DOT",
+      "name": "猎犬撕咬",
+      "name_en": "Hound's bite",
+      "desc": "放出猎犬缠住对手，连续三回合持续掉血。",
+      "desc_en": "The hound worries the foe for three turns.",
+      "icon": "🐕",
+      "mp": 16,
+      "cd_turns": 5,
+      "cast_turns": 0,
+      "power_bp": 5000,
+      "turns": 3,
+      "req_level": 25,
+      "per_level_bp": 400
+    },
+    {
+      "code": "HUNT_KING",
+      "school": "HUNT",
+      "type": "ATTACK",
+      "name": "兽王号令",
+      "name_en": "Beast king's call",
+      "desc": "一声号令，伤害 260% 且本击更容易暴击。",
+      "desc_en": "A rallying roar that lands hard.",
+      "icon": "👑",
+      "mp": 28,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 26000,
+      "turns": 0,
+      "req_level": 50,
+      "per_level_bp": 700,
+      "effects": [
+        {
+          "stat": "CRIT",
+          "value_bp": 2500,
+          "turns": 1
+        }
+      ]
+    },
+    {
+      "code": "WARD_BASH",
+      "school": "WARD",
+      "type": "ATTACK",
+      "name": "盾击",
+      "name_en": "Shield bash",
+      "desc": "盾沿砸出，造成伤害并短时提高自身防护。",
+      "desc_en": "A blow that firms up your guard.",
+      "icon": "🔨",
+      "mp": 14,
+      "cd_turns": 3,
+      "cast_turns": 0,
+      "power_bp": 12000,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "DEFENSE",
+          "value_bp": 1500,
+          "turns": 2
+        }
+      ]
+    },
+    {
+      "code": "WARD_VIGIL",
+      "school": "WARD",
+      "type": "BUFF",
+      "name": "警戒",
+      "name_en": "Vigil",
+      "desc": "耳听八方，闪避提高 25%。",
+      "desc_en": "Watch every shadow for a while.",
+      "icon": "👁️",
+      "mp": 12,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 13,
+      "per_level_bp": 250,
+      "effects": [
+        {
+          "stat": "EVADE",
+          "value_bp": 2500,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "WARD_RIPOSTE",
+      "school": "WARD",
+      "type": "BUFF",
+      "name": "反击姿态",
+      "name_en": "Riposte",
+      "desc": "摆出反击架势，受击时反弹 30% 伤害。",
+      "desc_en": "Returns part of every blow.",
+      "icon": "⚔️",
+      "mp": 14,
+      "cd_turns": 7,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 5,
+      "req_level": 13,
+      "per_level_bp": 250,
+      "effects": [
+        {
+          "stat": "REFLECT",
+          "value_bp": 3000,
+          "turns": 5
+        }
+      ]
+    },
+    {
+      "code": "WARD_LANTERN",
+      "school": "WARD",
+      "type": "HEAL",
+      "name": "长灯",
+      "name_en": "Long lantern",
+      "desc": "灯下歇一口气，回复 25% 生命。",
+      "desc_en": "A breath under the lantern light.",
+      "icon": "🏮",
+      "mp": 18,
+      "cd_turns": 5,
+      "cast_turns": 0,
+      "power_bp": 2500,
+      "turns": 0,
+      "req_level": 25,
+      "per_level_bp": 200
+    },
+    {
+      "code": "WARD_ORDERS",
+      "school": "WARD",
+      "type": "BUFF",
+      "name": "守夜号令",
+      "name_en": "Night watch orders",
+      "desc": "号令一出，攻击与防护同时提高 20%。",
+      "desc_en": "Attack and guard both rise.",
+      "icon": "🚩",
+      "mp": 24,
+      "cd_turns": 10,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 25,
+      "per_level_bp": 200,
+      "effects": [
+        {
+          "stat": "ATTACK",
+          "value_bp": 2000,
+          "turns": 4
+        },
+        {
+          "stat": "DEFENSE",
+          "value_bp": 2000,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "WARD_BASTION",
+      "school": "WARD",
+      "type": "BUFF",
+      "name": "铜墙铁壁",
+      "name_en": "Bastion",
+      "desc": "站稳如城，三回合内减伤一半。",
+      "desc_en": "Half of every blow is turned aside.",
+      "icon": "🧱",
+      "mp": 30,
+      "cd_turns": 12,
+      "cast_turns": 1,
+      "power_bp": 0,
+      "turns": 3,
+      "req_level": 50,
+      "per_level_bp": 300,
+      "effects": [
+        {
+          "stat": "GUARD",
+          "value_bp": 5000,
+          "turns": 3
+        }
+      ]
+    },
+    {
+      "code": "EXORCISE_TALISMAN",
+      "school": "EXORCISE",
+      "type": "ATTACK",
+      "name": "符咒",
+      "name_en": "Talisman",
+      "desc": "掷出符咒，法术伤害为普攻的 160%。",
+      "desc_en": "A thrown ward that bites.",
+      "icon": "📜",
+      "mp": 14,
+      "cd_turns": 2,
+      "cast_turns": 0,
+      "power_bp": 16000,
+      "turns": 0,
+      "req_level": 1,
+      "per_level_bp": 500
+    },
+    {
+      "code": "EXORCISE_FIRE",
+      "school": "EXORCISE",
+      "type": "ATTACK",
+      "name": "净火",
+      "name_en": "Cleansing fire",
+      "desc": "以净火燎过，造成伤害并驱散对手的增益。",
+      "desc_en": "Burns away the foe's blessings.",
+      "icon": "🕯️",
+      "mp": 18,
+      "cd_turns": 4,
+      "cast_turns": 0,
+      "power_bp": 13000,
+      "turns": 0,
+      "req_level": 13,
+      "per_level_bp": 500,
+      "effects": [
+        {
+          "stat": "DISPEL",
+          "value_bp": 1,
+          "turns": 1
+        }
+      ]
+    },
+    {
+      "code": "EXORCISE_CALM",
+      "school": "EXORCISE",
+      "type": "DEBUFF",
+      "name": "镇魂",
+      "name_en": "Soul calm",
+      "desc": "一声镇魂，对手攻击降低 25%。",
+      "desc_en": "Quiets the foe's fury.",
+      "icon": "🔔",
+      "mp": 14,
+      "cd_turns": 6,
+      "cast_turns": 0,
+      "power_bp": 0,
+      "turns": 4,
+      "req_level": 13,
+      "per_level_bp": 300,
+      "effects": [
+        {
+          "stat": "WEAKEN",
+          "value_bp": 2500,
+          "turns": 4
+        }
+      ]
+    },
+    {
+      "code": "EXORCISE_THUNDER",
+      "school": "EXORCISE",
+      "type": "ATTACK",
+      "name": "引雷",
+      "name_en": "Draw thunder",
+      "desc": "引下一道雷，法术伤害为普攻的 220%。",
+      "desc_en": "Calls down a bolt of thunder.",
+      "icon": "⚡",
+      "mp": 24,
+      "cd_turns": 5,
+      "cast_turns": 0,
+      "power_bp": 22000,
+      "turns": 0,
+      "req_level": 25,
+      "per_level_bp": 600
+    },
+    {
+      "code": "EXORCISE_BREATH",
+      "school": "EXORCISE",
+      "type": "RESTORE",
+      "name": "回气",
+      "name_en": "Recover breath",
+      "desc": "调息回气，回复 30% 蓝量与 10% 生命。",
+      "desc_en": "Recover mana and a little health.",
+      "icon": "🌿",
+      "mp": 0,
+      "cd_turns": 8,
+      "cast_turns": 0,
+      "power_bp": 3000,
+      "turns": 0,
+      "req_level": 25,
+      "per_level_bp": 300,
+      "effects": [
+        {
+          "stat": "HEAL",
+          "value_bp": 1000,
+          "turns": 1
+        }
+      ]
+    },
+    {
+      "code": "EXORCISE_EDICT",
+      "school": "EXORCISE",
+      "type": "ATTACK",
+      "name": "天师敕令",
+      "name_en": "Celestial edict",
+      "desc": "敕令既下，法术伤害为普攻的 300%。",
+      "desc_en": "The edict falls like a verdict.",
+      "icon": "🪬",
+      "mp": 32,
+      "cd_turns": 8,
+      "cast_turns": 1,
+      "power_bp": 30000,
+      "turns": 0,
+      "req_level": 50,
+      "per_level_bp": 800
+    }
+  ]
+}

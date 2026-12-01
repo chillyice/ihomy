@@ -370,7 +370,26 @@
           />
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
-            v-bind="{ campaign, dungeons, arenaClock, runDungeon, actionMap, gearMap, attackStyle, coins, busy, itemName, serviceJob }"
+            v-model:tab="dungeonTab"
+            v-bind="{
+              campaign,
+              dungeons,
+              arenaClock,
+              runDungeon,
+              actionMap,
+              gearMap,
+              attackStyle,
+              coins,
+              busy,
+              itemName,
+              serviceJob,
+              battle,
+              battleTable,
+              combatSkills,
+              skillName,
+              ackBattle,
+              saveCombatSlots,
+            }"
             @inspect="inspectItem"
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
@@ -415,6 +434,13 @@ const {
   runDungeon,
   actionMap,
   gearMap,
+  battle,
+  combatSkills,
+  battleTable,
+  dungeonTab,
+  ackBattle,
+  saveCombatSlots,
+  skillName,
   AUTO_FOCUS,
   loadState,
   pickName,

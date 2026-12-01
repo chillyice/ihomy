@@ -1,0 +1,83 @@
+package com.ihomy.homestead.content;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.List;
+
+/**
+ * 主动战斗技能条目(content/homestead/battle-skills.json),与生活技能(SkillDef)分开:
+ * school = COMMON 全流派可用,HUNT/WARD/EXORCISE 只在本流派战斗中出现,MONSTER 只给怪物模板用。
+ * 数值一律基点(10000 = 100%):power_bp 是伤害/治疗/回蓝倍率,effects 里的 value_bp 是增益/减益幅度。
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record BattleSkillDef(
+        @JsonProperty("code") String code,
+        @JsonProperty("school") String school,
+        @JsonProperty("type") String type,
+        @JsonProperty("name") String name,
+        @JsonProperty("name_en") String nameEn,
+        @JsonProperty("desc") String desc,
+        @JsonProperty("desc_en") String descEn,
+        @JsonProperty("icon") String icon,
+        @JsonProperty("mp") int mp,
+        @JsonProperty("cd_turns") int cdTurns,
+        @JsonProperty("cast_turns") int castTurns,
+        @JsonProperty("power_bp") int powerBp,
+        @JsonProperty("turns") int turns,
+        @JsonProperty("effects") List<Effect> effects,
+        @JsonProperty("req_level") int reqLevel,
+        @JsonProperty("per_level_bp") int perLevelBp) {
+
+    public static final String SCHOOL_COMMON = "COMMON";
+    public static final String SCHOOL_HUNT = "HUNT";
+    public static final String SCHOOL_WARD = "WARD";
+    public static final String SCHOOL_EXORCISE = "EXORCISE";
+    public static final String SCHOOL_MONSTER = "MONSTER";
+
+    public static final String TYPE_ATTACK = "ATTACK";
+    public static final String TYPE_HEAL = "HEAL";
+    public static final String TYPE_RESTORE = "RESTORE";
+    public static final String TYPE_BUFF = "BUFF";
+    public static final String TYPE_DEBUFF = "DEBUFF";
+    public static final String TYPE_DOT = "DOT";
+
+    public static final String STAT_SPEED = "SPEED";
+    public static final String STAT_ATTACK = "ATTACK";
+    public static final String STAT_DEFENSE = "DEFENSE";
+    public static final String STAT_EVADE = "EVADE";
+    public static final String STAT_CRIT = "CRIT";
+    public static final String STAT_GUARD = "GUARD";
+    public static final String STAT_REFLECT = "REFLECT";
+    public static final String STAT_EXPOSE = "EXPOSE";
+    public static final String STAT_WEAKEN = "WEAKEN";
+    public static final String STAT_PIERCE = "PIERCE";
+    public static final String STAT_LIFESTEAL = "LIFESTEAL";
+    public static final String STAT_HIT = "HIT";
+    public static final String STAT_DISPEL = "DISPEL";
+    public static final String STAT_HEAL = "HEAL";
+
+    public BattleSkillDef {
+        effects = effects == null ? List.of() : List.copyOf(effects);
+    }
+
+    /** 单个增益/减益条目;turns 以持有者回合计。 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Effect(
+            @JsonProperty("stat") String stat,
+            @JsonProperty("value_bp") int valueBp,
+            @JsonProperty("turns") int turns) {
+    }
+
+    /** 本场战斗内这条效果的实际命中值:按技能等级成长(1 级不加成) */
+    public int scaledEffect(Effect effect, int level) {
+        int lv = Math.max(1, level);
+        return (int) ((long) effect.valueBp() * (10000L + (long) perLevelBp * (lv - 1)) / 10000);
+    }
+
+    /** 伤害/治疗/回蓝倍率按等级成长 */
+    public int scaledPower(int level) {
+        int lv = Math.max(1, level);
+        return (int) ((long) powerBp * (10000L + (long) perLevelBp * (lv - 1)) / 10000);
+    }
+}
