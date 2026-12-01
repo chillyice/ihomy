@@ -1,5 +1,5 @@
 {
-  "comment": "装备分部位，武器提供战力。每个主线部位有三件制造蓝本和一件掉落蓝本。 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。",
+  "comment": "装备分部位，武器提供战力。每个主线部位有三件制造蓝本和一件掉落蓝本。 效果收益按需求等级分档递增：定向主效果约 250/450/650/850bp（1/37/75/100 级），全局次效果约 100/200/300/450bp；1 级件单项不超过 250bp。强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。",
   "slots": [
     {
       "code": "STRAW_HAT",
@@ -17,7 +17,7 @@
         {
           "kind": "SPEED",
           "target": "ALL",
-          "bp": 800
+          "bp": 150
         }
       ],
       "craft": {
@@ -653,7 +653,7 @@
         {
           "kind": "SPEED",
           "target": "PROCESS",
-          "bp": 800
+          "bp": 250
         }
       ],
       "craft": {
@@ -1314,7 +1314,7 @@
         {
           "kind": "SPEED",
           "target": "ALL",
-          "bp": 400
+          "bp": 150
         }
       ],
       "craft": {
@@ -2616,7 +2616,7 @@
         {
           "kind": "SELL_BONUS",
           "target": "ALL",
-          "bp": 300
+          "bp": 150
         }
       ],
       "craft": {
@@ -3295,7 +3295,7 @@
         {
           "kind": "SPEED",
           "target": "ALL",
-          "bp": 200
+          "bp": 100
         }
       ],
       "craft": {
@@ -3870,7 +3870,7 @@
         {
           "kind": "YIELD",
           "target": "ALL",
-          "bp": 200
+          "bp": 100
         }
       ],
       "craft": {
@@ -4999,7 +4999,7 @@
         {
           "kind": "EFFICIENCY",
           "target": "ALL",
-          "bp": 150
+          "bp": 100
         }
       ],
       "craft": {
@@ -5566,7 +5566,7 @@
         {
           "kind": "XP",
           "target": "ALL",
-          "bp": 200
+          "bp": 100
         }
       ],
       "craft": {
@@ -9162,7 +9162,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 200
         }
       ],
       "craft": {
@@ -9295,7 +9295,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 200
         }
       ],
       "craft": {
@@ -9428,7 +9428,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": null,
@@ -9685,7 +9685,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -9822,7 +9822,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -9967,7 +9967,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -10249,7 +10249,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -10386,7 +10386,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -10531,7 +10531,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -10680,7 +10680,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -10817,7 +10817,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -10958,7 +10958,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -11240,7 +11240,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -11377,7 +11377,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -11522,7 +11522,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -11808,7 +11808,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -11945,7 +11945,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -12090,7 +12090,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -12376,7 +12376,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -12513,7 +12513,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -12658,7 +12658,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -12940,7 +12940,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -13077,7 +13077,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -13222,7 +13222,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -13504,7 +13504,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -13641,7 +13641,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -13782,7 +13782,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -14072,7 +14072,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -14209,7 +14209,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -14350,7 +14350,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -14640,7 +14640,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -14777,7 +14777,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -14918,7 +14918,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {
@@ -15204,7 +15204,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 250
         }
       ],
       "craft": {
@@ -15341,7 +15341,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 400
         }
       ],
       "craft": {
@@ -15482,7 +15482,7 @@
         {
           "kind": "POWER",
           "target": "COMBAT",
-          "bp": 150
+          "bp": 600
         }
       ],
       "craft": {

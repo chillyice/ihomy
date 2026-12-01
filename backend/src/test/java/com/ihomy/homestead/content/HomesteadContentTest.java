@@ -145,6 +145,38 @@ class HomesteadContentTest {
                 assertEquals(1, taskPerFamily.getOrDefault(slot, 0), "任务格件数不符:" + slot));
     }
 
+    /**
+     * 装备收益按需求等级分档:同一部位的四件制造蓝本按等级排序,非离线时长的效果值总和必须严格上升;
+     * 1 级件(初级)单项加成不超过 250bp,避免入门件压过后面几阶。
+     */
+    @Test
+    void gearEffectBudgetGrowsWithRequireLevel() {
+        Map<String, List<EquipmentDef>> crafted = new HashMap<>();
+        CONTENT.equipment().stream()
+                .filter(gear -> HomesteadConst.SOURCE_CRAFT.equals(gear.source()))
+                .filter(gear -> HomesteadConst.GEAR_FAMILIES.contains(gear.slot()))
+                .filter(gear -> !"WEAPON".equals(gear.slot()))
+                .forEach(gear -> crafted.computeIfAbsent(gear.slot(), key -> new java.util.ArrayList<>()).add(gear));
+        assertEquals(HomesteadConst.GEAR_FAMILIES.size() - 1, crafted.size(), "制造蓝本部位不全");
+        crafted.forEach((slot, gears) -> {
+            gears.sort(java.util.Comparator.comparingInt(EquipmentDef::requireLevel));
+            assertEquals(HomesteadConst.GEAR_PER_FAMILY - 1, gears.size(), "部位制造蓝本数量不符:" + slot);
+            int previous = -1;
+            for (EquipmentDef gear : gears) {
+                int budget = gear.effects().stream()
+                        .filter(effect -> !EffectKind.OFFLINE_CAP.equals(effect.kind()))
+                        .mapToInt(EquipmentDef.EffectDef::bp)
+                        .sum();
+                assertTrue(budget > previous, "同部位收益应随等级递增:" + slot + "/" + gear.code());
+                previous = budget;
+                if (gear.requireLevel() < 37) {
+                    gear.effects().forEach(effect -> assertTrue(effect.bp() <= 250,
+                            "初级件单项加成不得超过 250bp:" + gear.code()));
+                }
+            }
+        });
+    }
+
     @Test
     void raritiesSetsAndAffixesAreConsistent() {
         assertEquals(HomesteadConst.QUALITY_COMMON, CONTENT.rarities().get(0).code());

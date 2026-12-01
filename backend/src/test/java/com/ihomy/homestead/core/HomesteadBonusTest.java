@@ -35,21 +35,21 @@ class HomesteadBonusTest {
     void gearEnhanceScalesByStep() {
         HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 0)), Map.of());
-        assertEquals(800, plain.speedBp());
+        assertEquals(150, plain.speedBp());
         // +5 = (10+3×5)/10 = 2.5×
         HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 5)), Map.of());
-        assertEquals(2000, strong.speedBp());
+        assertEquals(375, strong.speedBp());
         // 超过上限按上限算(enhance.json 10 级 → (10+3×10)/10 = 4.0×)
         HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 99)), Map.of());
-        assertEquals(3200, clamped.speedBp());
+        assertEquals(600, clamped.speedBp());
     }
 
     @Test
     void gearTargetFiltersBySkillKind() {
         List<HomesteadBonus.WornGear> apron = List.of(HomesteadBonus.WornGear.plain("CLOTH_APRON", 0));
-        assertEquals(800, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, apron, Map.of())
+        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, apron, Map.of())
                 .speedBp());
         assertEquals(0, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0, apron, Map.of())
                 .speedBp());
@@ -97,10 +97,10 @@ class HomesteadBonusTest {
                 HomesteadBonus.WornGear.plain("CLOTH_APRON", 0));
         // 战斗套按成员名单同时计数(两件都在猎风名单里),但 3 件才触发档位
         assertEquals(Map.of("GROVE", 2, "HUNT", 1), HomesteadBonus.setCounts(CONTENT, two));
-        // 林间 2 件:采集速度 +300。草帽对全部动作 +800,围裙只给加工 +800
-        assertEquals(1100, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
+        // 林间 2 件:采集速度 +300。草帽对全部动作 +150,围裙只给加工 +250
+        assertEquals(450, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
                 .speedBp(), "捡野莓应吃到林间 2 件的采集速度");
-        assertEquals(1600, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
+        assertEquals(400, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
                 .speedBp(), "加工动作只吃两件蓝本自身加成,不该吃采集套装");
 
         List<HomesteadBonus.WornGear> six = List.of(
