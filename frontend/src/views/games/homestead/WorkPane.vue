@@ -134,8 +134,8 @@
       <div class="hs-queue-head">
         <strong>{{ $t('games.homestead.queue.title') }}</strong>
         <span class="hs-queue-slots">{{ $t('games.homestead.queue.slots', { n: queueRows.length, max: queueSlots }) }}</span>
-        <button v-if="queueExpandCost > 0" type="button" class="hs-mini" :disabled="busy" @click="expandQueue()">
-          {{ $t('games.homestead.queue.expand', { n: queueExpandCost }) }}
+        <button v-if="queueExpandCost > 0" type="button" class="hs-mini" :disabled="busy" @click="$emit('gotoShop')">
+          {{ $t('games.homestead.queue.expandShop') }}
         </button>
         <em v-else class="hs-queue-cap">{{ $t('games.homestead.queue.expandMax', { n: queueMax }) }}</em>
       </div>
@@ -165,8 +165,7 @@ const props = defineProps({
   startAction: Function,
   stopAction: Function,
   enqueueAction: Function,
-  expandQueue: Function,
-  /** 动作队列:队头=正在做;格数含队头,初始 1,铜板扩容 */
+  /** 队列扩容挪到集市,这里只留状态与入口 */
   queueRows: Array,
   queueSlots: Number,
   queueMax: Number,
@@ -179,7 +178,7 @@ const props = defineProps({
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
 })
-defineEmits(['inspect'])
+defineEmits(['inspect', 'gotoShop'])
 const chosen = ref('')
 /** 开工/加入队列共用的「执行 x 次」:空或 0 = 不限(做到材料断掉) */
 const runTimes = ref('')

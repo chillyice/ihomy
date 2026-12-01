@@ -260,9 +260,11 @@
           </label>
         </template>
         <template v-else>
-          <p class="hs-empty">{{ $t('games.homestead.gear.loadoutLocked') }}</p>
-          <button type="button" class="hs-mini is-main" :disabled="busy || coins < row.price" @click="buyLoadout(row.index)">
-            {{ $t('games.homestead.gear.loadoutBuy', { n: compact(row.price) }) }}
+          <p class="hs-empty">
+            {{ $t('games.homestead.gear.loadoutLocked') }} · {{ $t('games.homestead.gear.loadoutBuy', { n: compact(row.price) }) }}
+          </p>
+          <button type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('gotoShop')">
+            {{ $t('games.homestead.gear.loadoutShop') }}
           </button>
           <p class="hs-loadout-hint">{{ $t('games.homestead.gear.loadoutStep') }}</p>
         </template>
@@ -493,11 +495,9 @@ const props = defineProps({
   buffRows: { type: Array, default: () => [] },
   buildingRows: { type: Array, default: () => [] },
   busy: Boolean,
-  buyLoadout: Function,
   carryAutoText: String,
   carryBags: { type: Array, default: () => [] },
   carryables: { type: Array, default: () => [] },
-  coins: Number,
   compact: { type: Function, required: true },
   confirmAscend: Function,
   craftWorkHand: Function,
@@ -540,7 +540,7 @@ const props = defineProps({
   wearGear: Function,
   workHands: { type: Object, default: () => ({}) },
 })
-defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect'])
+defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect', 'gotoShop'])
 
 // 工作视图:两只手看工具与副手;战斗视图:两只手看武器实例
 const view = ref('combat')

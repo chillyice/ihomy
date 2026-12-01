@@ -14,6 +14,7 @@ export const yardPages = {
   BAG: 'tabBag',
   CODEX: 'tabCodex',
   GEAR: 'tabGear',
+  SHOP: 'tabShop',
   QUEST: 'tabQuest',
   EXPLORE: 'tabExplore',
   DUNGEON: 'tabDungeon',

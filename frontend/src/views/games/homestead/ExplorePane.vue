@@ -59,34 +59,15 @@
     <span>{{ $t('games.homestead.explore.shop') }}</span>
     <em>{{ $t('games.homestead.explore.shopHint') }}</em>
   </h2>
-  <div class="hs-shop-grid">
-    <article v-for="row in shopRows" :key="row.code" class="hs-shop-item">
-      <header class="hs-shop-head">
-        <b>{{ row.name }}</b>
-        <em>{{ $t('games.homestead.explore.pointsCost', { n: row.points }) }}</em>
-      </header>
-      <p class="hs-craft-line">{{ row.info }}</p>
-      <p v-if="row.desc" class="hs-craft-line">{{ row.desc }}</p>
-      <div class="hs-craft-foot">
-        <span>{{ row.ok ? '' : $t('games.homestead.explore.notEnough') }}</span>
-        <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="openShopQty(row)">
-          {{ $t('games.homestead.explore.exchange') }}
-        </button>
-      </div>
-      <div v-if="shopPanel === row.code" class="hs-qty-panel">
-        <QtyPicker
-          :model-value="shopQty"
-          @update:model-value="$emit('update:shopQty', $event)"
-          :max="shopMax(row)"
-          :unit-price="row.points"
-          :unit="$t('games.homestead.points')"
-        />
-        <button type="button" class="hs-mini is-main" :disabled="busy" @click="confirmExchange(row)">
-          {{ $t('games.homestead.explore.exchange') }}
-        </button>
-      </div>
-    </article>
-  </div>
+  <article class="hs-shop-item">
+    <p class="hs-craft-line">{{ $t('games.homestead.explore.shopMoved') }}</p>
+    <div class="hs-craft-foot">
+      <span>{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
+      <button type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('gotoShop')">
+        {{ $t('games.homestead.explore.toShop') }}
+      </button>
+    </div>
+  </article>
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.history') }}</span>
@@ -105,31 +86,23 @@
 </template>
 
 <script setup>
-// 探险页:区域、兑换所、手记历史;判定与产出全在服务端。
-import QtyPicker from '@/components/games/QtyPicker.vue'
-
-defineEmits(['update:shopQty'])
+// 探险页:区域、手记历史;兑换所挪到集市,这里只留入口。
+defineEmits(['gotoShop'])
 defineProps({
   activeLeft: null,
   activeRegionName: null,
   activeTrip: null,
   busy: null,
   compact: null,
-  confirmExchange: null,
   dispatch: null,
   expResetText: null,
   expedition: null,
   openReport: null,
-  openShopQty: null,
   pad2: null,
   pane: null,
   points: null,
   power: null,
   regionRows: null,
-  shopMax: null,
-  shopPanel: null,
-  shopQty: null,
-  shopRows: null,
   tripHistory: null,
 })
 </script>

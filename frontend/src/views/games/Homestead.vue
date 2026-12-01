@@ -261,7 +261,6 @@
                 startAction,
                 stopAction,
                 enqueueAction,
-                expandQueue,
                 queueRows,
                 queueSlots,
                 queueMax,
@@ -269,6 +268,7 @@
                 queueFull,
               }"
               @inspect="inspectItem"
+              @goto-shop="navigate('SHOP')"
             />
           </template>
           <template v-else-if="pane === 'ENHANCE'">
@@ -338,11 +338,9 @@
               buffRows,
               buildingRows,
               busy,
-              buyLoadout,
               carryAutoText,
               carryBags,
               carryables,
-              coins,
               compact,
               confirmAscend,
               craftWorkHand,
@@ -387,6 +385,7 @@
             v-model:filter-family="filterFamily"
             v-model:ascend-panel="ascendPanel"
             @inspect="inspectItem"
+            @goto-shop="navigate('SHOP')"
           />
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
@@ -396,21 +395,37 @@
               activeTrip,
               busy,
               compact,
-              confirmExchange,
               dispatch,
               expResetText,
               expedition,
               openReport,
-              openShopQty,
               pad2,
               points,
               power,
               regionRows,
+              tripHistory,
+            }"
+            @goto-shop="navigate('SHOP')"
+          />
+          <ShopPane
+            v-else-if="pane === 'SHOP'"
+            v-bind="{
+              busy,
+              buyLoadout,
+              compact,
+              confirmExchange,
+              expandQueue,
+              loadoutMax,
+              loadoutRows,
+              openShopQty,
+              points,
+              queueExpandCost,
+              queueMax,
+              queueSlots,
               shopMax,
               shopPanel,
               shopQty,
               shopRows,
-              tripHistory,
             }"
             v-model:shop-qty="shopQty"
           />
@@ -496,6 +511,7 @@ import WorkshopPane from './homestead/WorkshopPane.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
 import GearPane from './homestead/GearPane.vue'
+import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
 import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
