@@ -71,3 +71,45 @@ export function itemRoutes(content) {
   }
   return routes
 }
+
+/**
+ * 图鉴里「来源 / 用途」这一行该跳到哪:技能进工作页的对应技能,其余进对应页签。
+ * 没有对应功能的返回 null,页面只展示文字不渲染跳转。
+ */
+export function guideTarget(entry) {
+  if (!entry) return null
+  const skill = (code) => (code ? { type: 'skill', code } : null)
+  const pane = (code) => ({ type: 'pane', code })
+  switch (entry.kind) {
+    case 'action':
+    case 'rare':
+      return skill(entry.def?.skill)
+    case 'craft':
+    case 'tool':
+      return skill(entry.def?.craftSkill)
+    case 'building':
+      return pane('YARD')
+    case 'region':
+      return pane('EXPLORE')
+    case 'shop':
+      return pane('SHOP')
+    case 'dungeon':
+    case 'battle':
+      return pane('DUNGEON')
+    case 'research':
+      return pane('WORK')
+    case 'enhance':
+    case 'reroll':
+    case 'refine':
+    case 'crown':
+    case 'ascend':
+    case 'ascendQuality':
+    case 'dismantle':
+      return pane('GEAR')
+    case 'exchange':
+    case 'quest':
+      return pane('QUEST')
+    default:
+      return null
+  }
+}

@@ -2,9 +2,9 @@
 // 物品、工具、装备三类都在这里归并——图鉴查全部,物品栏只取已拥有的那一份。
 
 /** 物品分类的展示顺序(与后端 ItemDef 的分类常量一致,顺序即图鉴分组顺序) */
-export const CODEX_ITEM_CATEGORIES = ['MATERIAL', 'RARE', 'PRODUCT', 'FOOD', 'DRINK', 'SUPPLY', 'BOOSTER', 'REPAIR']
+export const CODEX_ITEM_CATEGORIES = ['MATERIAL', 'RARE', 'PRODUCT', 'FOOD', 'DRINK', 'SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']
 
-/** 图鉴筛选页:全部 + 八类物品 + 工具 + 装备 */
+/** 图鉴筛选页:全部 + 九类物品 + 工具 + 装备 */
 export const CODEX_TABS = ['ALL', ...CODEX_ITEM_CATEGORIES, 'TOOL', 'GEAR']
 
 const CATEGORY_ORDER = new Map(CODEX_TABS.map((key, index) => [key, index]))

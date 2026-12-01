@@ -123,26 +123,68 @@
         @update:model-value="guideCode = ''"
       >
         <template v-if="guide">
-          <p>{{ $t('games.homestead.category.' + guide.category) }}</p>
-          <p v-if="guide.desc" class="hs-item-buff">{{ guide.desc }}</p>
-          <p v-if="guide.owned" class="hs-item-buff">{{ guide.owned }}</p>
+          <p class="hs-guide-head">
+            <span class="hs-guide-kind">{{ $t('games.homestead.category.' + guide.category) }}</span>
+            <span v-if="guide.nameEn" class="hs-guide-en">{{ guide.nameEn }}</span>
+            <span v-if="guide.owned" class="hs-guide-owned">{{ guide.owned }}</span>
+          </p>
+          <p v-if="guide.desc" class="hs-guide-desc">{{ guide.desc }}</p>
+          <dl v-if="guide.meta?.length" class="hs-guide-meta">
+            <div v-for="row in guide.meta" :key="row.label">
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
+          </dl>
           <template v-if="guide.stats?.length">
-            <h3>{{ $t('games.homestead.codex.stats') }}</h3>
-            <ul>
+            <h3 class="hs-guide-title">{{ $t('games.homestead.codex.stats') }}</h3>
+            <ul class="hs-guide-list">
               <li v-for="line in guide.stats" :key="line">{{ line }}</li>
             </ul>
           </template>
           <template v-if="guide.uses.length">
-            <h3>{{ $t('games.homestead.guide.uses') }}</h3>
-            <ul>
-              <li v-for="line in guide.uses" :key="line">{{ line }}</li>
+            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.uses') }}</h3>
+            <ul class="hs-guide-list">
+              <li v-for="line in guide.uses" :key="line.text">
+                <button
+                  v-if="line.target"
+                  type="button"
+                  class="hs-guide-link"
+                  :title="$t('games.homestead.guide.jumpHint')"
+                  @click="guideJump(line.target)"
+                >
+                  {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
+                </button>
+                <span v-else>{{ line.text }}</span>
+              </li>
             </ul>
           </template>
           <template v-if="guide.sources.length">
-            <h3>{{ $t('games.homestead.guide.sources') }}</h3>
-            <ul>
-              <li v-for="line in guide.sources" :key="line">{{ line }}</li>
+            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.sources') }}</h3>
+            <ul class="hs-guide-list">
+              <li v-for="line in guide.sources" :key="line.text">
+                <button
+                  v-if="line.target"
+                  type="button"
+                  class="hs-guide-link"
+                  :title="$t('games.homestead.guide.jumpHint')"
+                  @click="guideJump(line.target)"
+                >
+                  {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
+                </button>
+                <span v-else>{{ line.text }}</span>
+              </li>
             </ul>
+          </template>
+          <template v-if="guide.related?.length">
+            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.related') }}</h3>
+            <div v-for="group in guide.related" :key="group.label" class="hs-guide-related">
+              <p class="hs-guide-related-label">{{ group.label }}</p>
+              <div class="hs-recipe-line">
+                <button v-for="row in group.rows" :key="row.code" type="button" class="hs-mini" @click="inspectItem(row.code)">
+                  {{ row.name }}<template v-if="row.qty"> ×{{ row.qty }}</template>
+                </button>
+              </div>
+            </div>
           </template>
         </template>
       </el-dialog>
@@ -792,6 +834,16 @@ function navigate(code) {
     pane.value = 'WORK'
   } else pane.value = code
 }
+/** 详情里的来源/用途:物品就地换一份详情,技能与页签直接跳过去 */
+function guideJump(target) {
+  if (!target) return
+  if (target.type === 'item') {
+    inspectItem(target.code)
+    return
+  }
+  guideCode.value = ''
+  navigate(target.code)
+}
 /** 任务装备条 → 强化页:带上是哪一件,页内自动选中 */
 function openTaskGearEnhance(gearId) {
   enhanceFocus.value = Number(gearId) || 0
@@ -1388,6 +1440,93 @@ watch([activeSkill, pane, textMode], () => {
   font-size: 10px;
   line-height: 1.4;
   color: var(--gs-accent);
+}
+/* 物品详情:抬头一行品类/英文名/持有,元信息小卡,来源与用途可点着跳转 */
+.hs-guide-desc {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+.hs-guide-title {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.hs-guide-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.hs-guide-kind {
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.hs-guide-en {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.hs-guide-owned {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--gs-accent);
+}
+.hs-guide-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.hs-guide-meta div {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.hs-guide-meta dt {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+.hs-guide-meta dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.hs-guide-list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding-left: 16px;
+}
+.hs-guide-link {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--gs-accent);
+  cursor: pointer;
+}
+.hs-guide-link:hover {
+  border-bottom-style: solid;
+}
+.hs-guide-arrow {
+  margin-left: 2px;
+}
+.hs-guide-related {
+  margin: 0 0 8px;
+}
+.hs-guide-related-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 .hs-item-acts {
   display: flex;

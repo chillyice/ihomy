@@ -55,7 +55,7 @@ import {
  * 结构化约定:返回的都是 ref/computed/函数,页面解构后模板照旧自动解包。
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
-import { itemRoutes } from '@/utils/games/homesteadItems.js'
+import { guideTarget, itemRoutes } from '@/utils/games/homesteadItems.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
@@ -67,7 +67,7 @@ export function useHomestead() {
   const DUE_SYNC_GAP_MS = 1500
   /** 一键最优的四个追求方向(与后端 HomesteadService.AUTO_FOCUS 同口径) */
   const AUTO_FOCUS = ['SPEED', 'XP', 'RARE', 'YIELD']
-  const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR']
+  const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']
 
   const router = useRouter()
   const { t, te, locale } = useI18n()
@@ -529,22 +529,50 @@ export function useHomestead() {
   const guideCode = ref('')
   /** 全量图鉴条目:内容表 + 持有状态,页面图鉴页签与物品栏共用这份 */
   const codex = computed(() => codexEntries(content.value, state.value))
+  /** 跳转目标:技能进工作页的对应技能,物品就地换一份详情 */
+  const skillTarget = (code) => (code ? { type: 'skill', code } : null)
+  /** 制造材料分组:点每一件都能打开它自己的详情 */
+  const materialGroup = (materials) => {
+    const rows = (materials || [])
+      .map((one) => ({ code: one.item, name: itemName(one.item), qty: Number(one.qty) || 0 }))
+      .filter((row) => row.code)
+    return rows.length ? [{ label: t('games.homestead.guide.materials'), rows }] : []
+  }
   /** 工具详情:来源是「哪个工坊制造升阶」,用途是「给哪门技能用」,效果按阶累加 */
   const toolGuide = (tool) => {
     const tier = tierByTool.value[tool.code] || 0
     const steps = tool.steps || []
+    const step = steps[Math.max(tier - 1, 0)]
     return {
       name: toolName(tool, tier),
+      nameEn: tool.nameEn || '',
+      kind: 'TOOL',
       category: 'TOOL',
       desc: pickDesc(tool, locale.value),
       owned: tier > 0 ? t('games.homestead.codex.ownedTool', { n: tier }) : t('games.homestead.codex.notOwned'),
+      meta: [
+        {
+          label: t('games.homestead.level'),
+          value: tier > 0 ? t('games.homestead.guide.toolTierValue', { n: tier }) : t('games.homestead.codex.notOwned'),
+        },
+        { label: t('games.homestead.guide.price'), value: t('games.homestead.guide.noPrice') },
+      ],
       stats: [
         t('games.homestead.codex.toolSkill', { skill: skillName(tool.skill) }),
         t('games.homestead.codex.toolTiers', { n: steps.length }),
         ...(tool.effects || []).map(effectText),
       ].filter(Boolean),
-      sources: [t('games.homestead.codex.toolSource', { skill: skillName(tool.craftSkill) })],
-      uses: [t('games.homestead.codex.toolUse', { skill: skillName(tool.skill) })],
+      sources: [
+        {
+          text: t('games.homestead.codex.toolSource', { skill: skillName(tool.craftSkill) }),
+          target: guideTarget({ kind: 'tool', def: tool }),
+        },
+      ],
+      uses: [
+        { text: t('games.homestead.codex.toolUse', { skill: skillName(tool.skill) }), target: skillTarget(tool.skill) },
+        { text: t('games.homestead.guide.enhance'), target: guideTarget({ kind: 'enhance' }) },
+      ],
+      related: materialGroup(step?.materials),
     }
   }
   /** 装备详情:部位/套装/战力/效果在前,来源区分制造与掉落,用途给强化、分解与卖出 */
@@ -552,20 +580,39 @@ export function useHomestead() {
     const owned = ownedByCode.value[gear.code] || 0
     const bestSell = gearBestSell.value[gear.code] || 0
     const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
+    const craftSkill = gear.craftSkill || gear.craft?.skill
     return {
       name: pickName(gear, locale.value),
+      nameEn: gear.nameEn || '',
+      kind: 'GEAR',
       category: 'GEAR',
       desc: pickDesc(gear, locale.value),
       owned: owned > 0 ? t('games.homestead.codex.ownedGear', { n: owned }) : t('games.homestead.codex.notOwned'),
+      meta: [
+        { label: t('games.homestead.level'), value: 'Lv.' + (Number(gear.requireLevel) || 1) },
+        {
+          label: t('games.homestead.guide.price'),
+          value: bestSell > 0 ? t('games.homestead.guide.priceValue', { n: compact(bestSell) }) : t('games.homestead.guide.priceUnknown'),
+        },
+      ],
       stats: [
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
-        bestSell > 0 ? t('games.homestead.codex.gearSellRef', { n: compact(bestSell) }) : '',
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
-      sources: [gear.source === 'DROP' ? t('games.homestead.guide.dungeon') : t('games.homestead.guide.craft')],
-      uses: [t('games.homestead.guide.enhance'), t('games.homestead.guide.dismantle'), t('games.homestead.guide.sellGear')],
+      sources: [
+        {
+          text: gear.source === 'DROP' ? t('games.homestead.guide.dungeon') : t('games.homestead.guide.craft'),
+          target: gear.source === 'DROP' ? guideTarget({ kind: 'dungeon' }) : skillTarget(craftSkill),
+        },
+      ],
+      uses: [
+        { text: t('games.homestead.guide.enhance'), target: guideTarget({ kind: 'enhance' }) },
+        { text: t('games.homestead.guide.dismantle'), target: guideTarget({ kind: 'dismantle' }) },
+        { text: t('games.homestead.guide.sellGear'), target: guideTarget({ kind: 'enhance' }) },
+      ],
+      related: materialGroup(gear.craft?.materials),
     }
   }
   const guide = computed(() => {
@@ -575,59 +622,106 @@ export function useHomestead() {
     const def = itemMap.value[code]
     if (!def) return null
     const links = guideIndex.value[def.code] || { sources: [], uses: [] }
+    /** 一行来源/用途:文本 + 可跳转目标(没有对应功能就只展示文字) */
     const line = (entry) => {
       const name = pickName(entry.def, locale.value)
       if (entry.kind === 'research') {
-        return t('games.homestead.workshop.study', { n: entry.level, name: bandName(entry.level) })
+        return { text: t('games.homestead.workshop.study', { n: entry.level, name: bandName(entry.level) }), target: guideTarget(entry) }
       }
       if (entry.kind === 'ascendQuality') {
         const tiers = entry.tiers.map((tier) => 'T' + tier)
         const consecutive = entry.tiers.every((tier, index) => tier === entry.tiers[0] + index)
         const range = consecutive && tiers.length > 1 ? tiers[0] + '–' + tiers.at(-1) : tiers.join(listSep.value)
-        return t('games.homestead.guide.ascendQuality', { quality: name, tiers: range })
+        return { text: t('games.homestead.guide.ascendQuality', { quality: name, tiers: range }), target: guideTarget(entry) }
       }
       const label = t('games.homestead.guide.' + entry.kind)
       const trade = entry.kind === 'action' || entry.kind === 'rare' ? entry.def.skill : entry.def.craftSkill
-      return [label, trade && skillName(trade), name, entry.level ? t('games.homestead.level', { n: entry.level }) : '']
-        .filter(Boolean)
-        .join(' · ')
+      return {
+        text: [label, trade && skillName(trade), name, entry.level ? t('games.homestead.level', { n: entry.level }) : '']
+          .filter(Boolean)
+          .join(' · '),
+        target: guideTarget(entry),
+      }
     }
     const uses = links.uses.map(line)
     const sources = links.sources.map(line)
     if (def.serviceSkill) {
-      sources.push(t('games.homestead.services.findSource', { skill: skillName(def.serviceSkill), interval: def.interval }))
-      uses.push(t('games.homestead.services.findUse.' + def.serviceSkill))
+      const pane = ['CONVERT', 'TRADE', 'ENHANCE'].includes(def.serviceSkill) ? def.serviceSkill : 'BAG'
+      sources.push({
+        text: t('games.homestead.services.findSource', { skill: skillName(def.serviceSkill), interval: def.interval }),
+        target: { type: 'pane', code: pane },
+      })
+      uses.push({ text: t('games.homestead.services.findUse.' + def.serviceSkill), target: { type: 'pane', code: pane } })
     }
+    const stats = []
     if (def.buff)
-      uses.unshift(
+      stats.push(
         t('games.homestead.buffText', {
           kind: targetLabel(def.buff.target) + ' · ' + t('games.homestead.buffKind.' + def.buff.kind),
           p: bpToPercent(def.buff.bp),
           m: def.buff.minutes,
         }),
       )
+    if (Number(def.expectedHours) > 0) stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
+    if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
+    if (def.category === 'BOOK') {
+      sources.push({ text: t('games.homestead.guide.dungeon'), target: { type: 'pane', code: 'DUNGEON' } })
+      uses.push({ text: t('games.homestead.guide.learnBook'), target: { type: 'pane', code: 'DUNGEON' } })
+    }
     const extra = [
-      [enhanceMeta.value.repairItem, 'repair'],
-      [enhanceMeta.value.charmItem, 'protect'],
-      [enhanceMeta.value.ascendItem, 'ascend'],
-      [content.value?.rerollItem, 'reroll'],
-      [costMeta.value.refineItem, 'refine'],
-      [costMeta.value.crownToolItem, 'crown'],
-      [costMeta.value.crownSetItem, 'crown'],
-      ['RARE_SHARD', 'exchange'],
+      [enhanceMeta.value.repairItem, 'repair', 'GEAR'],
+      [enhanceMeta.value.charmItem, 'protect', 'GEAR'],
+      [enhanceMeta.value.ascendItem, 'ascend', 'GEAR'],
+      [content.value?.rerollItem, 'reroll', 'GEAR'],
+      [costMeta.value.refineItem, 'refine', 'GEAR'],
+      [costMeta.value.crownToolItem, 'crown', 'GEAR'],
+      [costMeta.value.crownSetItem, 'crown', 'GEAR'],
+      ['RARE_SHARD', 'exchange', 'QUEST'],
     ]
-    for (const [code, key] of extra) if (code === def.code) uses.push(t('games.homestead.guide.' + key))
-    if (def.code === 'RARE_SHARD') sources.push(t('games.homestead.guide.quest'))
-    if (def.code === enhanceMeta.value.repairItem) sources.unshift(t('games.homestead.guide.battle'))
+    for (const [itemCode, key, pane] of extra) {
+      if (itemCode === def.code) uses.push({ text: t('games.homestead.guide.' + key), target: { type: 'pane', code: pane } })
+    }
+    if (def.code === 'RARE_SHARD') sources.push({ text: t('games.homestead.guide.quest'), target: { type: 'pane', code: 'QUEST' } })
+    if (def.code === enhanceMeta.value.repairItem)
+      sources.unshift({ text: t('games.homestead.guide.battle'), target: { type: 'pane', code: 'DUNGEON' } })
+    const related = []
+    if (def.swapPool?.length) {
+      related.push({
+        label: t('games.homestead.guide.swapPool'),
+        rows: def.swapPool.map((one) => ({ code: one, name: itemName(one) })),
+      })
+    }
+    if (def.redeemTargets?.length) {
+      related.push({
+        label: t('games.homestead.guide.redeemTargets'),
+        rows: def.redeemTargets.map((one) => ({ code: one, name: itemName(one) })),
+      })
+    }
     const qty = inventory.value[def.code] || 0
+    const price = sellCoinsWithBonus(def.sellPrice || 0, bonus.value.sellBonusBp)
+    const meta = []
+    const tier = Number(def.tier) || 0
+    if (tier > 0) meta.push({ label: t('games.homestead.level'), value: 'T' + tier })
+    // 物品稀有档写作 RARE/EPIC/LEGEND,装备品质码是 RARE/EPIC/LEGENDARY,展示统一取品质名
+    const rarityName = rarityNameOf(def.rarity === 'LEGEND' ? 'LEGENDARY' : def.rarity)
+    if (rarityName) meta.push({ label: t('games.homestead.guide.rarity'), value: rarityName })
+    meta.push({
+      label: t('games.homestead.guide.price'),
+      value: price > 0 ? t('games.homestead.guide.priceValue', { n: compact(price) }) : t('games.homestead.guide.noPrice'),
+    })
+    const dedupe = (rows) => rows.filter((row, index) => rows.findIndex((one) => one.text === row.text) === index)
     return {
       name: itemName(def.code),
+      nameEn: def.nameEn || '',
+      kind: 'ITEM',
       category: def.category,
       desc: '',
       owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
-      stats: [],
-      sources: [...new Set(sources)],
-      uses: [...new Set(uses)],
+      meta,
+      stats,
+      sources: dedupe(sources),
+      uses: dedupe(uses),
+      related,
     }
   })
   const serviceFinds = computed(() => {

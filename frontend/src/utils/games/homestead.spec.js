@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { itemRoutes } from './homesteadItems'
+import { guideTarget, itemRoutes } from './homesteadItems'
 import {
   actionBonus,
   actionStage,
@@ -318,6 +318,26 @@ describe('material guide', () => {
     expect(guide.AGATE.uses).toContainEqual(expect.objectContaining({ kind: 'research', level: 7 }))
     expect(guide.AGATE.uses).toContainEqual({ kind: 'ascendQuality', def: { code: 'RARE' }, tiers: [7, 8, 9] })
     expect(guide.STAMP.uses).toContainEqual(expect.objectContaining({ kind: 'tool', level: 1 }))
+  })
+})
+
+describe('guide jump targets', () => {
+  it('sends work and craft lines to their skill, other features to their pane', () => {
+    expect(guideTarget({ kind: 'action', def: { skill: 'WOOD' } })).toEqual({ type: 'skill', code: 'WOOD' })
+    expect(guideTarget({ kind: 'rare', def: { skill: 'MINE' } })).toEqual({ type: 'skill', code: 'MINE' })
+    expect(guideTarget({ kind: 'craft', def: { craftSkill: 'SMITH' } })).toEqual({ type: 'skill', code: 'SMITH' })
+    expect(guideTarget({ kind: 'tool', def: { craftSkill: 'SEW' } })).toEqual({ type: 'skill', code: 'SEW' })
+    expect(guideTarget({ kind: 'dungeon', def: { code: 'FOREST/WOLF' } })).toEqual({ type: 'pane', code: 'DUNGEON' })
+    expect(guideTarget({ kind: 'region', def: { code: 'HILL' } })).toEqual({ type: 'pane', code: 'EXPLORE' })
+    expect(guideTarget({ kind: 'shop', def: { code: 'TRADER' } })).toEqual({ type: 'pane', code: 'SHOP' })
+    expect(guideTarget({ kind: 'building', def: { code: 'BARN' } })).toEqual({ type: 'pane', code: 'YARD' })
+    expect(guideTarget({ kind: 'ascendQuality', def: { code: 'EPIC' } })).toEqual({ type: 'pane', code: 'GEAR' })
+    expect(guideTarget({ kind: 'enhance' })).toEqual({ type: 'pane', code: 'GEAR' })
+    expect(guideTarget({ kind: 'exchange' })).toEqual({ type: 'pane', code: 'QUEST' })
+    expect(guideTarget(null)).toBeNull()
+    expect(guideTarget({ kind: 'unknown' })).toBeNull()
+    // 技能码缺失时宁可不跳,也不要给一个空技能页
+    expect(guideTarget({ kind: 'action', def: { skill: '' } })).toBeNull()
   })
 })
 

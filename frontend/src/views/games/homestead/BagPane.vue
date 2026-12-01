@@ -28,7 +28,7 @@
     <div v-if="item" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
-      <p v-if="!serviceMode">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
+      <p v-if="!serviceMode && item.price > 0">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
       <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
       <FindRedemption
         v-if="!serviceMode && item.redeemTargets?.length"
