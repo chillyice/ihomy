@@ -1728,6 +1728,7 @@ export default {
         inputs: 'Materials needed',
         outputs: 'Produces',
         zonePool: 'Possible finds',
+        regionBadge: 'Region',
         itemGuide: 'Sources and uses',
         makeGear: 'Make equipment',
         recycle: 'Salvage rare finds',

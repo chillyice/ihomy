@@ -8,6 +8,7 @@
       :class="{
         'is-chosen': (row.key ?? row.code) === selected,
         'is-muted': row.muted,
+        'is-region': row.accent,
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
       :aria-pressed="(row.key ?? row.code) === selected"
@@ -110,6 +111,14 @@ async function select(row, event) {
 .hs-tile.is-muted {
   background: transparent;
   color: var(--color-text-secondary);
+}
+/* 地区动作(在这一带扫一片):常亮描边 + 淡底,和普通单采分开 */
+.hs-tile.is-region {
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 7%);
+}
+.hs-tile.is-region .hs-tile-name {
+  font-weight: 700;
 }
 .hs-tile.is-chosen,
 .hs-tile:hover {

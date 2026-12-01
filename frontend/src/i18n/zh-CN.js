@@ -1686,6 +1686,7 @@ export default {
         inputs: '需要材料',
         outputs: '获得物品',
         zonePool: '可能获得',
+        regionBadge: '地区',
         itemGuide: '来源与用途',
         makeGear: '制造装备',
         recycle: '分解稀有物',

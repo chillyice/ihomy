@@ -804,33 +804,22 @@ const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill 
 const section = ref('work')
 /** 从左侧战斗流派点进战斗页时,让战斗页先选上该流派的地图 */
 const battleSchool = ref('')
-const categories = {
-  // 只剩石工按矿脉/石料分栏;加工类手艺改由工作台里「单素材 / 二次加工」分组(见 WorkPane)
-  STONE: { primary: 'mining', other: 'stone', codes: ['MINE_IRON_ORE', 'MINE_COAL', 'MINE_JADE', 'DIG_METEOR', 'MINE_STARSTONE'] },
-}
 const sections = computed(() => {
-  const group = categories[activeSkill.value]
-  const parts = [{ key: 'work', name: group ? t('games.homestead.workshop.' + group.primary) : t('games.homestead.tabWork') }]
-  if (group && !textMode.value) parts.push({ key: 'other', name: t('games.homestead.workshop.' + group.other) })
+  const parts = [{ key: 'work', name: t('games.homestead.tabWork') }]
   if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts
 })
-const visibleActions = computed(() => {
-  const group = categories[activeSkill.value]
-  return actionRows.value.filter((row) => {
+const visibleActions = computed(() =>
+  actionRows.value.filter((row) => {
     // 战斗只从战斗页发起,工作清单里不再列(入口合并)
     if (row.battle) return false
-    // 地区采集属于野外收集,石工也放进「矿脉」那一栏,不跟矿脉/石料编码名单走
-    if (row.zone) return section.value === 'work'
-    return group
-      ? group.codes.includes(row.code) === (section.value === 'work')
-      : row.code.startsWith('RECYCLE_') === (section.value === 'recycle')
-  })
-})
+    return row.code.startsWith('RECYCLE_') === (section.value === 'recycle')
+  }),
+)
 // 两段式只对加工/精炼手艺成立:采集、战斗、服务的工作清单仍是一张平铺网格
 const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
-// 采集技能把「地区 / 逐个采集」分两栏
+// 采集技能按地区分块:先挑地区,再挑这一带的活(见 WorkPane)
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
 function navigate(code) {
   qtyPanel.value = null

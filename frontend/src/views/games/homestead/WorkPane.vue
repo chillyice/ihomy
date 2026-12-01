@@ -12,7 +12,25 @@
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
     <template v-else>
-      <div v-if="staged.length > 1" class="hs-bench-list">
+      <!-- 采集:先挑地区(点一下就进这一带),再摆这一带的活;最后一块是这个地区本身,扫一片随机出一件 -->
+      <div v-if="regions.length" class="hs-regions">
+        <div class="hs-region-pick" role="group" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
+          <button
+            v-for="group in regions"
+            :key="group.key"
+            type="button"
+            class="hs-filter-chip hs-region-chip"
+            :class="{ 'is-on': group.key === region?.key, 'is-locked': group.locked }"
+            :aria-pressed="group.key === region?.key"
+            @click="pickRegion(group)"
+          >
+            {{ group.name }}
+            <small v-if="group.locked">{{ $t('games.homestead.level', { n: group.level }) }}</small>
+          </button>
+        </div>
+        <ItemTiles :rows="regionTiles" :selected="row?.code" :label="region?.name" @select="chosen = $event.code" />
+      </div>
+      <div v-else-if="staged.length > 1" class="hs-bench-list">
         <section v-for="group in staged" :key="group.stage" class="hs-bench-group">
           <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.' + group.stage) }}</h3>
           <ItemTiles
@@ -158,6 +176,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
+import { buildRegions } from './workRegions'
 const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,
@@ -173,7 +192,7 @@ const props = defineProps({
   queueFull: Boolean,
   /** 只有加工/精炼手艺分「初步加工 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
   stageSplit: Boolean,
-  /** 采集技能:同阶「地区」(扫一片随机出一件)与「逐个采集」分成两块 */
+  /** 采集技能:先挑地区,再摆这一带的单采工作,地区动作排在最后(扫一片随机出一件) */
   zoneSplit: Boolean,
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
@@ -202,32 +221,75 @@ const pickerGroups = computed(() => [
 ])
 const tile = (r) => ({
   ...r,
-  badge: r.current ? t('games.homestead.current') : t('games.homestead.level', { n: r.level }),
+  badge: r.current
+    ? t('games.homestead.current')
+    : r.zone
+      ? t('games.homestead.workshop.regionBadge')
+      : t('games.homestead.level', { n: r.level }),
+  accent: !!r.zone,
   muted: r.state !== 'READY',
 })
 const tiles = computed(() => props.actionRows.map(tile))
 // 初步加工(本阶原料直接做)与二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
 // 任一档只剩一条时小标题比内容还抢眼(酿造压浆、炼金研粉就是这种),这种手艺直接平铺
-// 采集技能按「地区 / 逐个采集」分栏:地区一次随机出一件,逐个采集盯单样
 const staged = computed(() => {
-  const groups = props.zoneSplit
-    ? [
-        { stage: 'ZONE', rows: props.actionRows.filter((r) => r.zone) },
-        { stage: 'SINGLE', rows: props.actionRows.filter((r) => !r.zone) },
-      ]
-    : props.stageSplit
-      ? [
-          { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
-          { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
-        ]
-      : []
-  return groups.length && groups.every((group) => group.rows.length > 1)
-    ? groups.map((group) => ({ ...group, tiles: group.rows.map(tile) }))
-    : []
+  if (!props.stageSplit) return []
+  const groups = [
+    { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
+    { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
+  ]
+  return groups.every((group) => group.rows.length > 1) ? groups.map((group) => ({ ...group, tiles: group.rows.map(tile) })) : []
 })
+// 采集地区:同阶的单采工作、特产与地区动作合成一块,先挑地区再挑活
+const regions = computed(() => (props.zoneSplit ? buildRegions(props.actionRows) : []))
+const pickedRegion = ref('')
+const runningRegion = computed(() => props.actionRows.find((r) => r.zone && r.current)?.code || '')
+const region = computed(() => {
+  if (!regions.value.length) return null
+  const code = pickedRegion.value || runningRegion.value
+  return regions.value.find((group) => group.key === code) || regions.value.find((group) => !group.locked) || regions.value[0]
+})
+const regionTiles = computed(() => {
+  const group = region.value
+  return group ? [...group.rows, group.zone].map(tile) : []
+})
+function pickRegion(group) {
+  pickedRegion.value = group.key
+  const first = group.rows.find((one) => one.state === 'READY') || group.rows[0]
+  if (first) chosen.value = first.code
+}
 </script>
 
 <style scoped>
+/* 采集:上面一排地区(点一下就进这一带),下面摆这一带的活 */
+.hs-regions {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.hs-region-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hs-region-chip {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.hs-region-chip small {
+  margin-left: 4px;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.hs-region-chip.is-locked {
+  opacity: 0.55;
+}
+.hs-region-chip.is-locked:hover,
+.hs-region-chip.is-locked.is-on {
+  opacity: 1;
+}
+
 .hs-defenses summary {
   cursor: pointer;
 }
