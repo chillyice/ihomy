@@ -1871,6 +1871,8 @@ export default {
       },
       level: 'Lv.{n}',
       maxedLevel: '满级',
+      skillXp: '经验 {xp}/{need} · 升级还差 {left}',
+      skillXpMax: '经验已满级',
       kind: { GATHER: '采集', PROCESS: '加工', COMBAT: '战斗', REFINE: '精炼' },
       working: '正在{name}',
       idle: '现在空闲',

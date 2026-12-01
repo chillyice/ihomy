@@ -1914,6 +1914,8 @@ export default {
       },
       level: 'Lv.{n}',
       maxedLevel: 'Max',
+      skillXp: 'XP {xp}/{need} · {left} to level up',
+      skillXpMax: 'XP maxed out',
       kind: { GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining' },
       working: 'Working: {name}',
       idle: 'Idle',

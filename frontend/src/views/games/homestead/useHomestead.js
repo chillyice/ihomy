@@ -250,6 +250,8 @@ export function useHomestead() {
         sort: def.sort || 0,
         level: Number(row.level) || 1,
         percent: xpRatio(row) * 100,
+        xp: Math.max(0, Number(row.xp) || 0),
+        need: Math.max(0, Number(row.xpToNext) || 0),
         maxed: Number(row.xpToNext) <= 0,
       }
     }),
