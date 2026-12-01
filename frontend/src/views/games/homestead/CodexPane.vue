@@ -1,0 +1,115 @@
+<template>
+  <h2 class="hs-pane-title">
+    <span>{{ $t('games.homestead.codex.title') }}</span>
+    <em>{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</em>
+  </h2>
+  <p class="hs-codex-hint">{{ $t('games.homestead.codex.hint') }}</p>
+  <div class="hs-codex-bar">
+    <input
+      v-model="keyword"
+      class="hs-codex-search"
+      type="search"
+      :placeholder="$t('games.homestead.codex.search')"
+      :aria-label="$t('games.homestead.codex.search')"
+    />
+    <div class="hs-codex-tabs">
+      <button
+        v-for="tab in CODEX_TABS"
+        :key="tab"
+        type="button"
+        class="hs-mini"
+        :class="{ 'is-main': tab === activeTab }"
+        :aria-pressed="tab === activeTab"
+        @click="activeTab = tab"
+      >
+        {{ tabLabel(tab) }}
+      </button>
+    </div>
+  </div>
+  <p v-if="!groups.length" class="hs-empty">{{ $t('games.homestead.codex.empty') }}</p>
+  <section v-for="group in groups" :key="group.category" class="hs-codex-group">
+    <h3 class="hs-sub">
+      {{ $t('games.homestead.category.' + group.category) }}
+      <em>{{ $t('games.homestead.codex.groupCount', { n: group.rows.length }) }}</em>
+    </h3>
+    <ItemTiles
+      :rows="group.rows.map(toTile)"
+      :selected="selected"
+      :label="$t('games.homestead.category.' + group.category)"
+      @select="pick"
+    />
+  </section>
+</template>
+<script setup>
+// 图鉴:按内容表(蓝本)列出全部物品/工具/装备,未拥有的也能查到;点条目开「来源与用途」。
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { CODEX_TABS, codexCounts, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
+
+import ItemTiles from './ItemTiles.vue'
+
+const props = defineProps({
+  entries: { type: Array, default: () => [] },
+})
+const emit = defineEmits(['inspect'])
+const { t } = useI18n()
+const keyword = ref('')
+const activeTab = ref('ALL')
+const selected = ref('')
+const counts = computed(() => codexCounts(props.entries))
+const groups = computed(() => groupCodex(filterCodex(props.entries, activeTab.value, keyword.value)))
+const tabLabel = (tab) => (tab === 'ALL' ? t('games.homestead.codex.all') : t('games.homestead.category.' + tab))
+function toTile(entry) {
+  return {
+    key: entry.key,
+    code: entry.code,
+    name: entry.name,
+    badge: entry.kind === 'TOOL' ? (entry.tier > 0 ? 'T' + entry.tier : '') : entry.qty > 0 ? String(entry.qty) : '',
+    muted: !entry.owned,
+  }
+}
+function pick(row) {
+  selected.value = row.key
+  emit('inspect', row.code)
+}
+</script>
+<style scoped>
+.hs-codex-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.hs-codex-bar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.hs-codex-search {
+  width: 100%;
+  max-width: 320px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+}
+.hs-codex-search:focus {
+  outline: none;
+  border-color: var(--gs-accent);
+}
+.hs-codex-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hs-codex-group + .hs-codex-group {
+  margin-top: 14px;
+}
+.hs-codex-group .hs-sub em {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+</style>

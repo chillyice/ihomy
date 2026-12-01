@@ -98,14 +98,26 @@
       >
         <template v-if="guide">
           <p>{{ $t('games.homestead.category.' + guide.category) }}</p>
-          <h3>{{ $t('games.homestead.guide.uses') }}</h3>
-          <ul>
-            <li v-for="line in guide.uses" :key="line">{{ line }}</li>
-          </ul>
-          <h3>{{ $t('games.homestead.guide.sources') }}</h3>
-          <ul>
-            <li v-for="line in guide.sources" :key="line">{{ line }}</li>
-          </ul>
+          <p v-if="guide.desc" class="hs-item-buff">{{ guide.desc }}</p>
+          <p v-if="guide.owned" class="hs-item-buff">{{ guide.owned }}</p>
+          <template v-if="guide.stats?.length">
+            <h3>{{ $t('games.homestead.codex.stats') }}</h3>
+            <ul>
+              <li v-for="line in guide.stats" :key="line">{{ line }}</li>
+            </ul>
+          </template>
+          <template v-if="guide.uses.length">
+            <h3>{{ $t('games.homestead.guide.uses') }}</h3>
+            <ul>
+              <li v-for="line in guide.uses" :key="line">{{ line }}</li>
+            </ul>
+          </template>
+          <template v-if="guide.sources.length">
+            <h3>{{ $t('games.homestead.guide.sources') }}</h3>
+            <ul>
+              <li v-for="line in guide.sources" :key="line">{{ line }}</li>
+            </ul>
+          </template>
         </template>
       </el-dialog>
     </template>
@@ -234,6 +246,8 @@
           <BagPane
             v-else-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
             :service-mode="pane === 'BAG' ? '' : pane"
+            :tool-rows="ownedTools"
+            :gear-rows="gearInstRows"
             v-bind="{
               bagGroups,
               busy,
@@ -261,6 +275,7 @@
             v-model:qty-value="qtyValue"
             @inspect="inspectItem"
           />
+          <CodexPane v-else-if="pane === 'CODEX'" :entries="codex" @inspect="inspectItem" />
           <GearPane
             :item-name="itemName"
             @inspect="inspectItem"
@@ -415,6 +430,7 @@ import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
+import CodexPane from './homestead/CodexPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
@@ -448,6 +464,7 @@ const {
   dismantleGear,
   guideCode,
   guide,
+  codex,
   inspectItem,
   serviceFinds,
   gearInstRows,
@@ -1131,6 +1148,15 @@ watch([activeSkill, pane, textMode], () => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+/* 物品栏里并进来的工具与装备分组,和物品网格之间留一段 */
+.hs-main > .hs-bag-group {
+  margin-top: 14px;
+}
+.hs-bag-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 .hs-bag-grid {
   display: grid;

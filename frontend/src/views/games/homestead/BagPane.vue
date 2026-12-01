@@ -90,6 +90,15 @@
       </div>
     </div>
   </div>
+  <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
+    <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
+    <p class="hs-bag-hint">{{ $t('games.homestead.owned.toolsHint') }}</p>
+    <ItemTiles :rows="ownedToolRows" selected="" :label="$t('games.homestead.category.TOOL')" @select="pickOwned" />
+  </section>
+  <section v-if="!serviceMode && ownedGearRows.length" class="hs-bag-group">
+    <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
+    <ItemTiles :rows="ownedGearRows" selected="" :label="$t('games.homestead.category.GEAR')" @select="pickOwned" />
+  </section>
   <CarryDock
     v-if="!serviceMode && carryBags.length"
     :bags="carryBags"
@@ -126,7 +135,7 @@ import ItemTiles from './ItemTiles.vue'
 import { ref, computed } from 'vue'
 import FindRedemption from './FindRedemption.vue'
 const selected = ref('')
-defineEmits(['update:qtyValue', 'inspect'])
+const emit = defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
   bagGroups: null,
   busy: null,
@@ -152,6 +161,8 @@ const props = defineProps({
   useCarry: null,
   serviceMode: { type: String, default: '' },
   serviceEtaText: Function,
+  toolRows: { type: Array, default: () => [] },
+  gearRows: { type: Array, default: () => [] },
 })
 const visibleGroups = computed(() => {
   if (!props.serviceMode) return props.bagGroups
@@ -163,6 +174,24 @@ const visibleGroups = computed(() => {
 const item = computed(
   () => visibleGroups.value.flatMap((group) => group.rows).find((row) => row.code === selected.value) || visibleGroups.value[0]?.rows[0],
 )
+
+/** 工具与装备也是产物,并进物品栏一起看;工具只展示阶数,不吃买卖按钮 */
+const ownedToolRows = computed(() =>
+  (props.toolRows || [])
+    .filter((row) => Number(row.tier) > 0)
+    .map((row) => ({ key: 'TOOL:' + row.code, code: row.code, name: row.name, badge: 'T' + row.tier })),
+)
+const ownedGearRows = computed(() =>
+  (props.gearRows || []).map((row) => ({
+    key: 'GEAR:' + row.id,
+    code: row.code,
+    name: row.name,
+    badge: Number(row.enhance) > 0 ? '+' + row.enhance : '',
+  })),
+)
+function pickOwned(row) {
+  emit('inspect', row.code)
+}
 
 const shownMode = computed(() => props.serviceMode || (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : ''))
 const modeLabel = (mode) =>

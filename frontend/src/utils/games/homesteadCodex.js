@@ -1,0 +1,115 @@
+// 图鉴/物品栏共用的纯函数:把内容表(蓝本)与存档(持有)拼成可检索的条目清单。
+// 物品、工具、装备三类都在这里归并——图鉴查全部,物品栏只取已拥有的那一份。
+
+/** 物品分类的展示顺序(与后端 ItemDef 的分类常量一致,顺序即图鉴分组顺序) */
+export const CODEX_ITEM_CATEGORIES = ['MATERIAL', 'RARE', 'PRODUCT', 'FOOD', 'DRINK', 'SUPPLY', 'BOOSTER', 'REPAIR']
+
+/** 图鉴筛选页:全部 + 八类物品 + 工具 + 装备 */
+export const CODEX_TABS = ['ALL', ...CODEX_ITEM_CATEGORIES, 'TOOL', 'GEAR']
+
+const CATEGORY_ORDER = new Map(CODEX_TABS.map((key, index) => [key, index]))
+
+/**
+ * 全量图鉴条目。kind 只有 ITEM/TOOL/GEAR;qty 对工具是「是否制造过」(1/0),
+ * 对装备是同蓝本持有件数,对物品是背包数量。
+ */
+export function codexEntries(content, state) {
+  const qtyByItem = {}
+  for (const row of state?.items || []) qtyByItem[row.code] = (qtyByItem[row.code] || 0) + (Number(row.qty) || 0)
+  const tierByTool = {}
+  for (const row of state?.tools || []) tierByTool[row.code] = Number(row.tier) || 0
+  const ownedByGear = {}
+  for (const row of state?.gear || []) ownedByGear[row.code] = (ownedByGear[row.code] || 0) + 1
+
+  const entries = []
+  for (const def of content?.items || []) {
+    const qty = qtyByItem[def.code] || 0
+    entries.push({
+      key: 'ITEM:' + def.code,
+      code: def.code,
+      kind: 'ITEM',
+      category: def.category || 'MATERIAL',
+      name: def.name || def.code,
+      nameEn: def.nameEn || '',
+      qty,
+      owned: qty > 0,
+      tier: Number(def.tier) || 0,
+      price: Number(def.sellPrice) || 0,
+    })
+  }
+  for (const def of content?.tools || []) {
+    const tier = tierByTool[def.code] || 0
+    entries.push({
+      key: 'TOOL:' + def.code,
+      code: def.code,
+      kind: 'TOOL',
+      category: 'TOOL',
+      name: def.name || def.code,
+      nameEn: def.nameEn || '',
+      qty: tier > 0 ? 1 : 0,
+      owned: tier > 0,
+      tier,
+      price: 0,
+    })
+  }
+  for (const def of content?.equipment || []) {
+    const qty = ownedByGear[def.code] || 0
+    entries.push({
+      key: 'GEAR:' + def.code,
+      code: def.code,
+      kind: 'GEAR',
+      category: 'GEAR',
+      name: def.name || def.code,
+      nameEn: def.nameEn || '',
+      qty,
+      owned: qty > 0,
+      tier: Number(def.requireLevel) || 1,
+      price: 0,
+      slot: def.slot || '',
+    })
+  }
+  return entries
+}
+
+/** 按页签 + 关键词(编码/中英名称,不分大小写)过滤 */
+export function filterCodex(entries, tab = 'ALL', keyword = '') {
+  const needle = String(keyword || '')
+    .trim()
+    .toLowerCase()
+  return (entries || []).filter((entry) => {
+    if (tab !== 'ALL' && entry.category !== tab) return false
+    if (!needle) return true
+    return [entry.code, entry.name, entry.nameEn].some((value) =>
+      String(value || '')
+        .toLowerCase()
+        .includes(needle),
+    )
+  })
+}
+
+/** 分组顺序固定为 素材→特产→成品→…→工具→装备,空分组不出现 */
+export function groupCodex(entries) {
+  const order = (entry) => CATEGORY_ORDER.get(entry.category) ?? CODEX_TABS.length
+  return [...(entries || [])]
+    .sort((a, b) => order(a) - order(b))
+    .reduce((groups, entry) => {
+      const last = groups.at(-1)
+      if (last?.category === entry.category) last.rows.push(entry)
+      else groups.push({ category: entry.category, rows: [entry] })
+      return groups
+    }, [])
+}
+
+/** 顶部计数:图鉴看总数与持有数,物品栏只用持有数 */
+export function codexCounts(entries) {
+  const rows = entries || []
+  const count = (kind, owned) => rows.filter((entry) => entry.kind === kind && (!owned || entry.owned)).length
+  return {
+    items: count('ITEM'),
+    tools: count('TOOL'),
+    gears: count('GEAR'),
+    ownedItems: count('ITEM', true),
+    ownedTools: count('TOOL', true),
+    ownedGears: count('GEAR', true),
+  }
+}

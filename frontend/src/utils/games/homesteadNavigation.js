@@ -12,6 +12,7 @@ export function groupedSkills(skills) {
 export const yardPages = {
   YARD: 'tabYard',
   BAG: 'tabBag',
+  CODEX: 'tabCodex',
   GEAR: 'tabGear',
   QUEST: 'tabQuest',
   EXPLORE: 'tabExplore',

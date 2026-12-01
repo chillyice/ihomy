@@ -53,6 +53,7 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { itemRoutes } from '@/utils/games/homesteadItems.js'
+import { codexEntries } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
 export function useHomestead() {
@@ -124,6 +125,7 @@ export function useHomestead() {
   const itemMap = computed(() => byCode(content.value?.items))
   const actionMap = computed(() => byCode(content.value?.actions))
   const gearMap = computed(() => byCode(content.value?.equipment))
+  const toolMap = computed(() => byCode(content.value?.tools))
   const buildingMap = computed(() => byCode(content.value?.buildings))
   const rarityMap = computed(() => byCode(content.value?.rarities))
   const setMap = computed(() => byCode(content.value?.sets))
@@ -483,8 +485,50 @@ export function useHomestead() {
 
   const guideIndex = computed(() => itemRoutes(content.value))
   const guideCode = ref('')
+  /** 全量图鉴条目:内容表 + 持有状态,页面图鉴页签与物品栏共用这份 */
+  const codex = computed(() => codexEntries(content.value, state.value))
+  /** 工具详情:来源是「哪个工坊制造升阶」,用途是「给哪门技能用」,效果按阶累加 */
+  const toolGuide = (tool) => {
+    const tier = tierByTool.value[tool.code] || 0
+    const steps = tool.steps || []
+    return {
+      name: pickName(tool, locale.value),
+      category: 'TOOL',
+      desc: pickDesc(tool, locale.value),
+      owned: tier > 0 ? t('games.homestead.codex.ownedTool', { n: tier }) : t('games.homestead.codex.notOwned'),
+      stats: [
+        t('games.homestead.codex.toolSkill', { skill: skillName(tool.skill) }),
+        t('games.homestead.codex.toolTiers', { n: steps.length }),
+        ...(tool.effects || []).map(effectText),
+      ].filter(Boolean),
+      sources: [t('games.homestead.codex.toolSource', { skill: skillName(tool.craftSkill) })],
+      uses: [t('games.homestead.codex.toolUse', { skill: skillName(tool.skill) })],
+    }
+  }
+  /** 装备详情:部位/套装/战力/效果在前,来源区分制造与掉落,用途给强化与分解 */
+  const gearGuide = (gear) => {
+    const owned = ownedByCode.value[gear.code] || 0
+    const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
+    return {
+      name: pickName(gear, locale.value),
+      category: 'GEAR',
+      desc: pickDesc(gear, locale.value),
+      owned: owned > 0 ? t('games.homestead.codex.ownedGear', { n: owned }) : t('games.homestead.codex.notOwned'),
+      stats: [
+        t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
+        setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
+        t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
+        ...(gear.effects || []).map(effectText),
+      ].filter(Boolean),
+      sources: [gear.source === 'DROP' ? t('games.homestead.guide.dungeon') : t('games.homestead.guide.craft')],
+      uses: [t('games.homestead.guide.enhance'), t('games.homestead.guide.dismantle')],
+    }
+  }
   const guide = computed(() => {
-    const def = itemMap.value[guideCode.value]
+    const code = guideCode.value
+    if (!itemMap.value[code] && toolMap.value[code]) return toolGuide(toolMap.value[code])
+    if (!itemMap.value[code] && gearMap.value[code]) return gearGuide(gearMap.value[code])
+    const def = itemMap.value[code]
     if (!def) return null
     const links = guideIndex.value[def.code] || { sources: [], uses: [] }
     const line = (entry) => {
@@ -529,7 +573,16 @@ export function useHomestead() {
     for (const [code, key] of extra) if (code === def.code) uses.push(t('games.homestead.guide.' + key))
     if (def.code === 'RARE_SHARD') sources.push(t('games.homestead.guide.quest'))
     if (def.code === enhanceMeta.value.repairItem) sources.unshift(t('games.homestead.guide.battle'))
-    return { name: itemName(def.code), category: def.category, sources: [...new Set(sources)], uses: [...new Set(uses)] }
+    const qty = inventory.value[def.code] || 0
+    return {
+      name: itemName(def.code),
+      category: def.category,
+      desc: '',
+      owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
+      stats: [],
+      sources: [...new Set(sources)],
+      uses: [...new Set(uses)],
+    }
   })
   const serviceFinds = computed(() => {
     const skill = pane.value === 'WORK' ? activeSkill.value : pane.value
@@ -2289,6 +2342,7 @@ export function useHomestead() {
     dismantleGear,
     guideCode,
     guide,
+    codex,
     inspectItem,
     serviceFinds,
     gearInstRows,
