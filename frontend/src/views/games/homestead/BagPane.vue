@@ -6,8 +6,8 @@
   <p v-if="!visibleGroups.length" class="hs-empty">
     {{ $t(serviceMode ? 'games.homestead.services.empty' : 'games.homestead.bagEmpty') }}
   </p>
-  <div v-if="visibleGroups.length" class="hs-bench">
-    <div>
+  <div v-if="visibleGroups.length" :class="serviceMode ? 'hs-service' : 'hs-bench'">
+    <div v-if="!serviceMode">
       <section v-for="group in visibleGroups" :key="group.category" class="hs-bag-group">
         <h3 class="hs-sub">{{ $t('games.homestead.category.' + group.category) }}</h3>
         <ItemTiles
@@ -18,6 +18,13 @@
         />
       </section>
     </div>
+    <ItemPicker
+      v-else
+      v-model="selected"
+      :label="$t('games.homestead.picker.item')"
+      :placeholder="$t('games.homestead.picker.choose', { n: pickCount })"
+      :groups="pickerGroups"
+    />
     <div v-if="item" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
@@ -132,8 +139,11 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import QtyPicker from '@/components/games/QtyPicker.vue'
 
 import ItemTiles from './ItemTiles.vue'
-import { ref, computed } from 'vue'
+import ItemPicker from './ItemPicker.vue'
+import { ref, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FindRedemption from './FindRedemption.vue'
+const { t } = useI18n()
 const selected = ref('')
 const emit = defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
@@ -171,8 +181,25 @@ const visibleGroups = computed(() => {
     .map((group) => ({ ...group, rows: group.rows.filter((row) => row[rate] > 0) }))
     .filter((group) => group.rows.length)
 })
+const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
+// 服务页要先从选择框挑物品;普通背包仍默认展示第一件的详情
 const item = computed(
-  () => visibleGroups.value.flatMap((group) => group.rows).find((row) => row.code === selected.value) || visibleGroups.value[0]?.rows[0],
+  () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
+)
+const pickCount = computed(() => rows.value.length)
+const pickerGroups = computed(() =>
+  visibleGroups.value.map((group) => ({
+    key: group.category,
+    name: t('games.homestead.category.' + group.category),
+    rows: group.rows.map((row) => ({ key: row.code, label: `${row.name} ×${row.qty}` })),
+  })),
+)
+// 换物台与议价出售各是一份可选清单,切过去要重新挑
+watch(
+  () => props.serviceMode,
+  () => {
+    selected.value = ''
+  },
 )
 
 /** 工具与装备也是产物,并进物品栏一起看;工具只展示阶数,不吃买卖按钮 */

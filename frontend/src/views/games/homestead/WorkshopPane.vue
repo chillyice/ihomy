@@ -16,10 +16,12 @@
       </button>
     </template>
   </section>
-  <p v-if="!entries.length" class="hs-empty">{{ $t('games.homestead.workshop.emptyForge') }}</p>
+  <p v-if="!entries.length" class="hs-empty">
+    {{ $t(enhancing ? 'games.homestead.workshop.enhanceEmpty' : 'games.homestead.workshop.emptyForge') }}
+  </p>
   <template v-else>
-    <div class="hs-bench">
-      <div class="hs-bench-list">
+    <div :class="enhancing ? 'hs-service' : 'hs-bench'">
+      <div v-if="!enhancing" class="hs-bench-list">
         <section v-if="toolEntries.length" class="hs-bench-group">
           <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
           <ItemTiles
@@ -39,7 +41,15 @@
           />
         </section>
       </div>
-      <article class="hs-inspector">
+      <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,选中后才展开强化面板 -->
+      <ItemPicker
+        v-else
+        v-model="chosen"
+        :label="$t('games.homestead.picker.enhanceItem')"
+        :placeholder="$t('games.homestead.picker.choose', { n: entries.length })"
+        :groups="pickerGroups"
+      />
+      <article v-if="entry" class="hs-inspector">
         <h3>{{ entry.name }}</h3>
         <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
         <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
@@ -127,6 +137,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
+import ItemPicker from './ItemPicker.vue'
 const props = defineProps({
   itemName: Function,
   enhancing: Boolean,
@@ -151,27 +162,49 @@ const props = defineProps({
 defineEmits(['inspect'])
 const { t } = useI18n()
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
+// 强化页只给「还能动手」的:没到顶或磨损失修
+const canEnhance = (row, tool) => (tool ? row.enhance < row.maxEnhance : row.enhance < row.max) || row.wornDown > 0
 const toolEntries = computed(() =>
-  props.tools.map((row) => ({
-    key: row.code,
-    name: row.name,
-    badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
-    row,
-    tool: true,
-  })),
+  props.tools
+    .filter((row) => !props.enhancing || canEnhance(row, true))
+    .map((row) => ({
+      key: row.code,
+      name: row.name,
+      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
+      row,
+      tool: true,
+    })),
 )
 const gearEntries = computed(() =>
-  props.gear.map((row) => ({
-    key: row.id ?? row.code,
-    name: row.name,
-    badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
-    row,
-    tool: false,
-  })),
+  props.gear
+    .filter((row) => !props.enhancing || canEnhance(row, false))
+    .map((row) => ({
+      key: row.id ?? row.code,
+      name: row.name,
+      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
+      row,
+      tool: false,
+    })),
 )
 const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
 const chosen = ref(null)
-const entry = computed(() => entries.value.find((r) => r.key === chosen.value) || entries.value[0])
+const entry = computed(
+  () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
+)
+const pickerGroups = computed(() =>
+  [
+    {
+      key: 'TOOL',
+      name: t('games.homestead.category.TOOL'),
+      rows: toolEntries.value.map((row) => ({ key: String(row.key), label: `${row.name} · +${row.row.enhance}` })),
+    },
+    {
+      key: 'GEAR',
+      name: t('games.homestead.category.GEAR'),
+      rows: gearEntries.value.map((row) => ({ key: String(row.key), label: `${row.name} · +${row.row.enhance}` })),
+    },
+  ].filter((group) => group.rows.length),
+)
 const cost = computed(() => (props.enhancing ? entry.value?.row.enhanceCost : entry.value?.row.craftCost))
 const charmId = computed(() => (entry.value?.tool ? 'TOOL:' + entry.value.row.code : entry.value?.row.id))
 const choices = ref(['', '', ''])

@@ -1,17 +1,30 @@
 <template>
-  <div class="hs-bench">
-    <div v-if="staged.length > 1" class="hs-bench-list">
-      <section v-for="group in staged" :key="group.stage" class="hs-bench-group">
-        <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.' + group.stage) }}</h3>
-        <ItemTiles
-          :rows="group.tiles"
-          :selected="row?.code"
-          :label="$t('games.homestead.workshop.stage.' + group.stage)"
-          @select="chosen = $event.code"
-        />
-      </section>
-    </div>
-    <ItemTiles v-else :rows="tiles" :selected="row?.code" :label="$t('games.homestead.tabWork')" @select="chosen = $event.code" />
+  <div :class="picker ? 'hs-service' : 'hs-bench'">
+    <template v-if="picker">
+      <!-- 拆解:先在选择框里挑一件背包里有的稀有物,选中后才展开拆解面板 -->
+      <ItemPicker
+        v-if="pickerRows.length"
+        v-model="chosen"
+        :label="$t('games.homestead.picker.recycleItem')"
+        :placeholder="$t('games.homestead.picker.choose', { n: pickerRows.length })"
+        :groups="pickerGroups"
+      />
+      <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
+    </template>
+    <template v-else>
+      <div v-if="staged.length > 1" class="hs-bench-list">
+        <section v-for="group in staged" :key="group.stage" class="hs-bench-group">
+          <h3 class="hs-sub">{{ $t('games.homestead.workshop.stage.' + group.stage) }}</h3>
+          <ItemTiles
+            :rows="group.tiles"
+            :selected="row?.code"
+            :label="$t('games.homestead.workshop.stage.' + group.stage)"
+            @select="chosen = $event.code"
+          />
+        </section>
+      </div>
+      <ItemTiles v-else :rows="tiles" :selected="row?.code" :label="$t('games.homestead.tabWork')" @select="chosen = $event.code" />
+    </template>
     <article v-if="row" class="hs-inspector">
       <header class="hs-card-head">
         <b class="hs-card-name">{{ row.name }}</b>
@@ -82,6 +95,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
+import ItemPicker from './ItemPicker.vue'
 const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,
@@ -90,12 +104,24 @@ const props = defineProps({
   stopAction: Function,
   /** 只有加工/精炼手艺分「单素材 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
   stageSplit: Boolean,
+  /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
+  picker: Boolean,
 })
 defineEmits(['inspect'])
 const chosen = ref('')
 const row = computed(
-  () => props.actionRows.find((r) => r.code === chosen.value) || props.actionRows.find((r) => r.current) || props.actionRows[0],
+  () =>
+    props.actionRows.find((r) => r.code === chosen.value) ||
+    (props.picker ? null : props.actionRows.find((r) => r.current) || props.actionRows[0]),
 )
+const pickerRows = computed(() => props.actionRows.filter((r) => r.inputs.some((need) => Number(need.have) > 0)))
+const pickerGroups = computed(() => [
+  {
+    key: 'RECYCLE',
+    name: t('games.homestead.workshop.recycle'),
+    rows: pickerRows.value.map((r) => ({ key: r.code, label: `${r.name} ×${Number(r.inputs[0]?.have) || 0}` })),
+  },
+])
 const tile = (r) => ({
   ...r,
   badge: r.current ? t('games.homestead.current') : t('games.homestead.level', { n: r.level }),

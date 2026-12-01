@@ -217,6 +217,7 @@
               :key="section"
               :action-rows="visibleActions"
               :stage-split="stageSplit"
+              :picker="section === 'recycle'"
               v-bind="{ busy, startAction, stopAction }"
               @inspect="inspectItem"
             />
@@ -742,6 +743,13 @@ watch([activeSkill, pane, textMode], () => {
   display: grid;
   gap: 10px;
   align-content: start;
+}
+/* 服务类操作:上面一个物品选择框,选中后下面展开该物品的面板 */
+.hs-service {
+  display: grid;
+  gap: clamp(10px, 1.5cqw, 18px);
+  align-content: start;
+  max-width: 760px;
 }
 .hs-bench-group {
   display: grid;

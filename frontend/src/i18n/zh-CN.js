@@ -1693,6 +1693,8 @@ export default {
         bandGate: '需要掌握 T{n} 装备工艺',
         projectTime: '制作中 · 距完工 {days} 天 {hours} 小时 {minutes} 分',
         emptyForge: '先在手艺里制造一件装备，就能在这里强化。',
+        enhanceEmpty: '没有可以强化或修复的物品。',
+        recycleEmpty: '背包里没有可以拆解的稀有物。',
         noTools: '从木作、缝纫或冶炼锻造中制造第一件工具。',
         autoTool: '从事「{skill}」时自动装备',
         enhanced: '{name} · 强化 +{from} → +{to}',
@@ -1725,6 +1727,12 @@ export default {
       tabWork: '工作',
       tabBag: '物品',
       tabCodex: '图鉴',
+      picker: {
+        item: '选择物品',
+        enhanceItem: '选择要强化或修复的工具或装备',
+        recycleItem: '选择要拆解的稀有物',
+        choose: '选择物品（可操作 {n} 件）',
+      },
       services: {
         convert: '以物换物',
         bargain: '议价出售',

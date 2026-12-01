@@ -1735,6 +1735,8 @@ export default {
         bandGate: 'Requires T{n} equipment techniques',
         projectTime: 'In progress · {days}d {hours}h {minutes}m remaining',
         emptyForge: 'Craft a piece of equipment to enhance it here.',
+        enhanceEmpty: 'Nothing can be enhanced or repaired right now.',
+        recycleEmpty: 'No rare finds in the bag can be salvaged.',
         noTools: 'Make your first tool in woodcraft, sewing or smithing.',
         autoTool: 'Automatically equipped for {skill}',
         enhanced: '{name} · Enhancement +{from} → +{to}',
@@ -1767,6 +1769,12 @@ export default {
       tabWork: 'Work',
       tabBag: 'Items',
       tabCodex: 'Codex',
+      picker: {
+        item: 'Choose an item',
+        enhanceItem: 'Choose a tool or gear to enhance or repair',
+        recycleItem: 'Choose a rare find to salvage',
+        choose: 'Choose an item ({n} available)',
+      },
       services: {
         convert: 'Barter',
         bargain: 'Bargain to sell',
