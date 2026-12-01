@@ -13,7 +13,7 @@
         :aria-pressed="choice?.skill === row.skill"
         @click="selected = row.skill"
       >
-        <img v-if="icons[row.skill]" class="idle-art" :src="icons[row.skill]" alt="" width="112" height="112" />
+        <img v-if="skillArt[row.skill]" class="idle-art" :src="skillArt[row.skill]" alt="" width="112" height="112" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         {{ skillName(row.skill) }}
       </button>
@@ -21,7 +21,7 @@
 
     <article class="idle-work">
       <header class="hearth-job">
-        <img v-if="icons[skill]" class="idle-art" :src="icons[skill]" alt="" width="112" height="112" />
+        <img v-if="skillArt[skill]" class="idle-art" :src="skillArt[skill]" alt="" width="112" height="112" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         <h3>{{ activity?.name || choice?.name || $t('games.homestead.idle') }}</h3>
         <button v-if="activity" type="button" class="hearth-primary" :disabled="busy" @click="$emit('stop')">
@@ -100,10 +100,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Clock, Handbag, Timer, VideoPause, VideoPlay } from '@element-plus/icons-vue'
-import firewoodArt from '@/assets/games/homestead/firewood.webp'
-import fishingArt from '@/assets/games/homestead/fishing.webp'
-import cookingArt from '@/assets/games/homestead/cooking.webp'
-import farmingArt from '@/assets/games/homestead/farming.webp'
+import { skillArt } from './skillArt.js'
 
 const props = defineProps({
   choices: { type: Array, required: true },
@@ -116,7 +113,6 @@ const props = defineProps({
 })
 defineEmits(['start', 'stop', 'select'])
 const { t } = useI18n()
-const icons = { WOOD: firewoodArt, FISHING: fishingArt, COOKING: cookingArt, FARM: farmingArt }
 const selected = ref('')
 const choice = computed(
   () => props.choices.find((row) => row.skill === selected.value) || props.choices.find((row) => row.state === 'READY') || props.choices[0],

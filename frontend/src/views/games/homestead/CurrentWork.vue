@@ -1,7 +1,8 @@
 <template>
   <header class="hs-now" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
     <div class="hs-now-top">
-      <span class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
+      <img v-if="art" :src="art" alt="" width="40" height="40" />
+      <span v-else class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
       <div class="hs-now-text">
         <b class="hs-now-title">
           <template v-if="currentAction">{{ $t('games.homestead.working', { name: pickName(currentAction, locale) }) }}</template>
@@ -67,7 +68,9 @@
   </header>
 </template>
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import { skillArt } from './skillArt.js'
+const props = defineProps({
   bpToPercent: null,
   buffRows: null,
   busy: null,
@@ -94,4 +97,5 @@ defineProps({
   serviceRemainingSec: null,
   stopAction: null,
 })
+const art = computed(() => skillArt[props.currentAction?.skill ?? props.serviceJob?.kind])
 </script>

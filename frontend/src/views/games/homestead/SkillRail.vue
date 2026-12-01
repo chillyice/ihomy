@@ -34,7 +34,8 @@
           :title="entry.level != null ? xpTitle(entry) : undefined"
           @click="$emit('select', entry.code)"
         >
-          <el-icon v-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
+          <img v-if="showVillage && skillArt[entry.code]" class="hs-rail-art" :src="skillArt[entry.code]" alt="" width="28" height="28" />
+          <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
             <component :is="placeIcons[entry.code]" />
           </el-icon>
           <span>{{ entry.name }}</span
@@ -51,6 +52,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase, Trophy } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
+import { skillArt } from './skillArt.js'
 const props = defineProps({
   skillRows: Array,
   professions: { type: Array, default: () => [] },
@@ -97,6 +99,11 @@ const groups = computed(() => {
 </script>
 <style src="../../../styles/homestead-game.css"></style>
 <style scoped>
+.hs-rail-art {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
 /* 游戏菜单:一块木架,每组手艺有自己的色签,选中项是钉在架上的木牌 */
 .hs-navigation {
   min-height: 0;

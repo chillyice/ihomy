@@ -1,5 +1,6 @@
 <template>
   <h2 class="hs-pane-title">
+    <img v-if="serviceArt" class="hs-heading-art" :src="serviceArt" alt="" width="44" height="44" />
     <span>{{ $t(serviceMode ? modeLabel(serviceMode) : 'games.homestead.bag') }}</span>
     <em v-if="!serviceMode && itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
   </h2>
@@ -153,6 +154,7 @@ const props = defineProps({
   qtyPanel: null,
   qtyValue: null,
   serviceMode: { type: String, default: '' },
+  serviceArt: String,
   serviceEtaText: Function,
   toolRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },

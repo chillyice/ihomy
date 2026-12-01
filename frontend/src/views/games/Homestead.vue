@@ -276,6 +276,14 @@
           />
           <template v-if="pane === 'WORK'">
             <div class="hs-work-heading">
+              <img
+                v-if="!textMode && skillArt[activeSkill]"
+                class="hs-heading-art"
+                :src="skillArt[activeSkill]"
+                alt=""
+                width="44"
+                height="44"
+              />
               <h2>{{ skillRows.find((row) => row.code === activeSkill)?.name }}</h2>
               <span>{{ $t('games.homestead.level', { n: skillRows.find((row) => row.code === activeSkill)?.level }) }}</span>
             </div>
@@ -326,7 +334,10 @@
             />
           </template>
           <template v-else-if="pane === 'ENHANCE'">
-            <h2 class="hs-work-heading">{{ $t('games.homestead.gear.enhance') }}</h2>
+            <h2 class="hs-work-heading">
+              <img v-if="!textMode" class="hs-heading-art" :src="skillArt.ENHANCE" alt="" width="44" height="44" />
+              {{ $t('games.homestead.gear.enhance') }}
+            </h2>
             <WorkshopPane
               :item-name="itemName"
               @inspect="inspectItem"
@@ -352,6 +363,7 @@
           <BagPane
             v-else-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
             :service-mode="pane === 'BAG' ? '' : pane"
+            :service-art="!textMode && pane !== 'BAG' ? skillArt[pane] : undefined"
             :tool-rows="ownedTools"
             :gear-rows="gearInstRows"
             v-bind="{
@@ -575,6 +587,7 @@ import TextPrompt from './homestead/TextPrompt.vue'
 import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
 import IdlePanel from './homestead/IdlePanel.vue'
+import { skillArt } from './homestead/skillArt.js'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
@@ -831,6 +844,7 @@ const villageActivity = computed(() => {
   }
   if (serviceJob.value) {
     return {
+      skill: serviceJob.value.kind,
       name: [serviceKindText(serviceJob.value.kind), serviceTargetName.value].filter(Boolean).join(' · '),
       per: perText(serviceJob.value.perMs),
     }
@@ -1045,6 +1059,19 @@ watch([activeSkill, pane, textMode], () => {
 .hs-work-heading h2 {
   margin: 0;
   font-size: inherit;
+}
+.hs-main > :has(> .hs-heading-art) {
+  align-items: center;
+  justify-content: flex-start;
+}
+.hs-heading-art {
+  flex: none;
+  object-fit: contain;
+}
+@container (max-width: 680px) {
+  .hs-main > :has(> .hs-heading-art) {
+    order: -1;
+  }
 }
 .hs-work-heading span {
   color: var(--color-text-secondary);
