@@ -50,6 +50,27 @@ class HomesteadQuestBoardTest {
     }
 
     @Test
+    void combatBlockChangesOnlyCommonOffersFromTheChosenSchool() {
+        var levels = new HashMap<>(LEVELS);
+        levels.replaceAll((code, level) -> 150);
+        var access = new QuestAccess(CONTENT, levels, BUILDINGS, HomesteadDuel.Loadout.UNARMED, a -> 0);
+        int matched = 0;
+        for (int nonce = 0; nonce < 200; nonce++) {
+            var original = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, false, 5);
+            var filtered = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, true, 5, "WARD");
+            if (original != null && "WARD".equals(original.skill()) && QuestBoard.RARITY_COMMON.equals(original.rarity())) {
+                matched++;
+                assertNotNull(filtered);
+                assertEquals("WARD", filtered.skill());
+                assertEquals(QuestBoard.RARITY_FINE, filtered.rarity());
+            } else {
+                assertEquals(original, filtered);
+            }
+        }
+        assertTrue(matched > 0);
+    }
+
+    @Test
     void differentUsersAndEpochsGetDifferentBoards() {
         QuestBoard.Quest mine = generate(7L, 20600L, 0, 0, 0);
         QuestBoard.Quest other = generate(8L, 20600L, 0, 0, 0);
@@ -169,7 +190,7 @@ class HomesteadQuestBoardTest {
         assertTrue(board.refreshCoins() >= 1, "刷新基础价至少 1 文");
         assertTrue(board.blockCosts().get(0) < board.blockCosts().get(1));
         assertTrue(board.blockCosts().get(1) < board.blockCosts().get(2));
-        assertEquals(board.blockMax(), board.blockCosts().size(), "屏蔽牌张数与价格档一致");
+        assertEquals(board.blockMax() + 2, board.blockCosts().size(), "屏蔽牌张数与价格档一致");
         assertFalse(QUESTS.exchange().isEmpty(), "兑换所不能为空");
         assertFalse(QUESTS.visitor().pool().isEmpty(), "访客赠礼池不能为空");
         List<QuestDef.Template> templates = QUESTS.templates();
@@ -196,5 +217,7 @@ class HomesteadQuestBoardTest {
         assertEquals(base * 2, QuestBoard.refreshCost(board, 1));
         assertEquals(base * 4, QuestBoard.refreshCost(board, 2));
         assertEquals(base * 8, QuestBoard.refreshCost(board, 3));
+        assertEquals(base * 16, QuestBoard.refreshCost(board, 4));
+        assertEquals(base * 16, QuestBoard.refreshCost(board, Integer.MAX_VALUE));
     }
 }

@@ -31,10 +31,13 @@ public final class HomesteadBattleLog {
         if (HomesteadDuel.EVENT_EAT.equals(kind)) return KIND_EAT;
         if (HomesteadDuel.EVENT_REFLECT.equals(kind)) return KIND_REFLECT;
         if (HomesteadDuel.EVENT_END.equals(kind)) return KIND_END;
+        if ("CONTROL".equals(kind)) return 8;
+        if ("CAST".equals(kind)) return 9;
+        if ("INTERRUPT".equals(kind)) return 10;
         return KIND_BASIC;
     }
 
-    /** 一波战斗的头部与事件;事件行 = [回合, 出手者(0玩家/1怪物), 类型码, 技能编码, 数值, 血量, 蓝量] */
+    /** 一波战斗的头部与事件;事件行 = [出手次数, 出手者(0玩家/1怪物), 类型码, 技能编码, 数值, 血量, 蓝量, 毫秒时间戳] */
     public static Map<String, Object> wave(String code, String name, boolean boss, int count, boolean won,
                                            long hp0, long hpMax, long mp0, long mpMax,
                                            long ehp0, long ehpMax, long emp0, long empMax,
@@ -54,12 +57,14 @@ public final class HomesteadBattleLog {
         wave.put("emp0", emp0);
         wave.put("empMax", empMax);
         wave.put("turns", report.outcome().turns());
+        wave.put("durationMs", report.outcome().durationMs());
+        wave.put("controls", report.controls());
         wave.put("damage", report.outcome().damage());
         wave.put("taken", report.outcome().damageTaken());
         List<List<Object>> events = new ArrayList<>();
         for (HomesteadDuel.Event event : report.events()) {
             events.add(List.of(event.turn(), event.actor(), kindCode(event.kind()),
-                    event.skill() == null ? "" : event.skill(), event.value(), event.hp(), event.mp()));
+                    event.skill() == null ? "" : event.skill(), event.value(), event.hp(), event.mp(), event.atMs()));
         }
         wave.put("events", events);
         return wave;

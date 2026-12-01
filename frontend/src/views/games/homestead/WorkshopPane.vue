@@ -68,10 +68,25 @@
             {{ entry.row.rateText }}
           </p>
 
+          <p v-if="cost && entry.row.nextMultiplierBp != null">
+            {{
+              $t('games.homestead.enhance.target', {
+                n: entry.row.enhance + 1,
+                from: entry.row.multiplierBp / 10000,
+                to: entry.row.nextMultiplierBp / 10000,
+              })
+            }}
+          </p>
           <p v-if="entry.row.enhanceLackText" class="hs-short">{{ $t('games.homestead.costLack', { list: entry.row.enhanceLackText }) }}</p>
           <label v-if="entry.row.enhanceRate > 0 && entry.row.enhanceRate < 10000">
             <input type="checkbox" :checked="isCharm(charmId)" :disabled="busy || !charmQty" @change="toggleCharm(charmId)" />
             {{ $t('games.homestead.enhance.charmHint', { n: charmQty }) }}
+          </label>
+          <label v-if="isCharm(charmId) && cost">
+            {{ $t('games.homestead.enhance.protectFrom') }}
+            <select v-model="minProtectLevel" :disabled="busy">
+              <option v-for="n in (entry.tool ? entry.row.maxEnhance : entry.row.max) + 1" :key="n" :value="n - 1">+{{ n - 1 }}</option>
+            </select>
           </label>
           <div v-if="showProtection" class="hs-qty-panel">
             <p>{{ t('games.homestead.services.protectionHint') }}</p>
@@ -222,13 +237,14 @@ const pickerGroups = computed(() =>
 )
 const cost = computed(() => (props.enhancing ? entry.value?.row.enhanceCost : entry.value?.row.craftCost))
 const charmId = computed(() => (entry.value?.tool ? 'TOOL:' + entry.value.row.code : entry.value?.row.id))
+const minProtectLevel = ref(0)
 const choices = ref(['', '', ''])
 watch(charmId, () => (choices.value = ['', '', '']))
 const showProtection = computed(
   () =>
     entry.value?.row.enhanceRate > 0 &&
     entry.value.row.enhanceRate < 10000 &&
-    !(props.charmQty && props.isCharm(charmId.value)) &&
+    !(props.charmQty && props.isCharm(charmId.value) && entry.value.row.enhance >= minProtectLevel.value) &&
     !!props.protectionRules &&
     props.protectionOptions.length > 0,
 )
@@ -255,8 +271,8 @@ const protectionRate = computed(() => {
 // 强化现在是一趟计时工作:点下去只是开工,结果由完成回执统一提示,这里只管把保护料选完清掉
 async function attempt() {
   const { tool, row } = entry.value
-  const materials = props.protectionRules && row.enhanceRate > 0 && row.enhanceRate < 10000 ? materials.value : []
-  await (tool ? props.enhanceToolRow(row, materials) : props.enhanceGear(row, materials))
+  const selected = materials.value
+  await (tool ? props.enhanceToolRow(row, selected, minProtectLevel.value) : props.enhanceGear(row, selected, minProtectLevel.value))
   choices.value = ['', '', '']
 }
 </script>

@@ -82,13 +82,13 @@ class HomesteadBattleSkillTest {
     @Test
     void contentShipsSixCommonEightPerSchoolBooksAndMonsterTemplates() {
         List<BattleSkillDef> skills = CONTENT.battleSkills();
-        assertEquals(30, skills.size());
-        assertEquals(6, skills.stream().filter(def -> "COMMON".equals(def.school())).count());
+        assertEquals(33, skills.size());
+        assertEquals(7, skills.stream().filter(def -> "COMMON".equals(def.school())).count());
         for (String school : List.of("HUNT", "WARD", "EXORCISE")) {
-            assertEquals(8, skills.stream().filter(def -> school.equals(def.school())).count(), school);
+            assertEquals("HUNT".equals(school) ? 8 : 9, skills.stream().filter(def -> school.equals(def.school())).count(), school);
         }
         assertTrue(CONTENT.battleSkillsOf("WARD").stream().anyMatch(def -> "COMMON_STRIKE".equals(def.code())));
-        assertEquals(14, CONTENT.battleSkillsOf("WARD").size(), "6 通用 + 8 本流派");
+        assertEquals(16, CONTENT.battleSkillsOf("WARD").size(), "6 通用 + 8 本流派");
         assertEquals(List.of(1, 13, 25, 50), CONTENT.battleSkillsOf("HUNT").stream()
                 .filter(def -> "HUNT".equals(def.school())).map(BattleSkillDef::reqLevel).distinct().toList(),
                 "每门流派四档门槛");
@@ -116,10 +116,10 @@ class HomesteadBattleSkillTest {
 
         assertTrue(CONTENT.monsterBattleSkills("NORMAL", AttackType.Group.MELEE).isEmpty());
         assertEquals(1, CONTENT.monsterBattleSkills("ELITE", AttackType.Group.MELEE).size());
-        assertEquals(List.of("MON_HEAVY", "MON_GUARD"),
+        assertEquals(List.of("MON_HEAVY", "MON_STUN"),
                 CONTENT.monsterBattleSkills("BOSS", AttackType.Group.MELEE).stream()
                         .map(BattleSkillDef::code).toList());
-        assertEquals(List.of("MON_HEAVY", "MON_DRAIN"),
+        assertEquals(List.of("MON_HEAVY", "MON_SILENCE"),
                 CONTENT.monsterBattleSkills("BOSS", AttackType.Group.MAGIC).stream()
                         .map(BattleSkillDef::code).toList());
         for (BattleSkillDef def : CONTENT.monsterSkills()) {
@@ -146,10 +146,10 @@ class HomesteadBattleSkillTest {
         var report = run(boss, plan(boss, List.of("COMMON_STRIKE"), 400), 7L);
         var casts = of(report, HomesteadDuel.EVENT_SKILL, "COMMON_STRIKE");
         assertTrue(casts.size() >= 2, "冷却 3 应能放至少两次: " + casts.size());
-        int cd = CONTENT.battleSkill("COMMON_STRIKE").cdTurns();
+        int cd = CONTENT.battleSkill("COMMON_STRIKE").cdMs();
         for (int i = 1; i < casts.size(); i++) {
-            assertTrue(casts.get(i).turn() - casts.get(i - 1).turn() >= cd,
-                    "两次施放间隔应不小于冷却: " + casts.get(i - 1).turn() + "->" + casts.get(i).turn());
+            assertTrue(casts.get(i).atMs() - casts.get(i - 1).atMs() >= cd,
+                    "两次施放间隔应不小于冷却: " + casts.get(i - 1).atMs() + "->" + casts.get(i).atMs());
         }
     }
 

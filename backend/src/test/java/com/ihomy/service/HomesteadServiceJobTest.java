@@ -139,7 +139,7 @@ class HomesteadServiceJobTest {
         log.setItemCode("PINE_LOG");
         log.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(log));
-        service.enhanceGear(USER, 1L, 11L, false, List.of(), null);
+        service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null);
         var job = slot().job();
         assertEquals("ENHANCE", job.kind());
         assertEquals("11", job.target());

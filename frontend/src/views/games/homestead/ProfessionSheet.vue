@@ -30,6 +30,12 @@
         <dd>{{ displayStat(key) }}</dd>
       </div>
     </dl>
+    <dl v-if="professions.traits" class="prof-derived">
+      <div v-for="[key, label] in secondary" :key="key">
+        <dt>{{ $t('games.homestead.combatTime.' + label) }}</dt>
+        <dd>{{ secondaryValue(key) }}</dd>
+      </div>
+    </dl>
     <dl v-if="schools.length" class="prof-rows">
       <div v-for="row in schools" :key="row.school">
         <dt>{{ skillName(row.school) }}</dt>
@@ -55,6 +61,24 @@ const emit = defineEmits(['clear-focus'])
 const { t } = useI18n()
 const sheet = ref(null)
 const derivedKeys = ['maxHp', 'maxMp', 'armor', 'elementResist', 'hitBp', 'intervalMs', 'critBp', 'damage']
+const secondary = [
+  ['lifeStealBp', 'LIFESTEAL'],
+  ['blockBp', 'block'],
+  ['controlResistBp', 'resist'],
+  ['pierceBp', 'PIERCE'],
+  ['hasteBp', 'haste'],
+  ['mpRegenTenths', 'regen'],
+  ['hitBonusBp', 'HIT'],
+  ['critBp', 'CRIT'],
+  ['evadeBp', 'EVADE'],
+  ['reflectBp', 'REFLECT'],
+]
+function secondaryValue(key) {
+  const value = Number(props.professions.traits[key]) || 0
+  if (key === 'mpRegenTenths') return t('games.homestead.combatTime.perSecond', { n: value / 10 })
+  const raw = props.professions.weaponTraits?.[key === 'hitBonusBp' ? 'hitBp' : key] || 0
+  return raw ? t('games.homestead.combatTime.fromWeapon', { total: value / 100, weapon: raw / 100 }) : value / 100 + '%'
+}
 function displayStat(key) {
   const value = props.professions.derived?.[key]
   if (value == null) return '—'

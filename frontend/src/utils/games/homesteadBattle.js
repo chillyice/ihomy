@@ -1,5 +1,5 @@
 // 小院慢生活·战斗回放:展示侧纯函数。
-// 服务端把每场对局压成有界事件行 [回合, 出手者(0 你 / 1 敌), 类型码, 技能码, 数值, 血量, 蓝量],
+// 服务端把每场对局压成有界事件行 [出手次数, 出手者(0 你 / 1 敌), 类型码, 技能码, 数值, 血量, 蓝量, 毫秒时间戳],
 // 这里只把它还原成可播放的画面帧,不做任何数值模拟(伤害/回复/冷却全按日志走,和服务端一致)。
 
 export const EVENT_KIND = Object.freeze({
@@ -11,6 +11,9 @@ export const EVENT_KIND = Object.freeze({
   EAT: 5,
   REFLECT: 6,
   END: 7,
+  CONTROL: 8,
+  CAST: 9,
+  INTERRUPT: 10,
 })
 
 const ATTACK = 'ATTACK'
@@ -18,14 +21,7 @@ const ATTACK = 'ATTACK'
 /** 带技能码的施放类事件(普攻/干粮/反伤/收尾不算),持续伤害的每轮结算也不算 */
 const CAST_KINDS = new Set([EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF])
 
-/** 普攻没有技能定义,也给一小段读条,两边都能看见出手在蓄力 */
-const BASIC_CAST_MS = 800
-const MIN_CAST_MS = 500
-const MAX_CAST_MS = 5000
-/** 读条结束到下一手之间的停顿,让这次结算在画面上停一下 */
-export const CAST_HOLD_MS = 420
-/** 持续伤害/反伤/干粮这类即时结算的停留时长 */
-const TICK_MS = 650
+const LEGACY_STEP_MS = 650
 
 /** content 的主动技能表统一成 code → 定义(玩家战斗技能 + 怪物技能模板) */
 export function skillTable(content) {
@@ -65,14 +61,17 @@ export function waveFrames(wave, table) {
   let youMp = Number(wave?.mp0) || 0
   let foeHp = Number(wave?.ehp0) || 0
   let foeMp = Number(wave?.emp0) || 0
-  let lastTurn = null
+  const casting = [null, null]
+  let frozenUntil = 0
   for (const row of wave?.events || []) {
-    const [turn, actor, kind, skill, value, hp, mp] = Array.isArray(row) ? row : []
+    const [turn, actor, kind, skill, value, hp, mp, timestamp] = Array.isArray(row) ? row : []
     const def = skill ? table?.get(skill) : null
-    if (actor === 0 && turn !== lastTurn) {
-      lastTurn = turn
-      for (const code of Object.keys(cds)) cds[code] = Math.max(0, cds[code] - 1)
+    const atMs = Number.isFinite(timestamp) ? timestamp : frames.length * LEGACY_STEP_MS
+    for (let side = 0; side < casting.length; side++) {
+      if (casting[side]?.end <= atMs) casting[side] = null
     }
+    if (kind === EVENT_KIND.CAST) casting[actor] = { skill, atMs, duration: value, end: atMs + value }
+    if (kind === EVENT_KIND.INTERRUPT || kind === EVENT_KIND.END) casting[actor] = null
     if (actor === 0) {
       youHp = Math.max(0, Number(hp) || 0)
       youMp = Math.max(0, Number(mp) || 0)
@@ -81,7 +80,20 @@ export function waveFrames(wave, table) {
       foeMp = Math.max(0, Number(mp) || 0)
     }
     const amount = Number(value) || 0
-    if (skill && CAST_KINDS.has(kind)) cds[skill] = Math.max(0, Number(def?.cdTurns) || 0)
+    if (actor === 0 && skill && (CAST_KINDS.has(kind) || kind === EVENT_KIND.INTERRUPT)) {
+      cds[skill] = atMs + (Number(def?.cdMs) || (Number(def?.cdTurns) || 0) * 1000)
+    }
+    if (actor === 0 && kind === EVENT_KIND.CONTROL && (skill === 'STUN' || skill === 'BLIND')) {
+      const end = atMs + (skill === 'BLIND' ? Math.min(2000, amount) : amount)
+      const extra = Math.max(0, end - Math.max(frozenUntil, atMs))
+      for (const code of Object.keys(cds)) if (cds[code] > atMs) cds[code] += extra
+      frozenUntil = Math.max(frozenUntil, end)
+    }
+    if (actor === 0 && kind === EVENT_KIND.BUFF && def?.effects?.some((effect) => effect.stat === 'CLEANSE')) {
+      const unused = Math.max(0, frozenUntil - atMs)
+      for (const code of Object.keys(cds)) if (code !== skill) cds[code] -= unused
+      frozenUntil = atMs
+    }
     if (kind !== EVENT_KIND.END) {
       const side = hitSide({ kind, actor }, def)
       if (side === 'foe') foeHp = Math.max(0, foeHp - amount)
@@ -95,7 +107,9 @@ export function waveFrames(wave, table) {
       value: amount,
       you: { hp: youHp, mp: youMp },
       foe: { hp: foeHp, mp: foeMp },
-      cds: { ...cds },
+      atMs,
+      casting: [...casting],
+      cds: Object.fromEntries(Object.entries(cds).map(([code, end]) => [code, Math.max(0, Math.ceil((end - atMs) / 1000))])),
     })
   }
   return frames
@@ -107,7 +121,7 @@ export function waveCasts(wave) {
   for (const row of wave?.events || []) {
     const kind = row?.[2]
     const code = row?.[3]
-    if (CAST_KINDS.has(kind) && code && !seen.includes(code)) seen.push(code)
+    if ((CAST_KINDS.has(kind) || kind === EVENT_KIND.CAST) && code && !seen.includes(code)) seen.push(code)
   }
   return seen
 }
@@ -117,27 +131,9 @@ export function waveCount(wave) {
   return Math.max(1, Number(wave?.count) || 1)
 }
 
-/**
- * 这一手要读条多久(毫秒):技能按内容里的 cast_ms 收敛到 500~5000,
- * 普攻给固定短档;持续伤害/干粮/反伤/收尾都是即时结算,不读条返回 0。
- */
-export function castMs(event, table) {
-  if (!event) return 0
-  const kind = Number(event.kind)
-  if (kind === EVENT_KIND.END || kind === EVENT_KIND.DOT || kind === EVENT_KIND.EAT || kind === EVENT_KIND.REFLECT) return 0
-  if (kind === EVENT_KIND.BASIC) return BASIC_CAST_MS
-  const def = event.skill ? table?.get(event.skill) : null
-  const raw = Number(def?.castMs) || 1500
-  return Math.min(MAX_CAST_MS, Math.max(MIN_CAST_MS, raw))
-}
-
-/** 这一帧整段在画面上停多久:读条 + 结算停顿;即时结算给短档,收尾留一拍 */
-export function frameDuration(event, table) {
-  if (!event) return TICK_MS
-  const kind = Number(event.kind)
-  if (kind === EVENT_KIND.END) return 1000
-  const cast = castMs(event, table)
-  return cast > 0 ? cast + CAST_HOLD_MS : TICK_MS
+/** New logs carry the server's event clock. Older rows use their sequence at 650ms per row. */
+export function frameDuration(current, next) {
+  return Math.max(0, (next?.atMs ?? current?.atMs ?? 0) - (current?.atMs ?? 0))
 }
 
 /** 整场对局的合计(波数/胜场/输出/承伤/回合),战报与文字模式共用 */
@@ -147,11 +143,13 @@ export function battleTotals(battle) {
   let taken = 0
   let turns = 0
   let wins = 0
+  let durationMs = 0
   for (const wave of waves) {
     damage += Number(wave?.damage) || 0
     taken += Number(wave?.taken) || 0
     turns += Number(wave?.turns) || 0
+    durationMs += wave?.durationMs ?? Math.max(0, ((wave?.events?.length || 0) - 1) * LEGACY_STEP_MS)
     if (wave?.won) wins++
   }
-  return { waves: waves.length, wins, damage, taken, turns, won: waves.length > 0 && !!waves.at(-1)?.won }
+  return { waves: waves.length, wins, damage, taken, turns, durationMs, won: waves.length > 0 && !!waves.at(-1)?.won }
 }

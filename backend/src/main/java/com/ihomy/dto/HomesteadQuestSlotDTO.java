@@ -10,6 +10,7 @@ import lombok.Data;
 public class HomesteadQuestSlotDTO {
     @NotNull(message = "任务格不能为空")
     @Min(value = 0, message = "任务格从 0 起")
-    @Max(value = 5, message = "任务板只有 6 格")
+    @Max(value = 19, message = "任务板最多 20 格")
     private Integer slot;
+    private String skill;
 }

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import zh from '../../i18n/zh-CN'
+import en from '../../i18n/en'
 import { guideTarget, itemRoutes } from './homesteadItems'
 import {
   actionBonus,
@@ -15,6 +18,7 @@ import {
   expeditionScore,
   fitsSlot,
   formatCompact,
+  formatGearEffect,
   hasMaterials,
   msPerItem,
   pickName,
@@ -143,6 +147,18 @@ describe('homestead display helpers', () => {
     expect(progressOf(state, 2000)).toEqual({ ratio: 0, remainingMs: 3000, due: 1 })
     expect(progressOf(state, 3500)).toEqual({ ratio: 0.5, remainingMs: 1500, due: 1 })
     expect(progressOf(state, 5000).due).toBe(2)
+  })
+
+  it.each([
+    ['zh-CN', '战斗·速度 +8%', '战斗·经验 +8%', '采集·速度 +8%', '仅战斗 · 生命窃取 +0.06%'],
+    ['en', 'Combat · Speed +8%', 'Combat · XP +8%', 'Gathering · Speed +8%', 'Combat only · Life steal +0.06%'],
+  ])('renders combat and work effects with their own scaling in %s', (locale, speed, xp, gather, drain) => {
+    const { t, te } = createI18n({ legacy: false, locale, messages: { 'zh-CN': zh, en } }).global
+    const format = (kind, target, bp) => formatGearEffect({ kind, target, bp }, t, te, (code) => t('games.homestead.effectTarget.' + code))
+    expect(format('SPEED', 'COMBAT', 800)).toBe(speed)
+    expect(format('XP', 'COMBAT', 800)).toBe(xp)
+    expect(format('SPEED', 'GATHER', 800)).toBe(gather)
+    expect(format('LIFESTEAL', 'COMBAT', 27)).toBe(drain)
   })
 
   it('idle player has no progress ring', () => {

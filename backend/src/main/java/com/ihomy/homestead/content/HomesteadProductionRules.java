@@ -31,7 +31,7 @@ final class HomesteadProductionRules {
         Set<String> household = new HashSet<>();
         Set<String> crafted = new HashSet<>();
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
-                HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM"));
+                HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM", QuestDef.TASK_CRYSTAL));
 
         for (ActionDef action : content.actions()) {
             if (action.battle() != null) collect(trophies, action.yields());

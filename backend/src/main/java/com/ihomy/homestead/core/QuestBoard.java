@@ -10,6 +10,7 @@ import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.SkillDef;
 
 import java.time.LocalDate;
+import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,7 +66,10 @@ public final class QuestBoard {
 
     /** 当前生成轮次:日期 × 每天几轮 + 时段(spawn_hours 决定每轮几小时,默认 8 小时一轮、一天 3 轮) */
     public static long spawnEpochOf(LocalDate date, int hour, QuestDef.Board board) {
-        int hours = board.spawnHours();
+        return spawnEpochOf(date, hour, board.spawnHours());
+    }
+
+    public static long spawnEpochOf(LocalDate date, int hour, int hours) {
         int rounds = Math.max(1, 24 / hours);
         int part = Math.max(0, Math.min(rounds - 1, hour / hours));
         return date.toEpochDay() * rounds + part;
@@ -76,19 +80,98 @@ public final class QuestBoard {
      * nonce 是这条任务已经刷新过的次数,所以第一次刷新是基础价,之后每刷一次翻一倍。
      */
     public static long refreshCost(QuestDef.Board board, int nonce) {
-        int times = Math.max(0, nonce);
-        long cost = Math.max(1L, board.refreshCoins());
-        for (int i = 0; i < times && cost < (1L << 40); i++) {
-            cost <<= 1;
+        int times = Math.clamp(nonce, 0, 4);
+        return (long) board.refreshCoins() << times;
+    }
+
+    public static List<ActionDef.ItemAmount> questRewards(QuestBoard.Quest quest) {
+        int crystals = switch (quest.rarity()) {
+            case QuestBoard.RARITY_RARE -> 1;
+            case QuestBoard.RARITY_EPIC -> 2;
+            case null, default -> 0;
+        };
+        if (crystals == 0) return quest.materials();
+        var rewards = new ArrayList<>(quest.materials());
+        rewards.add(new ActionDef.ItemAmount(QuestDef.TASK_CRYSTAL, crystals));
+        return rewards;
+    }
+
+    /** 兑换所奖池:某一稀有档的稀有特产(排除无卖价的碎片,避免换出碎片) */
+    public static List<ItemDef> questPool(HomesteadContent content, String rarity) {
+        if ("COMMON".equals(rarity) || "FINE".equals(rarity)) {
+            boolean fine = "FINE".equals(rarity);
+            return content.items().stream().filter(i -> ItemDef.CAT_MATERIAL.equals(i.category()) && i.sellPrice() > 0)
+                    .filter(i -> fine ? content.tierOfItem(i.code()) == 3 : content.tierOfItem(i.code()) == 1).toList();
         }
-        return cost;
+        List<ItemDef> pool = new ArrayList<>();
+        for (ItemDef item : content.items()) {
+            if (!ItemDef.CAT_RARE.equals(item.category())) {
+                continue;
+            }
+            if (rarity != null && !rarity.equals(item.rarity())) {
+                continue;
+            }
+            if (item.sellPrice() <= 0) {
+                continue;
+            }
+            pool.add(item);
+        }
+        return pool;
+    }
+
+    /** ISO 周键(如 2026-W48):跨年那一周按 ISO 口径,周限购不会因跨年多给一次 */
+    public static String weekKey(LocalDate date) {
+        int week = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+        int year = date.get(IsoFields.WEEK_BASED_YEAR);
+        return year + "-W" + (week < 10 ? "0" : "") + week;
+    }
+
+    public static long claimCoins(Quest quest, int rewardBp) {
+        return Math.max(1L, quest.coins() * rewardBp / HomesteadConst.BP_BASE);
+    }
+
+    /** Same weekly draw for the same account, offer and purchase count. */
+    public static Map<String, Long> openPack(QuestDef.Exchange def, List<ItemDef> pool,
+                                              long userId, int used, String week) {
+        var gained = new LinkedHashMap<String, Long>();
+        gained.put(QuestDef.TASK_CRYSTAL, QuestBoard.RARITY_RARE.equals(def.pool()) ? 2L : 1L);
+        long seed = HomesteadEngine.mix64(userId ^ def.code().hashCode()
+                ^ (long) (used + 1) * GOLDEN ^ week.hashCode());
+        for (int i = 0; i < def.materials(); i++) {
+            String pick = pool.get((int) Math.floorMod(HomesteadEngine.mix64(seed ^ (i + 1) * 31L),
+                    pool.size())).code();
+            gained.merge(pick, 1L, Long::sum);
+        }
+        return gained;
+    }
+
+    public record Gift(long coins, int tokens, String item, int crystals) {}
+
+    /** Rolls against a stable content pool so replaying a gift sequence yields the same receipt. */
+    public static Gift gift(long userId, long sequence, List<String> pool) {
+        long seed = HomesteadEngine.mix64(userId ^ sequence ^ GOLDEN);
+        return new Gift(3 + (seed >>> 1) % 8, 1 + (int) ((seed >>> 12) % 3),
+                pool.get((int) ((seed >>> 20) % pool.size())), 1 + (int) ((seed >>> 35) % 2));
     }
 
     /** Draw from a fixed skill family and fall back to practice at a reachable template level. */
     public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
                                  long userId, long epoch, int slot, int nonce,
                                  QuestAccess access, boolean blocked, int deskLevel) {
+        return generate(content, quests, userId, epoch, slot, nonce, access, blocked, deskLevel, null);
+    }
+
+    public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
+                                 long userId, long epoch, int slot, int nonce, QuestAccess access,
+                                 boolean blocked, int deskLevel, String blockedSkill) {
         if (quests == null) return null;
+        if (blocked) {
+            var raw = generate(content, quests, userId, epoch, slot, nonce, access, false, deskLevel, null);
+            if (raw == null || !RARITY_COMMON.equals(raw.rarity())) return raw;
+            boolean combat = HomesteadCombatBook.SCHOOLS.contains(raw.skill());
+            if (combat ? !raw.skill().equals(blockedSkill) : blockedSkill != null) return raw;
+            blockedSkill = raw.skill();
+        }
         long seed = HomesteadEngine.mix64(userId ^ epoch ^ (slot * GOLDEN) ^ ((long) nonce * 0xD6E8FEB86659FD93L));
         String rarity = rarityOf(seed, quests.board().epicBp(deskLevel));
         if (blocked && RARITY_COMMON.equals(rarity)) rarity = RARITY_FINE;
@@ -102,6 +185,7 @@ public final class QuestBoard {
             if (template == null) continue;
             for (int i = 0; i < family.size(); i++) {
                 var skill = family.get((start + i) % family.size());
+                if (blocked && !skill.code().equals(blockedSkill)) continue;
                 if (access.level(skill.code()) < template.minLevel()) continue;
                 var actions = access.options(content, skill, type);
                 if (!actions.isEmpty()) return taskFor(content, access, template, actions, seed);
@@ -267,7 +351,7 @@ public final class QuestBoard {
     }
 
     /**
-     * 任务装备提供的加成(整数基点):品质倍率 × (10 + 3×强化)/10,与主线同一口径。
+     * 任务装备提供的加成(整数基点)，品质与强化同主线口径。
      * 任务装备不进主线穿戴列表,所以战力/套装/磨损都不受影响。
      */
     public static int[] taskBonus(HomesteadContent content, List<HomesteadBonus.WornGear> taskGear) {
@@ -281,11 +365,12 @@ public final class QuestBoard {
             if (def == null) {
                 continue;
             }
-            int enhance = Math.max(0, Math.min(worn.enhance(), content.maxEnhance()));
+            int multiplier = HomesteadBonus.multiplierOf(content, def, worn);
             int qualityBp = HomesteadBonus.qualityBp(content, worn.quality());
             for (EquipmentDef.EffectDef effect : def.effects()) {
                 long byQuality = (long) Math.max(0, effect.bp()) * qualityBp / HomesteadConst.BP_BASE;
-                int value = (int) (byQuality * (10 + 3L * enhance) / 10);
+                int value = (int) (byQuality * multiplier / HomesteadConst.BP_BASE);
+                value = (int) ((long) value * HomesteadBonus.Refine.parse(worn.refine()).powerBp() / HomesteadConst.BP_BASE);
                 if (EffectKind.TASK_SPEED.equals(effect.kind())) {
                     speed += value;
                 } else if (EffectKind.TASK_DAMAGE.equals(effect.kind())) {

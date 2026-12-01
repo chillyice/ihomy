@@ -24,6 +24,13 @@
         })
       }}
     </p>
+    <div class="hs-visitor">
+      <span>{{ $t('games.homestead.quest.giftPoints', { n: questInfo.points || 0 }) }}</span>
+      <button type="button" class="hs-mini is-main" :disabled="busy || !(questInfo.points >= 50)" @click="openGift">
+        {{ $t('games.homestead.quest.openGift') }}
+      </button>
+      <span v-if="giftReceipt">{{ giftReceipt }}</span>
+    </div>
   </header>
 
   <h2 class="hs-pane-title">
@@ -72,16 +79,21 @@
             {{ $t('games.homestead.quest.accept') }}
           </button>
           <button type="button" class="hs-mini" :disabled="busy || coins < row.refreshCost" @click="refreshQuest(row.slot)">
-            {{ $t('games.homestead.quest.refresh', { n: row.refreshCost }) }}
+            {{ $t(row.nonce >= 4 ? 'games.homestead.quest.refreshCapped' : 'games.homestead.quest.refresh', { n: row.refreshCost }) }}
           </button>
           <button
-            v-if="!row.blocked && questInfo.blocks < questInfo.blockMax"
+            v-if="!row.blocked && questInfo.blocks < questInfo.blockMax && (!row.combatSkill || questInfo.combatBlock)"
             type="button"
             class="hs-mini"
             :disabled="busy || questInfo.taskToken < row.blockCost"
-            @click="blockQuest(row.slot)"
+            @click="blockQuest(row.slot, row.combatSkill)"
           >
-            {{ $t('games.homestead.quest.block', { n: row.blockCost }) }}
+            {{
+              $t(row.combatSkill ? 'games.homestead.quest.blockCombat' : 'games.homestead.quest.block', {
+                n: row.blockCost,
+                skill: row.combatSkill ? $t('games.homestead.quest.schools.' + row.combatSkill) : '',
+              })
+            }}
           </button>
           <button type="button" class="hs-mini" :disabled="busy" @click="deleteQuest(row.slot)">
             {{ $t('games.homestead.quest.delete') }}
@@ -125,11 +137,15 @@
         <em>{{ $t('games.homestead.quest.tokenCost', { n: row.tokens }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.desc }}</p>
-      <p class="hs-craft-line">{{ row.remainText }}</p>
+      <p v-if="row.remainText" class="hs-craft-line">{{ row.remainText }}</p>
       <div class="hs-craft-foot">
         <span>{{ row.note }}</span>
         <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="exchangeQuestRow(row)">
-          {{ $t('games.homestead.serviceJob.exchangeStart', { eta: serviceEtaText('EXCHANGE', 1, 1) }) }}
+          {{
+            row.kind === 'UPGRADE'
+              ? $t('games.homestead.quest.upgrade')
+              : $t('games.homestead.serviceJob.exchangeStart', { eta: serviceEtaText('EXCHANGE', 1, 1) })
+          }}
         </button>
       </div>
     </article>
@@ -142,6 +158,7 @@ import FindRedemption from './FindRedemption.vue'
 import TaskGearStrip from './TaskGearStrip.vue'
 import ProfessionGains from './ProfessionGains.vue'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   abandonQuest: null,
@@ -151,6 +168,7 @@ const props = defineProps({
   busy: null,
   claimQuest: null,
   claimVisitorRow: null,
+  questGift: Function,
   coins: null,
   compact: null,
   deleteQuest: null,
@@ -172,6 +190,14 @@ const props = defineProps({
   wearTaskGear: null,
 })
 defineEmits(['enhance', 'ascend'])
+const { t } = useI18n()
+const giftReceipt = ref('')
+async function openGift() {
+  const receipt = (await props.questGift())?.questClaim
+  if (receipt?.kind !== 'GIFT') return
+  const items = Object.entries(receipt.materials).map(([code, qty]) => props.itemName(code) + ' ×' + qty)
+  giftReceipt.value = [t('games.homestead.quest.rewardLine', { coins: receipt.coins, tokens: receipt.tokens }), ...items].join(' · ')
+}
 const claimGains = ref(null)
 async function claim(slot) {
   const result = await props.claimQuest(slot)

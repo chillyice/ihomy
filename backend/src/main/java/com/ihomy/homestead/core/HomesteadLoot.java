@@ -49,7 +49,7 @@ public final class HomesteadLoot {
         }
         long base = mix(seed, salt, seq);
         String quality = qualityOf(content, qualityFloor, base);
-        List<HomesteadBonus.Affix> affixes = affixes(content, quality, base);
+        List<HomesteadBonus.Affix> affixes = affixes(content, quality, base, gear.attackType() != null);
         return new Instance(code, quality, formatAffixes(affixes));
     }
 
@@ -73,8 +73,13 @@ public final class HomesteadLoot {
 
     /** 按品质抽词缀(条数与数值区间都由品质表定义) */
     public static List<HomesteadBonus.Affix> affixes(HomesteadContent content, String quality, long base) {
+        return affixes(content, quality, base, false);
+    }
+
+    public static List<HomesteadBonus.Affix> affixes(HomesteadContent content, String quality, long base, boolean weapon) {
         RarityDef rarity = content == null ? null : content.rarity(quality);
-        List<AffixDef> pool = content == null ? List.of() : content.affixPool();
+        List<AffixDef> pool = content == null ? List.of() : content.affixPool().stream()
+                .filter(row -> "COMBAT".equals(row.target()) == weapon).toList();
         if (rarity == null || rarity.affixes() <= 0 || pool.isEmpty()) {
             return List.of();
         }

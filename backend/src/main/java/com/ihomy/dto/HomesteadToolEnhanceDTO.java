@@ -14,6 +14,9 @@ public class HomesteadToolEnhanceDTO {
 
     /** 带护符防掉级(背包没有护符时按不勾处理) */
     private Boolean charm;
+    @jakarta.validation.constraints.Min(0)
+    @jakarta.validation.constraints.Max(20)
+    private int minProtectLevel;
 
     @Valid
     private HomesteadProtectionDTO protect;

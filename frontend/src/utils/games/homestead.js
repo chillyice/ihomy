@@ -66,6 +66,24 @@ export function chancePercent(bp) {
   return Math.round((Math.max(0, Number(bp) || 0) / 100) * 100) / 100
 }
 
+const combatWeaponAffixes = new Set(['LIFESTEAL', 'CRIT', 'HIT', 'EVADE', 'PIERCE', 'REFLECT'])
+
+/** 六种武器战斗词缀按四分之一生效；战斗目标的速度、经验等常规加成使用全值。 */
+export function formatGearEffect(effect, t, te, targetLabel) {
+  if (!effect) return ''
+  if (effect.target === SKILL_COMBAT && combatWeaponAffixes.has(effect.kind)) {
+    return t('games.homestead.combatTime.affix', {
+      name: t('games.homestead.combatTime.' + effect.kind),
+      value: chancePercent(Math.floor(effect.bp / 4)),
+    })
+  }
+  const key = 'games.homestead.effect.' + effect.kind
+  if (!te(key)) return ''
+  const text = t(key, { p: bpToPercent(effect.bp), h: Number(effect.hours) || 0 })
+  if (!effect.target || effect.target === 'ALL' || effect.target === 'ACTION') return text
+  return t('games.homestead.effectTargeted', { target: targetLabel(effect.target), text })
+}
+
 /** 速度倍率(基点):10000 + (等级-1)×100 + 全部加成(工具/装备/场地/buff 已由服务端折叠) */
 export function speedBp(level, bonusBp = 0) {
   const lv = Math.max(1, Number(level) || 1)

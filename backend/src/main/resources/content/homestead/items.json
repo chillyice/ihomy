@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)/ SUPPLY 弹药耗材(箭矢/灯油/符纸/药剂,战斗动作的固定消耗)/ BOOSTER 增幅道具(探险商店换)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs / BOOK 技能书(每门主动战斗技能一本,只从战斗掉落与宝箱开出)。",
+  "comment": "小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)/ SUPPLY 战斗耗材与任务装备水晶/ BOOSTER 增幅道具(探险商店换)。FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs / BOOK 技能书(每门主动战斗技能一本,只从战斗掉落与宝箱开出)。",
   "items": [
     {
       "code": "PINE_TWIG",
@@ -2438,6 +2438,13 @@
       "sell_price": 0
     },
     {
+      "code": "TASK_CRYSTAL",
+      "name": "任务水晶",
+      "name_en": "Quest Crystal",
+      "category": "SUPPLY",
+      "sell_price": 0
+    },
+    {
       "code": "ARROW",
       "name": "箭矢",
       "name_en": "Arrows",
@@ -4514,6 +4521,27 @@
       "code": "BOOK_EXORCISE_EDICT",
       "name": "天师敕令秘籍",
       "name_en": "Celestial edict Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_COMMON_CLEANSE",
+      "name": "静心秘籍",
+      "name_en": "Center mind Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_WARD_SILENCE",
+      "name": "禁声诀秘籍",
+      "name_en": "Quiet seal Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_STUN",
+      "name": "定身咒秘籍",
+      "name_en": "Binding charm Manual",
       "category": "BOOK",
       "sell_price": 0
     }

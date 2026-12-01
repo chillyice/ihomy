@@ -17,4 +17,7 @@ public class HomesteadActionDTO {
     @Min(value = 0, message = "执行次数不能是负数")
     @Max(value = 9999, message = "一次最多排 9999 次")
     private Integer times;
+    @Min(0)
+    @Max(50)
+    private Integer loadoutIndex;
 }

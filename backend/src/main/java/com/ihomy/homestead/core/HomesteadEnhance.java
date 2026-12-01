@@ -100,6 +100,17 @@ public final class HomesteadEnhance {
         };
     }
 
+    public static boolean charmActive(boolean enabled, int before, int threshold) {
+        return enabled && before >= threshold;
+    }
+
+    /** 修复只补磨损。强化失手掉的级数不能转成磨损债。 */
+    public static int repairTargetAfterAttempt(int wornLevel, int before, int after) {
+        if (wornLevel <= before) return 0;
+        int target = wornLevel - Math.max(0, before - after);
+        return target > after ? target : 0;
+    }
+
     /**
      * 磨损推进:每完成 1 次相关动作 +1,攒到阈值就掉 1 级强化、欠账记掉级前的等级、计数清零。
      * 已掉到 +0 不再累计;一次结算完成很多次时可能连掉多级(循环到阈值以下)。
@@ -114,7 +125,7 @@ public final class HomesteadEnhance {
         int decays = 0;
         while (nextWear >= threshold && nextEnhance > 0) {
             nextWorn = Math.max(nextWorn, nextEnhance);
-            nextEnhance--;
+            nextEnhance = levelAfter(BACK_ONE, nextEnhance, nextEnhance);
             nextWear -= threshold;
             decays++;
         }

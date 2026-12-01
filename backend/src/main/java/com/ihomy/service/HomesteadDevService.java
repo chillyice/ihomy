@@ -163,7 +163,7 @@ public class HomesteadDevService {
         return homesteadService.state(userId, familyId);
     }
 
-    /** 发一件装备进存档(品质可选,词缀按品质现掷;强化 0–10) */
+    /** 发一件装备进存档(品质可选，词缀按品质现掷，强化上限同内容表) */
     @Transactional
     public Map<String, Object> grantGear(Long userId, Long familyId, String gearCode,
                                          String quality, Integer enhance) {

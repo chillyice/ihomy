@@ -37,6 +37,7 @@ public class HomesteadContent {
     private final int[] xpToNext;
     private final List<SkillDef> skills;
     private final List<ProfessionDef> professions;
+    private final List<BattleDifficulty> difficulties;
     private final Map<String, SkillDef> skillByCode;
     private final List<ItemDef> items;
     private final Map<String, ItemDef> itemByCode;
@@ -90,6 +91,10 @@ public class HomesteadContent {
         try {
             skillsFile = load(mapper, "skills.json", SkillsFile.class);
             professions = List.of(load(mapper, "professions.json", ProfessionDef[].class));
+            difficulties = List.of(load(mapper, "battle_difficulty.json", BattleDifficulty[].class));
+            if (!difficulties.stream().map(BattleDifficulty::code).toList().equals(List.of("NORMAL", "HARD", "NIGHTMARE"))) {
+                throw new IllegalStateException("战斗难度表必须包含普通、困难、噩梦三档");
+            }
             if (!professions.stream().map(ProfessionDef::code).toList().equals(HomesteadProfessions.CODES)
                     || professions.stream().anyMatch(p -> p.icon() == null || p.icon().isBlank())) {
                 throw new IllegalStateException("professions.json 的七维编码、顺序或图标有误");
@@ -701,7 +706,7 @@ public class HomesteadContent {
                 BattleSkillDef.STAT_GUARD, BattleSkillDef.STAT_REFLECT, BattleSkillDef.STAT_EXPOSE,
                 BattleSkillDef.STAT_WEAKEN, BattleSkillDef.STAT_PIERCE, BattleSkillDef.STAT_LIFESTEAL,
                 BattleSkillDef.STAT_HIT, BattleSkillDef.STAT_DISPEL, BattleSkillDef.STAT_HEAL,
-                BattleSkillDef.STAT_BLIND);
+                BattleSkillDef.STAT_BLIND, BattleSkillDef.STAT_STUN, BattleSkillDef.STAT_SILENCE, BattleSkillDef.STAT_CLEANSE);
         if (battleMaxLevel < 2 || battleMaxLevel > 99) {
             throw new IllegalStateException("homestead content 非法:战斗技能 max_level 越界");
         }
@@ -720,8 +725,8 @@ public class HomesteadContent {
             }
             previousReq.put(def.school(), def.reqLevel());
         }
-        if (counts.getOrDefault(BattleSkillDef.SCHOOL_COMMON, 0) != 6) {
-            throw new IllegalStateException("homestead content 非法:通用战斗技能应为 6 门");
+        if (counts.getOrDefault(BattleSkillDef.SCHOOL_COMMON, 0) != 7) {
+            throw new IllegalStateException("homestead content 非法:通用战斗技能应为 7 门");
         }
         for (String school : List.of(BattleSkillDef.SCHOOL_HUNT, BattleSkillDef.SCHOOL_WARD,
                 BattleSkillDef.SCHOOL_EXORCISE)) {
@@ -735,7 +740,7 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:怪物技能 " + def.code() + " school=" + def.school());
             }
         }
-        for (String code : List.of("MON_HEAVY", "MON_GUARD", "MON_DRAIN")) {
+        for (String code : List.of("MON_HEAVY", "MON_STUN", "MON_SILENCE")) {
             if (!monsterSkillByCode.containsKey(code)) {
                 throw new IllegalStateException("homestead content 非法:缺少怪物技能模板 " + code);
             }
@@ -766,16 +771,16 @@ public class HomesteadContent {
         if (def.mp() < 0 || def.mp() > 500) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " mp 越界");
         }
-        if (def.cdTurns() < 1 || def.cdTurns() > 30) {
+        if (def.cdMs() < 1 || def.cdMs() > 30000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cd_turns 越界");
         }
-        if (def.castTurns() < 0 || def.castTurns() > 2) {
+        if (def.recoverMs() < 0 || def.recoverMs() > 2000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cast_turns 越界");
         }
         if (def.perLevelBp() < 0 || def.perLevelBp() > 5000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " per_level_bp 越界");
         }
-        if (def.turns() < 0 || def.turns() > 20) {
+        if (def.durationMs() < 0 || def.durationMs() > 20000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " turns 越界");
         }
         if (def.castMs() < 500 || def.castMs() > 5000) {
@@ -800,7 +805,7 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 回复倍率越界");
         }
         if ((BattleSkillDef.TYPE_DOT.equals(def.type()) || BattleSkillDef.TYPE_BUFF.equals(def.type())
-                || BattleSkillDef.TYPE_DEBUFF.equals(def.type())) && def.turns() <= 0) {
+                || BattleSkillDef.TYPE_DEBUFF.equals(def.type())) && def.durationMs() <= 0) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少持续回合");
         }
         if ((BattleSkillDef.TYPE_BUFF.equals(def.type()) || BattleSkillDef.TYPE_DEBUFF.equals(def.type()))
@@ -815,7 +820,7 @@ public class HomesteadContent {
             if (Math.abs(effect.valueBp()) > 9000 || effect.valueBp() == 0) {
                 throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " effect 数值越界");
             }
-            if (effect.turns() < 1 || effect.turns() > 20) {
+            if (effect.durationMs() < 1 || effect.durationMs() > 20000) {
                 throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " effect 回合越界");
             }
         }
@@ -915,7 +920,7 @@ public class HomesteadContent {
         }
         // 弹药没人吃就是死物(内容里每件耗材都要挂到至少一个动作的消耗上)
         for (String code : supplyCodes) {
-            if (!consumed.contains(code)) {
+            if (!QuestDef.TASK_CRYSTAL.equals(code) && !consumed.contains(code)) {
                 throw new IllegalStateException("homestead content 非法:弹药耗材 " + code + " 没有任何动作消耗");
             }
         }
@@ -1001,15 +1006,20 @@ public class HomesteadContent {
         if (enhance == null) {
             return;
         }
-        if (enhance.levels().size() != 10) {
-            throw new IllegalStateException("homestead content 非法:enhance.json 应为 10 级");
+        if (enhance.levels().size() != HomesteadConst.MAX_GEAR_TIER) {
+            throw new IllegalStateException("homestead content 非法:enhance.json 强化档位不完整");
         }
         if (enhance.decayActions() < 1) {
             throw new IllegalStateException("homestead content 非法:enhance decay_actions 必须为正");
         }
         int lastBp = Integer.MAX_VALUE;
+        int lastBonus = 0;
         for (int i = 0; i < enhance.levels().size(); i++) {
             EnhanceDef.Level level = enhance.levels().get(i);
+            if (level.bonusBp() <= lastBonus || level.bonusBp() > 30_000) {
+                throw new IllegalStateException("homestead content 非法:强化加成必须逐级增长到 30000 基点");
+            }
+            lastBonus = level.bonusBp();
             if (level.level() != i + 1) {
                 throw new IllegalStateException("homestead content 非法:enhance 第 " + (i + 1) + " 行 level 不连续");
             }
@@ -1025,6 +1035,9 @@ public class HomesteadContent {
             }
             requireItems(level.materials(), "enhance +" + level.level());
             lastBp = level.successBp();
+        }
+        if (lastBonus != 30_000 || !Map.of("CHARM", 5, "CLOAK", 5, "NECK", 5, "RING", 5).equals(enhance.familyMultiplier())) {
+            throw new IllegalStateException("homestead content 非法:满强化普通装备加成须为 30000 基点，四个配件部位取五倍加成");
         }
     }
 
@@ -1047,7 +1060,10 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:词缀池为空");
         }
         for (AffixDef affix : affixPool) {
-            validateEffect("词缀池", affix.kind(), affix.target(), 1, 0);
+            if ("COMBAT".equals(affix.target())) {
+                if (!Set.of("LIFESTEAL", "CRIT", "HIT", "EVADE", "PIERCE", "REFLECT").contains(affix.kind()))
+                    throw new IllegalStateException("Unknown combat affix " + affix.kind());
+            } else validateEffect("词缀池", affix.kind(), affix.target(), 1, 0);
         }
         Set<String> setCodes = new HashSet<>();
         for (GearSetDef set : gearSets) {
@@ -1394,6 +1410,7 @@ public class HomesteadContent {
         if (board.spawnHours() < 1 || 24 % board.spawnHours() != 0) {
             throw new IllegalStateException("homestead content 非法:任务板 spawn_hours 必须整除 24");
         }
+        if (!board.spawnSteps().equals(List.of(8, 6, 4))) throw new IllegalStateException("任务发榜档位无效");
         if (board.maxTasks() < 1 || board.maxTasks() > 200) {
             throw new IllegalStateException("homestead content 非法:任务列表上限越界");
         }
@@ -1403,7 +1420,7 @@ public class HomesteadContent {
         if (board.parallelBase() < 1 || board.parallelDeskSlots() < board.parallelBase()) {
             throw new IllegalStateException("homestead content 非法:任务并行上限非法");
         }
-        if (board.blockCosts().size() != board.blockMax() || board.blockMax() < 1) {
+        if (board.blockCosts().size() != board.blockMax() + 2 || board.blockMax() < 1) {
             throw new IllegalStateException("homestead content 非法:任务屏蔽牌价位与上限不一致");
         }
         for (int i = 0; i < board.blockCosts().size(); i++) {
@@ -1475,6 +1492,12 @@ public class HomesteadContent {
                 throw new IllegalStateException("homestead content 非法:兑换所 code 重复 " + exchange.code());
             }
             switch (exchange.kind()) {
+                case "UPGRADE" -> {
+                    if (!Set.of("SPAWN", "PARALLEL", "BLOCK_CAP", "COMBAT_BLOCK").contains(exchange.code())
+                            || exchange.tokens() <= 0 || exchange.qty() > 2) {
+                        throw new IllegalStateException("任务永久升级配置无效 " + exchange.code());
+                    }
+                }
                 case "GEAR" -> {
                     EquipmentDef gear = equipmentByCode.get(exchange.item());
                     if (gear == null || !HomesteadConst.SOURCE_TASK.equals(gear.source())) {
@@ -1517,7 +1540,7 @@ public class HomesteadContent {
                 default -> throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
                         + " kind=" + exchange.kind());
             }
-            if (exchange.tokens() > 0 && exchange.week() < 1) {
+            if (!"UPGRADE".equals(exchange.kind()) && exchange.tokens() > 0 && exchange.week() < 1) {
                 throw new IllegalStateException("homestead content 非法:兑换所 " + exchange.code()
                         + " 用凭证兑换必须限制每周次数");
             }
@@ -1526,6 +1549,12 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:兑换所应能换齐三件任务装备,实际 " + gearOffers);
         }
 
+        if (item(QuestDef.TASK_CRYSTAL) == null || !ItemDef.CAT_SUPPLY.equals(item(QuestDef.TASK_CRYSTAL).category())) {
+            throw new IllegalStateException("缺少任务升品与洗练所需的任务水晶");
+        }
+        if (quests.giftPool().isEmpty() || !quests.giftPool().stream().allMatch(itemByCode::containsKey)) {
+            throw new IllegalStateException("福袋掉落物品无效");
+        }
         QuestDef.Visitor visitor = quests.visitor();
         if (visitor != null) {
             if (visitor.min() < 1 || visitor.max() > 6 || visitor.min() > visitor.max()) {
@@ -1604,7 +1633,7 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "equipment.json", "expeditions.json", "items.json", "professions.json", "quests.json", "skills.json", "tools.json",
+                    "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json", "professions.json", "quests.json", "skills.json", "tools.json",
                     "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
@@ -1640,6 +1669,8 @@ public class HomesteadContent {
     public List<ProfessionDef> professions() {
         return professions;
     }
+
+    public List<BattleDifficulty> difficulties() { return difficulties; }
 
     public List<SkillDef> skills() {
         return skills;
@@ -1695,7 +1726,7 @@ public class HomesteadContent {
             return List.of(heavy);
         }
         BattleSkillDef second = move == AttackType.Group.MAGIC
-                ? monsterSkillByCode.get("MON_DRAIN") : monsterSkillByCode.get("MON_GUARD");
+                ? monsterSkillByCode.get("MON_SILENCE") : monsterSkillByCode.get("MON_STUN");
         return List.of(heavy, second);
     }
 

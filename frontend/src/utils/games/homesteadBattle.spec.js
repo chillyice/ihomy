@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CAST_HOLD_MS,
-  EVENT_KIND,
-  battleTotals,
-  castMs,
-  frameDuration,
-  hitSide,
-  ratio,
-  skillTable,
-  waveCasts,
-  waveCount,
-  waveFrames,
-} from './homesteadBattle'
+import { EVENT_KIND, battleTotals, frameDuration, hitSide, ratio, skillTable, waveCasts, waveCount, waveFrames } from './homesteadBattle'
 
 const content = {
   battleSkills: [
@@ -99,25 +87,25 @@ describe('homesteadBattle 回放帧', () => {
     expect(waveCasts({ events: [] })).toEqual([])
   })
 
-  it('读条时长:技能按 cast_ms、普攻给固定档、即时结算不读条', () => {
-    const skill = { kind: EVENT_KIND.SKILL, skill: 'COMMON_STRIKE' }
-    expect(castMs(skill, table)).toBe(2600)
-    expect(castMs({ kind: EVENT_KIND.BASIC, skill: '' }, table)).toBe(800)
-    expect(castMs({ kind: EVENT_KIND.DOT, skill: 'COMMON_STRIKE' }, table)).toBe(0)
-    expect(castMs({ kind: EVENT_KIND.EAT, skill: '' }, table)).toBe(0)
-    expect(castMs({ kind: EVENT_KIND.END, skill: '' }, table)).toBe(0)
-    expect(castMs(null, table)).toBe(0)
-    // 没有 cast_ms 的老内容与越界值都收敛到 500~5000
-    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'UNKNOWN' }, table)).toBe(1500)
-    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'COMMON_HEAL' }, new Map([['COMMON_HEAL', { castMs: 60 }]]))).toBe(500)
-    expect(castMs({ kind: EVENT_KIND.SKILL, skill: 'COMMON_HEAL' }, new Map([['COMMON_HEAL', { castMs: 9000 }]]))).toBe(5000)
-  })
-
-  it('帧停留时长按读条结算,收尾留一拍', () => {
-    expect(frameDuration({ kind: EVENT_KIND.SKILL, skill: 'COMMON_STRIKE' }, table)).toBe(2600 + CAST_HOLD_MS)
-    expect(frameDuration({ kind: EVENT_KIND.BASIC, skill: '' }, table)).toBe(800 + CAST_HOLD_MS)
-    expect(frameDuration({ kind: EVENT_KIND.DOT, skill: '' }, table)).toBe(650)
-    expect(frameDuration({ kind: EVENT_KIND.END, skill: '' }, table)).toBe(1000)
+  it('按服务端时间间隔回放，旧档每条间隔 650ms', () => {
+    const rows = waveFrames(wave, table)
+    expect(rows.map((row) => row.atMs)).toEqual([0, 650, 1300, 1950, 2600])
+    expect(frameDuration(rows[0], rows[1])).toBe(650)
+    const timed = waveFrames(
+      {
+        ...wave,
+        events: [
+          [0, 0, EVENT_KIND.CAST, 'COMMON_STRIKE', 2300, 100, 50, 900],
+          [0, 0, EVENT_KIND.INTERRUPT, 'COMMON_STRIKE', 1000, 100, 50, 1900],
+          [0, 0, EVENT_KIND.CONTROL, 'STUN', 2500, 100, 50, 1900],
+        ],
+      },
+      table,
+    )
+    expect(timed[0].casting[0].duration).toBe(2300)
+    expect(timed[1].casting[0]).toBeNull()
+    expect(frameDuration(timed[0], timed[1])).toBe(1000)
+    expect(frameDuration(timed[1], timed[2])).toBe(0)
   })
 
   it('一波只数按服务端 count,缺省与非法值按 1', () => {
@@ -132,6 +120,24 @@ describe('homesteadBattle 回放帧', () => {
     expect(waveFrames({ events: null }, table)).toEqual([])
   })
 
+  it('解控后已停的冷却按实际冻结时间续走', () => {
+    const skills = new Map(table)
+    skills.set('COMMON_CLEANSE', { cdMs: 4000, effects: [{ stat: 'CLEANSE' }] })
+    const frames = waveFrames(
+      {
+        events: [
+          [0, 0, EVENT_KIND.SKILL, 'COMMON_STRIKE', 20, 100, 10, 1000],
+          [1, 0, EVENT_KIND.CONTROL, 'STUN', 2500, 100, 10, 1500],
+          [2, 0, EVENT_KIND.BUFF, 'COMMON_CLEANSE', 0, 100, 0, 1500],
+        ],
+      },
+      skills,
+    )
+    expect(frames[1].cds.COMMON_STRIKE).toBe(4)
+    expect(frames[2].cds.COMMON_STRIKE).toBe(2)
+    expect(frames[2].cds.COMMON_CLEANSE).toBe(4)
+  })
+
   it('整场合计汇总波数、胜场与输出承伤', () => {
     const battle = {
       waves: [
@@ -139,7 +145,7 @@ describe('homesteadBattle 回放帧', () => {
         { won: false, damage: 2, taken: 30, turns: 7 },
       ],
     }
-    expect(battleTotals(battle)).toEqual({ waves: 2, wins: 1, damage: 42, taken: 40, turns: 12, won: false })
-    expect(battleTotals(null)).toEqual({ waves: 0, wins: 0, damage: 0, taken: 0, turns: 0, won: false })
+    expect(battleTotals(battle)).toEqual({ waves: 2, wins: 1, damage: 42, taken: 40, turns: 12, durationMs: 0, won: false })
+    expect(battleTotals(null)).toEqual({ waves: 0, wins: 0, damage: 0, taken: 0, turns: 0, durationMs: 0, won: false })
   })
 })

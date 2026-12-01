@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 装备卖出折价:阶层底价 × 品质倍率 × 强化系数((10+3n)/10),越界取最近一档。
+ * 装备卖出折价、旧装备保值与换装后的强化回收上限。
  */
 class HomesteadGearValueTest {
 
@@ -30,8 +30,8 @@ class HomesteadGearValueTest {
         assertEquals(55_000L, HomesteadGearValue.sellValue(CONTENT, 9, "COMMON", 0));
         // 传说 = 1.7×(与效果同一张品质表)
         assertEquals(93_500L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 0));
-        // +10 = (10+3×10)/10 = 4 倍
-        assertEquals(374_000L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 10));
+        assertEquals(174_845L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 10));
+        assertEquals(374_000L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 20));
         // 强化越界按内容表上限;未知品质按普通
         assertEquals(374_000L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 99));
         assertEquals(55_000L, HomesteadGearValue.sellValue(CONTENT, 9, "NOPE", 0));
@@ -44,6 +44,24 @@ class HomesteadGearValueTest {
             assertTrue(HomesteadGearValue.sellValue(CONTENT, tier, "COMMON", 0) >= 1, def.code());
             assertTrue(HomesteadGearValue.sellValue(CONTENT, tier, "LEGENDARY", 10) > HomesteadGearValue.baseCoins(tier),
                     def.code() + " 品质与强化必须抬价");
+        }
+    }
+
+    @Test
+    void swappingMerchantGearCannotMultiplyTheGuaranteedEnhancementGain() {
+        var merchant = new HomesteadBonus.Bonus(0, 0, 0, 0, 0, 20_000, 0);
+        for (int anchor : new int[]{0, 5, 10}) {
+            long original = HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", anchor, anchor);
+            assertEquals(merchant.sellCoins(original),
+                    HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", anchor, anchor, merchant));
+            for (int before = anchor; before < 20; before++) {
+                long baseGain = HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", before + 1, anchor)
+                        - HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", before, anchor);
+                long resaleGain = HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", before + 1, anchor, merchant)
+                        - HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", "RING", before, anchor, merchant);
+                assertEquals(baseGain, resaleGain);
+                assertTrue(CONTENT.enhance().level(before).withMinCoins(baseGain).coins() >= resaleGain);
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ import com.ihomy.homestead.content.HomesteadContent;
 
 /**
  * 装备卖出折价(唯一口径):底价只看阶层(1–9,{@link HomesteadTier#of(int)}),
- * 再乘品质倍率与强化系数 —— 强化系数与效果同一套 {@code (10 + 3n) / 10}(+10 为 4 倍)。
+ * 再乘品质倍率与该件装备的强化系数，旧装备保值与属性折算使用相同锚点。
  * <p>
  * 卖出是铜板出口,分解才是材料出口;两者不重叠,卖价不读分解材料。
  * 同一件装备在任何端算出的价格必须一致,前端只展示 {@code /state} 下发的 {@code sellPrice}。
@@ -26,10 +26,22 @@ public final class HomesteadGearValue {
 
     /** 卖出价 = 阶层底价 × 品质倍率 × 强化系数(整数向下取整,至少 1) */
     public static long sellValue(HomesteadContent content, int tier, String quality, int enhance) {
+        return sellValue(content, tier, quality, null, enhance, 0);
+    }
+
+    /** 卖货加成保留在蓝本和迁移时已有的强化价值上；新投入的强化增值只回收一次。 */
+    public static long sellValue(HomesteadContent content, int tier, String quality, String family, int level,
+                                 int legacyEnhance, HomesteadBonus.Bonus merchant) {
+        long fullValue = sellValue(content, tier, quality, family, level, legacyEnhance);
+        int retainedLevel = Math.min(level, legacyEnhance);
+        long retainedValue = sellValue(content, tier, quality, family, retainedLevel, legacyEnhance);
+        return merchant.sellCoins(retainedValue) + fullValue - retainedValue;
+    }
+
+    public static long sellValue(HomesteadContent content, int tier, String quality, String family, int enhance, int legacyEnhance) {
         long base = baseCoins(tier);
         long qualityBp = HomesteadBonus.qualityBp(content, quality);
-        int max = content == null ? HomesteadConst.MAX_GEAR_TIER : content.maxEnhance();
-        int level = Math.max(0, Math.min(enhance, max));
-        return Math.max(1L, base * qualityBp * (10 + 3L * level) / ((long) HomesteadConst.BP_BASE * 10));
+        int bp = content == null ? HomesteadConst.BP_BASE : content.enhance().multiplierBp(family, enhance, legacyEnhance);
+        return Math.max(1L, base * qualityBp * bp / (HomesteadConst.BP_BASE * (long) HomesteadConst.BP_BASE));
     }
 }

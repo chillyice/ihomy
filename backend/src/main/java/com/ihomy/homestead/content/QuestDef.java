@@ -34,6 +34,7 @@ public final class QuestDef {
 
     public static final String KIND_GEAR = "GEAR";
     public static final String KIND_ITEM = "ITEM";
+    public static final String TASK_CRYSTAL = "TASK_CRYSTAL";
     public static final String KIND_PACK = "PACK";
     public static final String KIND_SYNTH = "SYNTH";
 
@@ -41,6 +42,7 @@ public final class QuestDef {
     public record Board(
             @JsonProperty("max_tasks") int maxTasks,
             @JsonProperty("spawn_hours") int spawnHours,
+            @JsonProperty("spawn_steps") List<Integer> spawnSteps,
             @JsonProperty("parallel_base") int parallelBase,
             @JsonProperty("parallel_desk_level") int parallelDeskLevel,
             @JsonProperty("parallel_desk_slots") int parallelDeskSlots,
@@ -54,6 +56,7 @@ public final class QuestDef {
         public Board {
             maxTasks = maxTasks <= 0 ? 20 : maxTasks;
             spawnHours = spawnHours <= 0 || 24 % spawnHours != 0 ? 8 : spawnHours;
+            spawnSteps = spawnSteps == null ? List.of(spawnHours) : List.copyOf(spawnSteps);
             parallelBase = parallelBase <= 0 ? 2 : parallelBase;
             parallelDeskLevel = parallelDeskLevel <= 0 ? 5 : parallelDeskLevel;
             parallelDeskSlots = parallelDeskSlots <= 0 ? 3 : parallelDeskSlots;
@@ -144,9 +147,11 @@ public final class QuestDef {
             @JsonProperty("board") Board board,
             @JsonProperty("templates") List<Template> templates,
             @JsonProperty("exchange") List<Exchange> exchange,
-            @JsonProperty("visitor") Visitor visitor) {
+            @JsonProperty("visitor") Visitor visitor,
+            @JsonProperty("gift_pool") List<String> giftPool) {
 
         public QuestsFile {
+            giftPool = giftPool == null ? List.of() : List.copyOf(giftPool);
             templates = templates == null ? List.of() : List.copyOf(templates);
             exchange = exchange == null ? List.of() : List.copyOf(exchange);
         }

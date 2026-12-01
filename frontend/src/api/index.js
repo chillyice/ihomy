@@ -452,9 +452,14 @@ function homesteadOp(opId) {
 export const homesteadApi = {
   state: () => request.get('/game/homestead/state'),
   content: () => request.get('/game/homestead/content'),
-  dungeon: (region, monster, expected, opId) =>
-    request.post('/game/homestead/dungeon', null, { ...homesteadOp(opId), params: { region, monster, expected } }),
-  action: (actionCode, times, opId) => request.post('/game/homestead/action', { actionCode, times }, homesteadOp(opId)),
+  dungeon: (region, monster, expected, opId, difficulty, loadoutIndex) =>
+    request.post('/game/homestead/dungeon', null, {
+      ...homesteadOp(opId),
+      params: { region, monster, expected, difficulty, loadoutIndex },
+    }),
+  action: (actionCode, times, opId, loadoutIndex) =>
+    request.post('/game/homestead/action/start', { actionCode, times, loadoutIndex }, homesteadOp(opId)),
+  actionPreview: (code) => request.get('/game/homestead/action/preview', { params: { code } }),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
   // 动作排到队尾:队头做完(或做满次数)自动接着做下一件
   queue: (actionCode, times, opId) => request.post('/game/homestead/queue', { actionCode, times }, homesteadOp(opId)),
@@ -464,7 +469,8 @@ export const homesteadApi = {
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清
   battleAck: (id, opId) => request.post('/game/homestead/battle/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 主动战斗技能栏:顺序即施放优先级,最多 5 个
-  combatSkills: (school, slots, opId) => request.post('/game/homestead/combat/skills', { school, slots: slots || [] }, homesteadOp(opId)),
+  combatSkills: (school, slots, opId, triggers) =>
+    request.post('/game/homestead/combat/skills', { school, slots: slots || [], triggers }, homesteadOp(opId)),
   // 学技能:消耗背包里那本技能书(BOOK_<技能编码>)
   learnSkill: (code, opId) => request.post(`/game/homestead/combat/learn/${encodeURIComponent(code)}`, null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
@@ -477,17 +483,17 @@ export const homesteadApi = {
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
   craftGear: (gearCode, opId, useFind) => request.post('/game/homestead/gear', { gearCode, useFind }, homesteadOp(opId)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
-  enhanceGear: (gearId, charm, opId, materials = []) =>
+  enhanceGear: (gearId, charm, opId, materials = [], minProtectLevel = 0) =>
     request.post(
       '/game/homestead/gear/enhance',
-      { gearId, charm: !!charm, protect: materials.length ? { materials } : undefined },
+      { gearId, charm: !!charm, minProtectLevel, protect: materials.length ? { materials } : undefined },
       homesteadOp(opId),
     ),
   // 工具按技能强化(一门技能一件工具),护符口径同装备
-  enhanceTool: (skill, charm, opId, materials = []) =>
+  enhanceTool: (skill, charm, opId, materials = [], minProtectLevel = 0) =>
     request.post(
       '/game/homestead/tool/enhance',
-      { skill, charm: !!charm, protect: materials.length ? { materials } : undefined },
+      { skill, charm: !!charm, minProtectLevel, protect: materials.length ? { materials } : undefined },
       homesteadOp(opId),
     ),
   // 磨损修复:ownerType=GEAR|TOOL,ownerId 装备实例 id 或工具编码
@@ -534,8 +540,11 @@ export const homesteadApi = {
   questAbandon: (slot, opId) => request.post('/game/homestead/quest/abandon', { slot }, homesteadOp(opId)),
   questRefresh: (slot, opId) => request.post('/game/homestead/quest/refresh', { slot }, homesteadOp(opId)),
   questDelete: (slot, opId) => request.post('/game/homestead/quest/delete', { slot }, homesteadOp(opId)),
-  questBlock: (slot, opId) => request.post('/game/homestead/quest/block', { slot }, homesteadOp(opId)),
+  questBlock: (slot, opId, skill) => request.post('/game/homestead/quest/block', { slot, skill }, homesteadOp(opId)),
   questVisitor: (opId) => request.post('/game/homestead/quest/visitor', null, homesteadOp(opId)),
+  questGift: (expected, opId) => request.post('/game/homestead/quest/gift', null, { ...homesteadOp(opId), params: { expected } }),
+  questUpgrade: (code, expected, opId) =>
+    request.post('/game/homestead/quest/upgrade', null, { ...homesteadOp(opId), params: { code, expected } }),
   questExchange: (code, opId) => request.post('/game/homestead/quest/exchange', { code }, homesteadOp(opId)),
   // 调试面板:只在 app.dev-tools-enabled=true 的测试环境可用(生产后端按 404 处理);
   // 写入后服务端直接回全量存档,前端沿用正常写操作的 applyState 回填

@@ -22,6 +22,24 @@ class HomesteadBonusTest {
     private static final long NOW = 1_700_000_000_000L;
 
     @Test
+    void previewSourcesSumToSettlementWithTheSameCapsAndBuffs() {
+        var action = CONTENT.action("PICK_TWIG");
+        var gear = List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 10));
+        var buildings = Map.of("WAREHOUSE", 5);
+        var buffs = List.of(new HomesteadBonus.BuffSpan("SPEED", "ALL", 50_000, NOW + 1000));
+        var rows = new java.util.LinkedHashMap<String,HomesteadBonus.Bonus>();
+        rows.put("GEAR", HomesteadBonus.resolve(CONTENT, action, 0, gear, Map.of()));
+        rows.put("TOOL", HomesteadBonus.resolve(CONTENT, action, 9, 20, List.of(), Map.of(), java.util.Set.of()));
+        rows.put("BUILDING", HomesteadBonus.resolve(CONTENT, action, 0, List.of(), buildings));
+        rows.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, action.skill(), "GATHER", buffs, NOW));
+        var expected = HomesteadBonus.withBuffs(HomesteadBonus.resolve(CONTENT, action, 9, 20,
+                gear, buildings, java.util.Set.of()), action.skill(), "GATHER", buffs, NOW);
+        var sum = HomesteadBonus.breakdown(rows).values().stream().reduce(HomesteadBonus.NONE, HomesteadBonus.Bonus::plus);
+        assertEquals(expected, sum);
+        assertEquals(HomesteadConst.MAX_SPEED_BONUS_BP, sum.speedBp());
+    }
+
+    @Test
     void toolOnlyAppliesToItsOwnSkill() {
         // 一技能一件:3 阶 = 每阶 +400bp × 3,取的是动作所属技能那件
         assertEquals("T_WOOD", CONTENT.toolForAction(CONTENT.action("PICK_TWIG")).code());
@@ -36,10 +54,10 @@ class HomesteadBonusTest {
         HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 0)), Map.of());
         assertEquals(150, plain.speedBp());
-        // +5 = (10+3×5)/10 = 2.5×
+        // 普通装备 +5 为 1.36 倍
         HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 5)), Map.of());
-        assertEquals(375, strong.speedBp());
+        assertEquals(204, strong.speedBp());
         // 超过上限按上限算(enhance.json 10 级 → (10+3×10)/10 = 4.0×)
         HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 99)), Map.of());
@@ -85,8 +103,8 @@ class HomesteadBonusTest {
         HomesteadBonus.WornGear gear = new HomesteadBonus.WornGear("WOOL_CLOAK", "FINE", 5, affixes);
         HomesteadBonus.Bonus bonus = HomesteadBonus.resolve(CONTENT, CONTENT.action("MILK_GOAT"), 0,
                 List.of(gear), Map.of());
-        // 250 × 1.1 × 2.5 = 687;词缀 120 全额加
-        assertEquals(687 + 120, bonus.speedBp());
+        // 配件 +5 为 2.8 倍，词缀仍全额相加
+        assertEquals(770 + 120, bonus.speedBp());
         assertEquals(80, bonus.xpBp(), "只命中 RANCH 的词缀");
     }
 
@@ -123,8 +141,7 @@ class HomesteadBonusTest {
         assertEquals(3, HomesteadBonus.powerOf(CONTENT, plus0));
         List<HomesteadBonus.WornGear> rare5 = List.of(
                 new HomesteadBonus.WornGear("WOOL_CLOAK", "RARE", 5, List.of()));
-        // 3 × 1.25 = 3,再 × 2.5 = 7
-        assertEquals(7, HomesteadBonus.powerOf(CONTENT, rare5));
+        assertEquals(8, HomesteadBonus.powerOf(CONTENT, rare5));
         assertEquals(0, HomesteadBonus.powerOf(CONTENT, List.of()));
     }
 

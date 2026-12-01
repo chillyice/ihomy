@@ -20,7 +20,7 @@ public class HomesteadTool {
     private Long userId;
     private String toolCode;
     private Integer tier;
-    /** 强化等级(0–10,与 enhance.json 长度对齐;升阶不清零) */
+    /** 强化等级(与 enhance.json 长度对齐，升阶不清零) */
     private Integer enhance;
     /** 磨损计数(0–decay_actions;到阈值掉 1 级强化) */
     private Integer wear;

@@ -2,6 +2,8 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.ActionDef;
+import com.ihomy.homestead.content.BattleDifficulty;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,9 +13,9 @@ public final class HomesteadDungeon {
 
     /**
      * 一张战斗地图。普通区域一轮十波(前九波 2~5 只小怪、第十波首领)按轮收 15*tier²;
-     * 副本是同一张图的精英版:等级门槛更高、怪更硬(toughBp)、门票与奖励都更高。
+     * 深处沿用地区排名，门票、敌人强度和奖励单独计算。
      */
-    public record Region(String code, String name, String nameEn, String skill, int tier, int level,
+    public record Region(String code, String name, String nameEn, String skill, int tier, int rank,
                          List<String> monsters, String boss, int toughBp, boolean deep) {
         public Region {
             monsters = monsters == null ? List.of() : List.copyOf(monsters);
@@ -21,10 +23,12 @@ public final class HomesteadDungeon {
 
         public int entryFee() { return 15 * tier * tier * (deep ? 3 : 1); }
         public boolean contains(String target) { return monsters.contains(target) || boss.equals(target); }
+        public int difficultyBp(int factorBp) { return (int) ((long) toughBp * factorBp / 10000); }
     }
 
     private static Region region(String skill, int tier, String name, String en, String... monsters) {
-        return new Region(skill + "_" + tier, name, en, skill, tier, tier == 1 ? 1 : tier == 4 ? 37 : 75,
+        int rank = tier + List.of("HUNT", "WARD", "EXORCISE").indexOf(skill);
+        return new Region(skill + "_" + tier, name, en, skill, tier, rank,
                 List.of(monsters), skill + "_BOSS_" + tier, 10000, false);
     }
     private static final List<Region> REGIONS = List.of(
@@ -37,17 +41,32 @@ public final class HomesteadDungeon {
         region("EXORCISE",1,"灰井旧宅","Ashwell house","CLEAN_HOUSE","DRIVE_FRIGHT","BREAK_CURSE","CAPTURE_DEMON"),
         region("EXORCISE",4,"雾渡鬼市","Mist ferry market","CALM_SOUL","FERRY_GHOST","SEAL_NINE_NETHER","SLAY_PHANTOM"),
         region("EXORCISE",7,"九幽镜宫","Nether mirror palace","SEAL_DEMON","PURGE_EVIL","TAIYI_CLEANSE","LUOTIAN_RITE")
-    );
+    ).stream().sorted(java.util.Comparator.comparingInt(Region::rank)).toList();
 
-    /** 副本比同图区域多要 25 级、怪的血与伤害抬到 160% */
-    private static final int DEEP_LEVEL_STEP = 25;
-    private static final int DEEP_TOUGH_BP = 16000;
+    private static final int FIRST_DEPTH_BP = 16_000;
+    private static final int LAST_DEPTH_BP = 240_000;
     private static final List<Region> DEEP = REGIONS.stream().map(HomesteadDungeon::deepen).toList();
 
     private static Region deepen(Region base) {
+        int step = base.rank() - 1;
+        // 高阶蓝本和配件有更高的强化收益，深处按九档逐渐拉开；外图沿用各自的怪物强度。
+        int toughBp = FIRST_DEPTH_BP + (LAST_DEPTH_BP - FIRST_DEPTH_BP) * step * step * step / (8 * 8 * 8);
         return new Region(base.code() + "_DEEP", base.name() + "·深处", base.nameEn() + " Depths",
-                base.skill(), base.tier(), Math.min(100, base.level() + DEEP_LEVEL_STEP),
-                base.monsters(), base.boss(), DEEP_TOUGH_BP, true);
+                base.skill(), base.tier(), base.rank(),
+                base.monsters(), base.boss(), toughBp, true);
+    }
+
+    public static long waveXp(ActionDef lead, int count) {
+        return lead.xp() * (10 + 6L * (count - 1)) / 10;
+    }
+
+    public static long routeXp(Region region, BattleDifficulty difficulty, long waveXp) {
+        long base = region.deep() ? waveXp * 3 / 2 : waveXp;
+        return base * difficulty.xpBp() / 10000;
+    }
+
+    public static long clearCoins(Region region, BattleDifficulty difficulty) {
+        return region.tier() * region.tier() * (region.deep() ? 15L : 5L) * difficulty.coinBp() / 10000;
     }
 
     public static List<Region> all() { return REGIONS; }

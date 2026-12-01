@@ -26,12 +26,41 @@ public final class HomesteadCombatBook {
     public static final List<String> SCHOOLS = List.of(
             BattleSkillDef.SCHOOL_HUNT, BattleSkillDef.SCHOOL_WARD, BattleSkillDef.SCHOOL_EXORCISE);
 
+    public record Trigger(String kind, @JsonProperty("value_bp") Integer valueBp) {
+        public static final Trigger ALWAYS = new Trigger("ALWAYS", null);
+
+        public boolean valid() {
+            if (kind == null) return false;
+            return switch (kind) {
+                case "SELF_HP_BELOW", "SELF_MP_BELOW" -> valueBp != null && valueBp >= 100 && valueBp <= 9900;
+                case "ALWAYS", "ON_CONTROL", "FOE_BOSS" -> valueBp == null;
+                default -> false;
+            };
+        }
+
+        public boolean holds(long hp, long hpMax, long mp, long mpMax, boolean controlled, boolean boss) {
+            return switch (kind) {
+                case "SELF_HP_BELOW" -> hp * 10000 < hpMax * valueBp;
+                case "SELF_MP_BELOW" -> mp * 10000 < mpMax * valueBp;
+                case "ON_CONTROL" -> controlled;
+                case "FOE_BOSS" -> boss;
+                default -> true;
+            };
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Data(@JsonProperty("slots") Map<String, List<String>> slots,
                        @JsonProperty("levels") Map<String, Integer> levels,
                        @JsonProperty("xp") Map<String, Integer> xp,
-                       @JsonProperty("learned") List<String> learned) {}
+                       @JsonProperty("learned") List<String> learned,
+                       @JsonProperty("triggers") Map<String, List<Trigger>> triggers) {
+        public Data(Map<String,List<String>> slots, Map<String,Integer> levels, Map<String,Integer> xp, List<String> learned) {
+            this(slots, levels, xp, learned, Map.of());
+        }
+    }
 
+    private final Map<String, List<Trigger>> triggers = new LinkedHashMap<>();
     private final Map<String, List<String>> slots = new LinkedHashMap<>();
     private final Map<String, Integer> levels = new LinkedHashMap<>();
     private final Map<String, Integer> xp = new LinkedHashMap<>();
@@ -66,6 +95,18 @@ public final class HomesteadCombatBook {
                     book.slots.put(school, List.copyOf(codes.subList(0, Math.min(MAX_SLOTS, codes.size()))));
                 });
             }
+            if (data.triggers() != null) data.triggers().forEach((school, saved) -> {
+                if (saved == null || !SCHOOLS.contains(school)) return;
+                var clean = new ArrayList<Trigger>();
+                for (var value : saved.subList(0, Math.min(MAX_SLOTS, saved.size()))) {
+                    if (value != null && value.valid()) clean.add(value);
+                    else {
+                        org.slf4j.LoggerFactory.getLogger(HomesteadCombatBook.class).warn("Invalid saved trigger in {}", school);
+                        clean.add(Trigger.ALWAYS);
+                    }
+                }
+                book.triggers.put(school, clean);
+            });
             if (data.levels() != null) {
                 data.levels().forEach((code, level) -> {
                     if (level != null) book.levels.put(code, Math.max(1, level));
@@ -91,7 +132,7 @@ public final class HomesteadCombatBook {
     }
 
     public String write(ObjectMapper mapper) {
-        return mapper.writeValueAsString(new Data(slots, levels, xp, List.copyOf(learned)));
+        return mapper.writeValueAsString(new Data(slots, levels, xp, List.copyOf(learned), triggers));
     }
 
     /**
@@ -185,7 +226,18 @@ public final class HomesteadCombatBook {
     }
 
     /** 保存技能栏;空列表=恢复默认顺序 */
+    public Trigger triggerOf(String school, String skill) {
+        int index = slots.getOrDefault(school, List.of()).indexOf(skill);
+        List<Trigger> values = triggers.getOrDefault(school, List.of());
+        return index >= 0 && index < values.size() ? values.get(index) : Trigger.ALWAYS;
+    }
+
+    public void setTriggers(String school, List<Trigger> values) {
+        if (values != null && !values.isEmpty()) triggers.put(school, List.copyOf(values));
+    }
+
     public void setSlots(String school, List<String> codes) {
+        triggers.remove(school);
         if (codes == null || codes.isEmpty()) {
             slots.remove(school);
         } else {

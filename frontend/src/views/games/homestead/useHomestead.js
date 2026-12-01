@@ -35,6 +35,7 @@ import {
   elapsedText,
   expeditionScore,
   formatCompact,
+  formatGearEffect,
   msPerItem,
   pickDesc,
   pickName,
@@ -165,7 +166,6 @@ export function useHomestead() {
   const costMeta = computed(() => content.value?.costs || {})
   const refineItem = computed(() => costMeta.value.refineItem || 'QUENCH_STONE')
   const refineQty = computed(() => Number(costMeta.value.refineQty) || 1)
-  const refineCostText = computed(() => t('games.homestead.gear.refineCost', { item: itemName(refineItem.value), qty: refineQty.value }))
   const crownMeta = computed(() => ({
     toolItem: costMeta.value.crownToolItem || 'METEOR_CRYSTAL',
     toolQty: Number(costMeta.value.crownToolQty) || 0,
@@ -418,17 +418,28 @@ export function useHomestead() {
         })
       } else if (state_ === 'MATERIALS') tagText = t('games.homestead.actionLack')
       const battle = def.battle || null
+      // 地区:一次完成从候选池里掷一件,池子每件等概率,不额外掉稀有
+      const zone = !!def.zone
+      const pool = zone ? def.yields || [] : []
       return {
         code: def.code,
         skill: def.skill,
         name: pickName(def, locale.value),
         level: Number(def.level) || 1,
+        currentLevel: level,
         xp: xpText(def.xp, own.xpBp),
         per: perText(perItem),
         state: state_,
         tagText,
         current: currentCode.value === def.code,
         stage: actionStage(def, processedItems.value),
+        zone,
+        zoneTier: Number(def.tier) || 0,
+        poolRows: pool.map((out) => ({
+          item: out.item,
+          name: itemName(out.item),
+          percent: Math.round(1000 / pool.length) / 10,
+        })),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),
         inputsText: inputs.map(amountText).join(listSep.value),
@@ -525,18 +536,7 @@ export function useHomestead() {
     const key = 'games.homestead.effectTarget.' + target
     return te(key) ? t(key) : target
   }
-  const effectText = (effect) => {
-    if (!effect) return ''
-    const key = 'games.homestead.effect.' + effect.kind
-    if (!te(key)) return ''
-    const text = t(key, {
-      p: bpToPercent(effect.bp),
-      h: Number(effect.hours) || 0,
-    })
-    const target = effect.target
-    if (!target || target === 'ALL' || target === 'ACTION') return text
-    return t('games.homestead.effectTargeted', { target: targetLabel(target), text })
-  }
+  const effectText = (effect) => formatGearEffect(effect, t, te, targetLabel)
   const effectsText = (list) => (list || []).map(effectText).filter(Boolean).join(listSep.value)
 
   const guideIndex = computed(() => itemRoutes(content.value))
@@ -695,7 +695,11 @@ export function useHomestead() {
     for (const [itemCode, key, pane] of extra) {
       if (itemCode === def.code) uses.push({ text: t('games.homestead.guide.' + key), target: { type: 'pane', code: pane } })
     }
-    if (def.code === 'RARE_SHARD') sources.push({ text: t('games.homestead.guide.quest'), target: { type: 'pane', code: 'QUEST' } })
+    if (def.code === 'TASK_CRYSTAL') {
+      uses.push({ text: t('games.homestead.quest.taskGear'), target: { type: 'pane', code: 'QUEST' } })
+    }
+    if (['RARE_SHARD', 'TASK_CRYSTAL'].includes(def.code))
+      sources.push({ text: t('games.homestead.guide.quest'), target: { type: 'pane', code: 'QUEST' } })
     if (def.code === enhanceMeta.value.repairItem)
       sources.unshift({ text: t('games.homestead.guide.battle'), target: { type: 'pane', code: 'DUNGEON' } })
     const related = []
@@ -926,10 +930,12 @@ export function useHomestead() {
         enhance,
         maxEnhance,
         enhanceRate: rate,
-        rateText: rate > 0 && enhance < maxEnhance ? t('games.homestead.enhance.rate', { p: Math.round(rate / 100) }) : '',
+        rateText: rate > 0 && enhance < maxEnhance ? t('games.homestead.enhance.rate', { p: rate / 100 }) : '',
         wornDown,
         wornText: wornDown > 0 ? t('games.homestead.enhance.worn', { n: enhance, was: wornLevel }) : '',
-        canEnhance: tier > 0 && costGap(enhanceMeta.value.levels[enhance], coins.value, inventory.value).ok,
+        canEnhance: tier > 0 && enhance < maxEnhance && costGap(enhanceMeta.value.levels[enhance], coins.value, inventory.value).ok,
+        multiplierBp: 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0),
+        nextMultiplierBp: 10000 + (enhanceMeta.value.levels[Math.min(enhance, maxEnhance - 1)]?.bonusBp || 0),
         enhanceCost: enhanceMeta.value.levels[enhance],
         enhanceLackText: lackTextOf(costGap(enhanceMeta.value.levels[enhance], coins.value, inventory.value)),
         repairCost,
@@ -1099,7 +1105,8 @@ export function useHomestead() {
       const wornLevel = Number(row.wornLevel) || 0
       const wornDown = Math.max(0, wornLevel - enhance)
       const rate = Number(row.enhanceRate) || 0
-      const step = max > enhance ? enhanceMeta.value.levels[enhance] : null
+      const baseStep = max > enhance ? enhanceMeta.value.levels[enhance] : null
+      const step = baseStep ? { ...baseStep, coins: row.nextEnhanceCoins ?? baseStep.coins } : null
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
       const pending = projectText('ASCEND', row.id)
@@ -1111,7 +1118,9 @@ export function useHomestead() {
         coins.value >= rerollCoins.value &&
         (inventory.value[content.value?.rerollItem] || 0) >= rerollQty.value
       // 洗练只重掷三维与战力档,锁着或本身没属性时不给点
-      const refineOk = !row.locked && (Number(row.power) || 0) > 0 && (inventory.value[refineItem.value] || 0) >= refineQty.value
+      const taskGear = def.source === 'TASK'
+      const refineMaterial = taskGear ? 'TASK_CRYSTAL' : refineItem.value
+      const refineOk = !row.locked && (taskGear || Number(row.power) > 0) && (inventory.value[refineMaterial] || 0) >= refineQty.value
       const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
       const ascRarities = content.value?.rarities || []
       const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
@@ -1130,9 +1139,11 @@ export function useHomestead() {
         enhance,
         max,
         wornLevel,
+        multiplierBp: row.enhanceMultiplierBp,
+        nextMultiplierBp: row.nextMultiplierBp,
         wornDown,
         enhanceRate: rate,
-        rateText: rate > 0 && max > enhance ? t('games.homestead.enhance.rate', { p: Math.round(rate / 100) }) : '',
+        rateText: rate > 0 && max > enhance ? t('games.homestead.enhance.rate', { p: rate / 100 }) : '',
         wornText: wornDown > 0 ? t('games.homestead.enhance.worn', { n: enhance, was: wornLevel }) : '',
         repairCost,
         canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
@@ -1164,6 +1175,7 @@ export function useHomestead() {
         canReroll: !pending && rerollOk,
         rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
         canRefine: !pending && refineOk,
+        refineCostText: t('games.homestead.gear.refineCost', { item: itemName(refineMaterial), qty: refineQty.value }),
         refined: !!row.refine,
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
         ascendTop,
@@ -1379,6 +1391,7 @@ export function useHomestead() {
         slot: Number(slot.slot ?? index),
         state: String(slot.state || 'IDLE'),
         blocked: !!slot.blocked,
+        combatSkill: ['HUNT', 'WARD', 'EXORCISE'].includes(slot.quest?.skill) ? slot.quest.skill : null,
         blockCost,
         refreshCost: Number(slot.refreshCost) || 0,
         nonce: Number(slot.nonce) || 0,
@@ -1456,7 +1469,17 @@ export function useHomestead() {
     (questInfo.value.exchange || []).map((row) => {
       const gearDef = row.kind === 'GEAR' ? gearMap.value[row.item] : null
       const itemDef = row.kind === 'ITEM' ? itemMap.value[row.item] : null
-      let name = t('games.homestead.quest.kinds.' + row.kind)
+      if (row.kind === 'UPGRADE') {
+        return {
+          ...row,
+          name: t('games.homestead.quest.upgrades.' + row.code),
+          desc: t('games.homestead.quest.upgradeLevel', { level: row.level, max: row.qty }),
+          soldOut: row.owned,
+          ok: row.affordable && !row.owned,
+          note: row.owned ? t('games.homestead.quest.owned') : '',
+        }
+      }
+      let name = row.kind === 'PACK' ? t('games.homestead.quest.packs.' + row.pool) : t('games.homestead.quest.kinds.' + row.kind)
       if (gearDef || itemDef) name = pickName(gearDef || itemDef, locale.value)
       let desc = t('games.homestead.quest.fixedDesc', { name: itemName(row.item), qty: row.qty })
       if (row.kind === 'PACK') desc = t('games.homestead.quest.packDesc', { n: row.materials })
@@ -1493,9 +1516,11 @@ export function useHomestead() {
   const abandonQuest = (slot) => runOp((key) => homesteadApi.questAbandon(slot, key))
   const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
   const deleteQuest = (slot) => runOp((key) => homesteadApi.questDelete(slot, key))
-  const blockQuest = (slot) => runOp((key) => homesteadApi.questBlock(slot, key))
+  const blockQuest = (slot, skill) => runOp((key) => homesteadApi.questBlock(slot, key, skill))
+  const questGift = () => runOp((key) => homesteadApi.questGift(questInfo.value.giftSeq, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
   const exchangeQuestRow = async (row) => {
+    if (row.kind === 'UPGRADE') return runOp((key) => homesteadApi.questUpgrade(row.code, row.level, key))
     const res = await runOp((key) => homesteadApi.questExchange(row.code, key))
     if (res) noticeStarted('EXCHANGE', row.name, serviceEtaMs('EXCHANGE', 1, 1))
   }
@@ -1839,7 +1864,7 @@ export function useHomestead() {
       // 副本的逐回合日志随这次快照一起回来:图形模式直接切到「战场」开演,文字模式只写摘要
       const totals = battleTotals(battle.value)
       if (textMode.value) {
-        pushTextLog({ text: t('games.homestead.battle.textSummary', { ...totals }) })
+        pushTextLog({ text: t('games.homestead.battle.textSummary', { ...totals, seconds: totals.durationMs / 1000 }) })
         pushTextLog({ text: t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 }) })
       } else {
         pane.value = 'DUNGEON'
@@ -1996,7 +2021,7 @@ export function useHomestead() {
   const mapRegion = (region) => ({
     ...region,
     label: pickName(region, locale.value),
-    open: levelOf(region.skill) >= region.level,
+    rank: Number(region.rank),
     skillName: pickName(skillMap.value[region.skill], locale.value),
   })
   const dungeons = computed(() => (content.value?.dungeons || []).map(mapRegion))
@@ -2015,16 +2040,18 @@ export function useHomestead() {
   const ackBattle = (id) => {
     if (id) homesteadApi.battleAck(id).catch(() => {})
   }
-  const saveCombatSlots = (school, slots) => runOp((key) => homesteadApi.combatSkills(school, slots, key))
+  const saveCombatSlots = (school, slots, triggers) => runOp((key) => homesteadApi.combatSkills(school, slots, key, triggers))
   /** 学一门主动技能:扣掉背包里那本书,返回的技能表里 learned/bookQty 随之更新 */
   const learnCombatSkill = (code) => runOp((key) => homesteadApi.learnSkill(code, key))
 
   /** 一轮副本:服务端即时结算并在快照里带本轮战报,前端一轮播完再发下一轮 */
-  const runDungeon = (region, monster = null) => runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key))
-  const startAction = async (code, times = 0) => {
+  const runDungeon = (region, monster, difficulty, loadoutIndex) =>
+    runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key, difficulty, loadoutIndex))
+  const startAction = async (code, times = 0, loadoutIndex) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
-    const res = await runOp((key) => homesteadApi.action(code, times, key))
+    const res = await runOp((key) => homesteadApi.action(code, times, key, loadoutIndex))
+    if (res?.loadoutApplied) ElMessage.success(t('games.homestead.preparation.changed', { n: res.loadoutApplied }))
     // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
     const drink = res?.carryUsed?.item
     if (!drink) return
@@ -2124,13 +2151,13 @@ export function useHomestead() {
   // ---------- 装备 ----------
   const craftGear = (code, useFind = false) => runOp((key) => homesteadApi.craftGear(code, key, useFind))
   /** 强化一手:开工占工作位,走完才掷点扣费改等级;结果随完成回执来 */
-  const enhanceGear = async (row, materials = []) => {
-    const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials))
+  const enhanceGear = async (row, materials = [], minProtectLevel = 0) => {
+    const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel))
     if (res) noticeStarted('ENHANCE', row.name, serviceEtaMs('ENHANCE', row.tier, 1))
   }
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
-  const enhanceToolRow = async (tool, materials = []) => {
-    const res = await runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials))
+  const enhanceToolRow = async (tool, materials = [], minProtectLevel = 0) => {
+    const res = await runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials, minProtectLevel))
     if (res) noticeStarted('ENHANCE', tool.name, serviceEtaMs('ENHANCE', tool.tier, 1))
   }
   const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
@@ -2596,9 +2623,11 @@ export function useHomestead() {
 
   return {
     AUTO_FOCUS,
+    snapshotTime: computed(() => state.value?.serverNow),
     campaign,
     professions,
     dungeons,
+    difficulties: computed(() => content.value?.difficulties || []),
     deepDungeons,
     arenaClock,
     runDungeon,
@@ -2653,7 +2682,6 @@ export function useHomestead() {
     gearFamilies,
     loadoutFree,
     rerollCostText,
-    refineCostText,
     crownMeta,
     crownToolCostText,
     crownSetCostText,
@@ -2738,6 +2766,7 @@ export function useHomestead() {
     deleteQuest,
     blockQuest,
     claimVisitorRow,
+    questGift,
     exchangeQuestRow,
     wearTaskGear,
     unwearTaskGear,

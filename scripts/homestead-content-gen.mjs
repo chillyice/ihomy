@@ -839,6 +839,7 @@ const itemDef = (row) => {
  * 产出挂在木作/酒瓮/缝纫/炼金的工坊动作上(§6.4 的补给链),探险商店另作兜底。
  */
 const SUPPLIES = [
+  ['TASK_CRYSTAL', '任务水晶', 'Quest Crystal', 'SUPPLY', 0],
   ['ARROW', '箭矢', 'Arrows', 'SUPPLY', 31],
   ['LAMP_OIL', '灯油', 'Lamp Oil', 'SUPPLY', 3],
   ['TALISMAN_PAPER', '符纸', 'Talisman Paper', 'SUPPLY', 28],
@@ -942,8 +943,8 @@ function buildItems() {
   return {
     comment: '小院慢生活物品表:MATERIAL 采集原料与战利品 / PRODUCT 加工成品 / FOOD 食物 / DRINK 饮品 / '
       + 'RARE 稀有特产(期望时长反算 ppm,min_level = 来源动作门槛)/ REPAIR 修具石(只由战斗与探险产出)/ '
-      + 'SUPPLY 弹药耗材(箭矢/灯油/符纸/药剂,战斗动作的固定消耗)/ BOOSTER 增幅道具(探险商店换)。'
-      + 'FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs。',
+      + 'SUPPLY 战斗耗材与任务装备水晶/ BOOSTER 增幅道具(探险商店换)。'
+      + 'FOOD/DRINK 带 buff 且 carry=true。生成器:scripts/homestead-content-gen.mjs / BOOK 技能书(每门主动战斗技能一本,只从战斗掉落与宝箱开出)。',
     items,
   };
 }
@@ -1166,26 +1167,34 @@ function buildTools() {
 
 /** 强化表:成功率 100/88/76/66/57/49/42/36/30/25%,修复 2..6 枚 */
 function buildEnhance() {
-  const success = [10000, 8800, 7600, 6600, 5700, 4900, 4200, 3600, 3000, 2500];
-  const repair = [2, 2, 3, 3, 4, 4, 5, 5, 6, 6];
+  const success = [10000, 4500, 4500, 4000, 4000, 4000, 3500, 3500, 3500, 3500, ...Array(10).fill(3000)];
+  // 前十级参考加成每级增量 +0.2 个百分点，后十级每级增量 +0.6，末级累计 100%。
+  let referenceBp = 0;
   const coins = [200, 350, 600, 1000, 1800, 3000, 5000, 8000, 12000, 18000];
   const mats = [
     ['PINE_LOG', 5], ['PINE_LOG', 6], ['REDWOOD', 4], ['REDWOOD', 5], ['AGARWOOD', 3],
     ['AGARWOOD', 4], ['BLACK_EBONY', 3], ['BLACK_EBONY', 4], ['IRON_BIRCH', 3], ['IRON_BIRCH', 4],
   ];
+  for (let i = 10; i < success.length; i++) {
+    coins.push(Math.round(coins[i-1] * 1.25 / 100) * 100);
+    mats.push(['IRON_BIRCH', i - 5]);
+  }
   return {
-    comment: '强化曲线:装备与工具共用 0→+10。失败归零,护符只掉 1 级;material 是单次尝试成本,'
+    comment: '强化曲线:装备与工具共用 0→+20。失败归零,护符只掉 1 级;material 是单次尝试成本,'
       + 'repair_cost 是磨损掉一级要的修具石枚数。生成器:scripts/homestead-content-gen.mjs。',
     decay_actions: 6000,
-    gear_multiplier: { base: 10, step: 3 },
-    tool_per_level: { speed_bp: 100, xp_bp: 40, yield_bp: 15, rare_bp: 15 },
-    levels: success.map((bp, i) => ({
+    family_multiplier: { CHARM: 5, CLOAK: 5, NECK: 5, RING: 5 },
+    levels: success.map((bp, i) => {
+      referenceBp += i < 10 ? 200 + i * 20 : 440 + (i - 10) * 60;
+      return {
       level: i + 1,
       success_bp: bp,
+      bonus_bp: referenceBp * 3,
       coins: coins[i],
       materials: [{ item: mats[i][0], qty: mats[i][1] }],
-      repair_cost: repair[i],
-    })),
+      repair_cost: 1 + Math.ceil((i + 1) / 2),
+      };
+    }),
   };
 }
 
@@ -1211,16 +1220,16 @@ const normEffects = (effects) => (effects || []).map((e) => (
   e.kind === 'EFFICIENCY' && GATHER_TARGETS.has(e.target) ? { ...e, kind: 'YIELD' } : e
 ));
 
-/** 装备强化档 5 → 10:保留原 5 手,续写 5 手(铜板 ×1.6、材料数量 +2) */
+/** 各蓝本保留原有强化档，续写到 +20（铜板 ×1.6、材料数量 +2）。 */
 function extendEquipment(existing) {
   const out = {
     ...existing,
     slots: existing.slots.map((gear) => {
       const steps = gear.steps.map((step) => ({ ...step, materials: aliasMats(step.materials) }));
-      if (steps.length < 10) {
+      if (steps.length < 20) {
         let coins = steps[steps.length - 1].coins;
         let materials = steps[steps.length - 1].materials;
-        while (steps.length < 10) {
+        while (steps.length < 20) {
           coins = Math.round(coins * 1.6);
           materials = materials.map((m) => ({ item: m.item, qty: m.qty + 2 }));
           steps.push({ coins, materials });
@@ -1235,8 +1244,8 @@ function extendEquipment(existing) {
       };
     }),
   };
-  const note = ' 强化档 5→10 由 scripts/homestead-content-gen.mjs 续写。';
-  const comment = existing.comment || '';
+  const note = ' 强化档至 +20 由 scripts/homestead-content-gen.mjs 续写。';
+  const comment = (existing.comment || '').replace(/ *强化档 5→10 由 scripts\/homestead-content-gen\.mjs 续写。/, '');
   out.comment = comment.includes(note.trim()) ? comment : comment + note;
   // 行囊家族(食盒/水囊):只掉落、只升品,不绑技能、没有战力、不进套装(计划 §11.6)
   const carry = [
@@ -1268,7 +1277,7 @@ function extendEquipment(existing) {
     craft: null,
     dismantle: [{ item: def.mats[0], qty: 2 }, { item: def.mats[1], qty: 1 }],
     // 行囊不强化也不磨损,steps 只占位满足蓝本结构;数值不参与任何计算
-    steps: Array.from({ length: 10 }, () => ({ coins: 0, materials: [] })),
+    steps: Array.from({ length: 20 }, () => ({ coins: 0, materials: [] })),
   }));
   for (const gear of carry) {
     if (!out.slots.some((g) => g.code === gear.code)) {
@@ -1483,6 +1492,12 @@ function main() {
   const actions = buildActions(items.items);
   const tools = buildTools();
   buildFoodWorkshops(items.items, actions.actions, tools.tools, BANDS);
+  const toolNames = new Map(read('tools.json').tools.map(row => [row.code, row]));
+  for (const tool of tools.tools) {
+    const saved = toolNames.get(tool.code);
+    if (saved?.names) tool.names = saved.names;
+    if (saved?.names_en) tool.names_en = saved.names_en;
+  }
   const firstRare = new Map(SKILLS.map(skill => [skill.code, skill.rares[0][0]]));
   for (const action of actions.actions) {
     if (!action.rares?.length) action.rares = [{ item: firstRare.get(action.skill), qty: 1 }];
@@ -1490,6 +1505,11 @@ function main() {
   const enhance = buildEnhance();
   const buildings = buildBuildings();
   const equipment = extendEquipment(read('equipment.json'));
+  for (const kind of ['LIFESTEAL', 'CRIT', 'HIT', 'EVADE', 'PIERCE', 'REFLECT']) {
+    if (!equipment.affixes.some(row => row.kind === kind && row.target === 'COMBAT')) {
+      equipment.affixes.push({ kind, target: 'COMBAT' });
+    }
+  }
   populateCombat(actions.actions, equipment.slots);
   buildWorkGrid(items.items, actions.actions, buildings.file.buildings, BANDS);
   assignMonsterDefenses(actions.actions);
@@ -1569,6 +1589,16 @@ function main() {
 
   // 主动战斗技能的技能书:每门非怪物技能一本,BOOK 分类;只从战斗掉落与宝箱开出(不进任何采集/加工产出)
   const battleSkills = read('battle-skills.json');
+  function toMilliseconds(row) {
+    for (const [legacy, field] of [['cd_turns', 'cd_ms'], ['cast_turns', 'recover_ms'], ['turns', 'duration_ms']]) {
+      if (row[legacy] === undefined) continue;
+      row[field] ??= row[legacy] * 1000;
+      delete row[legacy];
+    }
+    for (const effect of row.effects || []) toMilliseconds(effect);
+  }
+  for (const row of [...battleSkills.skills, ...battleSkills.monster_skills]) toMilliseconds(row);
+  write('battle-skills.json', battleSkills);
   for (const skill of battleSkills.skills) {
     items.items.push({
       code: `BOOK_${skill.code}`,
@@ -1585,6 +1615,11 @@ function main() {
     if (skill.group === 'gather' || lines[skill.code]) skill.line = lines[skill.code] || skill.code;
   }
   write('skills.json', skillBook);
+  write('battle_difficulty.json', [
+    ['NORMAL', 10000, 10000], ['HARD', 15000, 14000], ['NIGHTMARE', 22000, 18000],
+  ].map(([code, strength, reward]) => ({
+    code, hp_bp: strength, atk_bp: strength, coin_bp: reward, xp_bp: reward, loot_bp: reward, rare_bp: reward,
+  })));
   write('professions.json', [
     { code: 'VITALITY', icon: '🩸' },
     { code: 'QI', icon: '🛡️' },

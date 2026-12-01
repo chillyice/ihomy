@@ -1,0 +1,29 @@
+[
+  {
+    "code": "NORMAL",
+    "hp_bp": 10000,
+    "atk_bp": 10000,
+    "coin_bp": 10000,
+    "xp_bp": 10000,
+    "loot_bp": 10000,
+    "rare_bp": 10000
+  },
+  {
+    "code": "HARD",
+    "hp_bp": 15000,
+    "atk_bp": 15000,
+    "coin_bp": 14000,
+    "xp_bp": 14000,
+    "loot_bp": 14000,
+    "rare_bp": 14000
+  },
+  {
+    "code": "NIGHTMARE",
+    "hp_bp": 22000,
+    "atk_bp": 22000,
+    "coin_bp": 18000,
+    "xp_bp": 18000,
+    "loot_bp": 18000,
+    "rare_bp": 18000
+  }
+]

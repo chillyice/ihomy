@@ -23,10 +23,13 @@ public record BattleSkillDef(
         @JsonProperty("desc_en") String descEn,
         @JsonProperty("icon") String icon,
         @JsonProperty("mp") int mp,
-        @JsonProperty("cd_turns") int cdTurns,
-        @JsonProperty("cast_turns") int castTurns,
+        @JsonProperty("cd_turns") Integer cdTurns,
+        @JsonProperty("cd_ms") Integer cdMs,
+        @JsonProperty("cast_turns") Integer castTurns,
+        @JsonProperty("recover_ms") Integer recoverMs,
         @JsonProperty("power_bp") int powerBp,
-        @JsonProperty("turns") int turns,
+        @JsonProperty("turns") Integer turns,
+        @JsonProperty("duration_ms") Integer durationMs,
         @JsonProperty("effects") List<Effect> effects,
         @JsonProperty("req_level") int reqLevel,
         @JsonProperty("per_level_bp") int perLevelBp,
@@ -71,7 +74,21 @@ public record BattleSkillDef(
     /** 致盲:持有者命中下降(施给对面,减免对方准确) */
     public static final String STAT_BLIND = "BLIND";
 
+    public static final String STAT_STUN = "STUN";
+    public static final String STAT_SILENCE = "SILENCE";
+    public static final String STAT_CLEANSE = "CLEANSE";
+
+    private static int milliseconds(Integer explicit, Integer legacy) {
+        return explicit != null ? explicit : legacy == null ? 0 : Math.multiplyExact(legacy, 1000);
+    }
+
     public BattleSkillDef {
+        cdMs = milliseconds(cdMs, cdTurns);
+        recoverMs = milliseconds(recoverMs, castTurns);
+        durationMs = milliseconds(durationMs, turns);
+        cdTurns = cdMs / 1000;
+        castTurns = recoverMs / 1000;
+        turns = durationMs / 1000;
         effects = effects == null ? List.of() : List.copyOf(effects);
         target = target == null || target.isBlank() ? TARGET_SINGLE : target;
         dotKind = dotKind == null || dotKind.isBlank() ? DOT_DAMAGE : dotKind;
@@ -90,7 +107,12 @@ public record BattleSkillDef(
     public record Effect(
             @JsonProperty("stat") String stat,
             @JsonProperty("value_bp") int valueBp,
-            @JsonProperty("turns") int turns) {
+            @JsonProperty("turns") Integer turns,
+            @JsonProperty("duration_ms") Integer durationMs) {
+        public Effect {
+            durationMs = milliseconds(durationMs, turns);
+            turns = durationMs / 1000;
+        }
     }
 
     /** 本场战斗内这条效果的实际命中值:按技能等级成长(1 级不加成) */

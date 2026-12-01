@@ -1,20 +1,17 @@
 {
-  "comment": "强化曲线:装备与工具共用 0→+10。失败归零,护符只掉 1 级;material 是单次尝试成本,repair_cost 是磨损掉一级要的修具石枚数。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "强化曲线:装备与工具共用 0→+20。失败归零,护符只掉 1 级;material 是单次尝试成本,repair_cost 是磨损掉一级要的修具石枚数。生成器:scripts/homestead-content-gen.mjs。",
   "decay_actions": 6000,
-  "gear_multiplier": {
-    "base": 10,
-    "step": 3
-  },
-  "tool_per_level": {
-    "speed_bp": 100,
-    "xp_bp": 40,
-    "yield_bp": 15,
-    "rare_bp": 15
+  "family_multiplier": {
+    "CHARM": 5,
+    "CLOAK": 5,
+    "NECK": 5,
+    "RING": 5
   },
   "levels": [
     {
       "level": 1,
       "success_bp": 10000,
+      "bonus_bp": 600,
       "coins": 200,
       "materials": [
         {
@@ -26,7 +23,8 @@
     },
     {
       "level": 2,
-      "success_bp": 8800,
+      "success_bp": 4500,
+      "bonus_bp": 1260,
       "coins": 350,
       "materials": [
         {
@@ -38,7 +36,8 @@
     },
     {
       "level": 3,
-      "success_bp": 7600,
+      "success_bp": 4500,
+      "bonus_bp": 1980,
       "coins": 600,
       "materials": [
         {
@@ -50,7 +49,8 @@
     },
     {
       "level": 4,
-      "success_bp": 6600,
+      "success_bp": 4000,
+      "bonus_bp": 2760,
       "coins": 1000,
       "materials": [
         {
@@ -62,7 +62,8 @@
     },
     {
       "level": 5,
-      "success_bp": 5700,
+      "success_bp": 4000,
+      "bonus_bp": 3600,
       "coins": 1800,
       "materials": [
         {
@@ -74,7 +75,8 @@
     },
     {
       "level": 6,
-      "success_bp": 4900,
+      "success_bp": 4000,
+      "bonus_bp": 4500,
       "coins": 3000,
       "materials": [
         {
@@ -86,7 +88,8 @@
     },
     {
       "level": 7,
-      "success_bp": 4200,
+      "success_bp": 3500,
+      "bonus_bp": 5460,
       "coins": 5000,
       "materials": [
         {
@@ -98,7 +101,8 @@
     },
     {
       "level": 8,
-      "success_bp": 3600,
+      "success_bp": 3500,
+      "bonus_bp": 6480,
       "coins": 8000,
       "materials": [
         {
@@ -110,7 +114,8 @@
     },
     {
       "level": 9,
-      "success_bp": 3000,
+      "success_bp": 3500,
+      "bonus_bp": 7560,
       "coins": 12000,
       "materials": [
         {
@@ -122,7 +127,8 @@
     },
     {
       "level": 10,
-      "success_bp": 2500,
+      "success_bp": 3500,
+      "bonus_bp": 8700,
       "coins": 18000,
       "materials": [
         {
@@ -131,6 +137,136 @@
         }
       ],
       "repair_cost": 6
+    },
+    {
+      "level": 11,
+      "success_bp": 3000,
+      "bonus_bp": 10020,
+      "coins": 22500,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 5
+        }
+      ],
+      "repair_cost": 7
+    },
+    {
+      "level": 12,
+      "success_bp": 3000,
+      "bonus_bp": 11520,
+      "coins": 28100,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 6
+        }
+      ],
+      "repair_cost": 7
+    },
+    {
+      "level": 13,
+      "success_bp": 3000,
+      "bonus_bp": 13200,
+      "coins": 35100,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 7
+        }
+      ],
+      "repair_cost": 8
+    },
+    {
+      "level": 14,
+      "success_bp": 3000,
+      "bonus_bp": 15060,
+      "coins": 43900,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 8
+        }
+      ],
+      "repair_cost": 8
+    },
+    {
+      "level": 15,
+      "success_bp": 3000,
+      "bonus_bp": 17100,
+      "coins": 54900,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 9
+        }
+      ],
+      "repair_cost": 9
+    },
+    {
+      "level": 16,
+      "success_bp": 3000,
+      "bonus_bp": 19320,
+      "coins": 68600,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 10
+        }
+      ],
+      "repair_cost": 9
+    },
+    {
+      "level": 17,
+      "success_bp": 3000,
+      "bonus_bp": 21720,
+      "coins": 85800,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 11
+        }
+      ],
+      "repair_cost": 10
+    },
+    {
+      "level": 18,
+      "success_bp": 3000,
+      "bonus_bp": 24300,
+      "coins": 107300,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 12
+        }
+      ],
+      "repair_cost": 10
+    },
+    {
+      "level": 19,
+      "success_bp": 3000,
+      "bonus_bp": 27060,
+      "coins": 134100,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 13
+        }
+      ],
+      "repair_cost": 11
+    },
+    {
+      "level": 20,
+      "success_bp": 3000,
+      "bonus_bp": 30000,
+      "coins": 167600,
+      "materials": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 14
+        }
+      ],
+      "repair_cost": 11
     }
   ]
 }

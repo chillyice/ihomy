@@ -10,6 +10,26 @@
     <ol class="cs-order">
       <li v-for="(code, index) in draft" :key="code">
         <span>{{ index + 1 }}. {{ skillTitleOf(code) }}</span>
+        <label class="cs-trigger">
+          {{ $t('games.homestead.combatTime.trigger') }}
+          <select :value="triggerOf(code).kind" @change="setKind(code, $event.target.value)">
+            <option v-for="kind in triggerKinds" :key="kind" :value="kind" :disabled="kind === 'ON_CONTROL' && code !== 'COMMON_CLEANSE'">
+              {{ $t('games.homestead.combatTime.' + kind) }}
+            </option>
+          </select>
+          <template v-if="threshold(triggerOf(code).kind)">
+            <input
+              type="number"
+              min="1"
+              max="99"
+              step="1"
+              :aria-label="$t('games.homestead.combatTime.threshold')"
+              :value="triggerOf(code).value_bp / 100"
+              @input="setThreshold(code, $event.target.value)"
+            />
+            %
+          </template>
+        </label>
         <button type="button" class="hs-mini" :disabled="index === 0" @click="$emit('move', index, -1)">↑</button>
         <button type="button" class="hs-mini" :disabled="index === draft.length - 1" @click="$emit('move', index, 1)">↓</button>
         <button type="button" class="hs-mini" @click="$emit('remove', index)">×</button>
@@ -49,7 +69,7 @@
       </div>
     </div>
     <div class="hs-recipe-line">
-      <button type="button" class="hs-card-go" :disabled="!dirty" @click="$emit('save')">
+      <button type="button" class="hs-card-go" :disabled="!dirty" @click="$emit('save', draft.map(triggerOf))">
         {{ $t('games.homestead.battle.saveOrder') }}
       </button>
       <button type="button" class="hs-mini" :disabled="!draft.length" @click="$emit('reset')">
@@ -60,7 +80,7 @@
 </template>
 <script setup>
 // 战斗技能栏编排:备战页只编当前副本那一流派,技能页三个流派都列;草稿状态由页面持有
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 const props = defineProps({
   row: { type: Object, required: true },
   title: { type: String, default: '' },
@@ -75,10 +95,34 @@ defineEmits(['move', 'remove', 'toggle', 'save', 'reset', 'learn'])
 const full = computed(() => props.draft.length >= props.maxSlots)
 /** 排进技能栏要同时满足:流派等级到了、也学过那本技能书 */
 const canPick = (one) => !!one.unlocked && !!one.learned
+const triggerKinds = ['ALWAYS', 'SELF_HP_BELOW', 'SELF_MP_BELOW', 'ON_CONTROL', 'FOE_BOSS']
+const always = { kind: 'ALWAYS', value_bp: null }
+const edits = ref({})
+const threshold = (kind) => kind === 'SELF_HP_BELOW' || kind === 'SELF_MP_BELOW'
+const savedTrigger = (code) => props.row.triggers?.[props.saved.indexOf(code)] || always
+const triggerOf = (code) => edits.value[code] || savedTrigger(code)
+function setKind(code, kind) {
+  edits.value[code] = { kind, value_bp: threshold(kind) ? 5000 : null }
+}
+function setThreshold(code, value) {
+  edits.value[code] = { kind: triggerOf(code).kind, value_bp: Math.max(100, Math.min(9900, Math.round(Number(value) * 100))) }
+}
+watch(
+  () => JSON.stringify([props.row.school, props.saved, props.row.triggers]),
+  () => {
+    edits.value = {}
+  },
+)
 const dirty = computed(() => {
   const now = props.draft
   const before = props.saved
-  return now.length !== before.length || now.some((code, i) => code !== before[i])
+  return (
+    now.length !== before.length ||
+    now.some(
+      (code, i) =>
+        code !== before[i] || triggerOf(code).kind !== savedTrigger(code).kind || triggerOf(code).value_bp !== savedTrigger(code).value_bp,
+    )
+  )
 })
 </script>
 <style scoped>
@@ -113,6 +157,25 @@ const dirty = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cs-trigger {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  font-size: 0.85em;
+}
+.cs-trigger input {
+  width: 4.5em;
+}
+@media (max-width: 680px) {
+  .cs-order li {
+    flex-wrap: wrap;
+  }
+  .cs-trigger {
+    order: 1;
+    width: 100%;
+  }
 }
 .cs-pool {
   display: flex;

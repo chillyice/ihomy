@@ -10,34 +10,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 强化掷点与磨损(计划 §9.3–§9.6):成功率曲线与修正封顶、掷点可复算、失败三态、
- * 磨损掉级与欠账;并用马尔可夫期望复算计划 9.3 表(裸冲 +10 ≈ 3177 手 / 带护符 ≈ 262 手)。
+ * 磨损掉级与欠账，二十档装备和工具的加成、修复与保值。
  */
 class HomesteadEnhanceTest {
 
     private static final HomesteadContent CONTENT = new HomesteadContent();
     private static final EnhanceDef DEF = CONTENT.enhance();
 
-    /** 计划 9.3 表:0→+N 的累计期望手数(裸冲 / 带护符) */
-    private static final double[] PLAN_BARE = {1, 2.3, 4.3, 8.0, 15.9, 34.4, 84, 237, 793, 3177};
-    private static final double[] PLAN_CHARM = {1, 2.3, 4.0, 6.4, 10.0, 15.7, 26, 47, 100, 262};
-
     @Test
     void firstLevelIsCertainWhileOthersCapAtNinety() {
         // 0→+1 表里 100%,不被 90% 封顶压下来;+2 起封顶
         assertEquals(10_000, HomesteadEnhance.successBp(DEF, 0, 1, 0));
         assertEquals(10_000, HomesteadEnhance.successBp(DEF, 0, 9, 10));
-        // +2 行 88%,阶位每级 +1%、本门场地每级 +0.5%,加成后一律 90% 封顶
-        assertEquals(8_800, HomesteadEnhance.successBp(DEF, 1, 1, 0));
-        assertEquals(9_000, HomesteadEnhance.successBp(DEF, 1, 6, 0));
-        assertEquals(9_000, HomesteadEnhance.successBp(DEF, 1, 9, 10));
-        // +5 行 57%:阶位 +5% 或场地 +5% 各到 62%
-        assertEquals(6_200, HomesteadEnhance.successBp(DEF, 4, 6, 0));
-        assertEquals(6_200, HomesteadEnhance.successBp(DEF, 4, 1, 10));
-        // 末行 +10 25% + 满修正 = 38%
-        assertEquals(3_800, HomesteadEnhance.successBp(DEF, 9, 9, 10));
+        assertEquals(4_500, HomesteadEnhance.successBp(DEF, 1, 1, 0));
+        assertEquals(9_000, HomesteadEnhance.successBp(DEF, 1, 99, 99));
+        assertEquals(4_500, HomesteadEnhance.successBp(DEF, 4, 6, 0));
+        assertEquals(4_500, HomesteadEnhance.successBp(DEF, 4, 1, 10));
+        assertEquals(4_300, HomesteadEnhance.successBp(DEF, 19, 9, 10));
         // 缺表/越界返回 0(调用方按不可强化处理)
         assertEquals(0, HomesteadEnhance.successBp(null, 0, 1, 0));
-        assertEquals(0, HomesteadEnhance.successBp(DEF, 10, 1, 0));
+        assertEquals(0, HomesteadEnhance.successBp(DEF, 20, 1, 0));
     }
 
     @Test
@@ -118,31 +110,64 @@ class HomesteadEnhanceTest {
     }
 
     @Test
-    void repairCostTableTenLevels() {
+    void repairCostTableTwentyLevels() {
         // 修具石 = 1 + ⌈等级/2⌉:+1/+2 收 2 枚 …… +9/+10 收 6 枚
-        int[] expected = {2, 2, 3, 3, 4, 4, 5, 5, 6, 6};
-        for (int level = 1; level <= 10; level++) {
-            assertEquals(expected[level - 1], DEF.repairCost(level), "修 +" + level);
+        for (int level = 1; level <= 20; level++) {
+            assertEquals(1 + (level + 1) / 2, DEF.repairCost(level), "修 +" + level);
         }
         // 越界按末级(不能修 0 级)
         assertEquals(2, DEF.repairCost(0));
-        assertEquals(6, DEF.repairCost(99));
+        assertEquals(11, DEF.repairCost(99));
     }
 
     @Test
-    void expectedAttemptsMatchPlanTable() {
-        double[] rates = new double[10];
-        for (int i = 0; i < 10; i++) {
+    void lateProtectionCutsExpectedCost() {
+        double[] rates = new double[20];
+        for (int i = 0; i < 20; i++) {
             rates[i] = DEF.level(i).successBp() / 10_000.0;
         }
-        for (int target = 1; target <= 10; target++) {
+        for (int target = 3; target <= 20; target++) {
             double bare = expected(rates, target, false);
             double charm = expected(rates, target, true);
-            assertTrue(Math.abs(bare - PLAN_BARE[target - 1]) / PLAN_BARE[target - 1] < 0.05,
-                    "裸冲 +" + target + " 期望 " + bare + " 手,计划表 " + PLAN_BARE[target - 1]);
-            assertTrue(Math.abs(charm - PLAN_CHARM[target - 1]) / PLAN_CHARM[target - 1] < 0.05,
-                    "带护符 +" + target + " 期望 " + charm + " 手,计划表 " + PLAN_CHARM[target - 1]);
+            assertTrue(charm > target && bare > charm);
         }
+    }
+
+    @Test
+    void thresholdAndRepairNeverTurnAFailedAttemptIntoARepair() {
+        assertFalse(HomesteadEnhance.charmActive(true, 9, 10));
+        assertTrue(HomesteadEnhance.charmActive(true, 10, 10));
+        assertFalse(HomesteadEnhance.charmActive(false, 20, 0));
+        assertTrue(HomesteadEnhance.charmActive(true, 1, 0));
+        assertEquals(1, HomesteadEnhance.repairTargetAfterAttempt(10, 9, 0));
+        assertEquals(0, HomesteadEnhance.repairTargetAfterAttempt(10, 9, 10));
+        assertEquals(0, HomesteadEnhance.repairTargetAfterAttempt(0, 9, 8));
+    }
+
+    @Test
+    void everyLegacyBlueprintKeepsPowerAndResaleAtEveryExistingLevel() {
+        for (var item : CONTENT.equipment()) {
+            int tier = HomesteadTier.of(item.requireLevel());
+            for (int n = 0; n <= 10; n++) {
+                var legacy = new HomesteadBonus.WornGear(item.code(), "RARE", n, java.util.List.of(), "", n);
+                assertEquals(10000 + 3000 * n, HomesteadBonus.multiplierOf(CONTENT, item, legacy));
+                long oldPrice = HomesteadGearValue.baseCoins(tier) * 12500 * (10 + 3L * n) / 100000;
+                assertEquals(oldPrice, HomesteadGearValue.sellValue(CONTENT, tier, "RARE", item.slot(), n, n), item.code());
+                if (item.power() > 0) {
+                    assertEquals(item.power() * 12500 / 10000 * (10 + 3 * n) / 10, HomesteadBonus.instancePower(CONTENT, legacy));
+                }
+                int last = DEF.multiplierBp(item.slot(), n, n);
+                for (int lv = n + 1; lv <= 20; lv++) {
+                    int next = DEF.multiplierBp(item.slot(), lv, n);
+                    assertTrue(next >= last, item.code());
+                    last = next;
+                }
+                assertEquals(DEF.multiplierBp(item.slot(), 20, 0), last);
+            }
+        }
+        assertEquals(18700, DEF.multiplierBp("WEAPON", 10, 0));
+        assertEquals(40000, DEF.multiplierBp("WEAPON", 20, 0));
+        assertEquals(160000, DEF.multiplierBp("RING", 20, 0));
     }
 
     /** 马尔可夫期望手数:成功 +1、失败归零(或带护符 −1),解线性方程组 E[0] */

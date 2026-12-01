@@ -105,7 +105,43 @@ public final class HomesteadBonus {
     /** 无任何加成 */
     public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0, 0L, 0, 0, 0, 0);
 
+    /** Show only the effective part of each source, including the effects of aggregate caps. */
+    public static Map<String, Bonus> breakdown(Map<String, Bonus> sources) {
+        Map<String, Bonus> rows = new java.util.LinkedHashMap<>();
+        Bonus prev = NONE;
+        for (var entry : sources.entrySet()) {
+            Bonus next = prev.plus(entry.getValue()).capped();
+            Bonus delta = new Bonus(next.speedBp - prev.speedBp, next.xpBp - prev.xpBp,
+                    next.yieldBp - prev.yieldBp, next.rareBp - prev.rareBp, next.efficiencyBp - prev.efficiencyBp,
+                    next.sellBonusBp - prev.sellBonusBp, next.extraCapHours - prev.extraCapHours,
+                    next.powerBp - prev.powerBp, next.taskSpeedBp - prev.taskSpeedBp, next.taskDamageBp - prev.taskDamageBp);
+            if (!delta.equals(NONE)) rows.put(entry.getKey(), delta);
+            prev = next;
+        }
+        return rows;
+    }
+
     /** 掉落实例上的一条词缀(绝对值,不吃品质与强化) */
+    public record CombatTraits(int lifeStealBp, int critBp, int hitBp, int evadeBp, int pierceBp, int reflectBp) {
+        public static final CombatTraits NONE = new CombatTraits(0, 0, 0, 0, 0, 0);
+    }
+
+    private static final int COMBAT_AFFIX_SCALE_BP = 2500;
+
+    public static CombatTraits combatTraits(HomesteadContent content, List<WornGear> worn) {
+        var sums = new java.util.HashMap<String, Integer>();
+        for (WornGear instance : worn) {
+            var def = content.gear(instance.code());
+            if (def == null || def.attackType() == null) continue;
+            for (Affix affix : instance.affixes()) {
+                if ("COMBAT".equals(affix.target())) sums.merge(affix.kind(), affix.bp() * COMBAT_AFFIX_SCALE_BP / 10000, Integer::sum);
+            }
+        }
+        return new CombatTraits(sums.getOrDefault("LIFESTEAL", 0), sums.getOrDefault("CRIT", 0),
+                sums.getOrDefault("HIT", 0), sums.getOrDefault("EVADE", 0), sums.getOrDefault("PIERCE", 0),
+                sums.getOrDefault("REFLECT", 0));
+    }
+
     public record Affix(String kind, String target, int bp) {
         public Affix {
             target = target == null || target.isBlank() ? EffectKind.TARGET_ALL : target;
@@ -113,11 +149,15 @@ public final class HomesteadBonus {
     }
 
     /**
-     * 已穿的一件装备(蓝本编码 + 品质 + 强化等级 0–10 + 词缀 + 洗练分配)。
+     * 已穿的一件装备(蓝本编码、品质、强化、词缀、洗练与旧强化锚点)。
      * 品质用编码,倍率从内容表取(未知按 100%);打造成的实例固定 COMMON、无词缀。
      * refine 是洗练落库串 {@code atk:def:hp:powerBp}(空串 = 没洗过,按部位权重分配)。
      */
-    public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine) {
+    public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine, int legacyEnhance) {
+
+        public WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine) {
+            this(code, quality, enhance, affixes, refine, 0);
+        }
 
         public WornGear {
             affixes = affixes == null ? List.of() : List.copyOf(affixes);
@@ -208,6 +248,11 @@ public final class HomesteadBonus {
                                 List<WornGear> worn,
                                 Map<String, Integer> buildingLevels,
                                 java.util.Set<String> crownedSets) {
+        return resolve(content, action, toolTier, 0, worn, buildingLevels, crownedSets);
+    }
+
+    public static Bonus resolve(HomesteadContent content, ActionDef action, int toolTier, int toolEnhance,
+                                List<WornGear> worn, Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
         if (content == null) {
             return NONE;
         }
@@ -229,9 +274,10 @@ public final class HomesteadBonus {
         // 1) 工具:一技能一件(新模型)或一动作一件(旧模型),min_tier 起按阶累加
         ToolDef tool = action == null ? null : content.toolForAction(action);
         if (tool != null && toolTier > 0) {
+            int multiplier = content.enhance().multiplierBp(null, toolEnhance, 0);
             for (ToolDef.ToolEffect effect : tool.effects()) {
                 long tiers = Math.max(0, toolTier - effect.minTier() + 1L);
-                int value = (int) Math.min(Integer.MAX_VALUE, (long) Math.max(0, effect.bp()) * tiers);
+                int value = (int) Math.min(Integer.MAX_VALUE, (long) Math.max(0, effect.bp()) * tiers * multiplier / HomesteadConst.BP_BASE);
                 switch (effect.kind()) {
                     case EffectKind.SPEED -> speed += value;
                     case EffectKind.XP -> xp += value;
@@ -245,7 +291,7 @@ public final class HomesteadBonus {
             }
         }
 
-        // 2) 装备:蓝本值 × 品质倍率 × (10 + 3×强化)/10;词缀直接相加
+        // 2) 装备:蓝本值 × 品质倍率 × 本件强化倍率，词缀直接相加
         if (worn != null) {
             for (WornGear wornGear : worn) {
                 if (wornGear == null) {
@@ -255,14 +301,14 @@ public final class HomesteadBonus {
                 if (gear == null) {
                     continue;
                 }
-                int enhance = enhanceOf(content, wornGear);
+                int multiplier = multiplierOf(content, gear, wornGear);
                 int qualityBp = qualityBp(content, wornGear.quality());
                 for (EquipmentDef.EffectDef effect : gear.effects()) {
                     if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
                         continue;
                     }
-                    int value = scaled(effect.bp(), qualityBp, enhance);
-                    int hours = scaled(effect.hours(), qualityBp, enhance);
+                    int value = scaled(effect.bp(), qualityBp, multiplier);
+                    int hours = scaled(effect.hours(), qualityBp, multiplier);
                     switch (effect.kind()) {
                         case EffectKind.SPEED -> speed += value;
                         case EffectKind.XP -> xp += value;
@@ -415,7 +461,7 @@ public final class HomesteadBonus {
         return counts;
     }
 
-    /** 穿戴总战力:每件蓝本战力 × 品质倍率 × (10 + 3×强化)/10 × 洗练战力档,至少 1;探险判定用 */
+    /** 穿戴总战力由蓝本、品质、强化与洗练战力档折算，探险判定用。 */
     public static int powerOf(HomesteadContent content, List<WornGear> worn) {
         if (content == null || worn == null || worn.isEmpty()) {
             return 0;
@@ -443,7 +489,7 @@ public final class HomesteadBonus {
         if (gear == null) {
             return 0;
         }
-        int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), enhanceOf(content, wornGear));
+        int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), multiplierOf(content, gear, wornGear));
         Refine refine = Refine.parse(wornGear.refine());
         if (refine.applied()) {
             value = Math.max(0, value * refine.powerBp() / HomesteadConst.BP_BASE);
@@ -467,11 +513,11 @@ public final class HomesteadBonus {
         if (gear.attrs() != null && !gear.attrs().isZero() && !refine.applied()) {
             // 蓝本显式写了 attrs:按品质/强化缩放三维(不再按部位权重推导)
             int qualityBp = qualityBp(content, wornGear.quality());
-            int enhance = enhanceOf(content, wornGear);
+            int multiplier = multiplierOf(content, gear, wornGear);
             return new EquipmentDef.Attrs(
-                    scaled(gear.attrs().atk(), qualityBp, enhance),
-                    scaled(gear.attrs().def(), qualityBp, enhance),
-                    scaled(gear.attrs().hp(), qualityBp, enhance));
+                    scaled(gear.attrs().atk(), qualityBp, multiplier),
+                    scaled(gear.attrs().def(), qualityBp, multiplier),
+                    scaled(gear.attrs().hp(), qualityBp, multiplier));
         }
         return splitPower(instancePower(content, wornGear), weights);
     }
@@ -581,21 +627,19 @@ public final class HomesteadBonus {
         return rarity == null ? HomesteadConst.BP_BASE : Math.max(1, rarity.multBp());
     }
 
-    private static int enhanceOf(HomesteadContent content, WornGear wornGear) {
-        int max = content == null ? HomesteadConst.MAX_GEAR_TIER : content.maxEnhance();
-        return Math.max(0, Math.min(wornGear.enhance(), max));
+    public static int multiplierOf(HomesteadContent content, EquipmentDef gear, WornGear worn) {
+        return content.enhance().multiplierBp(gear.slot(), worn.enhance(), worn.legacyEnhance());
     }
 
     /**
      * 蓝本值 → 品质 × 强化后的值(整数向下取整)。
-     * 强化系数 (10 + 3n)/10:n = 0–10,+10 = 4.0×(计划 §9.5)。
      */
-    private static int scaled(int base, int qualityBp, int enhance) {
+    private static int scaled(int base, int qualityBp, int multiplierBp) {
         if (base <= 0) {
             return 0;
         }
         long byQuality = (long) base * qualityBp / HomesteadConst.BP_BASE;
-        return (int) (byQuality * (10 + 3L * enhance) / 10);
+        return (int) (byQuality * multiplierBp / HomesteadConst.BP_BASE);
     }
 
     /**

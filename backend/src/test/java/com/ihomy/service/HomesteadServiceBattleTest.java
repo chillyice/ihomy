@@ -114,6 +114,48 @@ class HomesteadServiceBattleTest {
     }
 
     @Test
+    void previewOfAFreshPlayerIsReadOnlyAndMatchesProductionRates() {
+        var def = content.actions().stream().filter(a -> a.level() == 1 && a.battle() == null && a.inputs().isEmpty())
+                .findFirst().orElseThrow();
+        var view = service.actionPreview(USER, def.code());
+        long ms = ((Number) view.get("perMs")).longValue();
+        assertEquals(def.xp() * 3_600_000L / ms, view.get("xpPerHour"));
+        assertTrue(((Number) view.get("outputPerHour")).longValue() > 0);
+        assertTrue(((Map<?,?>) view.get("bonusRows")).isEmpty());
+        assertEquals(com.ihomy.homestead.HomesteadConst.LOADOUT_FREE, ((List<?>) view.get("loadoutOptions")).size());
+        verify(players, never()).selectByUserForUpdate(any());
+        verify(players, never()).updateProgress(any());
+        verify(players, never()).insert(any(HomesteadPlayer.class));
+        verifyNoInteractions(redis);
+    }
+
+    @Test
+    void firstLevelCanChooseLastMapAndReplayKeepsOriginalDifficultyAndLoadout() {
+        var outfit = new com.ihomy.entity.HomesteadLoadout();
+        outfit.setSlotIndex(1);
+        outfit.setBindSkill("HUNT");
+        outfit.setPayload("{}");
+        when(outfits.selectList(any())).thenReturn(List.of(outfit));
+        var result = service.challenge(USER, 1L, "EXORCISE_7", "SEAL_DEMON", 0L, "HARD", 1, null);
+        var report = (HomesteadCampaign.Report) result.get("battleReport");
+        assertEquals("HARD", report.difficulty());
+        assertEquals(1, report.loadoutApplied());
+        assertTrue(report.durationMs() > 0);
+        assertEquals(report.durationMs(), mapper.readTree(mapper.writeValueAsString(report)).get("durationMs").asLong());
+        var replay = service.challenge(USER, 1L, "EXORCISE_7", "SEAL_DEMON", 0L, "HARD", 0, null);
+        assertEquals(report, replay.get("battleReport"));
+        assertThrows(BizException.class, () -> service.challenge(USER, 1L, "EXORCISE_7", "SEAL_DEMON", 0L, "NORMAL", 1, null));
+    }
+
+    @Test
+    void rejectsUnownedLoadoutAndUnknownDifficultyBeforeChargingEntry() {
+        player.setCoins(1000L);
+        assertThrows(BizException.class, () -> service.challenge(USER, 1L, "HUNT_1_DEEP", null, 0, "NORMAL", 49, null));
+        assertThrows(BizException.class, () -> service.challenge(USER, 1L, "HUNT_1", null, 0, "UNKNOWN", 0, null));
+        assertEquals(1000L, player.getCoins());
+    }
+
+    @Test
     void castingBuildsProficiencyAndLevelsTheSkillUp() {
         service.startAction(USER, 1L, "HUNT_RABBIT", null);
         rewind(30 * 60000L);

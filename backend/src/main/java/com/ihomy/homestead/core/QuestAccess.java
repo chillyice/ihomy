@@ -81,7 +81,7 @@ public final class QuestAccess {
                 .filter(this::hasInputs)
                 .filter(a -> !QuestDef.TYPE_HUNT.equals(type) || a.battle() != null
                         && HomesteadDungeon.all().stream().anyMatch(r -> r.skill().equals(skill.code())
-                                && levels.getOrDefault(skill.code(), 1) >= r.level() && r.contains(a.code()))
+                                && r.contains(a.code()))
                         && expectedDamage(a) > 0)
                 .filter(a -> {
                     if (!QuestDef.TYPE_DELIVER.equals(type)) return true;

@@ -3,13 +3,14 @@
   "board": {
     "max_tasks": 20,
     "spawn_hours": 8,
+    "spawn_steps": [8, 6, 4],
     "parallel_base": 2,
     "parallel_desk_level": 5,
     "parallel_desk_slots": 3,
     "epic_bp_base": 200,
     "epic_bp_max": 1200,
     "refresh_coins": 200,
-    "block_costs": [3, 6, 12],
+    "block_costs": [3, 6, 12, 18, 24],
     "block_max": 3,
     "reward_set_bonus_bp": 500
   },
@@ -213,6 +214,12 @@
       "tokens": 12,
       "week": 3
     },
+    { "code": "SPAWN", "kind": "UPGRADE", "qty": 2, "tokens": 16 },
+    { "code": "PARALLEL", "kind": "UPGRADE", "qty": 2, "tokens": 25 },
+    { "code": "BLOCK_CAP", "kind": "UPGRADE", "qty": 2, "tokens": 12 },
+    { "code": "COMBAT_BLOCK", "kind": "UPGRADE", "qty": 1, "tokens": 20 },
+    { "code": "QEX_COMMON_PACK", "kind": "PACK", "pool": "COMMON", "materials": 3, "tokens": 3, "week": 5 },
+    { "code": "QEX_FINE_PACK", "kind": "PACK", "pool": "FINE", "materials": 3, "tokens": 6, "week": 4 },
     {
       "code": "QEX_PACK",
       "kind": "PACK",
@@ -231,6 +238,7 @@
       "week": 0
     }
   ],
+  "gift_pool": ["PINE_LOG", "PEBBLE", "WHETSTONE"],
   "visitor": {
     "min": 1,
     "max": 3,

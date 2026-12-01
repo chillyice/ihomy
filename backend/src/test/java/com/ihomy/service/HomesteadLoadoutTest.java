@@ -168,6 +168,21 @@ class HomesteadLoadoutTest {
     }
 
     @Test
+    void explicitWorkLoadoutOverridesBindingAndKeepsMissingSlots() {
+        var bound = loadout(1, "HEAD:STRAW_HAT");
+        bound.setBindSkill("FORAGE");
+        var selected = loadout(2, "HEAD:MISSING_BLUEPRINT");
+        when(outfits.selectList(any())).thenReturn(List.of(bound, selected));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+        var receipt = service.startAction(USER, 1L, "PICK_BERRY", 1, 2, null);
+        assertEquals(2, receipt.get("loadoutApplied"));
+        assertEquals("HEAD", gearView(22L).get("wornSlot"));
+        assertNull(gearView(21L).get("wornSlot"));
+        assertEquals("FORAGE", bound.getBindSkill());
+    }
+
+    @Test
     void startingAnUnboundSkillKeepsTheCurrentGear() {
         HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
         slot.setBindSkill("FARM");

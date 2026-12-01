@@ -1,5 +1,5 @@
 {
-  "comment": "主动战斗技能:通用 6 门全流派可用，HUNT/WARD/EXORCISE 各 8 门只在本流派战斗中出现。技能栏 5 槽按玩家编排顺序寻找第一个冷却好且蓝量足够的技能，否则普攻。mp 为蓝耗，cd_turns 为施放后跳过的己方回合数，cast_turns 为施放后需要硬直的己方回合数，cast_ms 为对局回放的读条时长(毫秒)，power_bp 为伤害/治疗/回蓝倍率(基点)，per_level_bp 为每级增量，req_level 为对应生活技能等级门槛；target=ALL 为群体技能(同时结算全部存活敌人)，dot_kind=BURN 按攻击力灼烧、POISON 按目标气血上限中毒。",
+  "comment": "主动技能、怪物技能与读条、冷却、硬直、状态持续毫秒数。",
   "max_level": 10,
   "xp_to_next": [
     3,
@@ -23,64 +23,64 @@
       "desc_en": "A delayed crushing strike.",
       "icon": "💢",
       "mp": 8,
-      "cd_turns": 3,
-      "cast_turns": 0,
       "power_bp": 13000,
-      "turns": 0,
       "req_level": 0,
       "per_level_bp": 0,
       "cast_ms": 1600,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 3000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
-      "code": "MON_GUARD",
+      "code": "MON_STUN",
       "school": "MONSTER",
-      "type": "BUFF",
-      "name": "硬甲",
-      "name_en": "Hardened hide",
-      "desc": "绷紧甲壳，短时间大幅减伤。",
-      "desc_en": "Braces its shell to soften blows.",
-      "icon": "🪨",
-      "mp": 6,
-      "cd_turns": 8,
-      "cast_turns": 0,
+      "type": "DEBUFF",
+      "name": "震地",
+      "name_en": "Ground shock",
+      "desc": "震地打断读条并造成眩晕。",
+      "desc_en": "Interrupts and stuns its target.",
+      "icon": "💫",
+      "mp": 14,
+      "cd_ms": 5000,
+      "recover_ms": 0,
       "power_bp": 0,
-      "turns": 4,
-      "req_level": 0,
-      "per_level_bp": 0,
+      "duration_ms": 2500,
       "effects": [
         {
-          "stat": "GUARD",
-          "value_bp": 3000,
-          "turns": 4
+          "stat": "STUN",
+          "value_bp": 1,
+          "duration_ms": 2500
         }
       ],
-      "cast_ms": 1000,
+      "req_level": 1,
+      "per_level_bp": 0,
+      "cast_ms": 1300,
       "target": "SINGLE"
     },
     {
-      "code": "MON_DRAIN",
+      "code": "MON_SILENCE",
       "school": "MONSTER",
-      "type": "ATTACK",
-      "name": "汲取",
-      "name_en": "Drain",
-      "desc": "吸走伤口里的生气，替自己回复少量生命。",
-      "desc_en": "Siphons a little life from the wound.",
-      "icon": "🩸",
-      "mp": 8,
-      "cd_turns": 5,
-      "cast_turns": 0,
-      "power_bp": 11000,
-      "turns": 0,
-      "req_level": 0,
-      "per_level_bp": 0,
+      "type": "DEBUFF",
+      "name": "封咒",
+      "name_en": "Spell seal",
+      "desc": "封住咒语，打断读条并造成沉默。",
+      "desc_en": "Interrupts and silences its target.",
+      "icon": "🤫",
+      "mp": 14,
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "power_bp": 0,
+      "duration_ms": 5000,
       "effects": [
         {
-          "stat": "LIFESTEAL",
-          "value_bp": 5000,
-          "turns": 1
+          "stat": "SILENCE",
+          "value_bp": 1,
+          "duration_ms": 5000
         }
       ],
+      "req_level": 1,
+      "per_level_bp": 0,
       "cast_ms": 1500,
       "target": "SINGLE"
     }
@@ -96,14 +96,14 @@
       "desc_en": "Puts the whole body behind one blow.",
       "icon": "💥",
       "mp": 10,
-      "cd_turns": 3,
-      "cast_turns": 0,
       "power_bp": 18000,
-      "turns": 0,
       "req_level": 1,
       "per_level_bp": 600,
       "cast_ms": 1200,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 3000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "COMMON_GALE",
@@ -115,21 +115,21 @@
       "desc_en": "Quicken the feet for a while.",
       "icon": "🌀",
       "mp": 10,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 1,
       "per_level_bp": 150,
       "effects": [
         {
           "stat": "SPEED",
           "value_bp": 3000,
-          "turns": 4
+          "duration_ms": 4000
         }
       ],
       "cast_ms": 900,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "COMMON_FURY",
@@ -141,21 +141,21 @@
       "desc_en": "Raises attack for a short while.",
       "icon": "🔥",
       "mp": 12,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 5,
       "req_level": 1,
       "per_level_bp": 200,
       "effects": [
         {
           "stat": "ATTACK",
           "value_bp": 2500,
-          "turns": 5
+          "duration_ms": 5000
         }
       ],
       "cast_ms": 900,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 5000
     },
     {
       "code": "COMMON_BULWARK",
@@ -167,21 +167,21 @@
       "desc_en": "Set the guard to blunt blows.",
       "icon": "🛡️",
       "mp": 12,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 5,
       "req_level": 1,
       "per_level_bp": 200,
       "effects": [
         {
           "stat": "DEFENSE",
           "value_bp": 3000,
-          "turns": 5
+          "duration_ms": 5000
         }
       ],
       "cast_ms": 900,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 5000
     },
     {
       "code": "COMMON_HEAL",
@@ -193,14 +193,14 @@
       "desc_en": "Restores part of your health.",
       "icon": "✨",
       "mp": 18,
-      "cd_turns": 5,
-      "cast_turns": 0,
       "power_bp": 2000,
-      "turns": 0,
       "req_level": 1,
       "per_level_bp": 200,
       "cast_ms": 1700,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "COMMON_FOCUS",
@@ -212,14 +212,14 @@
       "desc_en": "Breathe and recover mana.",
       "icon": "🔵",
       "mp": 0,
-      "cd_turns": 9,
-      "cast_turns": 0,
       "power_bp": 2500,
-      "turns": 0,
       "req_level": 1,
       "per_level_bp": 300,
       "cast_ms": 1300,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 9000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "HUNT_AIM",
@@ -231,21 +231,21 @@
       "desc_en": "A steady shot with surer aim.",
       "icon": "🎯",
       "mp": 12,
-      "cd_turns": 3,
-      "cast_turns": 0,
       "power_bp": 15000,
-      "turns": 1,
       "req_level": 1,
       "per_level_bp": 500,
       "effects": [
         {
           "stat": "HIT",
           "value_bp": 2000,
-          "turns": 1
+          "duration_ms": 1000
         }
       ],
       "cast_ms": 1100,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 3000,
+      "recover_ms": 0,
+      "duration_ms": 1000
     },
     {
       "code": "HUNT_PIERCE",
@@ -257,21 +257,21 @@
       "desc_en": "Slips half the resistance.",
       "icon": "🏹",
       "mp": 16,
-      "cd_turns": 5,
-      "cast_turns": 0,
       "power_bp": 13000,
-      "turns": 1,
       "req_level": 13,
       "per_level_bp": 500,
       "effects": [
         {
           "stat": "PIERCE",
           "value_bp": 5000,
-          "turns": 1
+          "duration_ms": 1000
         }
       ],
       "cast_ms": 1400,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "duration_ms": 1000
     },
     {
       "code": "HUNT_POISON",
@@ -279,19 +279,19 @@
       "type": "DOT",
       "name": "淬毒箭",
       "name_en": "Poison arrow",
-      "desc": "箭头淬毒，四回合内按目标气血上限持续掉血，无视护甲。",
-      "desc_en": "A poisoned shaft that keeps sapping health for four turns.",
+      "desc": "箭头淬毒，四秒内按目标气血上限持续掉血，无视护甲。",
+      "desc_en": "A poisoned shaft that drains health for four seconds.",
       "icon": "🧪",
       "mp": 16,
-      "cd_turns": 6,
-      "cast_turns": 0,
       "power_bp": 1800,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 250,
       "cast_ms": 1500,
       "target": "SINGLE",
-      "dot_kind": "POISON"
+      "dot_kind": "POISON",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "HUNT_SNARE",
@@ -303,21 +303,21 @@
       "desc_en": "Slows the foe with a trip line.",
       "icon": "🪢",
       "mp": 14,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 200,
       "effects": [
         {
           "stat": "SPEED",
           "value_bp": -4000,
-          "turns": 4
+          "duration_ms": 4000
         }
       ],
       "cast_ms": 900,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "HUNT_MARK",
@@ -329,21 +329,21 @@
       "desc_en": "The marked foe takes extra damage.",
       "icon": "🐾",
       "mp": 14,
-      "cd_turns": 9,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 5,
       "req_level": 25,
       "per_level_bp": 250,
       "effects": [
         {
           "stat": "EXPOSE",
           "value_bp": 2000,
-          "turns": 5
+          "duration_ms": 5000
         }
       ],
       "cast_ms": 800,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 9000,
+      "recover_ms": 0,
+      "duration_ms": 5000
     },
     {
       "code": "HUNT_HOUND",
@@ -351,19 +351,19 @@
       "type": "DOT",
       "name": "猎犬撕咬",
       "name_en": "Hound's bite",
-      "desc": "放出猎犬缠住对手，连续三回合持续掉血。",
-      "desc_en": "The hound worries the foe for three turns.",
+      "desc": "放出猎犬缠住对手，持续造成三秒伤害。",
+      "desc_en": "The hound harasses the foe for three seconds.",
       "icon": "🐕",
       "mp": 16,
-      "cd_turns": 6,
-      "cast_turns": 0,
       "power_bp": 5000,
-      "turns": 3,
       "req_level": 25,
       "per_level_bp": 400,
       "cast_ms": 1300,
       "target": "SINGLE",
-      "dot_kind": "DAMAGE"
+      "dot_kind": "DAMAGE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 3000
     },
     {
       "code": "HUNT_RAIN",
@@ -375,14 +375,14 @@
       "desc_en": "Looses a volley over every foe at once.",
       "icon": "🌧️",
       "mp": 26,
-      "cd_turns": 7,
-      "cast_turns": 1,
       "power_bp": 12000,
-      "turns": 0,
       "req_level": 25,
       "per_level_bp": 500,
       "cast_ms": 2200,
-      "target": "ALL"
+      "target": "ALL",
+      "cd_ms": 7000,
+      "recover_ms": 1000,
+      "duration_ms": 0
     },
     {
       "code": "HUNT_KING",
@@ -394,21 +394,21 @@
       "desc_en": "Calls the pack down on every foe at once.",
       "icon": "👑",
       "mp": 32,
-      "cd_turns": 9,
-      "cast_turns": 1,
       "power_bp": 20000,
-      "turns": 0,
       "req_level": 50,
       "per_level_bp": 700,
       "effects": [
         {
           "stat": "CRIT",
           "value_bp": 2500,
-          "turns": 1
+          "duration_ms": 1000
         }
       ],
       "cast_ms": 2800,
-      "target": "ALL"
+      "target": "ALL",
+      "cd_ms": 9000,
+      "recover_ms": 1000,
+      "duration_ms": 0
     },
     {
       "code": "WARD_BASH",
@@ -420,21 +420,21 @@
       "desc_en": "A blow that firms up your guard.",
       "icon": "🔨",
       "mp": 12,
-      "cd_turns": 4,
-      "cast_turns": 0,
       "power_bp": 12000,
-      "turns": 2,
       "req_level": 1,
       "per_level_bp": 400,
       "effects": [
         {
           "stat": "DEFENSE",
           "value_bp": 1500,
-          "turns": 2
+          "duration_ms": 2000
         }
       ],
       "cast_ms": 1200,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 4000,
+      "recover_ms": 0,
+      "duration_ms": 2000
     },
     {
       "code": "WARD_VIGIL",
@@ -446,21 +446,21 @@
       "desc_en": "Watch every shadow for a while.",
       "icon": "👁️",
       "mp": 12,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 200,
       "effects": [
         {
           "stat": "EVADE",
           "value_bp": 2500,
-          "turns": 4
+          "duration_ms": 4000
         }
       ],
       "cast_ms": 800,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "WARD_RIPOSTE",
@@ -472,21 +472,21 @@
       "desc_en": "Returns part of every blow.",
       "icon": "⚔️",
       "mp": 14,
-      "cd_turns": 8,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 5,
       "req_level": 13,
       "per_level_bp": 250,
       "effects": [
         {
           "stat": "REFLECT",
           "value_bp": 3000,
-          "turns": 5
+          "duration_ms": 5000
         }
       ],
       "cast_ms": 1000,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 8000,
+      "recover_ms": 0,
+      "duration_ms": 5000
     },
     {
       "code": "WARD_BLIND",
@@ -494,14 +494,11 @@
       "type": "DEBUFF",
       "name": "迷灯",
       "name_en": "Dazzling lamp",
-      "desc": "摇灯晃眼，对手命中降低 30%，持续四回合。",
-      "desc_en": "Swing the lantern to blind the foe for four turns.",
+      "desc": "摇灯致盲，打断读条并冻结两秒，六秒内命中降低 30%。",
+      "desc_en": "Interrupts and freezes the foe for two seconds, reducing accuracy by 30% for six seconds.",
       "icon": "🏮",
       "mp": 14,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 200,
       "cast_ms": 900,
@@ -510,9 +507,12 @@
         {
           "stat": "BLIND",
           "value_bp": 3000,
-          "turns": 4
+          "duration_ms": 6000
         }
-      ]
+      ],
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 6000
     },
     {
       "code": "WARD_LANTERN",
@@ -524,14 +524,14 @@
       "desc_en": "A breath under the lantern light.",
       "icon": "🏮",
       "mp": 20,
-      "cd_turns": 6,
-      "cast_turns": 0,
       "power_bp": 2500,
-      "turns": 0,
       "req_level": 25,
       "per_level_bp": 250,
       "cast_ms": 1700,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "WARD_ORDERS",
@@ -543,26 +543,26 @@
       "desc_en": "Attack and guard both rise.",
       "icon": "🚩",
       "mp": 24,
-      "cd_turns": 11,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 25,
       "per_level_bp": 200,
       "effects": [
         {
           "stat": "ATTACK",
           "value_bp": 2000,
-          "turns": 4
+          "duration_ms": 4000
         },
         {
           "stat": "DEFENSE",
           "value_bp": 2000,
-          "turns": 4
+          "duration_ms": 4000
         }
       ],
       "cast_ms": 1400,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 11000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "WARD_SWEEP",
@@ -574,14 +574,14 @@
       "desc_en": "Sweeps the shield across every foe.",
       "icon": "💫",
       "mp": 24,
-      "cd_turns": 7,
-      "cast_turns": 1,
       "power_bp": 11000,
-      "turns": 0,
       "req_level": 25,
       "per_level_bp": 450,
       "cast_ms": 2100,
-      "target": "ALL"
+      "target": "ALL",
+      "cd_ms": 7000,
+      "recover_ms": 1000,
+      "duration_ms": 0
     },
     {
       "code": "WARD_BASTION",
@@ -589,25 +589,25 @@
       "type": "BUFF",
       "name": "铜墙铁壁",
       "name_en": "Bastion",
-      "desc": "站稳如城，三回合内减伤一半。",
+      "desc": "站稳如城，三秒内减伤一半。",
       "desc_en": "Half of every blow is turned aside.",
       "icon": "🧱",
       "mp": 30,
-      "cd_turns": 13,
-      "cast_turns": 2,
       "power_bp": 0,
-      "turns": 3,
       "req_level": 50,
       "per_level_bp": 300,
       "effects": [
         {
           "stat": "GUARD",
           "value_bp": 5000,
-          "turns": 3
+          "duration_ms": 3000
         }
       ],
       "cast_ms": 3000,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 13000,
+      "recover_ms": 2000,
+      "duration_ms": 3000
     },
     {
       "code": "EXORCISE_TALISMAN",
@@ -619,14 +619,14 @@
       "desc_en": "A thrown ward that bites.",
       "icon": "📜",
       "mp": 12,
-      "cd_turns": 3,
-      "cast_turns": 0,
       "power_bp": 16000,
-      "turns": 0,
       "req_level": 1,
       "per_level_bp": 500,
       "cast_ms": 1200,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 3000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "EXORCISE_FIRE",
@@ -638,21 +638,21 @@
       "desc_en": "Burns away the foe's blessings.",
       "icon": "🕯️",
       "mp": 18,
-      "cd_turns": 5,
-      "cast_turns": 0,
       "power_bp": 13000,
-      "turns": 1,
       "req_level": 13,
       "per_level_bp": 500,
       "effects": [
         {
           "stat": "DISPEL",
           "value_bp": 1,
-          "turns": 1
+          "duration_ms": 1000
         }
       ],
       "cast_ms": 1500,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "duration_ms": 1000
     },
     {
       "code": "EXORCISE_CALM",
@@ -664,21 +664,21 @@
       "desc_en": "Quiets the foe's fury.",
       "icon": "🔔",
       "mp": 14,
-      "cd_turns": 7,
-      "cast_turns": 0,
       "power_bp": 0,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 250,
       "effects": [
         {
           "stat": "WEAKEN",
           "value_bp": 2500,
-          "turns": 4
+          "duration_ms": 4000
         }
       ],
       "cast_ms": 900,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "EXORCISE_BURN",
@@ -686,19 +686,19 @@
       "type": "DOT",
       "name": "焚符",
       "name_en": "Burning talisman",
-      "desc": "符纸贴上即燃，四回合内按自身攻击力持续灼烧，无视抗性。",
-      "desc_en": "A talisman that keeps burning for four turns, ignoring resist.",
+      "desc": "符纸贴上即燃，四秒内按自身攻击力持续灼烧，无视抗性。",
+      "desc_en": "The talisman burns for four seconds, ignoring resistance.",
       "icon": "🔥",
       "mp": 16,
-      "cd_turns": 6,
-      "cast_turns": 0,
       "power_bp": 3000,
-      "turns": 4,
       "req_level": 13,
       "per_level_bp": 300,
       "cast_ms": 1600,
       "target": "SINGLE",
-      "dot_kind": "BURN"
+      "dot_kind": "BURN",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 4000
     },
     {
       "code": "EXORCISE_THUNDER",
@@ -710,14 +710,14 @@
       "desc_en": "Calls down a bolt of thunder.",
       "icon": "⚡",
       "mp": 22,
-      "cd_turns": 6,
-      "cast_turns": 0,
       "power_bp": 22000,
-      "turns": 0,
       "req_level": 25,
       "per_level_bp": 600,
       "cast_ms": 1800,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 0
     },
     {
       "code": "EXORCISE_BREATH",
@@ -729,21 +729,21 @@
       "desc_en": "Recover mana and a little health.",
       "icon": "🌿",
       "mp": 0,
-      "cd_turns": 9,
-      "cast_turns": 0,
       "power_bp": 3000,
-      "turns": 1,
       "req_level": 25,
       "per_level_bp": 300,
       "effects": [
         {
           "stat": "HEAL",
           "value_bp": 1000,
-          "turns": 1
+          "duration_ms": 1000
         }
       ],
       "cast_ms": 1300,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "cd_ms": 9000,
+      "recover_ms": 0,
+      "duration_ms": 1000
     },
     {
       "code": "EXORCISE_PURGE",
@@ -755,14 +755,14 @@
       "desc_en": "A tide of purifying flame washes over every foe.",
       "icon": "🌟",
       "mp": 28,
-      "cd_turns": 8,
-      "cast_turns": 1,
       "power_bp": 14000,
-      "turns": 0,
       "req_level": 25,
       "per_level_bp": 550,
       "cast_ms": 2400,
-      "target": "ALL"
+      "target": "ALL",
+      "cd_ms": 8000,
+      "recover_ms": 1000,
+      "duration_ms": 0
     },
     {
       "code": "EXORCISE_EDICT",
@@ -774,13 +774,91 @@
       "desc_en": "The final writ lands with crushing force.",
       "icon": "🪬",
       "mp": 36,
-      "cd_turns": 10,
-      "cast_turns": 2,
       "power_bp": 32000,
-      "turns": 0,
       "req_level": 50,
       "per_level_bp": 800,
       "cast_ms": 3200,
+      "target": "SINGLE",
+      "cd_ms": 10000,
+      "recover_ms": 2000,
+      "duration_ms": 0
+    },
+    {
+      "code": "COMMON_CLEANSE",
+      "school": "COMMON",
+      "type": "BUFF",
+      "name": "静心",
+      "name_en": "Center mind",
+      "desc": "清除失明、沉默和眩晕。",
+      "desc_en": "Removes blindness, silence and stun.",
+      "icon": "🪷",
+      "mp": 14,
+      "cd_ms": 4000,
+      "recover_ms": 0,
+      "power_bp": 0,
+      "duration_ms": 1,
+      "effects": [
+        {
+          "stat": "CLEANSE",
+          "value_bp": 1,
+          "duration_ms": 1
+        }
+      ],
+      "req_level": 1,
+      "per_level_bp": 0,
+      "cast_ms": 700,
+      "target": "SINGLE"
+    },
+    {
+      "code": "WARD_SILENCE",
+      "school": "WARD",
+      "type": "DEBUFF",
+      "name": "禁声诀",
+      "name_en": "Quiet seal",
+      "desc": "打断对手读条，使其五秒内只能普攻。",
+      "desc_en": "Interrupts a cast and silences the target for five seconds.",
+      "icon": "🤫",
+      "mp": 14,
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "power_bp": 0,
+      "duration_ms": 5000,
+      "effects": [
+        {
+          "stat": "SILENCE",
+          "value_bp": 1,
+          "duration_ms": 5000
+        }
+      ],
+      "req_level": 50,
+      "per_level_bp": 0,
+      "cast_ms": 1200,
+      "target": "SINGLE"
+    },
+    {
+      "code": "EXORCISE_STUN",
+      "school": "EXORCISE",
+      "type": "DEBUFF",
+      "name": "定身咒",
+      "name_en": "Binding charm",
+      "desc": "打断对手读条，定住对手两秒半。",
+      "desc_en": "Interrupts a cast and stuns the target for two and a half seconds.",
+      "icon": "💫",
+      "mp": 14,
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "power_bp": 0,
+      "duration_ms": 2500,
+      "effects": [
+        {
+          "stat": "STUN",
+          "value_bp": 1,
+          "duration_ms": 2500
+        }
+      ],
+      "req_level": 50,
+      "per_level_bp": 0,
+      "cast_ms": 1000,
       "target": "SINGLE"
     }
   ]

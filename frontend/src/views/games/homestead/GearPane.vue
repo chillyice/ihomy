@@ -351,7 +351,7 @@
         <p v-if="row.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: row.setName }) }}</p>
         <p v-if="row.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
         <p v-else-if="row.rerollHint" class="hs-inst-cost">{{ row.rerollHint }}</p>
-        <p v-if="row.canRefine" class="hs-inst-cost">{{ refineCostText }}</p>
+        <p v-if="row.canRefine" class="hs-inst-cost">{{ row.refineCostText }}</p>
         <div class="hs-inst-acts">
           <button
             v-if="!row.ascendTop"
@@ -390,7 +390,7 @@
           <button type="button" class="hs-mini" :disabled="busy || !row.canReroll" @click="rerollGear(row)">
             {{ $t('games.homestead.gear.reroll') }}
           </button>
-          <button type="button" class="hs-mini" :disabled="busy || !row.canRefine" :title="refineCostText" @click="refineGear(row)">
+          <button type="button" class="hs-mini" :disabled="busy || !row.canRefine" :title="row.refineCostText" @click="refineGear(row)">
             {{ $t('games.homestead.gear.refine') }}
           </button>
           <button type="button" class="hs-mini" :disabled="busy || !!row.pending" @click="toggleLock(row)">
@@ -530,7 +530,6 @@ const props = defineProps({
   openGearStats: Function,
   packCarry: Function,
   power: Number,
-  refineCostText: String,
   refineGear: Function,
   rerollCostText: String,
   rerollGear: Function,

@@ -93,7 +93,7 @@
         <label class="hs-dev-label">{{ $t('games.homestead.dev.tierLabel', { max: tierMax }) }}</label>
         <el-input-number v-model="form.tier" :min="0" :max="tierMax" controls-position="right" />
         <label class="hs-dev-label">{{ $t('games.homestead.dev.enhanceLabel') }}</label>
-        <el-input-number v-model="form.enhance" :min="0" :max="10" controls-position="right" />
+        <el-input-number v-model="form.enhance" :min="0" :max="20" controls-position="right" />
         <label class="hs-dev-label">{{ $t('games.homestead.dev.wearLabel') }}</label>
         <el-input-number v-model="form.toolWear" :min="0" :step="100" controls-position="right" />
       </div>
@@ -115,7 +115,7 @@
           <el-option v-for="row in rarities" :key="row.code" :value="row.code" :label="row.name" />
         </el-select>
         <label class="hs-dev-label">{{ $t('games.homestead.dev.enhanceLabel') }}</label>
-        <el-input-number v-model="form.gearEnhance" :min="0" :max="10" controls-position="right" />
+        <el-input-number v-model="form.gearEnhance" :min="0" :max="20" controls-position="right" />
         <el-button type="primary" size="small" plain :disabled="busy || !form.gearCode" @click="submitGear">
           {{ $t('games.homestead.dev.gearGrant') }}
         </el-button>

@@ -38,7 +38,8 @@ class HomesteadDungeonTest {
             var deep = HomesteadDungeon.deep().get(i);
             assertEquals(base.code() + "_DEEP", deep.code());
             assertTrue(deep.deep());
-            assertTrue(deep.level() > base.level(), deep.code() + " 等级门槛更高");
+            assertEquals(i + 1, base.rank());
+            assertEquals(base.rank(), deep.rank());
             assertTrue(deep.toughBp() > base.toughBp(), deep.code() + " 怪更硬");
             assertEquals(base.entryFee() * 3, deep.entryFee(), deep.code() + " 门票三倍");
             assertEquals(base.monsters(), deep.monsters());
@@ -63,12 +64,9 @@ class HomesteadDungeonTest {
     }
 
     @Test void speedRatioEightToFivePersistsAcrossRepeatedSimultaneousTurns() {
-        var timeline = new HomesteadDuel.Timeline(16000,10000);
-        for (int cycle=0; cycle<100; cycle++) {
-            int playerTurns=0;
-            for (int i=0;i<13;i++) if (timeline.nextIsPlayer()) playerTurns++;
-            assertEquals(8,playerTurns);
-        }
+        int window = 10000;
+        assertEquals(8, window / HomesteadDuel.interval(16000));
+        assertEquals(5, window / HomesteadDuel.interval(10000));
     }
 
     @Test void healingIsBoundedAndRevivalUsesTheOriginalTimestamp() {
@@ -162,35 +160,62 @@ class HomesteadDungeonTest {
         }
     }
 
-    private record RunScore(int clears, long score) {}
+    private record RunScore(int clears, long score, long wavesCleared, long xp, long coins, long durationMs) {
+        double perHour(long amount) { return amount * 3_600_000.0 / durationMs; }
+    }
 
-    private record Sample(HomesteadDuel.Loadout gear, int power) {}
+    private record Sample(HomesteadDuel.Loadout gear, int power, List<HomesteadBonus.WornGear> worn) {}
 
     private Sample regionGear(HomesteadDungeon.Region region, AttackType weapon, int enhancement) {
-        int level = region.level() + 24;
+        int level = content.action(region.monsters().getFirst()).level() + 24;
+        return gearAtLevel(weapon, enhancement, level);
+    }
+
+    private Sample gearAtLevel(AttackType weapon, int enhancement, int level) {
+        return gearAtLevel(weapon, enhancement, level, level, false);
+    }
+
+    private Sample gearAtLevel(AttackType weapon, int enhancement, int level, int trainingLevel, boolean allSlots) {
         var strongest = new TreeMap<String, EquipmentDef>();
         for (var item : content.equipment()) {
             if (item.requireLevel() > level || item.attackType() != null && item.attackType() != weapon) continue;
             if (!HomesteadConst.GEAR_FAMILIES.contains(item.slot())) continue;
             strongest.merge(item.slot(), item, (a, b) -> a.power() >= b.power() ? a : b);
         }
-        var worn = strongest.values().stream().map(item -> HomesteadBonus.WornGear.plain(item.code(), enhancement)).toList();
+        var pieces = new ArrayList<>(strongest.values());
+        if (allSlots) {
+            pieces.add(strongest.get("RING"));
+            if (HomesteadHands.canHoldOff(strongest.get("WEAPON"))) pieces.add(strongest.get("WEAPON"));
+            int highestTier = pieces.stream().mapToInt(item -> HomesteadTier.of(item.requireLevel())).max().orElse(0);
+            assertTrue(highestTier <= HomesteadTier.of(level));
+            if (level == 75 || level == 100) assertEquals(HomesteadTier.of(level), highestTier);
+        }
+        var worn = pieces.stream().map(item -> HomesteadBonus.WornGear.plain(item.code(), enhancement)).toList();
         return new Sample(new HomesteadDuel.Loadout(weapon, HomesteadBonus.attrsOf(content, worn),
-                HomesteadProfessions.migrate(level, weapon)), HomesteadBonus.powerOf(content, worn));
+                HomesteadProfessions.migrate(trainingLevel, weapon)), HomesteadBonus.powerOf(content, worn), worn);
     }
 
-    private RunScore simulate(HomesteadDungeon.Region region, HomesteadDuel.Loadout equipment) {
+    private RunScore simulate(HomesteadDungeon.Region region, Sample sample) {
+        return simulate(region, sample, content.difficulties().getFirst());
+    }
+
+    private RunScore simulate(HomesteadDungeon.Region region, Sample sample, BattleDifficulty grade) {
+        var equipment = sample.gear();
         long max = HomesteadDuel.maxHp(equipment);
         var skills = new HomesteadDuel.SkillBook(List.of(
                 new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_HEAL"), 5),
                 new HomesteadDuel.SkillSlot(content.battleSkill("COMMON_STRIKE"), 5)));
         long portion = max * content.item("FIELD_RATION").buff().bp() / 10000;
         int clears = 0;
-        long score = 0;
+        long score = 0, wavesCleared = 0, xp = 0, coins = 0, elapsed = 0;
         for (int seed = 0; seed < RUNS; seed++) {
+            long baseXp = 0;
             long hp = max;
             int wave = 0;
-            for (List<String> group : HomesteadDungeon.waves(region, seed)) {
+            var roster = HomesteadDungeon.waves(region, seed);
+            var openingAction = content.action(roster.getFirst().getFirst());
+            int powerBp = HomesteadBonus.resolve(content, openingAction, 0, sample.worn(), Map.of()).powerBp();
+            for (List<String> group : roster) {
                 int scale = 30000 / (group.size() + 1);
                 var foes = new ArrayList<HomesteadDuel.Foe>();
                 int power = 0;
@@ -198,21 +223,65 @@ class HomesteadDungeonTest {
                     var monster = content.action(code).battle();
                     var slots = content.monsterBattleSkills(monster.kind(), monster.move().group).stream()
                             .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
-                    foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale, region.toughBp()));
+                    foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale,
+                            region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp())));
                     power = Math.max(power, monster.power());
                 }
                 var plan = new HomesteadDuel.BattlePlan(skills, List.of(),
                         HomesteadDuel.playerMpMax(equipment), HomesteadDuel.enemyMpMax(power));
-                var outcome = HomesteadDuel.duel(foes, equipment, 0, HomesteadEngine.mix64(seed + wave),
+                var outcome = HomesteadDuel.duel(foes, equipment, powerBp, HomesteadEngine.mix64(seed + wave),
                         max, hp, missing -> missing >= portion ? portion : 0, plan, 0).outcome();
                 hp = outcome.hp();
+                elapsed += outcome.durationMs();
                 if (!outcome.won()) break;
+                baseXp += HomesteadDungeon.waveXp(content.action(group.getFirst()), group.size());
                 wave++;
             }
-            if (wave == 10) clears++;
+            if (wave == 10) {
+                clears++;
+                coins += HomesteadDungeon.clearCoins(region, grade);
+            }
+            xp += HomesteadDungeon.routeXp(region, grade, baseXp);
+            wavesCleared += wave;
             score += wave * 10000L + hp * 10000L / max;
         }
-        return new RunScore(clears, score);
+        return new RunScore(clears, score, wavesCleared, xp, coins, elapsed);
+    }
+
+    @Test void fractionalDropsAndFixedEntryFeesUseThePublishedMultipliers() {
+        for (var grade : content.difficulties()) {
+            long collected = 0;
+            for (int seed = 0; seed < 10000; seed++) {
+                long first = grade.quantity(1, seed);
+                assertEquals(first, grade.quantity(1, seed));
+                collected += first;
+            }
+            assertEquals(grade.lootBp() / 10000.0, collected / 10000.0, 0.02);
+            for (var region : HomesteadDungeon.deep()) {
+                assertEquals(45 * region.tier() * region.tier(), region.entryFee());
+            }
+        }
+    }
+
+    @Test void difficultyAcrossNineRoutesAndDepths() {
+        var regions = new ArrayList<>(HomesteadDungeon.all());
+        regions.addAll(HomesteadDungeon.deep());
+        for (var region : regions) {
+            var gear = gearAtLevel(AttackType.SLASH, 20, 150, 150, true);
+            var results = new LinkedHashMap<String,RunScore>();
+            for (var grade : content.difficulties()) {
+                var score = simulate(region, gear, grade);
+                assertTrue(score.durationMs > 0);
+                results.put(grade.code(), score);
+                LOG.info("[difficulty] {} {} clears={}/{} elapsedSec={} xp/h={} grossCoins/h={}",
+                        region.code(), grade.code(), score.clears, RUNS, score.durationMs / 1000,
+                        Math.round(score.perHour(score.xp)), Math.round(score.perHour(score.coins)));
+            }
+            var hard = results.get("HARD");
+            var nightmare = results.get("NIGHTMARE");
+            assertTrue(nightmare.perHour(nightmare.xp) <= hard.perHour(hard.xp) * 1.3, region.code() + " XP rate");
+            assertTrue(nightmare.perHour(nightmare.coins) <= hard.perHour(hard.coins) * 1.3, region.code() + " coin rate");
+        }
     }
 
     @Test void compareAllElevenEqualTierLoadoutsAcrossNineRoutes() {
@@ -222,7 +291,7 @@ class HomesteadDungeonTest {
         for (var region : HomesteadDungeon.all()) {
             var groupBest = new EnumMap<AttackType.Group, RunScore>(AttackType.Group.class);
             for (var type : AttackType.values()) {
-                var score = simulate(region, regionGear(region, type, 3).gear());
+                var score = simulate(region, regionGear(region, type, 3));
                 groupBest.merge(type.group, score, (a, b) -> a.score() >= b.score() ? a : b);
             }
             var best = Collections.max(groupBest.entrySet(), Comparator.comparingLong(entry -> entry.getValue().score()));
@@ -234,6 +303,48 @@ class HomesteadDungeonTest {
         }
         assertTrue(impassable.isEmpty(), impassable.toString());
         assertTrue(leaders.size() > 1, leaders.toString());
+    }
+
+    @Test void enhancementAcrossNineDungeons() {
+        int[] reachable = new int[11];
+        int t7 = HomesteadTier.LEVELS.get(6);
+        for (var region : HomesteadDungeon.deep()) {
+            int level = HomesteadTier.LEVELS.get(region.rank() - 1);
+            List<Integer> clears = new ArrayList<>();
+            List<String> byStep = new ArrayList<>();
+            int previous = -1;
+            for (int enhancement = 0; enhancement <= 20; enhancement++) {
+                var sample = gearAtLevel(AttackType.SLASH, enhancement, level, level, true);
+                var result = simulate(region, sample);
+                assertFalse(previous == 0 && result.clears() == RUNS, region.code() + " skips straight to guaranteed clears at +" + enhancement);
+                previous = result.clears();
+                if (enhancement % 10 == 0) clears.add(result.clears());
+                byStep.add(String.format(Locale.ROOT, "+%d=%d/%.2f", enhancement, result.clears(), result.wavesCleared() / (double) RUNS));
+                if (enhancement % 2 == 0) {
+                    var fixed = gearAtLevel(AttackType.SLASH, enhancement, t7, 100, true);
+                    if (simulate(region, fixed).clears() >= RUNS / 2) reachable[enhancement / 2] = region.rank();
+                }
+            }
+            LOG.info("[balance] rank {} enhancement steps (clears / mean waves): {}", region.rank(), byStep);
+            LOG.info("[balance] rank {} {} common SLASH +0/+10/+20 clears in {} runs: {}",
+                    region.rank(), region.code(), RUNS, clears);
+            assertTrue(clears.getLast() > clears.getFirst(), region.code() + " " + clears);
+        }
+        var last = HomesteadDungeon.deep().getLast();
+        LOG.info("[balance] fixed T7 common SLASH +0..20 by twos, L100 professions, highest rank with 50% clears: {}", Arrays.toString(reachable));
+        int best = 0, sameTier = 0;
+        int t9 = HomesteadTier.LEVELS.get(8);
+        for (var weapon : AttackType.values()) {
+            int lowerClears = simulate(last, gearAtLevel(weapon, 20, t7, t9, true)).clears();
+            int matchingClears = simulate(last, gearAtLevel(weapon, 20, t9, t9, true)).clears();
+            LOG.info("[balance] final dungeon {}: T7 +20 {}/{}, T9 +20 {}/{}", weapon, lowerClears, RUNS, matchingClears, RUNS);
+            best = Math.max(best, lowerClears);
+            sameTier = Math.max(sameTier, matchingClears);
+        }
+        LOG.info("[balance] best of eleven types, matched L{} professions vs last dungeon, T7 +20 {}/{}, T9 +20 {}/{}",
+                t9, best, RUNS, sameTier, RUNS);
+        assertEquals(0, best, "T7 +20 crosses the final dungeon");
+        assertTrue(sameTier > 0, "T9 +20 must have a viable loadout for the final dungeon");
     }
 
     @Test void monsterMatchupsAcrossSchools() {

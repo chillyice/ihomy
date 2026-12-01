@@ -48,12 +48,28 @@
     <article v-if="row" class="hs-inspector">
       <header class="hs-card-head">
         <h3 class="hs-card-name">{{ row.name }}</h3>
-        <span class="hs-card-lv">{{ $t('games.homestead.level', { n: row.level }) }}</span>
+        <span class="hs-card-lv">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</span>
       </header>
       <p v-if="row.state !== 'READY'" class="hs-card-tag" :class="'is-' + row.state.toLowerCase()">{{ row.tagText }}</p>
       <p class="hs-card-line work-metrics">
-        <el-icon aria-hidden="true"><Timer /></el-icon>{{ $t('games.homestead.actionMeta', { s: row.per, xp: row.xp }) }}
+        <el-icon aria-hidden="true"><Timer /></el-icon
+        >{{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
       </p>
+      <template v-if="preview">
+        <p>
+          {{
+            $t('games.homestead.preparation.rates', { xp: preview.xpPerHour, qty: preview.outputPerHour, pct: preview.efficiencyBp / 100 })
+          }}
+        </p>
+        <details>
+          <summary>{{ $t('games.homestead.preparation.bonuses') }}</summary>
+          <p v-if="!bonusRows.length">{{ $t('games.homestead.preparation.noBonuses') }}</p>
+          <p v-for="group in bonusRows" :key="group.key">{{ $t('games.homestead.preparation.' + group.key) }} · {{ group.text }}</p>
+        </details>
+      </template>
+      <button v-else-if="previewFailed" type="button" class="hs-mini" @click="retry++">
+        {{ $t('games.homestead.preparation.retry') }}
+      </button>
       <template v-if="row.battleText">
         <p class="hs-card-line is-battle">{{ row.battleText }} · {{ $t('games.homestead.weakTo', { types: row.weakText }) }}</p>
         <details class="hs-defenses">
@@ -112,6 +128,7 @@
         {{ $t('games.homestead.actionMissing', { list: row.missingText }) }}
       </p>
       <p v-if="row.toolText" class="hs-card-line is-tool">{{ row.toolText }}</p>
+      <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
       <div v-if="!picker" class="hs-run-row">
         <label class="hs-runs">
           <span>{{ $t('games.homestead.queue.times') }}</span>
@@ -132,7 +149,7 @@
           class="hs-card-go"
           :class="{ 'is-stop': row.current }"
           :disabled="busy || (!row.current && row.state !== 'READY')"
-          @click="row.current ? stopAction() : startAction(row.code, runTimesValue)"
+          @click="row.current ? stopAction() : startAction(row.code, runTimesValue, loadoutIndex)"
         >
           {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
         </button>
@@ -153,7 +170,7 @@
         class="hs-card-go"
         :class="{ 'is-stop': row.current }"
         :disabled="busy || (!row.current && row.state !== 'READY')"
-        @click="row.current ? stopAction() : startAction(row.code)"
+        @click="row.current ? stopAction() : startAction(row.code, 0, loadoutIndex)"
       >
         {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
       </button>
@@ -162,7 +179,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { homesteadApi } from '@/api'
+import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Box, Location, Lock, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
@@ -171,6 +190,8 @@ import { buildRegions } from './workRegions'
 const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,
+  snapshotTime: Number,
+  loadouts: Array,
   busy: Boolean,
   startAction: Function,
   stopAction: Function,
@@ -250,6 +271,58 @@ const row = computed(() => {
   const choices = group ? [...group.rows, group.zone] : props.actionRows
   return choices.find((r) => r.code === chosen.value) || (props.picker ? null : choices.find((r) => r.current) || choices[0])
 })
+const loadoutIndex = ref(null)
+const preview = ref(null)
+const previewFailed = ref(false)
+const retry = ref(0)
+watch(
+  [() => row.value?.code, () => props.snapshotTime, retry],
+  async ([code], _, onCleanup) => {
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
+    if (preview.value?.code !== code) preview.value = null
+    previewFailed.value = false
+    if (!code) return
+    try {
+      const result = await homesteadApi.actionPreview(code)
+      if (active) preview.value = result
+    } catch {
+      if (active) {
+        preview.value = null
+        previewFailed.value = true
+      }
+    }
+  },
+  { immediate: true },
+)
+const bonusLabels = {
+  speedBp: 'speed',
+  xpBp: 'xp',
+  yieldBp: 'yield',
+  rareBp: 'rare',
+  efficiencyBp: 'efficiency',
+  powerBp: 'power',
+  sellBonusBp: 'sell',
+  extraCapHours: 'cap',
+  taskSpeedBp: 'taskSpeed',
+  taskDamageBp: 'taskDamage',
+}
+const bonusRows = computed(() =>
+  Object.entries(preview.value?.bonusRows || {}).map(([key, stats]) => {
+    const values = Object.entries(bonusLabels)
+      .filter(([stat]) => stats[stat] > 0)
+      .map(([stat, label]) => {
+        const name = t('games.homestead.bonus.' + label)
+        return stat === 'extraCapHours'
+          ? t('games.homestead.bonusCap', { label: name, h: stats[stat] })
+          : t('games.homestead.bonusValue', { label: name, p: stats[stat] / 100 })
+      })
+    return { key, text: values.join(' · ') || '—' }
+  }),
+)
+
 function pickRegion(group) {
   pickedRegion.value = group.key
   const first = group.rows.find((one) => one.state === 'READY') || group.rows[0]

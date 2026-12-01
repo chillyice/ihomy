@@ -44,6 +44,7 @@ public class HomesteadQuestState {
     private Integer progress;
     /** 此格已用屏蔽牌(不再出杂务) */
     private Integer blocked;
+    private String blockedSkill;
     private LocalDateTime cooldownUntil;
     private LocalDateTime acceptedAt;
     private LocalDateTime updatedAt;

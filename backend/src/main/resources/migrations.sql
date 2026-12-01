@@ -4770,3 +4770,55 @@ PREPARE homestead_professions_stmt FROM @ddl;
 EXECUTE homestead_professions_stmt;
 DEALLOCATE PREPARE homestead_professions_stmt;
 
+-- 强化翻到 20 级：事务内一次性保留每件旧装备的强度与磨损欠账。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_gear' AND column_name = 'legacy_enhance'), 'SELECT 1',
+  'ALTER TABLE game_homestead_gear ADD COLUMN legacy_enhance INT NOT NULL DEFAULT 0');
+PREPARE hs_enhance_stmt FROM @ddl;
+EXECUTE hs_enhance_stmt;
+DEALLOCATE PREPARE hs_enhance_stmt;
+
+START TRANSACTION;
+INSERT IGNORE INTO game_homestead_meta (k, v) VALUES ('enhance_20', 'migrated');
+SET @hs_legacy_enhance = ROW_COUNT();
+SELECT 'gear' AS clamped_old_enhance, COUNT(*) AS rows_affected FROM game_homestead_gear
+WHERE @hs_legacy_enhance = 1 AND (enhance NOT BETWEEN 0 AND 10 OR worn_level NOT BETWEEN 0 AND 10) HAVING COUNT(*) > 0
+UNION ALL
+SELECT 'tool', COUNT(*) FROM game_homestead_tool WHERE @hs_legacy_enhance = 1
+AND (enhance NOT BETWEEN 0 AND 10 OR worn_level NOT BETWEEN 0 AND 10) HAVING COUNT(*) > 0;
+UPDATE game_homestead_gear
+SET legacy_enhance = LEAST(10, GREATEST(0, enhance, worn_level)),
+    enhance = LEAST(10, GREATEST(0, enhance)), worn_level = LEAST(10, GREATEST(0, worn_level))
+WHERE @hs_legacy_enhance = 1 AND (enhance <> 0 OR worn_level <> 0);
+UPDATE game_homestead_tool SET enhance = LEAST(10, GREATEST(0, enhance)), worn_level = LEAST(10, GREATEST(0, worn_level))
+WHERE @hs_legacy_enhance = 1 AND (enhance NOT BETWEEN 0 AND 10 OR worn_level NOT BETWEEN 0 AND 10);
+COMMIT;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'quest_points'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN quest_points INT NOT NULL DEFAULT 0');
+PREPARE quest_upgrade_stmt FROM @ddl;
+EXECUTE quest_upgrade_stmt;
+DEALLOCATE PREPARE quest_upgrade_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_player' AND column_name = 'gift_seq'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN gift_seq BIGINT NOT NULL DEFAULT 0');
+PREPARE quest_upgrade_stmt FROM @ddl;
+EXECUTE quest_upgrade_stmt;
+DEALLOCATE PREPARE quest_upgrade_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_meta' AND column_name = 'upgrades'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_meta ADD COLUMN upgrades JSON DEFAULT NULL');
+PREPARE quest_upgrade_stmt FROM @ddl;
+EXECUTE quest_upgrade_stmt;
+DEALLOCATE PREPARE quest_upgrade_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'blocked_skill'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_state ADD COLUMN blocked_skill VARCHAR(16) DEFAULT NULL');
+PREPARE quest_upgrade_stmt FROM @ddl;
+EXECUTE quest_upgrade_stmt;
+DEALLOCATE PREPARE quest_upgrade_stmt;
+

@@ -9,6 +9,8 @@ import com.ihomy.homestead.core.QuestBoard;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -103,6 +105,56 @@ class HomesteadQuestFlowTest {
         var saved = new ObjectMapper().readTree(player.getProfessions());
         assertEquals(((Number) awarded.get("MELEE")).intValue(), saved.get("xp").get("MELEE").asInt());
         verify(questStates).delete(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"R,RARE,1", "E,EPIC,2"})
+    void highDifficultyPracticePaysTaskCrystals(String band, String rarity, long crystals) {
+        long epoch = currentEpoch();
+        var quest = idleRow(0, epoch, 0);
+        metaRow(epoch);
+        quest.setQuestCode("Q_PRACTICE_" + band);
+        quest.setType(QuestDef.TYPE_PRACTICE);
+        quest.setRarity(rarity);
+        quest.setState(QuestDef.STATE_ACTIVE);
+        quest.setTarget(3);
+        quest.setProgress(3);
+        var state = service.claimQuest(USER, 1L, 0, null);
+        var claim = (Map<?, ?>) state.get("questClaim");
+        assertEquals(crystals, ((Map<?, ?>) claim.get("materials")).get(QuestDef.TASK_CRYSTAL));
+    }
+
+    @Test
+    void upgradeChangesIntervalWithoutCatchingUpOldEpochsAndRetriesAreFree() {
+        var meta = metaRow(currentEpoch());
+        player.setTaskToken(120);
+        var before = (Map<?,?>) service.upgradeQuest(USER, 1L, "SPAWN", 0, null).get("quest");
+        assertEquals(6, before.get("spawnHours"));
+        assertTrue(meta.getUpgrades().contains("SPAWN"));
+        service.upgradeQuest(USER, 1L, "SPAWN", 0, null);
+        assertEquals(104, player.getTaskToken());
+        var upgraded = (Map<?,?>) service.upgradeQuest(USER, 1L, "SPAWN", 1, null).get("quest");
+        assertEquals(4, upgraded.get("spawnHours"));
+        assertEquals(72, player.getTaskToken());
+        verify(questStates, never()).insert(any(HomesteadQuestState.class));
+    }
+
+    @Test
+    void giftConsumesPointsOnceAndRollsFromPersistedSequence() {
+        metaRow(currentEpoch());
+        player.setQuestPoints(100);
+        var state = service.openQuestGift(USER, 1L, 0, null);
+        var claim = (Map<?,?>) state.get("questClaim");
+        assertEquals("GIFT", claim.get("kind"));
+        var actual = QuestBoard.gift(USER, 0, content.questContent().giftPool());
+        assertEquals(actual.coins(), claim.get("coins"));
+        assertEquals(Map.of(QuestDef.TASK_CRYSTAL, (long) actual.crystals(), actual.item(), 1L), claim.get("materials"));
+        assertEquals(actual.tokens(), player.getTaskToken());
+        assertEquals(50, player.getQuestPoints());
+        service.openQuestGift(USER, 1L, 0, null);
+        assertEquals(1L, player.getGiftSeq());
+        assertEquals(50, player.getQuestPoints());
+        assertEquals(actual.tokens(), player.getTaskToken());
     }
 
     @Test

@@ -21,14 +21,17 @@ import java.util.function.LongUnaryOperator;
 public final class HomesteadDuel {
     private HomesteadDuel() {}
 
-    public static final int MAX_TURNS = 300;
+    public static final int MAX_TIME_MS = 300_000;
     /** 每己方回合回蓝(技能栏之外的自然回复) */
     static final int MP_REGEN = 6;
     static final int ENEMY_MP_REGEN = 4;
     /** 单场战斗最多保留的事件条数,超过后只保留收尾事件 */
     public static final int MAX_EVENTS = 72;
 
-    public record Loadout(AttackType weapon, Attrs attrs, HomesteadProfessions professions) {
+    public record Loadout(AttackType weapon, Attrs attrs, HomesteadProfessions professions, HomesteadBonus.CombatTraits affixes) {
+        public Loadout(AttackType weapon, Attrs attrs, HomesteadProfessions professions) {
+            this(weapon, attrs, professions, HomesteadBonus.CombatTraits.NONE);
+        }
         public static final Loadout UNARMED = new Loadout(null, Attrs.ZERO);
 
         public Loadout(AttackType weapon, Attrs attrs) {
@@ -36,7 +39,7 @@ public final class HomesteadDuel {
         }
 
         Loadout atLevel(int legacyLevel) {
-            return professions == null ? new Loadout(weapon, attrs, HomesteadProfessions.migrate(legacyLevel, weapon)) : this;
+            return professions == null ? new Loadout(weapon, attrs, HomesteadProfessions.migrate(legacyLevel, weapon), affixes) : this;
         }
 
         private int armorFifths() {
@@ -50,10 +53,15 @@ public final class HomesteadDuel {
             int training = professions.levelOf("ATTACK");
             int haste = Math.min(2500, attack * 8 + defense * 2);
             int speed = (int) (speedBp(weapon) * (10000L + haste) * (2000 + training) / 20000000);
+            var trainingTraits = professions.traits();
+            speed = speed * 10000 / (10000 - trainingTraits.speedBp());
             int resist = armorResistanceBp(armorFifths());
-            return new CombatStats(speed, Math.min(7500, 500 + attack * 8),
-                    Math.min(1200, attack * 10) + professions.traits().hitBp(),
-                    Math.min(2300, 800 + defense * 12), resist, resist, HIT_CAP_BP);
+            return new CombatStats(speed, Math.min(7500, 500 + attack * 8 + trainingTraits.critBp() + affixes.critBp()),
+                    Math.min(1200, attack * 10) + trainingTraits.hitBp() + affixes.hitBp(),
+                    Math.min(2300, 800 + defense * 12 + affixes.evadeBp()), resist, resist, HIT_CAP_BP,
+                    Math.min(500, trainingTraits.lifeStealBp() + affixes.lifeStealBp()), trainingTraits.blockBp(),
+                    trainingTraits.controlResistBp(), Math.min(800, trainingTraits.pierceBp() + affixes.pierceBp()),
+                    Math.min(3500, affixes.reflectBp()), trainingTraits.mpRegenTenths(), trainingTraits.speedBp());
         }
     }
 
@@ -90,21 +98,26 @@ public final class HomesteadDuel {
         return Math.max(1, attack * (weapon == null ? 90 : weapon.damagePercent) / 100);
     }
     public record CombatStats(int speedBp, int critBp, int hitBonusBp, int evadeBp,
-                              int physicalResistBp, int magicResistBp, int hitCapBp) {}
+                              int physicalResistBp, int magicResistBp, int hitCapBp, int lifeStealBp, int blockBp,
+                              int controlResistBp, int pierceBp, int reflectBp, int mpRegenTenths, int hasteBp) {}
     public record Matchup(int hitBp, int dodgeBp, int resistBp) {}
 
     /**
      * 一只敌人的模板、它的技能模板与血量档(终局首领 ×1.3)。
      * scaleBp 是整波只数的强度折算:一窝怪总血与总伤害控制在单只的 2~2.5 倍内,
      * 否则三只同时出手会让副本变成数值墙。
-     * toughBp 是更高难度的整体系数(副本精英 16000):同一只怪的血量与伤害一起抬,
-     * 单独一档,不破坏 scaleBp 的只数折算。
+     * toughBp 与 attackToughBp 分别叠加地区深度和所选难度，再按本波只数折算血量和伤害。
      */
-    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp) {
+    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp, int attackToughBp) {
         public Foe {
             skills = skills == null ? List.of() : List.copyOf(skills);
             scaleBp = scaleBp <= 0 ? 10000 : Math.clamp(scaleBp, 1000, 10000);
-            toughBp = toughBp <= 0 ? 10000 : Math.clamp(toughBp, 1000, 20000);
+            toughBp = toughBp <= 0 ? 10000 : Math.clamp(toughBp, 1000, 1_000_000);
+            attackToughBp = attackToughBp <= 0 ? 10000 : Math.clamp(attackToughBp, 1000, 1_000_000);
+        }
+
+        public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp) {
+            this(def, finalBoss, skills, scaleBp, toughBp, toughBp);
         }
 
         public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp) {
@@ -125,24 +138,8 @@ public final class HomesteadDuel {
         return (100_000 + interval / 2) / interval;
     }
 
-    /** 速度条:双方速度可在战斗中随增益变化,回合累计不变。 */
-    static final class Timeline {
-        private int playerSpeed, monsterSpeed;
-        private int playerTurns, monsterTurns;
-        Timeline(int playerSpeed, int monsterSpeed) {
-            speeds(playerSpeed, monsterSpeed);
-        }
-        void speeds(int playerSpeed, int monsterSpeed) {
-            this.playerSpeed = Math.max(1, playerSpeed);
-            this.monsterSpeed = Math.max(1, monsterSpeed);
-        }
-        boolean nextIsPlayer() {
-            long playerTime = (playerTurns + 1L) * monsterSpeed;
-            long monsterTime = (monsterTurns + 1L) * playerSpeed;
-            boolean player = playerTime < monsterTime || (playerTime == monsterTime && playerSpeed >= monsterSpeed);
-            if (player) playerTurns++; else monsterTurns++;
-            return player;
-        }
+    static int interval(int speed) {
+        return Math.max(1, (SWING_MS * 10000 + speed / 2) / speed);
     }
 
     public static Matchup matchup(BattleDef monster, AttackType weapon) {
@@ -161,7 +158,12 @@ public final class HomesteadDuel {
 
     private static Matchup equippedMatchup(BattleDef monster, AttackType weapon, CombatStats stats) {
         var base = matchup(monster, weapon);
-        return new Matchup(hitBp(weapon, stats.hitBonusBp(), base.dodgeBp()), base.dodgeBp(), base.resistBp());
+        return new Matchup(hitBp(weapon, stats.hitBonusBp(), base.dodgeBp()), base.dodgeBp(),
+                piercedResistance(base.resistBp(), stats.pierceBp()));
+    }
+
+    private static int piercedResistance(int resist, int pierceBp) {
+        return resist > 0 ? resist * (10000 - pierceBp) / 10000 : resist;
     }
 
     public static long attack(Loadout gear, int powerBp) {
@@ -174,7 +176,12 @@ public final class HomesteadDuel {
     }
 
     public record Outcome(boolean won, long hp, long damage, int swings, int hits, int crits, int meals, int turns,
-                          String attackType, long damageTaken) {}
+                          String attackType, long damageTaken, int durationMs) {
+        public Outcome(boolean won, long hp, long damage, int swings, int hits, int crits, int meals,
+                       int turns, String attackType, long damageTaken) {
+            this(won, hp, damage, swings, hits, crits, meals, turns, attackType, damageTaken, 0);
+        }
+    }
     public static long maxHp(Loadout gear) { return gear.atLevel(1).professions().maxHp(gear.attrs().hp()); }
 
     public static long maxHp(int level, Loadout gear) { return maxHp(gear.atLevel(level)); }
@@ -200,7 +207,8 @@ public final class HomesteadDuel {
     // ---------------------------------------------------------------- 主动技能层
 
     /** 一路技能栏上的技能与它当前的等级 */
-    public record SkillSlot(BattleSkillDef def, int level) {
+    public record SkillSlot(BattleSkillDef def, int level, HomesteadCombatBook.Trigger trigger) {
+        public SkillSlot(BattleSkillDef def, int level) { this(def, level, HomesteadCombatBook.Trigger.ALWAYS); }
         public SkillSlot {
             level = Math.max(1, level);
         }
@@ -231,10 +239,12 @@ public final class HomesteadDuel {
      * kind:BASIC 普攻 / SKILL 技能伤害 / HEAL 治疗 / BUFF 增益或减益 / DOT 持续伤害 /
      *       EAT 吃干粮 / REFLECT 反弹 / END 收尾(其掉血为终局血量)。
      */
-    public record Event(int turn, int actor, String kind, String skill, long value, long hp, long mp) {}
+    public record Event(int turn, int actor, String kind, String skill, long value, long hp, long mp, int atMs) {}
 
     /** 一场战斗的完整结果:聚合结论 + 逐回合事件 + 各技能施放次数(用于熟练度) */
-    public record BattleReport(Outcome outcome, List<Event> events, Map<String, Integer> casts) {}
+    public record ControlSummary(int actor, int targetIndex, int successes, int resisted, int immune,
+                                 int interrupted, int controlledMs, int frozenMs) {}
+    public record BattleReport(Outcome outcome, List<Event> events, Map<String, Integer> casts, List<ControlSummary> controls) {}
 
     public static final String EVENT_BASIC = "BASIC";
     public static final String EVENT_SKILL = "SKILL";
@@ -277,12 +287,26 @@ public final class HomesteadDuel {
                 plan == null ? BattlePlan.NONE : plan, maxEvents).run();
     }
 
-    private record Buff(String stat, int value, int turns) {
-        Buff aged() { return new Buff(stat, value, turns - 1); }
-    }
+    private record Buff(String stat, int value, int expiresMs) {}
+    private record Dot(String skill, long damage, int nextTickMs, int expiresMs, int owner) {}
 
-    /** 持续伤害:owner 是挂在第几只怪身上(0 起) */
-    private record Dot(String skill, long damage, int turns, String kind, int owner) {}
+    /** One independent action clock. Cooldowns start on completion or interruption. */
+    private static final class ActorClock {
+        int readyAtMs;
+        int castStartMs;
+        SkillSlot casting;
+        int frozenUntil;
+        int controlledUntil, controlledMs, frozenMs;
+        int resisted, immune, interrupted;
+        int controls;
+        int controlTimeMs;
+        final Map<String, Integer> cooldowns = new LinkedHashMap<>();
+
+        ControlSummary summary(int actor, int index, int end) {
+            return new ControlSummary(actor, index, controls, resisted, immune, interrupted,
+                    controlledMs - Math.max(0, controlledUntil - end), frozenMs - Math.max(0, frozenUntil - end));
+        }
+    }
 
     private static final class FoeState {
         final BattleDef def;
@@ -295,8 +319,8 @@ public final class HomesteadDuel {
         long mp;
         final long mpMax;
         boolean alive = true;
-        int recover;
-        final Map<String, Integer> cooldowns = new LinkedHashMap<>();
+        int defeatedAtMs = MAX_TIME_MS;
+        final ActorClock clock = new ActorClock();
         final List<Buff> buffs = new ArrayList<>();
         final int index;
 
@@ -305,7 +329,7 @@ public final class HomesteadDuel {
             this.finalBoss = foe.finalBoss();
             this.skills = foe.skills();
             this.scaleBp = foe.scaleBp();
-            this.toughBp = foe.toughBp();
+            this.toughBp = foe.attackToughBp();
             this.index = index;
             this.maxHp = foe.maxHp();
             this.hp = this.maxHp;
@@ -313,12 +337,14 @@ public final class HomesteadDuel {
             this.mp = mpMax;
         }
 
-        void hurt(long value) {
-            hp -= value;
-            if (hp <= 0) {
-                hp = 0;
+        long hurt(long value, int atMs) {
+            long applied = Math.min(hp, value);
+            hp -= applied;
+            if (hp == 0) {
                 alive = false;
+                defeatedAtMs = atMs;
             }
+            return applied;
         }
     }
 
@@ -338,14 +364,14 @@ public final class HomesteadDuel {
         private final long playerDamage;
 
         private long playerHp, playerMp;
-        private long damageTaken, mpSpent;
-        private int swings, hits, crits, meals, turn, casts, playerRecover;
-        private final Map<String, Integer> cooldowns = new LinkedHashMap<>();
+        private long damageTaken;
+        private int swings, hits, crits, meals, turn, now, serial, controlRoll, nextRegenMs = 1000, regenTenths;
+        private final ActorClock playerClock = new ActorClock();
         private final Map<String, Integer> castCount = new LinkedHashMap<>();
         private final List<Buff> playerBuffs = new ArrayList<>();
         private final List<Dot> dots = new ArrayList<>();
         private final List<Event> events;
-        private final Timeline timeline;
+
 
         Encounter(List<Foe> roster, Loadout gear, int powerBp, long seed,
                   long playerMax, long startingHp, LongUnaryOperator heal,
@@ -357,7 +383,7 @@ public final class HomesteadDuel {
             this.playerMax = playerMax;
             this.heal = heal;
             this.plan = plan;
-            this.maxEvents = maxEvents;
+            this.maxEvents = Math.clamp(maxEvents, 0, MAX_EVENTS);
             this.foes = new ArrayList<>(roster.size());
             for (int i = 0; i < roster.size(); i++) {
                 foes.add(new FoeState(roster.get(i), i, plan.enemyMpMax()));
@@ -370,15 +396,30 @@ public final class HomesteadDuel {
             // 普攻按武器倍率(100 = 100%)折一次,抗性在每次出手时按目标单独结算
             this.playerDamage = basicDamage(weapon, attackPower);
             this.events = maxEvents > 0 ? new ArrayList<>(Math.min(maxEvents, 24)) : null;
-            this.timeline = new Timeline(ratings.speedBp(), enemySpeed());
+            playerClock.readyAtMs = interval(playerSpeed());
+            for (var foe : foes) foe.clock.readyAtMs = interval(foeSpeed(foe));
         }
 
         BattleReport run() {
-            for (; turn < MAX_TURNS && !allDead() && playerHp > 0; turn++) {
-                long draw = HomesteadEngine.mix64(seed + turn * 0x9E3779B97F4A7C15L);
-                timeline.speeds(playerSpeed(), enemySpeed());
-                if (timeline.nextIsPlayer()) playerTurn(draw);
-                else enemyTurn(draw);
+            while (now < MAX_TIME_MS && !allDead() && playerHp > 0) {
+                int next = Math.min(nextRegenMs, playerClock.readyAtMs);
+                for (var foe : foes) if (foe.alive) next = Math.min(next, foe.clock.readyAtMs);
+                for (var dot : dots) next = Math.min(next, dot.nextTickMs());
+                now = Math.min(next, MAX_TIME_MS);
+                if (next > now) break;
+                playerBuffs.removeIf(buff -> buff.expiresMs() <= now);
+                for (var foe : foes) foe.buffs.removeIf(buff -> buff.expiresMs() <= now);
+                if (now == nextRegenMs) {
+                    regenTenths += ratings.mpRegenTenths();
+                    playerMp = Math.min(plan.playerMpMax(), playerMp + MP_REGEN + regenTenths / 10);
+                    regenTenths %= 10;
+                    for (var foe : foes) foe.mp = Math.min(foe.mpMax, foe.mp + ENEMY_MP_REGEN);
+                    nextRegenMs += 1000;
+                }
+                tickDots();
+                if (allDead()) break;
+                if (playerClock.readyAtMs == now) act(null);
+                for (var foe : foes) if (foe.alive && playerHp > 0 && foe.clock.readyAtMs == now) act(foe);
             }
             return report();
         }
@@ -387,52 +428,51 @@ public final class HomesteadDuel {
             long enemyLeft = enemyHp();
             boolean won = playerHp > 0 && (allDead() || playerHp * enemyMaxAgg > enemyLeft * playerMax);
             var outcome = new Outcome(won, won ? playerHp : 0, enemyMaxAgg - Math.max(0, enemyLeft), swings, hits, crits,
-                    meals, turn, weapon == null ? "UNARMED" : weapon.name(), damageTaken);
+                    meals, turn, weapon == null ? "UNARMED" : weapon.name(), damageTaken, now);
             if (events != null) {
                 if (events.size() >= maxEvents) {
                     events.removeLast();
                 }
-                events.add(new Event(turn, 0, EVENT_END, null, won ? 1 : 0, won ? playerHp : 0, playerMp));
+                events.add(new Event(turn, 0, EVENT_END, null, won ? 1 : 0, won ? playerHp : 0, playerMp, now));
             }
+            List<ControlSummary> summaries = new ArrayList<>();
+            summaries.add(playerClock.summary(0, 0, now));
+            for (var foe : foes) summaries.add(foe.clock.summary(1, foe.index, Math.min(now, foe.defeatedAtMs)));
             return new BattleReport(outcome, events == null ? List.of() : List.copyOf(events),
-                    Map.copyOf(castCount));
+                    Map.copyOf(castCount), List.copyOf(summaries));
         }
 
-        private void playerTurn(long draw) {
-            tickCooldowns(cooldowns);
-            if (plan.playerMpMax() > 0) playerMp = Math.min(plan.playerMpMax(), playerMp + MP_REGEN);
-            if (playerRecover > 0) {
-                playerRecover--;
-                age(playerBuffs);
+        private void act(FoeState foe) {
+            boolean player = foe == null;
+            ActorClock clock = player ? playerClock : foe.clock;
+            int actor = player ? 0 : 1;
+            int swing = interval(player ? playerSpeed() : foeSpeed(foe));
+            SkillSlot slot = clock.casting;
+            if (slot != null) {
+                clock.casting = null;
+                clock.cooldowns.put(slot.code(), now + slot.def().cdMs());
+                clock.readyAtMs = now + swing + slot.def().recoverMs();
+                long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
+                if (player) castPlayer(slot, draw); else castFoe(foe, slot, draw);
+                turn++;
                 return;
             }
-            SkillSlot slot = plan.skills().slots().isEmpty() ? null : pickPlayerSkill();
-            if (slot != null) castPlayer(slot, draw);
-            else basicPlayer(draw);
-            age(playerBuffs);
-        }
-
-        private void enemyTurn(long draw) {
-            tickDots();
-            if (allDead() || playerHp <= 0) return;
-            for (FoeState foe : foes) {
-                if (!foe.alive || playerHp <= 0) continue;
-                foeTurn(foe, HomesteadEngine.mix64(draw ^ (foe.index + 1) * 0x2545F4914F6CDD1DL));
+            slot = player ? pickPlayerSkill() : pickFoeSkill(foe);
+            if (slot != null) {
+                if (player) playerMp -= slot.def().mp(); else foe.mp -= slot.def().mp();
+                clock.casting = slot;
+                clock.castStartMs = now;
+                int duration = slot.def().castMs();
+                if (player) duration = duration * 2000 / (2000 + gear.professions().levelOf("ATTACK"))
+                        * (10000 - ratings.hasteBp()) / 10000;
+                clock.readyAtMs = now + Math.max(1, duration);
+                emit("CAST", actor, slot.code(), clock.readyAtMs - now);
+            } else {
+                clock.readyAtMs = now + swing;
+                long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
+                if (player) basicPlayer(draw); else basicFoe(foe, draw);
+                turn++;
             }
-        }
-
-        private void foeTurn(FoeState foe, long draw) {
-            tickCooldowns(foe.cooldowns);
-            if (plan.enemyMpMax() > 0) foe.mp = Math.min(foe.mpMax, foe.mp + ENEMY_MP_REGEN);
-            if (foe.recover > 0) {
-                foe.recover--;
-                age(foe.buffs);
-                return;
-            }
-            SkillSlot slot = pickFoeSkill(foe);
-            if (slot != null) castFoe(foe, slot, draw);
-            else basicFoe(foe, draw);
-            age(foe.buffs);
         }
 
         // ------------------------------------------------------------ 玩家出手
@@ -440,8 +480,12 @@ public final class HomesteadDuel {
         private SkillSlot pickPlayerSkill() {
             for (SkillSlot slot : plan.skills().slots()) {
                 BattleSkillDef def = slot.def();
-                if (cooldowns.getOrDefault(def.code(), 0) > 0) continue;
+                if (playerClock.cooldowns.getOrDefault(def.code(), 0) > now) continue;
                 if (playerMp < def.mp()) continue;
+                if (!slot.trigger().holds(playerHp, playerMax, playerMp, plan.playerMpMax(),
+                        active(playerBuffs, BattleSkillDef.STAT_SILENCE) || active(playerBuffs, BattleSkillDef.STAT_BLIND),
+                        front() != null && "BOSS".equals(front().def.kind()))) continue;
+                if (active(playerBuffs, BattleSkillDef.STAT_SILENCE) && !hasEffect(def, BattleSkillDef.STAT_CLEANSE)) continue;
                 if (BattleSkillDef.TYPE_HEAL.equals(def.type()) && playerHp * 100 >= playerMax * 95) continue;
                 if (BattleSkillDef.TYPE_RESTORE.equals(def.type()) && playerMp * 100 >= plan.playerMpMax() * 95
                         && !hasEffect(def, BattleSkillDef.STAT_HEAL)) continue;
@@ -453,42 +497,35 @@ public final class HomesteadDuel {
         private void castPlayer(SkillSlot slot, long draw) {
             BattleSkillDef def = slot.def();
             int level = slot.level();
-            int cost = def.mp();
-            playerMp = Math.max(0, playerMp - cost);
-            mpSpent += cost;
-            casts++;
             castCount.merge(def.code(), 1, Integer::sum);
-            cooldowns.put(def.code(), def.cdTurns());
-            playerRecover += def.castTurns();
             String skill = def.code();
             switch (def.type()) {
                 case BattleSkillDef.TYPE_ATTACK -> {
                     List<FoeState> targets = targetsFor(def);
                     long total = 0;
+                    swings++;
                     boolean hit = isHit(draw, playerHit(def));
                     boolean crit = hit && isCrit(draw, playerCrit(def));
                     if (hit) {
-                        swings++;
                         hits++;
                         if (crit) crits++;
                         for (FoeState target : targets) {
                             if (target == null || !target.alive) continue;
                             long value = applyOutgoingBuffs(skillRaw(def, level, target), target);
                             if (crit) value += (value + 1) / 2;
-                            target.hurt(value);
-                            total += value;
+                            total += target.hurt(value, now);
                         }
                     }
-                    int lifesteal = instantValue(def, BattleSkillDef.STAT_LIFESTEAL);
+                    int lifesteal = Math.min(10000, ratings.lifeStealBp() + instantValue(def, BattleSkillDef.STAT_LIFESTEAL));
                     if (total > 0 && lifesteal > 0) {
                         long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
                         playerHp += restored;
                         emit(EVENT_HEAL, 0, skill, restored);
                     }
                     for (FoeState target : targets) {
-                        if (target == null) continue;
-                        if (hasEffect(def, BattleSkillDef.STAT_DISPEL)) target.buffs.clear();
-                        applyLingering(def, level, playerBuffs, target.buffs);
+                        if (!target.alive) continue;
+                        if (hasEffect(def, BattleSkillDef.STAT_DISPEL)) dispel(target.buffs);
+                        applyLingering(def, level, playerBuffs, target.buffs, target);
                     }
                     emit(EVENT_SKILL, 0, skill, total);
                 }
@@ -496,7 +533,7 @@ public final class HomesteadDuel {
                     List<FoeState> targets = targetsFor(def);
                     for (FoeState target : targets) {
                         if (target == null || !target.alive) continue;
-                        dots.add(new Dot(skill, dotPerTurn(def, level, target), def.turns(), def.dotKind(), target.index));
+                        dots.add(new Dot(skill, dotPerTurn(def, level, target), now + 1000, now + def.durationMs(), target.index));
                     }
                     emit(EVENT_BUFF, 0, skill, 0);
                 }
@@ -522,8 +559,8 @@ public final class HomesteadDuel {
                     List<FoeState> targets = targetsFor(def);
                     for (FoeState target : targets) {
                         if (target == null) continue;
-                        applyLingering(def, level, playerBuffs, target.buffs);
-                        if (hasEffect(def, BattleSkillDef.STAT_DISPEL)) target.buffs.clear();
+                        applyLingering(def, level, playerBuffs, target.buffs, target);
+                        if (hasEffect(def, BattleSkillDef.STAT_DISPEL)) dispel(target.buffs);
                     }
                     emit(EVENT_BUFF, 0, skill, 0);
                 }
@@ -551,7 +588,12 @@ public final class HomesteadDuel {
                     crits++;
                 }
             }
-            target.hurt(value);
+            value = target.hurt(value, now);
+            long restored = Math.min(playerMax - playerHp, value * ratings.lifeStealBp() / 10000);
+            if (restored > 0) {
+                playerHp += restored;
+                emit(EVENT_HEAL, 0, null, restored);
+            }
             emit(EVENT_BASIC, 0, null, value);
         }
 
@@ -562,8 +604,8 @@ public final class HomesteadDuel {
             List<SkillSlot> pool = foe.skills.isEmpty() ? plan.monsterSkills() : foe.skills;
             for (SkillSlot slot : pool) {
                 BattleSkillDef def = slot.def();
-                if (foe.cooldowns.getOrDefault(def.code(), 0) > 0) continue;
-                if (foe.mp < def.mp()) continue;
+                if (foe.clock.cooldowns.getOrDefault(def.code(), 0) > now) continue;
+                if (foe.mp < def.mp() || active(foe.buffs, BattleSkillDef.STAT_SILENCE)) continue;
                 return slot;
             }
             return null;
@@ -572,14 +614,11 @@ public final class HomesteadDuel {
         private void castFoe(FoeState foe, SkillSlot slot, long draw) {
             BattleSkillDef def = slot.def();
             int level = slot.level();
-            foe.mp = Math.max(0, foe.mp - def.mp());
-            foe.cooldowns.put(def.code(), def.cdTurns());
-            foe.recover += def.castTurns();
             String skill = def.code();
             if (BattleSkillDef.TYPE_ATTACK.equals(def.type())) {
                 long raw = Math.max(1, foeDamage(foe) * (long) def.scaledPower(level) / 10000);
-                long value = foeStrike(foe, raw, draw);
-                damageTaken += Math.min(playerHp, value);
+                long value = Math.min(playerHp, foeStrike(foe, raw, draw));
+                damageTaken += value;
                 playerHp -= value;
                 int lifesteal = instantValue(def, BattleSkillDef.STAT_LIFESTEAL);
                 if (value > 0 && lifesteal > 0) {
@@ -588,14 +627,14 @@ public final class HomesteadDuel {
                 emit(EVENT_SKILL, 1, skill, value);
                 onPlayerHurt(foe, value);
             } else {
-                applyLingering(def, level, foe.buffs, playerBuffs);
+                applyLingering(def, level, foe.buffs, playerBuffs, null);
                 emit(EVENT_BUFF, 1, skill, 0);
             }
         }
 
         private void basicFoe(FoeState foe, long draw) {
-            long value = foeStrike(foe, foeDamage(foe), draw);
-            damageTaken += Math.min(playerHp, value);
+            long value = Math.min(playerHp, foeStrike(foe, foeDamage(foe), draw));
+            damageTaken += value;
             playerHp -= value;
             emit(EVENT_BASIC, 1, null, value);
             onPlayerHurt(foe, value);
@@ -615,7 +654,7 @@ public final class HomesteadDuel {
         private long foeStrike(FoeState foe, long raw, long draw) {
             if (!isHit(draw, foeHit(foe))) return 0;
             int resist = foeResistance(foe);
-            long damage = Math.max(1, raw * (10000 - resist) / 10000);
+            long damage = Math.max(1, raw * (10000 - resist) / 10000 * (10000 - ratings.blockBp()) / 10000);
             damage = damage * (10000 - Math.min(9000, buffValue(playerBuffs, BattleSkillDef.STAT_DEFENSE))) / 10000;
             damage = damage * (10000 - Math.min(9000, buffValue(playerBuffs, BattleSkillDef.STAT_GUARD))) / 10000;
             damage = damage * (10000 - Math.min(9000, buffValue(foe.buffs, BattleSkillDef.STAT_WEAKEN))) / 10000;
@@ -631,8 +670,7 @@ public final class HomesteadDuel {
         }
 
         private long skillRaw(BattleSkillDef def, int level, FoeState target) {
-            int resist = targetResist(target) * (10000 - Math.min(9000, instantValue(def, BattleSkillDef.STAT_PIERCE)))
-                    / 10000;
+            int resist = piercedResistance(targetResist(target), Math.min(9000, instantValue(def, BattleSkillDef.STAT_PIERCE)));
             // Both shield attacks use the same Qi-derived base as the counterattack stance.
             long base = switch (def.code()) {
                 case "WARD_BASH", "WARD_SWEEP" -> defenseDamage;
@@ -663,7 +701,7 @@ public final class HomesteadDuel {
         private int targetResist(FoeState target) {
             if (weapon == null) return 0;
             var defense = target.def.defenses().get(weapon);
-            return defense == null ? 0 : defense.resistBp();
+            return defense == null ? 0 : piercedResistance(defense.resistBp(), ratings.pierceBp());
         }
 
         private int playerHit(BattleSkillDef def) {
@@ -677,7 +715,8 @@ public final class HomesteadDuel {
         private int baseHit() {
             FoeState target = front();
             if (target == null) return HIT_CAP_BP;
-            return equippedMatchup(target.def, weapon, ratings).hitBp();
+            int accuracy = weapon == null ? 8500 : weapon.accuracy;
+            return accuracy + ratings.hitBonusBp() - matchup(target.def, weapon).dodgeBp();
         }
 
         private int playerCrit(BattleSkillDef def) {
@@ -706,11 +745,11 @@ public final class HomesteadDuel {
         }
 
         private void reflect(FoeState foe, long damage) {
-            int reflect = buffValue(playerBuffs, BattleSkillDef.STAT_REFLECT);
+            int reflect = Math.min(9000, ratings.reflectBp() + buffValue(playerBuffs, BattleSkillDef.STAT_REFLECT));
             if (damage <= 0 || reflect <= 0 || foe == null || !foe.alive) return;
             long back = Math.min(foe.hp, (damage + defenseDamage) * reflect / 10000);
             if (back <= 0) return;
-            foe.hurt(back);
+            foe.hurt(back, now);
             emit(EVENT_REFLECT, 0, null, back);
         }
 
@@ -725,31 +764,115 @@ public final class HomesteadDuel {
 
         private void tickDots() {
             if (dots.isEmpty()) return;
-            List<Dot> alive = new ArrayList<>(dots.size());
-            for (Dot dot : dots) {
-                FoeState owner = dot.owner() < 0 || dot.owner() >= foes.size() ? null : foes.get(dot.owner());
-                if (owner == null || !owner.alive) continue;
+            for (var iterator = dots.listIterator(); iterator.hasNext();) {
+                var dot = iterator.next();
+                var owner = foes.get(dot.owner());
+                if (!owner.alive || dot.nextTickMs() > dot.expiresMs()) { iterator.remove(); continue; }
+                if (dot.nextTickMs() > now) continue;
                 long damage = Math.min(owner.hp, Math.max(1, dot.damage()));
-                owner.hurt(damage);
+                owner.hurt(damage, now);
                 emit(EVENT_DOT, 0, dot.skill(), damage);
-                if (dot.turns() > 1) {
-                    alive.add(new Dot(dot.skill(), dot.damage(), dot.turns() - 1, dot.kind(), dot.owner()));
-                }
+                if (now + 1000 <= dot.expiresMs()) {
+                    iterator.set(new Dot(dot.skill(), dot.damage(), now + 1000, dot.expiresMs(), dot.owner()));
+                } else iterator.remove();
             }
-            dots.clear();
-            dots.addAll(alive);
         }
 
         // ------------------------------------------------------------ 增益
 
-        private void applyLingering(BattleSkillDef def, int level, List<Buff> self, List<Buff> foe) {
+        private void applyLingering(BattleSkillDef def, int level, List<Buff> self, List<Buff> foe, FoeState targetFoe) {
             boolean debuff = BattleSkillDef.TYPE_DEBUFF.equals(def.type());
             for (BattleSkillDef.Effect effect : def.effects()) {
+                if (BattleSkillDef.STAT_CLEANSE.equals(effect.stat())) {
+                    cleanse(playerClock, playerBuffs);
+                    continue;
+                }
+                if (isControl(effect.stat())) {
+                    applyControl(effect, targetFoe, foe, def.scaledEffect(effect, level));
+                    continue;
+                }
                 if (isInstant(effect.stat())) continue;
                 boolean toFoe = debuff || effect.valueBp() < 0 || isFoeStat(effect.stat());
                 List<Buff> target = toFoe ? foe : self;
-                target.add(new Buff(effect.stat(), def.scaledEffect(effect, level), effect.turns()));
+                target.add(new Buff(effect.stat(), def.scaledEffect(effect, level), now + effect.durationMs()));
             }
+        }
+
+        private static boolean isControl(String stat) {
+            return BattleSkillDef.STAT_BLIND.equals(stat) || BattleSkillDef.STAT_SILENCE.equals(stat)
+                    || BattleSkillDef.STAT_STUN.equals(stat);
+        }
+
+        private static boolean active(List<Buff> buffs, String stat) {
+            return buffs.stream().anyMatch(buff -> stat.equals(buff.stat()));
+        }
+
+        private void applyControl(BattleSkillDef.Effect effect, FoeState foe, List<Buff> buffs, int value) {
+            ActorClock clock = foe == null ? playerClock : foe.clock;
+            int actor = foe == null ? 0 : 1;
+            int resist = foe == null ? ratings.controlResistBp() : switch (foe.def.kind()) {
+                case "BOSS" -> 6000;
+                case "ELITE" -> 3000;
+                default -> 0;
+            };
+            int duration = Math.min(effect.durationMs(), 30000 - clock.controlTimeMs);
+            long draw = HomesteadEngine.mix64(seed ^ ((long) serial << 32) ^ ++controlRoll);
+            if (duration <= 0 || clock.controls >= 2) {
+                clock.immune++;
+                return;
+            }
+            if (!isHit(draw, (10000 - resist) >> clock.controls)) {
+                clock.resisted++;
+                return;
+            }
+            clock.controls++;
+            clock.controlTimeMs += duration;
+            clock.controlledMs += Math.max(0, now + duration - Math.max(clock.controlledUntil, now));
+            clock.controlledUntil = Math.max(clock.controlledUntil, now + duration);
+            boolean cleanseReady = clock.casting != null && clock.readyAtMs <= now
+                    && hasEffect(clock.casting.def(), BattleSkillDef.STAT_CLEANSE);
+            if (clock.casting != null && !cleanseReady) {
+                var interrupted = clock.casting.def();
+                clock.interrupted++;
+                emit("INTERRUPT", actor, interrupted.code(), now - clock.castStartMs);
+                clock.casting = null;
+                clock.cooldowns.put(interrupted.code(), now + interrupted.cdMs());
+                clock.readyAtMs = now + interval(foe == null ? playerSpeed() : foeSpeed(foe));
+            }
+            int freeze = switch (effect.stat()) {
+                case BattleSkillDef.STAT_BLIND -> Math.min(2000, duration);
+                case BattleSkillDef.STAT_STUN -> duration;
+                default -> 0;
+            };
+            int extra = cleanseReady ? 0 : Math.max(0, now + freeze - Math.max(now, clock.frozenUntil));
+            if (extra > 0) {
+                clock.frozenMs += extra;
+                clock.frozenUntil = now + freeze;
+                clock.readyAtMs += extra;
+                clock.cooldowns.replaceAll((code, ready) -> ready > now ? ready + extra : ready);
+            }
+            int expires = now + duration;
+            for (var it = buffs.iterator(); it.hasNext();) {
+                var previous = it.next();
+                if (!effect.stat().equals(previous.stat())) continue;
+                expires = Math.max(expires, previous.expiresMs());
+                value = Math.max(value, previous.value());
+                it.remove();
+            }
+            buffs.add(new Buff(effect.stat(), value, expires));
+            emit("CONTROL", actor, effect.stat(), duration);
+        }
+
+        private void cleanse(ActorClock clock, List<Buff> buffs) {
+            buffs.removeIf(buff -> isControl(buff.stat()));
+            int unused = Math.max(0, clock.frozenUntil - now);
+            clock.controlledMs -= Math.max(0, clock.controlledUntil - now);
+            clock.controlledUntil = now;
+            clock.frozenMs -= unused;
+            clock.frozenUntil = now;
+            if (unused == 0) return;
+            clock.readyAtMs = Math.max(now, clock.readyAtMs - unused);
+            clock.cooldowns.replaceAll((code, ready) -> Math.max(now, ready - unused));
         }
 
         private static boolean isInstant(String stat) {
@@ -761,6 +884,10 @@ public final class HomesteadDuel {
         private static boolean isFoeStat(String stat) {
             return BattleSkillDef.STAT_EXPOSE.equals(stat) || BattleSkillDef.STAT_WEAKEN.equals(stat)
                     || BattleSkillDef.STAT_BLIND.equals(stat);
+        }
+
+        private static void dispel(List<Buff> buffs) {
+            buffs.removeIf(buff -> !isFoeStat(buff.stat()) && !isControl(buff.stat()));
         }
 
         private static boolean hasEffect(BattleSkillDef def, String stat) {
@@ -791,24 +918,8 @@ public final class HomesteadDuel {
         }
 
         /** 一波里最快的那只决定敌方出手节奏;同速并列时按列表顺序 */
-        private int enemySpeed() {
-            int best = 1;
-            for (FoeState foe : foes) {
-                if (!foe.alive) continue;
-                best = Math.max(best, speedBp(foe.def.move()) * (10000 + buffValue(foe.buffs, BattleSkillDef.STAT_SPEED)) / 10000);
-            }
-            return best;
-        }
-
-        private static void age(List<Buff> buffs) {
-            if (buffs.isEmpty()) return;
-            buffs.replaceAll(Buff::aged);
-            buffs.removeIf(buff -> buff.turns() <= 0);
-        }
-
-        private static void tickCooldowns(Map<String, Integer> cooldowns) {
-            if (cooldowns.isEmpty()) return;
-            cooldowns.replaceAll((code, left) -> Math.max(0, left - 1));
+        private static int foeSpeed(FoeState foe) {
+            return speedBp(foe.def.move()) * (10000 + buffValue(foe.buffs, BattleSkillDef.STAT_SPEED)) / 10000;
         }
 
         // ------------------------------------------------------------ 波次状态
@@ -850,7 +961,7 @@ public final class HomesteadDuel {
             if (events == null || events.size() >= maxEvents - 1) return;
             long hp = actor == 0 ? playerHp : enemyHp();
             long mp = actor == 0 ? playerMp : enemyMp();
-            events.add(new Event(turn, actor, kind, skill, value, Math.max(0, hp), Math.max(0, mp)));
+            events.add(new Event(turn, actor, kind, skill, value, Math.max(0, hp), Math.max(0, mp), now));
         }
     }
 }

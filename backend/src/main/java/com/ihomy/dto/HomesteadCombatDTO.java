@@ -13,6 +13,9 @@ public class HomesteadCombatDTO {
     @Size(max = 16, message = "流派编码过长")
     private String school;
 
+    @Size(max = 5, message = "最多设置五项触发条件")
+    private List<com.ihomy.homestead.core.HomesteadCombatBook.Trigger> triggers;
+
     @Size(max = 5, message = "技能栏最多放 5 个技能")
     private List<@NotBlank(message = "技能编码不能为空") @Size(max = 32, message = "技能编码过长") String> slots;
 }

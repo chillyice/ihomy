@@ -12,6 +12,7 @@ import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.core.HomesteadDuel;
@@ -169,14 +170,11 @@ class HomesteadConstructionTest {
     }
 
     @Test
-    void deepDungeonAsksForMoreLevelsChargesTripleAndPaysTriple() {
+    void firstLevelCanEnterTheDepthsAtTripleFeeAndTripleClearPay() {
         HomesteadSkill hunter = new HomesteadSkill();
         hunter.setSkillCode("HUNT");
-        hunter.setLevel(25);
+        hunter.setLevel(1);
         when(skills.selectList(any())).thenReturn(List.of(hunter));
-        assertThrows(com.ihomy.common.BizException.class,
-                () -> service.challenge(USER, 1L, "HUNT_1_DEEP", null, 0, null), "等级不够进不去副本");
-        hunter.setLevel(150);
         var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)
                 service.challenge(USER, 1L, "HUNT_1_DEEP", null, 0, null).get("battleReport");
         assertNotNull(report);
@@ -296,7 +294,7 @@ class HomesteadConstructionTest {
         assertEquals(200, ((Map<?, ?>)state.get("bonus")).get("yieldBp"));
     }
 
-    private void stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {
+    private List<HomesteadItem> stock(List<com.ihomy.homestead.content.ActionDef.ItemAmount> cost) {
         var rows = cost.stream().map(amount -> {
             HomesteadItem row = new HomesteadItem();
             row.setItemCode(amount.item());
@@ -304,6 +302,7 @@ class HomesteadConstructionTest {
             return row;
         }).toList();
         when(items.selectList(any())).thenReturn(rows);
+        return rows;
     }
 
     private HomesteadService.Project currentProject() {
@@ -535,17 +534,35 @@ class HomesteadConstructionTest {
         badge.setGearCode("TASK_BADGE");
         badge.setQuality("COMMON");
         when(gears.selectList(any())).thenReturn(List.of(badge));
-        stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6)));
-        // 任务装备是三件孤品,升阶不收垫子,只收磨石与铜板
+        var materials = stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6),
+                new com.ihomy.homestead.content.ActionDef.ItemAmount(QuestDef.TASK_CRYSTAL, 2)));
+        var stones = materials.getFirst();
+        var crystals = materials.getLast();
+        crystals.setQty(1L);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.ascendGear(USER, 1L, 9L, List.of(), null));
+        assertEquals(2000000L, player.getCoins());
+        assertEquals(7L, stones.getQty());
+        assertEquals(1L, crystals.getQty());
+        assertNull(player.getWorkshopProjects());
+        crystals.setQty(3L);
         service.ascendGear(USER, 1L, 9L, List.of(), null);
         var work = currentProject();
         assertEquals("ASCEND", work.kind());
         assertEquals(2 * DAY, work.finishAt() - work.startedAt());
-        assertEquals(2000000L - 6000L, player.getCoins());
+        assertEquals(2000000L - 4500L, player.getCoins());
+        assertEquals(1L, stones.getQty());
+        assertEquals(1L, crystals.getQty());
         finish(work);
+        assertEquals(1L, crystals.getQty());
         assertEquals("FINE", badge.getQuality());
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.ascendGear(USER, 1L, 9L, List.of(2L, 3L), null), "任务装备升阶不用垫子");
+        service.refineGear(USER, 1L, 9L, null);
+        assertEquals(0L, crystals.getQty());
+        assertEquals(1L, stones.getQty());
+        assertEquals(2000000L - 4500L, player.getCoins());
+        assertNotNull(badge.getRefine());
+        assertThrows(com.ihomy.common.BizException.class, () -> service.refineGear(USER, 1L, 9L, null));
     }
 
     @Test

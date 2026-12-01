@@ -33,9 +33,21 @@ public final class HomesteadCampaign {
 
     public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {}
     public record Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
-                         Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp) {
+                         Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp,
+                         String difficulty, Integer loadoutApplied) {
+        @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+        public long durationMs() {
+            return waves == null ? 0 : waves.stream().mapToLong(wave -> wave.result().durationMs()).sum();
+        }
+
         public Report {
             professionXp = professionXp == null ? Map.of() : Map.copyOf(professionXp);
+            difficulty = difficulty == null ? "NORMAL" : difficulty;
+        }
+
+        public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
+                      Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp) {
+            this(region, target, sequence, at, won, waves, loot, gear, coins, xp, professionXp, "NORMAL", null);
         }
 
         public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
@@ -45,15 +57,17 @@ public final class HomesteadCampaign {
     }
     // Persisted tuples are append-only. The public JSON mapper retains the named record fields.
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
-    @JsonPropertyOrder({"region", "target", "sequence", "at", "won", "waves", "loot", "gear", "coins", "xp", "professionXp"})
-    private interface StoredReport {}
+    @JsonPropertyOrder({"region", "target", "sequence", "at", "won", "waves", "loot", "gear", "coins", "xp", "professionXp", "difficulty", "loadoutApplied"})
+    private interface StoredReport {
+        @com.fasterxml.jackson.annotation.JsonIgnore long durationMs();
+    }
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
     @JsonPropertyOrder({"monster", "boss", "result"})
     private interface StoredWave {}
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
-    @JsonPropertyOrder({"won", "hp", "damage", "swings", "hits", "crits", "meals", "turns", "attackType", "damageTaken"})
+    @JsonPropertyOrder({"won", "hp", "damage", "swings", "hits", "crits", "meals", "turns", "attackType", "damageTaken", "durationMs"})
     private interface StoredOutcome {}
 
     private record Journal(HomesteadVitals vitals, long seq, long readyAt, long bossKills, List<Report> history,

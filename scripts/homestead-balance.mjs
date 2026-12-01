@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * 小院慢生活平衡回归。经济报表只读 JSON，七维报表用 JDK 21 运行实际战斗引擎。均不连库。
+ * 小院慢生活平衡回归。内容报表只读 JSON，任务经济与七维报表使用 JDK 21 运行服务端规则。均不连库。
  *
  * 用法(仓库根目录):
  *   node scripts/homestead-balance.mjs           # 四段报表 + 校验,违规退出码 1
  *   node scripts/homestead-balance.mjs --table   # 只看第 1 段(内容 vs §5 时间表)
+ *   node scripts/homestead-balance.mjs --quests  # 任务目录与 14 天实际发榜、礼包和宝箱收益
  *   node scripts/homestead-balance.mjs --professions  # 只看七维成长、迁移与九图通关率
  *
  * 校验与报表(口径见 docs/设计想法/功能/小院慢生活-内容扩展计划.md):
@@ -459,16 +460,9 @@ function questReport() {
   const quests = read("quests.json");
   const board = quests.board;
   console.log("\n[6] 任务板与经济(奖励系数即「净产出的百分之几」,与动作档位无关)");
-  const cooldown = (level) => {
-    const factor = Math.max(0, BP - (board.cooldown_step_bp || 0) * level);
-    return Math.max(
-      board.cooldown_minutes_min,
-      Math.floor((board.cooldown_minutes * factor) / BP),
-    );
-  };
+
   console.log(
-    `  板面 ${board.slots} 格 · ${board.epoch_hours}h 一轮 · 并行 ${board.parallel_base}→${board.parallel_desk_slots}(任务台 ${board.parallel_desk_level} 级) · ` +
-      `冷却 ${board.cooldown_minutes} 分(10 级 ${cooldown(10)} 分) · 屏蔽牌 ${board.block_costs.join("/")} 张·上限 ${board.block_max}`,
+    `  板面 ${board.max_tasks} 格 · ${board.spawn_steps.join("/")} 小时发榜 · 并行 ${board.parallel_base}→5 · 屏蔽牌 ${board.block_costs.join("/")} 凭证`,
   );
   const epic = [0, 2, 5, 8, 10].map((lv) => {
     const level = Math.min(10, Math.max(0, lv));
@@ -501,7 +495,6 @@ function questReport() {
   };
 
   let worstRewardBp = 0;
-  let tokenPerHourSum = 0;
   for (const template of quests.templates) {
     const action = pickAction(template);
     if (!action) {
@@ -516,7 +509,6 @@ function questReport() {
     const coinsPerHour = (net * template.reward_bp) / BP;
     const tokensPerHour = (template.tokens * 60) / template.minutes;
     worstRewardBp = Math.max(worstRewardBp, template.reward_bp);
-    tokenPerHourSum += tokensPerHour;
     console.log(
       `  ${template.code.padEnd(18)} ${template.type.padEnd(9)}${template.rarity.padEnd(6)} ${String(template.minutes).padStart(3)} 分 · ` +
         `动作 ${action.code.padEnd(14)} 净 ${net.toFixed(0).padStart(5)}/h 奖励 ${coinsPerHour.toFixed(0).padStart(5)}/h(${(template.reward_bp / 100).toFixed(0)}%) 凭证 ${tokensPerHour.toFixed(1)}/h`,
@@ -529,22 +521,8 @@ function questReport() {
     );
   }
 
-  const avgTokenPerHour = tokenPerHourSum / Math.max(1, quests.templates.length);
-  const weeklyTokens = avgTokenPerHour * board.parallel_desk_slots * 168;
-  const weeklyCost = quests.exchange.reduce(
-    (acc, entry) => acc + (entry.week > 0 ? entry.week : 1) * (entry.tokens || 0),
-    0,
-  );
-  console.log(
-    `  凭证:满负荷 ${weeklyTokens.toFixed(0)} 张/周(3 格 × 168h,模板均值 ${avgTokenPerHour.toFixed(2)}/h);兑换所每周消耗上限合计 ${weeklyCost} 张`,
-  );
-  if (weeklyCost > weeklyTokens) {
-    red.push(
-      `兑换所每周凭证消耗 ${weeklyCost} 张超过满负荷产出 ${weeklyTokens.toFixed(0)} 张`,
-    );
-  }
   for (const entry of quests.exchange) {
-    if (!["GEAR", "ITEM", "PACK", "SYNTH"].includes(entry.kind)) {
+    if (!["GEAR", "ITEM", "PACK", "SYNTH", "UPGRADE"].includes(entry.kind)) {
       red.push(`兑换项 ${entry.code} 的类型 ${entry.kind} 未开通`);
     }
   }
@@ -598,7 +576,7 @@ function recipeAccess() {
   const household = new Set(actions.filter(a => !a.battle && a.skill !== "SALVAGE").flatMap(a => (a.inputs || []).map(m => m.item)));
   const gear = read("equipment.json").slots;
   const gearInputs = new Set(gear.flatMap(g => (g.craft?.materials || []).map(m => m.item)));
-  const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", ...gearInputs]);
+  const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", "TASK_CRYSTAL", ...gearInputs]);
   for (const skill of read("battle-skills.json").skills) {
     const book = "BOOK_" + skill.code;
     if (ITEM.get(book)?.category === "BOOK") used.add(book);
@@ -624,19 +602,26 @@ function recipeAccess() {
 
 // Run the actual duel engine so this report tracks changes to equipment, monsters and profession growth.
 function professionReport() {
-  console.log("\n[8] 七维旧档迁移、同一动作 1→150 级成长与三流派九图十波通关率");
-  const filter = "-Dtest=HomesteadDungeonTest#professionMigrationAndTrainingBalance+compareAllElevenEqualTierLoadoutsAcrossNineRoutes+monsterMatchupsAcrossSchools";
+  console.log("\n[8] 七维成长、九图三档单位时间收益、强化逐级通关、控制与触发器实战对照");
+  const filter = "-Dtest=HomesteadDungeonTest#professionMigrationAndTrainingBalance+compareAllElevenEqualTierLoadoutsAcrossNineRoutes+monsterMatchupsAcrossSchools+enhancementAcrossNineDungeons+difficultyAcrossNineRoutesAndDepths,HomesteadCombatClockTest#allFortyFiveMonstersResolveAtEveryDifficultyWithinFiveMinutes+pairedSeedsCompareThresholdsControlImmunityAndWeaponTraits";
+  javaBalanceTest(filter, "战斗数值");
+}
+
+function javaBalanceTest(filter, name) {
   const windows = process.platform === "win32";
   const result = spawnSync(
     windows ? "cmd.exe" : "./mvnw",
     windows ? ["/d", "/c", "mvnw.cmd", "-B", "-q", filter, "test"] : ["-B", "-q", filter, "test"],
     { cwd: join(ROOT, "backend"), stdio: "inherit" },
   );
-  if (result.status !== 0) red.push("七维战斗回归失败 " + (result.error?.message || result.status));
+  if (result.status !== 0) red.push(name + "回归失败 " + (result.error?.message || result.status));
 }
 
-if (!onlyProfessions) checkBandTable();
-if (!onlyTable && !onlyProfessions) {
+const onlyQuests = process.argv.includes("--quests");
+if (onlyQuests) questReport();
+if (!onlyTable && !onlyProfessions) javaBalanceTest("-Dtest=HomesteadQuestEconomyTest", "14 天任务与兑换");
+if (!onlyQuests && !onlyProfessions) checkBandTable();
+if (!onlyQuests && !onlyTable && !onlyProfessions) {
   timeAccount();
   netIncome();
   rareHours();
@@ -644,7 +629,7 @@ if (!onlyTable && !onlyProfessions) {
   questReport();
   recipeAccess();
 }
-if (!onlyTable) professionReport();
+if (!onlyQuests && !onlyTable) professionReport();
 
 if (yellow.length) {
   console.log("\n[黄] 需要人工判断(不阻断):");

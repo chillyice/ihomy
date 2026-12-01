@@ -86,12 +86,12 @@ public class HomesteadController {
     }
 
     @Operation(summary = "开始做某个动作(可指定做几次)")
-    @PostMapping("/action")
+    @PostMapping({"/action", "/action/start"})
     public Result<Map<String, Object>> action(@RequestBody @Valid HomesteadActionDTO dto,
                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.startAction(
-                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), dto.getLoadoutIndex(), opId));
     }
 
     @Operation(summary = "把动作排到队列尾")
@@ -112,15 +112,23 @@ public class HomesteadController {
         return Result.success(homesteadService.expandQueue(user.getUserId(), user.getFamilyId(), opId));
     }
 
-    @Operation(summary = "出发副本(行程走完才结算十五波)")
+    @Operation(summary = "查看动作耗时、产出和加成来源")
+    @GetMapping("/action/preview")
+    public Result<Map<String, Object>> actionPreview(@RequestParam String code) {
+        return Result.success(homesteadService.actionPreview(current().getUserId(), code));
+    }
+
+    @Operation(summary = "挑战怪物、地区或深处副本")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "出战副本")
     @PostMapping("/dungeon")
     public Result<Map<String,Object>> dungeon(@RequestParam String region, @RequestParam(required=false) String monster,
                                                @RequestParam long expected,
+                                               @RequestParam(defaultValue="NORMAL") String difficulty,
+                                               @RequestParam(required=false) Integer loadoutIndex,
                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         var user = current();
         return Result.success(homesteadService.challenge(
-                user.getUserId(), user.getFamilyId(), region, monster, expected, opId));
+                user.getUserId(), user.getFamilyId(), region, monster, expected, difficulty, loadoutIndex, opId));
     }
 
     @Operation(summary = "领取服务完成回执")
@@ -144,7 +152,7 @@ public class HomesteadController {
                                                         @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.saveCombatSlots(
-                user.getUserId(), user.getFamilyId(), dto.getSchool(), dto.getSlots(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getSchool(), dto.getSlots(), dto.getTriggers(), opId));
     }
 
     @Operation(summary = "用技能书学一个主动技能")
@@ -223,7 +231,7 @@ public class HomesteadController {
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(),
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(), dto.getMinProtectLevel(),
                 dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
     }
 
@@ -233,7 +241,7 @@ public class HomesteadController {
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceTool(
-                user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(),
+                user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(), dto.getMinProtectLevel(),
                 dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
     }
 
@@ -493,7 +501,25 @@ public class HomesteadController {
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.blockQuest(
-                user.getUserId(), user.getFamilyId(), dto.getSlot(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), dto.getSkill(), opId));
+    }
+
+    @Operation(summary = "领取任务福袋")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "领取任务福袋")
+    @PostMapping("/quest/gift")
+    public Result<Map<String,Object>> questGift(@RequestParam long expected,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        var user = current();
+        return Result.success(homesteadService.openQuestGift(user.getUserId(), user.getFamilyId(), expected, opId));
+    }
+
+    @Operation(summary = "升级任务板")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "升级任务板")
+    @PostMapping("/quest/upgrade")
+    public Result<Map<String,Object>> questUpgrade(@RequestParam String code, @RequestParam int expected,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        var user = current();
+        return Result.success(homesteadService.upgradeQuest(user.getUserId(), user.getFamilyId(), code, expected, opId));
     }
 
     @Operation(summary = "领取今天的庭院访客赠礼")

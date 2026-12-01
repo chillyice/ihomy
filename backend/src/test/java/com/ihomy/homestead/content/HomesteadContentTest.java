@@ -2,6 +2,7 @@ package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadTier;
+import com.ihomy.homestead.core.QuestBoard;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -30,13 +31,13 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(515, CONTENT.items().size(), "431 主表 + 30 技能书 + 54 地区特产");
+        assertEquals(519, CONTENT.items().size(), "431 主表 + 33 技能书 + 54 地区特产 + 任务水晶");
         assertEquals(360 + 49 + 108, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(107, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
-        assertEquals(12, CONTENT.affixPool().size());
+        assertEquals(18, CONTENT.affixPool().size());
         assertEquals(14, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
         assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
         assertEquals(10, CONTENT.regions().size());
@@ -501,6 +502,14 @@ class HomesteadContentTest {
         }
         Set<String> reachable = new HashSet<>(serviceFinds);
         reachable.add(HomesteadConst.ITEM_REPAIR_STONE);
+        for (var pack : CONTENT.questContent().exchange()) {
+            if (!QuestDef.KIND_PACK.equals(pack.kind())) continue;
+            var pool = QuestBoard.questPool(CONTENT, pack.pool());
+            var rewards = QuestBoard.openPack(pack, pool, 1L, 0, "2026-49");
+            assertEquals(QuestBoard.RARITY_RARE.equals(pack.pool()) ? 2L : 1L, rewards.get(QuestDef.TASK_CRYSTAL));
+            reachable.addAll(rewards.keySet());
+        }
+        assertEquals(0, CONTENT.sellPrice(QuestDef.TASK_CRYSTAL));
         CONTENT.shops().forEach(shop -> {
             if (shop.item() != null) reachable.add(shop.item());
             shop.pool().forEach(loot -> reachable.add(loot.item()));
@@ -517,7 +526,7 @@ class HomesteadContentTest {
         } while (reachable.size() > previousSize);
 
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
-                HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM"));
+                HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, QuestDef.TASK_CRYSTAL, "FORGE_CHARM"));
         used.addAll(serviceFinds);
         CONTENT.actions().forEach(action -> action.inputs().forEach(material -> used.add(material.item())));
         CONTENT.tools().forEach(tool -> tool.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));

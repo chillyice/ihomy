@@ -1,0 +1,309 @@
+package com.ihomy.homestead.core;
+
+import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.BattleSkillDef;
+import com.ihomy.homestead.content.EquipmentDef;
+import com.ihomy.homestead.content.HomesteadContent;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class HomesteadCombatClockTest {
+    private static final HomesteadContent CONTENT = new HomesteadContent();
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final HomesteadDuel.Loadout GEAR = new HomesteadDuel.Loadout(AttackType.THRUST,
+            new EquipmentDef.Attrs(5, 15, 500), HomesteadProfessions.fresh());
+
+    private static HomesteadDuel.SkillSlot slot(String code) {
+        return new HomesteadDuel.SkillSlot(CONTENT.battleSkill(code), 1);
+    }
+
+    @Test void missedSkillsCountAsAttemptsAndOverkillCannotDrainTheNextFoe() {
+        var target = CONTENT.action("HUNT_BEAR").battle();
+        var foe = new HomesteadDuel.Foe(target,false);
+        var gear = new HomesteadDuel.Loadout(AttackType.SLASH, new EquipmentDef.Attrs(20000,45,300),
+                HomesteadProfessions.fresh());
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(List.of(slot("COMMON_STRIKE"))),
+                List.of(),100,100);
+        long missed = 0;
+        for (int seed = 0; seed < 32; seed++) {
+            var report = HomesteadDuel.duel(List.of(foe,foe),gear,0,seed,1800,1800,missing -> 0,plan,72);
+            var attacks = report.events().stream().filter(e -> e.actor() == 0
+                    && ("BASIC".equals(e.kind()) || "SKILL".equals(e.kind()))).toList();
+            assertEquals(attacks.size(),report.outcome().swings());
+            assertEquals(report.outcome().damage(),attacks.stream().mapToLong(HomesteadDuel.Event::value).sum());
+            assertTrue(attacks.stream().allMatch(e -> e.value() <= foe.maxHp()));
+            missed += attacks.stream().filter(e -> "SKILL".equals(e.kind()) && e.value() == 0).count();
+        }
+        assertTrue(missed > 0);
+    }
+
+    @Test void triggersKeepTheirSlotAcrossSaveAndUseStrictThresholds() {
+        var hp = new HomesteadCombatBook.Trigger("SELF_HP_BELOW", 5000);
+        var mp = new HomesteadCombatBook.Trigger("SELF_MP_BELOW", 5000);
+        assertFalse(hp.holds(50,100,10,100,false,false));
+        assertTrue(hp.holds(49,100,10,100,false,false));
+        assertFalse(mp.holds(49,100,50,100,false,false));
+        assertTrue(mp.holds(49,100,49,100,false,false));
+        assertTrue(new HomesteadCombatBook.Trigger("FOE_BOSS", null).holds(1,1,1,1,false,true));
+        assertTrue(new HomesteadCombatBook.Trigger("ON_CONTROL", null).holds(1,1,1,1,true,false));
+        assertFalse(new HomesteadCombatBook.Trigger("SELF_HP_BELOW", 9999).valid());
+        assertFalse(new HomesteadCombatBook.Trigger("unknown", null).valid());
+        var book = HomesteadCombatBook.empty();
+        book.setSlots("HUNT", List.of("COMMON_HEAL", "COMMON_STRIKE"));
+        book.setTriggers("HUNT", List.of(hp));
+        book = HomesteadCombatBook.read(book.write(MAPPER), MAPPER);
+        assertEquals(hp, book.triggerOf("HUNT", "COMMON_HEAL"));
+        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, book.triggerOf("HUNT", "COMMON_STRIKE"));
+        var old = HomesteadCombatBook.read("{\"slots\":{\"HUNT\":[\"COMMON_HEAL\"]}}", MAPPER);
+        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, old.triggerOf("HUNT", "COMMON_HEAL"));
+    }
+
+    @Test void legacyContentConvertsEachTurnToOneSecond() {
+        var tree = MAPPER.valueToTree(CONTENT.battleSkill("WARD_BLIND"));
+        var object = (tools.jackson.databind.node.ObjectNode) tree;
+        object.remove("cd_ms");
+        object.remove("duration_ms");
+        object.put("cd_turns",3);
+        object.put("turns",6);
+        var legacy = MAPPER.treeToValue(object, BattleSkillDef.class);
+        assertEquals(3000, legacy.cdMs());
+        assertEquals(6000, legacy.durationMs());
+    }
+
+    @Test void combatAffixesAreExclusiveToWeaponsAndBoundedAfterScaling() {
+        for (int seed = 0; seed < 100; seed++) {
+            var weapon = HomesteadLoot.affixes(CONTENT, "LEGENDARY", seed, true);
+            var life = HomesteadLoot.affixes(CONTENT, "LEGENDARY", seed, false);
+            assertFalse(weapon.isEmpty());
+            assertFalse(life.isEmpty());
+            assertTrue(weapon.stream().allMatch(a -> "COMBAT".equals(a.target())));
+            assertTrue(life.stream().noneMatch(a -> "COMBAT".equals(a.target())));
+        }
+        var affix = new HomesteadBonus.Affix("LIFESTEAL","COMBAT",800);
+        var weapon = new HomesteadBonus.WornGear("STONE_KNIFE", "FINE",0,List.of(affix));
+        var shirt = CONTENT.equipment().stream().filter(g -> "BODY".equals(g.slot())).findFirst().orElseThrow();
+        var armor = new HomesteadBonus.WornGear(shirt.code(),"FINE",0,List.of(affix));
+        assertEquals(200, HomesteadBonus.combatTraits(CONTENT,List.of(weapon,armor)).lifeStealBp());
+        var capped = new HomesteadDuel.Loadout(GEAR.weapon(), GEAR.attrs(), GEAR.professions(),
+                new HomesteadBonus.CombatTraits(6000,9000,9000,9000,9000,9000));
+        assertEquals(500,capped.stats().lifeStealBp());
+        assertEquals(800,capped.stats().pierceBp());
+        assertEquals(7500,capped.stats().critBp());
+        assertEquals(9900,HomesteadDuel.derived(capped,0).hitBp());
+    }
+
+    @Test void interruptsCancelCastsAndStunFreezesTheActionAndItsCooldown() {
+        var foe = CONTENT.action("TAIYI_CLEANSE").battle();
+        var stun = new HomesteadDuel.SkillSlot(CONTENT.monsterSkills().stream()
+                .filter(s -> "MON_STUN".equals(s.code())).findFirst().orElseThrow(),1);
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(List.of(slot("EXORCISE_PURGE"))),
+                List.of(stun),300,300);
+        boolean interrupted = false;
+        for (int seed = 0; seed < 64; seed++) {
+            var report = HomesteadDuel.duel(foe, 1, GEAR, 0, seed, 100000,100000,false, missing -> 0, plan, 72);
+            var events = report.events();
+            var controls = events.stream().filter(e -> e.actor() == 0 && "CONTROL".equals(e.kind())).toList();
+            assertTrue(controls.size() <= 2);
+            assertTrue(controls.stream().mapToLong(HomesteadDuel.Event::value).sum() <= 30000);
+            for (var control : controls) {
+                assertTrue(events.stream().noneMatch(e -> e.actor() == 0 && e.atMs() > control.atMs()
+                        && e.atMs() < control.atMs() + control.value() && Set.of("CAST","BASIC","SKILL").contains(e.kind())));
+            }
+            for (int i = 1; i < events.size(); i++) {
+                var event = events.get(i);
+                assertTrue(event.atMs() >= events.get(i-1).atMs());
+                if (event.actor() == 0 && "INTERRUPT".equals(event.kind())) {
+                    interrupted = true;
+                    var start = events.subList(0, i).stream().filter(e -> e.actor() == 0 && "CAST".equals(e.kind()))
+                            .reduce((first,last) -> last).orElseThrow();
+                    assertEquals(Math.min(300, start.mp() + (event.atMs()/1000 - start.atMs()/1000) * HomesteadDuel.MP_REGEN),
+                            event.mp(), "An interrupted cast does not refund its mana");
+                    var following = events.subList(i + 1, events.size()).stream()
+                            .filter(e -> e.actor() == 0 && e.skill() != null && e.skill().equals(event.skill())).findFirst();
+                    if (following.isPresent()) {
+                        assertEquals("CAST", following.get().kind());
+                        assertTrue(following.get().atMs() >= event.atMs() + 2500 + CONTENT.battleSkill(event.skill()).cdMs());
+                    }
+                }
+            }
+        }
+        assertTrue(interrupted);
+    }
+
+    @Test void equalSpeedActionsShareATimestampAndThePlayerGoesFirst() {
+        var target = CONTENT.actions().stream().map(a -> a.battle()).filter(b -> b != null && b.power() > 100
+                && b.move() == AttackType.THRUST).findFirst().orElseThrow();
+        var gear = new HomesteadDuel.Loadout(AttackType.THRUST,EquipmentDef.Attrs.ZERO,
+                HomesteadProfessions.migrate(1,AttackType.THRUST));
+        var result = HomesteadDuel.duel(target,1,gear,0,0,2000,2000,false,miss -> 0,
+                HomesteadDuel.BattlePlan.NONE,72);
+        assertEquals(0,result.events().get(0).actor());
+        assertEquals(1,result.events().get(1).actor());
+        assertEquals(result.events().get(0).atMs(), result.events().get(1).atMs());
+    }
+
+    @Test void silenceAllowsBasicAttacksAndAConditionalCleanse() {
+        var target = CONTENT.action("TAIYI_CLEANSE").battle();
+        var silence = new HomesteadDuel.SkillSlot(CONTENT.monsterSkills().stream()
+                .filter(s -> "MON_SILENCE".equals(s.code())).findFirst().orElseThrow(),1);
+        var cleanse = new HomesteadDuel.SkillSlot(CONTENT.battleSkill("COMMON_CLEANSE"),1,
+                new HomesteadCombatBook.Trigger("ON_CONTROL",null));
+        for (boolean equipCleanse : List.of(false,true)) {
+            int basicWhileSilent = 0, cleansed = 0;
+            var skills = equipCleanse ? List.of(cleanse,slot("COMMON_STRIKE")) : List.of(slot("COMMON_STRIKE"));
+            var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(skills),List.of(silence),150,150);
+            for (int seed = 0; seed < 16; seed++) {
+                var report = HomesteadDuel.duel(target,1,GEAR,0,seed,10000,10000,false,missing -> 0,plan,72);
+                long silentUntil = 0;
+                for (var event : report.events()) {
+                    if (event.actor() != 0) continue;
+                    if ("CONTROL".equals(event.kind()) && "SILENCE".equals(event.skill()))
+                        silentUntil = Math.max(silentUntil, event.atMs() + event.value());
+                    if (event.atMs() >= silentUntil) continue;
+                    if ("CAST".equals(event.kind())) assertEquals("COMMON_CLEANSE", event.skill());
+                    if ("BASIC".equals(event.kind())) basicWhileSilent++;
+                    if ("BUFF".equals(event.kind()) && "COMMON_CLEANSE".equals(event.skill())) {
+                        cleansed++;
+                        silentUntil = 0;
+                    }
+                }
+            }
+            if (equipCleanse) assertTrue(cleansed > 0);
+            else assertTrue(basicWhileSilent > 0);
+        }
+    }
+
+    private static final class Sample {
+        int wins, millis, timedOut, casts, interrupts, controls, resisted, immune, frozenMs;
+        int immuneBattles, recoveredBattles;
+        long hp, damage, taken, healed, firstSwing;
+        void add(HomesteadDuel.BattleReport report, long initialHp) {
+            var result = report.outcome();
+            if (result.won()) wins++;
+            if (result.durationMs() == HomesteadDuel.MAX_TIME_MS) timedOut++;
+            else healed += result.hp() + result.damageTaken() - initialHp;
+            millis += result.durationMs();
+            hp += result.hp();
+            damage += result.damage();
+            taken += result.damageTaken();
+            casts += report.casts().getOrDefault("COMMON_HEAL",0);
+            firstSwing += report.events().stream().filter(e -> e.actor() == 0 && "BASIC".equals(e.kind()))
+                    .findFirst().map(HomesteadDuel.Event::value).orElse(0L);
+            var foe = report.controls().get(1);
+            controls += foe.successes();
+            resisted += foe.resisted();
+            immune += foe.immune();
+            interrupts += foe.interrupted();
+            frozenMs += foe.frozenMs();
+            if (foe.immune() > 0) {
+                immuneBattles++;
+                var lastStun = report.events().stream().filter(e -> e.actor() == 1 && "CONTROL".equals(e.kind()))
+                        .skip(1).findFirst();
+                if (lastStun.isPresent()) {
+                    long end = lastStun.get().atMs() + lastStun.get().value();
+                    boolean acted = report.events().stream().anyMatch(e -> e.actor() == 1 && e.atMs() >= end
+                            && ("BASIC".equals(e.kind()) || "CAST".equals(e.kind())));
+                    if (acted) recoveredBattles++;
+                }
+            }
+            assertTrue(foe.successes() <= 2 && foe.frozenMs() <= foe.controlledMs() && foe.controlledMs() <= 30000);
+        }
+    }
+
+    private Sample compare(String label, String code, HomesteadDuel.Loadout gear, HomesteadDuel.SkillSlot... slots) {
+        var enemy = CONTENT.action(code).battle();
+        var enemySkills = CONTENT.monsterBattleSkills(enemy.kind(),enemy.move().group).stream()
+                .map(def -> new HomesteadDuel.SkillSlot(def,1)).toList();
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(List.of(slots)),enemySkills,140,140);
+        var sample = new Sample();
+        for (int seed = 0; seed < 64; seed++) {
+            var report = HomesteadDuel.duel(enemy,1,gear,0,seed,1800,1200,false,missing -> 0,plan,72);
+            sample.add(report,1200);
+        }
+        org.slf4j.LoggerFactory.getLogger(getClass()).info(
+                "[balance] {} opponent={} n=64 wins={} meanMs={} meanHp={} meanDamage={} meanTaken={} "
+                        + "healCasts={} netHealed={} control/resist/immune={}/{}/{} interrupts={} meanFreezeMs={} "
+                        + "actedAfterImmunity={}/{} timedOut={}",
+                label, code, sample.wins, sample.millis / 64, sample.hp / 64, sample.damage / 64, sample.taken / 64,
+                sample.casts, sample.healed, sample.controls, sample.resisted, sample.immune, sample.interrupts,
+                sample.frozenMs / 64, sample.recoveredBattles, sample.immuneBattles, sample.timedOut);
+        return sample;
+    }
+
+    @Test void pairedSeedsCompareThresholdsControlImmunityAndWeaponTraits() {
+        var gear = new HomesteadDuel.Loadout(AttackType.SLASH, new EquipmentDef.Attrs(80,45,300),
+                HomesteadProfessions.fresh());
+        var base = compare("base","HUNT_BEAR",gear);
+        var drain = compare("life-steal cap","HUNT_BEAR",new HomesteadDuel.Loadout(gear.weapon(),gear.attrs(),
+                gear.professions(),new HomesteadBonus.CombatTraits(500,0,0,0,0,0)));
+        var pierce = compare("pierce cap","HUNT_BEAR",new HomesteadDuel.Loadout(gear.weapon(),gear.attrs(),
+                gear.professions(),new HomesteadBonus.CombatTraits(0,0,0,0,800,0)));
+        assertTrue(drain.healed > base.healed);
+        assertTrue(pierce.firstSwing > base.firstSwing);
+
+        var healAlways = compare("heal always", "TAIYI_CLEANSE", GEAR, slot("COMMON_HEAL"),slot("COMMON_STRIKE"));
+        var healBelow = compare("heal below 50%", "TAIYI_CLEANSE",GEAR,
+                new HomesteadDuel.SkillSlot(CONTENT.battleSkill("COMMON_HEAL"),1,
+                        new HomesteadCombatBook.Trigger("SELF_HP_BELOW",5000)),slot("COMMON_STRIKE"));
+        assertTrue(healBelow.casts < healAlways.casts);
+        var noControl = compare("no control","TAIYI_CLEANSE",GEAR,slot("COMMON_STRIKE"));
+        var control = compare("stun first","TAIYI_CLEANSE",GEAR,slot("EXORCISE_STUN"),slot("COMMON_STRIKE"));
+        assertEquals(0,noControl.frozenMs);
+        assertTrue(control.frozenMs > 0 && control.immune > 0 && control.resisted > 0);
+        assertTrue(control.controls <= 2 * 64);
+        assertTrue(control.recoveredBattles > 0);
+    }
+
+    @Test void allFortyFiveMonstersResolveAtEveryDifficultyWithinFiveMinutes() {
+        var durations = new ArrayList<Integer>();
+        var controlTimes = new ArrayList<Integer>();
+        var seen = new HashSet<String>();
+        int controls = 0;
+        var skills = new HomesteadDuel.SkillBook(List.of(slot("EXORCISE_STUN"),slot("COMMON_STRIKE")));
+        for (var region : HomesteadDungeon.all()) {
+            var targets = new ArrayList<>(region.monsters());
+            targets.add(region.boss());
+            for (String code : targets) {
+                seen.add(code);
+                var monster = CONTENT.action(code).battle();
+                var enemySkills = CONTENT.monsterBattleSkills(monster.kind(),monster.move().group).stream()
+                        .map(s -> new HomesteadDuel.SkillSlot(s,1)).toList();
+                for (var difficulty : CONTENT.difficulties()) {
+                    var foe = new HomesteadDuel.Foe(monster, code.equals(region.boss()), enemySkills,10000,
+                            difficulty.hpBp(),difficulty.atkBp());
+                    boolean inflictedDamage = false;
+                    for (int seed = 0; seed < 8; seed++) {
+                        var report = HomesteadDuel.duel(List.of(foe), GEAR, 0, seed, 3000,3000,missing -> 0,
+                                new HomesteadDuel.BattlePlan(skills,List.of(),100,100),72);
+                        int duration = report.outcome().durationMs();
+                        assertTrue(duration > 0 && duration <= HomesteadDuel.MAX_TIME_MS);
+                        inflictedDamage |= report.outcome().damage() > 0;
+                        durations.add(duration);
+                        var status = report.controls().get(1);
+                        controlTimes.add(status.controlledMs());
+                        assertTrue(status.successes() <= 2 && status.controlledMs() <= 30000);
+                        var count = report.events().stream().filter(e -> e.actor() == 1 && "CONTROL".equals(e.kind())).count();
+                        assertTrue(count <= 2);
+                        controls += (int) count;
+                    }
+                    assertTrue(inflictedDamage, code + " " + difficulty.code());
+                }
+            }
+        }
+        assertEquals(45, seen.size());
+        durations.sort(Integer::compareTo);
+        controlTimes.sort(Integer::compareTo);
+        long timeouts = durations.stream().filter(ms -> ms == HomesteadDuel.MAX_TIME_MS).count();
+        org.slf4j.LoggerFactory.getLogger(getClass()).info("[balance] timeline battles={} min={} median={} max={} "
+                        + "timedOut={} controls={} targetControlMs p50={} p95={} max={}", durations.size(),
+                durations.getFirst(), durations.get(durations.size()/2), durations.getLast(), timeouts, controls,
+                controlTimes.get(controlTimes.size()/2), controlTimes.get(controlTimes.size()*95/100), controlTimes.getLast());
+    }
+}

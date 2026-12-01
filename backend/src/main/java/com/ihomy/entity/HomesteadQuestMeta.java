@@ -22,6 +22,7 @@ public class HomesteadQuestMeta {
     private Integer blocks;
     /** 上次补充任务的生成轮次(满了也照常前移,间隙不补) */
     private Long lastSpawnEpoch;
+    private String upgrades;
     /** 上次领取访客赠礼的日期(等于今天即已领) */
     private LocalDate visitorDate;
     private LocalDateTime createdAt;

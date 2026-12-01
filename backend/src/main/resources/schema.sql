@@ -3471,6 +3471,8 @@ CREATE TABLE `game_homestead_player` (
   `expedition_date`    DATE        DEFAULT NULL COMMENT '上次派遣探险的日期(按自然日重置次数)',
   `expedition_used`    INT         NOT NULL DEFAULT 0 COMMENT '当天已派遣探险次数',
   `shop_seq`           BIGINT      NOT NULL DEFAULT 0 COMMENT '积分商店兑换累计次数(确定性掷点序号)',
+  `quest_points`       INT NOT NULL DEFAULT 0,
+  `gift_seq`           BIGINT NOT NULL DEFAULT 0,
   `task_token`         INT         NOT NULL DEFAULT 0 COMMENT '任务凭证(兑换所货币,只落本列,不进背包)',
   `crowned_sets`       VARCHAR(255) NOT NULL DEFAULT '' COMMENT '已加冕的套装编码(逗号分隔;档位 3/6/9、效果 ×1.5、磨损阈值 ×2)',
   `workshop_projects` JSON DEFAULT NULL COMMENT '在途工具、工艺、装备项目',
@@ -3521,7 +3523,7 @@ CREATE TABLE `game_homestead_tool` (
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
   `tool_code`  VARCHAR(24) NOT NULL COMMENT '工具编码(T_<技能编码>,一门技能一件)',
   `tier`       INT         NOT NULL DEFAULT 0 COMMENT '阶数(0=未制造,9=最高)',
-  `enhance`    INT         NOT NULL DEFAULT 0 COMMENT '强化等级(0–10,与 enhance.json 长度对齐;升阶不清零)',
+  `enhance`    INT         NOT NULL DEFAULT 0 COMMENT '强化等级(0–20,升阶不清零)',
   `wear`       INT         NOT NULL DEFAULT 0 COMMENT '磨损计数(0–decay_actions,到阈值掉 1 级强化)',
   `worn_level` INT         NOT NULL DEFAULT 0 COMMENT '磨损欠账(0=无;>0=掉级前等级,修复补到它为止)',
   `crowned`    TINYINT     NOT NULL DEFAULT 0 COMMENT '已加冕(1=满阶加冕;+2% 速度、磨损阈值 ×2)',
@@ -3538,7 +3540,8 @@ CREATE TABLE `game_homestead_gear` (
   `gear_code`  VARCHAR(24)  NOT NULL COMMENT '装备蓝本编码(见 content/homestead/equipment.json,同一蓝本可多件)',
   `quality`    VARCHAR(16)  NOT NULL DEFAULT 'COMMON' COMMENT '品质(COMMON/FINE/RARE/EPIC/LEGENDARY,打造固定 COMMON)',
   `affixes`    VARCHAR(255) NOT NULL DEFAULT '' COMMENT '词缀(SPEED:ALL:120,XP:FARM:80;打造装为空串)',
-  `enhance`    INT          NOT NULL DEFAULT 0 COMMENT '强化等级(0–10,档数与倍率见 content/homestead/enhance.json)',
+  `enhance`    INT          NOT NULL DEFAULT 0 COMMENT '强化等级(0–20)',
+  `legacy_enhance` INT      NOT NULL DEFAULT 0 COMMENT '旧版强化保值锚点',
   `wear`       INT          NOT NULL DEFAULT 0 COMMENT '磨损计数(0–decay_actions,到阈值掉 1 级强化)',
   `worn_level` INT          NOT NULL DEFAULT 0 COMMENT '磨损欠账(0=无;>0=掉级前等级,修复补到它为止)',
   `locked`     TINYINT      NOT NULL DEFAULT 0 COMMENT '锁定(1=防误分解/重铸)',
@@ -3682,6 +3685,7 @@ CREATE TABLE `game_homestead_quest_state` (
   `coins`          BIGINT      NOT NULL DEFAULT 0 COMMENT '奖励铜板(接取时锁定)',
   `tokens`         INT         NOT NULL DEFAULT 0 COMMENT '奖励任务凭证',
   `progress`       INT         NOT NULL DEFAULT 0 COMMENT '已完成进度(结算累计,不跨格共享)',
+  `blocked_skill` VARCHAR(16) DEFAULT NULL,
   `blocked`        TINYINT     NOT NULL DEFAULT 0 COMMENT '此格已用屏蔽牌(不再出杂务)',
   `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT '冷却结束时刻(领取/放弃后开始计时)',
   `accepted_at`    DATETIME(3) DEFAULT NULL COMMENT '接取时刻',
@@ -3695,6 +3699,7 @@ CREATE TABLE `game_homestead_quest_meta` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`      BIGINT NOT NULL COMMENT '用户ID',
   `blocks`       INT    NOT NULL DEFAULT 0 COMMENT '持有的屏蔽牌数(上限 3,买来未用时留在这里)',
+  `upgrades` JSON DEFAULT NULL,
   `last_spawn_epoch` BIGINT NOT NULL DEFAULT 0 COMMENT '上次补充任务的生成轮次(满了也照常前移,间隙不补)',
   `visitor_date` DATE   DEFAULT NULL COMMENT '上次领取访客赠礼的日期(等于今天即已领)',
   `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
@@ -3722,4 +3727,5 @@ CREATE TABLE `game_homestead_meta` (
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '写入时间',
   PRIMARY KEY (`k`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活全局键值(迁移守卫)';
+INSERT INTO `game_homestead_meta` (`k`, `v`) VALUES ('enhance_20', 'fresh');
 

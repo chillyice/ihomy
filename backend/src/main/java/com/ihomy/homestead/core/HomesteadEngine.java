@@ -462,7 +462,7 @@ public final class HomesteadEngine {
     }
 
     /** 每次完成的经验(含经验加成,至少 1) */
-    private static long xpFor(long baseXp, int xpBp) {
+    public static long xpFor(long baseXp, int xpBp) {
         if (baseXp <= 0) {
             return 0;
         }

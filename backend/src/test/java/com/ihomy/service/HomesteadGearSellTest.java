@@ -8,6 +8,8 @@ import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -72,8 +74,8 @@ class HomesteadGearSellTest {
 
         service.sellGear(USER, 1L, 12L, null);
 
-        // 30 × 1.7 × 4 = 204
-        assertEquals(1_204L, player.getCoins());
+        // 新装备 +10：30 × 1.7 × 1.87 向下取整为 95。
+        assertEquals(1_095L, player.getCoins());
     }
 
     @Test
@@ -97,15 +99,18 @@ class HomesteadGearSellTest {
         assertEquals(1_000L, player.getCoins());
     }
 
-    @Test
-    void stateExposesTheSamePriceThatSellingPays() {
-        when(gears.selectList(any())).thenReturn(List.of(gear(15L, "STRAW_HAT", "LEGENDARY", 10)));
+    @ParameterizedTest
+    @CsvSource({"0, 95", "10, 204"})
+    void stateExposesTheSamePriceThatSellingPays(int legacyEnhance, long expectedPrice) {
+        var hat = gear(15L, "STRAW_HAT", "LEGENDARY", 10);
+        hat.setLegacyEnhance(legacyEnhance);
+        when(gears.selectList(any())).thenReturn(List.of(hat));
 
         Map<String, Object> view = ((List<Map<String, Object>>) service.state(USER, 1L).get("gear")).getFirst();
-        assertEquals(204L, view.get("sellPrice"), "预览价与成交价同一口径");
+        assertEquals(expectedPrice, view.get("sellPrice"));
 
         service.sellGear(USER, 1L, 15L, null);
-        assertEquals(1_204L, player.getCoins());
+        assertEquals(view.get("sellPrice"), player.getCoins() - 1_000L, "预览价与成交价同一口径");
     }
 
     private static HomesteadGear gear(Long id, String code, String quality, int enhance) {

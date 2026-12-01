@@ -4,6 +4,7 @@
       <div class="bs-title">
         <b>{{ title }}</b>
         <span class="bs-chip">{{ waveLabel }}</span>
+        <span>{{ $t('games.homestead.combatTime.seconds', { s: ((current?.atMs || 0) / 1000).toFixed(1) }) }}</span>
       </div>
       <div class="bs-controls">
         <button type="button" class="hs-mini" @click="toggle">
@@ -21,9 +22,9 @@
         :hp-max="Number(wave?.hpMax) || 0"
         :mp="you.mp"
         :mp-max="Number(wave?.mpMax) || 0"
-        :casting="casting > 0 && !!current && current.actor === 0"
-        :cast-ms="casting"
-        :cast-key="pulse"
+        :casting="!!current?.casting[0]"
+        :cast-ms="(current?.casting[0]?.duration || 0) / rate"
+        :cast-key="current?.casting[0]?.atMs || 0"
         :paused="!playing"
       />
       <span class="bs-vs" aria-hidden="true">VS</span>
@@ -36,9 +37,9 @@
         :hp-max="Number(wave?.ehpMax) || 0"
         :mp="foe.mp"
         :mp-max="Number(wave?.empMax) || 0"
-        :casting="casting > 0 && !!current && current.actor === 1"
-        :cast-ms="casting"
-        :cast-key="pulse"
+        :casting="!!current?.casting[1]"
+        :cast-ms="(current?.casting[1]?.duration || 0) / rate"
+        :cast-key="current?.casting[1]?.atMs || 0"
         :paused="!playing"
       />
     </div>
@@ -70,7 +71,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
-import { CAST_HOLD_MS, EVENT_KIND, castMs, frameDuration, waveCasts, waveCount, waveFrames } from '@/utils/games/homesteadBattle.js'
+import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFrames } from '@/utils/games/homesteadBattle.js'
 import BattleBar from './BattleBar.vue'
 
 const props = defineProps({
@@ -84,11 +85,12 @@ const props = defineProps({
 const emit = defineEmits(['done'])
 const { t } = useI18n()
 
-const WAVE_GAP_MS = 720
+let remainingMs = 0
+let startedAt = 0
+let scheduledRate = 1
 
 const waves = computed(() => props.battle?.waves || [])
-/** phase:cast = 正在读条(血量还是上一手的结果),settle = 读条结束、这一手已结算 */
-const cursor = reactive({ wave: 0, step: -1, phase: 'settle' })
+const cursor = reactive({ wave: 0, step: -1 })
 const playing = ref(false)
 const rate = ref(1)
 const finished = ref(false)
@@ -98,15 +100,12 @@ let doneId = ''
 const wave = computed(() => waves.value[cursor.wave] || null)
 const frames = computed(() => waveFrames(wave.value, props.table))
 const current = computed(() => frames.value[cursor.step] || null)
-/** 正在读条的那一手要多久;0 = 这一帧是即时结算 */
-const casting = computed(() => (cursor.phase === 'cast' ? castMs(current.value, props.table) : 0))
-/** 画面上已经落定的那一手(读条中显示上一条,读条结束才换成新结果) */
-const shown = computed(() => (cursor.phase === 'cast' ? frames.value[cursor.step - 1] || null : current.value))
+const shown = current
 const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
 const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
-const pulse = computed(() => cursor.wave + ':' + cursor.step + ':' + cursor.phase)
+const pulse = computed(() => cursor.wave + ':' + cursor.step)
 const title = computed(() => {
   const def = wave.value
   const custom = def?.code ? props.nameOf?.(def.code) : ''
@@ -118,12 +117,6 @@ const lastCast = computed(() => (current.value?.skill ? current.value.skill : ''
 const castLine = computed(() => {
   const frame = current.value
   if (!frame) return t('games.homestead.battle.ready')
-  if (cursor.phase === 'cast') {
-    const who = frame.actor === 1 ? t('games.homestead.battle.foe') : t('games.homestead.battle.you')
-    return frame.skill
-      ? t('games.homestead.battle.castingSkill', { who, name: skillName(frame.skill) })
-      : t('games.homestead.battle.castingBasic', { who })
-  }
   return labelOf(frame)
 })
 const tone = computed(() => {
@@ -136,7 +129,7 @@ const tone = computed(() => {
 })
 const feed = computed(() => {
   const rows = []
-  const limit = Math.min(cursor.phase === 'cast' ? cursor.step : cursor.step + 1, frames.value.length)
+  const limit = Math.min(cursor.step + 1, frames.value.length)
   for (let i = limit - 1; i >= 0 && rows.length < 6; i--) {
     const frame = frames.value[i]
     rows.push({ key: i, text: labelOf(frame), tone: toneOf(frame) })
@@ -160,7 +153,7 @@ function skillTitle(code) {
   if (!def) return code
   const desc = pickDesc(def, props.locale)
   const cast = def.castMs ? t('games.homestead.battle.castTime', { s: (Number(def.castMs) / 1000).toFixed(1) }) : ''
-  const cd = def.cdTurns ? t('games.homestead.battle.cdTurns', { n: def.cdTurns }) : ''
+  const cd = def.cdMs ? t('games.homestead.combatTime.cd', { s: def.cdMs / 1000 }) : ''
   return [skillName(code), cast, cd, desc].filter(Boolean).join(' · ')
 }
 
@@ -171,6 +164,12 @@ function labelOf(frame) {
   const who = frame.actor === 1 ? t('games.homestead.battle.foe') : t('games.homestead.battle.you')
   const name = skillName(frame.skill)
   switch (frame.kind) {
+    case EVENT_KIND.CAST:
+      return t('games.homestead.battle.castingSkill', { who, name })
+    case EVENT_KIND.CONTROL:
+      return t('games.homestead.combatTime.control', { who, status: t('games.homestead.combatTime.' + frame.skill), s: frame.value / 1000 })
+    case EVENT_KIND.INTERRUPT:
+      return t('games.homestead.combatTime.interrupted', { who, name })
     case EVENT_KIND.BASIC:
       return frame.value > 0 ? t('games.homestead.battle.basic', { who, n: frame.value }) : t('games.homestead.battle.basicMiss', { who })
     case EVENT_KIND.SKILL: {
@@ -208,7 +207,10 @@ const dotTitle = (one, index) => (one?.code ? props.nameOf?.(one.code) || one.na
 
 function schedule(ms) {
   clearTimer()
-  timer = setTimeout(tick, Math.max(120, ms / rate.value))
+  remainingMs = Math.max(0, ms)
+  scheduledRate = rate.value
+  startedAt = performance.now()
+  timer = setTimeout(tick, remainingMs / scheduledRate)
 }
 
 function clearTimer() {
@@ -219,25 +221,13 @@ function clearTimer() {
 /** 开始播放第 index 帧:要先读条的就停在 cast,即时结算的直接落到 settle */
 function beginFrame(index) {
   cursor.step = index
-  const frame = frames.value[index]
-  const cast = castMs(frame, props.table)
-  if (cast > 0) {
-    cursor.phase = 'cast'
-    schedule(cast)
-    return
-  }
-  cursor.phase = 'settle'
-  schedule(frameDuration(frame, props.table))
+  schedule(frameDuration(frames.value[index], frames.value[index + 1]))
 }
 
 function tick() {
   timer = null
   if (!playing.value) return
-  if (cursor.phase === 'cast') {
-    cursor.phase = 'settle'
-    schedule(CAST_HOLD_MS)
-    return
-  }
+
   if (cursor.step + 1 < frames.value.length) {
     beginFrame(cursor.step + 1)
     return
@@ -245,8 +235,7 @@ function tick() {
   if (cursor.wave + 1 < waves.value.length) {
     cursor.wave++
     cursor.step = -1
-    cursor.phase = 'settle'
-    schedule(WAVE_GAP_MS)
+    schedule(frames.value[0]?.atMs || 0)
     return
   }
   finish()
@@ -268,7 +257,6 @@ function skip() {
   finished.value = true
   cursor.wave = Math.max(0, waves.value.length - 1)
   cursor.step = Math.max(-1, (waveFrames(waves.value[cursor.wave], props.table).length || 1) - 1)
-  cursor.phase = 'settle'
   finish()
 }
 
@@ -278,7 +266,6 @@ function restart() {
   clearTimer()
   cursor.wave = 0
   cursor.step = -1
-  cursor.phase = 'settle'
   finished.value = !waves.value.length
   playing.value = false
   if (!waves.value.length) return
@@ -287,7 +274,7 @@ function restart() {
     return
   }
   playing.value = true
-  schedule(WAVE_GAP_MS)
+  schedule(frames.value[0]?.atMs || 0)
 }
 
 function toggle() {
@@ -295,14 +282,19 @@ function toggle() {
     restart()
     return
   }
-  playing.value = !playing.value
-  if (playing.value) schedule(cursor.phase === 'cast' ? casting.value : CAST_HOLD_MS)
-  else clearTimer()
+  if (playing.value) {
+    remainingMs = Math.max(0, remainingMs - (performance.now() - startedAt) * scheduledRate)
+    clearTimer()
+    playing.value = false
+  } else {
+    playing.value = true
+    schedule(remainingMs)
+  }
 }
 
 function cycleRate() {
   rate.value = rate.value >= 4 ? 1 : rate.value * 2
-  if (playing.value) schedule()
+  if (playing.value) schedule(Math.max(0, remainingMs - (performance.now() - startedAt) * scheduledRate))
 }
 
 watch(

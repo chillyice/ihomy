@@ -63,6 +63,7 @@ export function populateCombat(actions, slots) {
     {level: 75, code: 'MASTER_', title: '上品', en: 'Masterwork ', power: 65, coins: 54000},
     {level: 100, code: 'HEIRLOOM_', title: '传世', en: 'Heirloom ', power: 90, coins: 160000},
   ]
+  const combatPower = { 37: 250, 75: 400, 100: 600 }
   const starter = slots.find(row => row.code === 'STONE_KNIFE')
   const steel = slots.find(row => row.code === 'STEEL_SWORD')
   const generated = new Set(bands.flatMap(band => weapons.map(([type]) => band.code + type)))
@@ -89,6 +90,7 @@ export function populateCombat(actions, slots) {
         ...(band.level === 1 ? starter : steel), code, skill, craft_skill: skill, attack_type: type,
         name: band.title + name, name_en: band.en + nameEn,
         require_level: band.level, power: band.power,
+        effects: band.level === 1 ? starter.effects : [{ kind: 'POWER', target: 'COMBAT', bp: combatPower[band.level] }],
         craft: {coins: band.coins, materials},
         dismantle: [{item: materials[0].item, qty: band.level === 1 ? 1 : 2}],
       }

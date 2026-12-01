@@ -322,6 +322,8 @@
               :action-rows="visibleActions"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
+              :loadouts="loadoutRows"
+              :snapshot-time="snapshotTime"
               :picker="section === 'recycle'"
               v-bind="{
                 busy,
@@ -427,7 +429,6 @@
               openGearStats,
               packCarry,
               power,
-              refineCostText,
               refineGear,
               rerollCostText,
               rerollGear,
@@ -506,6 +507,7 @@
               busy,
               claimQuest,
               claimVisitorRow,
+              questGift,
               coins,
               compact,
               deleteQuest,
@@ -531,11 +533,13 @@
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
             v-model:tab="dungeonTab"
+            :loadouts="loadoutRows"
             v-bind="{
               campaign,
               professions,
               focusProfession,
               dungeons,
+              difficulties,
               deepDungeons,
               focusSchool: battleSchool,
               arenaClock,
@@ -608,9 +612,11 @@ import { useUserStore } from '@/stores/user'
 
 const {
   attributeSummary,
+  snapshotTime,
   campaign,
   professions,
   dungeons,
+  difficulties,
   deepDungeons,
   arenaClock,
   runDungeon,
@@ -662,7 +668,6 @@ const {
   compact,
   gearFamilies,
   rerollCostText,
-  refineCostText,
   crownMeta,
   crownSetCostText,
   itemName,
@@ -742,6 +747,7 @@ const {
   deleteQuest,
   blockQuest,
   claimVisitorRow,
+  questGift,
   exchangeQuestRow,
   wearTaskGear,
   unwearTaskGear,
