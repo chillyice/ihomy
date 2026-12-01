@@ -13,17 +13,16 @@
         :aria-pressed="choice?.skill === row.skill"
         @click="selected = row.skill"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[row.skill]" /></svg>
+        <img v-if="icons[row.skill]" class="idle-art" :src="icons[row.skill]" alt="" width="112" height="112" />
+        <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         {{ skillName(row.skill) }}
       </button>
     </div>
 
     <article class="idle-work">
       <header class="hearth-job">
-        <span class="idle-icon" aria-hidden="true">
-          <svg v-if="icons[skill]" viewBox="0 0 24 24"><path :d="icons[skill]" /></svg>
-          <el-icon v-else><Timer /></el-icon>
-        </span>
+        <img v-if="icons[skill]" class="idle-art" :src="icons[skill]" alt="" width="112" height="112" />
+        <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         <h3>{{ activity?.name || choice?.name || $t('games.homestead.idle') }}</h3>
         <button v-if="activity" type="button" class="hearth-primary" :disabled="busy" @click="$emit('stop')">
           <el-icon aria-hidden="true"><VideoPause /></el-icon>{{ $t('games.homestead.stop') }}
@@ -101,6 +100,10 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Clock, Handbag, Timer, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+import firewoodArt from '@/assets/games/homestead/firewood.webp'
+import fishingArt from '@/assets/games/homestead/fishing.webp'
+import cookingArt from '@/assets/games/homestead/cooking.webp'
+import farmingArt from '@/assets/games/homestead/farming.webp'
 
 const props = defineProps({
   choices: { type: Array, required: true },
@@ -113,12 +116,7 @@ const props = defineProps({
 })
 defineEmits(['start', 'stop', 'select'])
 const { t } = useI18n()
-const icons = {
-  WOOD: 'M4 20 15 9l2 2L6 22z M10 5l3-3 3 3 3 1 3 4-5 4-3-4-1-3z',
-  FISHING: 'M3 12c3-4.5 6-6 9-5s5 3 6 5c-1 2-3 4-6 5s-6-.5-9-5z M18 12l4-4v8z M8 10.5h.1',
-  COOKING: 'M3 12h18c-.6 5-4 8-9 8s-8.4-3-9-8z M2 12h2m17 0h1 M7 9c-2-2 2-3 0-5m5 5c-2-2 2-3 0-5m5 5c-2-2 2-3 0-5',
-  FARM: 'M12 21v-9 M12 14C6 14 3 10 3 6c5 0 9 2 9 8z M12 12c0-6 4-9 9-9 0 5-3 9-9 9z M5 21c4-2 10-2 14 0',
-}
+const icons = { WOOD: firewoodArt, FISHING: fishingArt, COOKING: cookingArt, FARM: farmingArt }
 const selected = ref('')
 const choice = computed(
   () => props.choices.find((row) => row.skill === selected.value) || props.choices.find((row) => row.state === 'READY') || props.choices[0],
@@ -212,9 +210,8 @@ const percent = computed(() => Math.round(ratio.value * 100))
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 7px;
-  padding: 8px 4px;
-  min-height: 48px;
+  gap: 6px;
+  padding: 4px 7px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-card);
@@ -226,14 +223,19 @@ const percent = computed(() => Math.round(ratio.value * 100))
   font-weight: 750;
   background: color-mix(in srgb, var(--gs-accent) 9%, var(--color-card));
 }
-.village svg:not(.el-icon svg) {
-  width: 23px;
-  height: 23px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.idle-art,
+.village .idle-fallback {
+  display: block;
+  flex: none;
+  width: clamp(44px, 8cqw, 54px);
+  height: clamp(44px, 8cqw, 54px);
+  object-fit: contain;
+}
+.village .idle-fallback {
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  color: var(--color-text-secondary);
 }
 .idle-work {
   padding: clamp(14px, 3.4cqw, 28px);
@@ -243,16 +245,6 @@ const percent = computed(() => Math.round(ratio.value * 100))
 }
 .hearth-job {
   gap: 10px;
-}
-.idle-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 39px;
-  height: 39px;
-  border-radius: 10px;
-  color: var(--gs-accent);
-  background: color-mix(in srgb, var(--gs-accent) 12%, var(--color-card));
 }
 .hearth-job h3 {
   font-size: clamp(18px, 3.2cqw, 26px);
@@ -356,13 +348,14 @@ const percent = computed(() => Math.round(ratio.value * 100))
     text-decoration: underline;
   }
 }
-@container (max-width: 440px) {
+@container (max-width: 540px) {
   .idle-title {
     margin-bottom: 10px;
   }
   .idle-skills button {
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+    padding: 4px 2px 6px;
     font-size: 12px;
   }
   .hearth-job {
