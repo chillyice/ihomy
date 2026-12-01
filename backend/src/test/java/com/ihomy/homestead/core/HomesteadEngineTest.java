@@ -386,6 +386,32 @@ class HomesteadEngineTest {
         return n;
     }
 
+    @Test
+    void zoneGatherTakesOnepieceFromThePoolPerCompletion() {
+        ActionDef zone = CONTENT.action("ZONE_WOOD_T1");
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT);
+        // 与同阶单采同耗时同经验:件数只看时间,不因「扫一片」变多
+        long total = r.gained().values().stream().mapToLong(Long::longValue).sum();
+        assertEquals(r.completions(), total, "一次完成只出一件");
+        assertTrue(r.gained().keySet().stream().allMatch(code ->
+                zone.yields().stream().anyMatch(m -> m.item().equals(code))), "只能出候选池里的东西");
+        assertTrue(r.gained().keySet().stream().noneMatch(code -> CONTENT.item(code).rareDrop()), "地区不掉稀有");
+        assertTrue(r.gained().size() > 1, "池子的每件都应有机会出现");
+        assertEquals(r, HomesteadEngine.settle(
+                in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT));
+    }
+
+    @Test
+    void zoneAndSingleGatherYieldTheSamePiecesPerHour() {
+        HomesteadEngine.SettleResult zone = HomesteadEngine.settle(
+                in("ZONE_WOOD_T1", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+        HomesteadEngine.SettleResult single = HomesteadEngine.settle(
+                in("PICK_MULBERRY_BRANCH", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+        assertEquals(single.completions(), zone.completions(), "地区不能比单采更快");
+        assertEquals(zone.completions(), zone.gained().values().stream().mapToLong(Long::longValue).sum());
+    }
+
     private static Map<String, Long> merge(Map<String, Long> a, Map<String, Long> b) {
         Map<String, Long> out = new java.util.HashMap<>(a);
         b.forEach((k, v) -> out.merge(k, v, Long::sum));

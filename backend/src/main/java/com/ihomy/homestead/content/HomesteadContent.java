@@ -3,6 +3,7 @@ package com.ihomy.homestead.content;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadTier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,9 @@ public class HomesteadContent {
     private final List<ActionDef> actions;
     private final Map<String, ActionDef> actionByCode;
     private final Map<String, List<ActionDef>> actionsBySkill;
+    /** 采集地区(每技能每阶一个):地区动作只放这里,不进 actions,免得污染任务/副本的可用动作集合 */
+    private final List<ZoneDef> zones;
+    private final Map<String, ActionDef> zoneByCode;
     private final List<ToolDef> tools;
     private final Map<String, ToolDef> toolByCode;
     private final Map<String, ToolDef> toolByAction;
@@ -80,13 +84,26 @@ public class HomesteadContent {
         BattleSkillsFile battleFile;
         EquipmentFile equipmentFile;
         ExpeditionsFile expeditionsFile;
+        ZonesFile zonesFile;
         try {
             skillsFile = load(mapper, "skills.json", SkillsFile.class);
-            List<ItemDef> rawItems = List.copyOf(load(mapper, "items.json", ItemsFile.class).items());
+            // 地区特产与地区动作跟主表合并:物品/动作只有一份装载口径,内容版本也算上 zones.json
+            zonesFile = load(mapper, "zones.json", ZonesFile.class);
+            List<ItemDef> rawItems = new ArrayList<>(load(mapper, "items.json", ItemsFile.class).items());
+            if (zonesFile.items() != null) {
+                rawItems.addAll(zonesFile.items());
+            }
+            rawItems = List.copyOf(rawItems);
             this.items = rawItems;
-            this.actions = List.copyOf(resolveRares(
-                    load(mapper, "actions.json", ActionsFile.class).actions(),
-                    index(rawItems, ItemDef::code, "item")));
+            List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
+            if (zonesFile.gatherActions() != null) {
+                rawActions.addAll(zonesFile.gatherActions());
+            }
+            if (zonesFile.processing() != null) {
+                rawActions.addAll(zonesFile.processing());
+            }
+            this.actions = List.copyOf(resolveRares(rawActions, index(rawItems, ItemDef::code, "item")));
+            this.zones = List.copyOf(zonesFile.zones() == null ? List.of() : zonesFile.zones());
             this.tools = List.copyOf(load(mapper, "tools.json", ToolsFile.class).tools());
             equipmentFile = load(mapper, "equipment.json", EquipmentFile.class);
             this.equipment = List.copyOf(equipmentFile.slots());
@@ -158,8 +175,16 @@ public class HomesteadContent {
         for (ActionDef action : actions) {
             bySkill.computeIfAbsent(action.skill(), k -> new ArrayList<>()).add(action);
         }
-        bySkill.replaceAll((k, v) -> List.copyOf(v));
+        // 地区特产与专料加工会往同一技能追加同阶动作,界面与档位校验都按等级排好
+        bySkill.replaceAll((k, v) -> v.stream()
+                .sorted(java.util.Comparator.comparingInt(ActionDef::level)).toList());
         this.actionsBySkill = Map.copyOf(bySkill);
+
+        Map<String, ActionDef> zonesByCode = new LinkedHashMap<>();
+        for (ZoneDef zone : zones) {
+            zonesByCode.put(zone.code(), zoneAction(zone, bySkill.get(zone.skill())));
+        }
+        this.zoneByCode = Map.copyOf(zonesByCode);
 
         Map<String, ToolDef> perAction = new HashMap<>();
         Map<String, List<ToolDef>> toolBySkillMap = new HashMap<>();
@@ -184,10 +209,10 @@ public class HomesteadContent {
 
         validate();
         this.contentVersion = computeVersion();
-        log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} tools, {} gear ({} drop-only), "
+        log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} zones, {} tools, {} gear ({} drop-only), "
                         + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, {} quests, "
                         + "maxLevel={}, content_version={}",
-                skills.size(), items.size(), actions.size(), tools.size(), equipment.size(), dropGear.size(),
+                skills.size(), items.size(), actions.size(), zones.size(), tools.size(), equipment.size(), dropGear.size(),
                 rarities.size(), gearSets.size(), affixPool.size(), buildings.size(), regions.size(), shops.size(),
                 quests == null ? 0 : quests.templates().size(),
                 maxLevel, contentVersion);
@@ -214,6 +239,15 @@ public class HomesteadContent {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ActionsFile(@JsonProperty("actions") List<ActionDef> actions) {
+    }
+
+    /** 采集地区与配套特产:items/gather_actions/processing 跟主表合并,zones 单独成表 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record ZonesFile(
+            @JsonProperty("items") List<ItemDef> items,
+            @JsonProperty("gather_actions") List<ActionDef> gatherActions,
+            @JsonProperty("processing") List<ActionDef> processing,
+            @JsonProperty("zones") List<ZoneDef> zones) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -309,6 +343,37 @@ public class HomesteadContent {
         return List.copyOf(out);
     }
 
+    /**
+     * 地区动作:耗时/经验取同阶同技能第一条野外采集动作(与单采完全一致,每小时件数因此不变),
+     * 产出池 = 该阶所有野外采集动作的产出(去重、等权),一次完成由引擎掷点取一件。
+     */
+    private static ActionDef zoneAction(ZoneDef zone, List<ActionDef> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            throw new IllegalStateException("采集地区没有对应技能的动作: " + zone.code());
+        }
+        ActionDef template = null;
+        Map<String, Long> pool = new LinkedHashMap<>();
+        for (ActionDef action : candidates) {
+            if (HomesteadTier.of(action.level()) != zone.tier() || action.consumesMaterials() || action.battle() != null) {
+                continue;
+            }
+            if (template == null) {
+                template = action;
+            }
+            for (ActionDef.ItemAmount out : action.yields()) {
+                pool.putIfAbsent(out.item(), 1L);
+            }
+        }
+        if (template == null) {
+            throw new IllegalStateException("采集地区缺少同阶野外动作: " + zone.code());
+        }
+        List<ActionDef.ItemAmount> items = new ArrayList<>(pool.size());
+        pool.keySet().forEach(code -> items.add(new ActionDef.ItemAmount(code, 1)));
+        return new ActionDef(zone.code(), zone.skill(), zone.name(), zone.nameEn(),
+                template.level(), template.seconds(), template.xp(), List.of(), List.copyOf(items),
+                null, null, null, null, null, 0);
+    }
+
     private static <T> Map<String, T> index(List<T> list, Function<T, String> codeOf, String what) {
         Map<String, T> map = new HashMap<>();
         for (T item : list) {
@@ -336,6 +401,49 @@ public class HomesteadContent {
             }
             if (!SkillDef.KIND_SERVICE.equals(skill.kind()) && actionsOf(skill.code()).isEmpty()) {
                 throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 没有动作");
+            }
+        }
+        // 采集地区:每个采集技能 9 档各一区,候选池至少两件本阶原料,等级跟同阶单采一致
+        Set<String> gatherSkills = new HashSet<>();
+        for (SkillDef skill : skills) {
+            if (SkillDef.KIND_GATHER.equals(skill.kind())) {
+                gatherSkills.add(skill.code());
+            }
+        }
+        Map<String, Set<Integer>> zoneTiers = new HashMap<>();
+        for (ZoneDef zone : zones) {
+            if (zone.code() == null || !zone.code().startsWith(HomesteadConst.ZONE_PREFIX)) {
+                throw new IllegalStateException("采集地区编码应带 " + HomesteadConst.ZONE_PREFIX + " 前缀: " + zone.code());
+            }
+            if (!gatherSkills.contains(zone.skill())) {
+                throw new IllegalStateException("采集地区指向未知采集技能: " + zone.code());
+            }
+            if (zone.tier() < 1 || zone.tier() > HomesteadTier.LEVELS.size()) {
+                throw new IllegalStateException("采集地区阶位越界: " + zone.code());
+            }
+            if (zone.name() == null || zone.name().isBlank()) {
+                throw new IllegalStateException("采集地区缺少名称: " + zone.code());
+            }
+            if (!zoneTiers.computeIfAbsent(zone.skill(), k -> new HashSet<>()).add(zone.tier())) {
+                throw new IllegalStateException("采集地区重复: " + zone.code());
+            }
+            ActionDef action = zoneByCode.get(zone.code());
+            if (action == null || action.level() != HomesteadTier.LEVELS.get(zone.tier() - 1)) {
+                throw new IllegalStateException("采集地区等级与阶位不一致: " + zone.code());
+            }
+            if (action.yields().size() < 2) {
+                throw new IllegalStateException("采集地区候选池不足两件: " + zone.code());
+            }
+            for (ActionDef.ItemAmount amount : action.yields()) {
+                ItemDef item = itemByCode.get(amount.item());
+                if (item == null || !ItemDef.CAT_MATERIAL.equals(item.category()) || item.rareDrop()) {
+                    throw new IllegalStateException("采集地区候选池只能是本阶原料: " + zone.code() + " / " + amount.item());
+                }
+            }
+        }
+        for (String skill : gatherSkills) {
+            if (!zoneTiers.getOrDefault(skill, Set.of()).equals(Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9))) {
+                throw new IllegalStateException("采集技能缺少地区: " + skill);
             }
         }
         for (var service : com.ihomy.homestead.core.HomesteadServiceFind.values()) {
@@ -675,16 +783,19 @@ public class HomesteadContent {
         }
     }
 
-    /** Every regular production/combat skill has the same two-slot tier ladder. */
+    /**
+     * 每门有工作的技能至少保留「同阶两档」的梯子(120/140 各一档);
+     * 地区特产与专料加工会额外追加同阶动作,所以只校验下限,不锁死数量。
+     */
     private void validateWorkGrid() {
         for (SkillDef skill : skills) {
             if (SkillDef.KIND_SERVICE.equals(skill.kind())) continue;
             List<ActionDef> work = actionsOf(skill.code());
-            if (work.size() != 20) throw new IllegalStateException("工作数量有误: " + skill.code());
+            if (work.size() < 20) throw new IllegalStateException("工作数量有误: " + skill.code());
             int previousPower = 0;
             for (int level : java.util.List.of(1,13,25,37,50,62,75,88,100,120,140)) {
                 var row = work.stream().filter(a -> a.level() == level).toList();
-                if (row.size() != (level > 100 ? 1 : 2)) {
+                if (row.size() < (level > 100 ? 1 : 2)) {
                     throw new IllegalStateException("工作档位数量有误: " + skill.code() + " " + level);
                 }
                 if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
@@ -1455,7 +1566,8 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "equipment.json", "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json");
+                    "equipment.json", "expeditions.json", "items.json", "quests.json", "skills.json", "tools.json",
+                    "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -1566,11 +1678,37 @@ public class HomesteadContent {
     }
 
     public ActionDef action(String code) {
-        return code == null ? null : actionByCode.get(code);
+        if (code == null) {
+            return null;
+        }
+        ActionDef action = actionByCode.get(code);
+        return action != null ? action : zoneByCode.get(code);
     }
 
     public List<ActionDef> actionsOf(String skillCode) {
         return actionsBySkill.getOrDefault(skillCode, List.of());
+    }
+
+    /** 采集地区清单(每技能每阶一个,见 zones.json) */
+    public List<ZoneDef> zones() {
+        return zones;
+    }
+
+    public ZoneDef zone(String code) {
+        if (code == null) {
+            return null;
+        }
+        for (ZoneDef zone : zones) {
+            if (code.equals(zone.code())) {
+                return zone;
+            }
+        }
+        return null;
+    }
+
+    /** 地区动作(合成):产出池就是 yields,不进 actions */
+    public List<ActionDef> zoneActions() {
+        return List.copyOf(zoneByCode.values());
     }
 
     public List<ToolDef> tools() {

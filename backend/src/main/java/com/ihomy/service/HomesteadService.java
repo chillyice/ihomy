@@ -41,6 +41,7 @@ import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.RarityDef;
 import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.content.ToolDef;
+import com.ihomy.homestead.content.ZoneDef;
 import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadBattleLog;
 import com.ihomy.homestead.core.HomesteadCombatBook;
@@ -5667,6 +5668,28 @@ public class HomesteadService {
             view.put("rares", rares);
             view.put("requireBuilding", def.requireBuilding());
             view.put("requireBuildingLevel", def.requireBuildingLevel());
+            actions.add(view);
+        }
+        // 采集地区:同一张动作网格下发,前端按 zone 标记分组并把 yields 当候选池展示
+        for (ActionDef def : content.zoneActions()) {
+            ZoneDef zone = content.zone(def.code());
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("code", def.code());
+            view.put("skill", def.skill());
+            view.put("name", def.name());
+            view.put("nameEn", def.nameEn());
+            view.put("level", def.level());
+            view.put("seconds", def.seconds());
+            view.put("xp", def.xp());
+            view.put("inputs", List.of());
+            view.put("battle", null);
+            view.put("yields", amountViews(def.yields()));
+            view.put("rares", List.of());
+            view.put("rare", null);
+            view.put("requireBuilding", null);
+            view.put("requireBuildingLevel", 0);
+            view.put("zone", true);
+            view.put("tier", zone == null ? 0 : zone.tier());
             actions.add(view);
         }
         out.put("actions", actions);

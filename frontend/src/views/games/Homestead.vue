@@ -254,6 +254,7 @@
               :key="section"
               :action-rows="visibleActions"
               :stage-split="stageSplit"
+              :zone-split="zoneSplit"
               :picker="section === 'recycle'"
               v-bind="{
                 busy,
@@ -738,14 +739,18 @@ const sections = computed(() => {
 })
 const visibleActions = computed(() => {
   const group = categories[activeSkill.value]
-  return actionRows.value.filter((row) =>
-    group
+  return actionRows.value.filter((row) => {
+    // 地区采集属于野外收集,石工也放进「矿脉」那一栏,不跟矿脉/石料编码名单走
+    if (row.zone) return section.value === 'work'
+    return group
       ? group.codes.includes(row.code) === (section.value === 'work')
-      : row.code.startsWith('RECYCLE_') === (section.value === 'recycle'),
-  )
+      : row.code.startsWith('RECYCLE_') === (section.value === 'recycle')
+  })
 })
 // 两段式只对加工/精炼手艺成立:采集、战斗、服务的工作清单仍是一张平铺网格
 const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
+// 采集技能把「地区 / 逐个采集」分两栏
+const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
 function navigate(code) {
   qtyPanel.value = null
   if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {

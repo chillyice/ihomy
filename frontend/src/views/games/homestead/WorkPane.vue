@@ -63,7 +63,13 @@
           {{ need.name }} · {{ need.have }} / {{ need.qty }}
         </button>
       </div>
-      <div class="hs-recipe-line">
+      <div v-if="row.zone" class="hs-recipe-line">
+        <strong>{{ $t('games.homestead.workshop.zonePool') }}</strong>
+        <button v-for="out in row.poolRows" :key="out.item" class="hs-mini" @click="$emit('inspect', out.item)">
+          {{ out.name }} · {{ out.percent }}%
+        </button>
+      </div>
+      <div v-else class="hs-recipe-line">
         <strong>{{ $t('games.homestead.workshop.outputs') }}</strong>
         <button v-for="out in row.outputs" :key="out.item" class="hs-mini" @click="$emit('inspect', out.item)">
           {{ out.name }} ×{{ out.qty }}
@@ -168,6 +174,8 @@ const props = defineProps({
   queueFull: Boolean,
   /** 只有加工/精炼手艺分「单素材 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
   stageSplit: Boolean,
+  /** 采集技能:同阶「地区」(扫一片随机出一件)与「逐个采集」分成两块 */
+  zoneSplit: Boolean,
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
 })
@@ -201,13 +209,22 @@ const tile = (r) => ({
 const tiles = computed(() => props.actionRows.map(tile))
 // 单素材加工(本阶原料直接做)与素材二次加工(吃掉加工/精炼品)分成两块,和工具/装备拆栏同一套排法
 // 任一档只剩一条时小标题比内容还抢眼(酿造压浆、炼金研粉就是这种),这种手艺直接平铺
+// 采集技能按「地区 / 逐个采集」分栏:地区一次随机出一件,逐个采集盯单样
 const staged = computed(() => {
-  if (!props.stageSplit) return []
-  const groups = [
-    { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
-    { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
-  ]
-  return groups.every((group) => group.rows.length > 1) ? groups.map((group) => ({ ...group, tiles: group.rows.map(tile) })) : []
+  const groups = props.zoneSplit
+    ? [
+        { stage: 'ZONE', rows: props.actionRows.filter((r) => r.zone) },
+        { stage: 'SINGLE', rows: props.actionRows.filter((r) => !r.zone) },
+      ]
+    : props.stageSplit
+      ? [
+          { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
+          { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
+        ]
+      : []
+  return groups.length && groups.every((group) => group.rows.length > 1)
+    ? groups.map((group) => ({ ...group, tiles: group.rows.map(tile) }))
+    : []
 })
 </script>
 

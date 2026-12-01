@@ -40,6 +40,8 @@ public final class HomesteadEngine {
     static final long SALT_RARE = 0xBF58476D1CE4E5B9L;
     static final long SALT_BATTLE = 0xC4CEB9FE1A85EC53L;
     static final long SALT_STONE = 0x9FB21C651E98DF25L;
+    /** 地区采集的「取池中哪一件」掷点盐:与多收/省料/稀有互不相关 */
+    static final long SALT_ZONE = 0x2545F4914F6CDD1DL;
 
     /** 稀有掷点切片宽度(21 位,约 210 万档) */
     public static final int RARE_BITS = 21;
@@ -302,12 +304,21 @@ public final class HomesteadEngine {
             }
 
             if (won) {
-                // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
                 List<ActionDef.ItemAmount> yields = action.yields();
-                for (int i = 0; i < yields.size(); i++) {
-                    ActionDef.ItemAmount output = yields.get(i);
-                    long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
+                if (isZone(action) && !yields.isEmpty()) {
+                    // 地区采集:等权取池中一件。耗时/经验跟同阶单采一致,所以每小时总件数不变,
+                    // 只是每样拿到的更少——这正是「扫一片」与「只采一样」之间的平衡口径。
+                    int pick = (int) Long.remainderUnsigned(derived(baseRoll, SALT_ZONE, 0), yields.size());
+                    ActionDef.ItemAmount output = yields.get(pick);
+                    long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, 0);
                     earned.merge(output.item(), qty, Long::sum);
+                } else {
+                    // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
+                    for (int i = 0; i < yields.size(); i++) {
+                        ActionDef.ItemAmount output = yields.get(i);
+                        long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
+                        earned.merge(output.item(), qty, Long::sum);
+                    }
                 }
 
                 // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
@@ -389,6 +400,11 @@ public final class HomesteadEngine {
                 battles,
                 wins, wonDamage,
                 stopReason != null ? remaining : 0L);
+    }
+
+    /** 地区动作(编码带 ZONE_ 前缀):yields 是候选池,一次只取一件 */
+    public static boolean isZone(ActionDef action) {
+        return action != null && action.code() != null && action.code().startsWith(HomesteadConst.ZONE_PREFIX);
     }
 
     /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */

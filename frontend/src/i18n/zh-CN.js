@@ -1673,6 +1673,8 @@ export default {
         stage: {
           FIRST: '单素材加工',
           SECOND: '素材二次加工',
+          ZONE: '地区采集',
+          SINGLE: '逐个采集',
         },
         navigation: '工坊导航',
         yard: '院中事务',
@@ -1683,6 +1685,7 @@ export default {
         combat: '战斗',
         inputs: '需要材料',
         outputs: '获得物品',
+        zonePool: '可能获得',
         itemGuide: '来源与用途',
         makeGear: '制造装备',
         recycle: '分解稀有物',

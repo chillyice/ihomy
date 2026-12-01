@@ -30,8 +30,8 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(431, CONTENT.items().size());
-        assertEquals(360 + 49, CONTENT.actions().size());
+        assertEquals(485, CONTENT.items().size());
+        assertEquals(360 + 49 + 108, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(107, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
@@ -46,6 +46,27 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
         assertEquals(8, CONTENT.questContent().board().spawnHours(), "每 8 小时补一条");
         assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
+    }
+
+    @Test
+    void zonesCoverEveryGatherTierWithAPool() {
+        assertEquals(54, CONTENT.zones().size(), "6 门采集 × 9 阶");
+        for (String skill : List.of("WOOD", "FORAGE", "FISHING", "STONE", "RANCH", "FARM")) {
+            var zones = CONTENT.zones().stream().filter(zone -> skill.equals(zone.skill())).toList();
+            assertEquals(9, zones.size(), skill);
+            assertEquals(9, zones.stream().map(ZoneDef::tier).distinct().count(), skill);
+        }
+        for (ActionDef zone : CONTENT.zoneActions()) {
+            int tier = HomesteadTier.of(zone.level());
+            assertTrue(zone.code().startsWith(HomesteadConst.ZONE_PREFIX), zone.code());
+            assertTrue(zone.inputs().isEmpty(), "地区不耗材:" + zone.code());
+            assertTrue(zone.rares().isEmpty(), "地区不掉稀有:" + zone.code());
+            assertTrue(zone.yields().size() >= 3, "地区候选池太窄:" + zone.code());
+            assertTrue(zone.yields().stream().allMatch(m -> ItemDef.CAT_MATERIAL.equals(CONTENT.item(m.item()).category())),
+                    "地区只产原料:" + zone.code());
+            assertTrue(zone.yields().stream().allMatch(m -> m.qty() == 1), "地区按件产出:" + zone.code());
+            assertEquals(HomesteadTier.LEVELS.get(tier - 1), zone.level(), zone.code());
+        }
     }
 
     @Test
@@ -503,8 +524,10 @@ class HomesteadContentTest {
             for (String skill : List.of(line.getKey(), line.getValue())) {
                 CONTENT.actionsOf(skill).forEach(action -> action.yields().forEach(m -> materials.add(m.item())));
             }
-            assertEquals(20, work.size());
-            for (int level : HomesteadTier.LEVELS) assertEquals(2, work.stream().filter(a -> a.level() == level).count());
+            // 地区专料加工会在同阶追加一条替代配方,所以这里只校验「同阶两档」的下限
+            assertTrue(work.size() >= 20, line.getKey());
+            for (int level : HomesteadTier.LEVELS) assertTrue(
+                    work.stream().filter(a -> a.level() == level).count() >= 2, line.getKey() + " Lv." + level);
             for (int level : List.of(120, 140)) assertEquals(1, work.stream().filter(a -> a.level() == level).count());
             for (ActionDef action : work) {
                 action.inputs().forEach(m -> assertTrue(materials.contains(m.item()), action.code()));

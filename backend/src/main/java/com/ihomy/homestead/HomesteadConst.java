@@ -131,6 +131,12 @@ public final class HomesteadConst {
     public static final String STOP_TIMES = "TIMES";
 
     /**
+     * 采集地区动作编码前缀:编码带这个前缀的动作是「地区」,yields 表示候选池,
+     * 一次完成由引擎掷点只取池中一件(见 HomesteadEngine),不进 actions.json。
+     */
+    public static final String ZONE_PREFIX = "ZONE_";
+
+    /**
      * 技能动作队列:一格任务 = 一个动作 + 执行次数(0 = 不限,做到材料断掉为止)。
      * 初始 1 格(只排得下正在做的那件),用铜板一格格扩容;格数含正在做的那格。
      */

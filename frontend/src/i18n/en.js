@@ -1715,6 +1715,8 @@ export default {
         stage: {
           FIRST: 'Single-material processing',
           SECOND: 'Secondary processing',
+          ZONE: 'Area gathering',
+          SINGLE: 'Picking one item',
         },
         navigation: 'Workshop navigation',
         yard: 'Courtyard',
@@ -1725,6 +1727,7 @@ export default {
         combat: 'Combat',
         inputs: 'Materials needed',
         outputs: 'Produces',
+        zonePool: 'Possible finds',
         itemGuide: 'Sources and uses',
         makeGear: 'Make equipment',
         recycle: 'Salvage rare finds',
