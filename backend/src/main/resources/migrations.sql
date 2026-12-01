@@ -4366,16 +4366,18 @@ DEALLOCATE PREPARE hs_stmt;
 
 -- 5) 换装预设与探险
 CREATE TABLE IF NOT EXISTS `game_homestead_loadout` (
-  `id`         BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `user_id`    BIGINT       NOT NULL COMMENT '用户ID',
-  `slot_index` INT          NOT NULL COMMENT '预设序号(1–5,1/2 建号即有,3–5 铜板解锁)',
-  `name`       VARCHAR(24)  NOT NULL DEFAULT '' COMMENT '预设名(空则前端按序号展示)',
-  `payload`    VARCHAR(512) NOT NULL DEFAULT '' COMMENT '穿戴快照(HEAD:12,RING_A:15;空串=空预设)',
-  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
-  `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `id`         BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`    BIGINT        NOT NULL COMMENT '用户ID',
+  `slot_index` INT           NOT NULL COMMENT '预设序号(1–50,1/2 建号即有,3 起铜板解锁)',
+  `name`       VARCHAR(24)   NOT NULL DEFAULT '' COMMENT '预设名(空则前端按序号展示)',
+  `payload`    VARCHAR(1024) NOT NULL DEFAULT '' COMMENT '穿戴快照(HEAD:蓝本编码,RING_A:15;数字=旧实例 id;空串=空预设)',
+  `bind_skill` VARCHAR(24)   NULL COMMENT '绑定的技能编码(NULL=不自动换装,一门技能只归一套)',
+  `created_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_user_index` (`user_id`, `slot_index`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活换装预设(最多 5 套)';
+  UNIQUE KEY `uk_user_index` (`user_id`, `slot_index`),
+  UNIQUE KEY `uk_user_bind` (`user_id`, `bind_skill`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活换装预设(最多 50 套,可绑技能自动换装)';
 
 CREATE TABLE IF NOT EXISTS `game_homestead_expedition` (
   `id`          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键(也是掉落掷点序号的一部分)',
@@ -4732,3 +4734,26 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema
 PREPARE action_queue_stmt FROM @ddl;
 EXECUTE action_queue_stmt;
 DEALLOCATE PREPARE action_queue_stmt;
+
+-- 瓦舍炊烟换装预设扩到 50 套:可绑技能自动换装(一门技能只归一套),payload 改存蓝本编码后需要更长。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND column_name = 'bind_skill'), 'SELECT 1',
+  'ALTER TABLE game_homestead_loadout ADD COLUMN bind_skill VARCHAR(24) NULL COMMENT ''绑定的技能编码(NULL=不自动换装,一门技能只归一套)'' AFTER payload');
+PREPARE loadout_bind_stmt FROM @ddl;
+EXECUTE loadout_bind_stmt;
+DEALLOCATE PREPARE loadout_bind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND column_name = 'payload' AND character_maximum_length >= 1024), 'SELECT 1',
+  'ALTER TABLE game_homestead_loadout MODIFY COLUMN payload VARCHAR(1024) NOT NULL DEFAULT '''' COMMENT ''穿戴快照(HEAD:蓝本编码,RING_A:15;数字=旧实例 id;空串=空预设)''');
+PREPARE loadout_payload_stmt FROM @ddl;
+EXECUTE loadout_payload_stmt;
+DEALLOCATE PREPARE loadout_payload_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND index_name = 'uk_user_bind'), 'SELECT 1',
+  'ALTER TABLE game_homestead_loadout ADD UNIQUE KEY uk_user_bind (user_id, bind_skill)');
+PREPARE loadout_bind_idx_stmt FROM @ddl;
+EXECUTE loadout_bind_idx_stmt;
+DEALLOCATE PREPARE loadout_bind_idx_stmt;
+

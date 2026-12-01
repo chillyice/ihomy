@@ -508,10 +508,14 @@ export const homesteadApi = {
   selectHand: (slot, opId) => request.post('/game/homestead/wear/active', null, { params: { slot }, ...homesteadOp(opId) }),
   wear: (slotCode, gearId, opId) =>
     request.post('/game/homestead/wear', { slotCode: slotCode || '', gearId: gearId || null }, homesteadOp(opId)),
-  // 换装预设:index 1~5(前两套建号即有,3~5 用铜板买)
+  // 换装预设:index 1~50(前两套建号即有,3~5 沿用旧价,6 起每位 +15 万)
   saveLoadout: (index, name, opId) => request.post('/game/homestead/loadout', { index, name }, homesteadOp(opId)),
   applyLoadout: (index, opId) => request.post('/game/homestead/loadout/apply', { index }, homesteadOp(opId)),
   buyLoadout: (index, opId) => request.post('/game/homestead/loadout/buy', { index }, homesteadOp(opId)),
+  // 绑定技能:开工该技能(或打对应副本)时自动换这套;skill 传空串等于解绑
+  bindLoadout: (index, skill, opId) => request.post('/game/homestead/loadout/bind', { index, skill: skill || null }, homesteadOp(opId)),
+  // 全部属性快照(只读):skill 留空只折全局加成
+  stats: (skill) => request.get('/game/homestead/stats', { params: skill ? { skill } : undefined }),
   startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
   // 兑换可一次换多份,积分合计在服务端一次结算
   exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),

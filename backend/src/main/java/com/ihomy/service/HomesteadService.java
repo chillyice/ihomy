@@ -223,6 +223,8 @@ public class HomesteadService {
                 profile.player.setActionSeq(action.battle() == null ? 0L : nz(profile.player.getTotalBattles()));
                 profile.player.setActionProgressMs(0L);
                 profile.player.setLastSettleAt(now());
+                // 换装先于本次出征补给:这门技能绑了预设就换上,没绑保持当前穿戴
+                autoApplyBoundLoadout(profile, userId, action.skill());
                 battleDrink(profile, userId, action);
             }
             saveQueue(profile);
@@ -1305,40 +1307,220 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 应用预设:按快照整套换上(快照里没有的格子脱下),实例已分解或等级不够则跳过 */
+    /** 应用预设:按快照整套换上(快照里没有的格子脱下);同蓝本多件穿强化最高的,实例已分解或等级不够则跳过 */
     @Transactional
     public Map<String, Object> applyLoadout(Long userId, Long familyId, int index, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadLoadout row = requireLoadout(profile, index);
-        Map<String, Long> payload = parsePayload(row.getPayload());
         if (allowOp(userId, opId)) {
-            for (String slot : HomesteadConst.GEAR_SLOTS) {
-                Long target = payload.get(slot);
-                if (target != null) {
-                    HomesteadGear gear = gearById(profile, target);
-                    EquipmentDef def = gear == null ? null : content.gear(gear.getGearCode());
-                    if (def == null || !familyOf(slot).equals(def.slot())
-                            || (HomesteadHands.OFF.equals(slot) && (!HomesteadHands.canHoldOff(def)
-                                    || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))
-                                    || target.equals(payload.get(HomesteadHands.MAIN))))
-                            || gearBand(def) > profile.player.getGearCraftTier()
-                            || pending(profile, "ASCEND", String.valueOf(target))
-                            || skillOf(profile, def.skill()).getLevel() < def.requireLevel()) {
-                        target = null;
-                    }
-                }
-                setWear(profile, userId, slot, target);
-            }
-            profile.player.setActiveHand(row.getPayload() != null && row.getPayload().endsWith(",ACTIVE_OFF")
-                    ? HomesteadHands.OFF : HomesteadHands.MAIN);
-            profile.player.setActiveHand(activeHand(profile));
+            applyLoadoutInternal(profile, userId, row.getPayload());
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
     }
 
-    /** 买第 3~5 套预设(前两套建号即有) */
+    /**
+     * 把一份预设快照落到穿戴格:快照里没有的格脱下;used 保证戒指两格/主副手不抢同一件,
+     * 末了按快照末尾的 ACTIVE_OFF 复原主攻手。
+     */
+    private void applyLoadoutInternal(Profile profile, Long userId, String raw) {
+        Map<String, String> payload = parsePayload(raw);
+        Set<Long> used = new HashSet<>();
+        for (String slot : HomesteadConst.GEAR_SLOTS) {
+            HomesteadGear gear = resolveInstance(profile, slot, payload.get(slot), used);
+            if (gear != null && HomesteadHands.OFF.equals(slot)) {
+                // 副手只放单手件;主手已经上了双手武器时副手空着(WEAPON 在 OFF_HAND 之前处理,这里读到的就是新主手)
+                EquipmentDef def = content.gear(gear.getGearCode());
+                if (!HomesteadHands.canHoldOff(def) || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+                    gear = null;
+                }
+            }
+            setWear(profile, userId, slot, gear == null ? null : gear.getId());
+        }
+        profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
+                ? HomesteadHands.OFF : HomesteadHands.MAIN);
+        profile.player.setActiveHand(activeHand(profile));
+    }
+
+    /**
+     * 快照 token → 实例:纯数字按旧快照的实例 id 取;蓝本编码则在同蓝本里挑强化最高的一件
+     * (同强化再看品质档、单体战力,最后取 id 大的),本套别的格子已经用掉的实例不再参与。
+     */
+    private HomesteadGear resolveInstance(Profile profile, String slot, String token, Set<Long> used) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        String family = familyOf(slot);
+        long legacyId = -1L;
+        try {
+            legacyId = Long.parseLong(token);
+        } catch (NumberFormatException ignored) {
+            // 不是数字 = 蓝本编码,走下面的同蓝本择优
+        }
+        HomesteadGear best = null;
+        for (HomesteadGear row : profile.gear) {
+            if (row.getId() == null || used.contains(row.getId())
+                    || (legacyId > 0 ? row.getId() != legacyId : !token.equals(row.getGearCode()))) {
+                continue;
+            }
+            EquipmentDef def = content.gear(row.getGearCode());
+            if (def == null || !family.equals(def.slot()) || !wearable(profile, def, row)) {
+                continue;
+            }
+            if (legacyId > 0) {
+                used.add(row.getId());
+                return row;
+            }
+            if (best == null || wearsBetter(row, best)) {
+                best = row;
+            }
+        }
+        if (best != null) {
+            used.add(best.getId());
+        }
+        return best;
+    }
+
+    /** 这格穿不穿得上:工艺档、在途升品、技能等级三道闸 */
+    private boolean wearable(Profile profile, EquipmentDef def, HomesteadGear row) {
+        return gearBand(def) <= profile.player.getGearCraftTier()
+                && !pending(profile, "ASCEND", String.valueOf(row.getId()))
+                && skillOf(profile, def.skill()).getLevel() >= def.requireLevel();
+    }
+
+    /** 同蓝本多件:强化高优先,其次品质档、单体战力,最后 id 大的(后拿到的那件) */
+    private boolean wearsBetter(HomesteadGear row, HomesteadGear other) {
+        if (nzInt(row.getEnhance()) != nzInt(other.getEnhance())) {
+            return nzInt(row.getEnhance()) > nzInt(other.getEnhance());
+        }
+        int star = rarityIndex(content.rarities(), qualityOf(row));
+        int rival = rarityIndex(content.rarities(), qualityOf(other));
+        if (star != rival) {
+            return star > rival;
+        }
+        int power = HomesteadBonus.powerOf(content, List.of(worn(row)));
+        int rivalPower = HomesteadBonus.powerOf(content, List.of(worn(other)));
+        if (power != rivalPower) {
+            return power > rivalPower;
+        }
+        return nz(row.getId()) > nz(other.getId());
+    }
+
+    /**
+     * 绑定技能:开工该技能(或打对应副本)时自动换这套,没绑的技能就用当前穿戴。
+     * 一门技能只归一套(别的套已绑同一门就报错),skill 传空 = 解绑。
+     */
+    @Transactional
+    public Map<String, Object> bindLoadout(Long userId, Long familyId, int index, String skill, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        HomesteadLoadout row = requireLoadout(profile, index);
+        String want = skill == null || skill.isBlank() ? "" : skill.trim();
+        if (!want.isEmpty()) {
+            if (content.skill(want) == null) {
+                throw new BizException(ResultCode.BAD_REQUEST, "没有这门技能");
+            }
+            for (HomesteadLoadout other : profile.loadouts) {
+                if (other != row && want.equals(other.getBindSkill())) {
+                    throw new BizException(ResultCode.BAD_REQUEST, "这门技能已经绑定了别的预设");
+                }
+            }
+        }
+        if (allowOp(userId, opId)) {
+            String value = want.isEmpty() ? null : want;
+            row.setBindSkill(value);
+            // MyBatis-Plus 默认跳过 null 字段,解绑要用显式 set 才能把列清空
+            loadoutMapper.update(null, new LambdaUpdateWrapper<HomesteadLoadout>()
+                    .eq(HomesteadLoadout::getId, row.getId())
+                    .set(HomesteadLoadout::getBindSkill, value));
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 开工/进副本前自动换装:该技能绑了预设就换上,没绑就保持当前穿戴 */
+    private void autoApplyBoundLoadout(Profile profile, Long userId, String skill) {
+        if (skill == null || skill.isBlank()) {
+            return;
+        }
+        for (HomesteadLoadout row : profile.loadouts) {
+            if (skill.equals(row.getBindSkill())) {
+                applyLoadoutInternal(profile, userId, row.getPayload());
+                return;
+            }
+        }
+    }
+
+    /**
+     * 全部属性(只读):装备/词条/套装/工具/副手/料理饮品/行囊/加冕/场地全部折进一组数字。
+     * 代表动作取该技能第一条动作(与副本同口径);skill 留空只折全局加成(卖价、离线上限等)。
+     */
+    public Map<String, Object> statSheet(Long userId, Long familyId, String skill) {
+        Profile profile = load(userId, familyId);
+        long nowMs = Instant.now().toEpochMilli();
+        SkillDef def = skill == null || skill.isBlank() ? null : content.skill(skill.trim());
+        List<ActionDef> actions = def == null ? List.of() : content.actionsOf(def.code());
+        ActionDef action = actions.isEmpty() ? null : actions.getFirst();
+        HomesteadBonus.Bonus bonus = effectiveBonus(profile, action, nowMs);
+        HomesteadDuel.Loadout loadout = combatLoadout(profile);
+        HomesteadDuel.CombatStats stats = loadout.stats();
+        int topLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
+        int level = Math.max(1, def == null ? topLevel : skillOf(profile, def.code()).getLevel());
+
+        Map<String, Object> combat = new LinkedHashMap<>();
+        combat.put("maxHp", HomesteadDuel.maxHp(Math.max(1, topLevel), loadout));
+        combat.put("mpMax", HomesteadDuel.playerMpMax(level));
+        combat.put("damage", HomesteadDuel.attack(level, loadout, bonus.powerBp()));
+        combat.put("speedBp", stats.speedBp());
+        combat.put("critBp", stats.critBp());
+        combat.put("hitBonusBp", stats.hitBonusBp());
+        combat.put("evadeBp", stats.evadeBp());
+        combat.put("physicalResistBp", stats.physicalResistBp());
+        combat.put("magicResistBp", stats.magicResistBp());
+        combat.put("interval", loadout.weapon() == null ? 12 : loadout.weapon().interval);
+
+        Map<String, Object> bonusView = new LinkedHashMap<>();
+        bonusView.put("speedBp", bonus.speedBp());
+        bonusView.put("xpBp", bonus.xpBp());
+        bonusView.put("yieldBp", bonus.yieldBp());
+        bonusView.put("rareBp", bonus.rareBp());
+        bonusView.put("efficiencyBp", bonus.efficiencyBp());
+        bonusView.put("sellBonusBp", bonus.sellBonusBp());
+        bonusView.put("powerBp", bonus.powerBp());
+        bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
+        bonusView.put("taskSpeedBp", bonus.taskSpeedBp());
+        bonusView.put("taskDamageBp", bonus.taskDamageBp());
+
+        HomesteadWorkHand hand = def == null ? null : HomesteadWorkHand.forSkill(def);
+        Map<String, Object> offhand = null;
+        if (hand != null) {
+            int rank = workRank(profile, hand);
+            offhand = new LinkedHashMap<>();
+            offhand.put("code", hand.name());
+            offhand.put("rank", rank);
+            offhand.put("bonusBp", rank * hand.perRankBp);
+        }
+        boolean crownTool = false;
+        if (action != null) {
+            ToolDef toolDef = content.toolForAction(action);
+            HomesteadTool toolRow = toolDef == null ? null : toolRow(profile, toolDef.code());
+            crownTool = toolRow != null && nzInt(toolRow.getCrowned()) > 0;
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("skill", def == null ? "" : def.code());
+        out.put("level", level);
+        out.put("attrs", attrView(HomesteadBonus.attrsOf(content, wornList(profile))));
+        out.put("power", HomesteadBonus.powerOf(content, wornList(profile)));
+        out.put("combat", combat);
+        out.put("bonus", bonusView);
+        out.put("crownedSets", new ArrayList<>(crownedSets(profile)));
+        out.put("offhand", offhand);
+        out.put("crownTool", crownTool);
+        return out;
+    }
+
+    /** 买第 3~50 套预设(前两套建号即有;6 套起每位 +15 万铜板) */
     @Transactional
     public Map<String, Object> buyLoadout(Long userId, Long familyId, int index, String opId) {
         Profile profile = load(userId, familyId);
@@ -1349,7 +1531,7 @@ public class HomesteadService {
         if (findLoadout(profile, index) != null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这个预设位已经有了");
         }
-        long price = HomesteadConst.LOADOUT_PRICES[index];
+        long price = HomesteadConst.loadoutPrice(index);
         if (price <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "这个预设位不用买");
         }
@@ -4362,6 +4544,8 @@ public class HomesteadService {
         int fee = monster == null ? region.entryFee() : 0;
         if (nz(profile.player.getCoins()) < fee) throw new BizException(ResultCode.BAD_REQUEST, "入场铜板不足");
         if (allowOp(userId, opId)) {
+            // 这门技能绑了预设就先换上;重放命中历史时已在上面提前返回,不会二次换装
+            autoApplyBoundLoadout(profile, userId, region.skill());
             long seed = HomesteadEngine.mix64(userId ^ ((long)regionCode.hashCode() << 32) ^ journal.seq);
             List<String> route = monster == null ? HomesteadDungeon.waves(region, seed) : List.of(monster);
             long perMs = HomesteadDungeon.travelMs(content, region, route, monster == null);
@@ -4770,14 +4954,19 @@ public class HomesteadService {
     }
 
     private List<Map<String, Object>> loadoutViews(Profile profile) {
+        ActionDef running = profile.player.getActionCode() == null ? null : content.action(profile.player.getActionCode());
+        String runningSkill = running == null ? null : running.skill();
         List<Map<String, Object>> out = new ArrayList<>();
         for (int index = 1; index <= HomesteadConst.MAX_LOADOUTS; index++) {
             HomesteadLoadout row = findLoadout(profile, index);
+            String bound = row == null || row.getBindSkill() == null ? "" : row.getBindSkill();
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("index", index);
             view.put("owned", row != null);
             view.put("name", row == null || row.getName() == null ? "" : row.getName());
-            view.put("price", HomesteadConst.LOADOUT_PRICES[index]);
+            view.put("price", HomesteadConst.loadoutPrice(index));
+            view.put("boundSkill", bound);
+            view.put("active", !bound.isEmpty() && bound.equals(runningSkill));
             view.put("items", row == null ? Map.of() : parsePayload(row.getPayload()));
             out.add(view);
         }
@@ -5775,7 +5964,7 @@ public class HomesteadService {
     private List<Long> loadoutPrices() {
         List<Long> prices = new ArrayList<>();
         for (int index = 1; index <= HomesteadConst.MAX_LOADOUTS; index++) {
-            prices.add(HomesteadConst.LOADOUT_PRICES[index]);
+            prices.add(HomesteadConst.loadoutPrice(index));
         }
         return prices;
     }
@@ -5968,25 +6157,27 @@ public class HomesteadService {
         return score;
     }
 
-    /** 当前穿戴 → 预设快照串(HEAD:12,RING_A:15;空着的格子不写) */
+    /** 当前穿戴 → 预设快照串(HEAD:RUNE_HELM,RING_A:15;存蓝本编码,同蓝本多件应用时自动挑强化最高的;空着的格子不写) */
     private String payloadOf(Profile profile) {
         StringBuilder sb = new StringBuilder();
         for (String slot : HomesteadConst.GEAR_SLOTS) {
             HomesteadWear row = wearRow(profile, slot);
-            if (row == null || row.getGearId() == null) {
+            HomesteadGear gear = row == null || row.getGearId() == null ? null : gearById(profile, row.getGearId());
+            if (gear == null || gear.getGearCode() == null || gear.getGearCode().isBlank()) {
                 continue;
             }
             if (sb.length() > 0) {
                 sb.append(',');
             }
-            sb.append(slot).append(':').append(row.getGearId());
+            sb.append(slot).append(':').append(gear.getGearCode());
         }
         if (HomesteadHands.OFF.equals(activeHand(profile))) sb.append(",ACTIVE_OFF");
         return sb.toString();
     }
 
-    private Map<String, Long> parsePayload(String raw) {
-        Map<String, Long> out = new LinkedHashMap<>();
+    /** 预设快照串 → 格子 → token(token 是蓝本编码;旧快照里是数字实例 id) */
+    private Map<String, String> parsePayload(String raw) {
+        Map<String, String> out = new LinkedHashMap<>();
         if (raw == null || raw.isBlank()) {
             return out;
         }
@@ -5999,10 +6190,9 @@ public class HomesteadService {
             if (!HomesteadConst.GEAR_SLOTS.contains(slot)) {
                 continue;
             }
-            try {
-                out.put(slot, Long.parseLong(part.substring(at + 1).trim()));
-            } catch (NumberFormatException ignored) {
-                // 坏数据跳过
+            String token = part.substring(at + 1).trim();
+            if (!token.isEmpty()) {
+                out.put(slot, token);
             }
         }
         return out;

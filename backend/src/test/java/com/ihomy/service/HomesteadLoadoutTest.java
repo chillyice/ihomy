@@ -1,0 +1,256 @@
+package com.ihomy.service;
+
+import com.ihomy.common.BizException;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.ihomy.entity.HomesteadBuff;
+import com.ihomy.entity.HomesteadGear;
+import com.ihomy.entity.HomesteadLoadout;
+import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadWear;
+import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.mapper.*;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.*;
+
+/**
+ * 换装预设:50 位价格曲线、快照存蓝本编码、同蓝本穿强化最高的、戒指两格不抢实例、
+ * 一门技能只归一套预设、开工绑定技能自动换装、全部属性快照与状态同口径。
+ * 只走 mock 装配,不依赖 Spring 上下文。
+ */
+class HomesteadLoadoutTest {
+    private static final long USER = 7L;
+    private final HomesteadContent content = new HomesteadContent();
+    private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
+    private final HomesteadItemMapper items = mock(HomesteadItemMapper.class);
+    private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
+    private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
+    private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
+    private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
+    private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
+    private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
+    private final HomesteadBuffMapper buffs = mock(HomesteadBuffMapper.class);
+    private final HomesteadService service = new HomesteadService(content, players, skills, items,
+            tools, gears, wear, mock(HomesteadBuildingMapper.class),
+            buffs, outfits, mock(HomesteadExpeditionMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
+            mock(StringRedisTemplate.class), mock(PointsService.class), new ObjectMapper());
+    private final HomesteadPlayer player = new HomesteadPlayer();
+
+    @BeforeEach
+    void loadPlayer() {
+        // LambdaUpdateWrapper 在纯 mock 环境下要先登记实体的表信息(不连库)
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadWear.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadLoadout.class);
+        player.setUserId(USER);
+        player.setLastSettleAt(LocalDateTime.now());
+        player.setCoins(400_000L);
+        // 工艺档拉满,免得蓝图被「阶不够」挡掉
+        player.setGearCraftTier(9);
+        when(players.selectByUserForUpdate(USER)).thenReturn(player);
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
+                skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
+                List.of(), buffs.selectList(null), outfits.selectList(null), List.of(), List.of(),
+                List.of(), List.of(), rareStats.selectList(null)));
+    }
+
+    @Test
+    void fiftySlotsFollowOnePriceCurve() {
+        assertEquals(0L, HomesteadConst.loadoutPrice(2), "前两套建号即有");
+        assertEquals(20_000L, HomesteadConst.loadoutPrice(3));
+        assertEquals(60_000L, HomesteadConst.loadoutPrice(4));
+        assertEquals(150_000L, HomesteadConst.loadoutPrice(5));
+        assertEquals(300_000L, HomesteadConst.loadoutPrice(6), "6 套起每位 +15 万");
+        assertEquals(6_900_000L, HomesteadConst.loadoutPrice(50), "第 50 套 15 万 × 46");
+    }
+
+    @Test
+    void buyingTheSixthSlotChargesTheStepPrice() {
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, ""), loadout(2, "")));
+
+        service.buyLoadout(USER, 1L, 6, null);
+
+        assertEquals(100_000L, player.getCoins(), "400000 − 300000");
+        verify(outfits).insert(any(HomesteadLoadout.class));
+    }
+
+    @Test
+    void savingStoresTheBlueprintCodeAndApplyingTakesTheBestEnhance() {
+        HomesteadLoadout slot = loadout(1, "");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        HomesteadGear weak = gear(22L, "STRAW_HAT", 1);
+        HomesteadGear strong = gear(21L, "STRAW_HAT", 3);
+        when(gears.selectList(any())).thenReturn(List.of(weak, strong));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        service.saveLoadout(USER, 1L, 1, "甲", null);
+        assertEquals("HEAD:STRAW_HAT", slot.getPayload(), "快照存蓝本编码,不绑死实例 id");
+
+        service.applyLoadout(USER, 1L, 1, null);
+        assertEquals("HEAD", gearView(21L).get("wornSlot"), "同蓝本多件穿强化最高的那件");
+        assertNull(gearView(22L).get("wornSlot"));
+    }
+
+    @Test
+    void legacyNumericPayloadStillResolvesByInstanceId() {
+        HomesteadLoadout slot = loadout(1, "HEAD:22");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1), gear(21L, "STRAW_HAT", 3)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", null)));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertEquals("HEAD", gearView(22L).get("wornSlot"), "旧快照里的数字仍是实例 id,不按强化择优");
+        assertNull(gearView(21L).get("wornSlot"));
+    }
+
+    @Test
+    void twoRingSlotsNeverTakeTheSameInstance() {
+        HomesteadLoadout slot = loadout(1, "RING_A:CHEESE_RING,RING_B:CHEESE_RING");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(31L, "CHEESE_RING", 0), gear(32L, "CHEESE_RING", 2)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("RING_A", null), worn("RING_B", null)));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertEquals("RING_A", gearView(32L).get("wornSlot"), "第一格拿强化最高的");
+        assertEquals("RING_B", gearView(31L).get("wornSlot"), "第二格顺延次优,不能抢同一件");
+    }
+
+    @Test
+    void oneSkillBelongsToOneLoadoutAndUnbindClearsTheColumn() {
+        HomesteadLoadout first = loadout(1, "");
+        HomesteadLoadout second = loadout(2, "");
+        when(outfits.selectList(any())).thenReturn(List.of(first, second));
+
+        service.bindLoadout(USER, 1L, 1, "FORAGE", null);
+        assertEquals("FORAGE", first.getBindSkill());
+
+        BizException taken = assertThrows(BizException.class,
+                () -> service.bindLoadout(USER, 1L, 2, "FORAGE", null));
+        assertEquals("这门技能已经绑定了别的预设", taken.getMessage());
+
+        BizException unknown = assertThrows(BizException.class,
+                () -> service.bindLoadout(USER, 1L, 2, "NOT_A_SKILL", null));
+        assertEquals("没有这门技能", unknown.getMessage());
+
+        service.bindLoadout(USER, 1L, 1, "", null);
+        assertNull(first.getBindSkill(), "skill 传空 = 解绑,列要写成 NULL");
+        verify(outfits, atLeast(2)).update(isNull(), any());
+    }
+
+    @Test
+    void startingABoundSkillWearsThatLoadout() {
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
+        slot.setBindSkill("FORAGE");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", null)));
+
+        service.startAction(USER, 1L, "PICK_BERRY", 1, null);
+
+        assertEquals("HEAD", gearView(21L).get("wornSlot"), "开工 FORAGE 绑定预设自动换上");
+        assertNull(gearView(22L).get("wornSlot"));
+    }
+
+    @Test
+    void startingAnUnboundSkillKeepsTheCurrentGear() {
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
+        slot.setBindSkill("FARM");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        service.startAction(USER, 1L, "PICK_BERRY", 1, null);
+
+        assertEquals("HEAD", gearView(22L).get("wornSlot"), "没绑这门技能就用当前穿戴");
+        assertNull(gearView(21L).get("wornSlot"));
+    }
+
+    @Test
+    void statSheetUsesTheSameNumbersAsTheState() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 21L)));
+        HomesteadBuff meal = new HomesteadBuff();
+        meal.setUserId(USER);
+        meal.setItemCode("BERRY_JAM");
+        meal.setKind("SPEED");
+        meal.setTarget("ALL");
+        meal.setBp(1_000);
+        meal.setExpireAt(LocalDateTime.now().plusHours(1));
+        when(buffs.selectList(any())).thenReturn(List.of(meal));
+
+        Map<String, Object> sheet = service.statSheet(USER, 1L, "");
+        Map<String, Object> state = service.state(USER, 1L);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> sheetBonus = (Map<String, Object>) sheet.get("bonus");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> stateBonus = (Map<String, Object>) state.get("bonus");
+        assertEquals(stateBonus.get("speedBp"), sheetBonus.get("speedBp"), "全局加成与状态快照同口径");
+        assertTrue(((Number) sheetBonus.get("speedBp")).intValue() >= 1_800, "草帽 8% + 料理 10%");
+        assertEquals(state.get("power"), sheet.get("power"));
+
+        Map<String, Object> hunt = service.statSheet(USER, 1L, "HUNT");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> campaign = (Map<String, Object>) state.get("campaign");
+        @SuppressWarnings("unchecked")
+        Map<String, Long> attack = (Map<String, Long>) campaign.get("attack");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> combat = (Map<String, Object>) hunt.get("combat");
+        assertEquals(attack.get("HUNT"), combat.get("damage"), "战斗技能的伤害与副本口径一致");
+        assertEquals(campaign.get("maxHp"), combat.get("maxHp"));
+    }
+
+    private Map<String, Object> gearView(long id) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) service.state(USER, 1L).get("gear");
+        return rows.stream().filter(row -> Long.valueOf(id).equals(row.get("id"))).findFirst().orElseThrow();
+    }
+
+    private static HomesteadLoadout loadout(int index, String payload) {
+        HomesteadLoadout row = new HomesteadLoadout();
+        row.setId((long) index);
+        row.setUserId(USER);
+        row.setSlotIndex(index);
+        row.setName("");
+        row.setPayload(payload);
+        return row;
+    }
+
+    private static HomesteadGear gear(Long id, String code, int enhance) {
+        HomesteadGear row = new HomesteadGear();
+        row.setId(id);
+        row.setUserId(USER);
+        row.setGearCode(code);
+        row.setQuality(HomesteadConst.QUALITY_COMMON);
+        row.setAffixes("");
+        row.setEnhance(enhance);
+        row.setWear(0);
+        row.setWornLevel(0);
+        row.setLocked(0);
+        return row;
+    }
+
+    private static HomesteadWear worn(String slot, Long gearId) {
+        HomesteadWear row = new HomesteadWear();
+        row.setUserId(USER);
+        row.setSlotCode(slot);
+        row.setGearId(gearId);
+        return row;
+    }
+}

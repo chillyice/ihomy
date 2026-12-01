@@ -144,6 +144,8 @@ export function useHomestead() {
   const toolOf = (action) => (action ? toolIndex.value['action:' + action.code] || toolIndex.value['skill:' + action.skill] || null : null)
   const gearFamilies = computed(() => content.value?.gearFamilies || [])
   const loadoutFree = computed(() => Number(content.value?.loadoutFree) || 2)
+  /** 换装预设上限(服务端 /content 下发,兜底取 50) */
+  const loadoutMax = computed(() => Number(content.value?.loadoutMax) || 50)
   const rerollCoins = computed(() => Number(content.value?.rerollCoins) || 0)
   const rerollQty = computed(() => Number(content.value?.rerollQty) || 0)
   const rerollCostText = computed(() =>
@@ -913,6 +915,8 @@ export function useHomestead() {
       name: row.name || '',
       price: Number(row.price) || 0,
       pieces: Object.keys(row.items || {}).length,
+      boundSkill: row.boundSkill || '',
+      active: !!row.active,
     })),
   )
 
@@ -2023,6 +2027,24 @@ export function useHomestead() {
   const saveLoadout = (index) => runOp((key) => homesteadApi.saveLoadout(index, (loadoutNames.value[index] || '').trim(), key))
   const applyLoadout = (index) => runOp((key) => homesteadApi.applyLoadout(index, key))
   const buyLoadout = (index) => runOp((key) => homesteadApi.buyLoadout(index, key))
+  /** 给预设绑技能(空串 = 解绑);这门技能开工或打对应副本时自动换这套 */
+  const bindLoadout = (index, skill) => runOp((key) => homesteadApi.bindLoadout(index, skill || '', key))
+
+  // ---------- 全部属性 ----------
+  /** 只读快照:服务端把装备/词条/套装/工具/副手/料理 buff/行囊/场地全折进 Bonus,界面不自己算 */
+  const statSheet = ref(null)
+  const statsLoading = ref(false)
+  const openGearStats = async (skill = '') => {
+    statsLoading.value = true
+    try {
+      const res = await homesteadApi.stats(skill || '')
+      if (res) statSheet.value = res
+    } catch {
+      // 只读快照失败不该打断装备操作
+    } finally {
+      statsLoading.value = false
+    }
+  }
 
   async function dismantleGear(row) {
     try {
@@ -2626,6 +2648,11 @@ export function useHomestead() {
     saveLoadout,
     applyLoadout,
     buyLoadout,
+    bindLoadout,
+    loadoutMax,
+    statSheet,
+    statsLoading,
+    openGearStats,
     dispatch,
     openReport,
     goBack,

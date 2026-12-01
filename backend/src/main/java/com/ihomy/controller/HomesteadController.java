@@ -335,6 +335,13 @@ public class HomesteadController {
         return Result.success(homesteadService.selectHand(user.getUserId(), user.getFamilyId(), slot, opId));
     }
 
+    @Operation(summary = "全部属性快照(装备/词条/套装/工具/副手/料理/行囊/加冕/场地全折进去)")
+    @GetMapping("/stats")
+    public Result<Map<String, Object>> stats(@RequestParam(required = false) String skill) {
+        LoginUser user = current();
+        return Result.success(homesteadService.statSheet(user.getUserId(), user.getFamilyId(), skill));
+    }
+
     @Operation(summary = "保存当前穿戴为预设")
     @PostMapping("/loadout")
     public Result<Map<String, Object>> saveLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
@@ -353,13 +360,22 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.indexOrOne(), opId));
     }
 
-    @Operation(summary = "购买预设位(第 3–5 套)")
+    @Operation(summary = "购买预设位(第 3–50 套)")
     @PostMapping("/loadout/buy")
     public Result<Map<String, Object>> buyLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.buyLoadout(
                 user.getUserId(), user.getFamilyId(), dto.indexOrOne(), opId));
+    }
+
+    @Operation(summary = "给预设绑定技能(开工该技能时自动换这套)")
+    @PostMapping("/loadout/bind")
+    public Result<Map<String, Object>> bindLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.bindLoadout(
+                user.getUserId(), user.getFamilyId(), dto.indexOrOne(), dto.getSkill(), opId));
     }
 
     @Operation(summary = "派遣一趟探险")

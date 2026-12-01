@@ -1,6 +1,20 @@
 <template>
   <details class="hs-outfit">
     <summary>{{ $t('games.homestead.hands.title') }} · {{ summary }}</summary>
+    <!-- 干活时想换套装:挑一套带上,不必回装备页 -->
+    <div v-if="loadouts.length" class="hs-quick-loadout">
+      <select v-model="picked" :aria-label="$t('games.homestead.gear.quickLoadout')">
+        <option value="">{{ $t('games.homestead.gear.quickPick') }}</option>
+        <option v-for="row in loadouts" :key="row.index" :value="String(row.index)">
+          {{ row.name || $t('games.homestead.gear.loadoutN', { n: row.index }) }}
+          <template v-if="row.boundSkill">· {{ skillName(row.boundSkill) }}</template>
+          <template v-if="row.active">· {{ $t('games.homestead.gear.activeNow') }}</template>
+        </option>
+      </select>
+      <button type="button" class="hs-mini is-main" :disabled="busy || !picked" @click="applyPicked">
+        {{ $t('games.homestead.gear.loadoutApply') }}
+      </button>
+    </div>
     <div class="hs-work-choices">
       <button
         v-for="mode in ['work', 'combat']"
@@ -64,17 +78,27 @@ const props = defineProps({
   slotRows: Array,
   selectHand: Function,
   craftWorkHand: Function,
+  loadoutRows: { type: Array, default: () => [] },
+  skills: { type: Array, default: () => [] },
+  applyLoadout: Function,
 })
 const { t } = useI18n()
 const override = ref('')
+const picked = ref('')
 watch([() => props.pane, () => props.workHands.group], () => {
   override.value = ''
 })
-const view = computed(
-  () => override.value || (props.pane === 'GEAR' || props.pane === 'DUNGEON' || props.workHands.group === 'combat' ? 'combat' : 'work'),
-)
+const view = computed(() => override.value || (props.pane === 'DUNGEON' || props.workHands.group === 'combat' ? 'combat' : 'work'))
 const hands = computed(() => props.slotRows.filter((row) => row.code === 'WEAPON' || row.code === 'OFF_HAND'))
-const recipes = computed(() => (props.pane === 'GEAR' || !props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
+const recipes = computed(() => (!props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
+/** 只能换「有件数」的预设;空预设换上等于全脱,不给这个口子 */
+const loadouts = computed(() => props.loadoutRows.filter((row) => row.owned && row.pieces > 0))
+const skillName = (code) => props.skills.find((row) => row.code === code)?.name || code
+function applyPicked() {
+  if (!picked.value) return
+  props.applyLoadout?.(Number(picked.value))
+  picked.value = ''
+}
 const summary = computed(() =>
   view.value === 'combat'
     ? hands.value.find((row) => row.active)?.gear?.name || t('games.homestead.attackTypes.UNARMED')
@@ -108,5 +132,14 @@ const summary = computed(() =>
 }
 .hs-hand-recipe p {
   margin-block: 0.3rem;
+}
+.hs-quick-loadout {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.hs-quick-loadout select {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 </style>

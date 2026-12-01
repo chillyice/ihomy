@@ -106,16 +106,6 @@
     <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
     <ItemTiles :rows="ownedGearRows" selected="" :label="$t('games.homestead.category.GEAR')" @select="pickOwned" />
   </section>
-  <CarryDock
-    v-if="!serviceMode && carryBags.length"
-    :bags="carryBags"
-    :carryables="carryables"
-    :auto-used-text="carryAutoText"
-    :busy="busy"
-    @pack="packCarry"
-    @unpack="unpackCarry"
-    @use="useCarry"
-  />
 
   <section v-if="!serviceMode && marketOrders.length" class="hs-market">
     <h2 class="hs-pane-title">
@@ -134,8 +124,7 @@
 </template>
 
 <script setup>
-// 物品页:随身段 + 赶集 + 背包分组。卖/用都开数量选择器,随身装填走 CarryDock 事件。
-import CarryDock from '@/components/games/CarryDock.vue'
+// 物品页:赶集 + 背包分组。卖/用都开数量选择器;随身行囊在装备页。
 import QtyPicker from '@/components/games/QtyPicker.vue'
 
 import ItemTiles from './ItemTiles.vue'
@@ -149,9 +138,6 @@ const emit = defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
   bagGroups: null,
   busy: null,
-  carryAutoText: null,
-  carryBags: null,
-  carryables: null,
   coins: null,
   compact: null,
   confirmQty: null,
@@ -162,13 +148,10 @@ const props = defineProps({
   marketResetText: null,
   openQty: null,
   redeemFind: Function,
-  packCarry: null,
   pane: null,
   qtyMax: null,
   qtyPanel: null,
   qtyValue: null,
-  unpackCarry: null,
-  useCarry: null,
   serviceMode: { type: String, default: '' },
   serviceEtaText: Function,
   toolRows: { type: Array, default: () => [] },

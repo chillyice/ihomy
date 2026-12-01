@@ -173,8 +173,19 @@
             </div>
           </details>
           <FieldKit
-            v-if="['WORK', 'GEAR', 'DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
-            v-bind="{ busy, pane, workHands, offhandRows, slotRows, selectHand, craftWorkHand }"
+            v-if="['WORK', 'DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
+            v-bind="{
+              busy,
+              pane,
+              workHands,
+              offhandRows,
+              slotRows,
+              selectHand,
+              craftWorkHand,
+              loadoutRows,
+              skills: skillRows,
+              applyLoadout,
+            }"
           />
           <CurrentWork
             v-if="!textMode && (currentAction || serviceJob || pane === 'WORK')"
@@ -290,9 +301,6 @@
             v-bind="{
               bagGroups,
               busy,
-              carryAutoText,
-              carryBags,
-              carryables,
               coins,
               compact,
               confirmQty,
@@ -303,24 +311,20 @@
               marketResetText,
               openQty,
               redeemFind,
-              packCarry,
               qtyMax,
               qtyPanel,
               qtyValue,
               serviceEtaText,
-              unpackCarry,
-              useCarry,
             }"
             v-model:qty-value="qtyValue"
             @inspect="inspectItem"
           />
           <CodexPane v-else-if="pane === 'CODEX'" :entries="codex" @inspect="inspectItem" />
           <GearPane
-            :item-name="itemName"
-            @inspect="inspectItem"
             v-else-if="pane === 'GEAR'"
+            :item-name="itemName"
             :attribute-summary="attributeSummary"
-            :tools="ownedTools"
+            :slot-name="slotName"
             v-bind="{
               AUTO_FOCUS,
               applyLoadout,
@@ -329,45 +333,59 @@
               ascendPanel,
               ascendPick,
               autoWear,
+              bindLoadout,
+              buffRows,
+              buildingRows,
               busy,
               buyLoadout,
+              carryAutoText,
+              carryBags,
+              carryables,
               coins,
               compact,
               confirmAscend,
+              craftWorkHand,
               crownMeta,
               crownSet,
-              crownTool,
-              crownToolCostText,
               crownSetCostText,
               dismantleGear,
               filterFamily,
               gearFamilies,
+              gearInstRows,
               gearRows,
-              sellTotal: gearSellable,
-              index,
-              loadoutFree,
+              loadoutMax,
               loadoutNames,
               loadoutRows,
+              offhandRows,
               openAscend,
+              openGearStats,
+              packCarry,
               power,
               refineCostText,
               refineGear,
               rerollCostText,
               rerollGear,
               saveLoadout,
+              selectHand,
               sellGear,
+              sellTotal: gearSellable,
               setLoadoutName,
               setRows,
-              slotName,
+              skills: skillRows,
               slotRows,
+              statSheet,
+              statsLoading,
               toggleLock,
               togglePad,
+              unpackCarry,
               unwearInstance,
-              unwearSlot,
+              useCarry,
               wearGear,
+              workHands,
             }"
             v-model:filter-family="filterFamily"
             v-model:ascend-panel="ascendPanel"
+            @inspect="inspectItem"
           />
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
@@ -537,11 +555,9 @@ const {
   index,
   compact,
   gearFamilies,
-  loadoutFree,
   rerollCostText,
   refineCostText,
   crownMeta,
-  crownToolCostText,
   crownSetCostText,
   itemName,
   slotName,
@@ -659,17 +675,20 @@ const {
   enhanceToolRow,
   repairTool,
   wearGear,
-  unwearSlot,
   unwearInstance,
   toggleLock,
   rerollGear,
   refineGear,
-  crownTool,
   crownSet,
   autoWear,
   saveLoadout,
   applyLoadout,
   buyLoadout,
+  bindLoadout,
+  loadoutMax,
+  statSheet,
+  statsLoading,
+  openGearStats,
   dispatch,
   openReport,
   goBack,
@@ -1474,19 +1493,58 @@ watch([activeSkill, pane, textMode], () => {
   color: var(--color-text-tertiary);
 }
 
-/* 12 个穿戴格:品质色只上在名字上,格子本身保持纸面 */
-.hs-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+/* 纸娃娃:左列 / 人形剪影 / 右列,底行两只手;格子只借形状,品质色仍上在名字上 */
+.hs-doll {
+  display: flex;
+  flex-direction: column;
   gap: 5px;
 }
-.hs-slot {
+.hs-doll-views {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hs-doll-hint {
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.hs-doll-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+  gap: 5px;
+  align-items: stretch;
+}
+.hs-doll-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hs-doll-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  color: var(--color-text-tertiary);
+  opacity: 0.5;
+}
+.hs-doll-figure svg {
+  width: 100%;
+  height: 100%;
+  max-height: 230px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hs-doll-slot {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  min-height: 54px;
-  padding: 5px 7px;
+  gap: 1px;
+  min-height: 42px;
+  padding: 4px 6px;
   border: 1px dashed var(--color-border);
   border-radius: 8px;
   background: rgb(var(--color-card-rgb) / 35%);
@@ -1495,51 +1553,97 @@ watch([activeSkill, pane, textMode], () => {
   text-align: left;
   cursor: pointer;
 }
-.hs-slot.is-filled {
+.hs-doll-slot.is-filled {
   border-style: solid;
   border-color: var(--gs-accent);
   background: rgb(var(--color-brand-rgb) / 8%);
 }
-.hs-slot-name {
+.hs-doll-slot.is-on {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: 1px;
+}
+.hs-doll-slot.is-reserved {
+  opacity: 0.62;
+}
+.hs-doll-name {
   font-size: 10px;
   color: var(--color-text-tertiary);
 }
-.hs-slot-gear {
+.hs-doll-gear {
   max-width: 100%;
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hs-slot-power {
-  font-size: 10px;
+.hs-doll-empty {
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+.hs-doll-meta {
+  font-size: 9.5px;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.hs-slot-empty {
+.hs-doll-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.hs-hand-recipes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hs-hand-recipe p {
+  margin-block: 0.25rem;
+}
+
+/* 选中格详情:一件的完整信息 + 同部位候选 */
+.hs-doll-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: rgb(var(--color-card-rgb) / 40%);
+  font-size: 11.5px;
+}
+.hs-doll-detail p {
+  margin: 0;
+}
+.hs-doll-detail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hs-doll-detail-title {
+  margin: 4px 0 0;
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 /* 品质色板:普通到秘闻五档,只用既有语义色,不新增自定义属性 */
 .hs-q.is-common,
-.hs-slot-gear.is-common {
+.hs-doll-gear.is-common {
   color: var(--color-text-secondary);
 }
 .hs-q.is-fine,
-.hs-slot-gear.is-fine {
+.hs-doll-gear.is-fine {
   color: var(--color-green);
 }
 .hs-q.is-rare,
-.hs-slot-gear.is-rare {
+.hs-doll-gear.is-rare {
   color: var(--gs-accent);
 }
 .hs-q.is-epic,
-.hs-slot-gear.is-epic {
+.hs-doll-gear.is-epic {
   color: var(--color-warning);
 }
 .hs-q.is-legendary,
-.hs-slot-gear.is-legendary {
+.hs-doll-gear.is-legendary {
   color: var(--color-danger);
 }
 
@@ -1551,9 +1655,9 @@ watch([activeSkill, pane, textMode], () => {
   flex-direction: column;
   gap: 5px;
 }
-.hs-loadout-grid {
+.hs-loadout-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 5px;
 }
 .hs-loadout {
@@ -1569,6 +1673,10 @@ watch([activeSkill, pane, textMode], () => {
   border-style: dashed;
   opacity: 0.8;
 }
+.hs-loadout.is-active {
+  border-color: var(--gs-accent);
+  background: rgb(var(--color-brand-rgb) / 8%);
+}
 .hs-loadout-head {
   display: flex;
   align-items: baseline;
@@ -1578,6 +1686,16 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-loadout-head span {
   font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.hs-loadout-on {
+  color: var(--gs-accent);
+  font-weight: 600;
+}
+.hs-loadout-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
   color: var(--color-text-tertiary);
 }
 .hs-loadout-name {
@@ -1596,6 +1714,24 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-loadout-acts .hs-mini {
   flex: 1 1 0;
+}
+.hs-loadout-bind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+}
+.hs-loadout-bind select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: rgb(var(--color-card-rgb) / 60%);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
 }
 
 /* 套装进度 */
@@ -2376,6 +2512,13 @@ watch([activeSkill, pane, textMode], () => {
   .hs-region-grid,
   .hs-taskgear {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  }
+  /* 窄屏放不下人形:左右两列直接并成两栏,主手副手仍在底行 */
+  .hs-doll-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hs-doll-figure {
+    display: none;
   }
 }
 </style>

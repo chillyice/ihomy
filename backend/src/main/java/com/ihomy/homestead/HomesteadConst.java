@@ -173,9 +173,18 @@ public final class HomesteadConst {
     /** 免费预设套数(建号即有) */
     public static final int LOADOUT_FREE = 2;
     /** 可拥有的预设上限 */
-    public static final int MAX_LOADOUTS = 5;
-    /** 第 3~5 套的解锁价(下标 = 套号,0 号占位) */
+    public static final int MAX_LOADOUTS = 50;
+    /** 第 3~5 套的解锁价(下标 = 套号,0 号占位);6 起按 +15 万/位 递进 */
     public static final long[] LOADOUT_PRICES = {0L, 0L, 0L, 20_000L, 60_000L, 150_000L};
+    /** 6 套之后的每套加价 */
+    public static final long LOADOUT_STEP_COINS = 150_000L;
+
+    /** 某套预设的解锁价:2 以内免费;3~5 沿用旧价;6 起 15 万 × (index − 4)(6→30 万 … 50→690 万) */
+    public static long loadoutPrice(int index) {
+        if (index <= LOADOUT_FREE) return 0L;
+        if (index < LOADOUT_PRICES.length) return LOADOUT_PRICES[index];
+        return LOADOUT_STEP_COINS * (index - 4);
+    }
 
     // ---------------------------------------------------------------- 其他花费
 
