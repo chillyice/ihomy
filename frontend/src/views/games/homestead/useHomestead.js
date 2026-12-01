@@ -53,7 +53,7 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { itemRoutes } from '@/utils/games/homesteadItems.js'
-import { codexEntries } from '@/utils/games/homesteadCodex.js'
+import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
 export function useHomestead() {
@@ -229,6 +229,8 @@ export function useHomestead() {
     for (const row of state.value?.gear || []) out[row.code] = (out[row.code] || 0) + 1
     return out
   })
+  /** 图鉴用:每个蓝本已持有实例里的最高卖价(价由服务端下发,前端只取最大值) */
+  const gearBestSell = computed(() => bestSellByCode(state.value?.gear))
   const levelOf = (skillCode) => levelBySkill.value[skillCode] || 1
   const buildingLevel = (code) => (code ? levelByBuilding.value[code] || 0 : 0)
   /** 服务端折叠好的当前动作加成(工具 + 穿戴 + 场地 + 生效 buff) */
@@ -505,9 +507,10 @@ export function useHomestead() {
       uses: [t('games.homestead.codex.toolUse', { skill: skillName(tool.skill) })],
     }
   }
-  /** 装备详情:部位/套装/战力/效果在前,来源区分制造与掉落,用途给强化与分解 */
+  /** 装备详情:部位/套装/战力/效果在前,来源区分制造与掉落,用途给强化、分解与卖出 */
   const gearGuide = (gear) => {
     const owned = ownedByCode.value[gear.code] || 0
+    const bestSell = gearBestSell.value[gear.code] || 0
     const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
     return {
       name: pickName(gear, locale.value),
@@ -518,10 +521,11 @@ export function useHomestead() {
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
+        bestSell > 0 ? t('games.homestead.codex.gearSellRef', { n: compact(bestSell) }) : '',
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
       sources: [gear.source === 'DROP' ? t('games.homestead.guide.dungeon') : t('games.homestead.guide.craft')],
-      uses: [t('games.homestead.guide.enhance'), t('games.homestead.guide.dismantle')],
+      uses: [t('games.homestead.guide.enhance'), t('games.homestead.guide.dismantle'), t('games.homestead.guide.sellGear')],
     }
   }
   const guide = computed(() => {
@@ -1019,6 +1023,9 @@ export function useHomestead() {
       .filter((row) => filterFamily.value === 'ALL' || row.family === filterFamily.value)
       .sort((a, b) => b.power - a.power || a.id - b.id),
   )
+
+  /** 一键估价:没穿、没锁、没有进行中升品的装备才卖得掉,合计按服务端下发的卖价累加 */
+  const gearSellable = computed(() => sellableGear(gearInstRows.value))
 
   // 升品面板:一次只开一件,垫子从同部位同品质里选两件
   const ascendPanel = ref(0)
@@ -2364,6 +2371,7 @@ export function useHomestead() {
     inspectItem,
     serviceFinds,
     gearInstRows,
+    gearSellable,
     locale,
     shellEl,
     isFullscreen,

@@ -113,3 +113,27 @@ export function codexCounts(entries) {
     ownedGears: count('GEAR', true),
   }
 }
+
+/** 卖价参考:每个蓝本已持有实例里的最高卖价(卖价由服务端下发,前端只取最大值) */
+export function bestSellByCode(gearRows) {
+  const out = {}
+  for (const row of gearRows || []) {
+    const price = Number(row?.sellPrice) || 0
+    if (!row?.code || price <= 0) continue
+    out[row.code] = Math.max(out[row.code] || 0, price)
+  }
+  return out
+}
+
+/** 一键估价:穿在身上的、锁着的、还有升品在做的都卖不掉,只累加能卖的那部分 */
+export function sellableGear(rows) {
+  let count = 0
+  let coins = 0
+  for (const row of rows || []) {
+    const price = Number(row?.sellPrice) || 0
+    if (row?.wornSlot || row?.locked || row?.pending || price <= 0) continue
+    count += 1
+    coins += price
+  }
+  return { count, coins }
+}

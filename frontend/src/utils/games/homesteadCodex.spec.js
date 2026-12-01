@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codexCounts, codexEntries, filterCodex, groupCodex } from './homesteadCodex.js'
+import { bestSellByCode, codexCounts, codexEntries, filterCodex, groupCodex, sellableGear } from './homesteadCodex.js'
 
 const content = {
   items: [
@@ -74,5 +74,31 @@ describe('homestead codex entries', () => {
     expect(codexEntries(null, null)).toEqual([])
     expect(groupCodex(filterCodex([], 'ALL', ''))).toEqual([])
     expect(codexCounts([])).toEqual({ items: 0, tools: 0, gears: 0, ownedItems: 0, ownedTools: 0, ownedGears: 0 })
+  })
+})
+
+describe('homestead gear sell reference', () => {
+  it('keeps the best sell price per blueprint', () => {
+    const rows = bestSellByCode([
+      { code: 'STRAW_HAT', sellPrice: 30 },
+      { code: 'STRAW_HAT', sellPrice: 204 },
+      { code: 'IRON_SWORD', sellPrice: 0 },
+      { sellPrice: 999 },
+    ])
+    expect(rows).toEqual({ STRAW_HAT: 204 })
+    expect(bestSellByCode(null)).toEqual({})
+  })
+
+  it('only values gear that can actually be sold', () => {
+    const rows = sellableGear([
+      { sellPrice: 30 },
+      { sellPrice: 45 },
+      { sellPrice: 60, wornSlot: 'HEAD' },
+      { sellPrice: 90, locked: true },
+      { sellPrice: 120, pending: '升品中' },
+      { sellPrice: 0 },
+    ])
+    expect(rows).toEqual({ count: 2, coins: 75 })
+    expect(sellableGear([])).toEqual({ count: 0, coins: 0 })
   })
 })

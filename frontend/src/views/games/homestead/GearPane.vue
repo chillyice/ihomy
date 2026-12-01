@@ -5,6 +5,10 @@
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
         <span v-if="attributeSummary" class="hs-now-sub">{{ attributeSummary }}</span>
+        <!-- 一键估价:只统计能卖的(没穿、没锁、没有进行中的升品),不提供批量卖出 -->
+        <span v-if="sellTotal?.count" class="hs-now-sub" :title="$t('games.homestead.gear.sellTotalHint')">
+          {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
+        </span>
       </div>
     </div>
     <div class="hs-auto">
@@ -47,7 +51,8 @@
     <p v-if="!tools.length" class="hs-empty">{{ $t('games.homestead.workshop.noTools') }}</p>
     <div class="hs-slots">
       <div v-for="tool in tools" :key="tool.code" class="hs-slot is-filled">
-        <span class="hs-slot-name">{{ tool.skillName }}</span><b>{{ tool.name }}</b>
+        <span class="hs-slot-name">{{ tool.skillName }}</span
+        ><b>{{ tool.name }}</b>
         <small>{{ $t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) }} · +{{ tool.enhance }}</small>
         <button v-if="tool.canCrown" class="hs-mini" :title="crownToolCostText" :disabled="busy || !tool.crownOk" @click="crownTool(tool)">
           {{ $t('games.homestead.gear.crownTool') }}
@@ -324,6 +329,7 @@ defineProps({
   rerollGear: null,
   saveLoadout: null,
   sellGear: null,
+  sellTotal: null,
   setLoadoutName: null,
   setRows: null,
   slotName: null,
