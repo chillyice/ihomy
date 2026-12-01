@@ -508,6 +508,26 @@ class HomesteadConstructionTest {
     }
 
     @Test
+    void taskGearAscendsWithoutPadsAndRefusesPadMaterial() {
+        var badge = new com.ihomy.entity.HomesteadGear();
+        badge.setId(9L);
+        badge.setGearCode("TASK_BADGE");
+        badge.setQuality("COMMON");
+        when(gears.selectList(any())).thenReturn(List.of(badge));
+        stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6)));
+        // 任务装备是三件孤品,升阶不收垫子,只收磨石与铜板
+        service.ascendGear(USER, 1L, 9L, List.of(), null);
+        var work = currentProject();
+        assertEquals("ASCEND", work.kind());
+        assertEquals(2 * DAY, work.finishAt() - work.startedAt());
+        assertEquals(2000000L - 6000L, player.getCoins());
+        finish(work);
+        assertEquals("FINE", badge.getQuality());
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.ascendGear(USER, 1L, 9L, List.of(2L, 3L), null), "任务装备升阶不用垫子");
+    }
+
+    @Test
     void offlineProductionUsesEachCompletedLevelForItsOwnInterval() {
         long finish = Instant.now().minusSeconds(1800).toEpochMilli();
         long start = finish - 1800000;

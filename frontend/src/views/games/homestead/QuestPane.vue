@@ -30,7 +30,11 @@
     <span>{{ $t('games.homestead.quest.taskGear') }}</span>
     <em>{{ $t('games.homestead.quest.taskGearHint', { n: bpToPercent(questInfo.setRewardBp) }) }}</em>
   </h2>
-  <TaskGearStrip v-bind="{ busy, slotName, taskGearRows, unwearTaskGear, wearTaskGear }" />
+  <TaskGearStrip
+    v-bind="{ busy, slotName, taskGearRows, unwearTaskGear, wearTaskGear }"
+    @enhance="$emit('enhance', $event)"
+    @ascend="$emit('ascend', $event)"
+  />
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.quest.boardTitle') }}</span>
@@ -164,4 +168,5 @@ defineProps({
   unwearTaskGear: null,
   wearTaskGear: null,
 })
+defineEmits(['enhance', 'ascend'])
 </script>

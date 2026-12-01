@@ -1150,6 +1150,7 @@ public class HomesteadService {
      * 升品:同家族 3 件同品质合成高一档(基底 1 件 + 垫子 2 件,净损 2 件),上限 EPIC。
      * 基底保留强化 / 磨损,词缀按新品质重掷(品质高一档词缀条数也变多);
      * 锁定或穿在身上的都不能参与,垫子必须是同一部位家族、同一品质。
+     * 任务装备三件各只有一件,没有同款可当垫子,升阶不收垫子、只收磨石与铜板。
      */
     @Transactional
     public Map<String, Object> ascendGear(Long userId, Long familyId, Long gearId,
@@ -1173,9 +1174,14 @@ public class HomesteadService {
         if (HomesteadConst.QUALITY_LEGENDARY.equals(next.code())) {
             throw new BizException(ResultCode.BAD_REQUEST, "传说品质只能靠掉落,升品到史诗封顶");
         }
+        // 任务装备是三件孤品,没有同款可当垫子:升阶不收垫子,只收磨石与铜板
+        boolean taskGear = HomesteadConst.SOURCE_TASK.equals(baseDef.source());
+        int needPads = taskGear ? 0 : HomesteadConst.ASCEND_MATERIALS;
         List<Long> pads = materialIds == null ? List.of() : materialIds;
-        if (pads.size() != HomesteadConst.ASCEND_MATERIALS) {
-            throw new BizException(ResultCode.BAD_REQUEST, "升品要带 2 件同家族同品质的垫子");
+        if (pads.size() != needPads) {
+            throw new BizException(ResultCode.BAD_REQUEST, taskGear
+                    ? "任务装备只有一件,升阶不用垫子"
+                    : "升品要带 2 件同家族同品质的垫子");
         }
         Set<Long> seen = new HashSet<>();
         List<HomesteadGear> consumed = new ArrayList<>();
@@ -4913,6 +4919,9 @@ public class HomesteadService {
         view.put("refine", row.getRefine() == null ? "" : row.getRefine());
         int nextQuality = rarityIndex(content.rarities(), qualityOf(row)) + 1;
         if (def != null && nextQuality >= 1 && nextQuality <= 3) view.put("ascendCost", ascendCost(HomesteadTier.of(def.requireLevel()), nextQuality));
+        // 升品要几件垫子:任务装备是孤品,升阶不用垫子
+        view.put("ascendMaterials", def != null && HomesteadConst.SOURCE_TASK.equals(def.source())
+                ? 0 : HomesteadConst.ASCEND_MATERIALS);
         view.put("wornSlot", wornSlotOf(profile, row.getId()));
         view.put("sellPrice", def == null ? 0L : gearSellPrice(sellBonus, row, def));
         return view;

@@ -1035,6 +1035,8 @@ export function useHomestead() {
         band: def.band,
         bandOk,
         ascendCost: row.ascendCost,
+        // 升品要几件垫子:普通装备 2 件,任务装备是孤品升阶不用垫子
+        ascendMaterials: Number(row.ascendMaterials ?? 2),
         ascendReady: !!row.ascendCost && ascendGap.ok,
         ascendLack: lackTextOf(ascendGap),
         canWear: levelOk && bandOk && !pending,
@@ -1074,6 +1076,8 @@ export function useHomestead() {
   // 升品面板:一次只开一件,垫子从同部位同品质里选两件
   const ascendPanel = ref(0)
   const ascendPick = ref([])
+  // 强化页预选:任务装备条的「强化」按钮把实例 id 带过去
+  const enhanceFocus = ref(0)
   const ascendPads = computed(() => {
     if (!ascendPanel.value) return []
     const base = gearInstRows.value.find((row) => row.id === ascendPanel.value)
@@ -1100,7 +1104,8 @@ export function useHomestead() {
       : ''
   })
   function confirmAscend(row) {
-    if (ascendPick.value.length !== 2) return
+    const need = Number(row.ascendMaterials ?? 2)
+    if (ascendPick.value.length !== need) return
     const ids = [...ascendPick.value]
     ascendPanel.value = 0
     ascendPick.value = []
@@ -1311,6 +1316,18 @@ export function useHomestead() {
   })
   const taskGearRows = computed(() => {
     const gearRows = state.value?.gear || []
+    const fullOf = (id) => gearInstRows.value.find((one) => one.id === id) || null
+    // 任务装备条上顺手带品质与强化,「强化」「升阶」入口据此判断能不能点
+    const stripOf = (one) => {
+      const full = fullOf(one.id)
+      return {
+        id: one.id,
+        name: full ? full.name : pickName(gearMap.value[one.code], locale.value),
+        enhance: full ? full.enhance : Number(one.enhance) || 0,
+        qualityText: full ? full.qualityText : '',
+        canAscend: !!full && !full.ascendTop,
+      }
+    }
     return (questInfo.value.taskGear || []).map((slot) => {
       const wornRow = slot.gearId ? gearRows.find((one) => one.id === slot.gearId) : null
       const owned = gearRows
@@ -1318,21 +1335,11 @@ export function useHomestead() {
           const def = gearMap.value[one.code]
           return def && def.slot === slot.slot && !one.wornSlot
         })
-        .map((one) => ({
-          id: one.id,
-          name: pickName(gearMap.value[one.code], locale.value),
-          enhance: Number(one.enhance) || 0,
-        }))
+        .map(stripOf)
       return {
         slot: slot.slot,
         slotName: t('games.homestead.quest.gearSlot.' + slot.slot),
-        worn: wornRow
-          ? {
-              id: wornRow.id,
-              name: pickName(gearMap.value[wornRow.code], locale.value),
-              enhance: Number(wornRow.enhance) || 0,
-            }
-          : null,
+        worn: wornRow ? stripOf(wornRow) : null,
         owned,
       }
     })
@@ -2587,6 +2594,8 @@ export function useHomestead() {
     togglePad,
     ascendCostText,
     confirmAscend,
+    // 强化页的预选实例(任务装备条点「强化」时带过去,页内选中后当次用完即清)
+    enhanceFocus,
     craftRows,
     research,
     researchGear,

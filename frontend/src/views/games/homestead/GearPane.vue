@@ -358,10 +358,10 @@
             type="button"
             class="hs-mini"
             :disabled="busy || !row.ascendBase"
-            :title="$t('games.homestead.enhance.ascendHint')"
+            :title="row.ascendMaterials ? $t('games.homestead.enhance.ascendHint') : $t('games.homestead.enhance.ascendTaskHint')"
             @click="openAscend(row)"
           >
-            {{ $t('games.homestead.enhance.ascend') }}
+            {{ row.ascendMaterials ? $t('games.homestead.enhance.ascend') : $t('games.homestead.enhance.ascendTask') }}
           </button>
           <button
             type="button"
@@ -428,29 +428,32 @@
             {{ itemName(m.item) }} ×{{ m.qty }}
           </button>
           <p v-if="row.ascendLack" class="hs-short">{{ $t('games.homestead.costLack', { list: row.ascendLack }) }}</p>
-          <p>{{ $t('games.homestead.enhance.ascendHint') }}</p>
-          <p v-if="!ascendPads.length" class="hs-empty">{{ $t('games.homestead.enhance.ascendNone') }}</p>
-          <div v-else class="hs-ascend-list">
-            <button
-              v-for="pad in ascendPads"
-              :key="pad.id"
-              type="button"
-              class="hs-filter-chip"
-              :class="{ 'is-on': ascendPick.includes(pad.id) }"
-              :aria-pressed="ascendPick.includes(pad.id)"
-              @click="togglePad(pad.id)"
-            >
-              {{ pad.name }} · +{{ pad.enhance }}
-            </button>
-          </div>
+          <p v-if="row.ascendMaterials === 0">{{ $t('games.homestead.enhance.ascendTaskHint') }}</p>
+          <template v-else>
+            <p>{{ $t('games.homestead.enhance.ascendHint') }}</p>
+            <p v-if="!ascendPads.length" class="hs-empty">{{ $t('games.homestead.enhance.ascendNone') }}</p>
+            <div v-else class="hs-ascend-list">
+              <button
+                v-for="pad in ascendPads"
+                :key="pad.id"
+                type="button"
+                class="hs-filter-chip"
+                :class="{ 'is-on': ascendPick.includes(pad.id) }"
+                :aria-pressed="ascendPick.includes(pad.id)"
+                @click="togglePad(pad.id)"
+              >
+                {{ pad.name }} · +{{ pad.enhance }}
+              </button>
+            </div>
+          </template>
           <div class="hs-ascend-acts">
             <button
               type="button"
               class="hs-mini is-main"
-              :disabled="busy || !row.ascendReady || ascendPick.length !== 2"
+              :disabled="busy || !row.ascendReady || ascendPick.length !== row.ascendMaterials"
               @click="confirmAscend(row)"
             >
-              {{ $t('games.homestead.enhance.ascend') }}
+              {{ row.ascendMaterials ? $t('games.homestead.enhance.ascend') : $t('games.homestead.enhance.ascendTask') }}
             </button>
             <button type="button" class="hs-mini" @click="$emit('update:ascendPanel', 0)">
               {{ $t('common.cancel') }}

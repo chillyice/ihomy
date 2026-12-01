@@ -278,6 +278,7 @@
               :item-name="itemName"
               @inspect="inspectItem"
               enhancing
+              :focus="enhanceFocus"
               :tools="ownedTools"
               :gear="gearInstRows"
               v-bind="{
@@ -638,6 +639,7 @@ const {
   togglePad,
   ascendCostText,
   confirmAscend,
+  enhanceFocus,
   craftRows,
   research,
   researchGear,
@@ -788,6 +790,20 @@ function navigate(code) {
     pane.value = 'WORK'
   } else pane.value = code
 }
+/** 任务装备条 → 强化页:带上是哪一件,页内自动选中 */
+function openTaskGearEnhance(gearId) {
+  enhanceFocus.value = Number(gearId) || 0
+  navigate('ENHANCE')
+}
+/** 任务装备条 → 装备页:任务装备是孤品,升阶不用垫子,直接把面板摊开 */
+function openTaskGearAscend(gearId) {
+  ascendPick.value = []
+  ascendPanel.value = Number(gearId) || 0
+  navigate('GEAR')
+}
+watch(pane, (now) => {
+  if (now !== 'ENHANCE') enhanceFocus.value = 0
+})
 watch([activeSkill, pane, textMode], () => {
   section.value = 'work'
 })

@@ -158,6 +158,8 @@ const props = defineProps({
   protectionOptions: { type: Array, default: () => [] },
   protectionRules: Object,
   serviceEtaText: Function,
+  // 强化页预选实例(任务装备条跳过来时带的那件)
+  focus: { type: [Number, String], default: 0 },
 })
 defineEmits(['inspect'])
 const { t, te } = useI18n()
@@ -193,6 +195,14 @@ const gearEntries = computed(() =>
 )
 const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
 const chosen = ref(null)
+// 任务装备条点「强化」过来时预选那件(列表里没有就保持原状)
+watch(
+  () => props.focus,
+  (id) => {
+    if (id && entries.value.some((r) => String(r.key) === String(id))) chosen.value = id
+  },
+  { immediate: true },
+)
 const entry = computed(
   () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
 )

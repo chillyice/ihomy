@@ -237,7 +237,7 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getOwnerType(), dto.getOwnerId(), opId));
     }
 
-    @Operation(summary = "升品(同家族 3 件同品质合成高一档)")
+    @Operation(summary = "升品/升阶(普通装备带垫子合成高一档,任务装备不用垫子)")
     @PostMapping("/gear/ascend")
     public Result<Map<String, Object>> ascendGear(@RequestBody @Valid HomesteadGearAscendDTO dto,
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {

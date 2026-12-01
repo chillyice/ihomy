@@ -128,6 +128,31 @@ class HomesteadServiceJobTest {
         assertNull(state.get("serviceDone"));
     }
 
+    @Test
+    void taskGearEnhancesLikeAnyOtherGearAndLandsOnTheRow() {
+        var badge = new com.ihomy.entity.HomesteadGear();
+        badge.setId(11L);
+        badge.setGearCode("TASK_BADGE");
+        badge.setQuality("COMMON");
+        when(gears.selectList(any())).thenReturn(List.of(badge));
+        var log = new HomesteadItem();
+        log.setItemCode("PINE_LOG");
+        log.setQty(10L);
+        when(items.selectList(any())).thenReturn(List.of(log));
+        service.enhanceGear(USER, 1L, 11L, false, List.of(), null);
+        var job = slot().job();
+        assertEquals("ENHANCE", job.kind());
+        assertEquals("11", job.target());
+        rewind(job.perMs() + 1000L);
+        var state = service.state(USER, 1L);
+        assertEquals(1, badge.getEnhance());
+        assertEquals(5L, log.getQty(), "强化费用按 enhance 曲线扣料");
+        verify(gears).updateById(badge);
+        @SuppressWarnings("unchecked")
+        var gearView = ((List<Map<String, Object>>) state.get("gear")).get(0);
+        assertEquals(0, gearView.get("ascendMaterials"), "任务装备升阶不用垫子");
+    }
+
     private HomesteadService.ServiceSlot slot() {
         var parsed = new ObjectMapper().readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
         assertNotNull(parsed.job(), "开工后应当有在途服务工作");
