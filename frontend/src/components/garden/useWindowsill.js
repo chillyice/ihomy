@@ -308,7 +308,7 @@ export function useWindowsill(props, inside, review = null) {
       const result = await write(action, (key) => api[type](id, key))
       if (!alive) return
       if (plot.value?.id === id) retry.value = !result
-      if (result?.plot?.id === id) {
+      if (world.value && result?.plot?.id === id) {
         world.value.plots = world.value.plots.map((item) => (item.id === id ? result.plot : item))
         if (watering && result.alreadyDone && result.plot.plantedAt === plantedAt) replayedWater.value = careAction(type, result.plot)
       }
@@ -343,7 +343,7 @@ export function useWindowsill(props, inside, review = null) {
       )
       if (!alive) return
       if (result?.plot?.id === p.id) {
-        world.value.plots = world.value.plots.map((item) => (item.id === p.id ? result.plot : item))
+        if (world.value) world.value.plots = world.value.plots.map((item) => (item.id === p.id ? result.plot : item))
         const note = result.alreadyDone
           ? { alreadyDone: true }
           : { cropCode: p.cropCode, name, quantity: result.yieldQty, coins: result.coinsGranted }
@@ -374,10 +374,12 @@ export function useWindowsill(props, inside, review = null) {
       if (props.preview) return
       clearInterval(timer)
       if (active) {
+        failed.value = false
         refresh()
         timer = setInterval(onVisible, 60000)
       } else {
         epoch++
+        world.value = null
         refreshEntry()
       }
     },

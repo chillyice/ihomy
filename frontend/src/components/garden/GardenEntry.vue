@@ -320,7 +320,7 @@ const sillPlant = computed(() => {
 const bookWorld = computed(() => {
   const data = world.value
   if (!props.preview || !data) return data
-  const qty = review.slip.grassStored
+  const qty = review.slip.grassStored + (data.fruits?.find((item) => item.cropCode === 'CATGRASS')?.qty || 0)
   return {
     ...data,
     plots: data.plots.map((p) => (p.id === homePlot.value?.id ? sillPlant.value : p)),

@@ -20,22 +20,33 @@
         </select>
       </label>
       <CatgrassStudy v-if="observing" :stage="growth" :cut="cut" :dry="thirsty" :label="stageLabel" />
-      <div v-if="enteredBench" v-show="!observing" class="pot-stage">
-        <iframe v-if="status !== 'error'" ref="frame" :key="attempt" :src="gameUrl.href" :title="title" tabindex="-1" />
-        <div v-if="status !== 'ready'" class="pot-status" role="status">
+      <div v-if="enteredBench" v-show="!observing" class="pot-stage" :class="{ 'hand-stage': status === 'tools' }">
+        <GardenHandTools
+          v-if="status === 'tools'"
+          ref="handTools"
+          :tool="tool"
+          :destination="destination"
+          :turn="turn"
+          :disabled="busy || readOnly"
+          :read-only="readOnly"
+          @place="useTool"
+        />
+        <iframe v-else-if="status !== 'error'" ref="frame" :key="attempt" :src="gameUrl.href" :title="title" tabindex="-1" />
+        <div v-if="status === 'loading' || status === 'error'" class="pot-status" role="status">
           <span>{{ t(status === 'error' ? 'gardenEntry.sceneUnavailable' : 'gardenEntry.sceneLoading') }}</span>
+          <button type="button" @click="openHandTools">{{ t('garden.bench.open') }}</button>
           <button v-if="status === 'error'" @click="loadScene">{{ t('common.retry') }}</button>
           <button v-if="status === 'error' && studyAvailable" @click="openStudy">{{ t('garden.look.inspect') }}</button>
         </div>
       </div>
-      <footer v-if="observing || status === 'ready'">
+      <footer v-if="observing || status === 'ready' || status === 'tools'">
         <p aria-live="polite" aria-atomic="true">
           <strong v-if="step >= 2 && step <= 4 && !readOnly" class="seed-count">{{ t('garden.hand.seeds', { n: step - 2 }) }}</strong>
           <strong v-if="step === 1 && !readOnly" class="seed-count">{{ t('garden.hand.preparing', { n: Math.min(4, prep + 2) }) }}</strong>
           <small v-if="observing && previousStage != null && previousStage < growth && !cut" class="last-seen">
             {{ t('garden.look.lastSeen', { stage: t('garden.look.names.' + previousStage) }) }}
           </small>
-          {{ observing ? observation : instruction }} {{ costHint }}
+          {{ observing ? observation : status === 'tools' && tool ? '' : instruction }} {{ costHint }}
           <span v-if="!observing && !sunMode && !readOnly && !inField && step === 7 && sunRest">{{ t('garden.sun.rest') }}</span>
         </p>
         <p v-if="!observing && !readOnly && (canSun || sunMode)" class="daylight">
@@ -66,7 +77,7 @@
           {{ t(inField ? 'garden.book.sowBed' : 'garden.resow') }}
         </button>
         <button
-          v-if="!observing && !readOnly && (step < 6 || harvestable || (canWater && !retryWater) || sunMode)"
+          v-if="!observing && status === 'ready' && !readOnly && (step < 6 || harvestable || (canWater && !retryWater) || sunMode)"
           ref="action"
           class="pot-back"
           :disabled="busy"
@@ -74,7 +85,10 @@
         >
           {{ t('garden.hand.keyboard') }}
         </button>
-        <small v-if="!observing && keyboard && !readOnly" class="keys">{{ t('garden.hand.keys') }}</small>
+        <small v-if="!observing && status === 'ready' && keyboard && !readOnly" class="keys">{{ t('garden.hand.keys') }}</small>
+        <button v-if="!observing && status === 'tools'" type="button" class="pot-back" :disabled="busy" @click="loadScene">
+          {{ t('garden.bench.scene') }}
+        </button>
         <button
           v-if="!sunMode && canSun && !readOnly"
           ref="sunButton"
@@ -111,6 +125,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CatgrassStudy from './CatgrassStudy.vue'
+import GardenHandTools from './GardenHandTools.vue'
 
 const props = defineProps({
   step: { type: Number, required: true },
@@ -286,6 +301,7 @@ const instruction = computed(() => {
   return t('garden.hand.' + mode + '.' + cue.value)
 })
 function cancelSun() {
+  if (status.value === 'tools' && handTools.value?.cancel()) return true
   if (!sunMode.value || props.busy) return false
   sunMode.value = false
   return true
@@ -310,6 +326,38 @@ watch(sunMode, async (on) => {
 })
 const attempt = ref(0)
 const status = ref('loading')
+const handTools = ref(null)
+const tool = computed(() => {
+  if (props.readOnly) return ''
+  if (sunMode.value && props.canSun) return 'sun'
+  if (props.harvestable) return 'harvest'
+  if (props.canWater && !props.retryWater) return 'water'
+  if (props.step === 0) return 'pebbles'
+  if (props.step === 1) return ['liner', 'soil', 'rake', 'rake'][prep.value]
+  if (props.seedAvailable && props.step >= 2 && props.step <= 5) return props.step === 5 ? 'cover' : 'seed'
+  return ''
+})
+const destination = computed(() => {
+  if (tool.value === 'sun') return 'light'
+  if (tool.value === 'harvest') return 'stems'
+  if (tool.value === 'rake') return prep.value === 2 ? 'left' : 'right'
+  if (tool.value === 'seed') return 'hole' + (props.step - 1)
+  return props.inField ? 'bed' : 'pot'
+})
+const turn = computed(() => [props.cycle, props.cropCode, props.step, prep.value, tool.value].join('/'))
+function useTool(expectedTurn) {
+  if (status.value !== 'tools' || observing.value || expectedTurn !== turn.value || !tool.value || props.readOnly || props.busy) return
+  if (props.step === 1 && prep.value < 3) savePrep(prep.value + 1)
+  else if (['harvest', 'water', 'sun'].includes(tool.value)) emit(tool.value)
+  else emit('advance', props.step)
+}
+async function openHandTools() {
+  if (!['loading', 'error'].includes(status.value)) return
+  clearTimeout(timer)
+  status.value = 'tools'
+  await nextTick()
+  handTools.value?.focus()
+}
 const channel = 'ihomy-first-pot-v1'
 const gameUrl = new URL('/index.html', window.location.origin)
 gameUrl.port = '5191'
@@ -361,7 +409,13 @@ function loadScene() {
 }
 
 function receive(event) {
-  if (event.origin !== gameUrl.origin || !frame.value || event.source !== frame.value.contentWindow || event.data?.channel !== channel)
+  if (
+    status.value === 'tools' ||
+    event.origin !== gameUrl.origin ||
+    !frame.value ||
+    event.source !== frame.value.contentWindow ||
+    event.data?.channel !== channel
+  )
     return
   if (observing.value && !['loading', 'ready', 'error'].includes(event.data.type)) return
   switch (event.data.type) {
@@ -630,6 +684,8 @@ iframe,
 }
 .pot-status {
   display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   padding: 18px;
   gap: 12px;
   align-items: center;
@@ -640,5 +696,9 @@ iframe,
   .pot-stage {
     height: 47dvh;
   }
+}
+.pot-stage.hand-stage {
+  height: auto;
+  min-height: 0;
 }
 </style>

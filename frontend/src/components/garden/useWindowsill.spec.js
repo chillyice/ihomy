@@ -1,4 +1,4 @@
-import { createRenderer, ref } from 'vue'
+import { createRenderer, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { gardenApi } from '@/api'
 import { useWindowsill } from './useWindowsill'
@@ -25,11 +25,11 @@ function snapshot() {
     unlockedCrops: [{ code: 'CATGRASS', name: 'Cat grass', packCount: 1 }],
   }
 }
-function mount(preview = false) {
+function mount(preview = false, inside = ref(true)) {
   let garden
   app = renderer.createApp({
     setup() {
-      garden = useWindowsill({ preview, member: 1, family: 2 }, ref(true))
+      garden = useWindowsill({ preview, member: 1, family: 2 }, inside)
       return () => null
     },
   })
@@ -59,6 +59,66 @@ it('keeps the art review independent of the member garden', async () => {
   await garden.refresh()
   expect(gardenApi.panorama).not.toHaveBeenCalled()
   expect(gardenApi.entry).not.toHaveBeenCalled()
+})
+
+it('waits for the new visit before offering care, even when an older panorama arrives late', async () => {
+  const inside = ref(true)
+  const garden = mount(false, inside)
+  await garden.refresh()
+  const oldSnapshot = snapshot()
+  let finishOldRead
+  gardenApi.panorama.mockReturnValueOnce(new Promise((resolve) => (finishOldRead = resolve)))
+  const oldRead = garden.refresh()
+  inside.value = false
+  await nextTick()
+  gardenApi.panorama.mockRejectedValueOnce(Error('offline'))
+  inside.value = true
+  await nextTick()
+  await garden.water()
+  expect(garden.world.value).toBeNull()
+  expect(garden.failed.value).toBe(true)
+  expect(gardenApi.water).not.toHaveBeenCalled()
+  Object.assign(plot, { cropCode: null, plantedAt: null })
+  await garden.refresh()
+  finishOldRead(oldSnapshot)
+  await oldRead
+  expect(garden.plot.value.cropCode).toBeNull()
+  expect(garden.failed.value).toBe(false)
+})
+
+it('finishes an in-flight harvest across visits and keeps its receipt for the refreshed bed', async () => {
+  const inside = ref(true)
+  Object.assign(plot, { prepared: true, stage: 5, harvestable: true })
+  const garden = mount(false, inside)
+  await garden.refresh()
+  let finishHarvest
+  gardenApi.harvest.mockReturnValueOnce(new Promise((resolve) => (finishHarvest = resolve)))
+  const harvesting = garden.harvest()
+  inside.value = false
+  await nextTick()
+  inside.value = true
+  await nextTick()
+  expect(garden.plot.value).toBeUndefined()
+  emptyPot()
+  finishHarvest({ plot: { ...plot }, yieldQty: 3, coinsGranted: 2 })
+  await harvesting
+  expect(garden.plot.value.cropCode).toBeNull()
+  expect(garden.receipt.value).toMatchObject({ cropCode: 'CATGRASS', quantity: 3 })
+})
+
+it('keeps the newest care state when two reads within a visit finish out of order', async () => {
+  const garden = mount()
+  await garden.refresh()
+  const stale = snapshot()
+  let finishOldRead
+  gardenApi.panorama.mockReturnValueOnce(new Promise((resolve) => (finishOldRead = resolve)))
+  const first = garden.refresh()
+  Object.assign(plot, { lastWateredAt: '2026-11-28T15:00:00', waterCooldownSec: 43200 })
+  await garden.refresh()
+  finishOldRead(stale)
+  await first
+  expect(garden.canWater.value).toBe(false)
+  expect(garden.plot.value.waterCooldownSec).toBe(43200)
 })
 it('reads the family again once after transient server contention without repeating a write', async () => {
   const garden = mount()

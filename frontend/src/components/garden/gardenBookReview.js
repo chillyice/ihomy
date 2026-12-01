@@ -44,6 +44,7 @@ export function createGardenBookReview(t, saveKey) {
     { ...bed, id: 'review-ripe', slotNo: 1, stage: 5, harvestable: true },
   ]
   let cycle = 0
+  let yardGrass = 0
   function change(p, values) {
     Object.assign(p, values)
     return { plot: { ...p } }
@@ -80,17 +81,36 @@ export function createGardenBookReview(t, saveKey) {
       if (code === 'review-harvest' && slip.sunClaimed && slip.harvested) mark({ harvestClaimed: true })
       return {}
     },
-    panorama: () => ({ plots: plots.map((p) => ({ ...p })), unlockedCrops: crops, letters: [] }),
+    panorama: () => ({
+      world: { season: 'SPRING' },
+      plots: plots.map((p) => ({ ...p })),
+      unlockedCrops: crops,
+      fruits: yardGrass ? [{ itemCode: 'CATGRASS', cropCode: 'CATGRASS', qty: yardGrass }] : [],
+      letters: [],
+    }),
     water: (id) =>
       change(
         plots.find((p) => p.id === id),
         { thirsty: false, lastWateredAt: 'review-water', waterCooldownSec: 43200 },
       ),
-    harvest: (id) =>
-      change(
-        plots.find((p) => p.id === id),
-        { cropCode: null, cropName: null, plantedAt: null, stage: null, harvestable: false, thirsty: false, lastWateredAt: null },
-      ),
+    harvest(id) {
+      const plot = plots.find((p) => p.id === id)
+      if (!plot?.harvestable) return { alreadyDone: true, plot: { ...plot } }
+      const yieldQty = 2
+      yardGrass += yieldQty
+      return {
+        ...change(plot, {
+          cropCode: null,
+          cropName: null,
+          plantedAt: null,
+          stage: null,
+          harvestable: false,
+          thirsty: false,
+          lastWateredAt: null,
+        }),
+        yieldQty,
+      }
+    },
     sow: (slotNo, code, _key, venue) =>
       change(
         plots.find((p) => p.venue === venue && p.slotNo === slotNo && p.mine),

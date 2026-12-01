@@ -1,14 +1,26 @@
 <template>
   <div class="book-shade">
     <section class="book" :aria-label="t('garden.book.title')">
-      <header>
+      <header class="book-cover">
+        <div class="bookplate" aria-hidden="true"></div>
         <h2 id="garden-book-title">{{ t('garden.book.title') }}</h2>
         <button ref="close" class="fold" @click="emit('back')">{{ t('garden.book.close') }}</button>
       </header>
       <nav :aria-label="t('garden.book.locations')">
-        <button v-for="tab in tabs" :key="tab" :aria-pressed="tab === page" @click="page = tab">{{ t('garden.book.' + tab) }}</button>
+        <button v-for="tab in tabs" :key="tab" :aria-pressed="tab === page" @click="page = tab">
+          <el-icon aria-hidden="true"><component :is="icons[tab]" /></el-icon>
+          {{ tabLabel(tab) }}
+        </button>
       </nav>
-      <div class="entries">
+      <div ref="entries" class="entries">
+        <GardenToday v-if="page === 'today'" :world="world" :busy="busy" @visit="emit('visit', $event)" />
+        <div v-else class="page-heading">
+          <h3 class="page-title">{{ tabLabel(page) }}</h3>
+          <span v-if="page === 'store' && Number.isFinite(world.inventoryCap)" class="capacity">
+            {{ t('garden.journal.capacity', { used: world.inventoryUsed, max: world.inventoryCap }) }}
+          </span>
+        </div>
+        <GardenField v-if="page === 'yard'" :plots="yard" :busy="busy" @visit="emit('visit', $event)" />
         <GardenStore
           v-if="page === 'store' && !review"
           :world="world"
@@ -28,13 +40,9 @@
           @claimed="emit('claimed')"
         />
         <section v-for="group in groups" :key="group.key">
-          <h3 v-if="page === 'family'">{{ t('garden.book.ownerSill', { name: group.name }) }}</h3>
+          <h4 v-if="page === 'family'">{{ t('garden.book.ownerSill', { name: group.name }) }}</h4>
           <button v-for="p in group.plots" :key="p.id" :data-plot="p.id" class="entry" :disabled="busy" @click="emit('visit', p.id)">
-            <span
-              class="sketch"
-              :class="{ field: page === 'yard', growing: p.cropCode && p.stage > 0, full: p.stage >= 3, dry: p.thirsty }"
-              aria-hidden="true"
-            >
+            <span class="sketch" :class="{ growing: p.cropCode && p.stage > 0, full: p.stage >= 3, dry: p.thirsty }" aria-hidden="true">
               <i></i><i></i><i></i><b></b>
             </span>
             <span class="caption"
@@ -44,24 +52,17 @@
             <span class="arrow" aria-hidden="true">›</span>
           </button>
         </section>
-        <p v-if="page !== 'tasks' && page !== 'store' && !groups.length" class="empty">
+        <p v-if="(page === 'own' || page === 'family') && !groups.length" class="empty">
           {{ t(page === 'own' ? 'garden.noPot' : 'garden.book.noFamily') }}
         </p>
+        <div v-if="review && page === 'store'" class="stores">
+          <p v-if="!items.length">{{ t('garden.book.storeEmpty') }}</p>
+          <p v-for="item in items" :key="item.itemCode">{{ item.name }} ×{{ item.qty }}</p>
+        </div>
       </div>
       <button class="guide-link" @click="emit('guide', $event.currentTarget)">
-        {{ t('garden.guide.title') }} <span aria-hidden="true">›</span>
+        <el-icon aria-hidden="true"><Reading /></el-icon> {{ t('garden.guide.title') }} <span aria-hidden="true">›</span>
       </button>
-      <button v-if="!review" class="guide-link" :aria-pressed="page === 'store'" @click="page = 'store'">
-        {{ t('garden.book.store') }} <span>{{ world.inventoryUsed }} / {{ world.inventoryCap }}</span>
-      </button>
-      <details v-else-if="Number.isFinite(world.inventoryCap) || items.length" class="stores">
-        <summary>
-          {{ t('garden.book.store') }}
-          <small v-if="Number.isFinite(world.inventoryCap)">{{ world.inventoryUsed }} / {{ world.inventoryCap }}</small>
-        </summary>
-        <p v-if="!items.length">{{ t('garden.book.storeEmpty') }}</p>
-        <p v-for="item in items" :key="item.itemCode">{{ item.name }} ×{{ item.qty }}</p>
-      </details>
     </section>
   </div>
 </template>
@@ -69,6 +70,9 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Box, Calendar, House, MapLocation, Memo, Reading, User } from '@element-plus/icons-vue'
+import GardenField from './GardenField.vue'
+import GardenToday from './GardenToday.vue'
 import GardenTaskSlip from './GardenTaskSlip.vue'
 import GardenStore from './GardenStore.vue'
 const props = defineProps({
@@ -81,21 +85,25 @@ const props = defineProps({
 })
 const emit = defineEmits(['visit', 'back', 'claimed', 'guide', 'exchange', 'check', 'acknowledge', 'resume'])
 const { t } = useI18n()
-const page = ref('tasks')
+const page = ref('today')
 const close = ref(null)
-const tabs = computed(() =>
-  props.world.plots.some((p) => p.venue === 'BACKYARD' && p.ownerUid === '')
-    ? ['tasks', 'own', 'family', 'yard']
-    : ['tasks', 'own', 'family'],
+const entries = ref(null)
+const icons = { today: Calendar, tasks: Memo, own: House, family: User, yard: MapLocation, store: Box }
+const tabLabel = (tab) => t(tab === 'today' ? 'garden.journal.today' : 'garden.book.' + tab)
+const yard = computed(() =>
+  props.world.plots.filter((p) => p.venue === 'BACKYARD' && p.ownerUid === '').sort((a, b) => a.slotNo - b.slotNo),
 )
+const tabs = computed(() => ['today', 'tasks', 'own', 'family', ...(yard.value.length ? ['yard'] : []), 'store'])
 watch(tabs, (available) => {
-  if (page.value !== 'store' && !available.includes(page.value)) page.value = 'own'
+  if (!available.includes(page.value)) page.value = 'today'
+})
+watch(page, () => {
+  if (entries.value) entries.value.scrollTop = 0
 })
 const groups = computed(() => {
   const byOwner = new Map()
   for (const p of props.world.plots) {
-    const tab =
-      p.venue === 'BACKYARD' && p.ownerUid === '' ? 'yard' : p.venue === 'WINDOWSILL' ? (p.mine === true ? 'own' : 'family') : null
+    const tab = p.venue === 'WINDOWSILL' ? (p.mine === true ? 'own' : 'family') : null
     if (tab !== page.value) continue
     const key = p.ownerUid || tab
     if (!byOwner.has(key)) byOwner.set(key, { key, name: p.ownerName || t('garden.book.member'), plots: [] })
@@ -122,7 +130,7 @@ function status(p) {
 }
 async function focus(id) {
   await nextTick()
-  const buttons = close.value?.closest('section.book')?.querySelectorAll('.entry')
+  const buttons = entries.value?.querySelectorAll('button[data-plot]')
   const previous = Array.from(buttons || []).find((b) => b.dataset.plot === String(id) && !b.disabled)
   const tab = close.value?.closest('section.book')?.querySelector('nav [aria-pressed="true"]')
   ;(previous || (id != null && tab) || close.value)?.focus({ preventScroll: true })
@@ -141,39 +149,52 @@ defineExpose({ focus, showTasks })
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: #39352664;
 }
 .book {
-  width: min(100%, 465px);
-  max-height: min(84dvh, 660px);
-  display: flex;
-  flex-direction: column;
-  padding: 20px 22px 16px 29px;
+  --paper: #faf6e9;
+  --ink: #3e4938;
+  --edge: #c9c1a8;
+  width: min(100%, 870px);
+  height: min(80dvh, 608px);
+  min-height: 0;
+  display: grid;
+  grid-template: 'cover entries' auto 'nav entries' 1fr 'guide entries' auto / minmax(210px, 30%) minmax(0, 1fr);
+  overflow: hidden;
   box-sizing: border-box;
-  background: linear-gradient(90deg, #b4ac87 0 5px, #d5cbab 5px 8px, #f9f3df 9px);
+  background: #efe9d4;
   color: #453c2b;
-  border: 1px solid #a49b7b;
-  border-radius: 4px 12px 12px 4px;
+  border: 1px solid #929477;
+  border-left: 6px solid #75866a;
+  border-radius: 7px 13px 13px 6px;
   box-shadow:
     2px 3px #d1c6a7,
     4px 6px #79836b,
     0 12px 30px #352b1d44;
 }
-header,
-nav,
-.entry,
-summary {
+.book-cover {
+  grid-area: cover;
+  position: relative;
+  padding: 19px 20px 9px;
+}
+.bookplate {
+  height: clamp(44px, 11vh, 90px);
+  margin-bottom: 12px;
+  border: 4px solid #fff9e9;
+  background: #d7ceab url('@/assets/garden/windowsill.webp') center 53% / cover;
+  box-shadow: 0 1px 3px #4c453838;
+  transform: rotate(-1.5deg);
+}
+.entry {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-header {
-  justify-content: space-between;
-}
 h2 {
   margin: 0;
-  font-size: 23px;
+  color: var(--ink);
+  font-size: clamp(22px, 2.4vw, 29px);
   line-height: 1.3;
 }
 button {
@@ -184,14 +205,18 @@ button {
 }
 .fold {
   border: 0;
+  padding: 0;
+  font-size: 13px;
   color: #5c6247;
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 .guide-link {
+  grid-area: guide;
+  margin: 3px 15px 9px;
   display: flex;
-  justify-content: space-between;
+  gap: 8px;
   align-items: center;
   padding: 5px 7px;
   border: none;
@@ -200,30 +225,72 @@ button {
   color: #475e41;
   font-size: 14px;
 }
+.guide-link span:last-child {
+  margin-left: auto;
+}
 nav {
-  gap: 3px;
-  margin-top: 10px;
-  border-bottom: 2px solid #758264;
+  grid-area: nav;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 12px;
+  overscroll-behavior: contain;
 }
 nav button {
-  flex: 1;
-  padding: 6px 2px;
+  flex: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 14px;
   border: 0;
-  border-radius: 6px 6px 0 0;
-  background: #e8e1c9;
+  border-radius: 4px;
+  background: transparent;
+  color: #505844;
+  text-align: start;
   font-size: 14px;
 }
 nav button[aria-pressed='true'] {
   background: #536c54;
   color: #fffae9;
 }
+button:focus-visible {
+  outline: 2px solid #365744;
+  outline-offset: -2px;
+}
+nav button[aria-pressed='false']:hover {
+  background: #e0dfc8;
+}
 .entries {
-  min-height: 55px;
+  grid-area: entries;
+  min-height: 0;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px 0;
+  padding: clamp(18px, 3.2vw, 36px);
+  background: linear-gradient(90deg, #d8d0b9, #f0ead8 8px, var(--paper) 22px);
+  border-inline-start: 1px solid var(--edge);
+  scrollbar-width: thin;
 }
-h3 {
+.page-title {
+  color: var(--ink);
+  font-size: clamp(23px, 3vw, 30px);
+  margin: 0;
+}
+.page-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin: 0 0 14px;
+}
+.capacity {
+  color: #68654e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+h4 {
   margin: 15px 0 2px;
   font-size: 14px;
   color: #626346;
@@ -274,13 +341,6 @@ h3 {
   border-radius: 3px 3px 10px 10px;
   transform: rotate(-3deg);
 }
-.sketch.field b {
-  left: 3px;
-  width: 38px;
-  height: 8px;
-  border-radius: 55%;
-  background: #986c49;
-}
 .sketch.growing i {
   position: absolute;
   left: 20px;
@@ -304,39 +364,70 @@ h3 {
   width: 9px;
   height: 22px;
 }
-.sketch.field i {
-  bottom: 9px;
-}
 .sketch.dry i {
   scale: 1 0.73;
   background: #9d9c62;
-}
-.stores {
-  overflow: auto;
-  flex-shrink: 0;
-  max-height: 30dvh;
-  border-top: 1px solid #afa98f;
-  font-size: 14px;
-}
-summary {
-  min-height: 44px;
-  cursor: pointer;
-  justify-content: space-between;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .empty,
 .stores p {
   font-size: 14px;
   margin: 8px 0;
 }
-@media (max-height: 490px) {
+@media (max-width: 620px) {
   .book {
-    max-height: 96dvh;
-    padding-block: 6px;
+    width: min(100%, 460px);
+    height: min(88dvh, 740px);
+    grid-template: 'cover' auto 'nav' auto 'entries' minmax(0, 1fr) 'guide' auto / minmax(0, 1fr);
+  }
+  .book-cover {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 13px;
+  }
+  .bookplate {
+    width: 48px;
+    height: 36px;
+    border-width: 2px;
+    margin: 0;
+  }
+  .fold {
+    margin-inline-start: auto;
   }
   nav {
-    margin-top: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    padding: 0 9px 7px;
+  }
+  nav button {
+    gap: 4px;
+    justify-content: center;
+    text-align: center;
+    padding: 4px;
+    font-size: 13px;
+    line-height: 1.15;
+  }
+  .entries {
+    border-inline-start: 0;
+    border-top: 1px solid var(--edge);
+    background: var(--paper);
+    padding: 16px;
+  }
+  .guide-link {
+    margin: 0;
+    padding: 4px 16px;
+  }
+}
+@media (max-height: 520px) {
+  .book {
+    height: calc(100dvh - 26px);
+  }
+  .bookplate {
+    display: none;
+  }
+  .book-cover {
+    padding-block: 5px;
   }
 }
 </style>
