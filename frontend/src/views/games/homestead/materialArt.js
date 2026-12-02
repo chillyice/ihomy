@@ -7,6 +7,11 @@ import pasture from '@/assets/games/homestead/materials-pasture.webp'
 import highwood from '@/assets/games/homestead/materials-highwood.webp'
 import deepwater from '@/assets/games/homestead/materials-deepwater.webp'
 import uplands from '@/assets/games/homestead/materials-uplands.webp'
+import canopy from '@/assets/games/homestead/materials-canopy.webp'
+import ocean from '@/assets/games/homestead/materials-ocean.webp'
+import meadows from '@/assets/games/homestead/materials-meadows.webp'
+import summit from '@/assets/games/homestead/materials-summit.webp'
+import granary from '@/assets/games/homestead/materials-granary.webp'
 
 // Each line matches one row of the painted 4 × 4 sheet.
 // prettier-ignore
@@ -64,6 +69,36 @@ const sheets = [
     'CAMEL_WOOL', 'CAMEL_FAT', 'BUCKWHEAT', 'PERILLA',
     'GORGON_NUT', 'RICE', 'RED_BEAN', 'GLUTINOUS_RICE',
     'CASHMERE_CHEESE', 'GHEE', 'BUCKWHEAT_FLOUR', 'RICE_FLOUR',
+  ]],
+  [canopy, [
+    'AGARWOOD', 'BOXWOOD', 'SANDALWOOD', 'BOXWOOD_DOWEL',
+    'BLACK_EBONY', 'LACQUER_WOOD', 'GOLDEN_NANMU', 'LACQUER_BOARD',
+    'LINGZHI', 'WILD_COCOON', 'SPIDER_SILK', 'MERMAID_SILK',
+    'SNOW_LOTUS', 'KAPOK', 'ICE_SILK', 'DRAGON_SATIN',
+  ]],
+  [ocean, [
+    'EEL', 'MUSSEL', 'TUNA', 'BUTTERFLIED_EEL',
+    'SHARK', 'SQUID', 'SAILFISH', 'SHARK_FLAKES',
+    'METEOR_IRON', 'EMERY', 'OBSIDIAN', 'COLD_IRON',
+    'STAR_CORE_STONE', 'MICA', 'FROST_JADE', 'METEOR_CORE',
+  ]],
+  [meadows, [
+    'DEER_MILK', 'MUSK', 'DEER_MARROW', 'DEER_CURD',
+    'MARE_MILK', 'FERRET_DOWN', 'MINK_MILK', 'MILK_SKIN',
+    'SESAME', 'LOTUS_SEED', 'PROSO_MILLET', 'SESAME_OIL',
+    'BLACK_SESAME', 'RED_DATE', 'BLOOD_RICE', 'SESAME_PASTE',
+  ]],
+  [summit, [
+    'IRON_BIRCH', 'ROSEWOOD', 'PURPLE_SANDAL', 'ROSEWOOD_BLOCK',
+    'CLOUDBERRY', 'LOTUS_FIBER', 'NINE_HEAVEN_SILK', 'LOTUS_SILK',
+    'DRAGON_FISH', 'CORAL_CRAB', 'SPIRIT_EEL', 'DRAGON_ROE',
+    'TUNGSTEN_ORE', 'CRYSTAL_SAND', 'PRIMORDIAL_STONE', 'HEAVEN_STONE',
+  ]],
+  [granary, [
+    'QILIN_MILK', 'QILIN_HORN', 'PHOENIX_MARROW', 'JADE_MILK',
+    'COLD_RICE', 'IMMORTAL_PEACH', 'SPIRIT_RICE', 'FINE_RICE_FLOUR',
+    'WILLOW_STRIP', 'COTTON_CLOTH', 'SHRIMP_PASTE', 'IRON_SAND',
+    'BUTTER', 'WHEAT_FLOUR',
   ]],
 ]
 
