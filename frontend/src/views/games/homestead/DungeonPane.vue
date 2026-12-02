@@ -242,24 +242,15 @@
       @inspect="$emit('inspect', $event)"
     />
 
-    <div v-else-if="tab === 'SKILL'" class="arena-schools">
-      <CombatSlotEditor
-        v-for="row in schoolRows"
-        :key="row.school"
-        :row="row"
-        :title="skillName(row.school)"
-        :draft="draft[row.school]"
-        :saved="saved[row.school]"
-        :max-slots="combatSkills?.maxSlots || 5"
-        :max-level="combatSkills?.maxLevel || 1"
-        :skill-title-of="skillTitleOf"
+    <div v-else-if="tab === 'SKILL'">
+      <CombatSkillBoard
+        :skills="combatSkills"
         :busy="busy"
-        @move="(i, step) => move(row.school, i, step)"
-        @remove="(i) => removeSlot(row.school, i)"
-        @toggle="(one) => toggle(row, one)"
-        @save="saveSlots(row.school, $event)"
-        @reset="resetSlots(row.school)"
-        @learn="(code) => learnCombatSkill?.(code)"
+        :skill-name="skillName"
+        :skill-title-of="skillTitleOf"
+        :battle-table="battleTable"
+        :save-combat-slots="saveCombatSlots"
+        :learn-combat-skill="learnCombatSkill"
       />
     </div>
     <ActionDialog v-model="gainsOpen" :title="$t('games.homestead.professions.gains')">
@@ -339,7 +330,7 @@ import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import ProfessionSheet from './ProfessionSheet.vue'
 import ActionDialog from './ActionDialog.vue'
-import CombatSlotEditor from './CombatSlotEditor.vue'
+import CombatSkillBoard from './CombatSkillBoard.vue'
 const props = defineProps({
   campaign: Object,
   loadouts: Array,
@@ -667,52 +658,11 @@ onBeforeUnmount(() => {
   clearTimers()
 })
 
-// ---------- 技能栏编排:草稿 + 已保存副本,服务端顺序变了才覆盖草稿 ----------
-const draft = reactive({ HUNT: [], WARD: [], EXORCISE: [] })
-const saved = reactive({ HUNT: [], WARD: [], EXORCISE: [] })
-watch(
-  () => props.combatSkills,
-  (view) => {
-    for (const row of view?.schools || []) {
-      const incoming = row.order || []
-      const before = saved[row.school] || []
-      const untouched = draft[row.school].length === before.length && draft[row.school].every((code, i) => code === before[i])
-      if (untouched || !draft[row.school].length) draft[row.school] = [...incoming]
-      saved[row.school] = [...incoming]
-    }
-  },
-  { immediate: true },
-)
+// ---------- 技能栏:编排交给技能页的拖拽面板(CombatSkillBoard) ----------
 const schoolRows = computed(() => props.combatSkills?.schools || [])
 const skillTitleOf = (code) => pickName(props.battleTable?.get(code), locale.value) || code
-const move = (school, index, step) => {
-  const list = draft[school]
-  const to = index + step
-  if (to < 0 || to >= list.length) return
-  const [code] = list.splice(index, 1)
-  list.splice(to, 0, code)
-}
-const removeSlot = (school, index) => draft[school].splice(index, 1)
-const toggle = (row, one) => {
-  const list = draft[row.school]
-  const at = list.indexOf(one.code)
-  if (at >= 0) list.splice(at, 1)
-  else if (one.unlocked && one.learned && list.length < (props.combatSkills?.maxSlots || 5)) list.push(one.code)
-}
-const saveSlots = (school, triggers) => props.saveCombatSlots?.(school, [...draft[school]], triggers)
-// 空列表 = 交还服务端默认编排(流派专属在前,再补通用技能)
-async function resetSlots(school) {
-  const result = await props.saveCombatSlots?.(school, [])
-  if (result) draft[school] = []
-}
 </script>
 <style scoped>
-.arena-schools {
-  display: flex;
-  align-items: start;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .arena-prep {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

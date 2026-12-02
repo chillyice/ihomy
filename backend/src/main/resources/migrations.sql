@@ -4762,6 +4762,14 @@ PREPARE loadout_bind_idx_stmt FROM @ddl;
 EXECUTE loadout_bind_idx_stmt;
 DEALLOCATE PREPARE loadout_bind_idx_stmt;
 
+-- 瓦舍炊烟技能栏跟着战斗配装走:配装里再存一份三流派技能栏快照(NULL=老配装,应用时不改技能栏)。
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND column_name = 'combat_skills'), 'SELECT 1',
+  'ALTER TABLE game_homestead_loadout ADD COLUMN combat_skills JSON DEFAULT NULL COMMENT ''技能栏快照(流派→slots/triggers;NULL=不随配装切换)'' AFTER bind_skill');
+PREPARE loadout_combat_stmt FROM @ddl;
+EXECUTE loadout_combat_stmt;
+DEALLOCATE PREPARE loadout_combat_stmt;
+
 -- 瓦舍炊烟七维修为。存量玩家在持有玩家行锁时按技能与当前武器折算。
 SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
   AND table_name = 'game_homestead_player' AND column_name = 'professions'), 'SELECT 1',

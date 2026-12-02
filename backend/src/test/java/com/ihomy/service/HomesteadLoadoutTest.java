@@ -7,9 +7,11 @@ import com.ihomy.entity.HomesteadBuff;
 import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadLoadout;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.mapper.*;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -245,6 +247,51 @@ class HomesteadLoadoutTest {
     }
 
     @Test
+    void savingALoadoutSnapshotsTheCurrentSkillBar() throws Exception {
+        when(skills.selectList(null)).thenReturn(List.of(skill("HUNT", 13)));
+        player.setCombatSkills(new ObjectMapper().writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of("HUNT", List.of("HUNT_AIM", "COMMON_STRIKE")), Map.of(), Map.of(),
+                List.of("HUNT_AIM", "COMMON_STRIKE"))));
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        service.saveLoadout(USER, 1L, 1, "甲", null);
+
+        assertNotNull(slot.getCombatSkills(), "配装要连技能栏一起存");
+        assertTrue(slot.getCombatSkills().contains("HUNT_AIM"));
+        assertTrue(slot.getCombatSkills().contains("COMMON_STRIKE"));
+    }
+
+    @Test
+    void applyingALoadoutRestoresItsSkillBarAndDropsUnusableSkills() {
+        when(skills.selectList(null)).thenReturn(List.of(skill("HUNT", 13)));
+        player.setCombatSkills(new ObjectMapper().writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("HUNT_AIM"))));
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
+        // 快照里混进没学会的 HUNT_PIERCE,应用时要被剔掉;触发条件照抄
+        slot.setCombatSkills("{\"HUNT\":{\"slots\":[\"HUNT_AIM\",\"HUNT_PIERCE\"],"
+                + "\"triggers\":[{\"kind\":\"SELF_HP_BELOW\",\"value_bp\":5000},{\"kind\":\"ALWAYS\"}]}}");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        Map<String, Object> state = service.applyLoadout(USER, 1L, 1, null);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> schools = (List<Map<String, Object>>)
+                ((Map<String, Object>) state.get("combatSkills")).get("schools");
+        Map<String, Object> hunt = schools.stream()
+                .filter(row -> "HUNT".equals(row.get("school"))).findFirst().orElseThrow();
+        assertEquals(List.of("HUNT_AIM"), hunt.get("order"), "没学会的技能不能跟着配装混进技能栏");
+        @SuppressWarnings("unchecked")
+        List<HomesteadCombatBook.Trigger> triggers = (List<HomesteadCombatBook.Trigger>) hunt.get("triggers");
+        assertEquals("SELF_HP_BELOW", triggers.get(0).kind());
+        assertEquals(5000, triggers.get(0).valueBp());
+    }
+
+    @Test
     void statSheetUsesTheSameNumbersAsTheState() {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 21L)));
@@ -292,6 +339,15 @@ class HomesteadLoadoutTest {
         row.setSlotIndex(index);
         row.setName("");
         row.setPayload(payload);
+        return row;
+    }
+
+    private static HomesteadSkill skill(String code, int level) {
+        var row = new HomesteadSkill();
+        row.setUserId(USER);
+        row.setSkillCode(code);
+        row.setLevel(level);
+        row.setXp(0L);
         return row;
     }
 

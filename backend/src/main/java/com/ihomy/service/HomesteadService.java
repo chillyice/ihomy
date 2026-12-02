@@ -1341,6 +1341,7 @@ public class HomesteadService {
         }
         if (allowOp(userId, opId)) {
             row.setPayload(payload);
+            row.setCombatSkills(combatSnapshot(profile));
             row.setName(name == null ? "" : name.trim());
             loadoutMapper.updateById(row);
         }
@@ -1381,16 +1382,19 @@ public class HomesteadService {
             if (price > 0) {
                 profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - price));
             }
+            String skills = combatSnapshot(profile);
             if (slot == null) {
                 slot = new HomesteadLoadout();
                 slot.setUserId(userId);
                 slot.setSlotIndex(index);
                 slot.setName("");
                 slot.setPayload(payload);
+                slot.setCombatSkills(skills);
                 loadoutMapper.insert(slot);
                 profile.loadouts.add(slot);
             } else {
                 slot.setPayload(payload);
+                slot.setCombatSkills(skills);
                 loadoutMapper.updateById(slot);
             }
             playerMapper.updateProgress(profile.player);
@@ -1408,7 +1412,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这套配装还是空的");
         }
         if (allowOp(userId, opId)) {
-            applyLoadoutInternal(profile, userId, row.getPayload());
+            applyLoadoutInternal(profile, userId, row);
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -1418,11 +1422,16 @@ public class HomesteadService {
      * 把一份预设快照落到穿戴格:快照里没有的格脱下;used 保证戒指两格/主副手不抢同一件,
      * 末了按快照末尾的 ACTIVE_OFF 复原主攻手。
      */
-    private void applyLoadoutInternal(Profile profile, Long userId, String raw) {
-        applyLoadoutInternal(profile, userId, raw, false);
+    private void applyLoadoutInternal(Profile profile, Long userId, HomesteadLoadout row) {
+        applyLoadoutInternal(profile, userId, row, false);
     }
 
-    private void applyLoadoutInternal(Profile profile, Long userId, String raw, boolean keepMissing) {
+    /**
+     * 把一份预设落到穿戴格,顺带换上这套配装的技能栏(老配装没有技能快照就不动技能栏)。
+     * keepMissing = 自动换装时保留快照里没写的格子(当前穿着的继续穿着)。
+     */
+    private void applyLoadoutInternal(Profile profile, Long userId, HomesteadLoadout row, boolean keepMissing) {
+        String raw = row.getPayload();
         Map<String, String> payload = parsePayload(raw);
         Set<Long> used = new HashSet<>();
         Map<String, HomesteadGear> resolved = new LinkedHashMap<>();
@@ -1449,6 +1458,87 @@ public class HomesteadService {
         if (!keepMissing || !payload.isEmpty()) profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
                 ? HomesteadHands.OFF : HomesteadHands.MAIN);
         profile.player.setActiveHand(activeHand(profile));
+        applyCombatSnapshot(profile, row.getCombatSkills());
+    }
+
+    /**
+     * 技能栏快照:三个流派各自当前的槽位顺序与触发条件(空栏不写);全空返回 null,
+     * 表示这套配装不携带技能栏,应用时不动当前技能栏。
+     */
+    private String combatSnapshot(Profile profile) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        for (String school : HomesteadCombatBook.SCHOOLS) {
+            List<String> slots = profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel());
+            if (slots.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("slots", slots);
+            row.put("triggers", slots.stream().map(code -> profile.combatBook.triggerOf(school, code)).toList());
+            data.put(school, row);
+        }
+        return data.isEmpty() ? null : objectMapper.writeValueAsString(data);
+    }
+
+    /**
+     * 应用配装里的技能栏快照:只收已学会、已解锁且确实属于该流派的技能,触发条件重新校验;
+     * 快照为空(老配装)就不动当前技能栏。
+     */
+    private void applyCombatSnapshot(Profile profile, String raw) {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        Map<String, Object> data;
+        try {
+            data = objectMapper.readValue(raw, new TypeReference<Map<String, Object>>() {});
+        } catch (RuntimeException ex) {
+            log.warn("配装技能快照解析失败,跳过技能栏切换: userId={}", profile.player.getUserId(), ex);
+            return;
+        }
+        if (data == null || data.isEmpty()) {
+            return;
+        }
+        boolean changed = false;
+        for (String school : HomesteadCombatBook.SCHOOLS) {
+            if (!(data.get(school) instanceof Map<?, ?> saved)) {
+                continue;
+            }
+            List<?> rawSlots = saved.get("slots") instanceof List<?> list ? list : List.of();
+            List<?> rawTriggers = saved.get("triggers") instanceof List<?> list ? list : List.of();
+            int level = skillOf(profile, school).getLevel();
+            List<String> codes = new ArrayList<>();
+            List<HomesteadCombatBook.Trigger> triggers = new ArrayList<>();
+            for (int i = 0; i < rawSlots.size() && codes.size() < HomesteadCombatBook.MAX_SLOTS; i++) {
+                if (!(rawSlots.get(i) instanceof String code) || code.isBlank() || codes.contains(code)) {
+                    continue;
+                }
+                BattleSkillDef def = content.battleSkill(code);
+                if (def == null || !(school.equals(def.school()) || BattleSkillDef.SCHOOL_COMMON.equals(def.school()))
+                        || def.reqLevel() > level || !profile.combatBook.learned(code)) {
+                    continue;
+                }
+                HomesteadCombatBook.Trigger trigger = HomesteadCombatBook.Trigger.ALWAYS;
+                if (i < rawTriggers.size() && rawTriggers.get(i) instanceof Map<?, ?> source) {
+                    try {
+                        HomesteadCombatBook.Trigger parsed = objectMapper.convertValue(source, HomesteadCombatBook.Trigger.class);
+                        if (parsed != null && parsed.valid()
+                                && (!"ON_CONTROL".equals(parsed.kind()) || "COMMON_CLEANSE".equals(code))) {
+                            trigger = parsed;
+                        }
+                    } catch (RuntimeException ignored) {
+                        // 坏掉的触发条件按「随时」处理
+                    }
+                }
+                codes.add(code);
+                triggers.add(trigger);
+            }
+            profile.combatBook.setSlots(school, codes);
+            profile.combatBook.setTriggers(school, triggers);
+            changed = true;
+        }
+        if (changed) {
+            profile.player.setCombatSkills(profile.combatBook.write(objectMapper));
+        }
     }
 
     /**
@@ -1551,7 +1641,7 @@ public class HomesteadService {
         if (index != null) {
             if (index == 0) return null;
             HomesteadLoadout selected = requireLoadout(profile, index);
-            applyLoadoutInternal(profile, userId, selected.getPayload(), true);
+            applyLoadoutInternal(profile, userId, selected, true);
             return index;
         }
         for (HomesteadLoadout row : profile.loadouts) {
@@ -1559,7 +1649,7 @@ public class HomesteadService {
                 continue;
             }
             if (skill.equals(row.getBindSkill())) {
-                applyLoadoutInternal(profile, userId, row.getPayload());
+                applyLoadoutInternal(profile, userId, row);
                 return row.getSlotIndex();
             }
         }
@@ -5369,8 +5459,30 @@ public class HomesteadService {
                     view.put("boundSkill", bound);
                     view.put("active", !bound.isEmpty() && bound.equals(runningSkill));
                     view.put("items", parsePayload(row.getPayload()));
+                    view.put("skills", combatSkillCounts(row.getCombatSkills()));
                     out.add(view);
                 });
+        return out;
+    }
+
+    /** 配装技能栏的槽位数量(前端只用来提示这套配装带几个技能) */
+    private Map<String, Object> combatSkillCounts(String raw) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        int total = 0;
+        if (raw != null && !raw.isBlank()) {
+            try {
+                Map<String, Object> data = objectMapper.readValue(raw, new TypeReference<Map<String, Object>>() {});
+                for (String school : HomesteadCombatBook.SCHOOLS) {
+                    int count = data.get(school) instanceof Map<?, ?> row
+                            && row.get("slots") instanceof List<?> slots ? slots.size() : 0;
+                    out.put(school, count);
+                    total += count;
+                }
+            } catch (RuntimeException ignored) {
+                // 坏掉的快照按 0 个显示,应用时也会整段跳过
+            }
+        }
+        out.put("total", total);
         return out;
     }
 

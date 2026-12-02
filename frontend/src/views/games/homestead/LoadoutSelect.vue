@@ -4,7 +4,8 @@
     <select v-model="index">
       <option :value="null">{{ $t('games.homestead.gear.loadoutEmpty') }}</option>
       <option v-for="row in loadouts" :key="row.index" :value="row.index">
-        {{ $t('games.homestead.gear.loadoutN', { n: row.index }) }}{{ row.name ? ' · ' + row.name : '' }}
+        {{ $t('games.homestead.gear.loadoutN', { n: row.index }) }}{{ row.name ? ' · ' + row.name : ''
+        }}{{ row.skills?.total ? ' · ' + $t('games.homestead.gear.loadoutSkills', { n: row.skills.total }) : '' }}
       </option>
     </select>
   </label>

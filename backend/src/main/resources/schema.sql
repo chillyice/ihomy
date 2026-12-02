@@ -3602,6 +3602,7 @@ CREATE TABLE `game_homestead_loadout` (
   `name`       VARCHAR(24)   NOT NULL DEFAULT '' COMMENT '预设名(空则前端按序号展示)',
   `payload`    VARCHAR(1024) NOT NULL DEFAULT '' COMMENT '穿戴快照(HEAD:蓝本编码,RING_A:15;数字=旧实例 id;空串=空预设)',
   `bind_skill` VARCHAR(24)   NULL COMMENT '绑定的技能编码(NULL=不自动换装,一门技能只归一套)',
+  `combat_skills` JSON       DEFAULT NULL COMMENT '技能栏快照(流派→slots/triggers;NULL=不随配装切换)',
   `created_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

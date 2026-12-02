@@ -26,6 +26,8 @@ public class HomesteadLoadout {
     private String payload;
     /** 绑定的技能编码(空 = 不自动换装) */
     private String bindSkill;
+    /** 技能栏快照(流派 → slots/triggers;NULL/空 = 老配装,应用时不改技能栏) */
+    private String combatSkills;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
