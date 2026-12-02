@@ -107,6 +107,7 @@ class HomesteadServiceBattleTest {
         var receipt = (HomesteadCampaign.Report) first.get("battleReport");
         assertEquals(7, receipt.professionXp().size());
         assertTrue(receipt.professionXp().values().stream().mapToLong(Long::longValue).sum() > 0);
+        assertTrue(receipt.consumed().isEmpty(), "行囊为空时不虚报消耗");
         var saved = player.getProfessions();
         var replay = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
         assertEquals(receipt, replay.get("battleReport"));

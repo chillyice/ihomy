@@ -52,6 +52,17 @@ class HomesteadCampaignTest {
         assertEquals(campaign.reports, HomesteadCampaign.read(publicJson).reports);
     }
 
+    @Test void reportsCarryConsumedSuppliesAndDefaultsOlderEntriesToEmpty() {
+        var used = new HomesteadCampaign.Report("HUNT_1", null, 0, 1L, true, List.of(), Map.of(), null, 0L, 1L,
+                Map.of(), "NORMAL", null, Map.of("FIELD_RATION", 2L));
+        assertEquals(Map.of("FIELD_RATION", 2L), used.consumed());
+        var legacy = new HomesteadCampaign.Report(null, "HUNT_RABBIT", 2L, 998L, true, List.of(), Map.of(), null, 0L, 24L,
+                Map.of(), "NORMAL", null, null);
+        assertEquals(Map.of(), legacy.consumed(), "旧战报没有消耗字段时按空表处理");
+        assertTrue(new HomesteadCampaign.Report(null, "HUNT_RABBIT", 2L, 998L, true, List.of(), Map.of(), null, 0L, 24L)
+                .consumed().isEmpty());
+    }
+
     @Test void readsCompactReportsWrittenBeforeProfessionExperience() {
         var old = """
                 {"seq":1,"history":[["HUNT_1","HUNT_RABBIT",0,1998,true,[],{},null,0,24]]}

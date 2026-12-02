@@ -4799,6 +4799,25 @@ public class HomesteadService {
         profile.foodUsed.clear();
     }
 
+    /** 随身补给按物品码合计一份快照(同一物品分装多行也只记一条) */
+    private static Map<String, Long> carrySnapshot(Profile profile) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (HomesteadCarry row : profile.carry) out.merge(row.getItemCode(), nz(row.getQty()), Long::sum);
+        return out;
+    }
+
+    /** 快照与当前随身数量之差里减少的部分,就是这一场消耗掉的补给 */
+    private static Map<String, Long> carryConsumed(Profile profile, Map<String, Long> before) {
+        if (before.isEmpty()) return Map.of();
+        Map<String, Long> after = carrySnapshot(profile);
+        Map<String, Long> out = new LinkedHashMap<>();
+        before.forEach((item, qty) -> {
+            long used = qty - after.getOrDefault(item, 0L);
+            if (used > 0) out.put(item, used);
+        });
+        return out;
+    }
+
     /**
      * 打一轮战斗:当场结算(不再占工作位、没有路程等待),入场费开打即扣,快照里带回本轮战报。
      * 区域一轮 = 十波(前九波 2~5 只小怪、第十波首领);副本是同一张图的精英版(门票与奖励更高);
@@ -4883,6 +4902,8 @@ public class HomesteadService {
         long max = maxCombatHp(profile), xp = 0, coins = 0;
         var loadout = combatLoadout(profile);
         var openingAction = content.action(roster.getFirst().getFirst());
+        // 开打前的随身快照:打完用差额倒推这一场真吃掉/喝掉的补给(干粮在收工统一扣、饮品开战即扣)
+        var carryBefore = carrySnapshot(profile);
         battleDrink(profile, userId, openingAction);
         // Each route uses one skill, one loadout and a single encounter timestamp.
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
@@ -4985,6 +5006,7 @@ public class HomesteadService {
             }
         }
         flushMeals(profile);
+        var consumed = carryConsumed(profile, carryBefore);
         persistDungeonRewards(profile, loot, rareCounters);
         advanceDungeonQuests(profile, region.skill(), waves);
         grantServiceExperience(profile, skill, xp);
@@ -4992,7 +5014,7 @@ public class HomesteadService {
         profile.player.setTotalWins(nz(profile.player.getTotalWins()) + waves.stream().filter(w -> w.result().won()).count());
         journal.readyAt = 0L;
         var report = new HomesteadCampaign.Report(regionCode, monster, expected, at, won, waves, loot, equipment,
-                coins, xp, professionXp, grade.code(), applied);
+                coins, xp, professionXp, grade.code(), applied, consumed);
         journal.record(report);
         journal.seq++;
         ActionDef active = content.action(profile.player.getActionCode());

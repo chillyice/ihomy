@@ -198,15 +198,7 @@
           <span v-else-if="phase === 'END'">{{ endText }}</span>
         </div>
         <div v-if="phase === 'END'" class="arena-results">
-          <label v-if="lootRows.length" class="arena-map">
-            <span>{{ $t('games.homestead.arena.loot') }}</span>
-            <select :value="selectedLoot?.item" @change="lootCode = $event.target.value">
-              <option v-for="row in lootRows" :key="row.item" :value="row.item">{{ row.name }} ×{{ row.qty }}</option>
-            </select>
-          </label>
-          <button v-if="selectedLoot" type="button" class="hs-mini" @click="$emit('inspect', selectedLoot.item)">
-            {{ $t('games.homestead.workshop.itemGuide') }}
-          </button>
+          <button type="button" class="hs-mini" @click="detailOpen = true">{{ $t('games.homestead.arena.details') }}</button>
           <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
         </div>
         <p v-if="appliedLoadout">{{ $t('games.homestead.preparation.changed', { n: appliedLoadout }) }}</p>
@@ -215,7 +207,7 @@
             {{ $t('games.homestead.arena.stop') }}
           </button>
           <button
-            v-if="(phase === 'GAP' || phase === 'END') && Object.keys(roundGains || {}).length"
+            v-if="phase === 'GAP' && Object.keys(roundGains || {}).length"
             type="button"
             class="hs-mini arena-gains"
             @click="showGains(roundGains)"
@@ -277,6 +269,60 @@
           <dd>+{{ xp }}</dd>
         </div>
       </dl>
+    </ActionDialog>
+    <!-- 整场战果:轮次、经验、铜板、拿到与吃掉的东西,一次看全,不再用下拉框 -->
+    <ActionDialog v-model="detailOpen" :title="$t('games.homestead.arena.details')">
+      <dl class="arena-gain-values arena-detail-summary">
+        <div>
+          <dt>{{ $t('games.homestead.arena.detail.rounds') }}</dt>
+          <dd>{{ session.rounds }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('games.homestead.arena.detail.wins') }}</dt>
+          <dd>{{ session.wins }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('games.homestead.arena.detail.waves') }}</dt>
+          <dd>{{ session.waves }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('games.homestead.arena.detail.xp') }}</dt>
+          <dd>+{{ session.xp }}</dd>
+        </div>
+        <div>
+          <dt>{{ $t('games.homestead.arena.detail.coins') }}</dt>
+          <dd>+{{ session.coins }}</dd>
+        </div>
+      </dl>
+      <section class="arena-detail-block">
+        <h3>{{ $t('games.homestead.arena.detail.gained') }}</h3>
+        <ul v-if="lootRows.length" class="arena-detail-list">
+          <li v-for="row in lootRows" :key="row.item">
+            <span>{{ row.name }}</span>
+            <span>×{{ row.qty }}</span>
+          </li>
+        </ul>
+        <p v-else>{{ $t('games.homestead.arena.detail.none') }}</p>
+      </section>
+      <section class="arena-detail-block">
+        <h3>{{ $t('games.homestead.arena.detail.used') }}</h3>
+        <ul v-if="consumedRows.length" class="arena-detail-list">
+          <li v-for="row in consumedRows" :key="row.item">
+            <span>{{ row.name }}</span>
+            <span>×{{ row.qty }}</span>
+          </li>
+        </ul>
+        <p v-else>{{ $t('games.homestead.arena.detail.none') }}</p>
+      </section>
+      <section v-if="professionRows.length" class="arena-detail-block">
+        <h3>{{ $t('games.homestead.arena.detail.profession') }}</h3>
+        <ul class="arena-detail-list">
+          <li v-for="row in professionRows" :key="row.code">
+            <span>{{ $t('games.homestead.professions.' + row.code) }}</span>
+            <span>+{{ row.xp }}</span>
+          </li>
+        </ul>
+      </section>
     </ActionDialog>
   </section>
 </template>
@@ -448,7 +494,7 @@ const roundWon = ref(true)
 const roundGains = ref(null)
 const appliedLoadout = ref(null)
 let sessionId = 0
-const session = reactive({ rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
+const session = reactive({ rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {}, consumed: {}, professionXp: {} })
 const loadPct = ref(0)
 const gapLeft = ref(1)
 const endReason = ref('')
@@ -467,8 +513,15 @@ const tally = computed(() =>
   }),
 )
 const lootRows = computed(() => Object.entries(session.loot).map(([item, qty]) => ({ item, qty, name: props.itemName?.(item) || item })))
-const lootCode = ref('')
-const selectedLoot = computed(() => lootRows.value.find((row) => row.item === lootCode.value) || lootRows.value[0])
+const consumedRows = computed(() =>
+  Object.entries(session.consumed).map(([item, qty]) => ({ item, qty, name: props.itemName?.(item) || item })),
+)
+const professionRows = computed(() =>
+  Object.entries(session.professionXp)
+    .filter(([, xp]) => Number(xp) > 0)
+    .map(([code, xp]) => ({ code, xp })),
+)
+const detailOpen = ref(false)
 const gainsOpen = ref(false)
 const displayedGains = ref({})
 function showGains(gains) {
@@ -501,7 +554,7 @@ function begin() {
   appliedLoadout.value = null
   sessionId++
   endReason.value = ''
-  Object.assign(session, { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {} })
+  Object.assign(session, { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {}, consumed: {}, professionXp: {} })
   phase.value = 'LOADING'
   loadPct.value = 0
   const started = performance.now()
@@ -543,6 +596,10 @@ async function playRound() {
   session.xp += Number(report.xp) || 0
   session.coins += Number(report.coins) || 0
   for (const [item, qty] of Object.entries(report.loot || {})) session.loot[item] = (session.loot[item] || 0) + qty
+  for (const [item, qty] of Object.entries(report.consumed || {})) session.consumed[item] = (session.consumed[item] || 0) + qty
+  for (const [code, xp] of Object.entries(report.professionXp || {})) {
+    session.professionXp[code] = (session.professionXp[code] || 0) + Number(xp)
+  }
   if (res.battle?.id) lastBattle.value = res.battle
   roundWon.value = !!report.won
   if (!res.battle?.id) {
@@ -970,6 +1027,45 @@ async function resetSlots(school) {
 .arena-gain-values dd {
   margin: 0;
   font-weight: 650;
+}
+.arena-detail-summary {
+  margin-bottom: 4px;
+}
+.arena-detail-block {
+  margin-top: 14px;
+}
+.arena-detail-block h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.arena-detail-block p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.arena-detail-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.arena-detail-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--color-border);
+}
+.arena-detail-list li:last-child {
+  border-bottom: 0;
+}
+.arena-detail-list span:last-child {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .arena-session-head {
   display: flex;

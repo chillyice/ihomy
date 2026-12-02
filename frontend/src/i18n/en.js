@@ -2236,6 +2236,18 @@ export default {
         loss: 'Defeat',
         wave: 'HP {hp} · {damage} damage dealt, {taken} taken · {hits} hits, {misses} misses, {crits} crits · {meals} meals',
         reward: 'XP +{xp} · Coins +{coins}',
+        details: 'Battle details',
+        detail: {
+          rounds: 'Rounds',
+          wins: 'Wins',
+          waves: 'Waves',
+          xp: 'XP gained',
+          coins: 'Coins gained',
+          gained: 'Items gained',
+          used: 'Items used',
+          profession: 'Profession XP',
+          none: 'None',
+        },
       },
       battle: {
         slots: 'Skill slots',

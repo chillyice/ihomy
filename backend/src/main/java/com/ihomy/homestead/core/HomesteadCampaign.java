@@ -34,7 +34,7 @@ public final class HomesteadCampaign {
     public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {}
     public record Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
                          Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp,
-                         String difficulty, Integer loadoutApplied) {
+                         String difficulty, Integer loadoutApplied, Map<String,Long> consumed) {
         @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
         public long durationMs() {
             return waves == null ? 0 : waves.stream().mapToLong(wave -> wave.result().durationMs()).sum();
@@ -43,11 +43,12 @@ public final class HomesteadCampaign {
         public Report {
             professionXp = professionXp == null ? Map.of() : Map.copyOf(professionXp);
             difficulty = difficulty == null ? "NORMAL" : difficulty;
+            consumed = consumed == null ? Map.of() : Map.copyOf(consumed);
         }
 
         public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
                       Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp) {
-            this(region, target, sequence, at, won, waves, loot, gear, coins, xp, professionXp, "NORMAL", null);
+            this(region, target, sequence, at, won, waves, loot, gear, coins, xp, professionXp, "NORMAL", null, Map.of());
         }
 
         public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
