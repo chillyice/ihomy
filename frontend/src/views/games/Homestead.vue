@@ -554,7 +554,6 @@
             v-bind="{
               campaign,
               professions,
-              focusProfession,
               dungeons,
               difficulties,
               deepDungeons,
@@ -578,7 +577,6 @@
               currentAction,
             }"
             @inspect="inspectItem"
-            @clear-focus="focusProfession = ''"
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
         </section>

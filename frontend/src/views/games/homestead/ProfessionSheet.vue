@@ -51,12 +51,11 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
 
-const props = defineProps({ professions: Object, focus: String, schools: { type: Array, default: () => [] }, skillName: Function })
-const emit = defineEmits(['clear-focus'])
+const props = defineProps({ professions: Object, schools: { type: Array, default: () => [] }, skillName: Function })
 const { t } = useI18n()
 const open = ref(false)
 const view = ref('title')
@@ -86,22 +85,10 @@ function selectView(key) {
   view.value = key
   page.value = 1
 }
-function showSheet(focus) {
-  if (focus) chosen.value = focus
+function showSheet() {
   selectView('title')
   open.value = true
 }
-watch(
-  () => props.focus,
-  (focus, before) => {
-    if (focus) showSheet(focus)
-    else if (before) open.value = false
-  },
-  { immediate: true },
-)
-watch(open, (shown) => {
-  if (!shown && props.focus) emit('clear-focus')
-})
 const derivedKeys = ['maxHp', 'maxMp', 'armor', 'elementResist', 'hitBp', 'intervalMs', 'critBp', 'damage']
 const secondary = [
   ['lifeStealBp', 'LIFESTEAL'],

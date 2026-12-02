@@ -1,13 +1,6 @@
 <template>
   <section v-if="region" class="arena" :data-phase="phase" :data-tab="tab">
-    <ProfessionSheet
-      v-if="professions?.rows?.length"
-      :professions="professions"
-      :schools="schoolRows"
-      :skill-name="skillName"
-      :focus="focusProfession"
-      @clear-focus="$emit('clear-focus')"
-    />
+    <ProfessionSheet v-if="professions?.rows?.length" :professions="professions" :schools="schoolRows" :skill-name="skillName" />
     <nav class="arena-tabs">
       <button
         v-for="key in TABS"
@@ -265,7 +258,6 @@ const props = defineProps({
   campaign: Object,
   loadouts: Array,
   professions: Object,
-  focusProfession: String,
   dungeons: { type: Array, default: () => [] },
   difficulties: { type: Array, default: () => [] },
   deepDungeons: { type: Array, default: () => [] },
@@ -291,7 +283,7 @@ const props = defineProps({
   saveCombatSlots: Function,
   learnCombatSkill: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab', 'clear-focus'])
+const emit = defineEmits(['inspect', 'update:tab'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
 const selected = ref(props.dungeons?.[0]?.code || '')
