@@ -2203,7 +2203,7 @@ export default {
         prepSkills: 'Skill slots · {school}',
         startRun: 'Start (region · 10 waves · {fee} coins)',
         startDeep: 'Start (dungeon · full round · {fee} coins)',
-        startOne: 'Challenge {name} (free)',
+        startOne: 'Enter battle',
         feeShort: 'Not enough coins for entry — work a while first',
         serviceBusy: 'A task is still running; start after it finishes',
         idleStop: 'Starting a battle stops the current idle action',

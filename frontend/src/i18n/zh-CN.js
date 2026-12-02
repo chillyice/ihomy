@@ -2158,7 +2158,7 @@ export default {
         prepSkills: '技能栏 · {school}',
         startRun: '开打（区域十波 · {fee} 铜板）',
         startDeep: '开打（副本 · 整轮 · {fee} 铜板）',
-        startOne: '单挑 {name}（免费）',
+        startOne: '进入战斗',
         feeShort: '入场铜板不够，先去做点活',
         serviceBusy: '手上还有活没结完，等它收工后再开打',
         idleStop: '开打会停掉当前的挂机动作',
