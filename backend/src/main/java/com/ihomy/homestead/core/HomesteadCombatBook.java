@@ -76,9 +76,17 @@ public final class HomesteadCombatBook {
 
     /** 读存档;格式坏掉时退回空档(技能栏走默认顺序、等级全 1 级),不阻断游戏 */
     public static HomesteadCombatBook read(String json, ObjectMapper mapper) {
+        return read(json, mapper, false);
+    }
+
+    /**
+     * 读存档。空档默认就是全新档:一门技能都不预置,必须靠技能书学会后才能用。
+     * legacyWhenEmpty 只给「技能书上线前就已经打过战斗」的老存档用,按流派等级补记当时能用的技能。
+     */
+    public static HomesteadCombatBook read(String json, ObjectMapper mapper, boolean legacyWhenEmpty) {
         HomesteadCombatBook book = new HomesteadCombatBook();
         if (json == null || json.isBlank()) {
-            book.legacy = true;
+            book.legacy = legacyWhenEmpty;
             return book;
         }
         try {
@@ -188,7 +196,9 @@ public final class HomesteadCombatBook {
      */
     public List<String> slotsOf(String school, HomesteadContent content, int schoolLevel) {
         List<String> saved = slots.get(school);
-        List<String> codes = saved != null && !saved.isEmpty() ? saved : defaultSlots(school, content, schoolLevel);
+        List<String> codes = saved != null && !saved.isEmpty()
+                ? saved
+                : defaultSlots(school, content, schoolLevel, this::learned);
         List<String> out = new ArrayList<>(codes.size());
         for (String code : codes) {
             if (learned(code)) {
@@ -199,6 +209,12 @@ public final class HomesteadCombatBook {
     }
 
     public static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel) {
+        return defaultSlots(school, content, schoolLevel, code -> true);
+    }
+
+    /** 默认栏:流派专属先占前两格,再补通用;keep 用来只留当前确实可用的技能 */
+    private static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel,
+                                             java.util.function.Predicate<String> keep) {
         List<String> out = new ArrayList<>();
         List<BattleSkillDef> pool = content.battleSkillsOf(school);
         // 流派专属先占前两格(玩家最想看到的自己的招牌技),再补通用技能
@@ -210,6 +226,9 @@ public final class HomesteadCombatBook {
             if (!school.equals(def.school()) || def.reqLevel() > schoolLevel) {
                 continue;
             }
+            if (!keep.test(def.code())) {
+                continue;
+            }
             out.add(def.code());
             own++;
         }
@@ -218,6 +237,9 @@ public final class HomesteadCombatBook {
                 break;
             }
             if (!BattleSkillDef.SCHOOL_COMMON.equals(def.school()) || def.reqLevel() > schoolLevel) {
+                continue;
+            }
+            if (!keep.test(def.code())) {
                 continue;
             }
             out.add(def.code());

@@ -65,6 +65,28 @@ class HomesteadCombatClockTest {
         assertEquals(HomesteadCombatBook.Trigger.ALWAYS, old.triggerOf("HUNT", "COMMON_HEAL"));
     }
 
+    @Test void defaultBarOnlyOffersLearnedSkills() {
+        var book = HomesteadCombatBook.empty();
+        assertEquals(List.of(), book.slotsOf("HUNT", CONTENT, 1), "没学过就没有技能可放");
+        book.learn("COMMON_HEAL");
+        assertEquals(List.of("COMMON_HEAL"), book.slotsOf("HUNT", CONTENT, 1), "学过的通用技能要进默认栏");
+        book.learn("HUNT_AIM");
+        assertEquals(List.of("HUNT_AIM", "COMMON_HEAL"), book.slotsOf("HUNT", CONTENT, 1),
+                "流派专属技能排在通用技能前面");
+    }
+
+    @Test void onlyOldBattleSavesAreMigratedWithTheirFormerSkills() {
+        var fresh = HomesteadCombatBook.read(null, MAPPER, false);
+        fresh.materialize(CONTENT, school -> 13);
+        assertTrue(fresh.learnedCodes().isEmpty(), "全新档不能预置任何技能");
+
+        var legacy = HomesteadCombatBook.read(null, MAPPER, true);
+        legacy.materialize(CONTENT, school -> 13);
+        assertTrue(legacy.learned("HUNT_AIM"), "老档要保留当时能用的技能");
+        assertTrue(legacy.learned("HUNT_PIERCE"));
+        assertTrue(legacy.learned("COMMON_STRIKE"));
+    }
+
     @Test void legacyContentConvertsEachTurnToOneSecond() {
         var tree = MAPPER.valueToTree(CONTENT.battleSkill("WARD_BLIND"));
         var object = (tools.jackson.databind.node.ObjectNode) tree;

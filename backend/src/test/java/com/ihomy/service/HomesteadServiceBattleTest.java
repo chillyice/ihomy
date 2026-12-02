@@ -158,6 +158,10 @@ class HomesteadServiceBattleTest {
 
     @Test
     void castingBuildsProficiencyAndLevelsTheSkillUp() {
+        // 技能必须先学会才会施放:新档默认一门都没有
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("HUNT_AIM", "COMMON_STRIKE", "COMMON_GALE",
+                        "COMMON_FURY", "COMMON_BULWARK", "COMMON_HEAL"))));
         service.startAction(USER, 1L, "HUNT_RABBIT", null);
         rewind(30 * 60000L);
         service.state(USER, 1L);
@@ -191,6 +195,10 @@ class HomesteadServiceBattleTest {
 
     @Test
     void skillBarOrderIsSavedAndValidated() {
+        // 新档默认没有技能,先按「已学会」落一份存档
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("COMMON_STRIKE", "COMMON_GALE", "COMMON_FURY",
+                        "COMMON_BULWARK", "COMMON_HEAL", "HUNT_AIM"))));
         var state = service.saveCombatSlots(USER, 1L, "HUNT", List.of("COMMON_STRIKE", "HUNT_AIM"), null);
         var combat = (Map<?, ?>) state.get("combatSkills");
         assertEquals(5, combat.get("maxSlots"));
@@ -250,6 +258,39 @@ class HomesteadServiceBattleTest {
         assertThrows(BizException.class,
                 () -> service.learnCombatSkill(USER, 1L, "NO_SUCH_SKILL", null), "没有这个技能");
         verify(items, never()).updateById(any(HomesteadItem.class));
+    }
+
+    @Test
+    void freshSaveHasNoSkillsUntilABookIsLearned() {
+        // 全新档:一门技能都不预置,技能栏为空
+        var state = service.state(USER, 1L);
+        var schools = (List<?>) ((Map<?, ?>) state.get("combatSkills")).get("schools");
+        assertEquals(3, schools.size());
+        for (Object value : schools) {
+            var row = (Map<?, ?>) value;
+            assertEquals(List.of(), row.get("order"), "新档技能栏应为空");
+            for (Object skill : (List<?>) row.get("skills")) {
+                assertEquals(false, ((Map<?, ?>) skill).get("learned"), "没学过的技能不能使用");
+            }
+        }
+        assertThrows(BizException.class,
+                () -> service.saveCombatSlots(USER, 1L, "HUNT", List.of("COMMON_STRIKE"), null),
+                "没学会的技能不能上技能栏");
+
+        // 拿到技能书并学会之后才进得了技能栏
+        when(skills.selectList(any())).thenReturn(List.of(skill("HUNT", 1)));
+        var book = item("BOOK_COMMON_STRIKE", 1L);
+        when(items.selectList(any())).thenReturn(List.of(book));
+        var learned = service.learnCombatSkill(USER, 1L, "COMMON_STRIKE", null);
+        var hunt = (Map<?, ?>) ((List<?>) ((Map<?, ?>) learned.get("combatSkills")).get("schools")).get(0);
+        var strike = ((List<?>) hunt.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "COMMON_STRIKE".equals(row.get("code"))).findFirst().orElseThrow();
+        assertEquals(true, strike.get("learned"));
+        var saved = mapper.readValue(player.getCombatSkills(), HomesteadCombatBook.Data.class);
+        assertTrue(saved.learned().contains("COMMON_STRIKE"), "已习得要落库");
+        var slotted = service.saveCombatSlots(USER, 1L, "HUNT", List.of("COMMON_STRIKE"), null);
+        var huntRow = (Map<?, ?>) ((List<?>) ((Map<?, ?>) slotted.get("combatSkills")).get("schools")).get(0);
+        assertEquals(List.of("COMMON_STRIKE"), huntRow.get("order"));
     }
 
     @Test

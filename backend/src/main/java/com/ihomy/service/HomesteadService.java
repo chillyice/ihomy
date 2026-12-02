@@ -3338,7 +3338,9 @@ public class HomesteadService {
             QueueJob head = profile.queue.get(0);
             profile.queue.set(0, new QueueJob(player.getActionCode(), head.times(), head.done()));
         }
-        profile.combatBook = HomesteadCombatBook.read(player.getCombatSkills(), objectMapper);
+        // 全新档从零开始(技能只能靠技能书学);只有技能书上线前就打过战斗的老档才补记当时能用的技能
+        boolean legacyCombatSave = nz(player.getTotalBattles()) > 0;
+        profile.combatBook = HomesteadCombatBook.read(player.getCombatSkills(), objectMapper, legacyCombatSave);
         var rows = playerMapper.settlementRows(userId, objectMapper);
         profile.skills = new ArrayList<>(rows.skills());
         profile.items = new ArrayList<>(rows.items());
@@ -3378,7 +3380,7 @@ public class HomesteadService {
         // 旧台阶 1/4/7/9 的「4」等于四阶素材，新台阶 1/3/5/7/9 里是 5；在途研习跨版本完成也在这里归正
         if (Integer.valueOf(4).equals(player.getGearCraftTier())) player.setGearCraftTier(5);
         ensureRows(profile, userId);
-        // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后)
+        // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后);全新档不补
         profile.combatBook.materialize(content, code -> skillOf(profile, code).getLevel());
         int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
         profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile));
