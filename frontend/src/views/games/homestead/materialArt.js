@@ -4,6 +4,9 @@ import farmstead from '@/assets/games/homestead/materials-farmstead.webp'
 import grove from '@/assets/games/homestead/materials-grove.webp'
 import waterside from '@/assets/games/homestead/materials-waterside.webp'
 import pasture from '@/assets/games/homestead/materials-pasture.webp'
+import highwood from '@/assets/games/homestead/materials-highwood.webp'
+import deepwater from '@/assets/games/homestead/materials-deepwater.webp'
+import uplands from '@/assets/games/homestead/materials-uplands.webp'
 
 // Each line matches one row of the painted 4 × 4 sheet.
 // prettier-ignore
@@ -43,6 +46,24 @@ const sheets = [
     'DUCK_EGG', 'REINDEER_MILK', 'MILLET', 'GINGER',
     'SORGHUM', 'BARLEY', 'PLUM', 'JOB_EARS',
     'EWE_CURD', 'BUFFALO_CURD', 'MILLET_FLOUR', 'BARLEY_GRITS',
+  ]],
+  [highwood, [
+    'REDWOOD', 'ELM', 'GINKGO_WOOD', 'SUNKEN_WOOD',
+    'FIR', 'BASSWOOD', 'GINSENG', 'DRAGON_GRASS',
+    'DRAGON_BEARD', 'DENDROBIUM', 'KUDZU', 'QINGMA',
+    'REDWOOD_VENEER', 'FIR_PANEL', 'BROCADE', 'SHU_BROCADE',
+  ]],
+  [deepwater, [
+    'STURGEON', 'LAKE_PRAWN', 'COD', 'KOI',
+    'WHITEBAIT', 'SEA_BASS', 'QUARTZ', 'COPPER_ORE',
+    'FLUORITE', 'INK_JADE', 'TIN_ORE', 'TOURMALINE',
+    'CURED_STURGEON', 'KOI_BROTH', 'STAR_STEEL', 'DARK_IRON',
+  ]],
+  [uplands, [
+    'YAK_MILK', 'CASHMERE', 'ALPACA_MILK', 'CAMEL_MILK',
+    'CAMEL_WOOL', 'CAMEL_FAT', 'BUCKWHEAT', 'PERILLA',
+    'GORGON_NUT', 'RICE', 'RED_BEAN', 'GLUTINOUS_RICE',
+    'CASHMERE_CHEESE', 'GHEE', 'BUCKWHEAT_FLOUR', 'RICE_FLOUR',
   ]],
 ]
 
