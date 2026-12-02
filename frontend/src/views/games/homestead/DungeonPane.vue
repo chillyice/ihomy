@@ -340,13 +340,9 @@ const mode = computed(() => (selected.value === 'DEEP' ? 'DEEP' : chosen.value =
 const tiles = computed(() =>
   selected.value === 'DEEP'
     ? props.deepDungeons.map((map) => ({ code: map.code, name: map.label, badge: map.rank }))
-    : [...(region.value?.monsters || []), region.value?.boss]
+    : (region.value?.monsters || [])
         .filter(Boolean)
-        .map((code) => ({
-          code,
-          name: monsterName(code),
-          badge: code === region.value.boss ? t('games.homestead.battleKind.BOSS') : null,
-        }))
+        .map((code) => ({ code, name: monsterName(code) }))
         .concat([{ code: 'REGION', name: region.value?.label, accent: true }]),
 )
 function selectMap(code) {
@@ -381,7 +377,7 @@ watch(
   },
   { immediate: true },
 )
-const routeMonsters = computed(() => [...(region.value?.monsters || []), region.value?.boss].filter(Boolean))
+const routeMonsters = computed(() => (region.value?.monsters || []).filter(Boolean))
 const inspectedMonster = ref('')
 watch(
   routeMonsters,

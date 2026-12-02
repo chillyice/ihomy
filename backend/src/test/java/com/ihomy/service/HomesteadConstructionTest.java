@@ -187,6 +187,12 @@ class HomesteadConstructionTest {
     }
 
     @Test
+    void bossCannotBeChallengedAlone() {
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.challenge(USER, 1L, "HUNT_1", "HUNT_BOSS_1", 0, null), "首领只能在区域整轮里遇到");
+    }
+
+    @Test
     void singleChallengeSettlesAtOnceAndKeepsTheRareCounterRunning() {
         var hunter = new HomesteadSkill();
         hunter.setSkillCode("HUNT");

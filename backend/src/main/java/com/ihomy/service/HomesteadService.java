@@ -4822,6 +4822,9 @@ public class HomesteadService {
         if (region == null || (monster != null && !region.contains(monster)))
             throw new BizException(ResultCode.BAD_REQUEST, "请选择地图内的对手");
         if (monster != null && region.deep()) throw new BizException(ResultCode.BAD_REQUEST, "副本只能整轮挑战");
+        if (monster != null && region.boss().equals(monster)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "首领只会在区域整轮的最后压阵，不能单独挑战");
+        }
         var journal = profile.campaign;
         if (expected != journal.seq) {
             var previous = journal.reports.stream().filter(row -> row.sequence() == expected && regionCode.equals(row.region())
