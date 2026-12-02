@@ -1716,7 +1716,7 @@ export default {
       village: {
         map: '我的小院',
         choose: '选件活儿',
-        more: '更多玩法',
+        enter: '进入游戏',
         ready: '准备开工',
         stock: '库存',
         cycle: '每次耗时',

@@ -75,7 +75,7 @@
           <el-icon aria-hidden="true"><Handbag /></el-icon>{{ $t('games.homestead.tabBag') }}
         </button>
         <button type="button" @click="$emit('select', 'YARD')">
-          {{ $t('games.homestead.village.more') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
+          {{ $t('games.homestead.village.enter') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
         </button>
       </nav>
     </footer>

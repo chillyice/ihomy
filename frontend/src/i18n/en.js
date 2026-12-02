@@ -1758,7 +1758,7 @@ export default {
       village: {
         map: 'My homestead',
         choose: 'Choose an activity',
-        more: 'Explore the village',
+        enter: 'Enter game',
         ready: 'Ready to start',
         stock: 'In storage',
         cycle: 'Cycle time',
