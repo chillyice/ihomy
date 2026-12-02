@@ -41,9 +41,9 @@
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsSources') }}</h3>
         <dl class="gs-rows">
-          <div v-for="row in sourceRows" :key="row.label">
+          <div v-for="row in sourceRows" :key="row.building || row.label">
             <dt>{{ row.label }}</dt>
-            <dd>{{ row.value }}</dd>
+            <dd><PlaceArt v-if="row.building" :code="row.building" :size="18" /> {{ row.value }}</dd>
           </div>
         </dl>
         <p v-if="!sourceRows.length" class="gs-note">{{ $t('games.homestead.gear.statsNoBuff') }}</p>
@@ -57,6 +57,7 @@
 // 这里的「增益来源」只是把快照里能看明白的条目列出来(buff / 套装档位 / 副手 / 加冕 / 行囊 / 场地)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PlaceArt from './PlaceArt.vue'
 
 const props = defineProps({
   open: Boolean,
@@ -159,6 +160,7 @@ const sourceRows = computed(() => {
     if (Number(building.level) > 0) {
       rows.push({
         label: t('games.homestead.gear.statsBuildings'),
+        building: building.code,
         value: t('games.homestead.gear.statsBuilding', { name: building.name, n: building.level }),
       })
     }

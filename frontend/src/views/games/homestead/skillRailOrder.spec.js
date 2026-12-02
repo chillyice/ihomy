@@ -17,6 +17,8 @@ describe('homestead skill directory', () => {
       ['CONVERT', 'TRADE', 'ENHANCE', 'SALVAGE'],
       [...codes.map((code) => 'PROF:' + code), 'EXPLORE'],
     ])
-    expect(groups.at(-1).entries[0]).toMatchObject({ level: 0, need: 12, percent: 25 })
+    const combat = groups.at(-1).entries
+    expect(combat.filter((entry) => entry.profession).map((entry) => entry.profession)).toEqual(codes)
+    expect(combat[0]).toMatchObject({ name: 'games.homestead.professions.VITALITY', level: 0, need: 12, percent: 25 })
   })
 })

@@ -52,8 +52,8 @@
       <div v-else class="report-detail">
         <div v-for="row in pageRewards" :key="row.key" class="report-reward">
           <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">{{ row.name }}</button>
-          <span v-else>{{ row.name }}</span
-          ><strong>{{ row.value }}</strong>
+          <span v-else><PlaceArt v-if="row.profession" :code="row.profession" :size="18" /> {{ row.name }}</span>
+          <strong>{{ row.value }}</strong>
         </div>
       </div>
       <template v-if="pageCount > 1" #footer>
@@ -77,6 +77,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
+import PlaceArt from './PlaceArt.vue'
 
 const props = defineProps({
   reports: { type: Array, default: () => [] },
@@ -113,6 +114,7 @@ const rewards = computed(() => {
     ...(result.gear ? [{ key: 'gear', name: props.gearName(result.gear), value: '×1' }] : []),
     ...Object.entries(result.professionXp || {}).map(([code, xp]) => ({
       key: 'profession:' + code,
+      profession: code,
       name: t('games.homestead.professions.gains') + ' · ' + t('games.homestead.professions.' + code),
       value: '+' + xp,
     })),

@@ -17,7 +17,7 @@
   <div class="hs-yard-grid">
     <article v-for="row in buildingRows" :key="row.code" class="hs-tool hs-building" :class="{ 'is-maxed': row.maxed }">
       <div class="hs-tool-head">
-        <span class="hs-tool-icon" aria-hidden="true">{{ row.icon }}</span>
+        <PlaceArt :code="row.code" :size="30" />
         <span class="hs-tool-name">{{ row.name }}</span>
         <b class="hs-tool-tier">{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }}</b>
       </div>
@@ -61,6 +61,7 @@
 // 场地页:21 栋建筑的建造与升级。
 import { ref } from 'vue'
 import { homesteadApi } from '@/api/index.js'
+import PlaceArt from './PlaceArt.vue'
 
 defineEmits(['inspect'])
 defineProps({

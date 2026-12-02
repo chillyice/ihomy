@@ -574,8 +574,6 @@
               serviceJob,
               battle,
               battleTable,
-              combatSkills,
-              skillName,
               ackBattle,
               currentAction,
             }"

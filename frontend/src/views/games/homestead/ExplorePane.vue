@@ -21,7 +21,7 @@
 
   <section v-if="activeTrip" class="hs-now is-trip">
     <div class="hs-now-top">
-      <span class="hs-now-icon" aria-hidden="true">⛺</span>
+      <PlaceArt :code="activeTrip.region" :size="28" />
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.explore.onTrip', { name: activeRegionName }) }}</b>
         <span class="hs-now-sub">
@@ -38,7 +38,7 @@
   <div class="hs-region-grid">
     <article v-for="row in regionRows" :key="row.code" class="hs-region" :class="{ 'is-blocked': !row.ok }">
       <header class="hs-region-head">
-        <b>{{ row.name }}</b>
+        <b class="explore-place-name"><PlaceArt :code="row.code" :size="28" />{{ row.name }}</b>
         <span>{{ $t('games.homestead.explore.minutes', { n: row.minutes }) }}</span>
       </header>
       <p class="hs-region-line">
@@ -91,6 +91,8 @@
 </template>
 
 <script setup>
+import PlaceArt from './PlaceArt.vue'
+
 // 探险页:区域、手记历史;兑换所挪到集市,这里只留入口。
 defineEmits(['gotoShop'])
 defineProps({
@@ -111,3 +113,11 @@ defineProps({
   tripHistory: null,
 })
 </script>
+
+<style scoped>
+.explore-place-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+</style>

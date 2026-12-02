@@ -1,6 +1,6 @@
 <template>
   <section v-if="region" class="arena" :data-phase="phase" :data-tab="tab">
-    <ProfessionSheet v-if="professions?.rows?.length" :professions="professions" :schools="schoolRows" :skill-name="skillName" />
+    <ProfessionSheet v-if="professions?.rows?.length" :professions="professions" />
     <nav class="arena-tabs">
       <button
         v-for="key in TABS"
@@ -25,7 +25,7 @@
 
       <article v-if="phase === 'PREP'" class="arena-prep">
         <label class="arena-map">
-          <el-icon aria-hidden="true"><Location /></el-icon>
+          <PlaceArt :code="region.code" :size="26" />
           <span>{{ $t('games.homestead.arena.chooseMap') }}</span>
           <select :value="selected" @change="selectMap($event.target.value)">
             <option v-for="map in dungeons" :key="map.code" :value="map.code">{{ map.rank }} · {{ map.label }}</option>
@@ -40,7 +40,12 @@
           @select="openTarget"
         >
           <template #default="{ row }">
-            <BestiaryPortrait :code="selected === 'DEEP' ? 'MAP_DEEP' : row.accent ? 'MAP_RIDGE' : row.code" />
+            <PlaceArt
+              v-if="selected === 'DEEP' || row.accent"
+              :code="selected === 'DEEP' ? row.code : region.code"
+              class="arena-place-art"
+            />
+            <BestiaryPortrait v-else :code="row.code" />
             <span class="arena-card-name">{{ row.name }}</span>
             <small v-if="row.badge != null" class="arena-badge">{{ row.badge }}</small>
           </template>
@@ -246,7 +251,7 @@
     <ActionDialog v-model="gainsOpen" :title="$t('games.homestead.professions.gains')">
       <dl class="arena-gain-values">
         <div v-for="(xp, code) in displayedGains" :key="code">
-          <dt>{{ $t('games.homestead.professions.' + code) }}</dt>
+          <dt><PlaceArt :code="code" :size="18" /> {{ $t('games.homestead.professions.' + code) }}</dt>
           <dd>+{{ xp }}</dd>
         </div>
       </dl>
@@ -299,7 +304,7 @@
         <h3>{{ $t('games.homestead.arena.detail.profession') }}</h3>
         <ul class="arena-detail-list">
           <li v-for="row in professionRows" :key="row.code">
-            <span>{{ $t('games.homestead.professions.' + row.code) }}</span>
+            <span><PlaceArt :code="row.code" :size="18" /> {{ $t('games.homestead.professions.' + row.code) }}</span>
             <span>+{{ row.xp }}</span>
           </li>
         </ul>
@@ -310,11 +315,11 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Location } from '@element-plus/icons-vue'
 import { battleDefenses, battleDropRows, chancePercent, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
 import BestiaryPortrait from './BestiaryPortrait.vue'
+import PlaceArt from './PlaceArt.vue'
 import BattleReport from './BattleReport.vue'
 import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
@@ -342,8 +347,6 @@ const props = defineProps({
   // 战斗回放与主动技能栏(useHomestead 派生)
   battle: Object,
   battleTable: Object,
-  combatSkills: Object,
-  skillName: Function,
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
 })
@@ -644,8 +647,6 @@ onBeforeUnmount(() => {
   stopped = true
   clearTimers()
 })
-
-const schoolRows = computed(() => props.combatSkills?.schools || [])
 </script>
 <style scoped>
 .arena-prep {
@@ -684,6 +685,10 @@ const schoolRows = computed(() => props.combatSkills?.schools || [])
   gap: 2px;
   min-height: 76px;
   padding: 5px 4px;
+}
+.arena-place-art {
+  width: 48px;
+  height: 48px;
 }
 .arena-card-name {
   font-size: 13px;
@@ -1054,6 +1059,10 @@ const schoolRows = computed(() => props.combatSkills?.schools || [])
   }
 }
 @media (max-height: 480px) {
+  .arena-place-art {
+    width: 34px;
+    height: 34px;
+  }
   .arena:is([data-tab='STAGE'], [data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > :deep(.prof-sheet),
   .arena:is([data-phase='FIGHT'], [data-phase='GAP'], [data-phase='LOADING']) > .arena-tabs {
     display: none;

@@ -3,13 +3,15 @@
     <strong>{{ $t('games.homestead.professions.gains') }}</strong>
     <dl>
       <div v-for="(xp, code) in gains" :key="code">
-        <dt>{{ $t('games.homestead.professions.' + code) }}</dt>
+        <dt><PlaceArt :code="code" :size="18" /> {{ $t('games.homestead.professions.' + code) }}</dt>
         <dd>+{{ xp }}</dd>
       </div>
     </dl>
   </section>
 </template>
 <script setup>
+import PlaceArt from './PlaceArt.vue'
+
 defineProps({ gains: Object })
 </script>
 <style scoped>

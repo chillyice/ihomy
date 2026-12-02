@@ -13,19 +13,22 @@
       <template v-if="view === 'title' && current">
         <label class="prof-picker">
           <span>{{ $t('games.homestead.professions.title') }}</span>
+          <PlaceArt :code="current.code" :size="24" />
           <select :value="current.code" @change="chosen = $event.target.value">
-            <option v-for="row in choices" :key="row.code" :value="row.code">{{ row.label }}</option>
+            <option v-for="row in professions.rows" :key="row.code" :value="row.code">
+              {{ $t('games.homestead.professions.' + row.code) }}
+            </option>
           </select>
         </label>
         <div class="prof-progress">
           <b>{{ $t('games.homestead.level', { n: current.level }) }}</b>
-          <span v-if="current.next != null">{{
-            current.next > 0
-              ? $t('games.homestead.professions.progress', { xp: current.xp, next: current.next })
-              : $t(current.school ? 'games.homestead.skillXpMax' : 'games.homestead.professions.mastered')
+          <span v-if="current.nextXp != null">{{
+            current.nextXp > 0
+              ? $t('games.homestead.professions.progress', { xp: current.xp, next: current.nextXp })
+              : $t('games.homestead.professions.mastered')
           }}</span>
         </div>
-        <p v-if="!current.school" class="prof-description">{{ $t('games.homestead.professions.desc.' + current.code) }}</p>
+        <p class="prof-description">{{ $t('games.homestead.professions.desc.' + current.code) }}</p>
       </template>
       <template v-else-if="view !== 'title'">
         <dl class="prof-stats">
@@ -54,31 +57,15 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
+import PlaceArt from './PlaceArt.vue'
 
-const props = defineProps({ professions: Object, schools: { type: Array, default: () => [] }, skillName: Function })
+const props = defineProps({ professions: Object })
 const { t } = useI18n()
 const open = ref(false)
 const view = ref('title')
 const views = computed(() => (props.professions.traits ? ['title', 'group', 'traits'] : ['title', 'group']))
 const chosen = ref('')
-const choices = computed(() => [
-  ...props.professions.rows.map((row) => ({
-    code: row.code,
-    label: t('games.homestead.professions.' + row.code),
-    level: row.level,
-    xp: row.xp,
-    next: row.nextXp,
-  })),
-  ...props.schools.map((row) => ({
-    code: row.school,
-    school: true,
-    label: props.skillName(row.school),
-    level: row.level,
-    xp: row.xp,
-    next: row.xpToNext,
-  })),
-])
-const current = computed(() => choices.value.find((row) => row.code === chosen.value) || choices.value[0])
+const current = computed(() => props.professions.rows.find((row) => row.code === chosen.value) || props.professions.rows[0])
 const page = ref(1)
 const pageSize = 4
 function selectView(key) {

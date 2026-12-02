@@ -43,6 +43,7 @@
             @click="$emit('select', entry.code)"
           >
             <img v-if="showVillage && skillArt[entry.code]" class="hs-rail-art" :src="skillArt[entry.code]" alt="" width="28" height="28" />
+            <PlaceArt v-else-if="showVillage && entry.profession" :code="entry.profession" :size="28" />
             <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
               <component :is="placeIcons[entry.code]" />
             </el-icon>
@@ -62,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowDown, Compass, Flag, House, MagicStick, OfficeBuilding, Reading, SetUp, Shop, Suitcase } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
+import PlaceArt from './PlaceArt.vue'
 const props = defineProps({
   skillRows: Array,
   professions: { type: Array, default: () => [] },

@@ -13,7 +13,7 @@
     </template>
     <template v-else>
       <label v-if="region" class="work-region">
-        <el-icon aria-hidden="true"><Location /></el-icon>
+        <PlaceArt :code="region.key" :size="26" />
         <span>{{ $t('games.homestead.workshop.stage.ZONE') }}</span>
         <select :value="region.key" @change="pickedRegion = $event.target.value">
           <option v-for="group in regions" :key="group.key" :value="group.key">
@@ -42,7 +42,7 @@
       >
         <template #default="{ row: job }">
           <span class="work-mark" aria-hidden="true">
-            <el-icon v-if="job.zone"><Location /></el-icon>
+            <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
             <MaterialIcon v-else-if="materialArt[job.outputItem]" :code="job.outputItem" />
             <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
             <el-icon v-else><Box /></el-icon>
@@ -185,8 +185,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
 import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
-import { Box, Location, Timer } from '@element-plus/icons-vue'
+import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
+import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { materialArt } from './materialArt'
 import ActionDialog from './ActionDialog.vue'
@@ -474,7 +475,8 @@ watch(
   color: var(--gs-accent);
   background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
 }
-.work-mark img {
+.work-mark img,
+.work-mark .work-place-art {
   display: block;
   width: 100%;
   height: 100%;

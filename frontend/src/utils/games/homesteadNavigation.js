@@ -17,7 +17,8 @@ export function railGroups(skills, professions, t) {
   const combatEntries = professions.map((row) => ({
     ...row,
     code: 'PROF:' + row.code,
-    name: row.icon + ' ' + t('games.homestead.professions.' + row.code),
+    profession: row.code,
+    name: t('games.homestead.professions.' + row.code),
     need: row.nextXp,
     percent: row.nextXp > 0 ? (row.xp * 100) / row.nextXp : 100,
   }))
