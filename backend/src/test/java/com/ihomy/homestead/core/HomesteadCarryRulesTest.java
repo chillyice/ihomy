@@ -30,16 +30,16 @@ class HomesteadCarryRulesTest {
 
     @Test
     void capAndBonusFollowQualityTier() {
-        // 没穿行囊:基础 1 格、增幅 +0
-        assertEquals(1, HomesteadCarryRules.cap(0));
+        // 没穿行囊时没有可用格位
+        assertEquals(0, HomesteadCarryRules.cap(0));
         assertEquals(0, HomesteadCarryRules.bonusBp(0));
         // COMMON–LEGENDARY:2/3/4/5/6 格,+0/2/4/6/8%
         assertEquals(2, HomesteadCarryRules.cap(1));
         assertEquals(6, HomesteadCarryRules.cap(5));
         assertEquals(200, HomesteadCarryRules.bonusBp(2));
         assertEquals(800, HomesteadCarryRules.bonusBp(5));
-        // 越界按两端夹取:负数按「没穿行囊」的 1 格,超表按最高档
-        assertEquals(1, HomesteadCarryRules.cap(-3));
+        // 越界按两端夹取
+        assertEquals(0, HomesteadCarryRules.cap(-3));
         assertEquals(6, HomesteadCarryRules.cap(99));
         assertEquals(800, HomesteadCarryRules.bonusBp(99));
     }

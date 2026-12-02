@@ -14849,23 +14849,36 @@
       "code": "LUNCHBOX",
       "slot": "BOX",
       "skill": null,
+      "craft_skill": "CRAFT",
       "require_level": 1,
-      "source": "DROP",
+      "source": "CRAFT",
       "power": 0,
       "set": null,
       "name": "食盒",
       "name_en": "Lunchbox",
-      "desc": "竹篾编的双层食盒,出门干活时捎上两碗饭。",
-      "desc_en": "A two-tier bamboo lunchbox for a day in the fields.",
+      "desc": "木板拼成的双层食盒，出门干活时捎上两碗饭。",
+      "desc_en": "A two-tier wooden lunchbox for a day in the fields.",
       "effects": [],
-      "craft": null,
+      "craft": {
+        "coins": 200,
+        "materials": [
+          {
+            "item": "WOOD_PLANK",
+            "qty": 3
+          },
+          {
+            "item": "PINE_TWIG",
+            "qty": 2
+          }
+        ]
+      },
       "dismantle": [
         {
-          "item": "PINE_LOG",
-          "qty": 2
+          "item": "WOOD_PLANK",
+          "qty": 1
         },
         {
-          "item": "LINEN_CLOTH",
+          "item": "PINE_TWIG",
           "qty": 1
         }
       ],
@@ -14956,8 +14969,9 @@
       "code": "WATER_SKIN",
       "slot": "SKIN",
       "skill": null,
+      "craft_skill": "SEWING",
       "require_level": 1,
-      "source": "DROP",
+      "source": "CRAFT",
       "power": 0,
       "set": null,
       "name": "水囊",
@@ -14965,14 +14979,26 @@
       "desc": "鞣得软韧的皮水囊,背在肩上晃着也不漏。",
       "desc_en": "A soft-tanned leather water skin that never leaks.",
       "effects": [],
-      "craft": null,
+      "craft": {
+        "coins": 200,
+        "materials": [
+          {
+            "item": "RABBIT_FUR",
+            "qty": 3
+          },
+          {
+            "item": "LINEN_CLOTH",
+            "qty": 2
+          }
+        ]
+      },
       "dismantle": [
         {
-          "item": "FLAX",
-          "qty": 2
+          "item": "RABBIT_FUR",
+          "qty": 1
         },
         {
-          "item": "WOOL",
+          "item": "LINEN_CLOTH",
           "qty": 1
         }
       ],

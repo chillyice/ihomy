@@ -4,13 +4,16 @@ import com.ihomy.common.BizException;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.ihomy.entity.HomesteadBuff;
+import com.ihomy.entity.HomesteadCarry;
 import com.ihomy.entity.HomesteadGear;
+import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadLoadout;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadCarryRules.Slot;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.mapper.*;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -46,10 +49,11 @@ class HomesteadLoadoutTest {
     private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
     private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
     private final HomesteadBuffMapper buffs = mock(HomesteadBuffMapper.class);
+    private final HomesteadCarryMapper carry = mock(HomesteadCarryMapper.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
             tools, gears, wear, mock(HomesteadBuildingMapper.class),
             buffs, outfits, mock(HomesteadExpeditionMapper.class),
-            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), carry,
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
             mock(StringRedisTemplate.class), mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
@@ -58,6 +62,7 @@ class HomesteadLoadoutTest {
     void loadPlayer() {
         // LambdaUpdateWrapper 在纯 mock 环境下要先登记实体的表信息(不连库)
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadWear.class);
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadCarry.class);
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadLoadout.class);
         player.setUserId(USER);
         player.setLastSettleAt(LocalDateTime.now());
@@ -67,7 +72,7 @@ class HomesteadLoadoutTest {
         when(players.selectByUserForUpdate(USER)).thenReturn(player);
         when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
                 skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
-                List.of(), buffs.selectList(null), outfits.selectList(null), List.of(), List.of(),
+                List.of(), buffs.selectList(null), outfits.selectList(null), carry.selectList(null), List.of(),
                 List.of(), List.of(), rareStats.selectList(null)));
     }
 
@@ -325,6 +330,87 @@ class HomesteadLoadoutTest {
         Map<String, Object> combat = (Map<String, Object>) hunt.get("combat");
         assertEquals(attack.get("HUNT"), combat.get("damage"), "战斗技能的伤害与副本口径一致");
         assertEquals(campaign.get("maxHp"), combat.get("maxHp"));
+    }
+
+    @Test
+    void carryingRequiresTheMatchingEquippedContainer() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0)));
+        var food = new HomesteadItem();
+        food.setItemCode("RICE_MEAL");
+        food.setQty(8L);
+        when(items.selectList(any())).thenReturn(List.of(food));
+        var packed = List.of(new Slot(1, "RICE_MEAL", 3));
+        assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "FOOD", packed, null));
+        when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L)));
+
+        var state = service.putCarry(USER, 1L, "FOOD", packed, null);
+        assertEquals(2, carryBag(state, "FOOD").get("cap"));
+        assertEquals(0, carryBag(state, "DRINK").get("cap"));
+        assertEquals(5L, food.getQty());
+        assertEquals(List.of(Map.of("slot", 1, "code", "RICE_MEAL", "qty", 3L)), carryBag(state, "FOOD").get("slots"));
+        assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "DRINK", List.of(new Slot(1, "BERRY_WINE", 1)), null));
+    }
+
+    @Test
+    void removingContainerReturnsItsContentsAndPreservesTheOtherBag() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 2, "RICE_MEAL", 5),
+                carried(2, "DRINK", 1, "BERRY_WINE", 3)));
+        var state = service.wear(USER, 1L, "BOX", null, null);
+        assertEquals(List.of(), carryBag(state, "FOOD").get("slots"));
+        assertEquals(0, carryBag(state, "FOOD").get("cap"));
+        assertEquals(List.of(Map.of("slot", 1, "code", "BERRY_WINE", "qty", 3L)), carryBag(state, "DRINK").get("slots"));
+        var returned = ArgumentCaptor.forClass(HomesteadItem.class);
+        verify(items).insert(returned.capture());
+        assertEquals("RICE_MEAL", returned.getValue().getItemCode());
+        assertEquals(5L, returned.getValue().getQty());
+        verify(carry).deleteById(1L);
+        verify(carry, never()).deleteById(2L);
+    }
+
+    @Test
+    void legacyFreeSlotReturnsOnlyWhatFitsAndNeverConsumesTheReservedRest() {
+        var legacy = carried(1, "DRINK", 1, "BRAVE_WINE", 5);
+        when(carry.selectList(any())).thenReturn(List.of(legacy));
+        var drink = new HomesteadItem();
+        drink.setItemCode("BRAVE_WINE");
+        drink.setQty(HomesteadConst.MAX_ITEM_QTY - 2);
+        when(items.selectList(any())).thenReturn(List.of(drink));
+
+        var state = service.state(USER, 1L);
+        assertEquals(List.of(), carryBag(state, "DRINK").get("slots"));
+        assertEquals(HomesteadConst.MAX_ITEM_QTY, drink.getQty());
+        assertEquals(3L, legacy.getQty());
+        verify(carry).updateById(legacy);
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, "BRAVE_WINE", 1, true, null));
+        assertThrows(BizException.class, () -> service.putCarry(USER, 1L, "DRINK", List.of(), null));
+        assertFalse(service.startAction(USER, 1L, "HUNT_RABBIT", null).containsKey("carryUsed"));
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
+        verify(carry, never()).deleteById(1L);
+
+        drink.setQty(HomesteadConst.MAX_ITEM_QTY - 4);
+        service.state(USER, 1L);
+        assertEquals(HomesteadConst.MAX_ITEM_QTY - 1, drink.getQty());
+        verify(carry).deleteById(1L);
+    }
+
+    private static HomesteadCarry carried(long id, String bag, int slot, String code, long qty) {
+        var row = new HomesteadCarry();
+        row.setId(id);
+        row.setUserId(USER);
+        row.setBag(bag);
+        row.setSlot(slot);
+        row.setItemCode(code);
+        row.setQty(qty);
+        return row;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> carryBag(Map<String, Object> state, String bag) {
+        Map<?, ?> carry = (Map<?, ?>) state.get("carry");
+        var bags = (List<Map<String, Object>>) carry.get("bags");
+        return bags.stream().filter(row -> bag.equals(row.get("bag"))).findFirst().orElseThrow();
     }
 
     private Map<String, Object> gearView(long id) {

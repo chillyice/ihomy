@@ -72,10 +72,8 @@ public final class HomesteadConst {
             "SKIN", "DRINK");
     /** 行囊两个袋位,顺序即界面顺序 */
     public static final List<String> CARRY_SLOTS = List.of("BOX", "SKIN");
-    /** 行囊蓝本件数(食盒 + 水囊,只掉落不打造) */
+    /** 行囊制作蓝本件数(食盒 + 水囊) */
     public static final int CARRY_BLUEPRINTS = 2;
-    /** 不穿行囊时每袋的基础格数 */
-    public static final int CARRY_BASE_CAP = 1;
     /** 行囊品质档(COMMON–LEGENDARY) → 每袋格数 */
     public static final int[] CARRY_CAP_BY_QUALITY = {2, 3, 4, 5, 6};
     /** 行囊品质档 → 随身品增幅基点(+0/2/4/6/8%) */

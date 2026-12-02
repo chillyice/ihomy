@@ -1247,26 +1247,27 @@ function extendEquipment(existing) {
   const note = ' 强化档至 +20 由 scripts/homestead-content-gen.mjs 续写。';
   const comment = (existing.comment || '').replace(/ *强化档 5→10 由 scripts\/homestead-content-gen\.mjs 续写。/, '');
   out.comment = comment.includes(note.trim()) ? comment : comment + note;
-  // 行囊家族(食盒/水囊):只掉落、只升品,不绑技能、没有战力、不进套装(计划 §11.6)
+  // 行囊在对应手艺的工坊制作，容量只随品质变化。
   const carry = [
     {
       code: 'LUNCHBOX', slot: 'BOX', name: '食盒', name_en: 'Lunchbox',
-      desc: '竹篾编的双层食盒,出门干活时捎上两碗饭。',
-      desc_en: 'A two-tier bamboo lunchbox for a day in the fields.',
-      mats: ['PINE_LOG', 'LINEN_CLOTH'],
+      desc: '木板拼成的双层食盒，出门干活时捎上两碗饭。',
+      desc_en: 'A two-tier wooden lunchbox for a day in the fields.',
+      craftSkill: 'CRAFT', mats: ['WOOD_PLANK', 'PINE_TWIG'],
     },
     {
       code: 'WATER_SKIN', slot: 'SKIN', name: '水囊', name_en: 'Water Skin',
       desc: '鞣得软韧的皮水囊,背在肩上晃着也不漏。',
       desc_en: 'A soft-tanned leather water skin that never leaks.',
-      mats: ['FLAX', 'WOOL'],
+      craftSkill: 'SEWING', mats: ['RABBIT_FUR', 'LINEN_CLOTH'],
     },
   ].map((def) => ({
     code: def.code,
     slot: def.slot,
     skill: null,
+    craft_skill: def.craftSkill,
     require_level: 1,
-    source: 'DROP',
+    source: 'CRAFT',
     power: 0,
     set: null,
     name: def.name,
@@ -1274,15 +1275,15 @@ function extendEquipment(existing) {
     desc: def.desc,
     desc_en: def.desc_en,
     effects: [],
-    craft: null,
-    dismantle: [{ item: def.mats[0], qty: 2 }, { item: def.mats[1], qty: 1 }],
+    craft: { coins: 200, materials: [{ item: def.mats[0], qty: 3 }, { item: def.mats[1], qty: 2 }] },
+    dismantle: [{ item: def.mats[0], qty: 1 }, { item: def.mats[1], qty: 1 }],
     // 行囊不强化也不磨损,steps 只占位满足蓝本结构;数值不参与任何计算
     steps: Array.from({ length: 20 }, () => ({ coins: 0, materials: [] })),
   }));
   for (const gear of carry) {
-    if (!out.slots.some((g) => g.code === gear.code)) {
-      out.slots.push(gear);
-    }
+    const index = out.slots.findIndex((g) => g.code === gear.code);
+    if (index >= 0) out.slots[index] = gear;
+    else out.slots.push(gear);
   }
   return out;
 }

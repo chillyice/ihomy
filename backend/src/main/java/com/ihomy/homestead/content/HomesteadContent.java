@@ -1285,7 +1285,7 @@ public class HomesteadContent {
                     throw new IllegalStateException("装备家族缺少打造档位: " + family);
                 }
             }
-            int wantCrafted = carry ? 0 : want - 1;
+            int wantCrafted = carry ? want : want - 1;
             if (count != want) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 装备数量应为 " + want);
             }

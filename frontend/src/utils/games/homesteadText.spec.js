@@ -99,6 +99,14 @@ describe('homesteadText 排版纯函数', () => {
     expect(carryLines([])).toEqual([])
   })
 
+  it('未穿戴的行囊显示状态，已有补给仍能按格号卸下', () => {
+    const lines = carryLines([
+      { label: '食盒', status: '待制作', short: '食', cap: 0, slots: [] },
+      { label: '水囊', status: '待穿戴', short: '饮', cap: 0, slots: [{ slot: 1, name: '山泉', qty: 3 }] },
+    ])
+    expect(lines).toEqual(['  食盒 待制作   水囊 待穿戴', '  [饮1] 山泉 x3'])
+  })
+
   it('定宽单元按行拼接并去掉行尾空格', () => {
     expect(gridLines(['a', 'b'], 2, 4)).toEqual(['  a   b'])
     expect(gridLines([], 2, 4)).toEqual([])

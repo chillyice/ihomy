@@ -1,10 +1,11 @@
 <template>
   <div class="cd">
-    <div class="cd-summary">
+    <p v-if="bag.hint">{{ bag.hint }}</p>
+    <div v-else class="cd-summary">
       <b>{{ $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) }}</b>
-      <span>{{ bag.bonusText || $t('games.homestead.carry.noGear') }}</span>
+      <span v-if="bag.bonusText">{{ bag.bonusText }}</span>
     </div>
-    <div class="cd-slots">
+    <div v-if="bag.cap || bag.slots.length" class="cd-slots">
       <button
         v-for="slot in bag.slots"
         :key="slot.code"
@@ -24,14 +25,14 @@
     </div>
     <div v-if="picked && !adding" class="cd-actions">
       <b>{{ picked.name }} ×{{ picked.qty }}</b>
-      <button type="button" class="hs-mini" :disabled="busy" @click="$emit('use', picked.code)">
+      <button v-if="bag.cap" type="button" class="hs-mini" :disabled="busy" @click="$emit('use', picked.code)">
         {{ $t('games.homestead.carry.one') }}
       </button>
       <button type="button" class="hs-mini" :disabled="busy" @click="$emit('unpack', bag.bag, picked.slot)">
         {{ $t('games.homestead.carry.off') }}
       </button>
       <button
-        v-if="options.some((item) => item.code === picked.code)"
+        v-if="bag.cap && options.some((item) => item.code === picked.code)"
         type="button"
         class="hs-mini"
         :disabled="busy"
@@ -40,7 +41,7 @@
         {{ $t('games.homestead.carry.add') }}
       </button>
     </div>
-    <div v-if="adding" class="cd-pack">
+    <div v-if="adding && bag.cap" class="cd-pack">
       <select v-if="options.length" v-model="code" :aria-label="$t('games.homestead.carry.pick')" @change="qty = 1">
         <option value="">{{ $t('games.homestead.carry.pick') }}</option>
         <option v-for="item in options" :key="item.code" :value="item.code">{{ item.name }} ×{{ item.qty }}</option>
@@ -54,7 +55,7 @@
         <button type="button" class="hs-mini" @click="adding = false">{{ $t('common.cancel') }}</button>
       </div>
     </div>
-    <p>{{ $t('games.homestead.carry.hint') }}</p>
+    <p v-if="bag.cap">{{ $t('games.homestead.carry.hint') }}</p>
     <p v-if="autoUsedText" role="status">{{ autoUsedText }}</p>
   </div>
 </template>

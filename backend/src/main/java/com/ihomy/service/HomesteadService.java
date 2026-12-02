@@ -951,7 +951,7 @@ public class HomesteadService {
             setWear(profile, userId, slot, target);
             profile.player.setActiveHand(activeHand(profile));
             // 行囊换装会改袋子容量:超出新容量的随身品原数退回背包(守恒)
-            clampCarry(profile, userId, slot);
+            if (HomesteadConst.CARRY_SLOTS.contains(slot)) restoreCarryCapacity(profile);
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -1930,6 +1930,10 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "只有食盒和水囊能装随身品");
         }
         int cap = carryCap(profile, bag);
+        if (cap == 0 && slots != null && !slots.isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    ItemDef.CAT_FOOD.equals(bag) ? "先制作并装备食盒" : "先制作并装备水囊");
+        }
         List<HomesteadCarryRules.Slot> input = new ArrayList<>();
         Set<Integer> usedSlots = new HashSet<>();
         for (HomesteadCarryRules.Slot slot : slots == null ? List.<HomesteadCarryRules.Slot>of() : slots) {
@@ -1958,7 +1962,7 @@ public class HomesteadService {
         Map<String, HomesteadCarryRules.Slot> merged =
                 HomesteadCarryRules.mergeByCode(HomesteadCarryRules.sorted(input));
         Map<String, Long> carried = new LinkedHashMap<>();
-        for (HomesteadCarry row : profile.carry) {
+        for (HomesteadCarry row : storedCarry(profile)) {
             if (bag.equals(row.getBag())) {
                 carried.merge(row.getItemCode(), nz(row.getQty()), Long::sum);
             }
@@ -1980,6 +1984,9 @@ public class HomesteadService {
             if (delta > 0) {
                 takeFromBag.merge(code, delta, Long::sum);
             } else if (delta < 0) {
+                if (-delta > HomesteadConst.MAX_ITEM_QTY - itemQty(profile, code)) {
+                    throw new BizException(ResultCode.BAD_REQUEST, "背包里的同种物品已达上限，请先腾出空间");
+                }
                 backToBag.merge(code, -delta, Long::sum);
             }
         }
@@ -3342,6 +3349,8 @@ public class HomesteadService {
         List<HomesteadLoadout> loadouts;
         /** 随身格(按袋与格位排序;一格一种) */
         List<HomesteadCarry> carry;
+        // 背包同种物品已满时保留超出格位的余量；只有 carry 中的物品参与展示和结算。
+        final List<HomesteadCarry> pendingCarryReturn = new ArrayList<>();
         /** 任务列表(每 8 小时补一条,满 20 条不再补;领取/放弃/删除即移出) */
         List<HomesteadQuestState> quests;
         /** 任务元数据(屏蔽牌/访客赠礼);一人一行 */
@@ -3423,7 +3432,6 @@ public class HomesteadService {
         profile.loadouts = new ArrayList<>(rows.loadouts());
         profile.carry = new ArrayList<>(rows.carry());
         profile.quests = new ArrayList<>(rows.quests());
-        profile.carry.sort(Comparator.comparing(HomesteadCarry::getBag).thenComparing(HomesteadCarry::getSlot));
         profile.quests.sort(Comparator.comparing(HomesteadQuestState::getSlot));
         profile.questMeta = rows.meta().isEmpty() ? null : rows.meta().getFirst();
         if (profile.questMeta != null && profile.questMeta.getUpgrades() != null) {
@@ -3433,6 +3441,8 @@ public class HomesteadService {
         rows.rare().forEach(row -> profile.rareStats.put(row.getItemCode(), row));
         profile.gear = new ArrayList<>(gearMapper.selectList(
                 new LambdaQueryWrapper<HomesteadGear>().eq(HomesteadGear::getUserId, userId)));
+        // 在离线/战斗结算前归还旧档免费格中的物资；玩家行锁保证重试不会重复退回。
+        restoreCarryCapacity(profile);
         enhanceStatMapper.selectList(new LambdaQueryWrapper<HomesteadEnhanceStat>()
                         .eq(HomesteadEnhanceStat::getUserId, userId))
                 .forEach(row -> profile.enhanceStats.put(statKey(row.getOwnerType(), row.getOwnerId()), row));
@@ -5734,11 +5744,10 @@ public class HomesteadService {
         return gear;
     }
 
-    /** 这一袋当前格数:没穿行囊 1 格,穿了按品质 2–6 格 */
+    /** 这一袋当前格数:装备后按品质开放 2–6 格 */
     private int carryCap(Profile profile, String bag) {
         HomesteadGear gear = carryGear(profile, bag);
-        return gear == null ? HomesteadConst.CARRY_BASE_CAP
-                : HomesteadCarryRules.cap(qualityTier(gear.getQuality()));
+        return HomesteadCarryRules.cap(gear == null ? 0 : qualityTier(gear.getQuality()));
     }
 
     /** 这一袋的随身品增幅(基点):没穿行囊 0,穿了按品质 +0/2/4/6/8% */
@@ -5966,6 +5975,7 @@ public class HomesteadService {
                 .eq(HomesteadCarry::getUserId, userId)
                 .eq(HomesteadCarry::getBag, bag));
         profile.carry.removeIf(row -> bag.equals(row.getBag()));
+        profile.pendingCarryReturn.removeIf(row -> bag.equals(row.getBag()));
         List<HomesteadCarryRules.Slot> ordered = new ArrayList<>(merged.values());
         ordered.sort(Comparator.comparingInt(HomesteadCarryRules.Slot::slot));
         for (HomesteadCarryRules.Slot slot : ordered) {
@@ -5980,28 +5990,39 @@ public class HomesteadService {
         }
     }
 
-    /** 行囊换成更差的(或脱下)后容量变小:超出格数的随身品原数退回背包 */
-    private void clampCarry(Profile profile, Long userId, String slotCode) {
-        String bag = HomesteadCarryRules.bagOfSlot(slotCode);
-        if (bag == null) {
-            return;
-        }
-        int cap = carryCap(profile, bag);
-        List<HomesteadCarry> rows = new ArrayList<>();
-        for (HomesteadCarry row : profile.carry) {
-            if (bag.equals(row.getBag()) && nz(row.getQty()) > 0) {
-                rows.add(row);
-            }
-        }
-        rows.sort(Comparator.comparingInt(row -> nzInt(row.getSlot())));
-        for (int i = 0; i < rows.size(); i++) {
-            if (i < cap) {
+    private List<HomesteadCarry> storedCarry(Profile profile) {
+        var rows = new ArrayList<>(profile.carry);
+        rows.addAll(profile.pendingCarryReturn);
+        return rows;
+    }
+
+    /** 按实际格号检查两袋容量。背包满时把剩余份数保留在原行，下次装载再退。 */
+    private void restoreCarryCapacity(Profile profile) {
+        if (profile.carry.isEmpty() && profile.pendingCarryReturn.isEmpty()) return;
+        var rows = storedCarry(profile);
+        rows.sort(Comparator.comparing(HomesteadCarry::getBag).thenComparing(HomesteadCarry::getSlot));
+        profile.carry.clear();
+        profile.pendingCarryReturn.clear();
+        Map<String, Integer> capacities = Map.of(ItemDef.CAT_FOOD, carryCap(profile, ItemDef.CAT_FOOD),
+                ItemDef.CAT_DRINK, carryCap(profile, ItemDef.CAT_DRINK));
+        for (HomesteadCarry row : rows) {
+            if (row.getSlot() > 0 && row.getSlot() <= capacities.getOrDefault(row.getBag(), 0)) {
+                profile.carry.add(row);
                 continue;
             }
-            HomesteadCarry row = rows.get(i);
-            applyItems(profile, Map.of(row.getItemCode(), nz(row.getQty())), Map.of());
-            carryMapper.deleteById(row.getId());
-            profile.carry.remove(row);
+            long qty = nz(row.getQty());
+            long space = HomesteadConst.MAX_ITEM_QTY - itemQty(profile, row.getItemCode());
+            long returned = Math.min(qty, Math.max(0, space));
+            if (returned > 0) applyItems(profile, Map.of(row.getItemCode(), returned), Map.of());
+            if (returned == qty) {
+                carryMapper.deleteById(row.getId());
+            } else {
+                if (returned > 0) {
+                    row.setQty(qty - returned);
+                    carryMapper.updateById(row);
+                }
+                profile.pendingCarryReturn.add(row);
+            }
         }
     }
 

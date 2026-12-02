@@ -800,12 +800,21 @@ export function useHomestead() {
   /** 两袋(食盒/水囊)的容量、增幅与格内物品;名字与增幅文案在这里拼好,组件只管排版 */
   const carryBags = computed(() =>
     (state.value?.carry?.bags || []).map((bag) => {
-      const gear = bag.gearCode ? gearMap.value[bag.gearCode] : null
+      const code = bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'
+      const label = t('games.homestead.carry.' + (bag.bag === 'DRINK' ? 'skin' : 'box'))
+      const cap = Number(bag.cap) || 0
+      const owned = !!ownedByCode.value[code]
       return {
         bag: bag.bag,
-        label: t('games.homestead.carry.' + (bag.bag === 'DRINK' ? 'skin' : 'box')),
-        cap: Number(bag.cap) || 1,
-        gearName: gear ? pickName(gear, locale.value) : '',
+        label,
+        cap,
+        status: cap ? '' : t(owned ? 'games.homestead.carry.unequipped' : 'games.homestead.carry.uncrafted'),
+        hint: cap
+          ? ''
+          : t(owned ? 'games.homestead.carry.needEquip' : 'games.homestead.carry.needCraft', {
+              bag: label,
+              skill: skillName(gearMap.value[code]?.craftSkill),
+            }),
         bonusText: Number(bag.bonusBp) > 0 ? t('games.homestead.carry.bonus', { p: bpToPercent(bag.bonusBp) }) : '',
         slots: (bag.slots || []).map((slot) => ({
           slot: Number(slot.slot) || 0,
@@ -2258,7 +2267,7 @@ export function useHomestead() {
   // ---------- 随身行囊:装/卸的格位算术只此一处(组件与文字命令共用) ----------
   function packCarry(bagCode, code, qty = 1) {
     const bag = carryBags.value.find((one) => one.bag === bagCode)
-    if (!bag || !code) return false
+    if (!bag?.cap || !code) return false
     const slots = bag.slots.map((slot) => ({ slot: slot.slot, code: slot.code, qty: Number(slot.qty) }))
     const same = slots.find((slot) => slot.code === code)
     if (same) {
@@ -2456,6 +2465,7 @@ export function useHomestead() {
         rows: carryLines(
           carryBags.value.map((bag) => ({
             label: bag.label,
+            status: bag.status,
             short: bag.bag === 'DRINK' ? '饮' : '食',
             cap: bag.cap,
             slots: bag.slots,
@@ -2547,8 +2557,9 @@ export function useHomestead() {
       const bagCode = item.category === 'DRINK' ? 'DRINK' : 'FOOD'
       const count = clampQty(cmd.qty, { max: Number(item.qty) || 1 })
       if (!packCarry(bagCode, item.code, count)) {
+        const bag = carryBags.value.find((one) => one.bag === bagCode)
         const label = t('games.homestead.carry.' + (bagCode === 'DRINK' ? 'skin' : 'box'))
-        pushTextLog({ text: t('games.homestead.textMode.noRoom', { bag: label }), tone: 'warn' })
+        pushTextLog({ text: bag?.hint || t('games.homestead.textMode.noRoom', { bag: label }), tone: 'warn' })
       }
       return
     }

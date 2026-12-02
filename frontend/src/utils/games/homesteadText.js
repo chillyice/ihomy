@@ -121,7 +121,7 @@ export function bagLines(rows, perLine = 4) {
  */
 export function carryLines(bags, labels = {}) {
   if (!(bags || []).length) return []
-  const head = bags.map((bag) => `${bag.label} ${bag.slots.length}/${bag.cap}`)
+  const head = bags.map((bag) => `${bag.label} ${bag.status || bag.slots.length + '/' + bag.cap}`)
   if (labels.bonusText) head.push(labels.bonusText)
   const out = ['  ' + head.join('   ')]
   const cells = []

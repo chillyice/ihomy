@@ -20,6 +20,8 @@ import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -473,6 +475,23 @@ class HomesteadConstructionTest {
         assertNull(player.getWorkshopProjects());
         assertEquals(2, tool.getTier());
         verify(tools, times(1)).updateById(tool);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LUNCHBOX", "WATER_SKIN"})
+    void starterCarryGearRequiresMaterialsAndArrivesOnCraft(String code) {
+        var recipe = content.gear(code).craft();
+        long balance = player.getCoins();
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, code, false, null));
+        verify(gears, never()).insert(any(HomesteadGear.class));
+        assertEquals(balance, player.getCoins());
+
+        var materials = stock(recipe.materials());
+        service.craftGear(USER, 1L, code, false, null);
+        assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
+        assertEquals(balance - recipe.coins(), player.getCoins());
+        verify(gears).insert(argThat((HomesteadGear row) ->
+                code.equals(row.getGearCode()) && "COMMON".equals(row.getQuality())));
     }
 
     @Test

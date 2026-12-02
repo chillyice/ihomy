@@ -13,6 +13,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,7 +39,7 @@ class HomesteadContentTest {
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(18, CONTENT.affixPool().size());
-        assertEquals(14, CONTENT.dropGear().size(), "每家族一件掉落专属 + 两件行囊(任务件只从任务/兑换来)");
+        assertEquals(12, CONTENT.dropGear().size(), "每个普通装备家族一件掉落专属");
         assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
@@ -94,15 +95,18 @@ class HomesteadContentTest {
                 return;
             }
             if (HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())) {
-                // 行囊件:只给容量与随身增幅,不打造、无战力/效果/套装
+                // 行囊分别在手作和缝纫工坊制作，沿用品质容量规则。
                 assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
-                assertNull(gear.craft(), "行囊只掉落不打造:" + gear.code());
+                assertTrue(gear.craftable(), gear.code());
+                assertEquals("BOX".equals(gear.slot()) ? "CRAFT" : "SEWING", gear.craftSkill());
+                assertFalse(gear.craft().materials().isEmpty(), gear.code());
+                assertFalse(CONTENT.dropGear().contains(gear), gear.code());
                 assertNull(gear.skill(), "行囊不挂技能:" + gear.code());
                 assertNull(gear.set(), "行囊不属套装:" + gear.code());
                 assertEquals(0, gear.power(), "行囊不给战力:" + gear.code());
                 assertTrue(gear.effects().isEmpty(), "行囊不给属性加成:" + gear.code());
                 assertTrue(!gear.dismantle().isEmpty(), "行囊缺分解产出:" + gear.code());
-                assertTrue(gear.requireLevel() > 0, "行囊缺等级门槛:" + gear.code());
+                assertEquals(1, gear.requireLevel(), gear.code());
                 return;
             }
             assertTrue(HomesteadConst.GEAR_FAMILIES.contains(gear.slot()), "部位非法:" + gear.code());

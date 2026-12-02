@@ -43,10 +43,10 @@ public final class HomesteadCarryRules {
         return null;
     }
 
-    /** 行囊品质档(1–5)→ 每袋格数;没穿行囊按基础 1 格,未知品质按最低档 */
+    /** 行囊品质档(1–5)→ 每袋格数，未装备时为 0。 */
     public static int cap(int qualityTier) {
         if (qualityTier <= 0) {
-            return HomesteadConst.CARRY_BASE_CAP;
+            return 0;
         }
         int index = Math.min(qualityTier, HomesteadConst.CARRY_CAP_BY_QUALITY.length) - 1;
         return HomesteadConst.CARRY_CAP_BY_QUALITY[Math.max(0, index)];

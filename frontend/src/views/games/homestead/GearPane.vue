@@ -39,11 +39,11 @@
             type="button"
             class="hs-doll-slot hs-bag-tile"
             :style="{ gridRow: bag.row, gridColumn: bag.col }"
-            :aria-label="bag.label + ' · ' + $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap })"
+            :aria-label="bag.label + ' · ' + (bag.status || $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }))"
             aria-haspopup="dialog"
             @click="bagCode = bag.bag"
           >
-            <small class="hs-bag-count">{{ bag.slots.length }}/{{ bag.cap }}</small>
+            <small class="hs-bag-count">{{ bag.status || bag.slots.length + '/' + bag.cap }}</small>
             <span class="hs-doll-icon" aria-hidden="true">{{ bag.icon }}</span>
             <span class="hs-doll-name">{{ bag.label }}</span>
           </button>
