@@ -15,6 +15,7 @@
       @click="select(row, $event)"
     >
       <slot :row="row">
+        <MaterialIcon v-if="materialArt[row.code]" :code="row.code" />
         <span class="hs-tile-name">{{ row.name }}</span>
         <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
       </slot>
@@ -23,6 +24,8 @@
 </template>
 <script setup>
 import { nextTick } from 'vue'
+import MaterialIcon from './MaterialIcon.vue'
+import { materialArt } from './materialArt'
 defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String })
 const emit = defineEmits(['select'])
 async function select(row, event) {
@@ -101,6 +104,11 @@ async function select(row, event) {
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+html:not(.ht-mode) .hs-tile:has(> .hs-material-icon) {
+  align-content: center;
+  row-gap: 2px;
+  padding-block: 4px 20px;
 }
 .hs-tile-count {
   position: absolute;

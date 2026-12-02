@@ -43,6 +43,7 @@
         <template #default="{ row: job }">
           <span class="work-mark" aria-hidden="true">
             <el-icon v-if="job.zone"><Location /></el-icon>
+            <MaterialIcon v-else-if="materialArt[job.outputItem]" :code="job.outputItem" />
             <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
             <el-icon v-else><Box /></el-icon>
           </span>
@@ -186,6 +187,8 @@ import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Box, Location, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
+import MaterialIcon from './MaterialIcon.vue'
+import { materialArt } from './materialArt'
 import ActionDialog from './ActionDialog.vue'
 import ItemPicker from './ItemPicker.vue'
 import { buildRegions } from './workRegions'
@@ -266,6 +269,7 @@ const catalogSize = computed(() => (compact.value ? 4 : 6))
 const pageTiles = computed(() =>
   catalog.value.slice((catalogPage.value - 1) * catalogSize.value, catalogPage.value * catalogSize.value).map((r) => ({
     ...r,
+    outputItem: r.outputs?.[0]?.item,
     badge: r.current
       ? t('games.homestead.current')
       : r.zone
@@ -460,6 +464,7 @@ watch(
   box-shadow: none;
 }
 .work-mark {
+  --hs-material-size: 100%;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -475,7 +480,7 @@ watch(
   height: 100%;
   object-fit: contain;
 }
-:global(.hs-wrap.is-text) .work-mark {
+html.ht-mode .work-mark {
   display: none;
 }
 .work-detail-tabs {

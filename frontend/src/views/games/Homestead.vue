@@ -86,7 +86,7 @@
     </template>
 
     <template #overlay>
-      <div id="homestead-action-layer"></div>
+      <div id="homestead-action-layer" ref="actionLayer"></div>
       <HomesteadDialogs
         v-model:offline-open="offlineOpen"
         v-model:report-open="reportOpen"
@@ -132,10 +132,11 @@
         }"
       />
       <el-dialog
+        v-if="actionLayer"
         :model-value="!!guide"
         class="dialog-md"
         :title="guide?.name"
-        append-to="#homestead-action-layer"
+        :append-to="actionLayer"
         @update:model-value="guideCode = ''"
       >
         <template v-if="guide">
@@ -868,6 +869,7 @@ const villageActivity = computed(() => {
   }
   return null
 })
+const actionLayer = ref(null)
 /** 调试面板开关(仅测试环境按钮可见) */
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
