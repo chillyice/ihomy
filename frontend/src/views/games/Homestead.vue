@@ -234,6 +234,7 @@
             @prepare="prepareVillageWork"
             @stop="stopAction"
             @select="navigate"
+            @enter="enterGame"
           />
           <details v-if="pane !== 'VILLAGE' && serviceFinds.length" class="hs-inspector">
             <summary>{{ $t('games.homestead.services.findGuide') }}</summary>
@@ -617,7 +618,7 @@ import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 
@@ -945,6 +946,25 @@ function navigate(code) {
       pane.value = 'WORK'
     }
   } else pane.value = code
+}
+/** 「进入游戏」:落到正在工作的功能页,空闲时进工作页 */
+function enterGame() {
+  if (currentAction.value) {
+    navigate(currentAction.value.skill)
+    return
+  }
+  const kind = serviceJob.value?.kind
+  if (!kind) {
+    navigate('WORK')
+    return
+  }
+  if (kind === 'SALVAGE') {
+    navigate('SALVAGE')
+    // 分解是工作页的「回收」分栏,等页签随技能重算后再切过去
+    nextTick(() => (section.value = 'recycle'))
+    return
+  }
+  navigate(kind === 'REDEEM' || kind === 'EXCHANGE' ? 'QUEST' : kind)
 }
 /** 详情里的来源/用途:物品就地换一份详情,技能与页签直接跳过去 */
 function guideJump(target) {

@@ -74,7 +74,7 @@
         <button type="button" @click="$emit('select', 'BAG')">
           <el-icon aria-hidden="true"><Handbag /></el-icon>{{ $t('games.homestead.tabBag') }}
         </button>
-        <button type="button" @click="$emit('select', 'YARD')">
+        <button type="button" @click="$emit('enter')">
           {{ $t('games.homestead.village.enter') }}<el-icon aria-hidden="true"><ArrowRight /></el-icon>
         </button>
       </nav>
@@ -96,7 +96,7 @@ const props = defineProps({
   progressRatio: Number,
   secondsLeft: Number,
 })
-defineEmits(['prepare', 'stop', 'select'])
+defineEmits(['prepare', 'stop', 'select', 'enter'])
 const { t } = useI18n()
 const status = computed(() => {
   if (props.activity) return t(props.activity.paused ? 'games.homestead.actionLack' : 'games.homestead.current')
