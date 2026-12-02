@@ -795,7 +795,7 @@ export function countSolutions(input, limit = 2, opts = {}) {
  * 就把这条线/这个单元之外的该数字删掉。单元与线互斥的写法对异形区、对角线同样成立。
  * 返回是否改动了候选(消元本身不落子,消完要再看有没有唯一余数/唯一位置)。
  */
-function eliminateLockedCandidates(cand, board, unitGroups, lineGroups) {
+function eliminateLockedCandidates(cand, board, unitGroups, lineGroups, record) {
   for (const unit of unitGroups) {
     if (lineGroups.includes(unit)) continue
     const unitSet = new Set(unit)
@@ -817,7 +817,16 @@ function eliminateLockedCandidates(cand, board, unitGroups, lineGroups) {
             cand[cell] &= ~bit
             changed = true
           }
-          if (changed) return true
+          if (changed) {
+            record?.(
+              'locked',
+              unit,
+              unit.filter((cell) => cand[cell] & bit),
+              bit,
+              line,
+            )
+            return true
+          }
         }
         let lineSpots = 0
         let confinedToUnit = true
@@ -833,7 +842,16 @@ function eliminateLockedCandidates(cand, board, unitGroups, lineGroups) {
             cand[cell] &= ~bit
             changed = true
           }
-          if (changed) return true
+          if (changed) {
+            record?.(
+              'locked',
+              line,
+              line.filter((cell) => cand[cell] & bit),
+              bit,
+              unit,
+            )
+            return true
+          }
         }
       }
     }
@@ -841,19 +859,22 @@ function eliminateLockedCandidates(cand, board, unitGroups, lineGroups) {
   return false
 }
 
+function pairCandidates(unit, cand) {
+  const byMask = new Map()
+  for (const cell of unit) {
+    const mask = cand[cell]
+    if (popcount(mask) !== 2) continue
+    const list = byMask.get(mask)
+    if (list) list.push(cell)
+    else byMask.set(mask, [cell])
+  }
+  return byMask
+}
+
 /** 数对:裸对(两格候选完全相同且仅两数)与隐对(两个数字只落在这两格),返回是否改动 */
-function eliminateSubsets(cand, board, unitGroups) {
+function eliminateSubsets(cand, board, unitGroups, record) {
   for (const unit of unitGroups) {
-    const byMask = new Map()
-    for (const cell of unit) {
-      if (board[cell]) continue
-      const mask = cand[cell]
-      if (popcount(mask) !== 2) continue
-      const list = byMask.get(mask)
-      if (list) list.push(cell)
-      else byMask.set(mask, [cell])
-    }
-    for (const [mask, cells] of byMask) {
+    for (const [mask, cells] of pairCandidates(unit, cand)) {
       if (cells.length !== 2) continue
       let changed = false
       for (const cell of unit) {
@@ -863,7 +884,10 @@ function eliminateSubsets(cand, board, unitGroups) {
           changed = true
         }
       }
-      if (changed) return true
+      if (changed) {
+        record?.('nakedPair', unit, cells, mask)
+        return true
+      }
     }
     const spots = []
     for (let v = 1; v <= SIZE; v++) {
@@ -886,7 +910,10 @@ function eliminateSubsets(cand, board, unitGroups) {
             changed = true
           }
         }
-        if (changed) return true
+        if (changed) {
+          record?.('hiddenPair', unit, s1, keep)
+          return true
+        }
       }
     }
   }
@@ -894,7 +921,7 @@ function eliminateSubsets(cand, board, unitGroups) {
 }
 
 /** X-Wing:某数字在两条平行线上都只剩同样两条交叉线上的两格,交叉线上的其余该数字可删 */
-function eliminateXWings(cand, board) {
+function eliminateXWings(cand, board, record) {
   for (const base of [rowGroups, colGroups]) {
     const cross = base === rowGroups ? colGroups : rowGroups
     const crossOf = base === rowGroups ? (cell) => cell % SIZE : (cell) => (cell / SIZE) | 0
@@ -921,7 +948,16 @@ function eliminateXWings(cand, board) {
               }
             }
           }
-          if (changed) return true
+          if (changed) {
+            record?.(
+              'xWing',
+              first.line,
+              [...first.line, ...second.line].filter((cell) => cand[cell] & bit),
+              bit,
+              second.line,
+            )
+            return true
+          }
         }
       }
     }
@@ -1218,22 +1254,125 @@ function findHiddenSingle(board, cand, units) {
   return null
 }
 
+// 只保留与本次落子有因果关系的消元。例如两个数对已排除本格的其余候选时，
+// 在盘面别处、但不影响这两个数对的区块摒除不应当出现在提示里。
+function hintProof(board, opts, units, initial, trace, hint) {
+  const { index, value, technique } = hint
+  const groups = []
+  let allowed = ALL
+  for (const unit of units) {
+    if (!unit.cells.includes(index)) continue
+    let used = 0
+    for (const cell of unit.cells) if (board[cell]) used |= 1 << (board[cell] - 1)
+    if (used & allowed) groups.push({ type: unit.type, index: unit.index, digits: notesOf(used & allowed) })
+    allowed &= ~used
+  }
+
+  const alternatives = []
+  const needed = new Array(CELLS).fill(0)
+  const bit = 1 << (value - 1)
+  if (technique === HINT_TECHNIQUE.NAKED_SINGLE) needed[index] = initial[index] & ~bit
+  if (technique === HINT_TECHNIQUE.HIDDEN_SINGLE) {
+    const peers = buildPeers(opts)
+    const unit = units.find((u) => u.type === hint.unitType && u.index === hint.unitIndex)
+    for (const cell of unit.cells) {
+      if (cell === index || board[cell]) continue
+      alternatives.push({ cell, peer: peers[cell].find((p) => board[p] === value) })
+      needed[cell] = initial[cell] & bit
+    }
+  }
+
+  const describeUnit = (cells) => {
+    const { type, index } = units.find((unit) => unit.cells === cells)
+    return { type, index }
+  }
+  const steps = []
+  // 同一候选有时既能通过数轮区块摒除去掉，也能由盘面上已有的一个裸对直接排除。
+  // 优先给出后者，再沿求解轨迹补齐还缺少的依据。
+  const direct = []
+  if (trace.length) {
+    for (const unit of units) {
+      if (!unit.cells.some((cell) => needed[cell])) continue
+      for (const [mask, cells] of pairCandidates(unit.cells, initial)) {
+        if (cells.length !== 2) continue
+        const removed = []
+        for (const cell of unit.cells) {
+          const relevant = needed[cell] & mask
+          if (!relevant || cells.includes(cell)) continue
+          removed.push({ cell, digits: notesOf(relevant) })
+          needed[cell] &= ~relevant
+        }
+        if (removed.length) direct.push({ kind: 'nakedPair', unit: describeUnit(unit.cells), cells, digits: notesOf(mask), removed })
+      }
+    }
+  }
+  for (const step of trace.slice().reverse()) {
+    const removed = []
+    for (const { cell, mask } of step.removed) {
+      const relevant = mask & needed[cell]
+      if (!relevant) continue
+      removed.push({ cell, digits: notesOf(relevant) })
+      needed[cell] &= ~relevant
+    }
+    if (!removed.length) continue
+    const { kind, unit, cross, cells, mask } = step
+    steps.unshift({
+      kind,
+      unit: describeUnit(unit),
+      cross: cross && describeUnit(cross),
+      cells,
+      digits: notesOf(mask),
+      removed,
+    })
+    if (kind === 'nakedPair') {
+      // 两格原有的额外候选必须先全部排除，才能构成裸对。
+      for (const cell of cells) needed[cell] |= initial[cell] & ~mask
+    } else {
+      const sources = kind === 'xWing' ? [...unit, ...cross] : unit
+      for (const cell of sources) if (!cells.includes(cell)) needed[cell] |= initial[cell] & mask
+    }
+  }
+  return {
+    initial: notesOf(initial[index]),
+    groups,
+    variantExcluded: notesOf(allowed & ~initial[index]),
+    steps: [...direct, ...steps],
+    alternatives,
+  }
+}
+
 /**
  * 算出下一步该填哪一格、填几:按人解技巧阶梯挑第一处能确定的落子。
  * 顺序:唯一余数 → 唯一位置 → 区块摒除/数对/X-Wing 先消元,消完再找落子。
  * 技巧推不动(或盘面已矛盾)时,用传入的 solution 直接给出一格答案。
  * opts 与 countSolutions 同口径,另可加 { solution, variant }(variant 只影响文案里的区域叫法)。
- * 返回 { index, value, technique, via, unitType?, unitIndex? };棋盘已填满或无法给出时返回 null。
+ * 返回 { index, value, technique, proof, via, unitType?, unitIndex? };棋盘已填满或无法给出时返回 null。
  */
 export function findNextHint(board, opts = {}) {
+  if (Array.isArray(opts.solution) && board.some((value, i) => value && value !== opts.solution[i])) {
+    return { technique: HINT_TECHNIQUE.DEAD }
+  }
   const state = hintCandidates(board, opts)
   if (!state) return { technique: HINT_TECHNIQUE.DEAD }
   const { cand, units } = state
   const unitGroups = units.map((unit) => unit.cells)
   const lineGroups = [...rowGroups, ...colGroups]
-  const via = []
-  const markVia = (key) => {
-    if (!via.includes(key)) via.push(key)
+  const initial = cand.slice()
+  let previous = initial
+  const trace = []
+  const record = (kind, unit, cells, mask, cross) => {
+    const removed = []
+    for (let cell = 0; cell < CELLS; cell++) {
+      const lost = previous[cell] & ~cand[cell]
+      if (lost) removed.push({ cell, mask: lost })
+    }
+    trace.push({ kind, unit, cells, mask, cross, removed })
+    previous = cand.slice()
+  }
+  const explain = (hint) => {
+    const proof = hintProof(board, opts, units, initial, trace, hint)
+    const techniqueByStep = { locked: 'LOCKED_CANDIDATES', nakedPair: 'SUBSET', hiddenPair: 'SUBSET', xWing: 'X_WING' }
+    return { ...hint, proof, via: [...new Set(proof.steps.map((step) => techniqueByStep[step.kind]))] }
   }
 
   for (let guard = 0; guard < 400; guard++) {
@@ -1242,25 +1381,15 @@ export function findNextHint(board, opts = {}) {
       if (board[i]) continue
       const mask = cand[i]
       if (mask && (mask & (mask - 1)) === 0) {
-        return { index: i, value: BIT_VALUE[mask], technique: HINT_TECHNIQUE.NAKED_SINGLE, via: via.slice() }
+        return explain({ index: i, value: BIT_VALUE[mask], technique: HINT_TECHNIQUE.NAKED_SINGLE })
       }
     }
     // 唯一位置:某个数字在这个单元里只剩一个落点
     const hidden = findHiddenSingle(board, cand, units)
-    if (hidden) return { ...hidden, technique: HINT_TECHNIQUE.HIDDEN_SINGLE, via: via.slice() }
-    // 消元技巧只缩小候选、不直接落子:记下用过哪一招,消完再回头找落子
-    if (eliminateLockedCandidates(cand, board, unitGroups, lineGroups)) {
-      markVia(HINT_TECHNIQUE.LOCKED_CANDIDATES)
-      continue
-    }
-    if (eliminateSubsets(cand, board, unitGroups)) {
-      markVia(HINT_TECHNIQUE.SUBSET)
-      continue
-    }
-    if (eliminateXWings(cand, board)) {
-      markVia(HINT_TECHNIQUE.X_WING)
-      continue
-    }
+    if (hidden) return explain({ ...hidden, technique: HINT_TECHNIQUE.HIDDEN_SINGLE })
+    if (eliminateLockedCandidates(cand, board, unitGroups, lineGroups, record)) continue
+    if (eliminateSubsets(cand, board, unitGroups, record)) continue
+    if (eliminateXWings(cand, board, record)) continue
     break
   }
 
@@ -1279,7 +1408,7 @@ export function findNextHint(board, opts = {}) {
     }
   }
   if (index < 0 || !solution[index]) return null
-  return { index, value: solution[index], technique: HINT_TECHNIQUE.GUESS, via }
+  return explain({ index, value: solution[index], technique: HINT_TECHNIQUE.GUESS })
 }
 
 /**

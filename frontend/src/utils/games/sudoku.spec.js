@@ -226,6 +226,37 @@ describe('数独判定', () => {
 })
 
 describe('数独提示', () => {
+  it('已填错且尚无重复时提示盘面无解', () => {
+    const solution = generateSolution(seeded(321))
+    const board = emptyBoard()
+    board[0] = (solution[0] % 9) + 1
+    expect(findConflicts(board).size).toBe(0)
+    expect(findNextHint(board, { solution })).toEqual({ technique: HINT_TECHNIQUE.DEAD })
+  })
+
+  it('还原截图中的落子：两个可定位的数对依次把第 9 行第 6 列的 1、3、5、8 缩到 1', () => {
+    const board = [...'400900603560034001300000240800000020600810500705000060906007402107492006204600000'].map(Number)
+    const hint = findNextHint(board)
+    expect(hint).toMatchObject({
+      index: 77,
+      value: 1,
+      technique: HINT_TECHNIQUE.NAKED_SINGLE,
+      proof: {
+        initial: [1, 3, 5, 8],
+        groups: [
+          { type: 'row', index: 8, digits: [2, 4, 6] },
+          { type: 'col', index: 5, digits: [7] },
+          { type: 'box', index: 7, digits: [9] },
+        ],
+        steps: [
+          { kind: 'nakedPair', unit: { type: 'col', index: 5 }, cells: [41, 50], digits: [3, 9], removed: [{ cell: 77, digits: [3] }] },
+          { kind: 'nakedPair', unit: { type: 'box', index: 7 }, cells: [58, 76], digits: [5, 8], removed: [{ cell: 77, digits: [5, 8] }] },
+        ],
+      },
+    })
+    expect(board[77]).toBe(0)
+  })
+
   // 按提示一路往下填:每一步只认 findNextHint 给的那一格
   const followHints = (start, solution, opts = {}, limit = CELLS) => {
     const board = start.slice()
@@ -305,6 +336,8 @@ describe('数独提示', () => {
           expect(cells).toContain(hint.index)
           const spots = cells.filter((cell) => !board[cell] && basicCandidates(board, cell).includes(hint.value))
           expect(spots).toEqual([hint.index])
+          expect(hint.proof.alternatives.map(({ cell }) => cell)).toEqual(cells.filter((cell) => !board[cell] && cell !== hint.index))
+          for (const { peer } of hint.proof.alternatives) expect(board[peer]).toBe(hint.value)
         }
         board[hint.index] = hint.value
       }

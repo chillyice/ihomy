@@ -2992,10 +2992,13 @@ export default {
       quickFill: 'Quick fill',
       erase: 'Erase',
       undo: 'Undo',
-      hint: 'Hint',
+      hint: 'Hint ({count} left)',
+      check: 'Check ({count} left)',
+      checkWrong: 'Incorrect entries ({count}) are marked with a wavy underline.',
+      checkCorrect: 'All entries so far are correct.',
       newGame: 'New game',
       win: 'Solved!',
-      winMeta: 'Time {time} · Hints {hints}',
+      winMeta: 'Time {time} · Hints {hints} · Checks {checks}',
       playAgain: 'Play again',
       tip: 'Select a cell and enter a number with the keyboard or number pad. Select a number to highlight its placements and related cells. In Quick fill, choose a number first, then tap cells to enter or replace it. Press and hold a cell with one note to enter that number.',
       rules: {
@@ -3010,7 +3013,10 @@ export default {
         ctrl2: 'Notes records candidates; tap it again to go back to entering digits.',
         ctrl3: 'Quick fill: pick a number first, then tap cells to write or overwrite it.',
         ctrl4: 'Undo steps back one move; Save keeps the current board and Load takes you back to that moment.',
-        ctrl5: 'Hint gives the next step with a solving technique; the Techniques page in Help explains the thinking used.',
+        ctrl5:
+          'Hint fills in a digit and explains why. If the board needs a correction, the message still uses one hint. Check marks incorrect entries and skips blanks and notes.',
+        ctrl6:
+          'Hints and checks have separate limits per game. Each starts at 3 on Expert, 4 on Hard, 5 on Medium and 6 on Easy. Undo and Load keep the counts used.',
         variantsIntro: '17 variants in total — switching starts a new puzzle. These add extra restrictions on top of the standard rules:',
       },
       cellFilled: 'Row {row}, column {col}, number {value}',
@@ -3018,12 +3024,27 @@ export default {
       hintDismiss: 'Dismiss hint',
       hintCell: 'Row {row}, column {col}',
       hintResult: {
-        nakedSingle: 'Row {row}, column {col} has only {value} left as a candidate, so fill it in.',
-        hiddenSingle: '{unit} has just one cell that can take {value}: {cell}.',
-        deep: 'The usual techniques no longer pin down a digit. Try {value} at {cell}; if you get stuck, come back and try another candidate.',
+        nakedSingle: 'That leaves {value} as the only possible digit in {cell}.',
+        hiddenSingle: '{unit} must contain {value}. Only {cell} can take it.',
+        deep: 'These techniques still leave several possibilities. The solution places {value} in {cell}.',
         conflict: 'The board already has duplicate numbers (red cells). Fix those before asking for a hint.',
-        dead: 'The candidates contradict each other, so nothing can be deduced. Undo a few moves and try again.',
-        viaLabel: 'Used first',
+        dead: 'The current entries cannot lead to a solution. Undo a recent move or use Check to find incorrect entries.',
+      },
+      proof: {
+        stepsLabel: 'Candidate eliminations',
+        cell: 'R{row}C{col}',
+        occupied: '{unit} contains {digits}.',
+        variant: 'The {variant} rule also rules out {digits}.',
+        initial: '{reasons} The remaining options for {cell} are {digits}.',
+        locked:
+          'In {unit}, {digits} can only go in {cells}. These cells all lie in {cross}, so one of them must supply its {digits}. Hence {removed}.',
+        nakedPair: 'In {unit}, each of the cells {cells} can only take {first} or {second}. Together they use both digits, so {removed}.',
+        hiddenPair: 'In {unit}, the digits {digits} can only go in {cells}. They fill both cells, so {removed}.',
+        xWing: 'In {base}, {digits} must fall in {cross}. The two copies must occupy different crossing lines, so {removed}.',
+        remove: 'we can cross out {digits} in {cell}',
+        blockedByPeer: '{peer} contains {value}, which rules out {value} in {cells}.',
+        blockedByVariant: 'The {variant} rule rules out {value} in {cells}.',
+        lastEmpty: 'The other eight cells in {unit} are filled. The missing digit is {value}.',
       },
       hintUnit: {
         row: 'Row {n}',
@@ -3064,7 +3085,7 @@ export default {
       teach: {
         intro:
           'Hints look for the next move in this order: the simplest idea first, harder ones only when needed. Follow the list while practising and you will need hints less and less.',
-        foot: 'The hint panel also records which techniques this step used; when it says "Trial", the position is beyond standard techniques and a guess is expected.',
+        foot: 'Hints show which cells and candidates explain each move. When the listed techniques run out, a trial reveals a digit from the solution.',
       },
       snapshot: {
         save: 'Save',

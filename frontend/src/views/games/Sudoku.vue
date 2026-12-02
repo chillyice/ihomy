@@ -39,7 +39,7 @@
         </ul>
       </template>
       <ul v-else-if="page === 1">
-        <li v-for="n in 5" :key="n">{{ $t('games.sudoku.rules.ctrl' + n) }}</li>
+        <li v-for="n in 6" :key="n">{{ $t('games.sudoku.rules.ctrl' + n) }}</li>
       </ul>
       <template v-else-if="page === 2">
         <p>{{ $t('games.sudoku.rules.variantsIntro') }}</p>
@@ -84,9 +84,15 @@
       </GameSetupDialog>
     </template>
 
-    <div ref="layoutEl" v-loading="generating" class="sd-layout" :class="{ 'has-hint': !!hint }" @contextmenu.prevent @dblclick.prevent>
-      <!-- 用时贴棋盘:与棋盘同宽的一条,左对齐排在棋盘左上方;冲突与提示次数不再占位,
-           冲突直接画在格子上,提示次数只在通关结果里报。
+    <div
+      ref="layoutEl"
+      v-loading="generating"
+      class="sd-layout"
+      :class="{ 'has-hint': !!hint || !!checkedErrors }"
+      @contextmenu.prevent
+      @dblclick.prevent
+    >
+      <!-- 用时贴棋盘:与棋盘同宽的一条,左对齐排在棋盘左上方。
            撤销不再是这条右端的图标键:统一改文字键放进工具区(擦除之后、保存/加载之前)。
            手机横屏时这条整条隐去:用时进外壳左栏底边 -->
       <div class="sd-meta">
@@ -125,6 +131,7 @@
             class="sd-cell"
             :class="cellClass(index)"
             :aria-label="cellLabel(index, value)"
+            :aria-invalid="checkedErrors?.includes(index) || undefined"
             @click="select(index)"
             @pointerdown="onCellPressStart(index, $event)"
             @pointerup="onCellPressEnd"
@@ -238,21 +245,32 @@
             {{ $t('games.sudoku.snapshot.load') }}
           </button>
         </div>
-        <!-- 提示单独一行:工具区只留笔记/快填/擦除/撤销/保存/加载,
-             提示键在它们下面独占一行(宽屏时横跨数字盘与工具列两列) -->
         <div class="sd-hint-row">
-          <button type="button" class="sd-tool" :disabled="won" @click="useHint">{{ $t('games.sudoku.hint') }}</button>
+          <button type="button" class="sd-tool" :disabled="!canHint" @click="useHint">
+            {{ $t('games.sudoku.hint', { count: hintsLeft }) }}
+          </button>
+          <button type="button" class="sd-tool" :disabled="!canCheck" @click="useCheck">
+            {{ $t('games.sudoku.check', { count: checksLeft }) }}
+          </button>
         </div>
+        <p v-if="checkedErrors" class="sd-hint-note sd-check-result" role="status">
+          {{ checkedErrors.length ? $t('games.sudoku.checkWrong', { count: checkedErrors.length }) : $t('games.sudoku.checkCorrect') }}
+        </p>
         <div v-if="hint" class="sd-hint-note" role="status" aria-live="polite">
           <div class="sd-hint-head">
             <b v-if="hintTechName" class="sd-hint-tech">{{ hintTechName }}</b>
             <button type="button" class="sd-hint-close" :aria-label="$t('games.sudoku.hintDismiss')" @click="hint = null">×</button>
           </div>
+          <ol
+            v-if="hintSteps.length"
+            :key="hint.index"
+            class="sd-hint-steps"
+            tabindex="0"
+            :aria-label="$t('games.sudoku.proof.stepsLabel')"
+          >
+            <li v-for="(step, i) in hintSteps" :key="i">{{ step }}</li>
+          </ol>
           <p class="sd-hint-text">{{ hintText }}</p>
-          <div v-if="hint.via && hint.via.length" class="sd-hint-via">
-            <span class="sd-hint-via-label">{{ $t('games.sudoku.hintResult.viaLabel') }}</span>
-            <span v-for="(key, i) in hint.via" :key="key + i" class="sd-hint-chip">{{ $t('games.sudoku.tech.' + key + '.name') }}</span>
-          </div>
         </div>
         <div v-if="variant !== 'CLASSIC'" class="sd-hint sd-variant-tip">
           {{ $t('games.sudoku.variantTip.' + variant) }}
@@ -264,7 +282,7 @@
           <div class="sd-overlay-card game-overlay-card">
             <div class="sd-overlay-icon">🎉</div>
             <div class="sd-overlay-title">{{ $t('games.sudoku.win') }}</div>
-            <div class="sd-overlay-meta">{{ $t('games.sudoku.winMeta', { time: timeText, hints: hintsUsed }) }}</div>
+            <div class="sd-overlay-meta">{{ $t('games.sudoku.winMeta', { time: timeText, hints: hintsUsed, checks: checksUsed }) }}</div>
             <div v-if="rewardMsg" class="sd-overlay-reward">{{ rewardMsg }}</div>
             <el-button type="primary" size="small" round @click="startNew">{{ $t('games.sudoku.playAgain') }}</el-button>
           </div>
@@ -318,7 +336,7 @@ import {
   regionIndexOf,
 } from '@/utils/games/sudoku'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
@@ -388,8 +406,16 @@ const focusDigit = ref(0)
 const generating = ref(false)
 const history = ref([])
 const hintsUsed = ref(0)
+const checksUsed = ref(0)
+const checkedErrors = ref(null)
+const assistLimit = computed(() => 3 + DIFFICULTY_KEYS.indexOf('EXPERT') - DIFFICULTY_KEYS.indexOf(difficulty.value))
+const hintsLeft = computed(() => Math.max(0, assistLimit.value - hintsUsed.value))
+const checksLeft = computed(() => Math.max(0, assistLimit.value - checksUsed.value))
 const elapsed = ref(0)
 const won = ref(false)
+const canAssist = computed(() => !won.value && !generating.value && !!solution.value[0])
+const canHint = computed(() => canAssist.value && hintsLeft.value > 0)
+const canCheck = computed(() => canAssist.value && checksLeft.value > 0 && board.value.some((value, i) => value && !puzzle.value[i]))
 const rewardMsg = ref('')
 const hintFlash = ref(-1)
 // 最近一次提示:技巧推导结果(格子、数字、用了哪几招);CONFLICT/DEAD 只用于面板文案
@@ -514,10 +540,13 @@ function snapshotRoomState() {
     palindromes: palindromes.value,
     elapsed: elapsed.value,
     hintsUsed: hintsUsed.value,
+    checksUsed: checksUsed.value,
     won: won.value,
   }
 }
 
+const usedCount = (value) => (Number.isInteger(value) && value >= 0 ? value : 0)
+let lastRoomHint = null
 function applyRoomState(state) {
   if (!state || !Array.isArray(state.board) || state.board.length !== CELLS) return
   variant.value = VARIANT_KEYS.includes(state.variant) ? state.variant : 'CLASSIC'
@@ -536,10 +565,24 @@ function applyRoomState(state) {
   arith.value = state.arith || null
   palindromes.value = state.palindromes || null
   elapsed.value = Math.max(0, Number(state.elapsed) || 0)
-  hintsUsed.value = Math.max(0, Number(state.hintsUsed) || 0)
+  const previousHintsUsed = hintsUsed.value
+  hintsUsed.value = usedCount(state.hintsUsed)
+  checksUsed.value = usedCount(state.checksUsed)
+  checkedErrors.value = state.checkedErrors ?? null
   won.value = !!state.won
   history.value = []
-  hint.value = null
+  // 用落子前的盘面在本机重建推导，避免房主每秒把整份说明塞进房间快照。
+  const marker = state.hintMark ?? null
+  if (marker !== lastRoomHint || previousHintsUsed !== hintsUsed.value) {
+    if (Number.isInteger(marker)) {
+      const before = board.value.slice()
+      before[marker] = 0
+      hint.value = findNextHint(before, { ...currentConstraints.value, solution: solution.value, variant: variant.value })
+    } else {
+      hint.value = marker ? { technique: marker } : null
+    }
+    lastRoomHint = marker
+  }
   if (won.value) stopTimer()
 }
 
@@ -552,7 +595,9 @@ function broadcastRoomState(immediate = false) {
   }
   const emit = () => {
     roomTimer = null
-    play.send('state', { state: snapshotRoomState() })
+    play.send('state', {
+      state: { ...snapshotRoomState(), checkedErrors: checkedErrors.value, hintMark: hint.value?.index ?? hint.value?.technique ?? null },
+    })
   }
   if (immediate) emit()
   else roomTimer = setTimeout(emit, 80)
@@ -574,6 +619,7 @@ function onRoomSignal(data) {
   if (data.kind === 'input' && Number.isInteger(Number(data.n))) applyInput(Number(data.n), at, !!data.notes)
   else if (data.kind === 'erase') applyErase(at)
   else if (data.kind === 'hint') applyHint()
+  else if (data.kind === 'check') applyCheck()
   else if (data.kind === 'undo') applyUndo()
   else if (data.kind === 'promote') applyPromote(at)
   else if (data.kind === 'newGame') startNewWith({ difficulty: data.difficulty, variant: data.variant })
@@ -662,17 +708,97 @@ const cellLabel = (index, value) =>
     : t('games.sudoku.cellEmpty', { row: Math.floor(index / 9) + 1, col: (index % 9) + 1 })
 
 // 提示面板:技巧名单独显示,这里拼「为什么是这一格」
+const hintCell = (index, compact = false) =>
+  t(compact ? 'games.sudoku.proof.cell' : 'games.sudoku.hintCell', { row: Math.floor(index / 9) + 1, col: (index % 9) + 1 })
+const hintUnit = ({ type, index }) => t('games.sudoku.hintUnit.' + type, { n: index + 1 })
+const hintList = computed(() => new Intl.ListFormat(locale.value, { style: 'long', type: 'conjunction' }))
+const formatList = (items) => hintList.value.format(items.map(String))
+const formatCells = (cells) => formatList(cells.map((index) => hintCell(index, true)))
+
+function deductionText(step) {
+  const params = {
+    unit: hintUnit(step.unit),
+    digits: formatList(step.digits),
+    first: step.digits[0],
+    second: step.digits[1],
+    cells: formatCells(step.cells),
+  }
+  if (step.cross) params.cross = hintUnit(step.cross)
+  if (step.kind === 'xWing') {
+    const rowBased = step.unit.type === 'row'
+    const rows = [...new Set(step.cells.map((i) => Math.floor(i / 9)))]
+    const cols = [...new Set(step.cells.map((i) => i % 9))]
+    const rowNames = formatList(rows.map((index) => hintUnit({ type: 'row', index })))
+    const colNames = formatList(cols.map((index) => hintUnit({ type: 'col', index })))
+    params.base = rowBased ? rowNames : colNames
+    params.cross = rowBased ? colNames : rowNames
+  }
+  const removed = step.removed.map(({ cell, digits }) =>
+    t('games.sudoku.proof.remove', { cell: hintCell(cell, true), digits: formatList(digits) }),
+  )
+  return t('games.sudoku.proof.' + step.kind, { ...params, removed: formatList(removed) })
+}
+
+const hintSteps = computed(() => {
+  const h = hint.value
+  if (!h?.proof) return []
+  const { groups, initial, variantExcluded, steps, alternatives } = h.proof
+  const proof = []
+  if (h.technique !== HINT_TECHNIQUE.HIDDEN_SINGLE) {
+    const reasons = groups.map((group) => t('games.sudoku.proof.occupied', { unit: hintUnit(group), digits: formatList(group.digits) }))
+    if (variantExcluded.length) {
+      reasons.push(
+        t('games.sudoku.proof.variant', { variant: t('games.sudoku.variant.' + variant.value), digits: formatList(variantExcluded) }),
+      )
+    }
+    if (reasons.length)
+      proof.push(
+        t('games.sudoku.proof.initial', {
+          reasons: reasons.join(locale.value === 'zh-CN' ? '' : ' '),
+          cell: hintCell(h.index),
+          digits: formatList(initial),
+        }),
+      )
+  }
+  proof.push(...steps.map(deductionText))
+  if (h.technique === HINT_TECHNIQUE.HIDDEN_SINGLE) {
+    const blockedByPeer = new Map()
+    const blockedByVariant = []
+    for (const { cell, peer } of alternatives) {
+      if (peer != null) {
+        if (!blockedByPeer.has(peer)) blockedByPeer.set(peer, [])
+        blockedByPeer.get(peer).push(cell)
+      } else if (!steps.some((step) => step.removed.some((removal) => removal.cell === cell && removal.digits.includes(h.value)))) {
+        blockedByVariant.push(cell)
+      }
+    }
+    for (const [peer, cells] of blockedByPeer) {
+      proof.push(t('games.sudoku.proof.blockedByPeer', { peer: hintCell(peer, true), cells: formatCells(cells), value: h.value }))
+    }
+    const unit = hintUnit({ type: h.unitType, index: h.unitIndex })
+    if (blockedByVariant.length) {
+      proof.push(
+        t('games.sudoku.proof.blockedByVariant', {
+          variant: t('games.sudoku.variant.' + variant.value),
+          cells: formatCells(blockedByVariant),
+          value: h.value,
+        }),
+      )
+    }
+    if (!alternatives.length) proof.push(t('games.sudoku.proof.lastEmpty', { unit, value: h.value }))
+  }
+  return proof
+})
+
 const hintText = computed(() => {
   const h = hint.value
   if (!h) return ''
   if (h.technique === 'CONFLICT') return t('games.sudoku.hintResult.conflict')
   if (h.technique === HINT_TECHNIQUE.DEAD) return t('games.sudoku.hintResult.dead')
-  const row = Math.floor(h.index / 9) + 1
-  const col = (h.index % 9) + 1
-  const cell = t('games.sudoku.hintCell', { row, col })
+  const cell = hintCell(h.index)
   if (h.technique === HINT_TECHNIQUE.GUESS) return t('games.sudoku.hintResult.deep', { cell, value: h.value })
-  if (h.technique === HINT_TECHNIQUE.NAKED_SINGLE) return t('games.sudoku.hintResult.nakedSingle', { row, col, value: h.value })
-  const unit = t('games.sudoku.hintUnit.' + (h.unitType || 'extra'), { n: (h.unitIndex || 0) + 1 })
+  if (h.technique === HINT_TECHNIQUE.NAKED_SINGLE) return t('games.sudoku.hintResult.nakedSingle', { cell, value: h.value })
+  const unit = hintUnit({ type: h.unitType, index: h.unitIndex })
   return t('games.sudoku.hintResult.hiddenSingle', { unit, cell, value: h.value })
 })
 const hintTechName = computed(() => {
@@ -695,6 +821,7 @@ const cellClass = (index) => {
     peer: selectedPeerSet.value !== null && index !== selected.value && selectedPeerSet.value.has(index),
     same: focusDigit.value > 0 && board.value[index] === focusDigit.value && index !== selected.value,
     conflict: conflicts.value.has(index),
+    'checked-wrong': checkedErrors.value?.includes(index),
     hint: hintFlash.value === index,
     'parity-odd': mark === 1,
     'parity-even': mark === 2,
@@ -907,7 +1034,7 @@ const startTimer = () => {
 // ---------- 存档 ----------
 const saveState = () => {
   if (play.active) return
-  if (won.value || !solution.value.length) return
+  if (won.value || generating.value || !solution.value[0]) return
   try {
     localStorage.setItem(
       STORAGE_KEY,
@@ -920,6 +1047,7 @@ const saveState = () => {
         notes: notes.value,
         elapsed: elapsed.value,
         hintsUsed: hintsUsed.value,
+        checksUsed: checksUsed.value,
         cages: cages.value,
         regions: regions.value,
         inequalities: inequalities.value,
@@ -1048,7 +1176,11 @@ const restoreSnapshot = () => {
   }
   // 不做二次确认:加载本身进撤销栈,按错了「撤销」就能找回刚才的盘面
   const before = { board: board.value.slice(), notes: notes.value.slice() }
-  applySavedState(saved)
+  applySavedState({
+    ...saved,
+    hintsUsed: Math.max(hintsUsed.value, usedCount(saved.hintsUsed)),
+    checksUsed: Math.max(checksUsed.value, usedCount(saved.checksUsed)),
+  })
   history.value = [before]
   ElMessage.success(t('games.sudoku.snapshot.loaded'))
 }
@@ -1071,7 +1203,9 @@ const applySavedState = (saved) => {
   board.value = saved.board
   notes.value = saved.notes
   elapsed.value = Number.isInteger(saved.elapsed) ? saved.elapsed : 0
-  hintsUsed.value = Number.isInteger(saved.hintsUsed) ? saved.hintsUsed : 0
+  hintsUsed.value = usedCount(saved.hintsUsed)
+  checksUsed.value = usedCount(saved.checksUsed)
+  checkedErrors.value = null
   won.value = false
   selected.value = -1
   focusDigit.value = 0
@@ -1120,6 +1254,8 @@ const startNew = async () => {
   skipClick = false
   history.value = []
   hintsUsed.value = 0
+  checksUsed.value = 0
+  checkedErrors.value = null
   elapsed.value = 0
   won.value = false
   rewardMsg.value = ''
@@ -1201,6 +1337,7 @@ const pickNumber = (n) => {
 }
 
 const snapshot = () => {
+  checkedErrors.value = null
   history.value.push({ board: board.value.slice(), notes: notes.value.slice() })
   if (history.value.length > MAX_HISTORY) history.value.shift()
 }
@@ -1279,6 +1416,7 @@ const applyPromote = (index) => {
   const candidates = notesOf(notes.value[index])
   if (candidates.length !== 1) return false
   const n = candidates[0]
+  hint.value = null
   snapshot()
   board.value[index] = n
   notes.value[index] = 0
@@ -1323,6 +1461,7 @@ const undo = () => {
 
 const applyUndo = () => {
   if (won.value || !history.value.length) return
+  checkedErrors.value = null
   hint.value = null
   const last = history.value.pop()
   board.value = last.board
@@ -1333,7 +1472,7 @@ const applyUndo = () => {
 useUndoHotkey(undo, { enabled: () => !generating.value })
 
 const useHint = () => {
-  if (won.value || generating.value) return
+  if (!canHint.value) return
   if (coopGuest.value) {
     play.send('op', { kind: 'hint' })
     return
@@ -1342,11 +1481,13 @@ const useHint = () => {
 }
 
 // 提示 = 按人解技巧推出「下一步该填的格子」,不再跟着当前选中的格子走;
-// 冲突或走不通时只给说明、不落子,也不计提示次数。
+// 盘面矛盾时提示同样会透露对局信息，每次给出反馈都占用一次提示。
 const applyHint = () => {
-  if (won.value || generating.value) return
+  if (!canHint.value) return
+  checkedErrors.value = null
   if (conflictCount.value > 0) {
     hint.value = { technique: 'CONFLICT' }
+    hintsUsed.value += 1
     return
   }
   const result = findNextHint(board.value, {
@@ -1356,16 +1497,33 @@ const applyHint = () => {
   })
   if (!result) return
   hint.value = result
+  hintsUsed.value += 1
   if (result.technique === HINT_TECHNIQUE.DEAD) return
   snapshot()
   board.value[result.index] = result.value
   notes.value[result.index] = 0
   clearNotesAround(result.index, result.value)
-  hintsUsed.value += 1
   selected.value = result.index
   focusDigit.value = result.value
   flashCell(result.index)
   if (solvedNow()) finish()
+}
+
+const useCheck = () => {
+  if (!canCheck.value) return
+  if (coopGuest.value) play.send('op', { kind: 'check' })
+  else applyCheck()
+}
+
+const applyCheck = () => {
+  if (!canCheck.value) return
+  const errors = []
+  board.value.forEach((value, index) => {
+    if (!isGiven(index) && value && value !== solution.value[index]) errors.push(index)
+  })
+  hint.value = null
+  checkedErrors.value = errors
+  checksUsed.value += 1
 }
 
 const finish = () => {
@@ -1434,11 +1592,11 @@ const onKeydown = (event) => {
 }
 
 // 棋面/笔记改动立即落盘(撤销后立刻刷新也不会回退),计时每秒变化走防抖,避免每秒写 localStorage
-watch([board, notes, difficulty, hintsUsed], saveState, { deep: true })
+watch([board, notes, difficulty, hintsUsed, checksUsed], saveState, { deep: true })
 watch(elapsed, scheduleSave)
 // 合作模式:房主把整盘(题面/答案/笔记/线索/用时/提示)同步给其他成员
 watch(
-  [board, notes, elapsed, hintsUsed, won, variant, difficulty, puzzle],
+  [board, notes, elapsed, hintsUsed, checksUsed, hint, won, variant, difficulty, puzzle],
   () => {
     if (play.active && play.isHost) broadcastRoomState()
   },
@@ -1752,7 +1910,8 @@ onBeforeUnmount(() => {
   background: var(--sd-same);
   box-shadow: inset 0 0 0 2px var(--sd-user);
 }
-.sd-cell.conflict {
+.sd-cell.conflict,
+.sd-cell.checked-wrong {
   background: var(--sd-conflict);
   color: #c23a3a;
 }
@@ -2070,12 +2229,20 @@ onBeforeUnmount(() => {
   gap: 8px;
   width: 100%;
 }
-/* 提示键单独一行:不与笔记/快填等挤在一起;宽屏档会拉成通栏大键 */
+/* 提示与检查并排，共用工具区下方的一行。 */
 .sd-hint-row {
   display: flex;
   justify-content: center;
   gap: 8px;
   width: 100%;
+}
+.sd-check-result {
+  margin: 0;
+  font-size: 13px;
+}
+.sd-cell.checked-wrong .sd-value {
+  text-decoration: underline wavy;
+  text-underline-offset: 0.1em;
 }
 .sd-tool {
   padding: 7px 14px;
@@ -2190,22 +2357,17 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   color: var(--color-text-primary, #2b2b2b);
 }
-.sd-hint-via {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+.sd-hint-steps {
+  margin: 0;
+  padding-inline-start: 1.65em;
+  max-height: min(22cqh, 11rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 1.55;
 }
-.sd-hint-via-label {
-  font-size: 11px;
-  color: var(--color-text-secondary, #8a8a8a);
-}
-.sd-hint-chip {
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--sd-line);
-  font-size: 11px;
-  color: var(--color-text-secondary, #8a8a8a);
+.sd-hint-steps li + li {
+  margin-top: 0.3em;
 }
 
 /* 帮助里的技巧页(元素在游戏外壳的规则弹窗内,按本页作用域渲染) */
@@ -2303,7 +2465,8 @@ html.dark .sd-shell {
   --sd-pal: rgba(228, 132, 184, 0.8);
   --sd-dragon: rgba(234, 168, 92, 0.72);
 }
-html.dark .sd-cell.conflict {
+html.dark .sd-cell.conflict,
+html.dark .sd-cell.checked-wrong {
   color: #ff9a9a;
 }
 
@@ -2381,7 +2544,7 @@ html.dark .sd-cell.conflict {
 
 /* 空间足够的横屏(电脑/大平板,游戏区高 > 520):数字盘收成一列贴在棋盘右侧,
    工具键(笔记/快填/擦除/撤销/保存/加载)同样一列排在数字盘右侧,
-   提示键独占一行横跨两列;手机横屏(高 ≤ 520)仍用上面的 3×2 紧凑排布 */
+   提示与检查横跨两列；手机横屏(高 ≤ 520)仍用上面的 3×2 紧凑排布 */
 @container (min-aspect-ratio: 6/5) and (min-height: 521px) {
   .sd-layout {
     /* 两列按钮(数字 + 文字)比 3×2 略宽:棋盘上限 560 封顶,宽出来的都会还给棋盘 */
@@ -2468,9 +2631,11 @@ html.dark .sd-cell.conflict {
   .sd-tool {
     padding: 8px 8px;
   }
-  /* 提示键也拉成通栏,两列工具下面正好一行大触点 */
+  /* 横屏窄栏由两个辅助按钮平分，允许标签在按钮内自然换行。 */
   .sd-hint-row .sd-tool {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+    padding-inline: 3px;
   }
   /* 提示条排到右列最上面:一屏放不下时先露要点的那条,滚动只留给工具键 */
   .sd-hint-note {
