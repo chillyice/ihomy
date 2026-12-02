@@ -8,12 +8,12 @@ const zones = load('zones.json')
 const { actions } = load('actions.json')
 
 describe('homestead material art', () => {
-  it('covers ordinary yields from every tier 1 and 2 gathering region', () => {
+  it('covers ordinary yields from every gathering region in the first four tiers', () => {
     const gatheringSkills = new Set(zones.zones.map((zone) => zone.skill))
     const yields = [...actions, ...zones.gather_actions]
-      .filter((action) => gatheringSkills.has(action.skill) && action.level < 25 && !action.inputs?.length && !action.battle)
+      .filter((action) => gatheringSkills.has(action.skill) && action.level < 50 && !action.inputs?.length && !action.battle)
       .flatMap((action) => action.yields.map((out) => out.item))
-    expect(new Set(yields).size).toBeGreaterThanOrEqual(36)
+    expect(new Set(yields).size).toBeGreaterThanOrEqual(72)
     for (const code of yields) expect(materialArt[code], code).toBeDefined()
   })
 
@@ -38,6 +38,13 @@ describe('homestead material art', () => {
       expect(recipeOutputs.has(code), code).toBe(true)
       expect(materialArt[code], code).toBeDefined()
     }
+  })
+
+  it('illustrates the products of all tier 3 and 4 regional processing recipes', () => {
+    const recipes = zones.processing.filter((action) => action.level >= 25 && action.level < 50)
+    const products = new Set(recipes.flatMap((action) => action.yields.map((out) => out.item)))
+    expect(products.size).toBeGreaterThanOrEqual(12)
+    for (const code of products) expect(materialArt[code], code).toBeDefined()
   })
 
   it('gives each item its own valid cell on a 4 × 4 sheet', () => {
