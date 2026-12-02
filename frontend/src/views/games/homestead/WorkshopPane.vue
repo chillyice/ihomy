@@ -57,7 +57,7 @@
           v-if="entry.row.bagTiers?.length"
           :tiers="entry.row.bagTiers"
           :family="entry.row.family"
-          :current="entry.row.carryTier"
+          :instance="enhancing ? entry.row : undefined"
         />
         <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
         <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
@@ -74,7 +74,8 @@
             {{ entry.row.rateText }}
           </p>
 
-          <p v-if="cost && entry.row.nextMultiplierBp != null">
+          <p v-if="entry.row.bagTiers && entry.row.wornText">{{ entry.row.wornText }}</p>
+          <p v-if="!entry.row.bagTiers && cost && entry.row.nextMultiplierBp != null">
             {{
               $t('games.homestead.enhance.target', {
                 n: entry.row.enhance + 1,

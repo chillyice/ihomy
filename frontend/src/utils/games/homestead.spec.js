@@ -152,6 +152,7 @@ describe('homestead display helpers', () => {
     expect(sellCoinsWithBonus(1000, 0)).toBe(1000)
     expect(bpToPercent(150)).toBe(1.5)
     expect(bpToPercent(200)).toBe(2)
+    expect(bpToPercent(220)).toBe(2.2)
     // 概率按两位小数:3.2% / 0.05%
     expect(chancePercent(320)).toBe(3.2)
     expect(chancePercent(5)).toBe(0.05)

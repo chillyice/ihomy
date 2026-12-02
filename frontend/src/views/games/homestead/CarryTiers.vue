@@ -1,21 +1,44 @@
 <template>
   <section class="carry-tiers">
+    <p v-if="instance?.max && instance.carryBonusBp != null">
+      <strong>{{
+        $t('games.homestead.carry.enhanced', { n: instance.enhance, effect: $t(bonusKey, { p: bpToPercent(instance.carryBonusBp) }) })
+      }}</strong>
+      <span v-if="instance.nextCarryBonusBp != null">
+        {{
+          $t('games.homestead.carry.nextEffect', {
+            n: instance.enhance + 1,
+            effect: $t(bonusKey, { p: bpToPercent(instance.nextCarryBonusBp) }),
+          })
+        }}
+      </span>
+    </p>
     <h4>{{ $t('games.homestead.carry.progression') }}</h4>
     <dl>
       <template v-for="row in tiers" :key="row.tier">
-        <dt :class="{ 'is-current': row.tier === current }">T{{ row.tier }} · {{ row.qualityName }}</dt>
+        <dt :class="{ 'is-current': row.tier === instance?.carryTier }">T{{ row.tier }} · {{ row.qualityName }}</dt>
         <dd>
-          <strong v-if="row.tier === current">{{ $t('games.homestead.carry.currentTier') }} · </strong>
-          <template v-if="row.available || row.tier === current">
+          <strong v-if="row.tier === instance?.carryTier">{{ $t('games.homestead.carry.currentTier') }} · </strong>
+          <template v-if="row.available || row.tier === instance?.carryTier">
             {{ $t('games.homestead.carry.capacity', { n: row.cap }) }}
             <template v-if="row.bonusBp"> · {{ $t(bonusKey, { p: bpToPercent(row.bonusBp) }) }}</template>
           </template>
           <span v-if="!row.available">
-            {{ $t(row.tier === current ? 'games.homestead.carry.legacyTier' : 'games.homestead.carry.unavailableTier') }}
+            {{ $t(row.tier === instance?.carryTier ? 'games.homestead.carry.legacyTier' : 'games.homestead.carry.unavailableTier') }}
           </span>
         </dd>
       </template>
     </dl>
+    <p v-if="firstEnhanceable">
+      {{
+        $t('games.homestead.carry.enhanceRule', {
+          tier: firstEnhanceable.tier,
+          step: bpToPercent(firstEnhanceable.enhanceStepBp),
+          max: firstEnhanceable.maxEnhance,
+          bonus: bpToPercent(firstEnhanceable.bonusBp + firstEnhanceable.enhanceStepBp * firstEnhanceable.maxEnhance),
+        })
+      }}
+    </p>
   </section>
 </template>
 
@@ -23,7 +46,8 @@
 import { computed } from 'vue'
 import { bpToPercent } from '@/utils/games/homestead'
 
-const props = defineProps({ tiers: Array, family: String, current: Number })
+const props = defineProps({ tiers: Array, family: String, instance: Object })
+const firstEnhanceable = computed(() => props.tiers.find((row) => row.available && row.maxEnhance > 0))
 const bonusKey = computed(() => (props.family === 'BOX' ? 'games.homestead.carry.foodBonus' : 'games.homestead.carry.drinkBonus'))
 </script>
 
@@ -40,6 +64,9 @@ const bonusKey = computed(() => (props.family === 'BOX' ? 'games.homestead.carry
 }
 .carry-tiers dd {
   margin: 0;
+}
+.carry-tiers p span {
+  display: block;
 }
 .is-current {
   font-weight: 700;

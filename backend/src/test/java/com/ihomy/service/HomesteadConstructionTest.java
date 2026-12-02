@@ -597,17 +597,19 @@ class HomesteadConstructionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"LUNCHBOX", "WATER_SKIN"})
-    void legacyCarryGearHidesUnusedAffixesAndRejectsRerollAndEnhancement(String code) {
+    @CsvSource({"LUNCHBOX,COMMON", "WATER_SKIN,FINE", "LUNCHBOX,RARE"})
+    void lowerCarryTiersRejectRerollEnhancementAndRepair(String code, String quality) {
         var piece = new HomesteadGear();
         piece.setId(1L);
         piece.setGearCode(code);
-        piece.setQuality("EPIC");
+        piece.setQuality(quality);
         piece.setAffixes("SPEED:ALL:200");
+        piece.setWornLevel(1);
         when(gears.selectList(any())).thenReturn(List.of(piece));
 
         var recipe = new java.util.ArrayList<>(content.enhance().level(0).materials());
         recipe.add(new ActionDef.ItemAmount("PINE_RESIN", HomesteadConst.REROLL_RARE_QTY));
+        recipe.add(new ActionDef.ItemAmount("REPAIR_STONE", content.enhance().repairCost(1)));
         var materials = stock(recipe);
         var initialQuantities = materials.stream().map(HomesteadItem::getQty).toList();
         var gearViews = (List<?>) service.state(USER, 1L).get("gear");
@@ -616,9 +618,58 @@ class HomesteadConstructionTest {
 
         assertThrows(com.ihomy.common.BizException.class, () -> service.rerollGear(USER, 1L, 1L, null));
         assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 1L, false, 0, List.of(), null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.repairEnhance(USER, 1L, "GEAR", "1", null));
         assertEquals(2_000_000L, player.getCoins());
         assertEquals(initialQuantities, materials.stream().map(HomesteadItem::getQty).toList());
         assertNull(player.getServiceJob());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LUNCHBOX,EPIC", "WATER_SKIN,LEGENDARY"})
+    void highTierContainerChargesForItsCompletedEnhancementAndCanRepairWear(String code, String quality) {
+        var piece = new HomesteadGear();
+        piece.setId(11L);
+        piece.setGearCode(code);
+        piece.setQuality(quality);
+        piece.setEnhance(0);
+        piece.setAffixes("SPEED:ALL:200");
+        when(gears.selectList(any())).thenReturn(List.of(piece));
+
+        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null));
+        assertNull(player.getServiceJob());
+        var step = content.enhance().level(0);
+        var materials = stock(step.materials());
+        long balance = player.getCoins();
+        var state = service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null);
+        var view = (Map<?, ?>) ((List<?>) state.get("gear")).getFirst();
+        assertEquals(200, view.get("carryBonusBp"));
+        assertEquals(220, view.get("nextCarryBonusBp"));
+        assertEquals(List.of(), view.get("affixes"));
+        long fee = ((Number) view.get("nextEnhanceCoins")).longValue();
+        assertTrue(fee >= step.coins() && fee > 0);
+        assertEquals(balance, player.getCoins());
+        assertEquals(0, piece.getEnhance());
+
+        var done = finishServiceJob();
+        assertEquals("ENHANCE", completedReceipt(done).kind());
+        assertEquals(1, piece.getEnhance());
+        assertEquals(balance - fee, player.getCoins());
+        assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
+        var enhanced = (Map<?, ?>) ((List<?>) done.get("gear")).getFirst();
+        assertEquals(220, enhanced.get("carryBonusBp"));
+
+        piece.setWornLevel(1);
+        piece.setEnhance(0);
+        int cost = content.enhance().repairCost(1);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.repairEnhance(USER, 1L, "GEAR", "11", null));
+        var stones = stock(List.of(new ActionDef.ItemAmount("REPAIR_STONE", cost))).getFirst();
+        var repaired = service.repairEnhance(USER, 1L, "GEAR", "11", null);
+        assertEquals(1L, stones.getQty());
+        assertEquals(1, piece.getEnhance());
+        assertEquals(0, piece.getWornLevel());
+        assertEquals(220, ((Map<?, ?>) ((List<?>) repaired.get("gear")).getFirst()).get("carryBonusBp"));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.repairEnhance(USER, 1L, "GEAR", "11", null));
+        assertEquals(1L, stones.getQty());
     }
 
     @Test

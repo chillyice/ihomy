@@ -1134,9 +1134,10 @@ export function useHomestead() {
       const def = gearMap.value[row.code] || {}
       const rarity = rarityMap.value[row.quality] || {}
       const bagTiers = tiersForBag(def.slot)
-      const max = bagTiers ? 0 : (def.steps || []).length
-      const enhance = bagTiers ? 0 : Number(row.enhance) || 0
-      const wornLevel = bagTiers ? 0 : Number(row.wornLevel) || 0
+      const bagTier = bagTiers?.find((one) => one.tier === row.carryTier)
+      const max = bagTiers ? Number(bagTier?.maxEnhance) || 0 : (def.steps || []).length
+      const enhance = bagTiers && !max ? 0 : Number(row.enhance) || 0
+      const wornLevel = bagTiers && !max ? 0 : Number(row.wornLevel) || 0
       const wornDown = Math.max(0, wornLevel - enhance)
       const rate = Number(row.enhanceRate) || 0
       const baseStep = max > enhance ? enhanceMeta.value.levels[enhance] : null
@@ -1170,6 +1171,8 @@ export function useHomestead() {
         family: def.slot,
         bagTiers,
         carryTier: row.carryTier,
+        carryBonusBp: row.carryBonusBp,
+        nextCarryBonusBp: row.nextCarryBonusBp,
         ascendTier: row.ascendTier,
         slotName: weaponSlotName(def),
         quality: row.quality,

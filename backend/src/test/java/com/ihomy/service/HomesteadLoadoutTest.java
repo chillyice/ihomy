@@ -403,12 +403,13 @@ class HomesteadLoadoutTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"EPIC,RARE,636,500", "RARE,EPIC,600,530", "LEGENDARY,COMMON,636,500", "COMMON,LEGENDARY,600,530"})
-    void onlyTheMatchingContainerAmplifiesItsFoodOrDrink(String boxQuality, String skinQuality,
+    @CsvSource({"EPIC,0,RARE,20,612,500", "RARE,20,EPIC,0,600,510", "LEGENDARY,1,EPIC,20,613,530",
+            "EPIC,20,LEGENDARY,1,636,511"})
+    void onlyTheMatchingContainerAmplifiesItsFoodOrDrink(String boxQuality, int boxEnhance, String skinQuality, int skinEnhance,
                                                           int foodBp, int drinkBp) {
-        var box = gear(21L, "LUNCHBOX", 0);
+        var box = gear(21L, "LUNCHBOX", boxEnhance);
         box.setQuality(boxQuality);
-        var skin = gear(22L, "WATER_SKIN", 0);
+        var skin = gear(22L, "WATER_SKIN", skinEnhance);
         skin.setQuality(skinQuality);
         when(gears.selectList(any())).thenReturn(List.of(box, skin));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
@@ -443,7 +444,7 @@ class HomesteadLoadoutTest {
         when(buffs.selectList(any())).thenReturn(List.of(active));
 
         service.consume(USER, 1L, "RICE_MEAL", 1, true, null);
-        assertEquals(636, active.getBp());
+        assertEquals(612, active.getBp());
         service.consume(USER, 1L, "RICE_MEAL", 1, false, null);
         assertEquals(600, active.getBp());
         verify(buffs, times(2)).updateById(active);

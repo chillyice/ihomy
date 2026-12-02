@@ -32,11 +32,19 @@ class HomesteadCarryRulesTest {
 
     @ParameterizedTest
     @CsvSource({"-3,0,0,0", "0,0,0,0", "1,1,1,0", "2,3,2,0", "3,5,3,0",
-            "4,7,3,600", "5,9,3,600", "99,9,3,600"})
+            "4,7,3,200", "5,9,3,200", "99,9,3,200"})
     void carryProgressionFollowsInstanceQuality(int quality, int tier, int slots, int bonusBp) {
         assertEquals(tier, HomesteadCarryRules.tier(quality));
         assertEquals(slots, HomesteadCarryRules.cap(quality));
         assertEquals(bonusBp, HomesteadCarryRules.bonusBp(quality));
+        assertEquals(tier >= 7, HomesteadCarryRules.canEnhance(quality));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,20,0", "1,20,0", "2,20,0", "3,20,0", "4,-1,200", "4,1,220",
+            "4,10,400", "4,20,600", "4,21,600", "5,1,220", "5,20,600"})
+    void onlyHighTierPouchesGainEffectFromEnhancement(int quality, int enhance, int expectedBp) {
+        assertEquals(expectedBp, HomesteadCarryRules.bonusBp(quality, enhance));
     }
 
     @Test

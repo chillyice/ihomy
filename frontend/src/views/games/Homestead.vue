@@ -473,6 +473,7 @@
             }"
             v-model:filter-family="filterFamily"
             v-model:ascend-panel="ascendPanel"
+            @enhance="openGearEnhance"
             @inspect="inspectItem"
           />
           <CombatSkillBoard
@@ -550,7 +551,7 @@
               unwearTaskGear,
               wearTaskGear,
             }"
-            @enhance="openTaskGearEnhance"
+            @enhance="openGearEnhance"
             @ascend="openTaskGearAscend"
           />
           <DungeonPane
@@ -982,8 +983,8 @@ function guideJump(target) {
   guideCode.value = ''
   navigate(target.code)
 }
-/** 任务装备条 → 强化页:带上是哪一件,页内自动选中 */
-function openTaskGearEnhance(gearId) {
+/** 从装备详情打开强化页并选中这件装备。 */
+function openGearEnhance(gearId) {
   enhanceFocus.value = Number(gearId) || 0
   navigate('ENHANCE')
 }

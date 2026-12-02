@@ -352,9 +352,17 @@
       <p v-if="inspected.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
       <p v-else-if="inspected.rerollHint" class="hs-inst-cost">{{ inspected.rerollHint }}</p>
       <p v-if="inspected.canRefine" class="hs-inst-cost">{{ inspected.refineCostText }}</p>
-      <CarryTiers v-if="inspected.bagTiers?.length" :tiers="inspected.bagTiers" :family="inspected.family" :current="inspected.carryTier" />
+      <CarryTiers v-if="inspected.bagTiers?.length" :tiers="inspected.bagTiers" :family="inspected.family" :instance="inspected" />
       <p v-if="inspected.ascendTier && inspected.wornSlot">{{ $t('games.homestead.carry.removeForUpgrade') }}</p>
       <div class="hs-inst-acts">
+        <button
+          v-if="inspected.bagTiers && (inspected.max > inspected.enhance || inspected.wornDown)"
+          type="button"
+          class="hs-mini"
+          @click="$emit('enhance', inspected.id)"
+        >
+          {{ $t('games.homestead.gear.enhance') }}
+        </button>
         <button
           v-if="!inspected.ascendTop"
           type="button"
@@ -576,7 +584,7 @@ const props = defineProps({
   wearGear: Function,
   workHands: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect'])
+const emit = defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect', 'enhance'])
 
 const inventoryGroups = computed(() => groupGear(props.gearRows))
 const selectedSlot = ref('')

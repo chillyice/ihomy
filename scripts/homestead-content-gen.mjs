@@ -1277,7 +1277,7 @@ function extendEquipment(existing) {
     effects: [],
     craft: { coins: 200, materials: [{ item: def.mats[0], qty: 3 }, { item: def.mats[1], qty: 2 }] },
     dismantle: [{ item: def.mats[0], qty: 1 }, { item: def.mats[1], qty: 1 }],
-    // 行囊不强化也不磨损,steps 只占位满足蓝本结构;数值不参与任何计算
+    // T7 起使用通用强化台的费用与材料；蓝本 steps 只保留装备结构所需的档数。
     steps: Array.from({ length: 20 }, () => ({ coins: 0, materials: [] })),
   }));
   for (const gear of carry) {

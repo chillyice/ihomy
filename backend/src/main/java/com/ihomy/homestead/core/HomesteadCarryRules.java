@@ -57,13 +57,23 @@ public final class HomesteadCarryRules {
         return HomesteadConst.CARRY_CAP_BY_QUALITY[Math.max(0, index)];
     }
 
-    /** 行囊品质档(1–5)→ 随身品增幅基点;没穿行囊按 0 */
+    public static boolean canEnhance(int qualityTier) {
+        return tier(qualityTier) >= 7;
+    }
+
+    /** 未强化行囊的基础增幅。 */
     public static int bonusBp(int qualityTier) {
-        if (qualityTier <= 0) {
+        return bonusBp(qualityTier, 0);
+    }
+
+    /** 实际穿戴的行囊增幅，T7 及旧档 T9 从 2% 随强化增长至 6%。 */
+    public static int bonusBp(int qualityTier, int enhance) {
+        if (!canEnhance(qualityTier)) {
             return 0;
         }
         int index = Math.min(qualityTier, HomesteadConst.CARRY_BP_BY_QUALITY.length) - 1;
-        return HomesteadConst.CARRY_BP_BY_QUALITY[Math.max(0, index)];
+        return HomesteadConst.CARRY_BP_BY_QUALITY[index]
+                + Math.clamp(enhance, 0, HomesteadConst.MAX_GEAR_TIER) * HomesteadConst.CARRY_BP_PER_ENHANCE;
     }
 
     /** 随身品增幅作用在 buff 上:bp 按「原值 × (10000 + 增幅) / 10000」向下取整 */

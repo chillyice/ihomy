@@ -76,7 +76,9 @@ public final class HomesteadConst {
     public static final int CARRY_BLUEPRINTS = 2;
     /** 行囊品质依次对应 T1、T3、T5、T7、T9；旧档 T9 沿用 T7 的容量与效果。 */
     public static final int[] CARRY_CAP_BY_QUALITY = {1, 2, 3, 3, 3};
-    public static final int[] CARRY_BP_BY_QUALITY = {0, 0, 0, 600, 600};
+    public static final int[] CARRY_BP_BY_QUALITY = {0, 0, 0, 200, 200};
+    /** T7 起每级强化增加 20 基点，即 0.2 个百分点。 */
+    public static final int CARRY_BP_PER_ENHANCE = 20;
 
     /** 任务装备三个独立格(腰牌/令旗/护腕;不占主线 12 格,只对任务生效) */
     public static final List<String> TASK_SLOTS = List.of("TASK_BADGE", "TASK_BANNER", "TASK_BRACER");
