@@ -75,17 +75,21 @@ const open = defineModel({ type: Boolean, default: false })
   flex: 1;
   min-width: 0;
   min-height: 34px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
 }
-.hs-action-dialog .action-tabs button:is([aria-selected='true'], [aria-pressed='true'], .is-on, .is-active) {
-  background: var(--color-card);
+.hs-action-dialog .action-tabs button:hover:where(:enabled) {
+  background: var(--color-card-2);
   color: var(--color-text);
-  box-shadow: var(--hs-lift);
+}
+.hs-action-dialog .action-tabs button:is([aria-selected='true'], [aria-pressed='true'], .is-on, .is-active) {
+  background: color-mix(in srgb, var(--gs-accent) 15%, var(--color-card));
+  border-color: var(--gs-accent);
+  color: var(--color-text);
   font-weight: 700;
 }
 .hs-action-dialog .action-fields {

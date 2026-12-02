@@ -2,7 +2,7 @@
   <!-- 调试面板:只在测试环境(app.dev-tools-enabled=true)出现,直接改存档,不走正常产出链 -->
   <el-dialog
     :model-value="modelValue"
-    class="dialog-md"
+    class="dialog-md hs-dialog"
     :append-to-body="!isFullscreen"
     :title="$t('games.homestead.dev.title')"
     :lock-scroll="false"

@@ -2246,6 +2246,7 @@ export function useHomestead() {
         t('games.homestead.gear.dismantle'),
         {
           type: 'warning',
+          customClass: 'hs-dialog',
           confirmButtonText: t('games.homestead.gear.dismantle'),
           cancelButtonText: t('common.cancel'),
         },
@@ -2265,6 +2266,7 @@ export function useHomestead() {
         t('games.homestead.gear.sell'),
         {
           type: 'warning',
+          customClass: 'hs-dialog',
           confirmButtonText: t('games.homestead.gear.sell'),
           cancelButtonText: t('common.cancel'),
         },

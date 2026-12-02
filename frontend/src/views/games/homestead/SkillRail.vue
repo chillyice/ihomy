@@ -132,7 +132,7 @@ watch(
   flex: none;
   object-fit: contain;
 }
-/* 游戏菜单:一块木架,每组手艺有自己的色签,选中项是钉在架上的木牌 */
+/* 游戏菜单按手艺分色，当前项沿用本组色签。 */
 .hs-navigation {
   min-height: 0;
   overflow: auto;
@@ -216,29 +216,20 @@ watch(
   cursor: pointer;
   position: relative;
   transition:
-    background 0.12s ease,
-    transform 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease,
     border-color 0.12s ease;
 }
 .hs-directory button:hover {
-  background: rgba(var(--color-card-rgb), 0.55);
+  background: var(--color-card-2);
   border-color: var(--hs-line-soft);
   color: var(--color-text);
-  transform: translateX(1px);
 }
 .hs-directory button[aria-current] {
   color: var(--color-text);
   font-weight: 800;
-  border-color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-border));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--rail-accent) 18%, var(--color-card)),
-    color-mix(in srgb, var(--rail-accent) 8%, var(--color-card))
-  );
-  box-shadow:
-    inset 3px 0 var(--rail-accent),
-    inset 0 1px 0 rgba(255, 255, 255 / 45%),
-    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.7);
+  border-color: var(--rail-accent);
+  background: color-mix(in srgb, var(--rail-accent) 15%, var(--color-card));
 }
 .hs-directory button[aria-current] span {
   color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-text));
@@ -255,7 +246,6 @@ watch(
   border: 1px solid var(--hs-line-soft);
   border-radius: 999px;
   background: rgba(var(--color-card-rgb), 0.7);
-  box-shadow: var(--hs-inset);
   color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 800;
@@ -276,7 +266,7 @@ watch(
     opacity: 0.35;
   }
 }
-/* 当前等级的经验进度条:嵌在按钮底边的凹槽里 */
+/* 手艺经验显示在按钮底部。 */
 .hs-skill-bar {
   position: absolute;
   inset-inline: 9px;
@@ -284,7 +274,6 @@ watch(
   height: 4px;
   border-radius: 999px;
   background: rgba(var(--color-brand-rgb), 0.12);
-  box-shadow: inset 0 1px 2px rgba(var(--color-brand-rgb), 0.24);
   overflow: hidden;
   pointer-events: none;
 }
@@ -292,8 +281,7 @@ watch(
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--rail-accent) 70%, transparent), var(--rail-accent));
-  box-shadow: 0 0 6px color-mix(in srgb, var(--rail-accent) 55%, transparent);
+  background: var(--rail-accent);
 }
 .hs-nav-select {
   display: none;
@@ -301,9 +289,6 @@ watch(
 @media (prefers-reduced-motion: reduce) {
   .hs-directory em {
     animation: none;
-  }
-  .hs-directory button:hover {
-    transform: none;
   }
 }
 @container (max-width: 680px) {
@@ -326,7 +311,6 @@ watch(
     padding-inline: 10px;
     color: var(--color-text);
     background: var(--color-card);
-    box-shadow: var(--hs-inset);
     font: inherit;
     font-weight: 600;
   }

@@ -233,8 +233,8 @@ const percent = computed(() => Math.round(ratio.value * 100))
   padding: 6px 16px;
   border: 0;
   border-radius: 9px;
-  background: var(--color-text);
-  color: var(--color-card);
+  background: var(--color-brand);
+  color: var(--color-brand-text);
   font-weight: 700;
 }
 .hearth-detail {
@@ -315,6 +315,9 @@ const percent = computed(() => Math.round(ratio.value * 100))
   font-size: 13px;
 }
 @media (hover: hover) {
+  .village .hearth-primary:hover:enabled {
+    background: var(--color-brand-hover);
+  }
   .idle-skills button:hover {
     border-color: var(--gs-accent);
   }

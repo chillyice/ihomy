@@ -2,6 +2,7 @@
   <GameShell
     ref="shellEl"
     class="hs-shell"
+    rules-dialog-class="hs-dialog"
     :back-label="$t('games.homestead.backToSite')"
     :title="$t('games.homestead.title')"
     :rules-pages="[

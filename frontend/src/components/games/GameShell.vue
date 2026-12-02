@@ -125,6 +125,7 @@
       <el-dialog
         v-model="rulesOpen"
         class="gs-rules-dialog"
+        :class="rulesDialogClass"
         width="min(560px, 92vw)"
         :title="rulesTitle"
         :append-to-body="!isFullscreen"
@@ -194,6 +195,7 @@ const props = defineProps({
   bodyClass: { type: [String, Array, Object], default: '' },
   /** 规则弹窗的分页标签,长度 >1 时顶部出分页;每页内容由 #rules 插槽按 page 渲染 */
   rulesPages: { type: Array, default: () => [] },
+  rulesDialogClass: { type: String, default: '' },
   /** 头部是否出文字「新游戏」键(固定在规则键左侧);房间对局里由页面置 false */
   newGame: { type: Boolean, default: false },
   /** 「新游戏」键是否禁用(例如撤销栈为空、对局进行中) */

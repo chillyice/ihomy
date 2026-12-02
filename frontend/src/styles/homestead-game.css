@@ -2,7 +2,7 @@
  * 瓦舍炊烟游戏皮肤层(homestead)。
  *
  * 目的:让整页读起来像「一间进了院子的手作工坊」,而不是一张后台统计报表:
- * 木牌分区标题、油纸面板、黄铜钉、按在纸上的按钮、带火漆印的任务笺、格子化的物品。
+ * 木牌分区标题、油纸面板、黄铜钉、与暖居同色的平面按钮、带火漆印的任务笺、格子化的物品。
  *
  * 约定:
  * - 只在 .hs-shell(本游戏外壳根节点)内生效,不影响其它 26 个游戏;
@@ -219,95 +219,73 @@ html.dark .hs-shell {
   background: var(--hs-grain), linear-gradient(120deg, color-mix(in srgb, var(--gs-accent) 12%, var(--color-card)), var(--color-card));
 }
 
-/* ===== 按钮:按得下去的木头块 ===== */
+/* ===== 操作与筛选：沿用主题的主色、纸色与细线 ===== */
+.hs-shell :is(.hs-mini, .hs-card-go, .hs-filter-chip) {
+  --hs-button-bg: var(--color-line, var(--color-bg-2));
+  --hs-button-hover: var(--color-card-2);
+  background: var(--hs-button-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
 .hs-shell .hs-mini {
   height: 28px;
   padding: 0 11px;
-  border: 1px solid var(--hs-line);
   border-radius: 9px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 70%),
-    color-mix(in srgb, var(--color-card) 86%, var(--color-brand));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.55) inset,
-    0 1px 2px rgba(var(--color-brand-rgb), 0.16);
-  color: var(--color-text-secondary);
   font-size: 11.5px;
   font-weight: 600;
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease,
-    color 0.12s ease;
 }
-.hs-shell .hs-mini:hover:not(:disabled) {
-  color: var(--hs-wood-ink);
-  transform: translateY(-1px);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.55) inset,
-    0 4px 10px -4px rgba(var(--color-brand-rgb), 0.5);
-}
-.hs-shell .hs-mini:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: var(--hs-press);
-}
-.hs-shell .hs-mini.is-main {
-  border-color: color-mix(in srgb, var(--color-brand) 55%, var(--color-border));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand) 82%, white), var(--color-brand));
-  color: var(--color-brand-text);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.35) inset,
-    0 3px 8px -3px rgba(var(--color-brand-rgb), 0.65);
-}
-.hs-shell .hs-mini.is-main:hover:not(:disabled) {
-  color: var(--color-brand-text);
-}
-.hs-shell .hs-mini.is-danger {
-  border-color: color-mix(in srgb, var(--color-danger) 42%, var(--color-border));
-  color: var(--color-danger);
-}
-
-/* 主操作(开工/派遣/领取) */
 .hs-shell .hs-card-go {
   height: 32px;
   border-radius: 10px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 84%, white), var(--gs-accent));
-  color: var(--color-brand-text);
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.35) inset,
-    0 4px 10px -4px rgba(var(--color-brand-rgb), 0.7);
+  font-weight: 650;
 }
-.hs-shell .hs-card-go:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: var(--hs-press);
-}
-
-/* 选项胶囊(文字/图形、部位、地区) */
 .hs-shell .hs-filter-chip {
   height: 27px;
   padding: 0 12px;
-  border: 1px solid var(--hs-line);
   border-radius: 999px;
-  background: rgba(var(--color-card-rgb), 0.5);
-  box-shadow: var(--hs-inset);
-  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
-  transition:
-    transform 0.12s ease,
-    background 0.12s ease;
 }
-.hs-shell .hs-filter-chip:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-.hs-shell .hs-filter-chip.is-on {
+.hs-shell .hs-mini.is-main,
+.hs-shell .hs-card-go:not(.is-stop) {
+  --hs-button-bg: var(--color-brand);
+  --hs-button-hover: var(--color-brand-hover);
   border-color: transparent;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 84%, white), var(--gs-accent));
+  background: var(--hs-button-bg);
   color: var(--color-brand-text);
-  box-shadow: 0 3px 8px -3px rgba(var(--color-brand-rgb), 0.65);
+}
+.hs-shell .hs-mini.is-danger {
+  --hs-button-bg: color-mix(in srgb, var(--color-danger) 7%, var(--color-card));
+  --hs-button-hover: color-mix(in srgb, var(--color-danger) 15%, var(--color-card));
+  border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-border));
+  color: color-mix(in srgb, var(--color-danger) 70%, var(--color-text));
+}
+.hs-shell .hs-filter-chip.is-on,
+.hs-shell .hs-mini.is-charm {
+  --hs-button-bg: color-mix(in srgb, var(--gs-accent) 15%, var(--color-card));
+  --hs-button-hover: color-mix(in srgb, var(--gs-accent) 23%, var(--color-card));
+  border-color: var(--gs-accent);
+  background: var(--hs-button-bg);
+  color: var(--color-text);
+}
+.hs-shell :is(.hs-mini, .hs-card-go, .hs-filter-chip):hover:enabled {
+  background: var(--hs-button-hover);
+}
+.hs-shell :is(.hs-mini, .hs-card-go, .hs-filter-chip):active:enabled {
+  background: color-mix(in srgb, var(--hs-button-hover) 88%, var(--color-text));
+}
+/* 规则和结算弹窗在非全屏时挂到 body，使用同一交互反馈。 */
+:is(.hs-shell, .hs-dialog) .el-button:is(:hover, :active) {
+  box-shadow: none;
+  transform: none;
+}
+:is(.hs-shell, .hs-dialog) button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 /* ===== 卡片:油纸底 + 细木框 ===== */
@@ -323,28 +301,12 @@ html.dark .hs-shell {
   box-shadow:
     var(--hs-inset),
     0 1px 3px rgba(var(--color-brand-rgb), 0.12);
-  transition:
-    transform 0.14s ease,
-    box-shadow 0.14s ease;
-}
-.hs-shell .hs-region:hover,
-.hs-shell .hs-shop-item:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--hs-lift);
 }
 .hs-shell .hs-region.is-blocked,
 .hs-shell .hs-quest.is-cooldown,
 .hs-shell .hs-shop-item.is-sold {
   opacity: 0.72;
 }
-.hs-shell .hs-region.is-blocked:hover,
-.hs-shell .hs-shop-item.is-sold:hover {
-  transform: none;
-  box-shadow:
-    var(--hs-inset),
-    0 1px 3px rgba(var(--color-brand-rgb), 0.12);
-}
-
 /* 价格:铜钱胶囊,和正文拉开 */
 .hs-shell .hs-shop-head em,
 .hs-shell .hs-market-price {
@@ -468,23 +430,14 @@ html .hs-shell .hs-tile {
   padding: 10px 7px 22px;
   border: 1px solid var(--hs-line-soft);
   border-radius: 10px;
-  background: var(--hs-paper);
-  box-shadow:
-    var(--hs-inset),
-    0 1px 2px rgba(var(--color-brand-rgb), 0.12);
+  background: var(--color-card);
   transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease,
+    background-color 0.12s ease,
     border-color 0.12s ease;
 }
-html .hs-shell .hs-tile:hover:not(:disabled) {
-  transform: translateY(-2px);
+html .hs-shell .hs-tile:hover {
+  background: var(--color-card-2);
   border-color: var(--hs-line);
-  box-shadow: var(--hs-lift);
-}
-html .hs-shell .hs-tile:active:not(:disabled) {
-  transform: translateY(0);
-  box-shadow: var(--hs-press);
 }
 /* 阶位:底边一条色条,像书架上的分类签 */
 html .hs-shell .hs-tile[class*='is-tier-'] {
@@ -509,10 +462,8 @@ html .hs-shell .hs-tile-count {
 }
 html .hs-shell .hs-tile.is-chosen {
   border-color: var(--gs-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 14%, transparent), transparent), var(--color-card);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--gs-accent) 30%, transparent),
-    0 6px 14px -8px rgba(var(--color-brand-rgb), 0.75);
+  border-bottom-color: var(--tile-border, var(--gs-accent));
+  background: color-mix(in srgb, var(--gs-accent) 15%, var(--color-card));
 }
 html .hs-shell .hs-tile.is-muted {
   background: transparent;
@@ -737,7 +688,7 @@ html .hs-shell .hs-upgrade-card,
 }
 .hs-doll-slot.hs-bag-tile {
   border-style: solid;
-  background: var(--hs-paper);
+  background: var(--color-card);
 }
 @container (min-width: 500px) {
   .hs-gear-layout {
@@ -791,12 +742,12 @@ html .hs-shell .hs-upgrade-card,
 .hs-doll-slot.is-filled {
   border-style: solid;
   border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--color-border));
-  background: linear-gradient(155deg, color-mix(in srgb, var(--gs-accent) 14%, var(--color-card)), var(--color-card));
-  box-shadow: var(--hs-inset);
+  background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
 }
-.hs-doll-slot:hover,
+.hs-doll-slot:where(:enabled):hover,
 .hs-doll-slot[aria-pressed='true'] {
   border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 18%, var(--color-card));
 }
 .hs-doll-slot:focus-visible,
 .hs-doll-slot[aria-pressed='true'] {
@@ -858,7 +809,7 @@ html .hs-shell .hs-upgrade-card,
     0 1px 3px rgba(var(--color-brand-rgb), 0.1);
 }
 
-/* 任务/地区/商店卡的入场:纸片被摆上桌(只用 backwards,不动 hover 的 transform) */
+/* 任务/地区/商店卡的入场:纸片被摆上桌 */
 @keyframes hs-deal {
   from {
     opacity: 0;
@@ -930,19 +881,9 @@ html .hs-shell .hs-upgrade-card,
 
 /* ===== 动效降级 ===== */
 @media (prefers-reduced-motion: reduce) {
-  .hs-shell .hs-mini,
-  .hs-shell .hs-filter-chip,
-  .hs-shell .hs-tile,
-  .hs-shell .hs-region,
-  .hs-shell .hs-shop-item {
+  .hs-shell :is(.hs-mini, .hs-card-go, .hs-filter-chip),
+  html .hs-shell .hs-tile {
     transition: none;
-  }
-  .hs-shell .hs-mini:hover:not(:disabled),
-  .hs-shell .hs-filter-chip:hover:not(:disabled),
-  .hs-shell .hs-tile:hover:not(:disabled),
-  .hs-shell .hs-region:hover,
-  .hs-shell .hs-shop-item:hover {
-    transform: none;
   }
   .hs-shell .hs-region,
   .hs-shell .hs-quest,

@@ -65,7 +65,7 @@ async function select(row, event) {
   cursor: pointer;
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    background-color 0.15s ease;
 }
 /* 阶位描边:物品按 T1–T9 给边框上色,未配置阶位的仍走默认描边 */
 .hs-tile.is-tier-1 {
@@ -136,7 +136,6 @@ html:not(.ht-mode) .hs-tile:has(> .hs-material-icon) {
   border-color: var(--tile-border, var(--gs-accent));
 }
 .hs-tile.is-chosen {
-  box-shadow: inset 0 -3px var(--gs-accent);
   background: rgba(var(--color-brand-rgb), 0.09);
 }
 </style>

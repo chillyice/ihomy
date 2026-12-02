@@ -8,6 +8,7 @@
         type="button"
         class="arena-tab"
         :class="{ on: tab === key }"
+        :aria-pressed="tab === key"
         :disabled="running"
         @click="switchTab(key)"
       >
@@ -884,7 +885,7 @@ const schoolRows = computed(() => props.combatSkills?.schools || [])
 .arena h3 {
   margin: 0;
 }
-/* 战斗页:木架标签条、地图木牌、分段式打法开关,与工坊皮肤同一套材质 */
+/* 战斗页签用淡底和描边标出当前页面。 */
 .arena-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -892,12 +893,7 @@ const schoolRows = computed(() => props.combatSkills?.schools || [])
   padding: 4px;
   border: 1px solid var(--hs-line, var(--color-border));
   border-radius: 11px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-brand) 12%, var(--color-card)),
-    color-mix(in srgb, var(--color-brand) 4%, var(--color-card))
-  );
-  box-shadow: var(--hs-inset, inset 0 1px 0 rgb(255 255 255 / 45%));
+  background: var(--color-line, var(--color-bg-2));
 }
 .arena-tab {
   min-height: 30px;
@@ -914,18 +910,15 @@ const schoolRows = computed(() => props.combatSkills?.schools || [])
     background 0.12s ease,
     color 0.12s ease;
 }
-.arena-tab:hover:not(:disabled) {
-  background: rgba(var(--color-card-rgb), 0.6);
+.arena-tab:hover:where(:enabled) {
+  background: var(--color-card-2);
   color: var(--color-text);
 }
 .arena-tab.on {
   color: var(--color-text);
   font-weight: 800;
-  border-color: color-mix(in srgb, var(--gs-accent) 55%, var(--color-border));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 90%, var(--gs-accent)), var(--color-card));
-  box-shadow:
-    inset 0 2px 0 var(--gs-accent),
-    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.7);
+  border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 15%, var(--color-card));
 }
 .arena-tab:disabled {
   opacity: 0.45;

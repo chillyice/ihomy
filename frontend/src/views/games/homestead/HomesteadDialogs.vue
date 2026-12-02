@@ -3,7 +3,7 @@
   <el-dialog
     :model-value="offlineOpen"
     @update:model-value="$emit('update:offlineOpen', $event)"
-    class="dialog-sm"
+    class="dialog-sm hs-dialog"
     :append-to-body="!isFullscreen"
     :title="$t('games.homestead.offline.title')"
     :lock-scroll="false"
@@ -55,7 +55,7 @@
   <el-dialog
     :model-value="reportOpen"
     @update:model-value="$emit('update:reportOpen', $event)"
-    class="dialog-md"
+    class="dialog-md hs-dialog"
     :append-to-body="!isFullscreen"
     :title="$t('games.homestead.explore.reportTitle')"
     :lock-scroll="false"
@@ -104,7 +104,7 @@
   <el-dialog
     :model-value="openedOpen"
     @update:model-value="$emit('update:openedOpen', $event)"
-    class="dialog-sm"
+    class="dialog-sm hs-dialog"
     :append-to-body="!isFullscreen"
     :title="$t('games.homestead.explore.openedTitle')"
     :lock-scroll="false"
