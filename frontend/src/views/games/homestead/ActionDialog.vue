@@ -51,7 +51,11 @@ const open = defineModel({ type: Boolean, default: false })
   font-size: 17px;
 }
 .hs-shell .el-overlay-dialog .hs-action-dialog > .el-dialog__body {
-  max-height: none;
+  /* 内容再多也留在对话框里滚,弹窗本身不顶出可视区 */
+  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 150px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 14px 18px;
   color: var(--color-text);
 }

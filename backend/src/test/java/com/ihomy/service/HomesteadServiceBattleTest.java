@@ -269,6 +269,22 @@ class HomesteadServiceBattleTest {
         assertEquals(13, ((Number) hunt.get("level")).intValue());
     }
 
+    @Test
+    void contentShipsEveryMonsterAttributeForTheScoutingPanel() {
+        var actions = (List<?>) service.contentView().get("actions");
+        int monsters = 0;
+        for (Object value : actions) {
+            var battle = (Map<?, ?>) ((Map<?, ?>) value).get("battle");
+            if (battle == null) continue;
+            monsters++;
+            assertEquals(2, ((List<?>) battle.get("weak")).size(), "弱点两项: " + battle);
+            assertEquals(2, ((List<?>) battle.get("tough")).size(), "抗性两项: " + battle);
+            assertNotNull(battle.get("dodge"), "闪避倾向要下发: " + battle);
+            assertEquals(12, ((Map<?, ?>) battle.get("defenses")).size(), "11 种攻击方式 + 徒手");
+        }
+        assertEquals(60, monsters, "全部战斗动作都带完整对手属性");
+    }
+
     private HomesteadSkill skill(String code, int level) {
         var row = new HomesteadSkill();
         row.setUserId(USER);

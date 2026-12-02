@@ -6073,6 +6073,9 @@ public class HomesteadService {
                 battle.put("name", def.battle().name());
                 battle.put("nameEn", def.battle().nameEn());
                 battle.put("move", def.battle().move());
+                battle.put("dodge", def.battle().dodge());
+                battle.put("weak", def.battle().weak());
+                battle.put("tough", def.battle().tough());
                 Map<String, HomesteadDuel.Matchup> defenses = new LinkedHashMap<>();
                 for (AttackType type : AttackType.values()) {
                     defenses.put(type.name(), HomesteadDuel.matchup(def.battle(), type));

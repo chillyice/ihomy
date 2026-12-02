@@ -97,23 +97,50 @@
               </label>
             </div>
             <template v-if="prepTab === prepViews[1] && action?.battle">
-              <p class="arena-note">{{ $t('games.homestead.enemyMove', { style: styleName(action.battle.move) }) }}</p>
-              <div v-if="defenses.length" class="action-fields arena-fields">
-                <label>
-                  <span>{{ $t('games.homestead.defenseColumns.style') }}</span>
-                  <select :value="defenseRow.type" @change="defenseType = $event.target.value">
-                    <option v-for="row in defenses" :key="row.type" :value="row.type">
-                      {{ styleName(row.type) }}{{ row.equipped ? ' ✓' : '' }}
-                    </option>
-                  </select>
-                </label>
-              </div>
-              <dl v-if="defenseRow" class="arena-defense">
-                <div v-for="stat in defenseStats" :key="stat.key">
-                  <dt>{{ $t('games.homestead.defenseColumns.' + stat.key) }}</dt>
-                  <dd>{{ defenseRow[stat.value] / 100 }}%</dd>
+              <dl class="arena-foe-stats">
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.power') }}</dt>
+                  <dd>{{ action.battle.power }}</dd>
+                </div>
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.kind') }}</dt>
+                  <dd>{{ $t('games.homestead.battleKind.' + (action.battle.kind || 'NORMAL')) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.move') }}</dt>
+                  <dd>{{ styleName(action.battle.move) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.dodge') }}</dt>
+                  <dd>{{ action.battle.dodge ? $t('games.homestead.professions.' + action.battle.dodge) : '—' }}</dd>
+                </div>
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.weak') }}</dt>
+                  <dd>{{ styleList(action.battle.weak) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ $t('games.homestead.arena.foe.tough') }}</dt>
+                  <dd>{{ styleList(action.battle.tough) }}</dd>
                 </div>
               </dl>
+              <table class="arena-foe-defenses">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ $t('games.homestead.defenseColumns.style') }}</th>
+                    <th scope="col">{{ $t('games.homestead.defenseColumns.hit') }}</th>
+                    <th scope="col">{{ $t('games.homestead.defenseColumns.evade') }}</th>
+                    <th scope="col">{{ $t('games.homestead.defenseColumns.resist') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in defenses" :key="row.type" :class="{ 'is-on': row.equipped }">
+                    <th scope="row">{{ styleName(row.type) }}</th>
+                    <td>{{ row.hitBp / 100 }}%</td>
+                    <td>{{ row.dodgeBp / 100 }}%</td>
+                    <td>{{ row.resistBp / 100 }}%</td>
+                  </tr>
+                </tbody>
+              </table>
             </template>
             <template v-else-if="prepTab === prepViews[2]">
               <p v-if="multipliers" class="arena-note">{{ $t('games.homestead.preparation.multipliers', multipliers) }}</p>
@@ -292,12 +319,6 @@ const chosen = ref('')
 const prepOpen = ref(false)
 const prepViews = ['games.homestead.arena.prep', 'games.homestead.preparation.scouting', 'games.homestead.preparation.drops']
 const prepTab = ref(prepViews[0])
-const defenseType = ref('')
-const defenseStats = [
-  { key: 'hit', value: 'hitBp' },
-  { key: 'evade', value: 'dodgeBp' },
-  { key: 'resist', value: 'resistBp' },
-]
 const difficulty = ref('NORMAL')
 const runTimes = ref('')
 const loadoutIndex = ref(null)
@@ -327,7 +348,6 @@ function selectMap(code) {
 function openTarget(row) {
   chosen.value = row.code
   inspectedMonster.value = routeMonsters.value[0] || ''
-  defenseType.value = ''
   prepTab.value = prepViews[0]
   prepOpen.value = targetValid.value
 }
@@ -364,10 +384,9 @@ watch(
 const action = computed(() => props.actionMap[mode.value === 'ONE' ? chosen.value : inspectedMonster.value])
 const monsterName = (code) => pickName(props.actionMap[code]?.battle, locale.value)
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
+/** 弱点/抗性的多个攻击方式拼成一行 */
+const styleList = (types) => (types || []).map(styleName).join(' · ')
 const defenses = computed(() => battleDefenses(action.value?.battle, props.attackStyle, props.campaign?.stats))
-const defenseRow = computed(
-  () => defenses.value.find((row) => row.type === defenseType.value) || defenses.value.find((row) => row.equipped) || defenses.value[0],
-)
 const targetValid = computed(() => {
   if (!region.value) return false
   if (mode.value === 'DEEP') return chosen.value === region.value.code
@@ -708,21 +727,59 @@ async function resetSlots(school) {
 .arena-drops > button {
   overflow-wrap: anywhere;
 }
-.arena-defense {
+/* 对手情报:上半截是基础属性两列,下半截逐招抗性表(内容多时只在弹窗内部滚动) */
+.arena-foe-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 8px 0 0;
-  text-align: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  font-size: 13px;
 }
-.arena-defense dt {
+.arena-foe-stats > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.arena-foe-stats dt {
   color: var(--color-text-secondary);
   font-size: 12px;
 }
-.arena-defense dd {
-  margin: 3px 0 0;
-  font-weight: 700;
+.arena-foe-stats dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.arena-foe-defenses {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+}
+.arena-foe-defenses th,
+.arena-foe-defenses td {
+  padding: 5px 4px;
+  border-bottom: 1px dashed var(--hs-line, var(--color-border));
+  text-align: right;
+  font-weight: 500;
+}
+.arena-foe-defenses thead th {
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.arena-foe-defenses :is(th:first-child, td:first-child) {
+  text-align: left;
+}
+.arena-foe-defenses tbody th {
+  font-weight: 650;
+}
+.arena-foe-defenses tr.is-on {
+  color: var(--color-green);
+}
+.arena-foe-defenses tr.is-on th {
+  font-weight: 800;
 }
 .arena {
   display: grid;
@@ -934,8 +991,13 @@ async function resetSlots(school) {
     min-height: 26px;
     padding-block: 2px;
   }
-  .arena-defense {
-    margin-top: 3px;
+  .arena-foe-stats {
+    margin-bottom: 3px;
+    gap: 2px 10px;
+  }
+  .arena-foe-defenses th,
+  .arena-foe-defenses td {
+    padding-block: 3px;
   }
 }
 </style>
