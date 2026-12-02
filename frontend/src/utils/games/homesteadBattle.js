@@ -21,6 +21,13 @@ const ATTACK = 'ATTACK'
 /** 带技能码的施放类事件(普攻/干粮/反伤/收尾不算),持续伤害的每轮结算也不算 */
 const CAST_KINDS = new Set([EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF])
 
+/**
+ * 读条边界:施法开始(CAST)与一次动作的完成。
+ * 持续伤害(DOT)、控场(CONTROL)、反伤/干粮的连带事件和收尾(END)不重置读条——
+ * 双方各自按自己的边界连续读条,一边停下等另一边的情况不存在。
+ */
+const BAR_KINDS = new Set([EVENT_KIND.CAST, EVENT_KIND.BASIC, EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF, EVENT_KIND.INTERRUPT])
+
 const LEGACY_STEP_MS = 650
 
 /** content 的主动技能表统一成 code → 定义(玩家战斗技能 + 怪物技能模板) */
@@ -112,7 +119,54 @@ export function waveFrames(wave, table) {
       cds: Object.fromEntries(Object.entries(cds).map(([code, end]) => [code, Math.max(0, Math.ceil((end - atMs) / 1000))])),
     })
   }
+  attachBars(frames)
   return frames
+}
+
+/**
+ * 给每一帧算出双方各自正在读的那一段:从本方上一次边界(施法开始或动作完成)到下一次边界。
+ * key 在整段内不变,组件据此让同一条读条一路走完;下一次边界不存在时该侧没有读条。
+ */
+function attachBars(frames) {
+  const bounds = [[], []]
+  for (const frame of frames) {
+    if (BAR_KINDS.has(frame.kind)) bounds[frame.actor].push(frame)
+  }
+  const nextEnd = bounds.map((rows) =>
+    rows.map((row, index) => {
+      for (let k = index + 1; k < rows.length; k++) {
+        if (rows[k].atMs > row.atMs) return rows[k].atMs
+      }
+      return null
+    }),
+  )
+  for (const frame of frames) {
+    frame.bars = bounds.map((rows, actor) => {
+      let seg = -1
+      for (let k = 0; k < rows.length; k++) {
+        if (rows[k].atMs > frame.atMs) break
+        seg = k
+      }
+      // 还没出手过:从开场 0 读到自己第一个动作
+      if (seg < 0) {
+        const first = rows[0]?.atMs ?? 0
+        return first > 0 ? { key: actor + ':init', ms: first } : null
+      }
+      const end = nextEnd[actor][seg]
+      return end == null ? null : { key: actor + ':' + seg, ms: end - rows[seg].atMs }
+    })
+  }
+}
+
+/** 开场读条:从 0 到双方各自第一个动作边界(旧档每行 650ms) */
+export function waveStartBars(wave) {
+  const first = [null, null]
+  ;(wave?.events || []).forEach((row, index) => {
+    const actor = Number(row?.[1]) === 1 ? 1 : 0
+    if (!BAR_KINDS.has(row?.[2]) || first[actor] != null) return
+    first[actor] = Number.isFinite(row?.[7]) ? row[7] : index * LEGACY_STEP_MS
+  })
+  return first.map((atMs, actor) => (atMs > 0 ? { key: actor + ':init', ms: atMs } : null))
 }
 
 /** 这一波实际施放过的技能(按首次出现的先后),对局画面的技能栏按它排 */

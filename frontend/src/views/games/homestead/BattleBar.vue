@@ -15,9 +15,13 @@
     </div>
     <div class="bs-castbar" role="progressbar" :aria-label="$t('games.homestead.battle.casting')" :aria-valuemin="0" :aria-valuemax="100">
       <i
-        v-if="casting"
-        :key="castKey"
-        :style="{ animationDuration: Math.max(120, Number(castMs) || 0) + 'ms', animationPlayState: paused ? 'paused' : 'running' }"
+        v-if="bar"
+        :key="bar.key"
+        :class="{ idle: !casting }"
+        :style="{
+          animationDuration: Math.max(120, Number(bar.ms) || 0) + 'ms',
+          animationPlayState: paused ? 'paused' : 'running',
+        }"
       />
     </div>
   </article>
@@ -36,8 +40,8 @@ const props = defineProps({
   boss: Boolean,
   count: { type: Number, default: 1 },
   casting: Boolean,
-  castMs: { type: Number, default: 0 },
-  castKey: { type: [String, Number], default: '' },
+  // 本方正在读的一段:{ key, ms };key 在整段内不变,让同一条读条一路走完
+  bar: { type: Object, default: null },
   paused: Boolean,
 })
 const percent = (value, max) => (ratio(value, max) * 100).toFixed(1) + '%'
@@ -121,6 +125,10 @@ const beaten = computed(() => Number(props.hp) <= 0)
   width: 0;
   background: var(--gs-accent, var(--color-brand));
   animation: bs-cast-fill linear forwards;
+}
+/* 等待下一次出手(触发间隔)读得淡一些,施法读条才是亮的 */
+.bs-castbar i.idle {
+  opacity: 0.4;
 }
 .bs-side.foe .bs-castbar i {
   background: var(--color-danger);

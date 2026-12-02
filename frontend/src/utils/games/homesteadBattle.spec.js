@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { EVENT_KIND, battleTotals, frameDuration, hitSide, ratio, skillTable, waveCasts, waveCount, waveFrames } from './homesteadBattle'
+import {
+  EVENT_KIND,
+  battleTotals,
+  frameDuration,
+  hitSide,
+  ratio,
+  skillTable,
+  waveCasts,
+  waveCount,
+  waveFrames,
+  waveStartBars,
+} from './homesteadBattle'
 
 const content = {
   battleSkills: [
@@ -147,5 +158,52 @@ describe('homesteadBattle 回放帧', () => {
     }
     expect(battleTotals(battle)).toEqual({ waves: 2, wins: 1, damage: 42, taken: 40, turns: 12, durationMs: 0, won: false })
     expect(battleTotals(null)).toEqual({ waves: 0, wins: 0, damage: 0, taken: 0, turns: 0, durationMs: 0, won: false })
+  })
+})
+
+/** 带服务端时间戳的一波:玩家施法 1000~1800、双方交替出手、中间夹一跳持续伤害 */
+const timedWave = {
+  events: [
+    [0, 0, EVENT_KIND.CAST, 'COMMON_STRIKE', 800, 100, 60, 1000],
+    [0, 1, EVENT_KIND.BASIC, '', 3, 97, 60, 1500],
+    [0, 0, EVENT_KIND.SKILL, 'COMMON_STRIKE', 10, 100, 52, 1800],
+    [0, 0, EVENT_KIND.DOT, 'COMMON_STRIKE', 2, 100, 52, 2000],
+    [1, 1, EVENT_KIND.BASIC, '', 3, 94, 60, 2500],
+    [2, 0, EVENT_KIND.BASIC, '', 4, 100, 52, 3000],
+    [2, 0, EVENT_KIND.END, '', 1, 100, 52, 3200],
+  ],
+}
+
+describe('homesteadBattle 连续读条', () => {
+  it('开场从 0 读到双方各自的第一个动作', () => {
+    expect(waveStartBars(timedWave)).toEqual([
+      { key: '0:init', ms: 1000 },
+      { key: '1:init', ms: 1500 },
+    ])
+    expect(waveStartBars(wave)).toEqual([null, { key: '1:init', ms: 650 }])
+    expect(waveStartBars(null)).toEqual([null, null])
+  })
+
+  it('双方读条各走各的:一方出手不影响另一方的读条段', () => {
+    const frames = waveFrames(timedWave, table)
+    expect(frames[0].bars).toEqual([
+      { key: '0:0', ms: 800 },
+      { key: '1:init', ms: 1500 },
+    ])
+    // 敌人 1500 出手时,玩家仍在同一段施法读条里
+    expect(frames[1].bars[0]).toEqual({ key: '0:0', ms: 800 })
+    expect(frames[1].bars[1]).toEqual({ key: '1:0', ms: 1000 })
+    // 施法完成那一帧立刻接上下一段(触发间隔),敌人那段不受影响
+    expect(frames[2].bars[0]).toEqual({ key: '0:1', ms: 1200 })
+    expect(frames[2].bars[1]).toEqual({ key: '1:0', ms: 1000 })
+  })
+
+  it('持续伤害/控场不重置读条,下一次动作不存在时该侧不读', () => {
+    const frames = waveFrames(timedWave, table)
+    expect(frames[3].kind).toBe(EVENT_KIND.DOT)
+    expect(frames[3].bars[0]).toEqual(frames[2].bars[0])
+    expect(frames[3].bars[1]).toEqual(frames[2].bars[1])
+    expect(frames[4].bars[1]).toBeNull()
+    expect(frames.at(-1).bars).toEqual([null, null])
   })
 })

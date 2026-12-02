@@ -25,8 +25,7 @@
         :mp="you.mp"
         :mp-max="Number(wave?.mpMax) || 0"
         :casting="!!current?.casting[0]"
-        :cast-ms="(current?.casting[0]?.duration || 0) / rate"
-        :cast-key="current?.casting[0]?.atMs || 0"
+        :bar="barFor(0)"
         :paused="!playing"
       />
       <span class="bs-vs" aria-hidden="true">VS</span>
@@ -40,8 +39,7 @@
         :mp="foe.mp"
         :mp-max="Number(wave?.empMax) || 0"
         :casting="!!current?.casting[1]"
-        :cast-ms="(current?.casting[1]?.duration || 0) / rate"
-        :cast-key="current?.casting[1]?.atMs || 0"
+        :bar="barFor(1)"
         :paused="!playing"
       />
     </div>
@@ -101,7 +99,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
-import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFrames } from '@/utils/games/homesteadBattle.js'
+import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
 import BattleBar from './BattleBar.vue'
 import ActionDialog from './ActionDialog.vue'
 
@@ -132,6 +130,12 @@ const wave = computed(() => waves.value[cursor.wave] || null)
 const frames = computed(() => waveFrames(wave.value, props.table))
 const current = computed(() => frames.value[cursor.step] || null)
 const shown = current
+// 双方各自连续读条:段由回放帧给出(施法开始 → 动作完成 → 下一个触发),开场从 0 读起
+const bars = computed(() => current.value?.bars || waveStartBars(wave.value))
+function barFor(side) {
+  const bar = bars.value?.[side]
+  return bar ? { key: bar.key, ms: Math.max(1, Math.round(bar.ms / rate.value)) } : null
+}
 const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
 const foeCount = computed(() => waveCount(wave.value))
