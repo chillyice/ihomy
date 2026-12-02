@@ -2,6 +2,7 @@
   <div class="cd">
     <p v-if="bag.hint">{{ bag.hint }}</p>
     <div v-else class="cd-summary">
+      <b v-if="bag.tier">T{{ bag.tier }}</b>
       <b>{{ $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) }}</b>
       <span v-if="bag.bonusText">{{ bag.bonusText }}</span>
     </div>

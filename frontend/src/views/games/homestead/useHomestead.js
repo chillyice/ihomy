@@ -593,6 +593,7 @@ export function useHomestead() {
   }
   /** 装备详情:部位/套装/战力/效果在前,来源区分制造与掉落,用途给强化、分解与卖出 */
   const gearGuide = (gear) => {
+    const bag = tiersForBag(gear.slot)
     const owned = ownedByCode.value[gear.code] || 0
     const bestSell = gearBestSell.value[gear.code] || 0
     const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
@@ -614,7 +615,7 @@ export function useHomestead() {
       stats: [
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
-        t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
+        bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
       sources: [
@@ -624,7 +625,10 @@ export function useHomestead() {
         },
       ],
       uses: [
-        { text: t('games.homestead.guide.enhance'), target: guideTarget({ kind: 'enhance' }) },
+        {
+          text: t(bag ? 'games.homestead.guide.ascend' : 'games.homestead.guide.enhance'),
+          target: guideTarget({ kind: bag ? 'ascend' : 'enhance' }),
+        },
         { text: t('games.homestead.guide.dismantle'), target: guideTarget({ kind: 'dismantle' }) },
         { text: t('games.homestead.guide.sellGear'), target: guideTarget({ kind: 'enhance' }) },
       ],
@@ -797,6 +801,8 @@ export function useHomestead() {
   const protectionRules = computed(() => content.value?.protection)
 
   // ---------- 随身行囊 ----------
+  const carryTiers = computed(() => (content.value?.carryTiers || []).map((row) => ({ ...row, qualityName: rarityNameOf(row.quality) })))
+  const tiersForBag = (slot) => (slot === 'BOX' || slot === 'SKIN' ? carryTiers.value : null)
   /** 两袋(食盒/水囊)的容量、增幅与格内物品;名字与增幅文案在这里拼好,组件只管排版 */
   const carryBags = computed(() =>
     (state.value?.carry?.bags || []).map((bag) => {
@@ -808,6 +814,8 @@ export function useHomestead() {
         bag: bag.bag,
         label,
         cap,
+        tier: bag.tier,
+        gearId: bag.gearId,
         status: cap ? '' : t(owned ? 'games.homestead.carry.unequipped' : 'games.homestead.carry.uncrafted'),
         hint: cap
           ? ''
@@ -815,7 +823,12 @@ export function useHomestead() {
               bag: label,
               skill: skillName(gearMap.value[code]?.craftSkill),
             }),
-        bonusText: Number(bag.bonusBp) > 0 ? t('games.homestead.carry.bonus', { p: bpToPercent(bag.bonusBp) }) : '',
+        bonusText:
+          Number(bag.bonusBp) > 0
+            ? t(bag.bag === 'FOOD' ? 'games.homestead.carry.foodBonus' : 'games.homestead.carry.drinkBonus', {
+                p: bpToPercent(bag.bonusBp),
+              })
+            : '',
         slots: (bag.slots || []).map((slot) => ({
           slot: Number(slot.slot) || 0,
           code: slot.code,
@@ -1120,9 +1133,10 @@ export function useHomestead() {
     (state.value?.gear || []).map((row) => {
       const def = gearMap.value[row.code] || {}
       const rarity = rarityMap.value[row.quality] || {}
-      const max = (def.steps || []).length
-      const enhance = Number(row.enhance) || 0
-      const wornLevel = Number(row.wornLevel) || 0
+      const bagTiers = tiersForBag(def.slot)
+      const max = bagTiers ? 0 : (def.steps || []).length
+      const enhance = bagTiers ? 0 : Number(row.enhance) || 0
+      const wornLevel = bagTiers ? 0 : Number(row.wornLevel) || 0
       const wornDown = Math.max(0, wornLevel - enhance)
       const rate = Number(row.enhanceRate) || 0
       const baseStep = max > enhance ? enhanceMeta.value.levels[enhance] : null
@@ -1131,7 +1145,7 @@ export function useHomestead() {
       const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
       const pending = projectText('ASCEND', row.id)
       const bandOk = (def.band || 1) <= research.value.tier
-      const rerollable = (Number(rarity.affixes) || 0) > 0
+      const rerollable = !bagTiers && (Number(rarity.affixes) || 0) > 0
       const rerollOk =
         rerollable &&
         !row.locked &&
@@ -1145,13 +1159,18 @@ export function useHomestead() {
       const ascRarities = content.value?.rarities || []
       const qualityIndex = ascRarities.findIndex((one) => one.code === row.quality)
       const ascendGap = costGap(row.ascendCost, coins.value, inventory.value)
-      const ascendTop = qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
+      const ascendTop = bagTiers
+        ? !row.ascendTier
+        : qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
       return {
         tier: row.tier || 1,
         id: row.id,
         code: row.code,
         name: pickName(def, locale.value),
         family: def.slot,
+        bagTiers,
+        carryTier: row.carryTier,
+        ascendTier: row.ascendTier,
         slotName: weaponSlotName(def),
         quality: row.quality,
         qualityText: pickName(rarity, locale.value),
@@ -1187,15 +1206,15 @@ export function useHomestead() {
         canEnhance: !pending && !!step && gap.ok,
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
-        affixText: (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
-        attrsText: attrsTextOf(row.attrs),
+        affixText: bagTiers ? '' : (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
+        attrsText: bagTiers ? '' : attrsTextOf(row.attrs),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
         // 卖价只认服务端下发的 sellPrice(阶层 × 品质 × 强化,含卖价加成),前端不重算
         sellPrice: Number(row.sellPrice) || 0,
         canReroll: !pending && rerollOk,
-        rerollHint: rerollable ? '' : t('games.homestead.gear.noAffix'),
-        canRefine: !pending && refineOk,
+        rerollHint: rerollable || bagTiers ? '' : t('games.homestead.gear.noAffix'),
+        canRefine: !bagTiers && !pending && refineOk,
         refineCostText: t('games.homestead.gear.refineCost', { item: itemName(refineMaterial), qty: refineQty.value }),
         refined: !!row.refine,
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
@@ -1246,7 +1265,7 @@ export function useHomestead() {
   })
   function confirmAscend(row) {
     const need = Number(row.ascendMaterials ?? 2)
-    if (ascendPick.value.length !== need) return
+    if (!row.ascendBase || !row.ascendReady || ascendPick.value.length !== need) return
     const ids = [...ascendPick.value]
     ascendPanel.value = 0
     ascendPick.value = []
@@ -1265,6 +1284,8 @@ export function useHomestead() {
         return {
           code: def.code,
           craftSkill: def.craftSkill,
+          family: def.slot,
+          bagTiers: tiersForBag(def.slot),
           desc: pickDesc(def, locale.value),
           name: pickName(def, locale.value),
           slotName: weaponSlotName(def),

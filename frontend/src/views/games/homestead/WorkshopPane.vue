@@ -53,6 +53,12 @@
         <h3>{{ entry.name }}</h3>
         <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
         <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
+        <CarryTiers
+          v-if="entry.row.bagTiers?.length"
+          :tiers="entry.row.bagTiers"
+          :family="entry.row.family"
+          :current="entry.row.carryTier"
+        />
         <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
         <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
         <div v-if="cost" class="hs-recipe-line">
@@ -153,6 +159,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
+import CarryTiers from './CarryTiers.vue'
 const props = defineProps({
   itemName: Function,
   enhancing: Boolean,

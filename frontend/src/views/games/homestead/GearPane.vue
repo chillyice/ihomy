@@ -276,10 +276,17 @@
                   type="button"
                   class="hs-doll-slot is-filled"
                   aria-haspopup="dialog"
-                  :title="piece.name + ' · ' + piece.qualityText + ' · ' + $t('games.homestead.gear.powerShort', { n: piece.power })"
+                  :title="
+                    piece.name +
+                    ' · ' +
+                    piece.qualityText +
+                    ' · ' +
+                    (piece.carryTier ? 'T' + piece.carryTier : $t('games.homestead.gear.powerShort', { n: piece.power }))
+                  "
                   @click="inspectId = piece.id"
                 >
-                  <b v-if="piece.enhance" class="hs-doll-level">+{{ piece.enhance }}</b>
+                  <b v-if="piece.carryTier" class="hs-doll-level">T{{ piece.carryTier }}</b>
+                  <b v-else-if="piece.enhance" class="hs-doll-level">+{{ piece.enhance }}</b>
                   <span
                     v-if="piece.wornSlot"
                     class="hs-doll-active"
@@ -307,6 +314,9 @@
       @unpack="unpackCarry"
       @use="useCarry"
     />
+    <button v-if="openBag?.gearId" type="button" class="hs-mini" @click="inspectBag(openBag.gearId)">
+      {{ $t('games.homestead.carry.inspectGear') }}
+    </button>
   </ActionDialog>
   <ActionDialog
     :model-value="!!inspected"
@@ -317,15 +327,18 @@
       <header class="hs-inst-head">
         <b class="hs-inst-name">{{ inspected.name }}</b>
         <span class="hs-q" :class="'is-' + inspected.quality.toLowerCase()">{{ inspected.qualityText }}</span>
-        <b class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
+        <b v-if="!inspected.bagTiers" class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
       </header>
       <p class="hs-inst-meta">
-        {{ inspected.slotName }} ·
-        {{
-          inspected.max
-            ? $t('games.homestead.gear.enhanceLevel', { n: inspected.enhance, max: inspected.max })
-            : $t('games.homestead.gear.noEnhance')
-        }}
+        {{ inspected.slotName }}
+        <template v-if="!inspected.bagTiers">
+          ·
+          {{
+            inspected.max
+              ? $t('games.homestead.gear.enhanceLevel', { n: inspected.enhance, max: inspected.max })
+              : $t('games.homestead.gear.noEnhance')
+          }}
+        </template>
         <template v-if="inspected.wornText"> · {{ inspected.wornText }}</template>
         <template v-if="inspected.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(inspected.wornSlot) }) }}</template>
       </p>
@@ -339,6 +352,8 @@
       <p v-if="inspected.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
       <p v-else-if="inspected.rerollHint" class="hs-inst-cost">{{ inspected.rerollHint }}</p>
       <p v-if="inspected.canRefine" class="hs-inst-cost">{{ inspected.refineCostText }}</p>
+      <CarryTiers v-if="inspected.bagTiers?.length" :tiers="inspected.bagTiers" :family="inspected.family" :current="inspected.carryTier" />
+      <p v-if="inspected.ascendTier && inspected.wornSlot">{{ $t('games.homestead.carry.removeForUpgrade') }}</p>
       <div class="hs-inst-acts">
         <button
           v-if="!inspected.ascendTop"
@@ -348,7 +363,13 @@
           :title="inspected.ascendMaterials ? $t('games.homestead.enhance.ascendHint') : $t('games.homestead.enhance.ascendTaskHint')"
           @click="openAscend(inspected)"
         >
-          {{ inspected.ascendMaterials ? $t('games.homestead.enhance.ascend') : $t('games.homestead.enhance.ascendTask') }}
+          {{
+            inspected.ascendTier
+              ? $t('games.homestead.carry.upgradeTo', { n: inspected.ascendTier })
+              : inspected.ascendMaterials
+                ? $t('games.homestead.enhance.ascend')
+                : $t('games.homestead.enhance.ascendTask')
+          }}
         </button>
         <button
           type="button"
@@ -374,10 +395,17 @@
           {{ $t('games.homestead.hands.wearOff') }}
         </button>
         <span v-if="inspected.twoHanded">{{ $t('games.homestead.hands.two') }}</span>
-        <button type="button" class="hs-mini" :disabled="busy || !inspected.canReroll" @click="rerollGear(inspected)">
+        <button
+          v-if="!inspected.bagTiers"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || !inspected.canReroll"
+          @click="rerollGear(inspected)"
+        >
           {{ $t('games.homestead.gear.reroll') }}
         </button>
         <button
+          v-if="!inspected.bagTiers"
           type="button"
           class="hs-mini"
           :disabled="busy || !inspected.canRefine"
@@ -435,7 +463,7 @@
               :aria-pressed="ascendPick.includes(pad.id)"
               @click="togglePad(pad.id)"
             >
-              {{ pad.name }} · +{{ pad.enhance }}
+              {{ pad.name }} · {{ pad.carryTier ? 'T' + pad.carryTier : '+' + pad.enhance }}
             </button>
           </div>
         </template>
@@ -443,7 +471,7 @@
           <button
             type="button"
             class="hs-mini is-main"
-            :disabled="busy || !inspected.ascendReady || ascendPick.length !== inspected.ascendMaterials"
+            :disabled="busy || !inspected.ascendBase || !inspected.ascendReady || ascendPick.length !== inspected.ascendMaterials"
             @click="confirmAscend(inspected)"
           >
             {{ inspected.ascendMaterials ? $t('games.homestead.enhance.ascend') : $t('games.homestead.enhance.ascendTask') }}
@@ -474,6 +502,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
+import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGear, handTool } from '@/utils/games/homesteadDoll'
@@ -570,6 +599,10 @@ watch(
 function closeInspection() {
   inspectId.value = 0
   if (props.ascendPanel) emit('update:ascendPanel', 0)
+}
+function inspectBag(id) {
+  bagCode.value = ''
+  inspectId.value = id
 }
 const familyIcons = Object.fromEntries(DOLL_SLOTS.map((slot) => [slotFamily(slot.code), slot.icon]))
 const inventoryIcon = (piece) => weaponIcons[piece.attackType] || familyIcons[piece.family] || '🏅'

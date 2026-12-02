@@ -1655,6 +1655,9 @@ public class HomesteadContent {
                 digest.update(name.getBytes(StandardCharsets.UTF_8));
                 digest.update(bytes);
             }
+            // 行囊进阶表也从 /content 下发，数值变化时让已打开的小院重新取表。
+            digest.update(java.util.Arrays.toString(HomesteadConst.CARRY_CAP_BY_QUALITY).getBytes(StandardCharsets.UTF_8));
+            digest.update(java.util.Arrays.toString(HomesteadConst.CARRY_BP_BY_QUALITY).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception e) {
             throw new IllegalStateException("content_version 计算失败", e);

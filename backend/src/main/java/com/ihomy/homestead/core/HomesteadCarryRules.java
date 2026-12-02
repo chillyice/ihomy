@@ -43,6 +43,11 @@ public final class HomesteadCarryRules {
         return null;
     }
 
+    /** 将存档品质序号 1–5 映射为玩家看到的行囊阶位。 */
+    public static int tier(int qualityTier) {
+        return qualityTier <= 0 ? 0 : 2 * Math.min(qualityTier, HomesteadConst.CARRY_CAP_BY_QUALITY.length) - 1;
+    }
+
     /** 行囊品质档(1–5)→ 每袋格数，未装备时为 0。 */
     public static int cap(int qualityTier) {
         if (qualityTier <= 0) {

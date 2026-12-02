@@ -1,6 +1,8 @@
 package com.ihomy.homestead.core;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 import java.util.Map;
@@ -28,20 +30,13 @@ class HomesteadCarryRulesTest {
         assertNull(HomesteadCarryRules.slotOfBag("RARE"));
     }
 
-    @Test
-    void capAndBonusFollowQualityTier() {
-        // 没穿行囊时没有可用格位
-        assertEquals(0, HomesteadCarryRules.cap(0));
-        assertEquals(0, HomesteadCarryRules.bonusBp(0));
-        // COMMON–LEGENDARY:2/3/4/5/6 格,+0/2/4/6/8%
-        assertEquals(2, HomesteadCarryRules.cap(1));
-        assertEquals(6, HomesteadCarryRules.cap(5));
-        assertEquals(200, HomesteadCarryRules.bonusBp(2));
-        assertEquals(800, HomesteadCarryRules.bonusBp(5));
-        // 越界按两端夹取
-        assertEquals(0, HomesteadCarryRules.cap(-3));
-        assertEquals(6, HomesteadCarryRules.cap(99));
-        assertEquals(800, HomesteadCarryRules.bonusBp(99));
+    @ParameterizedTest
+    @CsvSource({"-3,0,0,0", "0,0,0,0", "1,1,1,0", "2,3,2,0", "3,5,3,0",
+            "4,7,3,600", "5,9,3,600", "99,9,3,600"})
+    void carryProgressionFollowsInstanceQuality(int quality, int tier, int slots, int bonusBp) {
+        assertEquals(tier, HomesteadCarryRules.tier(quality));
+        assertEquals(slots, HomesteadCarryRules.cap(quality));
+        assertEquals(bonusBp, HomesteadCarryRules.bonusBp(quality));
     }
 
     @Test

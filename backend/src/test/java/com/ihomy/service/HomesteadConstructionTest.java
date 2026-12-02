@@ -12,6 +12,7 @@ import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.EquipmentDef;
@@ -21,6 +22,7 @@ import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -552,6 +554,71 @@ class HomesteadConstructionTest {
         finish(work);
         assertEquals("FINE", gear.get(0).getQuality());
         assertEquals(1, gear.get(0).getRerollSeq());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LUNCHBOX,COMMON,FINE,1,3", "WATER_SKIN,FINE,RARE,3,5", "LUNCHBOX,RARE,EPIC,5,7", "WATER_SKIN,EPIC,EPIC,7,0"})
+    void carryAscensionKeepsTheBaseAndStopsAtTierSeven(String code, String quality, String resultQuality, int carryTier, int nextTier) {
+        var pieces = java.util.stream.LongStream.rangeClosed(1, 3).mapToObj(id -> {
+            var piece = new HomesteadGear();
+            piece.setId(id);
+            piece.setGearCode(code);
+            piece.setQuality(quality);
+            return piece;
+        }).toList();
+        when(gears.selectList(any())).thenReturn(pieces);
+        var state = service.state(USER, 1L);
+        var gearViews = (List<?>) state.get("gear");
+        var base = (Map<?, ?>) gearViews.getFirst();
+        assertEquals(1, base.get("tier"), "装备的材料阶位随蓝本固定");
+        assertEquals(carryTier, base.get("carryTier"), "行囊的显示阶位随品质变化");
+        if (nextTier == 0) {
+            assertNull(base.get("ascendTier"));
+            assertNull(base.get("ascendCost"));
+            assertThrows(com.ihomy.common.BizException.class, () -> service.ascendGear(USER, 1L, 1L, List.of(2L, 3L), null));
+            assertEquals(2_000_000L, player.getCoins());
+            assertNull(player.getWorkshopProjects());
+            verify(gears, never()).deleteById(any(Long.class));
+            return;
+        }
+
+        assertEquals(nextTier, base.get("ascendTier"));
+        var cost = (HomesteadService.WorkCost) base.get("ascendCost");
+        var materials = stock(cost.materials());
+        service.ascendGear(USER, 1L, 1L, List.of(2L, 3L), null);
+        verify(gears).deleteById(2L);
+        verify(gears).deleteById(3L);
+        assertEquals(2_000_000L - cost.coins(), player.getCoins());
+        assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
+        assertEquals(quality, pieces.getFirst().getQuality());
+        finish(currentProject());
+        assertEquals(resultQuality, pieces.getFirst().getQuality());
+        assertEquals("", pieces.getFirst().getAffixes());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LUNCHBOX", "WATER_SKIN"})
+    void legacyCarryGearHidesUnusedAffixesAndRejectsRerollAndEnhancement(String code) {
+        var piece = new HomesteadGear();
+        piece.setId(1L);
+        piece.setGearCode(code);
+        piece.setQuality("EPIC");
+        piece.setAffixes("SPEED:ALL:200");
+        when(gears.selectList(any())).thenReturn(List.of(piece));
+
+        var recipe = new java.util.ArrayList<>(content.enhance().level(0).materials());
+        recipe.add(new ActionDef.ItemAmount("PINE_RESIN", HomesteadConst.REROLL_RARE_QTY));
+        var materials = stock(recipe);
+        var initialQuantities = materials.stream().map(HomesteadItem::getQty).toList();
+        var gearViews = (List<?>) service.state(USER, 1L).get("gear");
+        var row = (Map<?, ?>) gearViews.getFirst();
+        assertEquals(List.of(), row.get("affixes"));
+
+        assertThrows(com.ihomy.common.BizException.class, () -> service.rerollGear(USER, 1L, 1L, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 1L, false, 0, List.of(), null));
+        assertEquals(2_000_000L, player.getCoins());
+        assertEquals(initialQuantities, materials.stream().map(HomesteadItem::getQty).toList());
+        assertNull(player.getServiceJob());
     }
 
     @Test

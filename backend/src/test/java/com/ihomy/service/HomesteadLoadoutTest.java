@@ -19,6 +19,8 @@ import com.ihomy.mapper.*;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -344,7 +346,7 @@ class HomesteadLoadoutTest {
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L)));
 
         var state = service.putCarry(USER, 1L, "FOOD", packed, null);
-        assertEquals(2, carryBag(state, "FOOD").get("cap"));
+        assertEquals(1, carryBag(state, "FOOD").get("cap"));
         assertEquals(0, carryBag(state, "DRINK").get("cap"));
         assertEquals(5L, food.getQty());
         assertEquals(List.of(Map.of("slot", 1, "code", "RICE_MEAL", "qty", 3L)), carryBag(state, "FOOD").get("slots"));
@@ -355,7 +357,7 @@ class HomesteadLoadoutTest {
     void removingContainerReturnsItsContentsAndPreservesTheOtherBag() {
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0)));
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
-        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 2, "RICE_MEAL", 5),
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 5),
                 carried(2, "DRINK", 1, "BERRY_WINE", 3)));
         var state = service.wear(USER, 1L, "BOX", null, null);
         assertEquals(List.of(), carryBag(state, "FOOD").get("slots"));
@@ -370,16 +372,20 @@ class HomesteadLoadoutTest {
     }
 
     @Test
-    void legacyFreeSlotReturnsOnlyWhatFitsAndNeverConsumesTheReservedRest() {
-        var legacy = carried(1, "DRINK", 1, "BRAVE_WINE", 5);
-        when(carry.selectList(any())).thenReturn(List.of(legacy));
+    void legacyOverflowReturnsOnlyWhatFitsAndNeverConsumesTheReservedRest() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "WATER_SKIN", 0)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("SKIN", 22L)));
+        var legacy = carried(1, "DRINK", 2, "BRAVE_WINE", 5);
+        var retained = carried(2, "DRINK", 1, "BERRY_WINE", 2);
+        when(carry.selectList(any())).thenReturn(List.of(legacy, retained));
         var drink = new HomesteadItem();
         drink.setItemCode("BRAVE_WINE");
         drink.setQty(HomesteadConst.MAX_ITEM_QTY - 2);
         when(items.selectList(any())).thenReturn(List.of(drink));
 
         var state = service.state(USER, 1L);
-        assertEquals(List.of(), carryBag(state, "DRINK").get("slots"));
+        assertEquals(1, carryBag(state, "DRINK").get("cap"));
+        assertEquals(List.of(Map.of("slot", 1, "code", "BERRY_WINE", "qty", 2L)), carryBag(state, "DRINK").get("slots"));
         assertEquals(HomesteadConst.MAX_ITEM_QTY, drink.getQty());
         assertEquals(3L, legacy.getQty());
         verify(carry).updateById(legacy);
@@ -393,6 +399,54 @@ class HomesteadLoadoutTest {
         service.state(USER, 1L);
         assertEquals(HomesteadConst.MAX_ITEM_QTY - 1, drink.getQty());
         verify(carry).deleteById(1L);
+        verify(carry, never()).deleteById(2L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"EPIC,RARE,636,500", "RARE,EPIC,600,530", "LEGENDARY,COMMON,636,500", "COMMON,LEGENDARY,600,530"})
+    void onlyTheMatchingContainerAmplifiesItsFoodOrDrink(String boxQuality, String skinQuality,
+                                                          int foodBp, int drinkBp) {
+        var box = gear(21L, "LUNCHBOX", 0);
+        box.setQuality(boxQuality);
+        var skin = gear(22L, "WATER_SKIN", 0);
+        skin.setQuality(skinQuality);
+        when(gears.selectList(any())).thenReturn(List.of(box, skin));
+        when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 2),
+                carried(2, "DRINK", 1, "BERRY_WINE", 2)));
+
+        service.consume(USER, 1L, "RICE_MEAL", 1, true, null);
+        service.consume(USER, 1L, "BERRY_WINE", 1, true, null);
+
+        verify(buffs).insert(argThat((HomesteadBuff row) -> "RICE_MEAL".equals(row.getItemCode()) && row.getBp() == foodBp));
+        verify(buffs).insert(argThat((HomesteadBuff row) -> "BERRY_WINE".equals(row.getItemCode()) && row.getBp() == drinkBp));
+    }
+
+    @Test
+    void renewingAnExistingMealUsesTheCurrentServingSource() {
+        var box = gear(21L, "LUNCHBOX", 0);
+        box.setQuality("EPIC");
+        when(gears.selectList(any())).thenReturn(List.of(box));
+        when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L)));
+        when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 2)));
+        var food = new HomesteadItem();
+        food.setItemCode("RICE_MEAL");
+        food.setQty(2L);
+        when(items.selectList(any())).thenReturn(List.of(food));
+        var active = new HomesteadBuff();
+        active.setUserId(USER);
+        active.setItemCode("RICE_MEAL");
+        active.setKind("SPEED");
+        active.setTarget("ALL");
+        active.setBp(600);
+        active.setExpireAt(LocalDateTime.now().plusMinutes(10));
+        when(buffs.selectList(any())).thenReturn(List.of(active));
+
+        service.consume(USER, 1L, "RICE_MEAL", 1, true, null);
+        assertEquals(636, active.getBp());
+        service.consume(USER, 1L, "RICE_MEAL", 1, false, null);
+        assertEquals(600, active.getBp());
+        verify(buffs, times(2)).updateById(active);
     }
 
     private static HomesteadCarry carried(long id, String bag, int slot, String code, long qty) {

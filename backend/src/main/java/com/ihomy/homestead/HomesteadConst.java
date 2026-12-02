@@ -74,10 +74,9 @@ public final class HomesteadConst {
     public static final List<String> CARRY_SLOTS = List.of("BOX", "SKIN");
     /** 行囊制作蓝本件数(食盒 + 水囊) */
     public static final int CARRY_BLUEPRINTS = 2;
-    /** 行囊品质档(COMMON–LEGENDARY) → 每袋格数 */
-    public static final int[] CARRY_CAP_BY_QUALITY = {2, 3, 4, 5, 6};
-    /** 行囊品质档 → 随身品增幅基点(+0/2/4/6/8%) */
-    public static final int[] CARRY_BP_BY_QUALITY = {0, 200, 400, 600, 800};
+    /** 行囊品质依次对应 T1、T3、T5、T7、T9；旧档 T9 沿用 T7 的容量与效果。 */
+    public static final int[] CARRY_CAP_BY_QUALITY = {1, 2, 3, 3, 3};
+    public static final int[] CARRY_BP_BY_QUALITY = {0, 0, 0, 600, 600};
 
     /** 任务装备三个独立格(腰牌/令旗/护腕;不占主线 12 格,只对任务生效) */
     public static final List<String> TASK_SLOTS = List.of("TASK_BADGE", "TASK_BANNER", "TASK_BRACER");

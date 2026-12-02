@@ -603,6 +603,9 @@ public class HomesteadService {
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadGear row = requireGear(profile, gearId);
         EquipmentDef def = requireGearDef(row);
+        if (isCarryGear(def)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "行囊只能升阶，不能强化");
+        }
         int protectionTier = HomesteadTier.of(def.requireLevel());
         int before = nzInt(row.getEnhance());
         checkEnhanceStart(profile, before, protectionTier, HomesteadEnhance.charmActive(charm, before, minProtectLevel), protect,
@@ -684,6 +687,9 @@ public class HomesteadService {
         HomesteadTool tool = null;
         if (OWNER_GEAR.equalsIgnoreCase(ownerType)) {
             gearRow = requireGear(profile, parseId(ownerId));
+            if (isCarryGear(requireGearDef(gearRow))) {
+                throw new BizException(ResultCode.BAD_REQUEST, "行囊没有可修复的强化等级");
+            }
         } else if (OWNER_TOOL.equalsIgnoreCase(ownerType)) {
             tool = toolRow(profile, ownerId);
             if (tool == null || nzInt(tool.getTier()) <= 0) {
@@ -1015,6 +1021,7 @@ public class HomesteadService {
         var step = content.enhance().level(before);
         if (gear == null || step == null) return step;
         var def = requireGearDef(gear);
+        if (isCarryGear(def)) return null;
         var sellBonus = bonusOf(profile, null);
         return gearEnhanceStep(gear, def, sellBonus, step);
     }
@@ -1048,7 +1055,8 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备锁着呢,先解锁再重铸");
         }
         RarityDef rarity = content.rarity(row.getQuality());
-        if (rarity == null || rarity.affixes() <= 0) {
+        EquipmentDef def = requireGearDef(row);
+        if (isCarryGear(def) || rarity == null || rarity.affixes() <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有词缀,不用重铸");
         }
         Map<String, Long> need = checkCost(profile, HomesteadConst.REROLL_COINS,
@@ -1058,7 +1066,7 @@ public class HomesteadService {
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.REROLL_COINS));
             int seq = nzInt(row.getRerollSeq());
             long base = HomesteadLoot.base(userId, "REROLL:" + row.getId(), seq);
-            String affixes = HomesteadLoot.formatAffixes(HomesteadLoot.affixes(content, row.getQuality(), base, content.gear(row.getGearCode()).attackType() != null));
+            String affixes = HomesteadLoot.formatAffixes(HomesteadLoot.affixes(content, row.getQuality(), base, def.attackType() != null));
             row.setAffixes(affixes == null ? "" : affixes);
             row.setRerollSeq(seq + 1);
             gearMapper.updateById(row);
@@ -1202,6 +1210,7 @@ public class HomesteadService {
         }
         RarityDef next = rarities.get(index + 1);
         if (HomesteadConst.QUALITY_LEGENDARY.equals(next.code())) {
+            if (isCarryGear(baseDef)) throw new BizException(ResultCode.BAD_REQUEST, "行囊 T9 暂未开放");
             throw new BizException(ResultCode.BAD_REQUEST, "传说品质只能靠掉落,升品到史诗封顶");
         }
         // 任务装备升阶用任务水晶代替垫子，铜板费用按普通装备的四分之三计算
@@ -1285,7 +1294,7 @@ public class HomesteadService {
                 continue;
             }
             // 行囊件(食盒/水囊)与任务件不参与一键最优:它们不占 12 个战斗/生产格
-            if (def.slot() != null && HomesteadConst.CARRY_SLOT_BAG.containsKey(def.slot())) {
+            if (isCarryGear(def)) {
                 continue;
             }
             if (HomesteadConst.SOURCE_TASK.equals(def.source())) {
@@ -1899,6 +1908,7 @@ public class HomesteadService {
                 buffMapper.insert(fresh);
                 profile.buffs.add(fresh);
             } else {
+                existing.setBp(bp);
                 existing.setExpireAt(fromMillis(base + unitMs * fit));
                 buffMapper.updateById(existing);
             }
@@ -3311,11 +3321,16 @@ public class HomesteadService {
             case "ASCEND" -> {
                 HomesteadGear base = gearById(profile, Long.valueOf(project.target()));
                 String quality = content.rarities().get(project.tier()).code();
-                int seq = nzInt(base.getRerollSeq());
-                long roll = HomesteadLoot.base(userId, "ASCEND:" + base.getId(), seq);
                 base.setQuality(quality);
-                base.setAffixes(HomesteadLoot.formatAffixes(HomesteadLoot.affixes(content, quality, roll, content.gear(base.getGearCode()).attackType() != null)));
-                base.setRerollSeq(seq + 1);
+                EquipmentDef def = requireGearDef(base);
+                if (isCarryGear(def)) {
+                    base.setAffixes("");
+                } else {
+                    int seq = nzInt(base.getRerollSeq());
+                    long roll = HomesteadLoot.base(userId, "ASCEND:" + base.getId(), seq);
+                    base.setAffixes(HomesteadLoot.formatAffixes(HomesteadLoot.affixes(content, quality, roll, def.attackType() != null)));
+                    base.setRerollSeq(seq + 1);
+                }
                 gearMapper.updateById(base);
             }
             default -> throw new IllegalStateException("Unknown workshop project " + project.kind());
@@ -5374,13 +5389,16 @@ public class HomesteadService {
         view.put("wear", nzInt(row.getWear()));
         view.put("wornLevel", nzInt(row.getWornLevel()));
         EquipmentDef def = content.gear(row.getGearCode());
+        boolean carryGear = isCarryGear(def);
+        int quality = qualityTier(row.getQuality());
         view.put("tier", def == null ? 0 : HomesteadTier.of(def.requireLevel()));
-        view.put("enhanceRate", def == null || content.enhance() == null
+        if (carryGear) view.put("carryTier", HomesteadCarryRules.tier(quality));
+        view.put("enhanceRate", def == null || carryGear || content.enhance() == null
                 ? 0
-                : enhanceRate(profile, nzInt(row.getEnhance()), qualityTier(row.getQuality()), def.skill()));
+                : enhanceRate(profile, nzInt(row.getEnhance()), quality, def.skill()));
         view.put("locked", nzInt(row.getLocked()) > 0);
         List<Map<String, Object>> affixes = new ArrayList<>();
-        for (HomesteadBonus.Affix affix : HomesteadLoot.parseAffixes(row.getAffixes())) {
+        for (HomesteadBonus.Affix affix : HomesteadLoot.parseAffixes(carryGear ? "" : row.getAffixes())) {
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("kind", affix.kind());
             one.put("target", affix.target());
@@ -5388,17 +5406,20 @@ public class HomesteadService {
             affixes.add(one);
         }
         view.put("affixes", affixes);
-        view.put("power", HomesteadBonus.powerOf(content, List.of(worn(row))));
-        view.put("attrs", attrView(HomesteadBonus.attrsOfInstance(content, worn(row))));
-        view.put("refine", row.getRefine() == null ? "" : row.getRefine());
+        view.put("power", carryGear ? 0 : HomesteadBonus.powerOf(content, List.of(worn(row))));
+        view.put("attrs", attrView(carryGear ? EquipmentDef.Attrs.ZERO : HomesteadBonus.attrsOfInstance(content, worn(row))));
+        view.put("refine", carryGear || row.getRefine() == null ? "" : row.getRefine());
         int nextQuality = rarityIndex(content.rarities(), qualityOf(row)) + 1;
-        if (def != null && nextQuality >= 1 && nextQuality <= 3) view.put("ascendCost", ascendCost(def, nextQuality));
+        if (def != null && nextQuality >= 1 && nextQuality <= 3) {
+            view.put("ascendCost", ascendCost(def, nextQuality));
+            if (carryGear) view.put("ascendTier", HomesteadCarryRules.tier(quality + 1));
+        }
         // 升品要几件垫子:任务装备是孤品,升阶不用垫子
         view.put("ascendMaterials", def != null && HomesteadConst.SOURCE_TASK.equals(def.source())
                 ? 0 : HomesteadConst.ASCEND_MATERIALS);
         view.put("wornSlot", wornSlotOf(profile, row.getId()));
         view.put("sellPrice", def == null ? 0L : gearSellPrice(sellBonus, row, def));
-        if (def != null) {
+        if (def != null && !carryGear) {
             int level = nzInt(row.getEnhance());
             int anchor = nzInt(row.getLegacyEnhance());
             view.put("enhanceMultiplierBp", content.enhance().multiplierBp(def.slot(), level, anchor));
@@ -5678,7 +5699,7 @@ public class HomesteadService {
             }
             // 行囊件(食盒/水囊)只给容量与随身增幅;任务件只挂任务速度/伤害,
             // 两者都不参与战力/套装/技能加成
-            if (def.slot() != null && HomesteadConst.CARRY_SLOT_BAG.containsKey(def.slot())) {
+            if (isCarryGear(def)) {
                 continue;
             }
             if (HomesteadConst.SOURCE_TASK.equals(def.source())) {
@@ -5708,6 +5729,10 @@ public class HomesteadService {
     }
 
     // ---------------------------------------------------------------- 随身行囊
+
+    private static boolean isCarryGear(EquipmentDef def) {
+        return def != null && HomesteadCarryRules.bagOfSlot(def.slot()) != null;
+    }
 
     /** 自动续用的一格取用记录(结算窗口里真正走到的那一段才扣) */
     private record CarryRefill(HomesteadCarry row, long startAt) {
@@ -5744,13 +5769,13 @@ public class HomesteadService {
         return gear;
     }
 
-    /** 这一袋当前格数:装备后按品质开放 2–6 格 */
+    /** 这一袋按实际穿戴的行囊档位开放格数。 */
     private int carryCap(Profile profile, String bag) {
         HomesteadGear gear = carryGear(profile, bag);
         return HomesteadCarryRules.cap(gear == null ? 0 : qualityTier(gear.getQuality()));
     }
 
-    /** 这一袋的随身品增幅(基点):没穿行囊 0,穿了按品质 +0/2/4/6/8% */
+    /** 只有从这一袋取用的食物或饮品才获得相应档位的增幅。 */
     private int carryBonusBp(Profile profile, String bag) {
         HomesteadGear gear = carryGear(profile, bag);
         return gear == null ? 0 : HomesteadCarryRules.bonusBp(qualityTier(gear.getQuality()));
@@ -5764,8 +5789,10 @@ public class HomesteadService {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("bag", bag);
             view.put("slotCode", HomesteadCarryRules.slotOfBag(bag));
-            view.put("cap", carryCap(profile, bag));
-            view.put("bonusBp", carryBonusBp(profile, bag));
+            int quality = gear == null ? 0 : qualityTier(gear.getQuality());
+            view.put("tier", HomesteadCarryRules.tier(quality));
+            view.put("cap", HomesteadCarryRules.cap(quality));
+            view.put("bonusBp", HomesteadCarryRules.bonusBp(quality));
             view.put("gearId", gear == null ? null : gear.getId());
             view.put("gearCode", gear == null ? null : gear.getGearCode());
             view.put("gearQuality", gear == null ? null : gear.getQuality());
@@ -5898,6 +5925,7 @@ public class HomesteadService {
             buffMapper.insert(fresh);
             profile.buffs.add(fresh);
         } else {
+            existing.setBp(bp);
             existing.setExpireAt(fromMillis(base + unitMs));
             buffMapper.updateById(existing);
         }
@@ -6510,6 +6538,14 @@ public class HomesteadService {
         out.put("gearFamilies", new ArrayList<>(HomesteadConst.GEAR_FAMILIES));
         out.put("carrySlots", new ArrayList<>(HomesteadConst.CARRY_SLOTS));
         out.put("carryBags", List.of(ItemDef.CAT_FOOD, ItemDef.CAT_DRINK));
+        List<Map<String, Object>> carryTiers = new ArrayList<>();
+        for (RarityDef rarity : content.rarities()) {
+            int quality = qualityTier(rarity.code());
+            carryTiers.add(Map.of("tier", HomesteadCarryRules.tier(quality), "quality", rarity.code(),
+                    "cap", HomesteadCarryRules.cap(quality), "bonusBp", HomesteadCarryRules.bonusBp(quality),
+                    "available", !HomesteadConst.QUALITY_LEGENDARY.equals(rarity.code())));
+        }
+        out.put("carryTiers", carryTiers);
         out.put("expeditionPerDay", HomesteadConst.EXPEDITION_PER_DAY);
         out.put("loadoutFree", HomesteadConst.LOADOUT_FREE);
         out.put("loadoutPrices", loadoutPrices());

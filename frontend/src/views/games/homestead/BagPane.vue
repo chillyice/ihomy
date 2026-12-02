@@ -198,7 +198,7 @@ const ownedGearRows = computed(() =>
     key: 'GEAR:' + row.id,
     code: row.code,
     name: row.name,
-    badge: Number(row.enhance) > 0 ? '+' + row.enhance : '',
+    badge: row.carryTier ? 'T' + row.carryTier : Number(row.enhance) > 0 ? '+' + row.enhance : '',
   })),
 )
 function pickOwned(row) {
