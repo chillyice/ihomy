@@ -366,19 +366,24 @@ async function learn(code) {
 </script>
 
 <style scoped>
+.cs-frame {
+  width: min(100%, 560px);
+  margin-inline: auto;
+}
 .cs-board {
   display: grid;
-  align-items: start;
-  gap: 8px;
-}
-.cs-frame {
-  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 .cs-area {
   min-width: 0;
   display: grid;
   gap: 5px;
   align-content: start;
+}
+.cs-equipped {
+  justify-items: center;
+  text-align: center;
 }
 .cs-area-head,
 .cs-footer,
@@ -399,25 +404,29 @@ async function learn(code) {
   font-size: 11px;
 }
 .cs-slots {
+  width: min(100%, 296px);
   display: grid;
   gap: 4px;
-  grid-template-columns: repeat(5, minmax(0, 56px));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.cs-school-groups,
+.cs-school-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
 .cs-pool {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 4px;
-}
-.cs-school-groups {
-  gap: 10px 14px;
-  align-items: flex-start;
-}
-.cs-school {
-  max-width: 100%;
 }
 .cs-school .cs-area-head {
   margin-bottom: 4px;
+}
+.cs-school .cs-area-head::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--hs-line-soft);
 }
 .cs-tile {
   width: 58px;
@@ -510,18 +519,7 @@ async function learn(code) {
   font-size: 9px;
 }
 .cs-footer {
-  justify-content: flex-start;
-}
-@container (min-width: 580px) {
-  .cs-board {
-    grid-template-columns: 280px minmax(0, 1fr);
-  }
-  .cs-equipped {
-    grid-column: 1;
-  }
-  .cs-area:not(.cs-equipped) {
-    grid-column: 2;
-  }
+  justify-content: center;
 }
 .cs-trigger {
   display: flex;
