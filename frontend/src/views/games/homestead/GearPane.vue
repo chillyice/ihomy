@@ -3,30 +3,16 @@
     <div class="hs-gear-layout">
       <section class="hs-gear-equipped">
         <header class="hs-gear-bar">
-          <h2 class="hs-doll-title">{{ $t('games.homestead.category.GEAR') }}</h2>
+          <h2 class="hs-doll-title">{{ $t('games.homestead.hands.title') }}</h2>
           <button type="button" class="hs-mini" @click="openSheet">{{ $t('games.homestead.gear.statsOpen') }}</button>
         </header>
-        <div class="hs-doll-views">
-          <button
-            v-for="mode in ['work', 'combat']"
-            :key="mode"
-            type="button"
-            class="hs-filter-chip"
-            :class="{ 'is-on': view === mode }"
-            :aria-pressed="view === mode"
-            @click="view = mode"
-          >
-            {{ $t('games.homestead.hands.' + mode) }}
-          </button>
-        </div>
-
         <div class="hs-doll-board">
           <button
             v-for="slot in tiles"
             :key="slot.code"
             type="button"
             class="hs-doll-slot"
-            :class="{ 'is-filled': slot.item, 'is-reserved': slot.reserved }"
+            :class="{ 'is-filled': slot.item || slot.tool, 'is-reserved': slot.reserved }"
             :style="{ gridRow: slot.row, gridColumn: slot.col }"
             :aria-pressed="selectedSlot === slot.code"
             :aria-label="slot.description"
@@ -35,7 +21,15 @@
           >
             <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
             <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
-            <span v-if="slot.item || slot.reserved" class="hs-doll-icon" aria-hidden="true">{{ slot.reserved ? '🔒' : slot.icon }}</span>
+            <span
+              v-if="slot.item || slot.reserved || slot.tool"
+              class="hs-doll-icon"
+              :class="{ 'hs-hand-icons': slot.tool && (slot.item || slot.reserved) }"
+              aria-hidden="true"
+            >
+              <span v-if="slot.item || slot.reserved">{{ slot.reserved ? '🔒' : slot.icon }}</span
+              ><span v-if="slot.tool">{{ slot.tool.icon }}</span>
+            </span>
             <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
           </button>
 
@@ -73,31 +67,7 @@
           </button>
         </div>
 
-        <section v-if="selectedWorkHand" class="hs-doll-detail">
-          <header class="hs-doll-detail-head">
-            <b>{{ selectedWorkHand.name }}</b>
-            <button type="button" class="hs-mini" @click="selectedSlot = ''">{{ $t('common.close') }}</button>
-          </header>
-          <p>{{ selectedWorkHand.item || $t('games.homestead.slotEmpty') }}</p>
-          <p v-if="selectedSlot === 'OFF_HAND' && workHands.secondary?.rank">{{ workHands.secondary.bonusText }}</p>
-          <div v-if="selectedSlot === 'OFF_HAND'" class="hs-hand-recipes">
-            <details v-for="row in offhandRows" :key="row.code" class="hs-hand-recipe">
-              <summary>{{ row.name }} · {{ $t('games.homestead.toolTier', { n: row.rank, max: 3 }) }}</summary>
-              <p>{{ row.recipeEffect }}</p>
-              <p v-if="row.pending" role="status">{{ row.pending }}</p>
-              <template v-else-if="row.level">
-                <p>{{ row.gate }}</p>
-                <p>{{ row.cost }}</p>
-                <button class="hs-mini" type="button" :disabled="busy || !row.ready" @click="craftWorkHand(row)">
-                  {{ $t('games.homestead.hands.build') }}
-                </button>
-              </template>
-            </details>
-          </div>
-        </section>
-
-        <!-- 选中格详情:脱下 / 同部位候选换一件(不再点一下直接脱) -->
-        <section v-else-if="selectedSlot" class="hs-doll-detail">
+        <section v-if="selectedSlot" class="hs-doll-detail">
           <header class="hs-doll-detail-head">
             <b>{{ selectedTile?.name }}</b>
             <button type="button" class="hs-mini" @click="selectedSlot = ''">{{ $t('common.close') }}</button>
@@ -127,7 +97,14 @@
               </button>
             </div>
           </template>
-          <p v-else class="hs-empty">{{ $t(selectedTile?.reserved ? 'games.homestead.hands.occupied' : 'games.homestead.slotEmpty') }}</p>
+          <p v-else-if="selectedTile?.reserved || !selectedTile?.tool" class="hs-empty">
+            {{ $t(selectedTile?.reserved ? 'games.homestead.hands.occupied' : 'games.homestead.slotEmpty') }}
+          </p>
+          <p v-if="selectedTile?.tool">
+            {{ $t('games.homestead.category.TOOL') }} · {{ selectedTile.tool.name }}
+            <template v-if="selectedTile.tool.enhance"> +{{ selectedTile.tool.enhance }}</template>
+            <template v-if="selectedTile.tool.bonusText"> · {{ selectedTile.tool.bonusText }}</template>
+          </p>
           <template v-if="candidates.length">
             <h4 class="hs-doll-detail-title">{{ $t('games.homestead.gear.mine') }}</h4>
             <div class="hs-filter">
@@ -144,6 +121,20 @@
             </div>
           </template>
           <p v-else-if="!selectedTile?.reserved" class="hs-empty">{{ $t('games.homestead.gear.mineEmpty') }}</p>
+          <div v-if="selectedSlot === 'OFF_HAND'" class="hs-hand-recipes">
+            <details v-for="row in offhandRows" :key="row.code" class="hs-hand-recipe">
+              <summary>{{ row.name }} · {{ $t('games.homestead.toolTier', { n: row.rank, max: 3 }) }}</summary>
+              <p>{{ row.recipeEffect }}</p>
+              <p v-if="row.pending" role="status">{{ row.pending }}</p>
+              <template v-else-if="row.level">
+                <p>{{ row.gate }}</p>
+                <p>{{ row.cost }}</p>
+                <button class="hs-mini" type="button" :disabled="busy || !row.ready" @click="craftWorkHand(row)">
+                  {{ $t('games.homestead.hands.build') }}
+                </button>
+              </template>
+            </details>
+          </div>
         </section>
       </section>
       <section class="hs-gear-storage">
@@ -273,26 +264,33 @@
             {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
           </p>
           <p v-if="!gearRows.length" class="hs-empty">{{ $t('games.homestead.gear.mineEmpty') }}</p>
-          <div v-else class="hs-stock-grid">
-            <button
-              v-for="piece in gearRows"
-              :key="piece.id"
-              type="button"
-              class="hs-doll-slot is-filled"
-              aria-haspopup="dialog"
-              :title="piece.name + ' · ' + piece.qualityText + ' · ' + $t('games.homestead.gear.powerShort', { n: piece.power })"
-              @click="inspectId = piece.id"
-            >
-              <b v-if="piece.enhance" class="hs-doll-level">+{{ piece.enhance }}</b>
-              <span
-                v-if="piece.wornSlot"
-                class="hs-doll-active"
-                :aria-label="$t('games.homestead.gear.wornIn', { slot: slotName(piece.wornSlot) })"
-                >✓</span
-              >
-              <span class="hs-doll-icon" aria-hidden="true">{{ inventoryIcon(piece) }}</span>
-              <span class="hs-stock-name hs-doll-name" :class="'is-' + piece.quality.toLowerCase()">{{ piece.name }}</span>
-            </button>
+          <div v-else class="hs-stock-groups">
+            <section v-for="[category, pieces] in inventoryGroups" :key="category">
+              <h4>
+                {{ $t('games.homestead.gear.groups.' + category) }} <small>{{ pieces.length }}</small>
+              </h4>
+              <div class="hs-stock-grid">
+                <button
+                  v-for="piece in pieces"
+                  :key="piece.id"
+                  type="button"
+                  class="hs-doll-slot is-filled"
+                  aria-haspopup="dialog"
+                  :title="piece.name + ' · ' + piece.qualityText + ' · ' + $t('games.homestead.gear.powerShort', { n: piece.power })"
+                  @click="inspectId = piece.id"
+                >
+                  <b v-if="piece.enhance" class="hs-doll-level">+{{ piece.enhance }}</b>
+                  <span
+                    v-if="piece.wornSlot"
+                    class="hs-doll-active"
+                    :aria-label="$t('games.homestead.gear.wornIn', { slot: slotName(piece.wornSlot) })"
+                    >✓</span
+                  >
+                  <span class="hs-doll-icon" aria-hidden="true">{{ inventoryIcon(piece) }}</span>
+                  <span class="hs-stock-name hs-doll-name" :class="'is-' + piece.quality.toLowerCase()">{{ piece.name }}</span>
+                </button>
+              </div>
+            </section>
           </div>
         </section>
       </section>
@@ -471,14 +469,14 @@
 </template>
 
 <script setup>
-// 装备页:纸娃娃 14 格(工作视图把两只手换成工具)、选中格详情、随身行囊、
+// 装备页:纸娃娃 14 格、选中格详情、随身行囊、
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import ActionDialog from './ActionDialog.vue'
-import { DOLL_CARRY, DOLL_SLOTS } from '@/utils/games/homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGear, handTool } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
 
 const { t, te } = useI18n()
@@ -551,8 +549,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect'])
 
-// 工作视图:两只手看工具与副手;战斗视图:两只手看武器实例
-const view = ref('combat')
+const inventoryGroups = computed(() => groupGear(props.gearRows))
 const selectedSlot = ref('')
 const panel = ref('mine')
 const bagCode = ref('')
@@ -593,41 +590,34 @@ const weaponIcons = {
   FIRE: '🪄',
   EARTH: '🪄',
 }
-const offhandIcons = { OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' }
 const tiles = computed(() =>
   DOLL_SLOTS.map((layout) => {
     const { code } = layout
     const slot = byCode.value.get(code)
     const name = slot?.name || (code === 'WEAPON' ? t('games.homestead.hands.main') : props.slotName(code))
-    const workHand = view.value === 'work' && (code === 'WEAPON' || code === 'OFF_HAND')
-    let item = slot?.gear?.name
-    let enhance = slot?.gear?.enhance
-    let icon = weaponIcons[slot?.attackType] || layout.icon
-    if (workHand) {
-      const tool = props.workHands.secondary
-      const main = code === 'WEAPON'
-      item = main ? props.workHands.primary : tool?.rank ? tool.name : ''
-      enhance = main ? props.workHands.primaryEnhance : 0
-      icon = main ? props.workHands.primaryIcon || '🛠️' : offhandIcons[tool?.code] || '🛠️'
-    }
-    const active = !workHand && slot?.active && !!item
-    const reserved = !workHand && slot?.reserved
-    const attackType = !workHand && slot?.attackType
-    const quality = !workHand && slot?.gear?.quality
+    const tool = handTool(code, props.workHands)
+    const item = slot?.gear?.name
+    const enhance = item ? slot.gear.enhance : tool?.enhance
+    const icon = weaponIcons[slot?.attackType] || layout.icon
+    const active = slot?.active && !!item
+    const reserved = slot?.reserved
+    const attackType = slot?.attackType
+    const quality = slot?.gear?.quality
     const description = [
       name,
-      item || t(reserved ? 'games.homestead.hands.occupied' : 'games.homestead.slotEmpty'),
-      enhance > 0 && '+' + enhance,
+      item || (reserved && t('games.homestead.hands.occupied')) || (!tool && t('games.homestead.slotEmpty')),
+      slot?.gear?.enhance > 0 && '+' + slot.gear.enhance,
+      tool?.name,
+      tool?.enhance > 0 && '+' + tool.enhance,
       attackType && t('games.homestead.attackTypes.' + attackType),
       active && t('games.homestead.hands.selected'),
     ]
       .filter(Boolean)
       .join(' · ')
-    return { ...layout, icon, name, item, enhance, active, reserved, attackType, quality, description, workHand }
+    return { ...layout, icon, name, item, enhance, active, reserved, attackType, quality, description, tool }
   }),
 )
 const selectedTile = computed(() => tiles.value.find((tile) => tile.code === selectedSlot.value))
-const selectedWorkHand = computed(() => (selectedTile.value?.workHand ? selectedTile.value : null))
 
 /** 两只手:选中主手/副手格时可以切主攻手,其余格没有这个概念 */
 const isHandSlot = computed(() => selectedSlot.value === 'WEAPON' || selectedSlot.value === 'OFF_HAND')
@@ -646,7 +636,7 @@ const selectedWorn = computed(() => {
 
 /** 同部位候选:没穿、没有在途升品,按战力降序只亮前 8 件 */
 const candidates = computed(() => {
-  if (!selectedSlot.value || selectedTile.value?.reserved || selectedWorkHand.value) return []
+  if (!selectedSlot.value || selectedTile.value?.reserved) return []
   const family = slotFamily(selectedSlot.value)
   return props.gearInstRows
     .filter((row) => row.family === family && !row.wornSlot && !row.pending)

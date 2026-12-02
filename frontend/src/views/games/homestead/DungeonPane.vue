@@ -242,17 +242,6 @@
       @inspect="$emit('inspect', $event)"
     />
 
-    <div v-else-if="tab === 'SKILL'">
-      <CombatSkillBoard
-        :skills="combatSkills"
-        :busy="busy"
-        :skill-name="skillName"
-        :skill-title-of="skillTitleOf"
-        :battle-table="battleTable"
-        :save-combat-slots="saveCombatSlots"
-        :learn-combat-skill="learnCombatSkill"
-      />
-    </div>
     <ActionDialog v-model="gainsOpen" :title="$t('games.homestead.professions.gains')">
       <dl class="arena-gain-values">
         <div v-for="(xp, code) in displayedGains" :key="code">
@@ -330,7 +319,6 @@ import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import ProfessionSheet from './ProfessionSheet.vue'
 import ActionDialog from './ActionDialog.vue'
-import CombatSkillBoard from './CombatSkillBoard.vue'
 const props = defineProps({
   campaign: Object,
   loadouts: Array,
@@ -357,12 +345,10 @@ const props = defineProps({
   skillName: Function,
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
-  saveCombatSlots: Function,
-  learnCombatSkill: Function,
 })
 const emit = defineEmits(['inspect', 'update:tab'])
 const { t, locale } = useI18n()
-const TABS = ['FIELD', 'STAGE', 'LOG', 'SKILL']
+const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
 const chosen = ref('')
 const prepOpen = ref(false)
@@ -658,9 +644,7 @@ onBeforeUnmount(() => {
   clearTimers()
 })
 
-// ---------- 技能栏:编排交给技能页的拖拽面板(CombatSkillBoard) ----------
 const schoolRows = computed(() => props.combatSkills?.schools || [])
-const skillTitleOf = (code) => pickName(props.battleTable?.get(code), locale.value) || code
 </script>
 <style scoped>
 .arena-prep {

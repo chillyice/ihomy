@@ -47,66 +47,34 @@
       </section>
 
       <section class="cs-area cs-library" @dragover.prevent @drop.prevent="dropPool">
-        <header class="cs-area-head">
-          <h4>{{ $t('games.homestead.battle.skillBoard.pool') }}</h4>
-          <small>{{ pool.length }}</small>
-        </header>
-        <p v-if="!pool.length" class="cs-note">{{ $t('games.homestead.battle.skillBoard.emptyPool') }}</p>
-        <div class="cs-pool">
-          <button
-            v-for="one in pool"
-            :key="one.code"
-            type="button"
-            class="cs-tile"
-            :title="skillName(one.school) + ' · ' + skillTitleOf(one.code)"
-            :class="{ 'is-in': bar.includes(one.code) }"
-            draggable="true"
-            @dragstart="dragStart(one.code, bar.indexOf(one.code), $event)"
-            @dragend="dragEnd"
-            @click="openDetail(one.code)"
-          >
-            <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
-            <b>{{ skillTitleOf(one.code) }}</b>
-            <small>{{ levelText(one.code) }}</small>
-            <span v-if="bar.includes(one.code)" class="cs-tile-mark" aria-hidden="true">✓</span>
-          </button>
+        <div v-if="schoolGroups.length" class="cs-school-groups">
+          <section v-for="[school, entries] in schoolGroups" :key="school" class="cs-school">
+            <header class="cs-area-head">
+              <h4>{{ skillName(school) }}</h4>
+              <small>{{ entries.length }}</small>
+            </header>
+            <div class="cs-pool">
+              <button
+                v-for="one in entries"
+                :key="one.code"
+                type="button"
+                class="cs-tile"
+                :title="skillTitleOf(one.code) + ' · ' + tileStatus(one)"
+                :class="{ 'is-in': isInUse(one), 'is-book': !one.learned && one.bookQty > 0 }"
+                :draggable="one.learned && one.type !== 'PASSIVE'"
+                @dragstart="dragStart(one.code, bar.indexOf(one.code), $event)"
+                @dragend="dragEnd"
+                @click="openDetail(one.code)"
+              >
+                <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
+                <b>{{ skillTitleOf(one.code) }}</b>
+                <small>{{ tileStatus(one) }}</small>
+                <span v-if="isInUse(one)" class="cs-tile-mark" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
-
-      <section v-if="books.length" class="cs-area">
-        <header class="cs-area-head">
-          <h4>{{ $t('games.homestead.battle.skillBoard.books') }}</h4>
-          <small>{{ books.length }}</small>
-        </header>
-        <div class="cs-pool">
-          <button v-for="one in books" :key="one.code" type="button" class="cs-tile is-book" @click="openDetail(one.code)">
-            <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
-            <b>{{ skillTitleOf(one.code) }}</b>
-            <small>{{ $t('games.homestead.battle.bookQty', { n: one.bookQty }) }}</small>
-          </button>
-        </div>
-      </section>
-
-      <section v-if="passives.length" class="cs-area">
-        <header class="cs-area-head">
-          <h4>{{ $t('games.homestead.battle.skillBoard.passiveTitle') }}</h4>
-          <small>{{ passives.length }}</small>
-        </header>
-        <div class="cs-pool">
-          <button
-            v-for="one in passives"
-            :key="one.code"
-            type="button"
-            class="cs-tile"
-            :class="{ 'is-in': one.learned }"
-            @click="openDetail(one.code)"
-          >
-            <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
-            <b>{{ skillTitleOf(one.code) }}</b>
-            <small>{{ passiveText(one) }}</small>
-            <span v-if="one.learned" class="cs-tile-mark" aria-hidden="true">✓</span>
-          </button>
-        </div>
+        <p v-else class="cs-note">{{ $t('games.homestead.battle.skillBoard.emptyPool') }}</p>
       </section>
 
       <ActionDialog v-model="detailOpen" :title="$t('games.homestead.battle.skillBoard.detail')">
@@ -218,12 +186,11 @@ import {
   ALWAYS,
   MAX_SLOTS,
   isThresholdKind,
-  learnedSkills,
+  skillLibrary,
   moveSkill,
   placeSkill,
   removeSkill,
   sameOrder,
-  studyBooks,
   triggerAt,
   withKind,
   withThreshold,
@@ -240,17 +207,8 @@ const props = defineProps({
 })
 const { t, locale } = useI18n()
 
-// 流派仍决定学习门槛。通用与防御技能在各流派资料中重复，配置面板按编码只列一次。
-const allSkills = computed(() => {
-  const unique = new Map()
-  for (const group of props.skills?.schools || []) {
-    for (const skill of group.skills) unique.set(skill.code, skill)
-  }
-  return [...unique.values()]
-})
-const pool = computed(() => learnedSkills({ skills: allSkills.value }))
-const books = computed(() => studyBooks({ skills: allSkills.value }))
-const passives = computed(() => props.skills?.passives || [])
+const schoolGroups = computed(() => skillLibrary(props.skills))
+const isInUse = (one) => (one.type === 'PASSIVE' ? one.learned : bar.value.includes(one.code))
 const maxSlots = computed(() => props.skills?.maxSlots || MAX_SLOTS)
 const maxLevel = computed(() => props.skills?.maxLevel || 1)
 const bar = ref([])
@@ -273,9 +231,10 @@ watch(
 )
 const triggerFor = (code) => triggers.value[code] || ALWAYS
 const iconOf = (code) => props.battleTable?.get(code)?.icon || '✦'
-const levelText = (code) => {
-  const one = allSkills.value.find((row) => row.code === code)
-  return t('games.homestead.battle.skillBoard.level', { n: one?.level || 0 })
+const tileStatus = (one) => {
+  if (one.type === 'PASSIVE') return passiveText(one)
+  if (one.learned) return t('games.homestead.battle.skillBoard.level', { n: one.level })
+  return t('games.homestead.battle.bookQty', { n: one.bookQty })
 }
 const passiveText = (one) => {
   if (one.learned) return t('games.homestead.battle.skillBoard.passiveOn')
@@ -352,10 +311,7 @@ function setThreshold(code, value) {
 const detailOpen = ref(false)
 const detailCode = ref('')
 const detail = computed(() => props.battleTable?.get(detailCode.value) || null)
-const detailSkill = computed(() => {
-  const fromBar = allSkills.value.find((row) => row.code === detailCode.value)
-  return fromBar || passives.value.find((row) => row.code === detailCode.value) || null
-})
+const detailSkill = computed(() => schoolGroups.value.flatMap(([, entries]) => entries).find((row) => row.code === detailCode.value))
 const isPassive = computed(() => detailSkill.value?.type === 'PASSIVE')
 const detailIndex = computed(() => bar.value.indexOf(detailCode.value))
 const detailTrigger = computed(() => triggerFor(detailCode.value))
@@ -442,16 +398,29 @@ async function learn(code) {
   color: var(--color-text-secondary);
   font-size: 11px;
 }
-.cs-slots,
-.cs-pool {
+.cs-slots {
   display: grid;
   gap: 4px;
-}
-.cs-slots {
   grid-template-columns: repeat(5, minmax(0, 56px));
 }
+.cs-school-groups,
 .cs-pool {
-  grid-template-columns: repeat(auto-fill, minmax(52px, 58px));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cs-school-groups {
+  gap: 10px 14px;
+  align-items: flex-start;
+}
+.cs-school {
+  max-width: 100%;
+}
+.cs-school .cs-area-head {
+  margin-bottom: 4px;
+}
+.cs-tile {
+  width: 58px;
 }
 .cs-slot,
 .cs-tile {
@@ -500,7 +469,7 @@ async function learn(code) {
   background: transparent;
 }
 .cs-slot-card[draggable],
-.cs-tile[draggable] {
+.cs-tile[draggable='true'] {
   cursor: grab;
 }
 .cs-slot:focus-within,
@@ -549,7 +518,6 @@ async function learn(code) {
   }
   .cs-equipped {
     grid-column: 1;
-    grid-row: 1 / span 3;
   }
   .cs-area:not(.cs-equipped) {
     grid-column: 2;

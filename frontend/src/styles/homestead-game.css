@@ -645,7 +645,6 @@ html .hs-shell .hs-upgrade-card,
   max-width: 100%;
 }
 .hs-gear-bar,
-.hs-doll-views,
 .hs-gear-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -690,10 +689,31 @@ html .hs-shell .hs-upgrade-card,
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
+.hs-stock-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+.hs-stock-groups section {
+  min-width: 0;
+  max-width: 100%;
+}
+.hs-stock-groups h4 {
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+.hs-stock-groups h4 small {
+  font-weight: normal;
+  color: var(--color-text-secondary);
+}
 .hs-stock-grid {
-  display: grid;
+  display: flex;
   gap: 4px;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 60px));
+  flex-wrap: wrap;
+}
+.hs-stock-grid .hs-doll-slot {
+  width: 58px;
 }
 .hs-gear-tabs {
   border-bottom: 1px solid var(--hs-line-soft);
@@ -737,16 +757,16 @@ html .hs-shell .hs-upgrade-card,
   }
   .hs-gear-equipped .hs-doll-board {
     grid-column: 1;
-    grid-row: 3 / span 2;
+    grid-row: 2 / span 2;
   }
   .hs-gear-equipped .hs-gear-power {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 2;
     align-content: end;
   }
   .hs-gear-equipped .hs-auto {
     grid-column: 2;
-    grid-row: 4;
+    grid-row: 3;
     align-content: start;
   }
 }
@@ -792,6 +812,11 @@ html .hs-shell .hs-upgrade-card,
 .hs-doll-icon {
   font-size: 25px;
   line-height: 1;
+}
+.hs-doll-icon.hs-hand-icons {
+  display: flex;
+  align-items: center;
+  font-size: clamp(14px, 4cqi, 19px);
 }
 .hs-doll-level,
 .hs-doll-active {

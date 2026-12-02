@@ -15,65 +15,43 @@
         {{ $t('games.homestead.gear.loadoutApply') }}
       </button>
     </div>
-    <div class="hs-work-choices">
-      <button
-        v-for="mode in ['work', 'combat']"
-        :key="mode"
-        type="button"
-        class="hs-filter-chip"
-        :class="{ 'is-on': view === mode }"
-        :aria-pressed="view === mode"
-        @click="override = mode"
-      >
-        {{ $t('games.homestead.hands.' + mode) }}
-      </button>
+    <div class="hs-hand-pair">
+      <article v-for="slot in hands" :key="slot.code" class="hs-hand">
+        <small>{{ slot.name }}</small>
+        <b v-if="slot.gear || slot.reserved || !slot.tool">{{
+          slot.gear?.name || (slot.reserved ? $t('games.homestead.hands.occupied') : $t('games.homestead.slotEmpty'))
+        }}</b>
+        <span v-if="slot.attackType">{{ $t('games.homestead.attackTypes.' + slot.attackType) }}</span>
+        <button v-if="slot.gear" type="button" class="hs-mini" :disabled="busy || slot.active" @click="selectHand(slot.code)">
+          {{ $t(slot.active ? 'games.homestead.hands.selected' : 'games.homestead.hands.select') }}
+        </button>
+        <span v-if="slot.tool"
+          >{{ slot.tool.icon }} {{ slot.tool.name }}<template v-if="slot.tool.enhance"> +{{ slot.tool.enhance }}</template></span
+        >
+        <span v-if="slot.tool?.bonusText">{{ slot.tool.bonusText }}</span>
+      </article>
     </div>
-    <template v-if="view === 'combat'">
-      <div class="hs-hand-pair">
-        <article v-for="slot in hands" :key="slot.code" class="hs-hand">
-          <small>{{ slot.name }}</small>
-          <b>{{ slot.gear?.name || (slot.reserved ? $t('games.homestead.hands.occupied') : $t('games.homestead.slotEmpty')) }}</b>
-          <span v-if="slot.attackType">{{ $t('games.homestead.attackTypes.' + slot.attackType) }}</span>
-          <button v-if="slot.gear" type="button" class="hs-mini" :disabled="busy || slot.active" @click="selectHand(slot.code)">
-            {{ $t(slot.active ? 'games.homestead.hands.selected' : 'games.homestead.hands.select') }}
-          </button>
-        </article>
-      </div>
-    </template>
-    <template v-else>
-      <div class="hs-hand-pair">
-        <article class="hs-hand">
-          <small>{{ $t('games.homestead.hands.main') }}</small
-          ><b>{{ workHands.primary || $t('games.homestead.slotEmpty') }}</b>
-        </article>
-        <article class="hs-hand">
-          <small>{{ $t('games.homestead.slot.OFF_HAND') }}</small>
-          <b>{{ workHands.secondary?.rank ? workHands.secondary.name : $t('games.homestead.slotEmpty') }}</b>
-          <span v-if="workHands.secondary?.rank">{{ workHands.secondary.bonusText }}</span>
-        </article>
-      </div>
-      <details v-for="row in recipes" :key="row.code" class="hs-hand-recipe">
-        <summary>{{ row.name }} · {{ $t('games.homestead.toolTier', { n: row.rank, max: 3 }) }}</summary>
-        <p>{{ row.recipeEffect }}</p>
-        <p v-if="row.pending" role="status">{{ row.pending }}</p>
-        <template v-else-if="row.level">
-          <p>{{ row.gate }}</p>
-          <p>{{ row.cost }}</p>
-          <button class="hs-mini" type="button" :disabled="busy || !row.ready" @click="craftWorkHand(row)">
-            {{ $t('games.homestead.hands.build') }}
-          </button>
-        </template>
-      </details>
-    </template>
+    <details v-for="row in recipes" :key="row.code" class="hs-hand-recipe">
+      <summary>{{ row.name }} · {{ $t('games.homestead.toolTier', { n: row.rank, max: 3 }) }}</summary>
+      <p>{{ row.recipeEffect }}</p>
+      <p v-if="row.pending" role="status">{{ row.pending }}</p>
+      <template v-else-if="row.level">
+        <p>{{ row.gate }}</p>
+        <p>{{ row.cost }}</p>
+        <button class="hs-mini" type="button" :disabled="busy || !row.ready" @click="craftWorkHand(row)">
+          {{ $t('games.homestead.hands.build') }}
+        </button>
+      </template>
+    </details>
   </details>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
+import { handTool } from '@/utils/games/homesteadDoll'
 import { useI18n } from 'vue-i18n'
 const props = defineProps({
   busy: Boolean,
-  pane: String,
-  workHands: Object,
+  workHands: { type: Object, default: () => ({}) },
   offhandRows: Array,
   slotRows: Array,
   selectHand: Function,
@@ -83,13 +61,12 @@ const props = defineProps({
   applyLoadout: Function,
 })
 const { t } = useI18n()
-const override = ref('')
 const picked = ref('')
-watch([() => props.pane, () => props.workHands.group], () => {
-  override.value = ''
-})
-const view = computed(() => override.value || (props.pane === 'DUNGEON' || props.workHands.group === 'combat' ? 'combat' : 'work'))
-const hands = computed(() => props.slotRows.filter((row) => row.code === 'WEAPON' || row.code === 'OFF_HAND'))
+const hands = computed(() =>
+  props.slotRows
+    .filter((row) => row.code === 'WEAPON' || row.code === 'OFF_HAND')
+    .map((row) => ({ ...row, tool: handTool(row.code, props.workHands) })),
+)
 const recipes = computed(() => (!props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
 /** 只能换「有件数」的预设;空预设换上等于全脱,不给这个口子 */
 const loadouts = computed(() => props.loadoutRows.filter((row) => row.owned && row.pieces > 0))
@@ -99,10 +76,10 @@ function applyPicked() {
   props.applyLoadout?.(Number(picked.value))
   picked.value = ''
 }
-const summary = computed(() =>
-  view.value === 'combat'
-    ? hands.value.find((row) => row.active)?.gear?.name || t('games.homestead.attackTypes.UNARMED')
-    : props.workHands.primary || t('games.homestead.hands.work'),
+const summary = computed(
+  () =>
+    [hands.value.find((row) => row.active)?.gear?.name, props.workHands.primary].filter(Boolean).join(' · ') ||
+    t('games.homestead.attackTypes.UNARMED'),
 )
 </script>
 <style scoped>

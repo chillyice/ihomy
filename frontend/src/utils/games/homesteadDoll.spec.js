@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOLL_CARRY, DOLL_SLOTS } from './homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGear, handTool } from './homesteadDoll'
 import { slotFamily } from './homestead'
 
 // 与后端 HomesteadConst.GEAR_SLOTS 同口径:后端加格时这里必须一起加,
@@ -22,6 +22,27 @@ const BACKEND_GEAR_SLOTS = [
 ]
 
 describe('homesteadDoll 纸娃娃布局', () => {
+  it('武器与工具可在同一手位查看，未制作的工具不占格', () => {
+    const work = { primary: '斧头', primaryEnhance: 3, secondary: { code: 'OFF_GATHER', name: '背篓', rank: 1 } }
+    expect(handTool('WEAPON', work)).toMatchObject({ name: '斧头', enhance: 3 })
+    expect(handTool('OFF_HAND', work)).toMatchObject({ name: '背篓', icon: '🧺' })
+    expect(handTool('HEAD', work)).toBeNull()
+    expect(handTool('OFF_HAND', { secondary: { rank: 0 } })).toBeNull()
+  })
+
+  it('按用途归类，保留组内原排序，未识别家族仍可查看', () => {
+    const rows = ['RING', 'HEAD', 'WEAPON', 'TASK_BADGE', 'CHARM', 'SKIN', 'NEW'].map((family) => ({ family }))
+    expect(groupGear(rows)).toEqual([
+      ['weapon', [rows[2]]],
+      ['armor', [rows[1]]],
+      ['accessory', [rows[0], rows[4]]],
+      ['bag', [rows[5]]],
+      ['quest', [rows[3]]],
+      ['other', [rows[6]]],
+    ])
+    expect(groupGear([])).toEqual([])
+  })
+
   it('14 格与后端 GEAR_SLOTS 一一对应且不重复', () => {
     const codes = DOLL_SLOTS.map((slot) => slot.code)
     expect(new Set(codes).size).toBe(codes.length)

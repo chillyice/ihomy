@@ -27,10 +27,11 @@ export function railGroups(skills, professions, t) {
   return groups
 }
 
-/** 院中事务:物品、装备、场地、任务、集市、图鉴(顺序即界面顺序) */
+/** 院中事务的桌面目录与移动端菜单共用此顺序。 */
 export const yardPages = {
   BAG: 'tabBag',
   GEAR: 'tabGear',
+  SKILLS: 'battle.tabs.skill',
   YARD: 'tabYard',
   QUEST: 'tabQuest',
   SHOP: 'tabShop',

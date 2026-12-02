@@ -57,6 +57,7 @@ import {
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { guideTarget, itemRoutes } from '@/utils/games/homesteadItems.js'
+import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
@@ -193,9 +194,8 @@ export function useHomestead() {
   )
 
   const itemName = (code) => pickName(itemMap.value[code], locale.value)
-  const COMBAT_SCHOOLS = new Set(['MELEE', 'RANGED', 'MAGIC', 'DEFENSE', 'COMMON', 'PASSIVE'])
   const skillName = (code) =>
-    pickName(skillMap.value[code], locale.value) || (COMBAT_SCHOOLS.has(code) ? t('games.homestead.battle.schools.' + code) : '')
+    pickName(skillMap.value[code], locale.value) || (COMBAT_SCHOOLS.includes(code) ? t('games.homestead.battle.schools.' + code) : '')
   /** 工具按当前阶取名:names[tier-1],未配置或越界回退基础名(tier 0 显示一阶名) */
   const toolName = (tool, tier = 0) => {
     if (!tool) return ''
@@ -682,7 +682,7 @@ export function useHomestead() {
     if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
     if (def.category === 'BOOK') {
       sources.push({ text: t('games.homestead.guide.dungeon'), target: { type: 'pane', code: 'DUNGEON' } })
-      uses.push({ text: t('games.homestead.guide.learnBook'), target: { type: 'pane', code: 'DUNGEON' } })
+      uses.push({ text: t('games.homestead.guide.learnBook'), target: { type: 'pane', code: 'SKILLS' } })
     }
     const extra = [
       [enhanceMeta.value.repairItem, 'repair', 'GEAR'],
@@ -1005,7 +1005,10 @@ export function useHomestead() {
     })),
   )
   const workHands = computed(() => {
-    const skill = ['CONVERT', 'TRADE', 'ENHANCE'].includes(pane.value) ? pane.value : activeSkill.value
+    const job = serviceJob.value?.kind
+    const serviceSkill = skillMap.value[job]?.group === 'service' ? job : ''
+    const browsingSkill = skillMap.value[pane.value]?.group === 'service' ? pane.value : activeSkill.value
+    const skill = workingSkill.value || serviceSkill || browsingSkill
     const group = skillMap.value[skill]?.group
     const code = { gather: 'OFF_GATHER', process: 'OFF_PROCESS', finish: 'OFF_PROCESS', service: 'OFF_SERVICE' }[group]
     const tool = toolRows.value.find((one) => one.skill === skill)

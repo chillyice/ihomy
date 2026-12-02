@@ -1,4 +1,4 @@
-// 两种配装共用 4×4 面板的身体和手位，末行两侧放随身行囊。
+// 身体、主副手与随身行囊共用 4×4 面板。
 export const DOLL_SLOTS = Object.freeze([
   { code: 'CLOAK', row: 1, col: 1, icon: '🧥' },
   { code: 'HEAD', row: 1, col: 2, icon: '👒' },
@@ -21,3 +21,31 @@ export const DOLL_CARRY = Object.freeze([
   { bag: 'FOOD', row: 4, col: 1, icon: '🍱' },
   { bag: 'DRINK', row: 4, col: 3, icon: '🫗' },
 ])
+
+const offhandIcons = { OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' }
+
+export function handTool(code, workHands) {
+  if (code === 'WEAPON' && workHands.primary) {
+    return { name: workHands.primary, icon: workHands.primaryIcon || '🛠️', enhance: workHands.primaryEnhance }
+  }
+  const tool = workHands.secondary
+  if (code === 'OFF_HAND' && tool?.rank) {
+    return { name: tool.name, icon: offhandIcons[tool.code] || '🛠️', bonusText: tool.bonusText }
+  }
+  return null
+}
+
+const gearCategories = {
+  weapon: ['WEAPON'],
+  armor: ['HEAD', 'SHOULDER', 'BODY', 'CLOAK', 'HANDS', 'WRIST', 'WAIST', 'FEET'],
+  accessory: ['NECK', 'RING', 'CHARM'],
+  bag: ['BOX', 'SKIN'],
+  quest: ['TASK_BADGE', 'TASK_BANNER', 'TASK_BRACER'],
+}
+const categoryByFamily = new Map(Object.entries(gearCategories).flatMap(([key, families]) => families.map((family) => [family, key])))
+
+export function groupGear(rows) {
+  const groups = new Map([...Object.keys(gearCategories), 'other'].map((key) => [key, []]))
+  for (const piece of rows) groups.get(categoryByFamily.get(piece.family) || 'other').push(piece)
+  return [...groups].filter(([, pieces]) => pieces.length)
+}

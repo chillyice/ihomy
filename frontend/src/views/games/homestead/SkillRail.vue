@@ -28,12 +28,7 @@
       </button>
       <section v-for="group in groups" :key="group.key" :class="'is-' + group.key">
         <h3>
-          <button
-            type="button"
-            class="hs-nav-group"
-            :aria-expanded="!collapsed.has(group.key)"
-            @click="toggleGroup(group.key)"
-          >
+          <button type="button" class="hs-nav-group" :aria-expanded="!collapsed.has(group.key)" @click="toggleGroup(group.key)">
             {{ group.name }}
             <el-icon aria-hidden="true"><ArrowDown /></el-icon>
           </button>
@@ -64,7 +59,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase } from '@element-plus/icons-vue'
+import { ArrowDown, Compass, Flag, House, MagicStick, OfficeBuilding, Reading, SetUp, Shop, Suitcase } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 const props = defineProps({
@@ -81,6 +76,7 @@ const placeIcons = {
   BAG: Suitcase,
   CODEX: Reading,
   GEAR: SetUp,
+  SKILLS: MagicStick,
   SHOP: Shop,
   QUEST: Flag,
   EXPLORE: Compass,

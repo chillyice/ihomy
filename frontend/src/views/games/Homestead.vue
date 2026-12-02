@@ -250,7 +250,6 @@
             v-if="['WORK', 'DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
             v-bind="{
               busy,
-              pane,
               workHands,
               offhandRows,
               slotRows,
@@ -475,6 +474,12 @@
             v-model:ascend-panel="ascendPanel"
             @inspect="inspectItem"
           />
+          <CombatSkillBoard
+            v-else-if="pane === 'SKILLS'"
+            :skills="combatSkills"
+            :skill-title-of="(code) => pickName(battleTable?.get(code), locale) || code"
+            v-bind="{ busy, skillName, battleTable, saveCombatSlots, learnCombatSkill }"
+          />
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
             v-bind="{
@@ -572,8 +577,6 @@
               combatSkills,
               skillName,
               ackBattle,
-              saveCombatSlots,
-              learnCombatSkill,
               currentAction,
             }"
             @inspect="inspectItem"
@@ -609,6 +612,7 @@ import WorkshopPane from './homestead/WorkshopPane.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
 import GearPane from './homestead/GearPane.vue'
+import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
 import ExplorePane from './homestead/ExplorePane.vue'

@@ -3,6 +3,21 @@
  * 只有已学会(learned)的技能能进栏,同一个技能只能占一格;触发条件跟着技能走,换位置不丢。
  */
 export const MAX_SLOTS = 5
+export const COMBAT_SCHOOLS = Object.freeze(['MELEE', 'RANGED', 'MAGIC', 'DEFENSE', 'COMMON', 'PASSIVE'])
+
+/** 通用与防御会出现在多个流派的学习清单中，技能库按技能自身派别只展示一次。 */
+export function skillLibrary(state) {
+  const groups = new Map(COMBAT_SCHOOLS.map((school) => [school, []]))
+  const seen = new Set()
+  const active = (state?.schools || []).flatMap((row) => [...learnedSkills(row), ...studyBooks(row)])
+  for (const skill of [...active, ...(state?.passives || [])]) {
+    if (seen.has(skill.code)) continue
+    seen.add(skill.code)
+    if (!groups.has(skill.school)) groups.set(skill.school, [])
+    groups.get(skill.school).push(skill)
+  }
+  return [...groups].filter(([, entries]) => entries.length)
+}
 
 export const ALWAYS = Object.freeze({ kind: 'ALWAYS', value_bp: null })
 

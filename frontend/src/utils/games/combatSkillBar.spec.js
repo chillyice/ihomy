@@ -7,6 +7,7 @@ import {
   placeSkill,
   removeSkill,
   sameOrder,
+  skillLibrary,
   studyBooks,
   triggerAt,
   withKind,
@@ -16,6 +17,25 @@ import {
 const learned = (code, extra = {}) => ({ code, learned: true, bookQty: 0, ...extra })
 
 describe('combatSkillBar 技能栏编排', () => {
+  it('按实际派别展示可用技能、书和被动，共享技能在多个学习清单中只出现一次', () => {
+    const melee = learned('M', { school: 'MELEE' })
+    const common = learned('C', { school: 'COMMON' })
+    const defense = { code: 'D', school: 'DEFENSE', bookQty: 2 }
+    const passive = { code: 'P', type: 'PASSIVE', school: 'PASSIVE' }
+    expect(
+      skillLibrary({
+        schools: [{ skills: [common, defense] }, { skills: [melee, common, defense, { code: 'locked', school: 'MAGIC' }] }],
+        passives: [passive],
+      }),
+    ).toEqual([
+      ['MELEE', [melee]],
+      ['DEFENSE', [defense]],
+      ['COMMON', [common]],
+      ['PASSIVE', [passive]],
+    ])
+    expect(skillLibrary(null)).toEqual([])
+  })
+
   it('只把已经学会的技能当作可编排池,背包里没书的未学技能也不露出来', () => {
     const row = { skills: [learned('A'), { code: 'B', learned: false, bookQty: 0 }, { code: 'C', learned: false, bookQty: 2 }] }
     expect(learnedSkills(row).map((one) => one.code)).toEqual(['A'])
