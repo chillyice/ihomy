@@ -4544,6 +4544,97 @@
       "name_en": "Binding charm Manual",
       "category": "BOOK",
       "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_CLEAVE",
+      "name": "劈砍秘籍",
+      "name_en": "Cleave Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_RUPTURE",
+      "name": "破甲重击秘籍",
+      "name_en": "Armor breaker Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_BLEED",
+      "name": "割裂秘籍",
+      "name_en": "Rend Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_TRIP",
+      "name": "扫堂腿秘籍",
+      "name_en": "Sweep the leg Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_TAUNT",
+      "name": "破绽秘籍",
+      "name_en": "Opening Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_BLADE",
+      "name": "刀风秘籍",
+      "name_en": "Blade wind Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_WHIRL",
+      "name": "旋风斩秘籍",
+      "name_en": "Whirlwind Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_EXECUTE",
+      "name": "斩首秘籍",
+      "name_en": "Execution Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_PASSIVE_IRONBODY",
+      "name": "铁骨秘籍",
+      "name_en": "Iron bones Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_PASSIVE_KEEN",
+      "name": "锐目秘籍",
+      "name_en": "Keen eyes Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_PASSIVE_SWIFT",
+      "name": "疾行秘籍",
+      "name_en": "Swift step Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_PASSIVE_CRUEL",
+      "name": "破锋秘籍",
+      "name_en": "Keen edge Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_PASSIVE_BLOOD",
+      "name": "嗜血秘籍",
+      "name_en": "Bloodthirst Manual",
+      "category": "BOOK",
+      "sell_price": 0
     }
   ]
 }

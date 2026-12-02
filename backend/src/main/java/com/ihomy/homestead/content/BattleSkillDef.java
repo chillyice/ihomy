@@ -6,8 +6,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * 主动战斗技能条目(content/homestead/battle-skills.json),与生活技能(SkillDef)分开:
- * school = COMMON 全流派可用,HUNT/WARD/EXORCISE 只在本流派战斗中出现,MONSTER 只给怪物模板用。
+ * 战斗技能条目(content/homestead/battle-skills.json),与生活技能(SkillDef)分开:
+ * school = 武器流派(MELEE/RANGED/MAGIC)跟着出战武器走,DEFENSE/COMMON 任意武器栏都能放,
+ * PASSIVE 学会后常驻、不占技能栏,MONSTER 只给怪物模板用。
  * 数值一律基点(10000 = 100%):power_bp 是伤害/治疗/回蓝倍率,effects 里的 value_bp 是增益/减益幅度。
  * 读条与目标:cast_ms 是回放时这一手的读条时长(展示节奏),cast_turns 是施放后自己跳过的回合;
  * target=ALL 是群体技能(同时结算全部存活怪),缺省 SINGLE 只打当前最前那只。
@@ -44,11 +45,17 @@ public record BattleSkillDef(
     public static final String DOT_BURN = "BURN";
     public static final String DOT_POISON = "POISON";
 
+    public static final String SCHOOL_MELEE = "MELEE";
+    public static final String SCHOOL_RANGED = "RANGED";
+    public static final String SCHOOL_MAGIC = "MAGIC";
+    public static final String SCHOOL_DEFENSE = "DEFENSE";
     public static final String SCHOOL_COMMON = "COMMON";
-    public static final String SCHOOL_HUNT = "HUNT";
-    public static final String SCHOOL_WARD = "WARD";
-    public static final String SCHOOL_EXORCISE = "EXORCISE";
+    public static final String SCHOOL_PASSIVE = "PASSIVE";
     public static final String SCHOOL_MONSTER = "MONSTER";
+    /** 旧存档里的流派名,只在读档迁移时使用 */
+    public static final String LEGACY_HUNT = "HUNT";
+    public static final String LEGACY_WARD = "WARD";
+    public static final String LEGACY_EXORCISE = "EXORCISE";
 
     public static final String TYPE_ATTACK = "ATTACK";
     public static final String TYPE_HEAL = "HEAL";
@@ -56,6 +63,7 @@ public record BattleSkillDef(
     public static final String TYPE_BUFF = "BUFF";
     public static final String TYPE_DEBUFF = "DEBUFF";
     public static final String TYPE_DOT = "DOT";
+    public static final String TYPE_PASSIVE = "PASSIVE";
 
     public static final String STAT_SPEED = "SPEED";
     public static final String STAT_ATTACK = "ATTACK";

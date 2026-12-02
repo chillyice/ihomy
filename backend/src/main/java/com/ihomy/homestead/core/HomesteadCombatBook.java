@@ -12,9 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 玩家主动战斗技能的存档(game_homestead_player.combat_skills):
+ * 玩家战斗技能的存档(game_homestead_player.combat_skills):
  * learned 是已经用技能书学会的技能(没学会的技能不能进技能栏、也不会在战斗里施放);
- * slots 是各流派的技能栏顺序(最多 5 个,顺序即优先级),levels/xp 是已练出的技能等级与熟练度。
+ * slots 是三个武器流派的技能栏顺序(最多 5 个,顺序即优先级),levels/xp 是已练出的技能等级与熟练度。
+ * 防御与通用技能可以放进任意武器流派的技能栏;被动技能学会后常驻,不占槽位。
  * 未出现在 levels 里的技能按 1 级算;熟练度只由服务端按施放次数累加,满了自动升级(上限 battleMaxLevel)。
  */
 public final class HomesteadCombatBook {
@@ -22,9 +23,33 @@ public final class HomesteadCombatBook {
     /** 技能栏槽位数 */
     public static final int MAX_SLOTS = 5;
 
-    /** 三个战斗流派(互相对战动作归属的生活技能) */
+    /** 三个武器流派:技能栏跟着出战武器的攻击方式组走 */
     public static final List<String> SCHOOLS = List.of(
-            BattleSkillDef.SCHOOL_HUNT, BattleSkillDef.SCHOOL_WARD, BattleSkillDef.SCHOOL_EXORCISE);
+            BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED, BattleSkillDef.SCHOOL_MAGIC);
+
+    /** 跨流派技能:防御与通用可以放进任意武器流派的技能栏 */
+    public static final List<String> SHARED = List.of(
+            BattleSkillDef.SCHOOL_DEFENSE, BattleSkillDef.SCHOOL_COMMON);
+
+    /** 被动技能:学会后常驻,不占技能栏 */
+    public static final String PASSIVE = BattleSkillDef.SCHOOL_PASSIVE;
+
+    /** 旧存档的三个战斗生活技能名迁移到武器流派:狩猎=远程、守夜=防御、驱邪=道法 */
+    public static String migrateSchool(String school) {
+        if (school == null) return null;
+        return switch (school) {
+            case BattleSkillDef.LEGACY_HUNT -> BattleSkillDef.SCHOOL_RANGED;
+            case BattleSkillDef.LEGACY_WARD -> BattleSkillDef.SCHOOL_DEFENSE;
+            case BattleSkillDef.LEGACY_EXORCISE -> BattleSkillDef.SCHOOL_MAGIC;
+            default -> school;
+        };
+    }
+
+    /** 这门技能能不能放进这个武器流派的技能栏 */
+    public static boolean usableInBar(BattleSkillDef def, String bar) {
+        return def != null && bar != null
+                && (bar.equals(def.school()) || SHARED.contains(def.school()));
+    }
 
     public record Trigger(String kind, @JsonProperty("value_bp") Integer valueBp) {
         public static final Trigger ALWAYS = new Trigger("ALWAYS", null);
@@ -96,14 +121,26 @@ public final class HomesteadCombatBook {
                 return book;
             }
             if (data.slots() != null) {
-                data.slots().forEach((school, codes) -> {
-                    if (codes == null || codes.isEmpty()) {
+                data.slots().forEach((rawSchool, codes) -> {
+                    String school = migrateSchool(rawSchool);
+                    if (!SCHOOLS.contains(school) || codes == null || codes.isEmpty()) {
                         return;
                     }
-                    book.slots.put(school, List.copyOf(codes.subList(0, Math.min(MAX_SLOTS, codes.size()))));
+                    var clean = new ArrayList<String>();
+                    for (String code : codes) {
+                        if (code != null && !clean.contains(code) && clean.size() < MAX_SLOTS) clean.add(code);
+                    }
+                    book.slots.merge(school, clean, (left, right) -> {
+                        var merged = new ArrayList<>(left);
+                        for (String code : right) {
+                            if (!merged.contains(code) && merged.size() < MAX_SLOTS) merged.add(code);
+                        }
+                        return merged;
+                    });
                 });
             }
-            if (data.triggers() != null) data.triggers().forEach((school, saved) -> {
+            if (data.triggers() != null) data.triggers().forEach((rawSchool, saved) -> {
+                String school = migrateSchool(rawSchool);
                 if (saved == null || !SCHOOLS.contains(school)) return;
                 var clean = new ArrayList<Trigger>();
                 for (var value : saved.subList(0, Math.min(MAX_SLOTS, saved.size()))) {
@@ -191,8 +228,8 @@ public final class HomesteadCombatBook {
     }
 
     /**
-     * 本流派的技能栏:存过就用存的;没存过按「流派专属技能优先、其次通用,只取已解锁」推出默认栏。
-     * 只会带回已习得的技能(没学过的书不会偷偷出现在栏里);空列表等价于回到默认。
+     * 本武器流派的技能栏:存过就用存的;没存过按「本流派招牌技优先、其次防御与通用」推出默认栏。
+     * 只会带回已习得、且确实能放进这个栏的技能;空列表等价于回到默认。
      */
     public List<String> slotsOf(String school, HomesteadContent content, int schoolLevel) {
         List<String> saved = slots.get(school);
@@ -201,7 +238,8 @@ public final class HomesteadCombatBook {
                 : defaultSlots(school, content, schoolLevel, this::learned);
         List<String> out = new ArrayList<>(codes.size());
         for (String code : codes) {
-            if (learned(code)) {
+            BattleSkillDef def = content.battleSkill(code);
+            if (learned(code) && usableInBar(def, school)) {
                 out.add(code);
             }
         }
@@ -212,12 +250,12 @@ public final class HomesteadCombatBook {
         return defaultSlots(school, content, schoolLevel, code -> true);
     }
 
-    /** 默认栏:流派专属先占前两格,再补通用;keep 用来只留当前确实可用的技能 */
+    /** 默认栏:本流派专属先占前两格,再补防御与通用;keep 用来只留当前确实可用的技能 */
     private static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel,
                                              java.util.function.Predicate<String> keep) {
         List<String> out = new ArrayList<>();
         List<BattleSkillDef> pool = content.battleSkillsOf(school);
-        // 流派专属先占前两格(玩家最想看到的自己的招牌技),再补通用技能
+        // 本流派专属先占前两格(玩家最想看到的自己的招牌技),再补防御与通用技能
         int own = 0;
         for (BattleSkillDef def : pool) {
             if (out.size() >= MAX_SLOTS || own >= 2) {
@@ -236,7 +274,7 @@ public final class HomesteadCombatBook {
             if (out.size() >= MAX_SLOTS) {
                 break;
             }
-            if (!BattleSkillDef.SCHOOL_COMMON.equals(def.school()) || def.reqLevel() > schoolLevel) {
+            if (!SHARED.contains(def.school()) || def.reqLevel() > schoolLevel) {
                 continue;
             }
             if (!keep.test(def.code())) {

@@ -168,7 +168,8 @@ public final class QuestBoard {
         if (blocked) {
             var raw = generate(content, quests, userId, epoch, slot, nonce, access, false, deskLevel, null);
             if (raw == null || !RARITY_COMMON.equals(raw.rarity())) return raw;
-            boolean combat = HomesteadCombatBook.SCHOOLS.contains(raw.skill());
+            SkillDef blockedDef = content.skill(raw.skill());
+            boolean combat = blockedDef != null && SkillDef.KIND_COMBAT.equals(blockedDef.kind());
             if (combat ? !raw.skill().equals(blockedSkill) : blockedSkill != null) return raw;
             blockedSkill = raw.skill();
         }

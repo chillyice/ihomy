@@ -118,7 +118,8 @@ public final class HomesteadProfessions {
         return level >= MAX_LEVEL ? 0 : content.xpForNextLevel(Math.max(1, level));
     }
 
-    private static String schoolOf(AttackType weapon) {
+    /** 武器对应的战斗流派:空手按近战算;技能栏跟着这把武器的攻击方式组走 */
+    public static String schoolOf(AttackType weapon) {
         return weapon == null ? "MELEE" : weapon.group.name();
     }
 

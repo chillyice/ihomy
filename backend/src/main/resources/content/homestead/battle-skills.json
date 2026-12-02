@@ -1,5 +1,5 @@
 {
-  "comment": "主动技能、怪物技能与读条、冷却、硬直、状态持续毫秒数。",
+  "comment": "主动/被动战斗技能与怪物技能：school = 近战/远程/道法/防御/通用/被动，数值与状态持续一律毫秒。",
   "max_level": 10,
   "xp_to_next": [
     3,
@@ -223,7 +223,7 @@
     },
     {
       "code": "HUNT_AIM",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "ATTACK",
       "name": "瞄准射击",
       "name_en": "Aimed shot",
@@ -249,7 +249,7 @@
     },
     {
       "code": "HUNT_PIERCE",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "ATTACK",
       "name": "贯甲箭",
       "name_en": "Armor-piercing bolt",
@@ -275,7 +275,7 @@
     },
     {
       "code": "HUNT_POISON",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "DOT",
       "name": "淬毒箭",
       "name_en": "Poison arrow",
@@ -295,7 +295,7 @@
     },
     {
       "code": "HUNT_SNARE",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "DEBUFF",
       "name": "绊索",
       "name_en": "Snare",
@@ -321,7 +321,7 @@
     },
     {
       "code": "HUNT_MARK",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "DEBUFF",
       "name": "猎标记",
       "name_en": "Hunter's mark",
@@ -347,7 +347,7 @@
     },
     {
       "code": "HUNT_HOUND",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "DOT",
       "name": "猎犬撕咬",
       "name_en": "Hound's bite",
@@ -367,7 +367,7 @@
     },
     {
       "code": "HUNT_RAIN",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "ATTACK",
       "name": "箭雨",
       "name_en": "Arrow rain",
@@ -386,7 +386,7 @@
     },
     {
       "code": "HUNT_KING",
-      "school": "HUNT",
+      "school": "RANGED",
       "type": "ATTACK",
       "name": "兽王号令",
       "name_en": "Beast king's call",
@@ -412,7 +412,7 @@
     },
     {
       "code": "WARD_BASH",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "ATTACK",
       "name": "盾击",
       "name_en": "Shield bash",
@@ -438,7 +438,7 @@
     },
     {
       "code": "WARD_VIGIL",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "BUFF",
       "name": "警戒",
       "name_en": "Vigil",
@@ -464,7 +464,7 @@
     },
     {
       "code": "WARD_RIPOSTE",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "BUFF",
       "name": "反击姿态",
       "name_en": "Riposte",
@@ -490,7 +490,7 @@
     },
     {
       "code": "WARD_BLIND",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "DEBUFF",
       "name": "迷灯",
       "name_en": "Dazzling lamp",
@@ -516,7 +516,7 @@
     },
     {
       "code": "WARD_LANTERN",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "HEAL",
       "name": "长灯",
       "name_en": "Long lantern",
@@ -535,7 +535,7 @@
     },
     {
       "code": "WARD_ORDERS",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "BUFF",
       "name": "守夜号令",
       "name_en": "Night watch orders",
@@ -566,7 +566,7 @@
     },
     {
       "code": "WARD_SWEEP",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "ATTACK",
       "name": "盾阵横扫",
       "name_en": "Shield sweep",
@@ -585,7 +585,7 @@
     },
     {
       "code": "WARD_BASTION",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "BUFF",
       "name": "铜墙铁壁",
       "name_en": "Bastion",
@@ -611,7 +611,7 @@
     },
     {
       "code": "EXORCISE_TALISMAN",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "ATTACK",
       "name": "符咒",
       "name_en": "Talisman",
@@ -630,7 +630,7 @@
     },
     {
       "code": "EXORCISE_FIRE",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "ATTACK",
       "name": "净火",
       "name_en": "Cleansing fire",
@@ -656,7 +656,7 @@
     },
     {
       "code": "EXORCISE_CALM",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "DEBUFF",
       "name": "镇魂",
       "name_en": "Soul calm",
@@ -682,7 +682,7 @@
     },
     {
       "code": "EXORCISE_BURN",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "DOT",
       "name": "焚符",
       "name_en": "Burning talisman",
@@ -702,7 +702,7 @@
     },
     {
       "code": "EXORCISE_THUNDER",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "ATTACK",
       "name": "引雷",
       "name_en": "Draw thunder",
@@ -721,7 +721,7 @@
     },
     {
       "code": "EXORCISE_BREATH",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "RESTORE",
       "name": "回气",
       "name_en": "Recover breath",
@@ -747,7 +747,7 @@
     },
     {
       "code": "EXORCISE_PURGE",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "ATTACK",
       "name": "净世真火",
       "name_en": "Purifying flame",
@@ -766,7 +766,7 @@
     },
     {
       "code": "EXORCISE_EDICT",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "ATTACK",
       "name": "天师敕令",
       "name_en": "Celestial edict",
@@ -811,7 +811,7 @@
     },
     {
       "code": "WARD_SILENCE",
-      "school": "WARD",
+      "school": "DEFENSE",
       "type": "DEBUFF",
       "name": "禁声诀",
       "name_en": "Quiet seal",
@@ -837,7 +837,7 @@
     },
     {
       "code": "EXORCISE_STUN",
-      "school": "EXORCISE",
+      "school": "MAGIC",
       "type": "DEBUFF",
       "name": "定身咒",
       "name_en": "Binding charm",
@@ -860,6 +860,318 @@
       "per_level_bp": 0,
       "cast_ms": 1000,
       "target": "SINGLE"
+    },
+    {
+      "code": "MELEE_CLEAVE",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "劈砍",
+      "name_en": "Cleave",
+      "desc": "抡起兵器正面劈下，伤害为普攻的 140%。",
+      "desc_en": "A heavy downward cut.",
+      "icon": "🪓",
+      "mp": 12,
+      "power_bp": 14000,
+      "req_level": 1,
+      "per_level_bp": 500,
+      "cast_ms": 1100,
+      "target": "SINGLE",
+      "cd_ms": 3000,
+      "recover_ms": 0,
+      "duration_ms": 0
+    },
+    {
+      "code": "MELEE_RUPTURE",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "破甲重击",
+      "name_en": "Armor breaker",
+      "desc": "砸开护甲，伤害 120% 且本击无视四成物抗。",
+      "desc_en": "Cracks the guard and ignores part of the armor.",
+      "icon": "🔨",
+      "mp": 16,
+      "power_bp": 12000,
+      "req_level": 13,
+      "per_level_bp": 500,
+      "cast_ms": 1400,
+      "target": "SINGLE",
+      "cd_ms": 5000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "PIERCE",
+          "value_bp": 4000,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "MELEE_BLEED",
+      "school": "MELEE",
+      "type": "DOT",
+      "name": "割裂",
+      "name_en": "Rend",
+      "desc": "划开一道长口，四秒内持续掉血。",
+      "desc_en": "A deep cut that keeps bleeding for four seconds.",
+      "icon": "🩸",
+      "mp": 16,
+      "power_bp": 1800,
+      "req_level": 13,
+      "per_level_bp": 250,
+      "cast_ms": 1500,
+      "target": "SINGLE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 4000,
+      "dot_kind": "DAMAGE"
+    },
+    {
+      "code": "MELEE_TRIP",
+      "school": "MELEE",
+      "type": "DEBUFF",
+      "name": "扫堂腿",
+      "name_en": "Sweep the leg",
+      "desc": "扫倒对手，攻速降低 35%。",
+      "desc_en": "Knocks the foe off balance.",
+      "icon": "🦵",
+      "mp": 14,
+      "power_bp": 0,
+      "req_level": 13,
+      "per_level_bp": 200,
+      "cast_ms": 900,
+      "target": "SINGLE",
+      "cd_ms": 7000,
+      "recover_ms": 0,
+      "duration_ms": 4000,
+      "effects": [
+        {
+          "stat": "SPEED",
+          "value_bp": -3500,
+          "duration_ms": 4000
+        }
+      ]
+    },
+    {
+      "code": "MELEE_TAUNT",
+      "school": "MELEE",
+      "type": "DEBUFF",
+      "name": "破绽",
+      "name_en": "Opening",
+      "desc": "逼出对手破绽，其受到的伤害提高 20%。",
+      "desc_en": "Leaves the foe open to heavier blows.",
+      "icon": "🎯",
+      "mp": 14,
+      "power_bp": 0,
+      "req_level": 25,
+      "per_level_bp": 250,
+      "cast_ms": 800,
+      "target": "SINGLE",
+      "cd_ms": 9000,
+      "recover_ms": 0,
+      "duration_ms": 5000,
+      "effects": [
+        {
+          "stat": "EXPOSE",
+          "value_bp": 2000,
+          "duration_ms": 5000
+        }
+      ]
+    },
+    {
+      "code": "MELEE_BLADE",
+      "school": "MELEE",
+      "type": "DOT",
+      "name": "刀风",
+      "name_en": "Blade wind",
+      "desc": "刀风缠身，三秒内持续造成伤害。",
+      "desc_en": "A whirling cut that lingers for three seconds.",
+      "icon": "🌪️",
+      "mp": 16,
+      "power_bp": 5000,
+      "req_level": 25,
+      "per_level_bp": 400,
+      "cast_ms": 1300,
+      "target": "SINGLE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 3000,
+      "dot_kind": "DAMAGE"
+    },
+    {
+      "code": "MELEE_WHIRL",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "旋风斩",
+      "name_en": "Whirlwind",
+      "desc": "旋身横扫，对全部敌人造成 120% 伤害。",
+      "desc_en": "A spinning slash across every foe.",
+      "icon": "🌀",
+      "mp": 26,
+      "power_bp": 12000,
+      "req_level": 25,
+      "per_level_bp": 500,
+      "cast_ms": 2200,
+      "target": "ALL",
+      "cd_ms": 7000,
+      "recover_ms": 1000,
+      "duration_ms": 0
+    },
+    {
+      "code": "MELEE_EXECUTE",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "斩首",
+      "name_en": "Execution",
+      "desc": "蓄力斩落，对全部敌人造成 200% 伤害且本击更容易暴击。",
+      "desc_en": "A finishing blow across every foe.",
+      "icon": "⚔️",
+      "mp": 32,
+      "power_bp": 20000,
+      "req_level": 50,
+      "per_level_bp": 700,
+      "cast_ms": 2800,
+      "target": "ALL",
+      "cd_ms": 9000,
+      "recover_ms": 1000,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "CRIT",
+          "value_bp": 2500,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "PASSIVE_IRONBODY",
+      "school": "PASSIVE",
+      "type": "PASSIVE",
+      "name": "铁骨",
+      "name_en": "Iron bones",
+      "desc": "常驻：受到的伤害降低 6%。",
+      "desc_en": "Always on: damage taken is reduced by 6%.",
+      "icon": "🛡️",
+      "mp": 0,
+      "power_bp": 0,
+      "req_level": 1,
+      "per_level_bp": 150,
+      "cast_ms": 1000,
+      "target": "SINGLE",
+      "cd_ms": 1000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "DEFENSE",
+          "value_bp": 600,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "PASSIVE_KEEN",
+      "school": "PASSIVE",
+      "type": "PASSIVE",
+      "name": "锐目",
+      "name_en": "Keen eyes",
+      "desc": "常驻：命中提高。",
+      "desc_en": "Always on: improves accuracy.",
+      "icon": "👁️",
+      "mp": 0,
+      "power_bp": 0,
+      "req_level": 1,
+      "per_level_bp": 120,
+      "cast_ms": 1000,
+      "target": "SINGLE",
+      "cd_ms": 1000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "HIT",
+          "value_bp": 500,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "PASSIVE_SWIFT",
+      "school": "PASSIVE",
+      "type": "PASSIVE",
+      "name": "疾行",
+      "name_en": "Swift step",
+      "desc": "常驻：出手更快。",
+      "desc_en": "Always on: acts a little faster.",
+      "icon": "💨",
+      "mp": 0,
+      "power_bp": 0,
+      "req_level": 13,
+      "per_level_bp": 100,
+      "cast_ms": 1000,
+      "target": "SINGLE",
+      "cd_ms": 1000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "SPEED",
+          "value_bp": 400,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "PASSIVE_CRUEL",
+      "school": "PASSIVE",
+      "type": "PASSIVE",
+      "name": "破锋",
+      "name_en": "Keen edge",
+      "desc": "常驻：暴击提高。",
+      "desc_en": "Always on: improves critical chance.",
+      "icon": "🗡️",
+      "mp": 0,
+      "power_bp": 0,
+      "req_level": 25,
+      "per_level_bp": 120,
+      "cast_ms": 1000,
+      "target": "SINGLE",
+      "cd_ms": 1000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "CRIT",
+          "value_bp": 500,
+          "duration_ms": 1000
+        }
+      ]
+    },
+    {
+      "code": "PASSIVE_BLOOD",
+      "school": "PASSIVE",
+      "type": "PASSIVE",
+      "name": "嗜血",
+      "name_en": "Bloodthirst",
+      "desc": "常驻：攻击回复少量生命。",
+      "desc_en": "Always on: attacks restore a little health.",
+      "icon": "🩸",
+      "mp": 0,
+      "power_bp": 0,
+      "req_level": 25,
+      "per_level_bp": 30,
+      "cast_ms": 1000,
+      "target": "SINGLE",
+      "cd_ms": 1000,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "effects": [
+        {
+          "stat": "LIFESTEAL",
+          "value_bp": 100,
+          "duration_ms": 1000
+        }
+      ]
     }
   ]
 }

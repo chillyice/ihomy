@@ -80,18 +80,25 @@ class HomesteadBattleSkillTest {
     }
 
     @Test
-    void contentShipsSixCommonEightPerSchoolBooksAndMonsterTemplates() {
+    void contentShipsCommonWeaponSharedPassiveSchoolsBooksAndMonsterTemplates() {
         List<BattleSkillDef> skills = CONTENT.battleSkills();
-        assertEquals(33, skills.size());
+        assertEquals(46, skills.size());
         assertEquals(7, skills.stream().filter(def -> "COMMON".equals(def.school())).count());
-        for (String school : List.of("HUNT", "WARD", "EXORCISE")) {
-            assertEquals("HUNT".equals(school) ? 8 : 9, skills.stream().filter(def -> school.equals(def.school())).count(), school);
+        for (String school : List.of("MELEE", "RANGED", "MAGIC", "DEFENSE")) {
+            assertEquals(
+                    "MELEE".equals(school) || "RANGED".equals(school) ? 8 : 9,
+                    skills.stream().filter(def -> school.equals(def.school())).count(), school);
         }
-        assertTrue(CONTENT.battleSkillsOf("WARD").stream().anyMatch(def -> "COMMON_STRIKE".equals(def.code())));
-        assertEquals(16, CONTENT.battleSkillsOf("WARD").size(), "6 通用 + 8 本流派");
-        assertEquals(List.of(1, 13, 25, 50), CONTENT.battleSkillsOf("HUNT").stream()
-                .filter(def -> "HUNT".equals(def.school())).map(BattleSkillDef::reqLevel).distinct().toList(),
-                "每门流派四档门槛");
+        assertEquals(5, skills.stream().filter(def -> "PASSIVE".equals(def.school())).count());
+        assertTrue(CONTENT.battleSkillsOf("MELEE").stream().anyMatch(def -> "COMMON_STRIKE".equals(def.code())));
+        assertEquals(24, CONTENT.battleSkillsOf("MELEE").size(), "8 本流派 + 9 防御 + 7 通用");
+        assertEquals(7, CONTENT.battleSkillsOf("DEFENSE").stream()
+                .filter(def -> "COMMON".equals(def.school())).count());
+        assertEquals(List.of(1, 13, 25, 50), CONTENT.battleSkillsOf("MELEE").stream()
+                .filter(def -> "MELEE".equals(def.school())).map(BattleSkillDef::reqLevel).distinct().toList(),
+                "每门武器流派四档门槛");
+        assertEquals(5, CONTENT.passiveBattleSkills().size());
+        assertTrue(CONTENT.passiveBattleSkills().stream().allMatch(def -> "PASSIVE".equals(def.type())));
 
         for (BattleSkillDef def : skills) {
             assertTrue(def.castMs() >= 500 && def.castMs() <= 5000, def.code() + " 读条时长越界");
@@ -102,8 +109,8 @@ class HomesteadBattleSkillTest {
             assertEquals(0, book.sellPrice(), "技能书不出售: " + def.code());
         }
 
-        assertEquals(List.of("HUNT_RAIN", "HUNT_KING", "WARD_SWEEP", "EXORCISE_PURGE"), skills.stream()
-                .filter(BattleSkillDef::aoe).map(BattleSkillDef::code).toList(), "群体技能名单");
+        assertEquals(List.of("HUNT_RAIN", "HUNT_KING", "WARD_SWEEP", "EXORCISE_PURGE", "MELEE_WHIRL", "MELEE_EXECUTE"),
+                skills.stream().filter(BattleSkillDef::aoe).map(BattleSkillDef::code).toList(), "群体技能名单");
         assertEquals(BattleSkillDef.DOT_POISON, CONTENT.battleSkill("HUNT_POISON").dotKind());
         assertEquals(BattleSkillDef.DOT_BURN, CONTENT.battleSkill("EXORCISE_BURN").dotKind());
         assertEquals(BattleSkillDef.DOT_DAMAGE, CONTENT.battleSkill("HUNT_HOUND").dotKind());

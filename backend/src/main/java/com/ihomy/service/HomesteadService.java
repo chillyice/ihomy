@@ -1462,13 +1462,13 @@ public class HomesteadService {
     }
 
     /**
-     * 技能栏快照:三个流派各自当前的槽位顺序与触发条件(空栏不写);全空返回 null,
+     * 技能栏快照:三个武器流派各自当前的槽位顺序与触发条件(空栏不写);全空返回 null,
      * 表示这套配装不携带技能栏,应用时不动当前技能栏。
      */
     private String combatSnapshot(Profile profile) {
         Map<String, Object> data = new LinkedHashMap<>();
         for (String school : HomesteadCombatBook.SCHOOLS) {
-            List<String> slots = profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel());
+            List<String> slots = profile.combatBook.slotsOf(school, content, profile.professions.levelOf(school));
             if (slots.isEmpty()) {
                 continue;
             }
@@ -1498,14 +1498,21 @@ public class HomesteadService {
         if (data == null || data.isEmpty()) {
             return;
         }
+        // 旧快照按 HUNT/WARD/EXORCISE 存:狩猎→远程、驱邪→道法;旧守夜栏是防御技能,不再单独成栏
+        Map<String, Object> bars = new LinkedHashMap<>();
+        for (var entry : data.entrySet()) {
+            String school = HomesteadCombatBook.migrateSchool(entry.getKey());
+            if (HomesteadCombatBook.SCHOOLS.contains(school) && !bars.containsKey(school)) {
+                bars.put(school, entry.getValue());
+            }
+        }
         boolean changed = false;
         for (String school : HomesteadCombatBook.SCHOOLS) {
-            if (!(data.get(school) instanceof Map<?, ?> saved)) {
+            if (!(bars.get(school) instanceof Map<?, ?> saved)) {
                 continue;
             }
             List<?> rawSlots = saved.get("slots") instanceof List<?> list ? list : List.of();
             List<?> rawTriggers = saved.get("triggers") instanceof List<?> list ? list : List.of();
-            int level = skillOf(profile, school).getLevel();
             List<String> codes = new ArrayList<>();
             List<HomesteadCombatBook.Trigger> triggers = new ArrayList<>();
             for (int i = 0; i < rawSlots.size() && codes.size() < HomesteadCombatBook.MAX_SLOTS; i++) {
@@ -1513,8 +1520,8 @@ public class HomesteadService {
                     continue;
                 }
                 BattleSkillDef def = content.battleSkill(code);
-                if (def == null || !(school.equals(def.school()) || BattleSkillDef.SCHOOL_COMMON.equals(def.school()))
-                        || def.reqLevel() > level || !profile.combatBook.learned(code)) {
+                if (!HomesteadCombatBook.usableInBar(def, school)
+                        || def.reqLevel() > skillGate(profile, def) || !profile.combatBook.learned(code)) {
                     continue;
                 }
                 HomesteadCombatBook.Trigger trigger = HomesteadCombatBook.Trigger.ALWAYS;
@@ -2745,7 +2752,7 @@ public class HomesteadService {
         var quest = boardQuest(profile, row, nz(row.getSpawnEpoch()), buildingLevel(profile, HomesteadConst.TASK_DESK),
                 questAccess(profile, Instant.now().toEpochMilli()));
         if (quest == null) throw new BizException(ResultCode.BAD_REQUEST, "这条委托还不能挂屏蔽牌");
-        boolean combat = HomesteadCombatBook.SCHOOLS.contains(quest.skill());
+        boolean combat = SkillDef.KIND_COMBAT.equals(skillKind(quest.skill()));
         if (combat && profile.upgrades.getOrDefault("COMBAT_BLOCK", 0) == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "请先解锁战斗屏蔽");
         }
@@ -3470,10 +3477,10 @@ public class HomesteadService {
         // 旧台阶 1/4/7/9 的「4」等于四阶素材，新台阶 1/3/5/7/9 里是 5；在途研习跨版本完成也在这里归正
         if (Integer.valueOf(4).equals(player.getGearCraftTier())) player.setGearCraftTier(5);
         ensureRows(profile, userId);
-        // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后);全新档不补
-        profile.combatBook.materialize(content, code -> skillOf(profile, code).getLevel());
         int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
         profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile));
+        // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后);全新档不补
+        profile.combatBook.materialize(content, profile.professions::levelOf);
         if (profile.professions.migrated()) {
             HomesteadVitals vitals = profile.campaign.vitals;
             if (vitals != null) {
@@ -3744,7 +3751,7 @@ public class HomesteadService {
                 rareSince,
                 action.battle() == null ? null : combatLoadout(profile));
         settle = HomesteadEngine.settle(input, content, action.battle() == null ? null : (level, bp, seed, at) -> {
-            beginBattle(profile, "WORK", null, action.code(), action.skill(), at);
+            beginBattle(profile, "WORK", null, action.code(), battleSchool(input.loadout()), at);
             return fight(profile, action, input.loadout(), bp, seed, HomesteadDuel.maxHp(input.loadout()), at, false,
                     ActionDef.BATTLE_BOSS.equals(action.battle().kind()), HomesteadTier.of(action.level()),
                     HomesteadDuel.MAX_EVENTS).outcome();
@@ -3901,7 +3908,7 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 保存某流派的技能栏顺序(最多 5 个、只能放已解锁且同流派的技能;空列表=恢复默认) */
+    /** 保存某个武器流派的技能栏顺序(最多 5 个、只能放已学会且已解锁的本流派/防御/通用技能;空列表=恢复默认) */
     @Transactional
     public Map<String, Object> saveCombatSlots(Long userId, Long familyId, String school, List<String> slots, String opId) {
         return saveCombatSlots(userId, familyId, school, slots, null, opId);
@@ -3915,7 +3922,6 @@ public class HomesteadService {
         if (!HomesteadCombatBook.SCHOOLS.contains(school)) {
             throw new BizException(ResultCode.BAD_REQUEST, "没有这个流派");
         }
-        int schoolLevel = skillOf(profile, school).getLevel();
         List<String> codes = slots == null ? List.of() : slots;
         if (triggers != null) {
             if (triggers.size() > codes.size()) throw new BizException(ResultCode.BAD_REQUEST, "触发条件超出技能栏");
@@ -3932,10 +3938,10 @@ public class HomesteadService {
         Set<String> seen = new HashSet<>();
         for (String code : codes) {
             BattleSkillDef def = content.battleSkill(code);
-            if (def == null || !(school.equals(def.school()) || BattleSkillDef.SCHOOL_COMMON.equals(def.school()))) {
-                throw new BizException(ResultCode.BAD_REQUEST, "这个技能不属于本流派");
+            if (!HomesteadCombatBook.usableInBar(def, school)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这个技能不能放进这个技能栏");
             }
-            if (def.reqLevel() > schoolLevel) {
+            if (def.reqLevel() > skillGate(profile, def)) {
                 throw new BizException(ResultCode.BAD_REQUEST, "这个技能还没有解锁");
             }
             if (!profile.combatBook.learned(code)) {
@@ -3955,8 +3961,8 @@ public class HomesteadService {
     }
 
     /**
-     * 用技能书学一个主动技能:书在背包里(学会扣 1 本),还要满足流派等级门槛。
-     * 通用技能按三门战斗技能里最高的一门算门槛;学会后才能在技能栏里排上。
+     * 用技能书学一个技能:书在背包里(学会扣 1 本),还要满足对应流派的等级门槛。
+     * 近战/远程/道法看各自那一维;防御看气;通用看三门武器流派里最高的一门;被动看战斗等级。
      */
     @Transactional
     public Map<String, Object> learnCombatSkill(Long userId, Long familyId, String code, String opId) {
@@ -3969,13 +3975,10 @@ public class HomesteadService {
         if (profile.combatBook.learned(code)) {
             throw new BizException(ResultCode.BAD_REQUEST, "这个技能已经学会了");
         }
-        int gate = BattleSkillDef.SCHOOL_COMMON.equals(def.school())
-                ? HomesteadCombatBook.SCHOOLS.stream().mapToInt(row -> skillOf(profile, row).getLevel()).max().orElse(1)
-                : skillOf(profile, def.school()).getLevel();
+        int gate = skillGate(profile, def);
         if (def.reqLevel() > gate) {
             throw new BizException(ResultCode.BAD_REQUEST,
-                    (BattleSkillDef.SCHOOL_COMMON.equals(def.school()) ? "三门战斗技能" : "这门战斗技能")
-                            + "要到 " + def.reqLevel() + " 级才能学这个技能");
+                    skillGateLabel(def) + "要到 " + def.reqLevel() + " 级才能学这个技能");
         }
         String book = HomesteadCombatBook.bookCode(code);
         boolean owned = profile.items.stream().anyMatch(row -> book.equals(row.getItemCode()) && nz(row.getQty()) > 0);
@@ -4683,7 +4686,7 @@ public class HomesteadService {
     private HomesteadDuel.BattleReport fight(Profile profile, ActionDef target, HomesteadDuel.Loadout gear,
                                              int powerBp, long seed, long max, long at, boolean finalBoss, boolean boss,
                                              int tier, int maxEvents) {
-        var plan = battlePlan(profile, battleSchool(target.skill()), gear, target.battle().power());
+        var plan = battlePlan(profile, HomesteadProfessions.schoolOf(gear.weapon()), gear, target.battle().power());
         var foe = new HomesteadDuel.Foe(target.battle(), finalBoss, monsterSlots(target.battle()), 10000);
         return fight(profile, List.of(foe), target.code(), target.battle().name(), powerBp, plan, gear,
                 seed, max, at, boss, tier, maxEvents);
@@ -4711,9 +4714,9 @@ public class HomesteadService {
         return report;
     }
 
-    /** 战斗流派 = 对战动作所属的生活技能;不是三个战斗技能之一就按通用技能栏打 */
-    private static String battleSchool(String skill) {
-        return HomesteadCombatBook.SCHOOLS.contains(skill) ? skill : null;
+    /** 战斗流派 = 出战武器的攻击方式组(空手按近战);战斗技能栏跟着它走,动作所属生活技能不再参与 */
+    private static String battleSchool(HomesteadDuel.Loadout gear) {
+        return HomesteadProfessions.schoolOf(gear == null ? null : gear.weapon());
     }
 
     /** 一只怪按模板能用的主动技能(与所在波的其他怪无关) */
@@ -4726,33 +4729,42 @@ public class HomesteadService {
     }
 
     /**
-     * 本场的主动技能配置:玩家按自己编排的技能栏(只带已习得且已解锁的),怪物技能挂在各自模板上,
-     * 双方都有蓝条;敌方蓝量上限取本波战力最高的那只。
+     * 本场的主动技能配置:玩家按出战武器流派取技能栏(只带已习得且已解锁的本流派/防御/通用技能),
+     * 被动技能学会即常驻、单独传给对局引擎;怪物技能挂在各自模板上,双方都有蓝条;
+     * 敌方蓝量上限取本波战力最高的那只。
      */
     private HomesteadDuel.BattlePlan battlePlan(Profile profile, String school, HomesteadDuel.Loadout gear, int enemyPower) {
         List<HomesteadDuel.SkillSlot> slots = new ArrayList<>();
         if (school != null) {
-            for (String code : profile.combatBook.slotsOf(school, content, skillOf(profile, school).getLevel())) {
+            int schoolLevel = profile.professions.levelOf(school);
+            for (String code : profile.combatBook.slotsOf(school, content, schoolLevel)) {
                 BattleSkillDef def = content.battleSkill(code);
-                if (def != null && profile.combatBook.learned(code)) {
+                if (def != null && HomesteadCombatBook.usableInBar(def, school) && profile.combatBook.learned(code)) {
                     slots.add(new HomesteadDuel.SkillSlot(def, profile.combatBook.levelOf(code), profile.combatBook.triggerOf(school, code)));
                 }
             }
         }
-        return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), List.of(),
+        List<HomesteadDuel.SkillSlot> passives = new ArrayList<>();
+        for (BattleSkillDef def : content.passiveBattleSkills()) {
+            if (profile.combatBook.learned(def.code())) {
+                passives.add(new HomesteadDuel.SkillSlot(def, profile.combatBook.levelOf(def.code()), HomesteadCombatBook.Trigger.ALWAYS));
+            }
+        }
+        return new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(slots), List.of(), passives,
                 HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(enemyPower));
     }
 
     /**
-     * 从还没学会的主动技能里挑一本技能书。门槛低的权重更高(1 票 / 2 票 / 3 票),
-     * school=null 时三门流派与通用技能都能出;全都学会了返回 null(不再掉重复的书)。
+     * 从还没学会的技能里挑一本技能书。门槛低的权重更高(1 票 / 2 票 / 3 票),
+     * school=null 时所有流派(含被动)都能出;school 不为空时出本流派 + 防御/通用 + 被动;
+     * 全都学会了返回 null(不再掉重复的书)。
      */
     private String rollBookDrop(Profile profile, String school, long draw) {
         var pool = new ArrayList<BattleSkillDef>();
         for (BattleSkillDef def : content.battleSkills()) {
             if (BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) continue;
-            if (school != null && !school.equals(def.school())
-                    && !BattleSkillDef.SCHOOL_COMMON.equals(def.school())) continue;
+            if (school != null && !HomesteadCombatBook.usableInBar(def, school)
+                    && !BattleSkillDef.SCHOOL_PASSIVE.equals(def.school())) continue;
             if (profile.combatBook.learned(def.code())) continue;
             int tickets = def.reqLevel() >= 50 ? 1 : def.reqLevel() >= 20 ? 2 : 3;
             for (int i = 0; i < tickets; i++) pool.add(def);
@@ -4788,7 +4800,11 @@ public class HomesteadService {
         }
     }
 
-    /** 主动技能视图:三流派的技能栏顺序、已练等级与熟练度;解锁看生活技能等级,习得看技能书 */
+    /**
+     * 战斗技能视图:三个武器流派各自一条技能栏(含防御/通用池),外加全部被动技能。
+     * 技能栏等级看七维里的对应流派,解锁门槛按流派/气/武器最高维/战斗等级分别算;
+     * 习得仍看技能书。activeSchool 是当前出战武器对应的流派(前端高亮「当前武器」)。
+     */
     private Map<String, Object> combatSkillsView(Profile profile) {
         Map<String, Long> books = new LinkedHashMap<>();
         for (HomesteadItem row : profile.items) {
@@ -4796,44 +4812,57 @@ public class HomesteadService {
         }
         List<Map<String, Object>> schools = new ArrayList<>();
         for (String school : HomesteadCombatBook.SCHOOLS) {
-            var schoolSkill = skillOf(profile, school);
-            int schoolLevel = schoolSkill.getLevel();
+            int schoolLevel = profile.professions.levelOf(school);
             List<String> order = profile.combatBook.slotsOf(school, content, schoolLevel);
             List<Map<String, Object>> skills = new ArrayList<>();
             for (BattleSkillDef def : content.battleSkillsOf(school)) {
-                int level = profile.combatBook.levelOf(def.code());
-                boolean learned = profile.combatBook.learned(def.code());
-                String book = HomesteadCombatBook.bookCode(def.code());
-                Map<String, Object> view = new LinkedHashMap<>();
-                view.put("code", def.code());
-                view.put("type", def.type());
-                view.put("unlocked", def.reqLevel() <= schoolLevel);
-                view.put("learned", learned);
-                view.put("book", book);
-                view.put("bookQty", books.getOrDefault(book, 0L));
-                view.put("reqLevel", def.reqLevel());
-                view.put("level", learned ? level : 0);
-                view.put("xp", learned ? profile.combatBook.xpOf(def.code()) : 0);
-                view.put("xpToNext", !learned || level >= content.battleMaxLevel() ? 0
-                        : content.battleXpForNextLevel(level));
-                view.put("slot", order.indexOf(def.code()));
-                skills.add(view);
+                skills.add(combatSkillRow(profile, def, books, order.indexOf(def.code())));
             }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("school", school);
             row.put("level", schoolLevel);
-            row.put("xp", nz(schoolSkill.getXp()));
-            row.put("xpToNext", schoolLevel >= content.maxLevel() ? 0 : content.xpForNextLevel(schoolLevel));
+            row.put("xp", profile.professions.xpOf(school));
+            row.put("xpToNext", profile.professions.xpToNext(school, content));
             row.put("order", order);
             row.put("triggers", order.stream().map(code -> profile.combatBook.triggerOf(school, code)).toList());
             row.put("skills", skills);
             schools.add(row);
         }
+        List<Map<String, Object>> passives = new ArrayList<>();
+        for (BattleSkillDef def : content.passiveBattleSkills()) {
+            passives.add(combatSkillRow(profile, def, books, -1));
+        }
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("maxLevel", content.battleMaxLevel());
         view.put("maxSlots", HomesteadCombatBook.MAX_SLOTS);
+        view.put("activeSchool", HomesteadProfessions.schoolOf(equippedWeapon(profile)));
         view.put("schools", schools);
+        view.put("passives", passives);
         view.put("levelUps", profile.combatBook.takeLevelUps());
+        return view;
+    }
+
+    /** 技能行:解锁看对应维度的门槛,习得看技能书,等级/熟练度只对已学会的技能展示 */
+    private Map<String, Object> combatSkillRow(Profile profile, BattleSkillDef def,
+                                               Map<String, Long> books, int slot) {
+        boolean learned = profile.combatBook.learned(def.code());
+        int level = profile.combatBook.levelOf(def.code());
+        String book = HomesteadCombatBook.bookCode(def.code());
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("code", def.code());
+        view.put("school", def.school());
+        view.put("type", def.type());
+        view.put("unlocked", def.reqLevel() <= skillGate(profile, def));
+        view.put("learned", learned);
+        view.put("book", book);
+        view.put("bookQty", books.getOrDefault(book, 0L));
+        view.put("reqLevel", def.reqLevel());
+        view.put("gate", skillGate(profile, def));
+        view.put("level", learned ? level : 0);
+        view.put("xp", learned ? profile.combatBook.xpOf(def.code()) : 0);
+        view.put("xpToNext", !learned || level >= content.battleMaxLevel() ? 0
+                : content.battleXpForNextLevel(level));
+        view.put("slot", slot);
         return view;
     }
 
@@ -5001,7 +5030,7 @@ public class HomesteadService {
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         String equipment = null;
         long winsBefore = nz(profile.player.getTotalWins());
-        beginBattle(profile, "DUNGEON", regionCode, monster, region.skill(), at);
+        beginBattle(profile, "DUNGEON", regionCode, monster, battleSchool(loadout), at);
         for (List<String> group : roster) {
             int count = group.size();
             boolean lastWave = waves.size() + 1 == roster.size();
@@ -5020,7 +5049,7 @@ public class HomesteadService {
             }
             ActionDef lead = content.action(group.getFirst());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
-            var plan = battlePlan(profile, battleSchool(region.skill()), loadout, power);
+            var plan = battlePlan(profile, battleSchool(loadout), loadout, power);
             String name = count == 1 ? lead.battle().name() : lead.battle().name() + " ×" + count;
             var outcome = fight(profile, foes, lead.code(), name, powerBp, plan, loadout,
                     waveSeed, max, at, boss, region.tier(), HomesteadDuel.MAX_EVENTS).outcome();
@@ -5063,7 +5092,7 @@ public class HomesteadService {
             int bookPpm = (boss ? 100_000 : 25_000) * (region.deep() ? 2 : 1);
             long bookDraw = HomesteadEngine.mix64(waveSeed ^ 0x51ED270B1D5F3A09L);
             if (Long.remainderUnsigned(bookDraw, 1_000_000L) < (long) bookPpm * grade.rareBp() / 10000) {
-                String book = rollBookDrop(profile, region.skill(), bookDraw >>> 20);
+                String book = rollBookDrop(profile, battleSchool(loadout), bookDraw >>> 20);
                 if (book != null) loot.merge(book, 1L, Long::sum);
             }
         }
@@ -5473,8 +5502,14 @@ public class HomesteadService {
             try {
                 Map<String, Object> data = objectMapper.readValue(raw, new TypeReference<Map<String, Object>>() {});
                 for (String school : HomesteadCombatBook.SCHOOLS) {
-                    int count = data.get(school) instanceof Map<?, ?> row
-                            && row.get("slots") instanceof List<?> slots ? slots.size() : 0;
+                    int count = 0;
+                    for (var entry : data.entrySet()) {
+                        if (!school.equals(HomesteadCombatBook.migrateSchool(entry.getKey()))) continue;
+                        if (entry.getValue() instanceof Map<?, ?> row
+                                && row.get("slots") instanceof List<?> slots) {
+                            count = Math.max(count, slots.size());
+                        }
+                    }
                     out.put(school, count);
                     total += count;
                 }
@@ -6955,6 +6990,32 @@ public class HomesteadService {
         fallback.setXp(0L);
         profile.skills.add(fallback);
         return fallback;
+    }
+
+    /**
+     * 技能解锁门槛:近战/远程/道法看各自那一维;防御看气;通用看三门武器流派里最高的一维;
+     * 被动看战斗等级。地图只决定打什么怪、掉什么,不再参与技能解锁。
+     */
+    private static int skillGate(Profile profile, BattleSkillDef def) {
+        var professions = profile.professions;
+        return switch (def.school()) {
+            case BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED, BattleSkillDef.SCHOOL_MAGIC ->
+                    professions.levelOf(def.school());
+            case BattleSkillDef.SCHOOL_DEFENSE -> professions.levelOf("QI");
+            case BattleSkillDef.SCHOOL_PASSIVE -> professions.combatLevel();
+            default -> HomesteadCombatBook.SCHOOLS.stream().mapToInt(professions::levelOf).max().orElse(1);
+        };
+    }
+
+    private static String skillGateLabel(BattleSkillDef def) {
+        return switch (def.school()) {
+            case BattleSkillDef.SCHOOL_MELEE -> "近战";
+            case BattleSkillDef.SCHOOL_RANGED -> "远程";
+            case BattleSkillDef.SCHOOL_MAGIC -> "道法";
+            case BattleSkillDef.SCHOOL_DEFENSE -> "气";
+            case BattleSkillDef.SCHOOL_PASSIVE -> "战斗等级";
+            default -> "三门武器流派";
+        };
     }
 
     private int toolTier(Profile profile, ActionDef action) {

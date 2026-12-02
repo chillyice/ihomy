@@ -31,7 +31,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(22, CONTENT.skills().size());
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(519, CONTENT.items().size(), "431 主表 + 33 技能书 + 54 地区特产 + 任务水晶");
+        assertEquals(532, CONTENT.items().size(), "431 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
         assertEquals(360 + 49 + 108, CONTENT.actions().size());
         assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(107, CONTENT.equipment().size());

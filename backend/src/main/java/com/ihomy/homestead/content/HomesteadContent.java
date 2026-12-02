@@ -694,13 +694,13 @@ public class HomesteadContent {
     }
 
     /**
-     * 主动战斗技能规则:通用恰好 6 门、每流派至少 6 门,冷却/蓝耗/门槛合法,
-     * 增益条目只能引用引擎认识的属性;怪物模板按 battle.kind 使用,重击/硬甲/汲取必须齐全。
+     * 战斗技能规则:通用恰好 7 门、三个武器流派与防御各至少 6 门、被动至少 3 门;
+     * 冷却/蓝耗/门槛合法,增益条目只能引用引擎认识的属性;怪物模板按 battle.kind 使用。
      */
     private void validateBattleSkills() {
         Set<String> types = Set.of(BattleSkillDef.TYPE_ATTACK, BattleSkillDef.TYPE_HEAL,
                 BattleSkillDef.TYPE_RESTORE, BattleSkillDef.TYPE_BUFF, BattleSkillDef.TYPE_DEBUFF,
-                BattleSkillDef.TYPE_DOT);
+                BattleSkillDef.TYPE_DOT, BattleSkillDef.TYPE_PASSIVE);
         Set<String> stats = Set.of(BattleSkillDef.STAT_SPEED, BattleSkillDef.STAT_ATTACK,
                 BattleSkillDef.STAT_DEFENSE, BattleSkillDef.STAT_EVADE, BattleSkillDef.STAT_CRIT,
                 BattleSkillDef.STAT_GUARD, BattleSkillDef.STAT_REFLECT, BattleSkillDef.STAT_EXPOSE,
@@ -714,8 +714,9 @@ public class HomesteadContent {
         Map<String, Integer> previousReq = new HashMap<>();
         for (BattleSkillDef def : battleSkills) {
             validateBattleSkill(def, types, stats, false);
-            if (!Set.of(BattleSkillDef.SCHOOL_COMMON, BattleSkillDef.SCHOOL_HUNT,
-                    BattleSkillDef.SCHOOL_WARD, BattleSkillDef.SCHOOL_EXORCISE).contains(def.school())) {
+            if (!Set.of(BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED,
+                    BattleSkillDef.SCHOOL_MAGIC, BattleSkillDef.SCHOOL_DEFENSE,
+                    BattleSkillDef.SCHOOL_COMMON, BattleSkillDef.SCHOOL_PASSIVE).contains(def.school())) {
                 throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " school=" + def.school());
             }
             counts.merge(def.school(), 1, Integer::sum);
@@ -728,11 +729,14 @@ public class HomesteadContent {
         if (counts.getOrDefault(BattleSkillDef.SCHOOL_COMMON, 0) != 7) {
             throw new IllegalStateException("homestead content 非法:通用战斗技能应为 7 门");
         }
-        for (String school : List.of(BattleSkillDef.SCHOOL_HUNT, BattleSkillDef.SCHOOL_WARD,
-                BattleSkillDef.SCHOOL_EXORCISE)) {
+        for (String school : List.of(BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED,
+                BattleSkillDef.SCHOOL_MAGIC, BattleSkillDef.SCHOOL_DEFENSE)) {
             if (counts.getOrDefault(school, 0) < 6) {
                 throw new IllegalStateException("homestead content 非法:流派 " + school + " 战斗技能少于 6 门");
             }
+        }
+        if (counts.getOrDefault(BattleSkillDef.SCHOOL_PASSIVE, 0) < 3) {
+            throw new IllegalStateException("homestead content 非法:被动技能少于 3 门");
         }
         for (BattleSkillDef def : monsterSkills) {
             validateBattleSkill(def, types, stats, true);
@@ -767,6 +771,10 @@ public class HomesteadContent {
     private void validateBattleSkill(BattleSkillDef def, Set<String> types, Set<String> stats, boolean monster) {
         if (!types.contains(def.type())) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " type=" + def.type());
+        }
+        boolean passive = BattleSkillDef.TYPE_PASSIVE.equals(def.type());
+        if (passive != BattleSkillDef.SCHOOL_PASSIVE.equals(def.school()) || (monster && passive)) {
+            throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 被动类型与流派不匹配");
         }
         if (def.mp() < 0 || def.mp() > 500) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " mp 越界");
@@ -808,8 +816,8 @@ public class HomesteadContent {
                 || BattleSkillDef.TYPE_DEBUFF.equals(def.type())) && def.durationMs() <= 0) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少持续回合");
         }
-        if ((BattleSkillDef.TYPE_BUFF.equals(def.type()) || BattleSkillDef.TYPE_DEBUFF.equals(def.type()))
-                && def.effects().isEmpty()) {
+        if ((BattleSkillDef.TYPE_BUFF.equals(def.type()) || BattleSkillDef.TYPE_DEBUFF.equals(def.type())
+                || passive) && def.effects().isEmpty()) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " 缺少 effects");
         }
         for (BattleSkillDef.Effect effect : def.effects()) {
@@ -1702,13 +1710,30 @@ public class HomesteadContent {
         return level >= 1 && level <= battleXpToNext.length ? battleXpToNext[level - 1] : 0;
     }
 
-    /** 某流派可用的主动技能(通用 + 本流派),文件顺序即界面与默认技能栏顺序 */
+    /**
+     * 某个武器流派技能栏可放的主动技能:本流派在前,其次是防御,最后是通用。
+     * 被动技能不在这个池里;文件顺序即界面与默认技能栏顺序。
+     */
     public List<BattleSkillDef> battleSkillsOf(String school) {
+        if (BattleSkillDef.SCHOOL_PASSIVE.equals(school)) return List.of();
         List<BattleSkillDef> out = new ArrayList<>();
         for (BattleSkillDef def : battleSkills) {
-            if (BattleSkillDef.SCHOOL_COMMON.equals(def.school()) || def.school().equals(school)) {
-                out.add(def);
+            if (def.school().equals(school)) out.add(def);
+        }
+        for (String shared : List.of(BattleSkillDef.SCHOOL_DEFENSE, BattleSkillDef.SCHOOL_COMMON)) {
+            if (shared.equals(school)) continue;
+            for (BattleSkillDef def : battleSkills) {
+                if (shared.equals(def.school())) out.add(def);
             }
+        }
+        return List.copyOf(out);
+    }
+
+    /** 全部被动技能(学会后常驻) */
+    public List<BattleSkillDef> passiveBattleSkills() {
+        List<BattleSkillDef> out = new ArrayList<>();
+        for (BattleSkillDef def : battleSkills) {
+            if (BattleSkillDef.SCHOOL_PASSIVE.equals(def.school())) out.add(def);
         }
         return List.copyOf(out);
     }

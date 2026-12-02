@@ -193,7 +193,9 @@ export function useHomestead() {
   )
 
   const itemName = (code) => pickName(itemMap.value[code], locale.value)
-  const skillName = (code) => pickName(skillMap.value[code], locale.value)
+  const COMBAT_SCHOOLS = new Set(['MELEE', 'RANGED', 'MAGIC', 'DEFENSE', 'COMMON', 'PASSIVE'])
+  const skillName = (code) =>
+    pickName(skillMap.value[code], locale.value) || (COMBAT_SCHOOLS.has(code) ? t('games.homestead.battle.schools.' + code) : '')
   /** 工具按当前阶取名:names[tier-1],未配置或越界回退基础名(tier 0 显示一阶名) */
   const toolName = (tool, tier = 0) => {
     if (!tool) return ''

@@ -11,6 +11,7 @@
         @click="school = row.school"
       >
         {{ skillName(row.school) }} · {{ $t('games.homestead.level', { n: row.level }) }}
+        <span v-if="row.school === activeSchool" class="cs-active">{{ $t('games.homestead.battle.skillBoard.activeWeapon') }}</span>
       </button>
     </nav>
 
@@ -57,24 +58,27 @@
         <small>{{ pool.length }}</small>
       </header>
       <p v-if="!pool.length" class="cs-note">{{ $t('games.homestead.battle.skillBoard.emptyPool') }}</p>
-      <div v-else class="cs-pool">
-        <button
-          v-for="one in pool"
-          :key="one.code"
-          type="button"
-          class="cs-tile"
-          :class="{ 'is-in': bar.includes(one.code) }"
-          draggable="true"
-          @dragstart="dragStart(one.code, bar.indexOf(one.code), $event)"
-          @dragend="dragEnd"
-          @click="openDetail(one.code)"
-        >
-          <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
-          <b>{{ skillTitleOf(one.code) }}</b>
-          <small>{{ levelText(one.code) }}</small>
-          <span v-if="bar.includes(one.code)" class="cs-tile-mark" aria-hidden="true">✓</span>
-        </button>
-      </div>
+      <template v-for="group in poolGroups" :key="group.school">
+        <p class="cs-group">{{ skillName(group.school) }}</p>
+        <div class="cs-pool">
+          <button
+            v-for="one in group.items"
+            :key="one.code"
+            type="button"
+            class="cs-tile"
+            :class="{ 'is-in': bar.includes(one.code) }"
+            draggable="true"
+            @dragstart="dragStart(one.code, bar.indexOf(one.code), $event)"
+            @dragend="dragEnd"
+            @click="openDetail(one.code)"
+          >
+            <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
+            <b>{{ skillTitleOf(one.code) }}</b>
+            <small>{{ levelText(one.code) }}</small>
+            <span v-if="bar.includes(one.code)" class="cs-tile-mark" aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </template>
     </section>
 
     <section v-if="books.length" class="cs-area">
@@ -87,6 +91,28 @@
           <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
           <b>{{ skillTitleOf(one.code) }}</b>
           <small>{{ $t('games.homestead.battle.bookQty', { n: one.bookQty }) }}</small>
+        </button>
+      </div>
+    </section>
+
+    <section v-if="passives.length" class="cs-area">
+      <header class="cs-area-head">
+        <h4>{{ $t('games.homestead.battle.skillBoard.passiveTitle') }}</h4>
+        <small>{{ $t('games.homestead.battle.skillBoard.passiveHint') }}</small>
+      </header>
+      <div class="cs-pool">
+        <button
+          v-for="one in passives"
+          :key="one.code"
+          type="button"
+          class="cs-tile"
+          :class="{ 'is-in': one.learned }"
+          @click="openDetail(one.code)"
+        >
+          <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
+          <b>{{ skillTitleOf(one.code) }}</b>
+          <small>{{ passiveText(one) }}</small>
+          <span v-if="one.learned" class="cs-tile-mark" aria-hidden="true">✓</span>
         </button>
       </div>
     </section>
@@ -117,6 +143,7 @@
           </div>
         </div>
         <p v-if="detailText" class="cs-detail-desc">{{ detailText }}</p>
+        <p v-if="isPassive" class="cs-note">{{ $t('games.homestead.battle.skillBoard.passiveHint') }}</p>
         <dl v-if="detailSkill.learned && detail" class="cs-detail-stats">
           <div>
             <dt>{{ $t('games.homestead.battle.skillBoard.mp') }}</dt>
@@ -172,10 +199,13 @@
             </button>
           </div>
         </template>
-        <template v-else-if="detailSkill.learned">
+        <template v-else-if="detailSkill.learned && !isPassive">
           <button type="button" class="hs-card-go" :disabled="bar.length >= maxSlots" @click="assign(detailCode)">
             {{ bar.length >= maxSlots ? $t('games.homestead.battle.skillBoard.full') : $t('games.homestead.battle.skillBoard.assign') }}
           </button>
+        </template>
+        <template v-else-if="isPassive && detailSkill.learned">
+          <p class="cs-note">{{ $t('games.homestead.battle.skillBoard.passiveOn') }}</p>
         </template>
         <template v-else>
           <p class="cs-note">
@@ -227,6 +257,8 @@ const props = defineProps({
 const { t, locale } = useI18n()
 
 const rows = computed(() => props.skills?.schools || [])
+const passives = computed(() => props.skills?.passives || [])
+const activeSchool = computed(() => props.skills?.activeSchool || '')
 const maxSlots = computed(() => props.skills?.maxSlots || MAX_SLOTS)
 const maxLevel = computed(() => props.skills?.maxLevel || 1)
 const school = ref('')
@@ -255,7 +287,9 @@ watch(
       if (!drafts[row.school]?.length || sameOrder(drafts[row.school], before)) loadRow(row)
       saved[row.school] = incoming
     }
-    if (!list.some((row) => row.school === school.value)) school.value = list[0]?.school || ''
+    if (!list.some((row) => row.school === school.value)) {
+      school.value = list.find((row) => row.school === activeSchool.value)?.school || list[0]?.school || ''
+    }
   },
   { immediate: true },
 )
@@ -263,13 +297,30 @@ watch(
 const currentRow = computed(() => rows.value.find((row) => row.school === school.value) || rows.value[0] || null)
 const bar = computed(() => drafts[school.value] || [])
 const savedBar = computed(() => saved[school.value] || [])
-const pool = computed(() => learnedSkills(currentRow.value))
+// 已获得的技能按「本流派 / 防御 / 通用」分组:防御与通用可以放进任意武器流派的技能栏
+const poolGroups = computed(() => {
+  const row = currentRow.value
+  if (!row) return []
+  const learned = learnedSkills(row)
+  return [row.school, 'DEFENSE', 'COMMON']
+    .map((key) => ({
+      school: key,
+      items: learned.filter((one) => (one.school || row.school) === key),
+    }))
+    .filter((group) => group.items.length)
+})
+const pool = computed(() => poolGroups.value.flatMap((group) => group.items))
 const books = computed(() => studyBooks(currentRow.value))
 const triggerFor = (code) => triggers[school.value]?.[code] || ALWAYS
 const iconOf = (code) => props.battleTable?.get(code)?.icon || '✦'
 const levelText = (code) => {
   const one = currentRow.value?.skills?.find((row) => row.code === code)
   return t('games.homestead.battle.skillBoard.level', { n: one?.level || 0 })
+}
+const passiveText = (one) => {
+  if (one.learned) return t('games.homestead.battle.skillBoard.passiveOn')
+  if (!one.unlocked) return t('games.homestead.battle.needLevel', { n: one.reqLevel })
+  return one.bookQty ? t('games.homestead.battle.learn') : t('games.homestead.battle.noBook')
 }
 
 const triggerKinds = ['ALWAYS', 'SELF_HP_BELOW', 'SELF_MP_BELOW', 'ON_CONTROL', 'FOE_BOSS']
@@ -344,7 +395,11 @@ function setThreshold(code, value) {
 const detailOpen = ref(false)
 const detailCode = ref('')
 const detail = computed(() => props.battleTable?.get(detailCode.value) || null)
-const detailSkill = computed(() => currentRow.value?.skills?.find((row) => row.code === detailCode.value) || null)
+const detailSkill = computed(() => {
+  const fromBar = currentRow.value?.skills?.find((row) => row.code === detailCode.value)
+  return fromBar || passives.value.find((row) => row.code === detailCode.value) || null
+})
+const isPassive = computed(() => detailSkill.value?.type === 'PASSIVE')
 const detailIndex = computed(() => bar.value.indexOf(detailCode.value))
 const detailTrigger = computed(() => triggerFor(detailCode.value))
 const detailText = computed(() => {
@@ -428,6 +483,22 @@ async function learn(code) {
   color: var(--color-text);
   font-weight: 700;
   box-shadow: var(--hs-lift);
+}
+.cs-active {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-brand) 18%, transparent);
+  color: var(--color-brand);
+  font-size: 10px;
+  font-weight: 600;
+}
+.cs-group {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 .cs-area {
   display: grid;

@@ -225,12 +225,17 @@ public final class HomesteadDuel {
         }
     }
 
-    /** 一场战斗的主动技能配置;NONE 表示旧口径(无蓝、无技能、无事件) */
-    public record BattlePlan(SkillBook skills, List<SkillSlot> monsterSkills, long playerMpMax, long enemyMpMax) {
-        public static final BattlePlan NONE = new BattlePlan(SkillBook.EMPTY, List.of(), 0, 0);
+    /** 一场战斗的技能配置;passives 是学会后被动的常驻效果,不进技能栏也不占出手 */
+    public record BattlePlan(SkillBook skills, List<SkillSlot> monsterSkills, List<SkillSlot> passives,
+                             long playerMpMax, long enemyMpMax) {
+        public static final BattlePlan NONE = new BattlePlan(SkillBook.EMPTY, List.of(), List.of(), 0, 0);
+        public BattlePlan(SkillBook skills, List<SkillSlot> monsterSkills, long playerMpMax, long enemyMpMax) {
+            this(skills, monsterSkills, List.of(), playerMpMax, enemyMpMax);
+        }
         public BattlePlan {
             skills = skills == null ? SkillBook.EMPTY : skills;
             monsterSkills = monsterSkills == null ? List.of() : List.copyOf(monsterSkills);
+            passives = passives == null ? List.of() : List.copyOf(passives);
         }
     }
 
@@ -391,6 +396,12 @@ public final class HomesteadDuel {
             this.enemyMaxAgg = Math.max(1, groupMax(roster));
             this.playerHp = Math.min(startingHp, playerMax);
             this.playerMp = plan.playerMpMax();
+            // 被动技能常驻:效果按技能等级放大,整场不失效(不进技能栏、不占出手)
+            for (SkillSlot slot : plan.passives()) {
+                for (BattleSkillDef.Effect effect : slot.def().effects()) {
+                    playerBuffs.add(new Buff(effect.stat(), slot.def().scaledEffect(effect, slot.level()), Integer.MAX_VALUE));
+                }
+            }
             this.attackPower = attack(gear, powerBp);
             this.defenseDamage = 10L + gear.professions().levelOf("QI");
             // 普攻按武器倍率(100 = 100%)折一次,抗性在每次出手时按目标单独结算
@@ -516,7 +527,9 @@ public final class HomesteadDuel {
                             total += target.hurt(value, now);
                         }
                     }
-                    int lifesteal = Math.min(10000, ratings.lifeStealBp() + instantValue(def, BattleSkillDef.STAT_LIFESTEAL));
+                    int lifesteal = Math.min(10000, ratings.lifeStealBp()
+                            + instantValue(def, BattleSkillDef.STAT_LIFESTEAL)
+                            + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
                     if (total > 0 && lifesteal > 0) {
                         long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
                         playerHp += restored;
@@ -589,7 +602,8 @@ public final class HomesteadDuel {
                 }
             }
             value = target.hurt(value, now);
-            long restored = Math.min(playerMax - playerHp, value * ratings.lifeStealBp() / 10000);
+            int lifesteal = Math.min(10000, ratings.lifeStealBp() + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
+            long restored = Math.min(playerMax - playerHp, value * lifesteal / 10000);
             if (restored > 0) {
                 playerHp += restored;
                 emit(EVENT_HEAL, 0, null, restored);

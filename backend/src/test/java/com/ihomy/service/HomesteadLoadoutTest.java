@@ -283,7 +283,7 @@ class HomesteadLoadoutTest {
         List<Map<String, Object>> schools = (List<Map<String, Object>>)
                 ((Map<String, Object>) state.get("combatSkills")).get("schools");
         Map<String, Object> hunt = schools.stream()
-                .filter(row -> "HUNT".equals(row.get("school"))).findFirst().orElseThrow();
+                .filter(row -> "RANGED".equals(row.get("school"))).findFirst().orElseThrow();
         assertEquals(List.of("HUNT_AIM"), hunt.get("order"), "没学会的技能不能跟着配装混进技能栏");
         @SuppressWarnings("unchecked")
         List<HomesteadCombatBook.Trigger> triggers = (List<HomesteadCombatBook.Trigger>) hunt.get("triggers");
