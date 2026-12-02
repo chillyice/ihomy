@@ -12,6 +12,26 @@ import ocean from '@/assets/games/homestead/materials-ocean.webp'
 import meadows from '@/assets/games/homestead/materials-meadows.webp'
 import summit from '@/assets/games/homestead/materials-summit.webp'
 import granary from '@/assets/games/homestead/materials-granary.webp'
+import hearth from '@/assets/games/homestead/materials-hearth.webp'
+import pantry from '@/assets/games/homestead/materials-pantry.webp'
+import teaTable from '@/assets/games/homestead/materials-tea-table.webp'
+import wineCellar from '@/assets/games/homestead/materials-wine-cellar.webp'
+import huntingLodge from '@/assets/games/homestead/materials-hunting-lodge.webp'
+import nightWatch from '@/assets/games/homestead/materials-night-watch.webp'
+import workyard from '@/assets/games/homestead/materials-workyard.webp'
+import joinery from '@/assets/games/homestead/materials-joinery.webp'
+import apothecary from '@/assets/games/homestead/materials-apothecary.webp'
+import relics from '@/assets/games/homestead/materials-relics.webp'
+import heirlooms from '@/assets/games/homestead/materials-heirlooms.webp'
+import treasures from '@/assets/games/homestead/materials-treasures.webp'
+import tradeTokens from '@/assets/games/homestead/materials-trade-tokens.webp'
+import foundryTreasures from '@/assets/games/homestead/materials-foundry-treasures.webp'
+import keepsakes from '@/assets/games/homestead/materials-keepsakes.webp'
+import workshopCharms from '@/assets/games/homestead/materials-workshop-charms.webp'
+import travellersCharms from '@/assets/games/homestead/materials-travellers-charms.webp'
+import martialLibrary from '@/assets/games/homestead/materials-martial-library.webp'
+import spiritLibrary from '@/assets/games/homestead/materials-spirit-library.webp'
+import warriorLibrary from '@/assets/games/homestead/materials-warrior-library.webp'
 
 // Each line matches one row of the painted 4 × 4 sheet.
 // prettier-ignore
@@ -99,6 +119,125 @@ const sheets = [
     'COLD_RICE', 'IMMORTAL_PEACH', 'SPIRIT_RICE', 'FINE_RICE_FLOUR',
     'WILLOW_STRIP', 'COTTON_CLOTH', 'SHRIMP_PASTE', 'IRON_SAND',
     'BUTTER', 'WHEAT_FLOUR',
+  ]],
+  [hearth, [
+    'RICE_MEAL', 'FISH_SOUP', 'MUSHROOM_STEW', 'HONEY_FRUIT',
+    'HERBAL_FEAST', 'BUDDHA_JUMP', 'EIGHT_TREASURE', 'IMPERIAL_DISH',
+    'IMMORTAL_BANQUET', 'FIELD_RATION', 'HERBAL_MEAL', 'NINE_TREASURE_STEW',
+    'FEAST_OF_VALOR', 'AGED_CHEESE', 'CREAM_CAKE', 'SHRIMP_FLOSS',
+  ]],
+  [pantry, [
+    'ROCKFISH_STRIPS', 'SILVER_FISH_CRISPS', 'STURGEON_FLOSS', 'KOI_JELLY',
+    'SMOKED_EEL', 'SHARK_WAFERS', 'CURED_DRAGON_ROE', 'MILLET_CRACKER',
+    'BUCKWHEAT_CAKE', 'RICE_CAKE', 'SESAME_CRISPS', 'PEACH_RICE_CAKE',
+    'SCALLION_CAKE', 'CLAM_SOUP', 'GINGER_FISH', 'PLUM_STEW',
+  ]],
+  [teaTable, [
+    'YAK_YOGURT', 'PERILLA_PRAWNS', 'GHEE_CANDY', 'RED_BEAN_RATION',
+    'LOTUS_PORRIDGE', 'MARE_CHEESE', 'DATE_STEW', 'JADE_PUDDING',
+    'PEACH_DESSERT', 'MINT_DEW', 'SPRING_BREW', 'AGED_WINE',
+    'GINSENG_BREW', 'HUA_DIAO', 'NU_ER_HONG', 'DRAGON_BREW',
+  ]],
+  [wineCellar, [
+    'IMMORTAL_BREW', 'BRAVE_WINE', 'FIRE_BREW', 'MILK_TEA',
+    'BUTTER_TEA', 'BARLEY_TEA', 'SESAME_SOUP', 'HOP_ALE',
+    'GINGER_ALE', 'PLUM_WINE', 'HERB_ALE', 'LOTUS_WINE',
+    'DATE_LIQUEUR', 'PEACH_SPIRIT',
+  ]],
+  [huntingLodge, [
+    'RABBIT_FUR', 'PHEASANT_FEATHER', 'DEER_ANTLER', 'WOLF_FANG',
+    'BEAR_GALL', 'TIGER_BONE', 'LEOPARD_HIDE', 'JIAO_SINEW',
+    'DRAGON_SCALE', 'NIGHT_DEW', 'LAMP_FLOWER', 'WATCH_TALISMAN',
+    'BRONZE_BELL', 'CINNABAR', 'PEACH_NAIL', 'SOUL_NAIL',
+  ]],
+  [nightWatch, [
+    'QILIN_LAMP', 'ETERNAL_WICK', 'TALISMAN_ASH', 'YIN_JADE',
+    'DEMON_CRYSTAL', 'GHOST_ORCHID', 'SOUL_FIRE', 'DEMON_SEAL',
+    'PURE_LOTUS', 'MOONSTONE', 'NINE_NETHER_PEARL', 'DIVINE_EDGE',
+    'MYRIAD_STEEL', 'WOOD_SCRAP', 'OLD_NAIL', 'RAG_SCRAP',
+  ]],
+  [workyard, [
+    'BROKEN_STRING', 'COPPER_DROSS', 'PARTS_CRATE', 'COPPER_INGOT',
+    'SILVER_INGOT', 'MITHRIL_INGOT', 'STEEL_INGOT', 'TIMBER_TRUSS',
+    'IRON_BRACKET', 'BERRY_MASH', 'MALT', 'TASK_CRYSTAL',
+    'ARROW', 'LAMP_OIL', 'TALISMAN_PAPER', 'POTION',
+  ]],
+  [joinery, [
+    'WOOL_CLOTH', 'PADDED_COAT', 'SILKWORM_ROBE', 'WOODEN_BASIN',
+    'WOODEN_STOOL', 'STONE_MILL', 'WOODEN_BOX', 'REDWOOD_CABINET',
+    'CARVED_SHELF', 'SANDALWOOD_SCREEN', 'MECHANISM_BOX', 'LU_BAN_LOCK',
+    'STOP_BLEED', 'EYE_DEW', 'LIGHT_BODY', 'CALM_OINTMENT',
+  ]],
+  [apothecary, [
+    'POISON_VENOM', 'REJUVENATE_PILL', 'BARRIER_PILL', 'NINE_TURN_PILL',
+    'TAIYI_PILL', 'PHILOSOPHER_ELIXIR', 'TAIYI_GOLD', 'QUENCH_STONE',
+    'FORGE_CHARM', 'FIELD_WRAP', 'WOOL_SASH', 'SILK_POUCH',
+    'LATCH', 'HUNTER_HOOD', 'WOOD_GOUGE', 'TRAVEL_CAPE',
+  ]],
+  [relics, [
+    'COLD_CHISEL', 'SADDLE_BAG', 'LAMP_STAND', 'STAR_BEARING',
+    'REPAIR_STONE', 'PINE_RESIN', 'DRAGON_AMBER', 'FOUR_LEAF',
+    'NINE_LEAF_GANODERMA', 'PEARL', 'NIGHT_PEARL', 'AGATE',
+    'STAR_DUST', 'AMBER', 'GOLDEN_EGG', 'OLD_COIN',
+  ]],
+  [heirlooms, [
+    'FIVE_COLOR_COTTON', 'STAR_SHARD', 'CHEF_SCROLL', 'WINE_YEAST_CRYSTAL',
+    'IMMORTAL_DEW', 'MILK_GOLD', 'SNOW_MILK_CRYSTAL', 'GOLD_SILK',
+    'TENCEL_COCOON', 'LU_BAN_RULER', 'HEAVEN_CRAFT_SCROLL', 'BEAST_KING_TOOTH',
+    'DRAGON_SCALE_SHARD', 'ETERNAL_WICK_CORE', 'HOUSE_GUARD_BELL', 'SOUL_CALM_JADE',
+  ]],
+  [treasures, [
+    'NINE_NETHER_HEART', 'HERB_ESSENCE', 'NINE_TURN_CINNABAR', 'TAIYI_TRUE_WATER',
+    'STAR_VEIN_IRON', 'METEOR_CRYSTAL', 'HEAVEN_ESSENCE', 'MITHRIL_DUST',
+    'SPIRIT_IRON_INGOT', 'ANCIENT_CORE', 'RARE_SHARD', 'FISH_MAW',
+    'WHEAT_GERM_OIL', 'HUNT_SHARD_1', 'HUNT_SHARD_4', 'HUNT_SHARD_7',
+  ]],
+  [tradeTokens, [
+    'GOODS_TALLY_1', 'GOODS_TALLY_2', 'GOODS_TALLY_3', 'GOODS_TALLY_4',
+    'GOODS_TALLY_5', 'GOODS_TALLY_6', 'GOODS_TALLY_7', 'GOODS_TALLY_8',
+    'GOODS_TALLY_9', 'GUILD_VOUCHER_1', 'GUILD_VOUCHER_2', 'GUILD_VOUCHER_3',
+    'GUILD_VOUCHER_4', 'GUILD_VOUCHER_5', 'GUILD_VOUCHER_6', 'GUILD_VOUCHER_7',
+  ]],
+  [foundryTreasures, [
+    'GUILD_VOUCHER_8', 'GUILD_VOUCHER_9', 'QUENCH_CRYSTAL_1', 'QUENCH_CRYSTAL_2',
+    'QUENCH_CRYSTAL_3', 'QUENCH_CRYSTAL_4', 'QUENCH_CRYSTAL_5', 'QUENCH_CRYSTAL_6',
+    'QUENCH_CRYSTAL_7', 'QUENCH_CRYSTAL_8', 'QUENCH_CRYSTAL_9', 'INTACT_PART_1',
+    'INTACT_PART_2', 'INTACT_PART_3', 'INTACT_PART_4', 'INTACT_PART_5',
+  ]],
+  [keepsakes, [
+    'INTACT_PART_6', 'INTACT_PART_7', 'INTACT_PART_8', 'INTACT_PART_9',
+    'WARD_SHARD_1', 'WARD_SHARD_4', 'WARD_SHARD_7', 'EXORCISE_SHARD_1',
+    'EXORCISE_SHARD_4', 'EXORCISE_SHARD_7',
+  ]],
+  [workshopCharms, [
+    'WOOD_RESIN_INCENSE', 'FORAGE_HERB_SACHET', 'FISHING_BAIT_BOX', 'STONE_SALT_CHARM',
+    'RANCH_GRASS_SMOKE', 'FARM_CHAFF_CAKE', 'COOKING_MUSHROOM_SAUCE', 'BREWING_YEAST_SACHET',
+    'DAIRY_MILK_INCENSE', 'SEWING_GOLD_NEEDLE', 'CRAFT_LUBAN_SEAL', 'HUNT_WIND_WHISTLE',
+    'WARD_CALM_INCENSE', 'EXORCISE_CINNABAR_SEAL', 'ALCHEMY_SPIRIT_OINTMENT', 'SMITH_EDGE_OIL',
+  ]],
+  [travellersCharms, [
+    'SALVAGE_DUST_POWDER', 'BATTLE_BRAVE_WINE', 'AWAKEN_INCENSE', 'CALM_INCENSE',
+    'WEALTH_INCENSE', 'LUCK_INCENSE', 'IRONWALL_PASTE', 'GALE_PILL',
+    'HERB_OIL', 'MINT_PASTE', 'MUSHROOM_EXTRACT', 'HONEY_BALM',
+    'GINSENG_EXTRACT', 'LINGZHI_EXTRACT', 'LOTUS_BALM', 'CLOUDBERRY_OIL',
+  ]],
+  [martialLibrary, [
+    'BOOK_COMMON_STRIKE', 'BOOK_COMMON_GALE', 'BOOK_COMMON_FURY', 'BOOK_COMMON_BULWARK',
+    'BOOK_COMMON_HEAL', 'BOOK_COMMON_FOCUS', 'BOOK_HUNT_AIM', 'BOOK_HUNT_PIERCE',
+    'BOOK_HUNT_POISON', 'BOOK_HUNT_SNARE', 'BOOK_HUNT_MARK', 'BOOK_HUNT_HOUND',
+    'BOOK_HUNT_RAIN', 'BOOK_HUNT_KING', 'BOOK_WARD_BASH', 'BOOK_WARD_VIGIL',
+  ]],
+  [spiritLibrary, [
+    'BOOK_WARD_RIPOSTE', 'BOOK_WARD_BLIND', 'BOOK_WARD_LANTERN', 'BOOK_WARD_ORDERS',
+    'BOOK_WARD_SWEEP', 'BOOK_WARD_BASTION', 'BOOK_EXORCISE_TALISMAN', 'BOOK_EXORCISE_FIRE',
+    'BOOK_EXORCISE_CALM', 'BOOK_EXORCISE_BURN', 'BOOK_EXORCISE_THUNDER', 'BOOK_EXORCISE_BREATH',
+    'BOOK_EXORCISE_PURGE', 'BOOK_EXORCISE_EDICT', 'BOOK_COMMON_CLEANSE', 'BOOK_WARD_SILENCE',
+  ]],
+  [warriorLibrary, [
+    'BOOK_EXORCISE_STUN', 'BOOK_MELEE_CLEAVE', 'BOOK_MELEE_RUPTURE', 'BOOK_MELEE_BLEED',
+    'BOOK_MELEE_TRIP', 'BOOK_MELEE_TAUNT', 'BOOK_MELEE_BLADE', 'BOOK_MELEE_WHIRL',
+    'BOOK_MELEE_EXECUTE', 'BOOK_PASSIVE_IRONBODY', 'BOOK_PASSIVE_KEEN', 'BOOK_PASSIVE_SWIFT',
+    'BOOK_PASSIVE_CRUEL', 'BOOK_PASSIVE_BLOOD',
   ]],
 ]
 

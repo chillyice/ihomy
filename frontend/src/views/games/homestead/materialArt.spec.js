@@ -8,6 +8,11 @@ const zones = load('zones.json')
 const { actions } = load('actions.json')
 
 describe('homestead material art', () => {
+  it('covers exactly the items in the server catalog, including regional items', () => {
+    const itemCodes = [...load('items.json').items, ...zones.items].map((item) => item.code)
+    expect(Object.keys(materialArt).sort()).toEqual(itemCodes.sort())
+  })
+
   it('covers ordinary yields from all nine gathering tiers', () => {
     const gatheringSkills = new Set(zones.zones.map((zone) => zone.skill))
     const yields = [...actions, ...zones.gather_actions]
@@ -49,9 +54,7 @@ describe('homestead material art', () => {
   it('gives each item its own valid cell on a 4 × 4 sheet', () => {
     const cells = new Set()
     const offsets = [0, 100 / 3, 200 / 3, 100].map((value) => `${value}%`)
-    const items = new Set([...load('items.json').items, ...zones.items].map((item) => item.code))
     for (const [code, { src, position }] of Object.entries(materialArt)) {
-      expect(items.has(code), code).toBe(true)
       expect(src).toBeTruthy()
       const [x, y] = position.split(' ')
       expect(offsets).toContain(x)
