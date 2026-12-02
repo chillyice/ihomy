@@ -205,71 +205,66 @@
         {{
           loadoutRows.length >= loadoutMax
             ? $t('games.homestead.gear.loadoutCap', { n: loadoutMax })
-            : $t('games.homestead.gear.loadoutUsed', { n: ownedLoadouts.length, max: loadoutMax })
+            : $t('games.homestead.gear.loadoutUsed', { n: loadoutRows.length, max: loadoutMax })
         }}
       </em>
     </h2>
+    <p class="hs-loadout-hint">{{ $t('games.homestead.gear.loadoutsHint', { n: loadoutFree }) }}</p>
     <p class="hs-loadout-hint">{{ $t('games.homestead.gear.bindHint') }}</p>
+    <p v-if="!loadoutRows.length" class="hs-empty">{{ $t('games.homestead.gear.loadoutEmptyHint') }}</p>
     <div class="hs-loadout-list">
-      <article
-        v-for="row in visibleLoadouts"
-        :key="row.index"
-        class="hs-loadout"
-        :class="{ 'is-locked': !row.owned, 'is-active': row.active }"
-      >
+      <article v-for="row in loadoutRows" :key="row.index" class="hs-loadout" :class="{ 'is-active': row.active }">
         <header class="hs-loadout-head">
           <b>{{ $t('games.homestead.gear.loadoutN', { n: row.index }) }}</b>
-          <span v-if="row.owned">{{ $t('games.homestead.gear.loadoutPieces', { n: row.pieces }) }}</span>
+          <span>{{ $t('games.homestead.gear.loadoutPieces', { n: row.pieces }) }}</span>
           <span v-if="row.active" class="hs-loadout-on">{{ $t('games.homestead.gear.activeNow') }}</span>
         </header>
-        <template v-if="row.owned">
-          <input
-            :value="loadoutNames[row.index]"
-            @input="setLoadoutName(row.index, $event.target.value)"
-            class="hs-loadout-name"
-            type="text"
-            maxlength="24"
-            :placeholder="$t('games.homestead.gear.loadoutName')"
-          />
-          <div class="hs-loadout-acts">
-            <button type="button" class="hs-mini" :disabled="busy" @click="saveLoadout(row.index)">
-              {{ $t('games.homestead.gear.loadoutSave') }}
-            </button>
-            <button type="button" class="hs-mini is-main" :disabled="busy || !row.pieces" @click="applyLoadout(row.index)">
-              {{ $t('games.homestead.gear.loadoutApply') }}
-            </button>
-          </div>
-          <label class="hs-loadout-bind">
-            <span>{{ $t('games.homestead.gear.bind') }}</span>
-            <select :value="row.boundSkill || ''" :disabled="busy" @change="bindLoadout(row.index, $event.target.value)">
-              <option value="">{{ $t('games.homestead.gear.bindNone') }}</option>
-              <option
-                v-for="skill in skills"
-                :key="skill.code"
-                :value="skill.code"
-                :disabled="boundBy(skill.code) && boundBy(skill.code) !== row.index"
-              >
-                {{ skill.name
-                }}{{
-                  boundBy(skill.code) && boundBy(skill.code) !== row.index
-                    ? ' · ' + $t('games.homestead.gear.bindTaken', { n: boundBy(skill.code) })
-                    : ''
-                }}
-              </option>
-            </select>
-          </label>
-        </template>
-        <template v-else>
-          <p class="hs-empty">
-            {{ $t('games.homestead.gear.loadoutLocked') }} · {{ $t('games.homestead.gear.loadoutBuy', { n: compact(row.price) }) }}
-          </p>
-          <button type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('gotoShop')">
-            {{ $t('games.homestead.gear.loadoutShop') }}
+        <input
+          :value="loadoutNames[row.index]"
+          @input="setLoadoutName(row.index, $event.target.value)"
+          class="hs-loadout-name"
+          type="text"
+          maxlength="24"
+          :placeholder="$t('games.homestead.gear.loadoutName')"
+        />
+        <div class="hs-loadout-acts">
+          <button type="button" class="hs-mini" :disabled="busy" @click="saveLoadout(row.index)">
+            {{ $t('games.homestead.gear.loadoutSave') }}
           </button>
-          <p class="hs-loadout-hint">{{ $t('games.homestead.gear.loadoutStep') }}</p>
-        </template>
+          <button type="button" class="hs-mini is-main" :disabled="busy || !row.pieces" @click="applyLoadout(row.index)">
+            {{ $t('games.homestead.gear.loadoutApply') }}
+          </button>
+        </div>
+        <label class="hs-loadout-bind">
+          <span>{{ $t('games.homestead.gear.bind') }}</span>
+          <select :value="row.boundSkill || ''" :disabled="busy" @change="bindLoadout(row.index, $event.target.value)">
+            <option value="">{{ $t('games.homestead.gear.bindNone') }}</option>
+            <option
+              v-for="skill in skills"
+              :key="skill.code"
+              :value="skill.code"
+              :disabled="boundBy(skill.code) && boundBy(skill.code) !== row.index"
+            >
+              {{ skill.name
+              }}{{
+                boundBy(skill.code) && boundBy(skill.code) !== row.index
+                  ? ' · ' + $t('games.homestead.gear.bindTaken', { n: boundBy(skill.code) })
+                  : ''
+              }}
+            </option>
+          </select>
+        </label>
       </article>
     </div>
+    <div v-if="loadoutNext" class="hs-loadout-acts">
+      <button type="button" class="hs-mini is-main" :disabled="busy" @click="createLoadout()">
+        {{ $t('games.homestead.gear.loadoutNew') }}
+      </button>
+      <span v-if="loadoutNext.price > 0" class="hs-loadout-hint">
+        {{ $t('games.homestead.gear.loadoutNewCost', { n: loadoutNext.index, price: compact(loadoutNext.price) }) }}
+      </span>
+    </div>
+    <p v-else class="hs-loadout-hint">{{ $t('games.homestead.gear.loadoutCap', { n: loadoutMax }) }}</p>
   </details>
 
   <details class="hs-sets">
@@ -514,6 +509,7 @@ const props = defineProps({
   compact: { type: Function, required: true },
   confirmAscend: Function,
   craftWorkHand: Function,
+  createLoadout: Function,
   crownMeta: { type: Object, default: () => ({}) },
   crownSet: Function,
   crownSetCostText: String,
@@ -522,8 +518,10 @@ const props = defineProps({
   gearFamilies: { type: Array, default: () => [] },
   gearInstRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },
+  loadoutFree: { type: Number, default: 2 },
   loadoutMax: { type: Number, default: 50 },
   loadoutNames: { type: Object, default: () => ({}) },
+  loadoutNext: { type: Object, default: null },
   loadoutRows: { type: Array, default: () => [] },
   offhandRows: { type: Array, default: () => [] },
   openAscend: Function,
@@ -552,7 +550,7 @@ const props = defineProps({
   wearGear: Function,
   workHands: { type: Object, default: () => ({}) },
 })
-defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect', 'gotoShop'])
+defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect'])
 
 // 工作视图:两只手看工具与副手;战斗视图:两只手看武器实例
 const view = ref('combat')
@@ -607,14 +605,8 @@ function wearCandidate(row) {
   selectedSlot.value = ''
 }
 
-// 预设列表只渲染「已拥有 + 下一条待解锁」,50 位也不会一次铺满
-const ownedLoadouts = computed(() => props.loadoutRows.filter((row) => row.owned))
-const visibleLoadouts = computed(() => {
-  const owned = ownedLoadouts.value
-  const next = props.loadoutRows.find((row) => !row.owned)
-  return next ? [...owned, next] : owned
-})
-const boundBy = (skill) => ownedLoadouts.value.find((row) => row.boundSkill === skill)?.index || 0
+// 配装列表只出现建好的那几套;下一条的位置与价格由服务端算好
+const boundBy = (skill) => props.loadoutRows.find((row) => row.boundSkill === skill)?.index || 0
 
 function openSheet() {
   statsOpen.value = true

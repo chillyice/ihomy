@@ -122,7 +122,7 @@ class HomesteadServiceBattleTest {
         assertEquals(def.xp() * 3_600_000L / ms, view.get("xpPerHour"));
         assertTrue(((Number) view.get("outputPerHour")).longValue() > 0);
         assertTrue(((Map<?,?>) view.get("bonusRows")).isEmpty());
-        assertEquals(com.ihomy.homestead.HomesteadConst.LOADOUT_FREE, ((List<?>) view.get("loadoutOptions")).size());
+        assertTrue(((List<?>) view.get("loadoutOptions")).isEmpty(), "新建档还没有配装");
         verify(players, never()).selectByUserForUpdate(any());
         verify(players, never()).updateProgress(any());
         verify(players, never()).insert(any(HomesteadPlayer.class));

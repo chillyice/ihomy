@@ -91,13 +91,13 @@
             <label v-if="!picker" class="work-runs">
               <span>{{ $t('games.homestead.queue.times') }}</span>
               <input
-                v-model="runTimes"
-                type="number"
+                :value="runTimes"
+                type="text"
                 inputmode="numeric"
-                min="1"
-                max="9999"
-                step="1"
+                autocomplete="off"
+                maxlength="4"
                 :placeholder="$t('games.homestead.queue.timesHint')"
+                @input="runTimes = digitsOnly($event.target.value)"
               />
             </label>
           </div>
@@ -190,6 +190,7 @@ import ActionDialog from './ActionDialog.vue'
 import ItemPicker from './ItemPicker.vue'
 import { buildRegions } from './workRegions'
 import { skillArt } from './skillArt'
+import { digitsOnly } from '@/utils/games/homesteadTimes'
 const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,

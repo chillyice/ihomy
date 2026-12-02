@@ -359,7 +359,7 @@ public class HomesteadController {
         return Result.success(homesteadService.statSheet(user.getUserId(), user.getFamilyId(), skill));
     }
 
-    @Operation(summary = "保存当前穿戴为预设")
+    @Operation(summary = "保存当前穿戴为配装")
     @PostMapping("/loadout")
     public Result<Map<String, Object>> saveLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
@@ -368,7 +368,7 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.indexOrOne(), dto.getName(), opId));
     }
 
-    @Operation(summary = "应用换装预设")
+    @Operation(summary = "应用配装")
     @PostMapping("/loadout/apply")
     public Result<Map<String, Object>> applyLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
@@ -377,16 +377,14 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.indexOrOne(), opId));
     }
 
-    @Operation(summary = "购买预设位(第 3–50 套)")
-    @PostMapping("/loadout/buy")
-    public Result<Map<String, Object>> buyLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
-                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+    @Operation(summary = "新建配装(存下当前穿戴,第 3 套起收铜板)")
+    @PostMapping("/loadout/create")
+    public Result<Map<String, Object>> createLoadout(@RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
-        return Result.success(homesteadService.buyLoadout(
-                user.getUserId(), user.getFamilyId(), dto.indexOrOne(), opId));
+        return Result.success(homesteadService.createLoadout(user.getUserId(), user.getFamilyId(), opId));
     }
 
-    @Operation(summary = "给预设绑定技能(开工该技能时自动换这套)")
+    @Operation(summary = "给配装绑定技能(开工该技能时自动换这套)")
     @PostMapping("/loadout/bind")
     public Result<Map<String, Object>> bindLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {

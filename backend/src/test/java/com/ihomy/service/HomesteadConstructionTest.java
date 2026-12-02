@@ -235,6 +235,8 @@ class HomesteadConstructionTest {
         when(wear.selectList(any())).thenReturn(List.of(main, off));
         var saved = new com.ihomy.entity.HomesteadLoadout();
         saved.setSlotIndex(1);
+        // 配装建好才有内容;这里预置一份非空快照,后面 saveLoadout 会用当前穿戴覆盖
+        saved.setPayload("WEAPON:STONE_KNIFE");
         when(outfits.selectList(any())).thenReturn(List.of(saved));
         var blueprints = List.of("STONE_KNIFE", "APPRENTICE_BASH", "APPRENTICE_BOW");
         var equipment = java.util.stream.IntStream.range(0, 3).mapToObj(index -> {

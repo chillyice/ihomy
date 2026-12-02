@@ -1329,13 +1329,16 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 保存预设:把当前穿戴快照写进指定预设(只存实例 id,实例分解后该格自动跳过) */
+    /** 保存配装:把当前穿戴快照写进指定配装(存蓝本编码,实例分解后该格自动跳过);空穿戴不能存 */
     @Transactional
     public Map<String, Object> saveLoadout(Long userId, Long familyId, int index, String name, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadLoadout row = requireLoadout(profile, index);
         String payload = payloadOf(profile);
+        if (payload.isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "身上还没穿戴，存不了配装");
+        }
         if (allowOp(userId, opId)) {
             row.setPayload(payload);
             row.setName(name == null ? "" : name.trim());
@@ -1344,12 +1347,66 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 应用预设:按快照整套换上(快照里没有的格子脱下);同蓝本多件穿强化最高的,实例已分解或等级不够则跳过 */
+    /**
+     * 新建配装:把当前穿戴整套存成一条,名称留空;名称与内容之后再改。
+     * 前两套免费,第 3 套起按价目扣铜板;列表里只出现建好的配装,空穿戴不允许建。
+     */
+    @Transactional
+    public Map<String, Object> createLoadout(Long userId, Long familyId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String payload = payloadOf(profile);
+        if (payload.isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "身上还没穿戴，先穿上装备再新建配装");
+        }
+        int index = 0;
+        HomesteadLoadout slot = null;
+        for (int i = 1; i <= HomesteadConst.MAX_LOADOUTS; i++) {
+            HomesteadLoadout row = findLoadout(profile, i);
+            if (row == null || row.getPayload() == null || row.getPayload().isBlank()) {
+                index = i;
+                slot = row;
+                break;
+            }
+        }
+        if (index == 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "配装位满了，最多能存 " + HomesteadConst.MAX_LOADOUTS + " 套");
+        }
+        // 复用的空行是以前买下的位置,不再扣费;真缺一整行才按序号收费
+        long price = slot == null ? HomesteadConst.loadoutPrice(index) : 0L;
+        if (price > 0 && nz(profile.player.getCoins()) < price) {
+            throw new BizException(ResultCode.BAD_REQUEST, "铜板不够，第 " + index + " 套配装要 " + price + " 铜板");
+        }
+        if (allowOp(userId, opId)) {
+            if (price > 0) {
+                profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - price));
+            }
+            if (slot == null) {
+                slot = new HomesteadLoadout();
+                slot.setUserId(userId);
+                slot.setSlotIndex(index);
+                slot.setName("");
+                slot.setPayload(payload);
+                loadoutMapper.insert(slot);
+                profile.loadouts.add(slot);
+            } else {
+                slot.setPayload(payload);
+                loadoutMapper.updateById(slot);
+            }
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 应用配装:按快照整套换上(快照里没有的格子脱下);同蓝本多件穿强化最高的,实例已分解或等级不够则跳过 */
     @Transactional
     public Map<String, Object> applyLoadout(Long userId, Long familyId, int index, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadLoadout row = requireLoadout(profile, index);
+        if (row.getPayload() == null || row.getPayload().isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这套配装还是空的");
+        }
         if (allowOp(userId, opId)) {
             applyLoadoutInternal(profile, userId, row.getPayload());
             playerMapper.updateProgress(profile.player);
@@ -1474,7 +1531,7 @@ public class HomesteadService {
             }
             for (HomesteadLoadout other : profile.loadouts) {
                 if (other != row && want.equals(other.getBindSkill())) {
-                    throw new BizException(ResultCode.BAD_REQUEST, "这门技能已经绑定了别的预设");
+                    throw new BizException(ResultCode.BAD_REQUEST, "这门技能已经绑定了别的配装");
                 }
             }
         }
@@ -1498,6 +1555,9 @@ public class HomesteadService {
             return index;
         }
         for (HomesteadLoadout row : profile.loadouts) {
+            if (row.getPayload() == null || row.getPayload().isBlank()) {
+                continue;
+            }
             if (skill.equals(row.getBindSkill())) {
                 applyLoadoutInternal(profile, userId, row.getPayload());
                 return row.getSlotIndex();
@@ -1573,38 +1633,6 @@ public class HomesteadService {
         out.put("offhand", offhand);
         out.put("crownTool", crownTool);
         return out;
-    }
-
-    /** 买第 3~50 套预设(前两套建号即有;6 套起每位 +15 万铜板) */
-    @Transactional
-    public Map<String, Object> buyLoadout(Long userId, Long familyId, int index, String opId) {
-        Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
-        if (index < 1 || index > HomesteadConst.MAX_LOADOUTS) {
-            throw new BizException(ResultCode.BAD_REQUEST, "没有这个预设位");
-        }
-        if (findLoadout(profile, index) != null) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这个预设位已经有了");
-        }
-        long price = HomesteadConst.loadoutPrice(index);
-        if (price <= 0) {
-            throw new BizException(ResultCode.BAD_REQUEST, "这个预设位不用买");
-        }
-        if (nz(profile.player.getCoins()) < price) {
-            throw new BizException(ResultCode.BAD_REQUEST, "铜板不够");
-        }
-        if (allowOp(userId, opId)) {
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - price));
-            HomesteadLoadout fresh = new HomesteadLoadout();
-            fresh.setUserId(userId);
-            fresh.setSlotIndex(index);
-            fresh.setName("");
-            fresh.setPayload("");
-            loadoutMapper.insert(fresh);
-            profile.loadouts.add(fresh);
-            playerMapper.updateProgress(profile.player);
-        }
-        return snapshot(profile, settle);
     }
 
     /**
@@ -3267,7 +3295,7 @@ public class HomesteadService {
         Map<String, Object> lastExchange;
     }
 
-    /** 锁行装载;首次访问建号并补齐技能/工具/12 格穿戴/场地/免费预设(内容扩表后老存档也能直接用) */
+    /** 锁行装载;首次访问建号并补齐技能/工具/12 格穿戴/场地(内容扩表后老存档也能直接用) */
     private Profile load(Long userId, Long familyId) {
         HomesteadPlayer player = playerMapper.selectByUserForUpdate(userId);
         if (player == null) {
@@ -3416,19 +3444,6 @@ public class HomesteadService {
                 building.setLevel(0);
                 buildingMapper.insert(building);
                 profile.buildings.add(building);
-            }
-        }
-        Set<Integer> owned = new HashSet<>();
-        profile.loadouts.forEach(l -> owned.add(nzInt(l.getSlotIndex())));
-        for (int index = 1; index <= HomesteadConst.LOADOUT_FREE; index++) {
-            if (owned.add(index)) {
-                HomesteadLoadout fresh = new HomesteadLoadout();
-                fresh.setUserId(userId);
-                fresh.setSlotIndex(index);
-                fresh.setName("");
-                fresh.setPayload("");
-                loadoutMapper.insert(fresh);
-                profile.loadouts.add(fresh);
             }
         }
         QuestDef.QuestsFile quests = content.questContent();
@@ -5196,6 +5211,7 @@ public class HomesteadService {
         out.put("combat", current == null || current.battle() == null ? null : HomesteadDuel.equippedMatchup(current.battle(), combatLoadout(profile)));
         out.put("sets", setViews(profile, worn));
         out.put("loadouts", loadoutViews(profile));
+        out.put("loadoutNext", loadoutNextView(profile));
         out.put("expedition", expeditionView(profile, nowMs));
         out.put("opened", profile.lastExchange);
         out.put("buildings", buildings);
@@ -5308,24 +5324,41 @@ public class HomesteadService {
         return out;
     }
 
+    /** 配装列表只回建好的那几条(空行是历史遗留的已购空位,不展示) */
     private List<Map<String, Object>> loadoutViews(Profile profile) {
         ActionDef running = profile.player.getActionCode() == null ? null : content.action(profile.player.getActionCode());
         String runningSkill = running == null ? null : running.skill();
         List<Map<String, Object>> out = new ArrayList<>();
+        profile.loadouts.stream()
+                .sorted(Comparator.comparingInt(row -> nzInt(row.getSlotIndex())))
+                .forEach(row -> {
+                    if (row.getPayload() == null || row.getPayload().isBlank()) {
+                        return;
+                    }
+                    String bound = row.getBindSkill() == null ? "" : row.getBindSkill();
+                    Map<String, Object> view = new LinkedHashMap<>();
+                    view.put("index", nzInt(row.getSlotIndex()));
+                    view.put("name", row.getName() == null ? "" : row.getName());
+                    view.put("boundSkill", bound);
+                    view.put("active", !bound.isEmpty() && bound.equals(runningSkill));
+                    view.put("items", parsePayload(row.getPayload()));
+                    out.add(view);
+                });
+        return out;
+    }
+
+    /** 下一条配装会落在哪个序号、要不要铜板;50 套全建好时是 null */
+    private Map<String, Object> loadoutNextView(Profile profile) {
         for (int index = 1; index <= HomesteadConst.MAX_LOADOUTS; index++) {
             HomesteadLoadout row = findLoadout(profile, index);
-            String bound = row == null || row.getBindSkill() == null ? "" : row.getBindSkill();
-            Map<String, Object> view = new LinkedHashMap<>();
-            view.put("index", index);
-            view.put("owned", row != null || index <= HomesteadConst.LOADOUT_FREE);
-            view.put("name", row == null || row.getName() == null ? "" : row.getName());
-            view.put("price", HomesteadConst.loadoutPrice(index));
-            view.put("boundSkill", bound);
-            view.put("active", !bound.isEmpty() && bound.equals(runningSkill));
-            view.put("items", row == null ? Map.of() : parsePayload(row.getPayload()));
-            out.add(view);
+            if (row == null || row.getPayload() == null || row.getPayload().isBlank()) {
+                Map<String, Object> view = new LinkedHashMap<>();
+                view.put("index", index);
+                view.put("price", row == null ? HomesteadConst.loadoutPrice(index) : 0L);
+                return view;
+            }
         }
-        return out;
+        return null;
     }
 
     /** 探险:每日余次 + 在途一趟 + 最近手记 + 本次新结算的手记 */
@@ -5461,7 +5494,7 @@ public class HomesteadService {
         if (HomesteadEngine.isZone(action) && !action.yields().isEmpty()) expectedUnits /= action.yields().size();
         return Map.of("code", code, "perMs", perMs, "xp", xp, "xpPerHour", xp * 3600000L / perMs,
                 "outputPerHour", (long) Math.floor(expectedUnits * 3600000 / perMs), "efficiencyBp", effective.efficiencyBp(),
-                "bonusRows", breakdown, "loadoutOptions", loadoutViews(p).stream().filter(row -> Boolean.TRUE.equals(row.get("owned"))).toList());
+                "bonusRows", breakdown, "loadoutOptions", loadoutViews(p));
     }
 
     /** 玩家档里已加冕的套装编码(逗号分隔,空串=无) */
@@ -6633,9 +6666,8 @@ public class HomesteadService {
 
     private HomesteadLoadout requireLoadout(Profile profile, int index) {
         HomesteadLoadout row = findLoadout(profile, index);
-        if (row == null) {
-            throw new BizException(ResultCode.BAD_REQUEST, index <= HomesteadConst.LOADOUT_FREE
-                    ? "没有这个预设位" : "这个预设位还没解锁");
+        if (row == null || row.getPayload() == null || row.getPayload().isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这套配装");
         }
         return row;
     }

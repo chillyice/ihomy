@@ -2,9 +2,8 @@
   <label class="hs-loadout-select">
     <span>{{ $t('games.homestead.gear.loadouts') }}</span>
     <select v-model="index">
-      <option :value="null">{{ $t('games.homestead.preparation.bound') }}</option>
-      <option :value="0">{{ $t('games.homestead.preparation.current') }}</option>
-      <option v-for="row in loadouts.filter((x) => x.owned)" :key="row.index" :value="row.index">
+      <option :value="null">{{ $t('games.homestead.gear.loadoutEmpty') }}</option>
+      <option v-for="row in loadouts" :key="row.index" :value="row.index">
         {{ $t('games.homestead.gear.loadoutN', { n: row.index }) }}{{ row.name ? ' · ' + row.name : '' }}
       </option>
     </select>

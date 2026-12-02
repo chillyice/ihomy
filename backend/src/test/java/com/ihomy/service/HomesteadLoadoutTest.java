@@ -14,6 +14,7 @@ import com.ihomy.mapper.*;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,8 +28,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 /**
- * 换装预设:50 位价格曲线、快照存蓝本编码、同蓝本穿强化最高的、戒指两格不抢实例、
- * 一门技能只归一套预设、开工绑定技能自动换装、全部属性快照与状态同口径。
+ * 配装:50 位价格曲线、新建即快照当前穿戴、空穿戴不能建、同蓝本穿强化最高的、戒指两格不抢实例、
+ * 一门技能只归一套配装、开工绑定技能自动换装、全部属性快照与状态同口径。
  * 只走 mock 装配,不依赖 Spring 上下文。
  */
 class HomesteadLoadoutTest {
@@ -79,18 +80,65 @@ class HomesteadLoadoutTest {
     }
 
     @Test
-    void buyingTheSixthSlotChargesTheStepPrice() {
-        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, ""), loadout(2, "")));
+    void creatingTheFirstLoadoutIsFreeAndSnapshotsTheWear() {
+        when(outfits.selectList(any())).thenReturn(List.of());
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
 
-        service.buyLoadout(USER, 1L, 6, null);
+        service.createLoadout(USER, 1L, null);
+
+        assertEquals(400_000L, player.getCoins(), "前两套免费");
+        ArgumentCaptor<HomesteadLoadout> saved = ArgumentCaptor.forClass(HomesteadLoadout.class);
+        verify(outfits).insert(saved.capture());
+        assertEquals(1, saved.getValue().getSlotIndex());
+        assertEquals("HEAD:STRAW_HAT", saved.getValue().getPayload());
+    }
+
+    @Test
+    void creatingTheSixthLoadoutChargesTheStepPrice() {
+        when(outfits.selectList(any())).thenReturn(List.of(
+                loadout(1, "HEAD:STRAW_HAT"), loadout(2, "HEAD:STRAW_HAT"), loadout(3, "HEAD:STRAW_HAT"),
+                loadout(4, "HEAD:STRAW_HAT"), loadout(5, "HEAD:STRAW_HAT")));
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        service.createLoadout(USER, 1L, null);
 
         assertEquals(100_000L, player.getCoins(), "400000 − 300000");
-        verify(outfits).insert(any(HomesteadLoadout.class));
+        ArgumentCaptor<HomesteadLoadout> saved = ArgumentCaptor.forClass(HomesteadLoadout.class);
+        verify(outfits).insert(saved.capture());
+        assertEquals(6, saved.getValue().getSlotIndex());
+        assertEquals("HEAD:STRAW_HAT", saved.getValue().getPayload());
+    }
+
+    @Test
+    void creatingReusesALegacyEmptyRowWithoutChargingAgain() {
+        HomesteadLoadout empty = loadout(2, "");
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:STRAW_HAT"), empty));
+        when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
+
+        service.createLoadout(USER, 1L, null);
+
+        assertEquals(400_000L, player.getCoins(), "以前买下的空位不再收钱");
+        assertEquals("HEAD:STRAW_HAT", empty.getPayload());
+        verify(outfits).updateById(empty);
+        verify(outfits, never()).insert(any(HomesteadLoadout.class));
+    }
+
+    @Test
+    void creatingWithoutWearingAnythingIsRejected() {
+        when(outfits.selectList(any())).thenReturn(List.of());
+        when(gears.selectList(any())).thenReturn(List.of());
+        when(wear.selectList(any())).thenReturn(List.of());
+
+        BizException bare = assertThrows(BizException.class, () -> service.createLoadout(USER, 1L, null));
+        assertEquals("身上还没穿戴，先穿上装备再新建配装", bare.getMessage());
     }
 
     @Test
     void savingStoresTheBlueprintCodeAndApplyingTakesTheBestEnhance() {
-        HomesteadLoadout slot = loadout(1, "");
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
         when(outfits.selectList(any())).thenReturn(List.of(slot));
         HomesteadGear weak = gear(22L, "STRAW_HAT", 1);
         HomesteadGear strong = gear(21L, "STRAW_HAT", 3);
@@ -133,8 +181,8 @@ class HomesteadLoadoutTest {
 
     @Test
     void oneSkillBelongsToOneLoadoutAndUnbindClearsTheColumn() {
-        HomesteadLoadout first = loadout(1, "");
-        HomesteadLoadout second = loadout(2, "");
+        HomesteadLoadout first = loadout(1, "HEAD:STRAW_HAT");
+        HomesteadLoadout second = loadout(2, "HEAD:STRAW_HAT");
         when(outfits.selectList(any())).thenReturn(List.of(first, second));
 
         service.bindLoadout(USER, 1L, 1, "FORAGE", null);
@@ -142,7 +190,7 @@ class HomesteadLoadoutTest {
 
         BizException taken = assertThrows(BizException.class,
                 () -> service.bindLoadout(USER, 1L, 2, "FORAGE", null));
-        assertEquals("这门技能已经绑定了别的预设", taken.getMessage());
+        assertEquals("这门技能已经绑定了别的配装", taken.getMessage());
 
         BizException unknown = assertThrows(BizException.class,
                 () -> service.bindLoadout(USER, 1L, 2, "NOT_A_SKILL", null));

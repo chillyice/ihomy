@@ -438,8 +438,11 @@
               gearFamilies,
               gearInstRows,
               gearRows,
+              createLoadout,
+              loadoutFree,
               loadoutMax,
               loadoutNames,
+              loadoutNext,
               loadoutRows,
               offhandRows,
               openAscend,
@@ -470,7 +473,6 @@
             v-model:filter-family="filterFamily"
             v-model:ascend-panel="ascendPanel"
             @inspect="inspectItem"
-            @goto-shop="navigate('SHOP')"
           />
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
@@ -496,12 +498,9 @@
             v-else-if="pane === 'SHOP'"
             v-bind="{
               busy,
-              buyLoadout,
               compact,
               confirmExchange,
               expandQueue,
-              loadoutMax,
-              loadoutRows,
               openShopQty,
               points,
               queueExpandCost,
@@ -809,9 +808,11 @@ const {
   autoWear,
   saveLoadout,
   applyLoadout,
-  buyLoadout,
+  createLoadout,
   bindLoadout,
+  loadoutFree,
   loadoutMax,
+  loadoutNext,
   statSheet,
   statsLoading,
   openGearStats,

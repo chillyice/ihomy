@@ -29,20 +29,6 @@
         </button>
       </div>
     </article>
-    <article class="hs-upgrade-card">
-      <header class="hs-upgrade-head">
-        <b>{{ $t('games.homestead.gear.loadouts') }}</b>
-        <em>{{ $t('games.homestead.gear.loadoutUsed', { n: ownedLoadouts.length, max: loadoutMax }) }}</em>
-      </header>
-      <p class="hs-craft-line">{{ $t('games.homestead.shop.loadoutHint') }}</p>
-      <div class="hs-craft-foot">
-        <span v-if="nextLoadout">{{ $t('games.homestead.shop.coinsCost', { n: compact(nextLoadout.price) }) }}</span>
-        <span v-else>{{ $t('games.homestead.gear.loadoutCap', { n: loadoutMax }) }}</span>
-        <button v-if="nextLoadout" type="button" class="hs-mini is-main" :disabled="busy" @click="buyLoadout(nextLoadout.index)">
-          {{ $t('games.homestead.shop.loadoutBuy', { n: nextLoadout.index }) }}
-        </button>
-      </div>
-    </article>
   </div>
 
   <h2 class="hs-pane-title">
@@ -81,10 +67,9 @@
 
 <script setup>
 // 集市:只放「一次买断、所有技能通用」的永久升级与探险积分兑换,单件加工/洗练/加冕仍留在各个页面
-import { computed } from 'vue'
 import QtyPicker from '@/components/games/QtyPicker.vue'
 
-const props = defineProps({
+defineProps({
   busy: Boolean,
   compact: null,
   points: null,
@@ -92,9 +77,6 @@ const props = defineProps({
   queueMax: Number,
   queueExpandCost: Number,
   expandQueue: null,
-  loadoutRows: { type: Array, default: () => [] },
-  loadoutMax: Number,
-  buyLoadout: null,
   shopRows: null,
   shopPanel: null,
   shopQty: null,
@@ -103,10 +85,6 @@ const props = defineProps({
   confirmExchange: null,
 })
 defineEmits(['update:shopQty'])
-
-const ownedLoadouts = computed(() => props.loadoutRows.filter((row) => row.owned))
-/** 集市只卖「下一套」,价格由服务端随 loadouts 下发 */
-const nextLoadout = computed(() => props.loadoutRows.find((row) => !row.owned) || null)
 </script>
 
 <style scoped>

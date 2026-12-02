@@ -71,13 +71,13 @@
               <label>
                 <span>{{ $t('games.homestead.queue.times') }}</span>
                 <input
-                  v-model="runTimes"
-                  type="number"
-                  min="1"
-                  max="9999"
-                  step="1"
+                  :value="runTimes"
+                  type="text"
                   inputmode="numeric"
+                  autocomplete="off"
+                  maxlength="4"
                   :placeholder="$t('games.homestead.queue.timesHint')"
+                  @input="runTimes = digitsOnly($event.target.value)"
                 />
               </label>
               <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
@@ -246,6 +246,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Location } from '@element-plus/icons-vue'
 import { battleDefenses, pickName } from '@/utils/games/homestead.js'
+import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import BattleReport from './BattleReport.vue'

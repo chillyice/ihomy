@@ -1039,14 +1039,17 @@ export function useHomestead() {
   const loadoutRows = computed(() =>
     loadoutsState.value.map((row) => ({
       index: row.index,
-      owned: !!row.owned,
       name: row.name || '',
-      price: Number(row.price) || 0,
       pieces: Object.keys(row.items || {}).length,
       boundSkill: row.boundSkill || '',
       active: !!row.active,
     })),
   )
+  /** 下一条配装的位置与价格;null = 50 套已建满 */
+  const loadoutNext = computed(() => {
+    const next = state.value?.loadoutNext
+    return next ? { index: Number(next.index) || 0, price: Number(next.price) || 0 } : null
+  })
 
   function syncLoadoutNames(rows) {
     for (const row of rows || []) {
@@ -2176,8 +2179,9 @@ export function useHomestead() {
   const autoWear = (focus) => runOp((key) => homesteadApi.autoGear(focus, key))
   const saveLoadout = (index) => runOp((key) => homesteadApi.saveLoadout(index, (loadoutNames.value[index] || '').trim(), key))
   const applyLoadout = (index) => runOp((key) => homesteadApi.applyLoadout(index, key))
-  const buyLoadout = (index) => runOp((key) => homesteadApi.buyLoadout(index, key))
-  /** 给预设绑技能(空串 = 解绑);这门技能开工或打对应副本时自动换这套 */
+  /** 新建配装:把当前穿戴整套存成一条,名称之后可改 */
+  const createLoadout = () => runOp((key) => homesteadApi.createLoadout(key))
+  /** 给配装绑技能(空串 = 解绑);这门技能开工或打对应副本时自动换这套 */
   const bindLoadout = (index, skill) => runOp((key) => homesteadApi.bindLoadout(index, skill || '', key))
 
   // ---------- 全部属性 ----------
@@ -2734,6 +2738,7 @@ export function useHomestead() {
     slotRows,
     setRows,
     loadoutRows,
+    loadoutNext,
     charmQty,
     isCharm,
     toggleCharm,
@@ -2822,7 +2827,7 @@ export function useHomestead() {
     autoWear,
     saveLoadout,
     applyLoadout,
-    buyLoadout,
+    createLoadout,
     bindLoadout,
     loadoutMax,
     statSheet,

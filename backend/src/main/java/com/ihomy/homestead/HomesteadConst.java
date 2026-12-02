@@ -174,18 +174,18 @@ public final class HomesteadConst {
     /** 宝箱品质提升概率表:QUALITY_ROLL_BANDS[i] = 掷点 < 该值时跳到第 i 档(从品质下限起算) */
     public static final int[] QUALITY_ROLL_BANDS = {60, 85, 96, 100};
 
-    // ---------------------------------------------------------------- 换装预设
+    // ---------------------------------------------------------------- 配装
 
-    /** 免费预设套数(建号即有) */
+    /** 免费配装套数(新建前两套不收费) */
     public static final int LOADOUT_FREE = 2;
-    /** 可拥有的预设上限 */
+    /** 可拥有的配装上限 */
     public static final int MAX_LOADOUTS = 50;
-    /** 第 3~5 套的解锁价(下标 = 套号,0 号占位);6 起按 +15 万/位 递进 */
+    /** 第 3~5 套的新建价(下标 = 套号,0 号占位);6 起按 +15 万/位 递进 */
     public static final long[] LOADOUT_PRICES = {0L, 0L, 0L, 20_000L, 60_000L, 150_000L};
     /** 6 套之后的每套加价 */
     public static final long LOADOUT_STEP_COINS = 150_000L;
 
-    /** 某套预设的解锁价:2 以内免费;3~5 沿用旧价;6 起 15 万 × (index − 4)(6→30 万 … 50→690 万) */
+    /** 某套配装的新建价:2 以内免费;3~5 沿用旧价;6 起 15 万 × (index − 4)(6→30 万 … 50→690 万) */
     public static long loadoutPrice(int index) {
         if (index <= LOADOUT_FREE) return 0L;
         if (index < LOADOUT_PRICES.length) return LOADOUT_PRICES[index];
