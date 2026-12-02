@@ -51,10 +51,10 @@ describe('serializePetLinkState', () => {
 
 describe('parsePetLinkState', () => {
   it.each([
-    [undefined, 19, 'normal', 6],
+    [undefined, 19, 'normal', 14],
     [undefined, 0, 'normal', 0],
-    ['normal', 7, 'normal', 6],
-    ['easy', 19, 'easy', 12],
+    ['normal', 7, 'normal', 7],
+    ['easy', 19, 'easy', 19],
     ['easy', 5, 'easy', 5],
     ['hard', 2, 'hard', 2],
   ])('迁移旧存档的难度 %s 和余重排 %i', (difficulty, shufflesLeft, expectedDifficulty, lives) => {
@@ -79,9 +79,9 @@ describe('parsePetLinkState', () => {
 
   it.each([
     { difficulty: 'easy', timeLeft: 181 },
-    { difficulty: 'easy', shufflesLeft: 13 },
-    { difficulty: 'normal', shufflesLeft: 7 },
-    { difficulty: 'hard', shufflesLeft: 4 },
+    { difficulty: 'easy', shufflesLeft: 15 },
+    { difficulty: 'normal', shufflesLeft: 9 },
+    { difficulty: 'hard', shufflesLeft: 6 },
     { difficulty: 'hard', shufflesLeft: 1.5 },
     { difficulty: undefined, shufflesLeft: 9 },
     { difficulty: 'easy', hintsLeft: null, level: 9, shufflesLeft: 20 },
@@ -91,6 +91,20 @@ describe('parsePetLinkState', () => {
     { difficulty: null },
   ])('拒绝无效的难度、时间或生命数 %j', (progress) => {
     expect(parsePetLinkState(baseState(progress))).toBeNull()
+  })
+
+  it.each([
+    ['easy', 12],
+    ['normal', 6],
+    ['hard', 3],
+  ])('%s 难度从首关到第九关每关增一命，恢复仅保留余量', (difficulty, initialLives) => {
+    for (let level = 1; level <= 9; level++) {
+      const max = initialLives + level - 1
+      const state = baseState({ board: makeBoard(level), difficulty, level })
+      expect(parsePetLinkState({ ...state, shufflesLeft: max }).shufflesLeft).toBe(max)
+      expect(parsePetLinkState({ ...state, shufflesLeft: max - 2 }).shufflesLeft).toBe(max - 2)
+      expect(parsePetLinkState({ ...state, shufflesLeft: max + 1 })).toBeNull()
+    }
   })
 
   it('合法存档恢复成功并带出 maxId', () => {

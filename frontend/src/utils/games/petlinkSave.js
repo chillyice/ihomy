@@ -2,7 +2,7 @@
 // 棋盘 = 140 格(10×14),每格 null 或 { id, type };同一宠物必须成对,type 上限随关卡变化。
 // 坏档一律返回 null(当没存档处理),不阻断开新局。
 
-import { PETLINK_DIFFICULTIES, PETLINK_LEVEL_TIME } from './petlinkDifficulty'
+import { PETLINK_DIFFICULTIES, PETLINK_LEVEL_TIME, petLinkLivesForLevel } from './petlinkDifficulty'
 
 export const PETLINK_STORAGE_KEY = 'ihomy:games:petlink:v1'
 export const PETLINK_ROWS = 10
@@ -42,7 +42,7 @@ export function parsePetLinkState(raw) {
   if (!Array.isArray(board) || board.length !== PETLINK_CELLS) return null
   if (!Number.isInteger(level) || level < 1 || level > PETLINK_MAX_LEVEL) return null
   if (!Number.isInteger(score) || score < 0) return null
-  const livesPerLevel = PETLINK_DIFFICULTIES[difficulty]
+  const livesPerLevel = petLinkLivesForLevel(difficulty, level)
   // 旧档有两种：最早没有难度，后来单独记录提示。只迁移旧规则允许的重排数。
   const legacy = raw.difficulty === undefined || 'hintsLeft' in raw
   const maxLives = legacy ? legacyShuffleLimit(difficulty, level) : livesPerLevel

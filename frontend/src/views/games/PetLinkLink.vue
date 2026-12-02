@@ -223,7 +223,7 @@ import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
 import { seededRng } from '@/utils/games/seededRng'
 import { gameMuted } from '@/utils/games/gameSound'
 import { isSpectatorRole } from '@/utils/gameRoom'
-import { PETLINK_DIFFICULTIES, PETLINK_LEVEL_TIME, PETLINK_TIME_BONUS } from '@/utils/games/petlinkDifficulty'
+import { PETLINK_DIFFICULTIES, PETLINK_LEVEL_TIME, PETLINK_TIME_BONUS, petLinkLivesForLevel } from '@/utils/games/petlinkDifficulty'
 import { PETLINK_CELLS, PETLINK_MAX_LEVEL, PETLINK_STORAGE_KEY, parsePetLinkState, serializePetLinkState } from '@/utils/games/petlinkSave'
 import {
   PETLINK_COLS,
@@ -273,13 +273,12 @@ const petImages = Object.keys(petModules)
 const screen = ref('cover')
 const choosingDifficulty = ref(true)
 const difficulty = ref('normal')
-const levelLives = computed(() => PETLINK_DIFFICULTIES[difficulty.value])
 const difficultyName = computed(() => t('games.petlink.difficulty.' + difficulty.value))
 const difficultySummary = computed(() =>
   t('games.petlink.difficultyRules', {
     time: PETLINK_LEVEL_TIME,
     bonus: PETLINK_TIME_BONUS,
-    lives: levelLives.value,
+    lives: PETLINK_DIFFICULTIES[difficulty.value],
   }),
 )
 
@@ -288,7 +287,7 @@ const board = ref([])
 let tileSeq = 0
 const score = ref(0)
 const level = ref(1)
-const livesLeft = ref(levelLives.value)
+const livesLeft = ref(petLinkLivesForLevel(difficulty.value, level.value))
 const timeLeft = ref(PETLINK_LEVEL_TIME)
 // 自己的选中锚点(待配对的第一张牌);房间合作模式里另有 peerAnchors 存其他玩家的锚点
 const selected = ref(-1)
@@ -1008,9 +1007,10 @@ async function levelComplete() {
   // 时间奖励:与原件 (1800 - frame)/3 一致 → 剩余秒数 ×4
   const bonus = Math.round(timeLeft.value * 4)
   score.value += bonus
-  ElMessage.success(`${t('games.petlink.levelClear', { n: level.value })} +${10 * 70 + bonus}`)
+  const cleared = `${t('games.petlink.levelClear', { n: level.value })} +${10 * 70 + bonus}`
 
   if (level.value >= MAX_LEVEL) {
+    ElMessage.success(cleared)
     won.value = true
     clearState()
     if (play.active) {
@@ -1023,6 +1023,7 @@ async function levelComplete() {
   }
   level.value += 1
   dealLevel()
+  ElMessage.success(`${cleared} · ${t('games.petlink.lifeRefill', { lives: livesLeft.value })}`)
   anchorClearAll()
   clearHint()
   startTicker()
@@ -1124,7 +1125,7 @@ function startFresh() {
 }
 
 function dealLevel() {
-  livesLeft.value = levelLives.value
+  livesLeft.value = petLinkLivesForLevel(difficulty.value, level.value)
   timeLeft.value = PETLINK_LEVEL_TIME
   board.value = buildBoard(level.value)
 }

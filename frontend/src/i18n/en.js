@@ -2871,7 +2871,8 @@ export default {
       coverVersion: '2.5',
       difficultyLabel: 'Choose difficulty',
       difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
-      difficultyRules: 'Start each level with {lives} lives and {time} seconds. Each match adds {bonus} seconds.',
+      difficultyRules:
+        'Start with {lives} lives. Each new level raises your maximum by one and refills your lives. Each level starts at {time} seconds and each match adds {bonus} seconds.',
       lifeRules:
         'Hints, manual shuffles and automatic shuffles when no moves remain each cost one life. With zero lives, you can still match pairs. The game ends if you run out of moves.',
       savedLevel: '{difficulty} · Level {n}',
@@ -2900,6 +2901,7 @@ export default {
       muteToggle: 'Toggle sound',
       livesLeft: 'Lives remaining: {n}',
       levelClear: 'Level {n} cleared!',
+      lifeRefill: 'Maximum lives +1. All {lives} lives restored.',
       win: 'You win!',
       lose: 'Game over',
       rewarded: 'Reward +{n} points',
