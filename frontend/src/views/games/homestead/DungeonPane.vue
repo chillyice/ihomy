@@ -144,10 +144,19 @@
             </template>
             <template v-else-if="prepTab === prepViews[2]">
               <p v-if="multipliers" class="arena-note">{{ $t('games.homestead.preparation.multipliers', multipliers) }}</p>
-              <div class="action-buttons arena-drops">
-                <button v-for="item in drops" :key="item" type="button" class="hs-mini" @click="inspectDrop(item)">
-                  {{ itemName(item) }}
-                </button>
+              <div v-if="dropRows.length" class="arena-drop-list">
+                <div class="arena-drop-head" aria-hidden="true">
+                  <span>{{ $t('games.homestead.arena.dropItem') }}</span>
+                  <span>{{ $t('games.homestead.arena.dropQty') }}</span>
+                  <span>{{ $t('games.homestead.arena.dropChance') }}</span>
+                </div>
+                <ul class="arena-drops">
+                  <li v-for="row in dropRows" :key="row.item">
+                    <button type="button" class="hs-mini" @click="inspectDrop(row.item)">{{ itemName(row.item) }}</button>
+                    <span class="arena-drop-qty">×{{ row.qty }}</span>
+                    <span class="arena-drop-chance">{{ chancePercent(row.ppm / 100) }}%</span>
+                  </li>
+                </ul>
               </div>
             </template>
           </template>
@@ -272,7 +281,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Location } from '@element-plus/icons-vue'
-import { battleDefenses, pickName } from '@/utils/games/homestead.js'
+import { battleDefenses, battleDropRows, chancePercent, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
 import BestiaryPortrait from './BestiaryPortrait.vue'
@@ -395,7 +404,7 @@ const targetValid = computed(() => {
 watch([targetValid, () => props.tab], ([valid, tab]) => {
   if (!valid || tab !== 'FIELD') prepOpen.value = false
 })
-const drops = computed(() => [...new Set([...(action.value?.yields || []), ...(action.value?.rares || [])].map((x) => x.item))])
+const dropRows = computed(() => battleDropRows(action.value))
 const multipliers = computed(() => {
   const grade = props.difficulties.find((one) => one.code === difficulty.value)
   if (!grade || !region.value) return null
@@ -721,11 +730,57 @@ async function resetSlots(school) {
   color: var(--color-text);
   font: inherit;
 }
-.arena-drops {
-  flex-wrap: wrap;
+/* 掉落:竖排一行一件,物品 / 数量 / 概率三列对齐 */
+.arena-drop-list {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
-.arena-drops > button {
+.arena-drop-head,
+.arena-drops > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5.2em;
+  align-items: center;
+  gap: 8px;
+}
+.arena-drop-head {
+  padding: 0 2px 4px;
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+}
+.arena-drop-head > span:not(:first-child) {
+  text-align: right;
+}
+.arena-drops {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arena-drops > li {
+  padding: 4px 2px;
+  border-bottom: 1px dashed var(--hs-line, var(--color-border));
+  font-size: 12.5px;
+}
+.arena-drops > li:last-child {
+  border-bottom: 0;
+}
+.arena-drops > li > button {
+  justify-self: start;
+  min-width: 0;
   overflow-wrap: anywhere;
+  text-align: left;
+}
+.arena-drop-qty {
+  color: var(--color-text-secondary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.arena-drop-chance {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-green);
 }
 /* 对手情报:上半截是基础属性两列,下半截逐招抗性表(内容多时只在弹窗内部滚动) */
 .arena-foe-stats {

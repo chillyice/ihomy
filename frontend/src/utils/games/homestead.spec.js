@@ -8,6 +8,7 @@ import {
   actionStage,
   actionState,
   battleDefenses,
+  battleDropRows,
   bpToPercent,
   buffRemainingMs,
   chancePercent,
@@ -87,6 +88,23 @@ describe('homestead display helpers', () => {
     expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 400, hitCapBp: 9900 })[0].hitBp).toBe(9100)
     expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 1500, hitCapBp: 9900 })[0].hitBp).toBe(9900)
     expect(battleDefenses(null)).toEqual([])
+  })
+
+  it('lists battle drops with guaranteed yields and rolled rares', () => {
+    const rows = battleDropRows({
+      yields: [{ item: 'FUR', qty: 2 }],
+      rares: [
+        { item: 'TOOTH', qty: 1, chancePpm: 2500 },
+        { item: 'JADE', qty: 1 },
+        { item: 'SHARD', qty: 3, chanceBp: 120 },
+      ],
+    })
+    expect(rows).toEqual([
+      { item: 'FUR', qty: 2, ppm: 1_000_000 },
+      { item: 'TOOTH', qty: 1, ppm: 2500 },
+      { item: 'SHARD', qty: 3, ppm: 12000 },
+    ])
+    expect(battleDropRows(null)).toEqual([])
   })
 
   it('tool contribution scales with tier and ignores unknown kinds', () => {

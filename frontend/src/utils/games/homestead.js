@@ -110,6 +110,30 @@ export function battleDefenses(battle, equipped = 'UNARMED', stats) {
 }
 
 /**
+ * 对手掉落清单:主产物必掉(ppm 记满),稀有按 ppm/bp 折算;
+ * 没配概率的稀有引擎根本不会掷,不列进来。
+ */
+export function battleDropRows(action) {
+  const rows = []
+  for (const drop of action?.yields || []) {
+    if (!drop?.item) continue
+    rows.push({ item: drop.item, qty: Math.max(1, Number(drop.qty) || 1), ppm: 1_000_000 })
+  }
+  for (const rare of action?.rares || []) {
+    if (!rare?.item) continue
+    const ppm =
+      Number(rare.chancePpm) > 0
+        ? Number(rare.chancePpm)
+        : Number(rare.chanceBp) > 0
+          ? Number(rare.chanceBp) * 100
+          : 0
+    if (ppm <= 0) continue
+    rows.push({ item: rare.item, qty: Math.max(1, Number(rare.qty) || 1), ppm: Math.min(1_000_000, ppm) })
+  }
+  return rows
+}
+
+/**
  * 一件工具按阶数给出的加成(效果 × 当前阶):只用于展示其它动作的预估耗时/经验,
  * 真正的记账仍在服务端 HomesteadBonus,这里不参与任何收益计算。
  */
