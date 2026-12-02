@@ -14,6 +14,7 @@
 #   bash scripts/gen-code-map.sh          # 写入 docs/代码地图.md
 #   bash scripts/gen-code-map.sh --check  # 只比对,有漂移退出码 1(CI 用)
 set -uo pipefail
+export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -34,6 +35,9 @@ sql_count() { # 自定义 SQL 语句数(<select/<insert/<update/<delete)
   echo "$n"
 }
 
+# XML 目录与功能包对应，例如 garden/entity/GardenPlot → garden/GardenPlotMapper.xml。
+declare -A linked_xml=()
+
 {
   echo "# 代码地图(自动生成,勿手改)"
   echo
@@ -50,16 +54,16 @@ sql_count() { # 自定义 SQL 语句数(<select/<insert/<update/<delete)
     while IFS= read -r line; do
       [[ -z $tag && $line =~ @Tag\(name\ =\ \"([^\"]*)\" ]] && tag="${BASH_REMATCH[1]}"
       [[ -z $pre && $line =~ @RequestMapping\(\"([^\"]*)\" ]] && pre="${BASH_REMATCH[1]}"
-      [[ $line == *@RequirePermission* ]] && perm=$((perm + 1))
-      [[ $line == *@OperationLog* ]] && op=$((op + 1))
+      [[ $line =~ ^[[:space:]]*@RequirePermission\( ]] && perm=$((perm + 1))
+      [[ $line =~ ^[[:space:]]*@OperationLog\( ]] && op=$((op + 1))
     done < "$f"
     printf '| %s | %s | %s | %s/%s |\n' "${tag:-—}" "$cls" "${pre:-—}" "$perm" "$op"
-  done < <(find "$JAVA/controller" -name '*Controller.java' | sort)
+  done < <(find "$JAVA" -name '*Controller.java' | sort)
 
   echo
   echo "## 数据层(表 ↔ 实体 ↔ Mapper XML)"
   echo
-  echo "| 表 | 实体 | Mapper XML |"
+  echo "| 表 | 实体 | 同名 Mapper XML（自定义 SQL 条数） |"
   echo "|---|---|---|"
   while IFS= read -r f; do
     cls="${f##*/}"; cls="${cls%.java}"
@@ -68,21 +72,25 @@ sql_count() { # 自定义 SQL 语句数(<select/<insert/<update/<delete)
       [[ $line =~ @TableName\(\"([^\"]*)\" ]] && { tbl="${BASH_REMATCH[1]}"; break; }
     done < "$f"
     [[ -z $tbl ]] && continue
-    xf="$XML/${cls}Mapper.xml"
-    [[ -f $xf ]] && sqlc="$(sql_count "$xf")" || sqlc="—"
-    printf '| %s | %s | %s |\n' "$tbl" "$cls" "$sqlc"
-  done < <(find "$JAVA/entity" -name '*.java' | sort)
+    relative="${f#"$JAVA"/}"
+    xf="$XML/${relative%entity/*}${cls}Mapper.xml"
+    mapping="—"
+    if [[ -f $xf ]]; then
+      linked_xml["$xf"]=1
+      mapping="${xf#"$XML"/} ($(sql_count "$xf"))"
+    fi
+    printf '| %s | %s | %s |\n' "$tbl" "$cls" "$mapping"
+  done < <(find "$JAVA" -path '*/entity/*.java' | sort)
 
   echo
-  echo "## 仅有自定义 SQL、无实体的 Mapper XML"
+  echo "## 其他自定义 Mapper XML"
   echo
   echo "| XML | 语句数 |"
   echo "|---|---|"
-  for xf in "$XML"/*.xml; do
-    cls="${xf##*/}"; cls="${cls%.xml}"
-    [[ -f "$JAVA/entity/${cls%Mapper}.java" ]] && continue
-    printf '| %s | %s |\n' "$cls" "$(sql_count "$xf")"
-  done
+  while IFS= read -r xf; do
+    [[ -n ${linked_xml[$xf]:-} ]] && continue
+    printf '| %s | %s |\n' "${xf#"$XML"/}" "$(sql_count "$xf")"
+  done < <(find "$XML" -name '*.xml' | sort)
 
   echo
   echo "## 前端页面(路由 → 视图)"
@@ -96,7 +104,8 @@ sql_count() { # 自定义 SQL 语句数(<select/<insert/<update/<delete)
     [[ $line =~ name:\ \'([^\']*)\' ]] && name="${BASH_REMATCH[1]}"
     [[ $line =~ import\(\'@/views/([^\']*)\'\) ]] && view="${BASH_REMATCH[1]}"
     [[ -z $name ]] && continue
-    if [[ $line == *'public: true'* ]]; then vis="公开"
+    if [[ $line == *'ops: true'* ]]; then vis="OWNER / OPS"
+    elif [[ $line == *'public: true'* ]]; then vis="公开"
     elif [[ $line == *'requiresAuth: true'* ]]; then vis="登录"
     else vis="—"; fi
     printf '| %s | %s | %s | %s |\n' "$path" "$name" "${view:-—}" "$vis"
@@ -112,7 +121,7 @@ sql_count() { # 自定义 SQL 语句数(<select/<insert/<update/<delete)
   echo
   echo "## 前端 API 分组(api/index.js)"
   echo
-  echo "| Api 对象 | 起始行 | 端点数 |"
+  echo "| Api 对象 | 起始行 | 直接 request 调用数 |"
   echo "|---|---|---|"
   awk '
     /^export const [A-Za-z]+Api = \{/ { name=$3; start=NR; c=0; next }
@@ -126,11 +135,11 @@ if [[ "${1:-}" == "--check" ]]; then
     echo "[FAIL] 缺 $OUT,bash scripts/gen-code-map.sh 生成后提交"
     exit 1
   fi
-  if diff -q "$OUT" "$TMP" >/dev/null; then
+  if diff -q --strip-trailing-cr "$OUT" "$TMP" >/dev/null; then
     echo "[OK] $OUT 与代码一致"
   else
     echo "[FAIL] $OUT 已漂移,重跑 bash scripts/gen-code-map.sh;差异前 20 行:"
-    diff "$OUT" "$TMP" | head -20
+    diff --strip-trailing-cr "$OUT" "$TMP" | head -20
     exit 1
   fi
 else

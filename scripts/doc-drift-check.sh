@@ -10,7 +10,7 @@
 #   2. 表数一致性:AGENTS.md「**N 张表**」+ 各前缀计数 / 需求 §6.2 标题 ↔ schema.sql 实际建表数
 #   3. 实体 ↔ 表:每个 @TableName 的表必须在 schema.sql 里存在(反向允许,关联/字典表无实体);
 #      带库名前缀的(games.garden_*)是跨库模块,建表脚本不在本仓,不参与比对
-#   4. Mapper 接口不写 SQL 注解(@Select/@Insert/@Update/@Delete 一律放 XML)
+#   4. 主包 mapper/ 接口不写 SQL 注解（独立 garden 包的历史注解不在该项覆盖范围）
 #   5. 每个 *Controller.java 必须带 @Tag(文档生成按它出章,缺了会静默丢章)
 #   6. @RequirePermission("code") 的 code 必须在 schema.sql 的 sys_auth 种子里
 #   7. 启用的首页模块种子(path, enabled=1)必须有对应前端路由
@@ -107,14 +107,14 @@ if [[ -s $TMPD/_ddc_ents_ext.txt ]]; then
 fi
 
 # ------------------------------------------------------- 4. Mapper 不写 SQL 注解
-echo "[4] Mapper 接口不写 SQL 注解(自定义 SQL 一律放 XML)"
+echo "[4] 主包 mapper/ 的接口不写 SQL 注解"
 SQL_ANNO=""
 while IFS= read -r f; do
   hits="$(strip_java_comments "$f" | grep -nE '@(Select|Insert|Update|Delete)[[:space:]]*\(' || true)"
   [[ -n "$hits" ]] && SQL_ANNO+="$f: $hits"$'\n'
 done < <(find "$JAVA_DIR/mapper" -name '*.java' 2>/dev/null)
 if [[ -z "$SQL_ANNO" ]]; then
-  pass "mapper 接口无 @Select/@Insert/@Update/@Delete"
+  pass "主包 mapper/ 无 @Select/@Insert/@Update/@Delete"
 else
   fail "存在 SQL 注解,请移入 resources/mapper/*.xml:"
   printf '%s' "$SQL_ANNO"
@@ -128,7 +128,7 @@ while IFS= read -r f; do
   # 让整条管线非 0 —— 会把「有 @Tag」随机误判成缺失
   src="$(strip_java_comments "$f")"
   grep -qE '@Tag[[:space:]]*\(' <<<"$src" || NO_TAG+="$(basename "$f") "
-done < <(find "$JAVA_DIR/controller" -name '*Controller.java' 2>/dev/null)
+done < <(find "$JAVA_DIR" -name '*Controller.java' 2>/dev/null)
 [[ -z "$NO_TAG" ]] && pass "全部 Controller 都带 @Tag" || fail "缺 @Tag: $NO_TAG"
 
 # ------------------------------------------------------- 6. 权限码已种子化

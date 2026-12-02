@@ -56,7 +56,7 @@ REFS="$(cut -f1 "$TMP/ref.tsv" 2>/dev/null | sort -u | wc -l | tr -d ' ')"
   echo "# 归档索引(自动生成,勿手改)"
   echo
   echo "> 由 \`bash scripts/doc-index.sh\` 从 \`docs/变更归档.md\` 生成;新增小节后重跑,\`--check\` 无漂移才算过(CI)。"
-  echo "> 共 **$COUNT 小节**,被引用代码文件 $REFS 个。左列行号是 \`docs/变更归档.md\` 中的位置。"
+  echo "> 共 **$COUNT 小节**,归档正文提及的代码路径 $REFS 个（含目录、历史路径与缩写）。左列行号是 \`docs/变更归档.md\` 中的位置。"
   echo
   echo "## 小节(文件顺序)"
   echo
@@ -72,9 +72,9 @@ REFS="$(cut -f1 "$TMP/ref.tsv" 2>/dev/null | sort -u | wc -l | tr -d ' ')"
     | sort -t$'\t' -k1,1n -k2,2V \
     | awk -F'\t' '{ printf "| %s | %d |%s |\n", $2, $3, $4 }'
   echo
-  echo "## 文件 → 小节(反查「这个文件以前怎么改的」)"
+  echo "## 文件 → 小节(按正文中的路径反查)"
   echo
-  echo "| 文件 | 小节行号 |"
+  echo "| 代码路径 | 小节行号 |"
   echo "|---|---|"
   sort -u -t$'\t' -k1,1 -k2,2n "$TMP/ref.tsv" 2>/dev/null \
     | awk -F'\t' '{ if ($1 != cur) { if (cur != "") printf "| %s |%s |\n", cur, ls; cur = $1; ls = "" } ls = ls " " $2 } END { if (cur != "") printf "| %s |%s |\n", cur, ls }'
@@ -85,14 +85,14 @@ if [[ "${1:-}" == "--check" ]]; then
     echo "[FAIL] 缺 $OUT,bash scripts/doc-index.sh 生成后提交"
     exit 1
   fi
-  if diff -q "$OUT" "$TMP/out.md" >/dev/null; then
+  if diff -q --strip-trailing-cr "$OUT" "$TMP/out.md" >/dev/null; then
     echo "[OK] $OUT 与归档一致($COUNT 小节)"
   else
     echo "[FAIL] $OUT 已漂移,重跑 bash scripts/doc-index.sh;差异前 20 行:"
-    diff "$OUT" "$TMP/out.md" | head -20
+    diff --strip-trailing-cr "$OUT" "$TMP/out.md" | head -20
     exit 1
   fi
 else
   cp "$TMP/out.md" "$OUT"
-  echo "已生成 $OUT($COUNT 小节 / $REFS 个文件)"
+  echo "已生成 $OUT($COUNT 小节 / $REFS 个代码路径)"
 fi

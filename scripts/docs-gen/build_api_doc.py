@@ -121,7 +121,7 @@ MODULE_ORDER_HINT = {
     "运维": ["运维管理", "异常预警", "开源组件台账", "咔哒卡带审核"],
     "其他": [],
 }
-POS = {"query": "查询参数", "path": "路径参数", "body": "请求体", "other": "—"}
+POS = {"query": "查询参数", "path": "路径参数", "header": "请求头", "body": "请求体", "other": "—"}
 
 
 def pretty_type(t):
@@ -215,7 +215,7 @@ def main():
         name, desc = auth_desc.get(code, ("—", "—"))
         rows.append([code, name, str(cnt), desc])
     b.table(rows, [18, 14, 16, 52], caption="表 1-2 接口使用的权限码")
-    b.p("未标注权限码的接口分为两类：一类是所有登录成员都可访问的读写接口，其数据范围由家庭归属控制；另一类是公开接口，游客无需登录即可访问。")
+    b.p("权限注解栏的「—」表示控制器方法未声明权限码。游客入口由安全配置放行，服务层按内容归属、家庭成员身份、记账权限等条件校验访问范围。")
 
     b.h2("1.5 接口分布")
     rows = [["业务域", "模块数", "接口数", "说明"]]
@@ -231,6 +231,7 @@ def main():
             ["位置", "含义", "示例"],
             ["路径参数", "写在路径中的变量，用花括号标注，请求时替换为实际值。", "/api/member/{id}"],
             ["查询参数", "拼在路径问号之后的键值对，通常用于筛选与分页。", "/api/blog/list?page=1&size=10"],
+            ["请求头", "通过 HTTP 请求头传递的参数。", "Idempotency-Key"],
             ["请求体", "以 JSON 形式放在请求体中的参数，字段结构见附录。", "{\u201ctitle\u201d:\u201c\u2026\u201d}"],
         ],
         [12, 52, 36],
@@ -253,9 +254,9 @@ def main():
             base = eps[0]["path"].rsplit("/", 1)[0] if len(eps[0]["path"].split("/")) > 2 else eps[0]["path"]
             b.p("接口前缀：%s。共 %d 个接口。" % (base, len(eps)), indent=False, size=10.5)
 
-            rows = [["序号", "方法", "访问路径", "功能说明", "所需权限"]]
+            rows = [["序号", "方法", "访问路径", "功能说明", "权限注解"]]
             for i, e in enumerate(eps, 1):
-                rows.append([str(i), e["verb"], e["path"], e["summary"] or "—", e["permission"] or "登录即可"])
+                rows.append([str(i), e["verb"], e["path"], e["summary"] or "—", e["permission"] or "—"])
             b.table(rows, [7, 9, 34, 36, 14], caption="表 %d-%d %s 接口一览" % (ch, mi, mname), size=9)
 
             param_rows = [["所属接口", "参数名", "位置", "类型", "必填", "默认值", "说明"]]

@@ -4,8 +4,7 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\chill\OneDrive\WorkStation\Projects\ihomy")
-CTRL = ROOT / "backend" / "src" / "main" / "java" / "com" / "ihomy" / "controller"
+ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).parent / "endpoints.json"
 
 # controller file -> (中文模块名, 业务域分组)
@@ -143,8 +142,11 @@ def parse_params(raw):
             if re.search(r"required\s*=\s*false", p):
                 required = False
         elif "@RequestParam" in p:
-            required = bool(re.search(r"required\s*=\s*true", p))
+            required = not re.search(r"required\s*=\s*false|defaultValue\s*=", p)
             src = "query"
+        elif "@RequestHeader" in p:
+            src = "header"
+            required = not re.search(r"required\s*=\s*false|defaultValue\s*=", p)
         elif "@RequestPart" in p:
             src, required = "body", True
         else:
@@ -155,9 +157,11 @@ def parse_params(raw):
         if dm:
             dflt = dm.group(1)
         alias = None
-        am = re.search(r"(?:value|name)\s*=\s*\"([^\"]*)\"", p)
-        if am:
-            alias = am.group(1)
+        binding = re.search(r"@(?:RequestParam|RequestHeader|PathVariable|RequestPart)\s*\(([^)]*)\)", p)
+        if binding:
+            am = re.search(r'(?:^\s*|\b(?:value|name)\s*=\s*)"([^"]*)"', binding.group(1))
+            if am:
+                alias = am.group(1)
 
         out.append(
             {
@@ -172,25 +176,22 @@ def parse_params(raw):
     return out
 
 
-def main():
+def parse_endpoints(root=ROOT):
     rows = []
-    for f in sorted(CTRL.glob("*.java")):
+    for f in sorted((root / "backend/src/main/java/com/ihomy").rglob("*Controller.java")):
         cls = f.stem
         text = f.read_text(encoding="utf-8")
         head = text.split("public class")[0]
         base = ann_value(head, "RequestMapping") or ""
-        if base is None:
-            base = ""
         base = base.rstrip("/")
         # unmapped controllers fall back to their @Tag name so a new controller can
         # never be dropped from the document by forgetting this table
-        tag = ann_value(head, "Tag") or cls.replace("Controller", "")
+        tag = ann_attr(head, "Tag", "name") or cls.replace("Controller", "")
         module, group = MODULE.get(cls, (tag, "其他"))
 
         for m in ANN_BLOCK.finditer(text):
             blob, name, params = m.group("anns"), m.group("name"), m.group("params")
             verb = None
-            path = None
             for v, ann in (
                 ("GET", "GetMapping"),
                 ("POST", "PostMapping"),
@@ -200,30 +201,27 @@ def main():
             ):
                 if re.search(r"@" + ann + r"\b", blob):
                     verb = v
-                    path = ann_value(blob, ann) or ""
                     break
             if verb is None:
                 continue
-            full = (base + "/" + path.lstrip("/")).rstrip("/") if path else base
-            if not full:
-                full = "/"
-            full = "/api" + (full if full.startswith("/") else "/" + full)
-
-            rows.append(
-                {
+            # Spring also accepts a list of aliases, e.g. {"/action", "/action/start"}.
+            aliases = re.search(r"@" + ann + r"\s*\(\s*(?:(?:value|path)\s*=\s*)?\{([^}]+)\}", blob)
+            paths = re.findall(r'"([^"]*)"', aliases.group(1)) if aliases else [ann_value(blob, ann) or ""]
+            for path in paths:
+                full = (base + "/" + path.lstrip("/")).rstrip("/") or "/"
+                rows.append({
                     "controller": cls,
                     "module": module,
                     "group": group,
                     "method": name,
                     "verb": verb,
-                    "path": full,
+                    "path": "/api" + full,
                     "summary": ann_attr(blob, "Operation", "summary"),
                     "description": ann_attr(blob, "Operation", "description"),
                     "permission": ann_value(blob, "RequirePermission"),
                     "log": bool(re.search(r"@OperationLog\b", blob)),
                     "params": parse_params(params),
-                }
-            )
+                })
 
     # dedupe / sort
     seen = set()
@@ -236,6 +234,11 @@ def main():
         uniq.append(r)
 
     uniq.sort(key=lambda r: (r["group"], r["module"], r["path"], r["verb"]))
+    return uniq
+
+
+def main():
+    uniq = parse_endpoints()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"endpoints": uniq}, ensure_ascii=False, indent=1), encoding="utf-8")
 
