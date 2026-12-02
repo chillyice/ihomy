@@ -31,14 +31,14 @@
           <button
             type="button"
             class="hs-nav-group"
-            :aria-expanded="expanded === group.key"
-            @click="expanded = expanded === group.key ? '' : group.key"
+            :aria-expanded="!collapsed.has(group.key)"
+            @click="toggleGroup(group.key)"
           >
             {{ group.name }}
             <el-icon aria-hidden="true"><ArrowDown /></el-icon>
           </button>
         </h3>
-        <template v-if="expanded === group.key">
+        <template v-if="!collapsed.has(group.key)">
           <button
             v-for="entry in group.entries"
             :key="entry.code"
@@ -110,11 +110,22 @@ const groups = computed(() => {
     ...railGroups(props.skillRows, props.professions, t),
   ]
 })
-const expanded = ref('gather')
+/** 折叠状态按组独立记:默认全展开,点哪组只动哪组 */
+const collapsed = ref(new Set())
+function toggleGroup(key) {
+  const next = new Set(collapsed.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsed.value = next
+}
 watch(
   () => groups.value.find((group) => group.entries.some((entry) => entry.code === props.selected))?.key,
   (group) => {
-    if (group) expanded.value = group
+    // 选中项所在组收着就展开它,其他组不动
+    if (!group || !collapsed.value.has(group)) return
+    const next = new Set(collapsed.value)
+    next.delete(group)
+    collapsed.value = next
   },
   { immediate: true },
 )
