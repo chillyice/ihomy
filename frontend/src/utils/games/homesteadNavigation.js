@@ -14,29 +14,25 @@ export function railGroups(skills, professions, t) {
   const groups = groupedSkills(skills)
     .filter((group) => group.key !== 'combat')
     .map((group) => ({ ...group, name: t('games.homestead.workshop.' + group.key) }))
-  if (professions.length) {
-    groups.push({
-      key: 'combat',
-      name: t('games.homestead.professions.group'),
-      entries: professions.map((row) => ({
-        ...row,
-        code: 'PROF:' + row.code,
-        name: row.icon + ' ' + t('games.homestead.professions.' + row.code),
-        need: row.nextXp,
-        percent: row.nextXp > 0 ? (row.xp * 100) / row.nextXp : 100,
-      })),
-    })
-  }
+  const combatEntries = professions.map((row) => ({
+    ...row,
+    code: 'PROF:' + row.code,
+    name: row.icon + ' ' + t('games.homestead.professions.' + row.code),
+    need: row.nextXp,
+    percent: row.nextXp > 0 ? (row.xp * 100) / row.nextXp : 100,
+  }))
+  // 探险并入战斗属性:战斗的入口只保留在这里(院中事务不再单列)
+  combatEntries.push({ code: 'EXPLORE', name: t('games.homestead.tabExplore') })
+  groups.push({ key: 'combat', name: t('games.homestead.professions.group'), entries: combatEntries })
   return groups
 }
 
+/** 院中事务:物品、装备、场地、任务、集市、图鉴(顺序即界面顺序) */
 export const yardPages = {
-  YARD: 'tabYard',
   BAG: 'tabBag',
-  CODEX: 'tabCodex',
   GEAR: 'tabGear',
-  SHOP: 'tabShop',
+  YARD: 'tabYard',
   QUEST: 'tabQuest',
-  EXPLORE: 'tabExplore',
-  DUNGEON: 'tabDungeon',
+  SHOP: 'tabShop',
+  CODEX: 'tabCodex',
 }

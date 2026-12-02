@@ -64,7 +64,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase, Trophy } from '@element-plus/icons-vue'
+import { ArrowDown, Compass, Flag, House, OfficeBuilding, Reading, SetUp, Shop, Suitcase } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 const props = defineProps({
@@ -84,7 +84,6 @@ const placeIcons = {
   SHOP: Shop,
   QUEST: Flag,
   EXPLORE: Compass,
-  DUNGEON: Trophy,
 }
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
 const xpPercent = (entry) => {
