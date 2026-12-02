@@ -257,8 +257,9 @@ class HomesteadLoadoutTest {
         when(gears.selectList(any())).thenReturn(List.of(gear(22L, "STRAW_HAT", 1)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
 
-        service.saveLoadout(USER, 1L, 1, "甲", null);
-
+        var saved = service.saveLoadout(USER, 1L, 1, "甲", null);
+        var outfit = (Map<?, ?>) ((List<?>) saved.get("loadouts")).getFirst();
+        assertEquals(2, ((Map<?, ?>) outfit.get("skills")).get("total"));
         assertNotNull(slot.getCombatSkills(), "配装要连技能栏一起存");
         assertTrue(slot.getCombatSkills().contains("HUNT_AIM"));
         assertTrue(slot.getCombatSkills().contains("COMMON_STRIKE"));

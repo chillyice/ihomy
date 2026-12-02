@@ -145,7 +145,7 @@ public class HomesteadController {
         return Result.success(homesteadService.ackBattle(user.getUserId(), user.getFamilyId(), id));
     }
 
-    @Operation(summary = "保存某一流派的主动技能栏顺序")
+    @Operation(summary = "保存主动技能栏顺序与触发条件")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "调整战斗技能栏")
     @PostMapping("/combat/skills")
     public Result<Map<String, Object>> saveCombatSkills(@RequestBody @Valid HomesteadCombatDTO dto,

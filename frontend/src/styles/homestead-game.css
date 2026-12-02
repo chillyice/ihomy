@@ -623,28 +623,132 @@ html .hs-shell .hs-upgrade-card,
   box-shadow: 0 0 6px color-mix(in srgb, var(--gs-accent) 45%, transparent);
 }
 
-/* 装备格按身体部位排成四行。窄屏仅压缩饰品列前的空隙。 */
-.hs-doll {
+/* 随身面板：装备和行囊填满四行，库存和配装管理随可用宽度并排。 */
+.hs-gear-page {
+  container-type: inline-size;
+  min-width: 0;
+}
+.hs-gear-layout {
   display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding-block: 8px 12px;
+  align-items: start;
+  gap: 12px;
+}
+.hs-gear-equipped,
+.hs-gear-storage,
+.hs-gear-stock {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.hs-gear-equipped {
+  max-width: 100%;
+}
+.hs-gear-bar,
+.hs-doll-views,
+.hs-gear-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.hs-gear-bar {
+  justify-content: space-between;
 }
 .hs-doll-title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 15px;
 }
-.hs-doll-views {
+.hs-gear-bar select {
+  min-width: 0;
+  max-width: 65%;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--hs-line);
+  border-radius: 5px;
+  font: inherit;
+}
+.hs-gear-power,
+.hs-stock-value,
+.hs-gear-bar small {
+  margin: 0;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.hs-gear-power {
   display: flex;
-  justify-content: center;
-  gap: 4px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.hs-gear-power b {
+  color: var(--color-text);
 }
 .hs-doll-board {
-  width: min(100%, 326px);
+  width: min(100%, 236px);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 62px)) minmax(0, 1fr) minmax(0, 62px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  align-items: start;
+}
+.hs-stock-grid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 60px));
+}
+.hs-gear-tabs {
+  border-bottom: 1px solid var(--hs-line-soft);
+  padding-bottom: 5px;
+}
+.hs-stock-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hs-bag-count {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.hs-doll-slot.hs-bag-tile {
+  border-style: solid;
+  background: var(--hs-paper);
+}
+@container (min-width: 500px) {
+  .hs-gear-layout {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+  .hs-gear-storage {
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--hs-line-soft);
+  }
+}
+@container (min-width: 315px) and (max-width: 499px) {
+  .hs-gear-equipped {
+    grid-template-columns: minmax(0, 212px) minmax(0, 1fr);
+  }
+  .hs-gear-equipped > * {
+    grid-column: 1 / -1;
+  }
+  .hs-gear-equipped .hs-doll-board {
+    grid-column: 1;
+    grid-row: 3 / span 2;
+  }
+  .hs-gear-equipped .hs-gear-power {
+    grid-column: 2;
+    grid-row: 3;
+    align-content: end;
+  }
+  .hs-gear-equipped .hs-auto {
+    grid-column: 2;
+    grid-row: 4;
+    align-content: start;
+  }
 }
 .hs-doll-slot {
   position: relative;
@@ -686,7 +790,7 @@ html .hs-shell .hs-upgrade-card,
   overflow-wrap: anywhere;
 }
 .hs-doll-icon {
-  font-size: clamp(24px, 10vw, 36px);
+  font-size: 25px;
   line-height: 1;
 }
 .hs-doll-level,

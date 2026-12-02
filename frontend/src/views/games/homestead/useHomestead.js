@@ -1168,6 +1168,7 @@ export function useHomestead() {
         ascendLack: lackTextOf(ascendGap),
         canWear: levelOk && bandOk && !pending,
         weapon: !!def.attackType,
+        attackType: def.attackType,
         twoHanded: !!def.twoHanded,
         offBlocked: !!slotRows.value.find((slot) => slot.code === 'WEAPON')?.twoHanded,
         mainBlocked: !!def.twoHanded && !!wornBySlot.value.OFF_HAND,
@@ -2048,7 +2049,7 @@ export function useHomestead() {
   const ackBattle = (id) => {
     if (id) homesteadApi.battleAck(id).catch(() => {})
   }
-  const saveCombatSlots = (school, slots, triggers) => runOp((key) => homesteadApi.combatSkills(school, slots, key, triggers))
+  const saveCombatSlots = (slots, triggers) => runOp((key) => homesteadApi.combatSkills(slots, key, triggers))
   /** 学一门主动技能:扣掉背包里那本书,返回的技能表里 learned/bookQty 随之更新 */
   const learnCombatSkill = (code) => runOp((key) => homesteadApi.learnSkill(code, key))
 

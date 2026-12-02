@@ -469,8 +469,8 @@ export const homesteadApi = {
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清
   battleAck: (id, opId) => request.post('/game/homestead/battle/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 主动战斗技能栏:顺序即施放优先级,最多 5 个
-  combatSkills: (school, slots, opId, triggers) =>
-    request.post('/game/homestead/combat/skills', { school, slots: slots || [], triggers }, homesteadOp(opId)),
+  combatSkills: (slots, opId, triggers) =>
+    request.post('/game/homestead/combat/skills', { slots: slots || [], triggers }, homesteadOp(opId)),
   // 学技能:消耗背包里那本技能书(BOOK_<技能编码>)
   learnSkill: (code, opId) => request.post(`/game/homestead/combat/learn/${encodeURIComponent(code)}`, null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),

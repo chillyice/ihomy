@@ -29,16 +29,16 @@ describe('homesteadDoll 纸娃娃布局', () => {
   })
 
   it('人体部位、手位和右侧饰品各占一个固定方格', () => {
-    const board = Array.from({ length: 4 }, () => Array(5).fill(null))
+    const board = Array.from({ length: 4 }, () => Array(4).fill(null))
     for (const { row, col, code } of DOLL_SLOTS) {
       expect(board[row - 1][col - 1]).toBeNull()
       board[row - 1][col - 1] = code
     }
     expect(board).toEqual([
-      ['CLOAK', 'HEAD', 'SHOULDER', null, 'NECK'],
-      ['WEAPON', 'BODY', 'OFF_HAND', null, 'RING_A'],
-      ['HANDS', 'WAIST', 'WRIST', null, 'RING_B'],
-      [null, 'FEET', null, null, 'CHARM'],
+      ['CLOAK', 'HEAD', 'SHOULDER', 'NECK'],
+      ['WEAPON', 'BODY', 'OFF_HAND', 'RING_A'],
+      ['HANDS', 'WAIST', 'WRIST', 'RING_B'],
+      [null, 'FEET', null, 'CHARM'],
     ])
   })
 
@@ -50,7 +50,8 @@ describe('homesteadDoll 纸娃娃布局', () => {
   })
 
   it('随身行囊两槽与穿戴格不重叠', () => {
-    expect(DOLL_CARRY).toEqual(['BOX', 'SKIN'])
-    for (const code of DOLL_CARRY) expect(DOLL_SLOTS.some((slot) => slot.code === code)).toBe(false)
+    expect(DOLL_CARRY.map(({ bag }) => bag)).toEqual(['FOOD', 'DRINK'])
+    const positions = [...DOLL_SLOTS, ...DOLL_CARRY].map(({ row, col }) => row + '/' + col)
+    expect(new Set(positions).size).toBe(16)
   })
 })

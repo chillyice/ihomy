@@ -14,8 +14,8 @@ import java.util.Map;
 /**
  * 玩家战斗技能的存档(game_homestead_player.combat_skills):
  * learned 是已经用技能书学会的技能(没学会的技能不能进技能栏、也不会在战斗里施放);
- * slots 是三个武器流派的技能栏顺序(最多 5 个,顺序即优先级),levels/xp 是已练出的技能等级与熟练度。
- * 防御与通用技能可以放进任意武器流派的技能栏;被动技能学会后常驻,不占槽位。
+ * slots 保存统一技能栏顺序(最多 5 个,顺序即优先级),levels/xp 是已练出的技能等级与熟练度。
+ * 任意流派的主动技能可以混排;被动技能学会后常驻,不占槽位。
  * 未出现在 levels 里的技能按 1 级算;熟练度只由服务端按施放次数累加,满了自动升级(上限 battleMaxLevel)。
  */
 public final class HomesteadCombatBook {
@@ -23,11 +23,11 @@ public final class HomesteadCombatBook {
     /** 技能栏槽位数 */
     public static final int MAX_SLOTS = 5;
 
-    /** 三个武器流派:技能栏跟着出战武器的攻击方式组走 */
+    /** 三个武器流派决定学习门槛和掉书范围 */
     public static final List<String> SCHOOLS = List.of(
             BattleSkillDef.SCHOOL_MELEE, BattleSkillDef.SCHOOL_RANGED, BattleSkillDef.SCHOOL_MAGIC);
 
-    /** 跨流派技能:防御与通用可以放进任意武器流派的技能栏 */
+    /** 与各武器流派共享的技能书 */
     public static final List<String> SHARED = List.of(
             BattleSkillDef.SCHOOL_DEFENSE, BattleSkillDef.SCHOOL_COMMON);
 
@@ -45,10 +45,22 @@ public final class HomesteadCombatBook {
         };
     }
 
-    /** 这门技能能不能放进这个武器流派的技能栏 */
-    public static boolean usableInBar(BattleSkillDef def, String bar) {
+    /** 武器流派对应的掉书范围 */
+    public static boolean matchesDropSchool(BattleSkillDef def, String bar) {
         return def != null && bar != null
                 && (bar.equals(def.school()) || SHARED.contains(def.school()));
+    }
+
+    public static boolean canSlot(BattleSkillDef def) {
+        return def != null && (SCHOOLS.contains(def.school()) || SHARED.contains(def.school()))
+                && !BattleSkillDef.TYPE_PASSIVE.equals(def.type());
+    }
+
+    /** 新档只写 ALL。旧档按保存顺序读取每栏，重复技能保留第一次的触发条件。 */
+    public static List<String> storedBars(Map<String, ?> bars) {
+        if (bars.containsKey("ALL")) return List.of("ALL");
+        return bars.keySet().stream().filter(key -> SCHOOLS.contains(migrateSchool(key))
+                || BattleSkillDef.LEGACY_WARD.equals(key)).toList();
     }
 
     public record Trigger(String kind, @JsonProperty("value_bp") Integer valueBp) {
@@ -85,8 +97,7 @@ public final class HomesteadCombatBook {
         }
     }
 
-    private final Map<String, List<Trigger>> triggers = new LinkedHashMap<>();
-    private final Map<String, List<String>> slots = new LinkedHashMap<>();
+    private final Map<String, Trigger> bar = new LinkedHashMap<>();
     private final Map<String, Integer> levels = new LinkedHashMap<>();
     private final Map<String, Integer> xp = new LinkedHashMap<>();
     private final java.util.LinkedHashSet<String> learned = new java.util.LinkedHashSet<>();
@@ -121,37 +132,18 @@ public final class HomesteadCombatBook {
                 return book;
             }
             if (data.slots() != null) {
-                data.slots().forEach((rawSchool, codes) -> {
-                    String school = migrateSchool(rawSchool);
-                    if (!SCHOOLS.contains(school) || codes == null || codes.isEmpty()) {
-                        return;
-                    }
-                    var clean = new ArrayList<String>();
-                    for (String code : codes) {
-                        if (code != null && !clean.contains(code) && clean.size() < MAX_SLOTS) clean.add(code);
-                    }
-                    book.slots.merge(school, clean, (left, right) -> {
-                        var merged = new ArrayList<>(left);
-                        for (String code : right) {
-                            if (!merged.contains(code) && merged.size() < MAX_SLOTS) merged.add(code);
-                        }
-                        return merged;
-                    });
-                });
-            }
-            if (data.triggers() != null) data.triggers().forEach((rawSchool, saved) -> {
-                String school = migrateSchool(rawSchool);
-                if (saved == null || !SCHOOLS.contains(school)) return;
-                var clean = new ArrayList<Trigger>();
-                for (var value : saved.subList(0, Math.min(MAX_SLOTS, saved.size()))) {
-                    if (value != null && value.valid()) clean.add(value);
-                    else {
-                        org.slf4j.LoggerFactory.getLogger(HomesteadCombatBook.class).warn("Invalid saved trigger in {}", school);
-                        clean.add(Trigger.ALWAYS);
+                for (String key : storedBars(data.slots())) {
+                    List<String> codes = data.slots().get(key);
+                    if (codes == null) continue;
+                    List<Trigger> conditions = data.triggers() == null ? null : data.triggers().get(key);
+                    for (int i = 0; i < codes.size(); i++) {
+                        String code = codes.get(i);
+                        if (code == null || code.isBlank()) continue;
+                        if (data.learned() == null) book.learn(code);
+                        book.bar.putIfAbsent(code, conditionAt(conditions, i, code));
                     }
                 }
-                book.triggers.put(school, clean);
-            });
+            }
             if (data.levels() != null) {
                 data.levels().forEach((code, level) -> {
                     if (level != null) book.levels.put(code, Math.max(1, level));
@@ -177,7 +169,9 @@ public final class HomesteadCombatBook {
     }
 
     public String write(ObjectMapper mapper) {
-        return mapper.writeValueAsString(new Data(slots, levels, xp, List.copyOf(learned), triggers));
+        return mapper.writeValueAsString(new Data(
+                Map.of("ALL", List.copyOf(bar.keySet())), levels, xp, List.copyOf(learned),
+                Map.of("ALL", List.copyOf(bar.values()))));
     }
 
     /**
@@ -197,7 +191,6 @@ public final class HomesteadCombatBook {
         }
         learned.addAll(levels.keySet());
         learned.addAll(xp.keySet());
-        slots.values().forEach(learned::addAll);
     }
 
     public boolean learned(String code) {
@@ -227,32 +220,16 @@ public final class HomesteadCombatBook {
         return xp.getOrDefault(code, 0);
     }
 
-    /**
-     * 本武器流派的技能栏:存过就用存的;没存过按「本流派招牌技优先、其次防御与通用」推出默认栏。
-     * 只会带回已习得、且确实能放进这个栏的技能;空列表等价于回到默认。
-     */
-    public List<String> slotsOf(String school, HomesteadContent content, int schoolLevel) {
-        List<String> saved = slots.get(school);
-        List<String> codes = saved != null && !saved.isEmpty()
-                ? saved
-                : defaultSlots(school, content, schoolLevel, this::learned);
-        List<String> out = new ArrayList<>(codes.size());
-        for (String code : codes) {
-            BattleSkillDef def = content.battleSkill(code);
-            if (learned(code) && usableInBar(def, school)) {
-                out.add(code);
-            }
-        }
-        return out;
+    /** 显式编排优先；恢复默认时按习得顺序选前五个符合门槛的主动技能。 */
+    public List<String> slotsOf(HomesteadContent content, java.util.function.Predicate<BattleSkillDef> unlocked) {
+        var codes = bar.isEmpty() ? learned : bar.keySet();
+        return codes.stream().filter(this::learned).map(content::battleSkill)
+                .filter(HomesteadCombatBook::canSlot).filter(unlocked)
+                .limit(MAX_SLOTS).map(BattleSkillDef::code).toList();
     }
 
     public static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel) {
-        return defaultSlots(school, content, schoolLevel, code -> true);
-    }
-
-    /** 默认栏:本流派专属先占前两格,再补防御与通用;keep 用来只留当前确实可用的技能 */
-    private static List<String> defaultSlots(String school, HomesteadContent content, int schoolLevel,
-                                             java.util.function.Predicate<String> keep) {
+        // 仅用于恢复技能书机制上线之前的已习得技能。
         List<String> out = new ArrayList<>();
         List<BattleSkillDef> pool = content.battleSkillsOf(school);
         // 本流派专属先占前两格(玩家最想看到的自己的招牌技),再补防御与通用技能
@@ -262,9 +239,6 @@ public final class HomesteadCombatBook {
                 break;
             }
             if (!school.equals(def.school()) || def.reqLevel() > schoolLevel) {
-                continue;
-            }
-            if (!keep.test(def.code())) {
                 continue;
             }
             out.add(def.code());
@@ -277,31 +251,25 @@ public final class HomesteadCombatBook {
             if (!SHARED.contains(def.school()) || def.reqLevel() > schoolLevel) {
                 continue;
             }
-            if (!keep.test(def.code())) {
-                continue;
-            }
             out.add(def.code());
         }
         return out;
     }
 
-    /** 保存技能栏;空列表=恢复默认顺序 */
-    public Trigger triggerOf(String school, String skill) {
-        int index = slots.getOrDefault(school, List.of()).indexOf(skill);
-        List<Trigger> values = triggers.getOrDefault(school, List.of());
-        return index >= 0 && index < values.size() ? values.get(index) : Trigger.ALWAYS;
+    public Trigger triggerOf(String skill) {
+        return bar.getOrDefault(skill, Trigger.ALWAYS);
     }
 
-    public void setTriggers(String school, List<Trigger> values) {
-        if (values != null && !values.isEmpty()) triggers.put(school, List.copyOf(values));
+    private static Trigger conditionAt(List<Trigger> values, int index, String code) {
+        Trigger trigger = values != null && index < values.size() ? values.get(index) : null;
+        return trigger != null && trigger.valid() && (!"ON_CONTROL".equals(trigger.kind()) || "COMMON_CLEANSE".equals(code))
+                ? trigger : Trigger.ALWAYS;
     }
 
-    public void setSlots(String school, List<String> codes) {
-        triggers.remove(school);
-        if (codes == null || codes.isEmpty()) {
-            slots.remove(school);
-        } else {
-            slots.put(school, List.copyOf(codes.subList(0, Math.min(MAX_SLOTS, codes.size()))));
+    public void setBar(List<String> codes, List<Trigger> conditions) {
+        bar.clear();
+        for (int i = 0; i < codes.size() && bar.size() < MAX_SLOTS; i++) {
+            bar.putIfAbsent(codes.get(i), conditionAt(conditions, i, codes.get(i)));
         }
     }
 

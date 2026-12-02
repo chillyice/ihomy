@@ -201,20 +201,23 @@ class HomesteadServiceBattleTest {
         // 新档默认没有技能,先按「已学会」落一份存档
         player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
                 Map.of(), Map.of(), Map.of(), List.of("COMMON_STRIKE", "COMMON_GALE", "COMMON_FURY",
-                        "COMMON_BULWARK", "COMMON_HEAL", "HUNT_AIM"))));
-        var state = service.saveCombatSlots(USER, 1L, "RANGED", List.of("COMMON_STRIKE", "HUNT_AIM"), null);
+                        "COMMON_BULWARK", "COMMON_HEAL", "HUNT_AIM", "MELEE_CLEAVE"))));
+        var mixed = List.of("HUNT_AIM", "MELEE_CLEAVE", "COMMON_STRIKE");
+        var state = service.saveCombatSlots(USER, 1L, null, mixed, null);
         var combat = (Map<?, ?>) state.get("combatSkills");
         assertEquals(5, combat.get("maxSlots"));
         var ranged = schoolRow(combat, "RANGED");
         assertEquals("RANGED", ranged.get("school"));
-        assertEquals(List.of("COMMON_STRIKE", "HUNT_AIM"), ranged.get("order"));
+        assertEquals(mixed, combat.get("order"));
+        assertEquals(mixed, ranged.get("order"));
+        assertEquals(mixed, schoolRow(combat, "MAGIC").get("order"));
         assertEquals(1, ranged.get("level"), "远程流派等级决定解锁门槛");
         assertEquals("MELEE", combat.get("activeSchool"), "没配武器时空手按近战流派");
 
         assertThrows(BizException.class,
                 () -> service.saveCombatSlots(USER, 1L, "RANGED", List.of("HUNT_PIERCE"), null), "未解锁不能放");
         assertThrows(BizException.class,
-                () -> service.saveCombatSlots(USER, 1L, "RANGED", List.of("MELEE_CLEAVE"), null), "别的流派不能放");
+                () -> service.saveCombatSlots(USER, 1L, null, List.of("PASSIVE_IRONBODY"), null), "被动技能不能占主动槽");
         assertThrows(BizException.class,
                 () -> service.saveCombatSlots(USER, 1L, "RANGED", List.of("HUNT_AIM", "HUNT_AIM"), null), "不能重复");
         assertThrows(BizException.class,

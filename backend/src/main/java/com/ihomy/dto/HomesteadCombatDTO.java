@@ -6,10 +6,10 @@ import lombok.Data;
 
 import java.util.List;
 
-/** 小院慢生活:保存某流派的主动技能栏(顺序即施放优先级,最多 5 个)。 */
+/** 小院慢生活:保存主动技能栏(顺序即施放优先级,最多 5 个)。 */
 @Data
 public class HomesteadCombatDTO {
-    @NotBlank(message = "流派不能为空")
+    /** 兼容旧客户端，可省略。 */
     @Size(max = 16, message = "流派编码过长")
     private String school;
 

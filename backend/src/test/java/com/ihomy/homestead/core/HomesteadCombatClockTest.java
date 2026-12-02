@@ -56,23 +56,34 @@ class HomesteadCombatClockTest {
         assertFalse(new HomesteadCombatBook.Trigger("SELF_HP_BELOW", 9999).valid());
         assertFalse(new HomesteadCombatBook.Trigger("unknown", null).valid());
         var book = HomesteadCombatBook.empty();
-        book.setSlots("RANGED", List.of("COMMON_HEAL", "COMMON_STRIKE"));
-        book.setTriggers("RANGED", List.of(hp));
+        book.setBar(List.of("COMMON_HEAL", "COMMON_STRIKE"), List.of(hp));
         book = HomesteadCombatBook.read(book.write(MAPPER), MAPPER);
-        assertEquals(hp, book.triggerOf("RANGED", "COMMON_HEAL"));
-        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, book.triggerOf("RANGED", "COMMON_STRIKE"));
+        assertEquals(hp, book.triggerOf("COMMON_HEAL"));
+        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, book.triggerOf("COMMON_STRIKE"));
         var old = HomesteadCombatBook.read("{\"slots\":{\"HUNT\":[\"COMMON_HEAL\"]}}", MAPPER);
-        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, old.triggerOf("RANGED", "COMMON_HEAL"));
+        assertEquals(HomesteadCombatBook.Trigger.ALWAYS, old.triggerOf("COMMON_HEAL"));
+    }
+
+    @Test void oldBarsMergeInSavedOrderWithEachSkillsFirstTrigger() {
+        String old = """
+                {"slots":{"HUNT":["HUNT_AIM","COMMON_HEAL"],"WARD":["COMMON_HEAL","WARD_BASH"],"MAGIC":["EXORCISE_TALISMAN"]},
+                 "triggers":{"HUNT":[{"kind":"ALWAYS"},{"kind":"SELF_HP_BELOW","value_bp":4500}]},
+                 "learned":["COMMON_HEAL","EXORCISE_TALISMAN","WARD_BASH","HUNT_AIM"]}
+                """;
+        var merged = HomesteadCombatBook.read(old, MAPPER);
+        var restored = HomesteadCombatBook.read(merged.write(MAPPER), MAPPER);
+        assertEquals(List.of("HUNT_AIM", "COMMON_HEAL", "WARD_BASH", "EXORCISE_TALISMAN"),
+                restored.slotsOf(CONTENT, def -> true));
+        assertEquals(new HomesteadCombatBook.Trigger("SELF_HP_BELOW", 4500), restored.triggerOf("COMMON_HEAL"));
     }
 
     @Test void defaultBarOnlyOffersLearnedSkills() {
         var book = HomesteadCombatBook.empty();
-        assertEquals(List.of(), book.slotsOf("RANGED", CONTENT, 1), "没学过就没有技能可放");
+        assertEquals(List.of(), book.slotsOf(CONTENT, def -> true), "没学过就没有技能可放");
         book.learn("COMMON_HEAL");
-        assertEquals(List.of("COMMON_HEAL"), book.slotsOf("RANGED", CONTENT, 1), "学过的通用技能要进默认栏");
+        assertEquals(List.of("COMMON_HEAL"), book.slotsOf(CONTENT, def -> true), "学过的通用技能要进默认栏");
         book.learn("HUNT_AIM");
-        assertEquals(List.of("HUNT_AIM", "COMMON_HEAL"), book.slotsOf("RANGED", CONTENT, 1),
-                "流派专属技能排在通用技能前面");
+        assertEquals(List.of("COMMON_HEAL", "HUNT_AIM"), book.slotsOf(CONTENT, def -> true), "默认栏按习得顺序混排");
     }
 
     @Test void onlyOldBattleSavesAreMigratedWithTheirFormerSkills() {
