@@ -977,6 +977,7 @@ export function useHomestead() {
               id: inst.id,
               name: pickName(def, locale.value),
               quality: inst.quality,
+              enhance: Number(inst.enhance) || 0,
               power: Number(inst.power) || 0,
             }
           : null,
@@ -1011,6 +1012,8 @@ export function useHomestead() {
     return {
       group,
       primary: tool?.tier ? tool.name + ' · ' + t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) : '',
+      primaryIcon: skillMap.value[skill]?.icon || '🛠️',
+      primaryEnhance: tool?.tier ? tool.enhance : 0,
       secondary: offhandRows.value.find((row) => row.code === code),
     }
   })

@@ -623,59 +623,90 @@ html .hs-shell .hs-upgrade-card,
   box-shadow: 0 0 6px color-mix(in srgb, var(--gs-accent) 45%, transparent);
 }
 
-/* 纸娃娃:人形剪影站在纸面上,格子是刻出来的凹槽 */
-.hs-shell .hs-doll-figure {
+/* 装备格按身体部位排成四行。窄屏仅压缩饰品列前的空隙。 */
+.hs-doll {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block: 8px 12px;
+}
+.hs-doll-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.hs-doll-views {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.hs-doll-board {
+  width: min(100%, 326px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 62px)) minmax(0, 1fr) minmax(0, 62px);
+  gap: 4px;
+  align-items: start;
+}
+.hs-doll-slot {
   position: relative;
-  color: var(--hs-wood-ink);
-  opacity: 0.34;
-}
-.hs-shell .hs-doll-figure::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 6%;
-  width: 62%;
-  height: 10px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(var(--color-brand-rgb), 0.35), transparent 70%);
-}
-.hs-shell .hs-doll-slot {
-  min-height: 46px;
-  padding: 6px 8px;
-  border: 1px dashed var(--hs-line-soft);
-  border-radius: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px dashed var(--hs-line);
+  border-radius: 5px;
   background: rgba(var(--color-card-rgb), 0.45);
-  box-shadow: var(--hs-inset);
-  transition:
-    border-color 0.12s ease,
-    background 0.12s ease;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
 }
-.hs-shell .hs-doll-slot:hover {
-  border-color: var(--hs-line);
-  background: rgba(var(--color-card-rgb), 0.7);
-}
-.hs-shell .hs-doll-slot.is-filled {
+.hs-doll-slot.is-filled {
   border-style: solid;
   border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--color-border));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gs-accent) 12%, var(--color-card)), var(--color-card));
-  box-shadow:
-    var(--hs-inset),
-    0 2px 6px -4px rgba(var(--color-brand-rgb), 0.6);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--gs-accent) 14%, var(--color-card)), var(--color-card));
+  box-shadow: var(--hs-inset);
 }
-.hs-shell .hs-doll-slot.is-on {
+.hs-doll-slot:hover,
+.hs-doll-slot[aria-pressed='true'] {
   border-color: var(--gs-accent);
-  outline: 2px solid color-mix(in srgb, var(--gs-accent) 45%, transparent);
+}
+.hs-doll-slot:focus-visible,
+.hs-doll-slot[aria-pressed='true'] {
+  outline: 2px solid var(--gs-accent);
   outline-offset: 1px;
 }
-.hs-shell .hs-doll-name {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+.hs-doll-name {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
-.hs-shell .hs-doll-gear {
-  font-size: 12px;
-  font-weight: 700;
+.hs-doll-icon {
+  font-size: clamp(24px, 10vw, 36px);
+  line-height: 1;
+}
+.hs-doll-level,
+.hs-doll-active {
+  position: absolute;
+  top: 2px;
+  line-height: 1;
+}
+.hs-doll-level {
+  left: 3px;
+  color: var(--color-warning);
+  background: var(--color-card);
+  border-radius: 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.hs-doll-active {
+  right: 3px;
+  color: var(--gs-accent);
+  font-size: 9px;
 }
 
 /* 图鉴 / 背包分组:一条纸带托住物品格 */
@@ -744,8 +775,7 @@ html .hs-shell .hs-upgrade-card,
 .hs-shell .hs-tool-sub,
 .hs-shell .hs-market-hint,
 .hs-shell .hs-loadout-hint,
-.hs-shell .hs-bag-hint,
-.hs-shell .hs-doll-hint {
+.hs-shell .hs-bag-hint {
   font-size: 11.5px;
   line-height: 1.5;
 }

@@ -1861,104 +1861,6 @@ watch([activeSkill, pane, textMode], () => {
   color: var(--color-text-tertiary);
 }
 
-/* 纸娃娃:左列 / 人形剪影 / 右列,底行两只手;格子只借形状,品质色仍上在名字上 */
-.hs-doll {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.hs-doll-views {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.hs-doll-hint {
-  font-size: 10.5px;
-  color: var(--color-text-tertiary);
-}
-.hs-doll-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
-  gap: 5px;
-  align-items: stretch;
-}
-.hs-doll-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.hs-doll-figure {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 140px;
-  color: var(--color-text-tertiary);
-  opacity: 0.5;
-}
-.hs-doll-figure svg {
-  width: 100%;
-  height: 100%;
-  max-height: 230px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.hs-doll-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  min-height: 42px;
-  padding: 4px 6px;
-  border: 1px dashed var(--color-border);
-  border-radius: 8px;
-  background: rgba(var(--color-card-rgb), 0.35);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.hs-doll-slot.is-filled {
-  border-style: solid;
-  border-color: var(--gs-accent);
-  background: rgba(var(--color-brand-rgb), 0.08);
-}
-.hs-doll-slot.is-on {
-  outline: 2px solid var(--gs-accent);
-  outline-offset: 1px;
-}
-.hs-doll-slot.is-reserved {
-  opacity: 0.62;
-}
-.hs-doll-name {
-  font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-.hs-doll-gear {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hs-doll-empty {
-  font-size: 10.5px;
-  color: var(--color-text-tertiary);
-}
-.hs-doll-meta {
-  font-size: 9.5px;
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.hs-doll-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
 .hs-hand-recipes {
   display: flex;
   flex-direction: column;
@@ -1995,23 +1897,23 @@ watch([activeSkill, pane, textMode], () => {
 }
 /* 品质色板:普通到秘闻五档,只用既有语义色,不新增自定义属性 */
 .hs-q.is-common,
-.hs-doll-gear.is-common {
+.hs-doll-name.is-common {
   color: var(--color-text-secondary);
 }
 .hs-q.is-fine,
-.hs-doll-gear.is-fine {
+.hs-doll-name.is-fine {
   color: var(--color-green);
 }
 .hs-q.is-rare,
-.hs-doll-gear.is-rare {
+.hs-doll-name.is-rare {
   color: var(--gs-accent);
 }
 .hs-q.is-epic,
-.hs-doll-gear.is-epic {
+.hs-doll-name.is-epic {
   color: var(--color-warning);
 }
 .hs-q.is-legendary,
-.hs-doll-gear.is-legendary {
+.hs-doll-name.is-legendary {
   color: var(--color-danger);
 }
 
@@ -2880,13 +2782,6 @@ watch([activeSkill, pane, textMode], () => {
   .hs-region-grid,
   .hs-taskgear {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  }
-  /* 窄屏放不下人形:左右两列直接并成两栏,主手副手仍在底行 */
-  .hs-doll-body {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hs-doll-figure {
-    display: none;
   }
 }
 </style>
