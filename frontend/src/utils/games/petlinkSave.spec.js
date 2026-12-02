@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { petLinkShufflesForLevel } from './petlinkDifficulty'
-import { PETLINK_CELLS, PETLINK_LEVEL_TIME, parsePetLinkState, serializePetLinkState, typeCountOf } from './petlinkSave'
+import { PETLINK_LEVEL_TIME } from './petlinkDifficulty'
+import { PETLINK_CELLS, parsePetLinkState, serializePetLinkState, typeCountOf } from './petlinkSave'
 
 /** 造一份合法棋盘:70 对牌,类型在 1..maxType 之间 */
 const makeBoard = (level = 3) => {
@@ -17,7 +17,8 @@ const baseState = (overrides = {}) => ({
   board: makeBoard(),
   score: 120,
   level: 3,
-  shufflesLeft: 8,
+  difficulty: 'normal',
+  shufflesLeft: 6,
   timeLeft: 90,
   paused: false,
   ...overrides,
@@ -34,8 +35,8 @@ describe('typeCountOf', () => {
 
 describe('serializePetLinkState', () => {
   it('只保留存档字段并把 paused 归一为布尔', () => {
-    const saved = serializePetLinkState({ ...baseState(), paused: undefined, extra: 'x' })
-    expect(Object.keys(saved).sort()).toEqual(['board', 'difficulty', 'hintsLeft', 'level', 'paused', 'score', 'shufflesLeft', 'timeLeft'])
+    const saved = serializePetLinkState({ ...baseState(), paused: undefined, hintsLeft: 1, extra: 'x' })
+    expect(Object.keys(saved).sort()).toEqual(['board', 'difficulty', 'level', 'paused', 'score', 'shufflesLeft', 'timeLeft'])
     expect(saved.paused).toBe(false)
     expect(saved.extra).toBeUndefined()
   })
@@ -49,34 +50,46 @@ describe('serializePetLinkState', () => {
 })
 
 describe('parsePetLinkState', () => {
-  it('旧版进度沿用普通难度和无限提示', () => {
-    expect(parsePetLinkState(baseState())).toMatchObject({ difficulty: 'normal', hintsLeft: null })
+  it.each([
+    [undefined, 19, 'normal', 6],
+    [undefined, 0, 'normal', 0],
+    ['normal', 7, 'normal', 6],
+    ['easy', 19, 'easy', 12],
+    ['easy', 5, 'easy', 5],
+    ['hard', 2, 'hard', 2],
+  ])('迁移旧存档的难度 %s 和余重排 %i', (difficulty, shufflesLeft, expectedDifficulty, lives) => {
+    const old = baseState({ level: 9, difficulty, shufflesLeft })
+    if (difficulty) old.hintsLeft = difficulty === 'hard' ? 1 : null
+    const migrated = parsePetLinkState(old)
+    expect(migrated).toMatchObject({ difficulty: expectedDifficulty, shufflesLeft: lives, timeLeft: old.timeLeft })
+    expect(migrated).not.toHaveProperty('hintsLeft')
+    expect(parsePetLinkState(serializePetLinkState(migrated))).toEqual(migrated)
   })
 
   it.each([
-    ['easy', 180, null, 8],
-    ['normal', 150, null, 8],
-    ['hard', 100, 2, 2],
-    ['hard', 1, 0, 0],
-  ])('保留 %s 的时间 %i、余提示 %s 和余重排 %i', (difficulty, timeLeft, hintsLeft, shufflesLeft) => {
-    const progress = { difficulty, timeLeft, hintsLeft, shufflesLeft }
+    ['easy', 180, 12],
+    ['normal', 180, 6],
+    ['hard', 180, 3],
+    ['hard', 1, 0],
+  ])('保留 %s 的时间 %i 和生命 %i', (difficulty, timeLeft, shufflesLeft) => {
+    const progress = { difficulty, timeLeft, shufflesLeft }
     const saved = serializePetLinkState(baseState(progress))
     expect(parsePetLinkState(JSON.parse(JSON.stringify(saved)))).toMatchObject(progress)
   })
 
   it.each([
     { difficulty: 'easy', timeLeft: 181 },
-    { difficulty: 'easy', hintsLeft: 0 },
-    { difficulty: 'hard', shufflesLeft: 2 },
-    { difficulty: 'hard', hintsLeft: 2, shufflesLeft: 3 },
-    { difficulty: 'hard', hintsLeft: 2, shufflesLeft: 1, timeLeft: 101 },
-    { difficulty: 'hard', hintsLeft: -1, shufflesLeft: 1 },
-    { difficulty: 'hard', hintsLeft: 1.5, shufflesLeft: 1 },
-    { difficulty: 'hard', hintsLeft: 3, shufflesLeft: 1 },
+    { difficulty: 'easy', shufflesLeft: 13 },
+    { difficulty: 'normal', shufflesLeft: 7 },
+    { difficulty: 'hard', shufflesLeft: 4 },
+    { difficulty: 'hard', shufflesLeft: 1.5 },
+    { difficulty: undefined, shufflesLeft: 9 },
+    { difficulty: 'easy', hintsLeft: null, level: 9, shufflesLeft: 20 },
+    { difficulty: 'hard', hintsLeft: 1, shufflesLeft: 2, timeLeft: 101 },
     { difficulty: 'training' },
     { difficulty: 'constructor' },
     { difficulty: null },
-  ])('拒绝无效的难度、时间或道具数量 %j', (progress) => {
+  ])('拒绝无效的难度、时间或生命数 %j', (progress) => {
     expect(parsePetLinkState(baseState(progress))).toBeNull()
   })
 
@@ -87,7 +100,7 @@ describe('parsePetLinkState', () => {
     expect(parsed.maxId).toBe(PETLINK_CELLS)
     expect(parsed.score).toBe(120)
     expect(parsed.level).toBe(3)
-    expect(parsed.shufflesLeft).toBe(8)
+    expect(parsed.shufflesLeft).toBe(6)
     expect(parsed.timeLeft).toBe(90)
     expect(parsed.paused).toBe(false)
   })
@@ -124,7 +137,7 @@ describe('parsePetLinkState', () => {
     expect(parsePetLinkState(baseState({ board, level: 1 }))).toBeNull()
   })
 
-  it('时间必须落在 1~150 秒', () => {
+  it('时间必须落在 1~180 秒', () => {
     expect(parsePetLinkState(baseState({ timeLeft: 0 }))).toBeNull()
     expect(parsePetLinkState(baseState({ timeLeft: PETLINK_LEVEL_TIME + 1 }))).toBeNull()
     expect(parsePetLinkState(baseState({ timeLeft: 1.5 }))).toBeNull()
@@ -153,16 +166,5 @@ describe('parsePetLinkState', () => {
     expect(parsePetLinkState(null)).toBeNull()
     expect(parsePetLinkState([])).toBeNull()
     expect(parsePetLinkState('x')).toBeNull()
-  })
-})
-
-describe('petLinkShufflesForLevel', () => {
-  it.each(['easy', 'normal'])('%s 难度沿用原版九关重排数', (difficulty) => {
-    expect(Array.from({ length: 9 }, (_, i) => petLinkShufflesForLevel(difficulty, i + 1))).toEqual([6, 7, 8, 9, 11, 13, 15, 17, 19])
-  })
-
-  it('困难难度从第一关至末关都给两次重排', () => {
-    expect(petLinkShufflesForLevel('hard', 1)).toBe(2)
-    expect(petLinkShufflesForLevel('hard', 9)).toBe(2)
   })
 })
