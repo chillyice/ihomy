@@ -5299,6 +5299,7 @@ export default {
     traceEmpty: 'No logs found for this tid on that date; logs roll daily, try another date',
     traceTruncated: 'Too many results — showing the first 3000 only',
     traceCount: '{n} entries',
+    traceCopy: 'Copy this entry',
     tidJump: 'Click to view trace logs of this operation',
     // Anomaly alerts: recurring identical problems grouped into one entry
     alerts: 'Anomaly alerts',

@@ -48,6 +48,17 @@
   </div>
   <div v-loading="traceLoading" class="trace-list">
     <div v-for="(e, i) in traceResult?.entries || []" :key="i" class="trace-entry" :class="'lv-' + String(e.level || '').toLowerCase()">
+      <el-button
+        class="trace-copy"
+        text
+        circle
+        size="small"
+        :title="$t('ops.traceCopy')"
+        :aria-label="$t('ops.traceCopy')"
+        @click="copyEntry(e)"
+      >
+        <el-icon><CopyDocument /></el-icon>
+      </el-button>
       <div class="trace-head">
         <span class="trace-time mono">{{ e.time }}</span>
         <el-tag size="small" :type="sourceTagType(e.source)">{{ $t('ops.source_' + e.source) }}</el-tag>
@@ -61,7 +72,13 @@
 
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
+import { CopyDocument } from '@element-plus/icons-vue'
 import { opsApi } from '@/api'
+import { copyText } from '@/utils/clipboard'
+
+const { t } = useI18n()
 
 const props = defineProps({
   // 由外壳经由操作日志/异常预警的 TID 点击传入;nonce 变化表示新的一次跳转
@@ -98,6 +115,14 @@ const applyPreset = () => {
   loadTrace()
 }
 
+/** 复制单条日志:抬头(时间/来源/级别/来源类)+ 正文,便于直接贴给他人排查 */
+const copyEntry = async (e) => {
+  const head = [e.time, `[${e.source}]`, `[${e.level}]`, e.logger].filter(Boolean).join(' ')
+  const ok = await copyText(`${head}\n${e.message}`)
+  if (ok) ElMessage.success(t('common.copied'))
+  else ElMessage.warning(t('common.copyFailed'))
+}
+
 const sourceTagType = (s) => (s === 'access' ? 'primary' : s === 'thirdparty' ? 'success' : 'warning')
 const levelTagType = (l) => (l === 'ERROR' ? 'danger' : l === 'WARN' ? 'warning' : 'info')
 
@@ -127,9 +152,16 @@ onMounted(applyPreset)
   gap: 10px;
 }
 .trace-entry {
+  position: relative;
   background: var(--color-card-2);
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 10px 44px 10px 14px;
+}
+.trace-copy {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  color: var(--color-text-secondary);
 }
 .trace-entry.lv-error {
   border-left: 3px solid #b04a3a;

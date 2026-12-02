@@ -5214,6 +5214,7 @@ export default {
     traceEmpty: '该日期未找到此 tid 的日志;日志按天滚动保留,试试调整日期',
     traceTruncated: '结果过多,仅显示前 3000 条',
     traceCount: '共 {n} 条',
+    traceCopy: '复制这条日志',
     tidJump: '点击查看该操作的详细日志',
     // 异常预警:把反复出现的同类报错汇总成一条,便于运维按最近出现时间处理
     alerts: '异常预警',
