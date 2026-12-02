@@ -2869,6 +2869,18 @@ export default {
       desc: 'Classic link-matching puzzle; earn points on completion',
       coverTitle: 'Pet LinkLink - ihomy',
       coverVersion: '2.5',
+      difficultyLabel: 'Choose difficulty',
+      difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+      difficultyRules: {
+        easy: '{time}s per level, +{bonus}s per pair. Unlimited hints. A dead end triggers a free shuffle. Manual shuffles cost one life.',
+        normal:
+          '{time}s per level, +{bonus}s per pair. Unlimited hints. Start with {lives} lives on level one. Each shuffle costs one life.',
+        hard: '{time}s per level, +{bonus}s per pair. Each level gives you {hints} hints and {lives} lives. Each shuffle costs one life.',
+      },
+      savedLevel: '{difficulty} · Level {n}',
+      resumeSaved: 'Continue saved game',
+      hintsLeft: 'Hint ({n})',
+      freeAutoShuffle: 'No moves left. Free shuffle!',
       coverHint: 'Click two identical pet tiles; a line with at most two turns clears them',
       start: 'Start',
       resume: 'Continue',
@@ -2897,7 +2909,7 @@ export default {
       rewardCapped: 'Daily game reward limit reached',
       rewardFailed: 'Failed to grant reward',
       playAgain: 'Play again',
-      autoShuffle: 'No moves left — reshuffled',
+      autoShuffle: 'No moves left. Shuffled for one life.',
       tip: 'Click two identical pet tiles; a line with at most two turns clears them',
       debug: {
         title: 'Debug panel',

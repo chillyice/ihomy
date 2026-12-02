@@ -24,6 +24,7 @@ export function createPetLinkBoard(level, startId = 0, rand = Math.random) {
   }
   let id = startId
   const board = pairs.map((type) => ({ id: ++id, type }))
+  ensurePetLinkPair(board)
   return { board, maxId: id }
 }
 
@@ -133,7 +134,19 @@ export function findPetLinkPair(board) {
   return null
 }
 
-/** 把剩余牌原地洗牌(空格位不变);返回 board 便于链式使用 */
+// 死局只需交换两张牌。按行扫描时最先遇到的两个牌位一定能连通：
+// 同行可直连；若不同行，第一张所在行只有它一张，向第二张所在列转一次弯即可。
+function ensurePetLinkPair(board) {
+  if (findPetLinkPair(board)) return
+  const first = board.findIndex(Boolean)
+  if (first < 0) return
+  const partner = board.findIndex((tile, i) => i > first && tile?.type === board[first].type)
+  if (partner < 0) return
+  const second = board.findIndex((tile, i) => i > first && tile)
+  ;[board[second], board[partner]] = [board[partner], board[second]]
+}
+
+/** 把剩余牌原地洗牌，保留空格位；非空的成对盘面保证有牌可消 */
 export function shufflePetLinkBoard(board, rand = Math.random) {
   const remaining = board.filter((v) => v !== null)
   for (let k = remaining.length - 1; k > 0; k--) {
@@ -142,6 +155,7 @@ export function shufflePetLinkBoard(board, rand = Math.random) {
   }
   let p = 0
   for (let i = 0; i < board.length; i++) if (board[i] !== null) board[i] = remaining[p++]
+  ensurePetLinkPair(board)
   return board
 }
 

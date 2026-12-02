@@ -29,6 +29,13 @@ const put = (board, r, c, type, id) => {
 }
 
 describe('createPetLinkBoard', () => {
+  it('原先会发成死局的种子，两端都发出相同且可消的首盘', () => {
+    const deal = () => createPetLinkBoard(9, 0, mulberry32(28533)).board
+    const board = deal()
+    expect(findPetLinkPair(board)).not.toBeNull()
+    expect(deal()).toEqual(board)
+  })
+
   it('140 张、每型成对、id 连续唯一', () => {
     for (const level of [1, 2, 5, 8]) {
       const { board, maxId } = createPetLinkBoard(level, 100, mulberry32(level))
@@ -156,6 +163,23 @@ describe('petLinkOddTypes', () => {
     put(board, 0, 1, 1, 2)
     put(board, 0, 2, 2, 3)
     expect(petLinkOddTypes(board)).toEqual([{ type: 2, count: 1 }])
+  })
+})
+
+describe('shufflePetLinkBoard', () => {
+  it('随机重排仍是死局时，只移动现有牌就能在稀疏盘面找到出路', () => {
+    const board = empty()
+    const positions = [1, 14, 15, 16, 28, 29, 30, 43]
+    const types = [2, 4, 3, 1, 1, 2, 4, 3]
+    positions.forEach((pos, i) => (board[pos] = { id: i + 1, type: types[i] }))
+    const tiles = board.filter(Boolean)
+    expect(findPetLinkPair(board)).toBeNull()
+
+    // 每次都选当前位置，让 Fisher-Yates 原样返回这个死局。
+    shufflePetLinkBoard(board, () => 0.999)
+    expect(findPetLinkPair(board)).not.toBeNull()
+    expect(board.filter(Boolean)).toHaveLength(tiles.length)
+    expect(new Set(positions.map((pos) => board[pos]))).toEqual(new Set(tiles))
   })
 })
 

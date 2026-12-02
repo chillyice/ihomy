@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { petLinkShufflesForLevel } from './petlinkDifficulty'
 import { PETLINK_CELLS, PETLINK_LEVEL_TIME, parsePetLinkState, serializePetLinkState, typeCountOf } from './petlinkSave'
 
 /** 造一份合法棋盘:70 对牌,类型在 1..maxType 之间 */
@@ -34,7 +35,7 @@ describe('typeCountOf', () => {
 describe('serializePetLinkState', () => {
   it('只保留存档字段并把 paused 归一为布尔', () => {
     const saved = serializePetLinkState({ ...baseState(), paused: undefined, extra: 'x' })
-    expect(Object.keys(saved).sort()).toEqual(['board', 'level', 'paused', 'score', 'shufflesLeft', 'timeLeft'])
+    expect(Object.keys(saved).sort()).toEqual(['board', 'difficulty', 'hintsLeft', 'level', 'paused', 'score', 'shufflesLeft', 'timeLeft'])
     expect(saved.paused).toBe(false)
     expect(saved.extra).toBeUndefined()
   })
@@ -48,6 +49,37 @@ describe('serializePetLinkState', () => {
 })
 
 describe('parsePetLinkState', () => {
+  it('旧版进度沿用普通难度和无限提示', () => {
+    expect(parsePetLinkState(baseState())).toMatchObject({ difficulty: 'normal', hintsLeft: null })
+  })
+
+  it.each([
+    ['easy', 180, null, 8],
+    ['normal', 150, null, 8],
+    ['hard', 100, 2, 2],
+    ['hard', 1, 0, 0],
+  ])('保留 %s 的时间 %i、余提示 %s 和余重排 %i', (difficulty, timeLeft, hintsLeft, shufflesLeft) => {
+    const progress = { difficulty, timeLeft, hintsLeft, shufflesLeft }
+    const saved = serializePetLinkState(baseState(progress))
+    expect(parsePetLinkState(JSON.parse(JSON.stringify(saved)))).toMatchObject(progress)
+  })
+
+  it.each([
+    { difficulty: 'easy', timeLeft: 181 },
+    { difficulty: 'easy', hintsLeft: 0 },
+    { difficulty: 'hard', shufflesLeft: 2 },
+    { difficulty: 'hard', hintsLeft: 2, shufflesLeft: 3 },
+    { difficulty: 'hard', hintsLeft: 2, shufflesLeft: 1, timeLeft: 101 },
+    { difficulty: 'hard', hintsLeft: -1, shufflesLeft: 1 },
+    { difficulty: 'hard', hintsLeft: 1.5, shufflesLeft: 1 },
+    { difficulty: 'hard', hintsLeft: 3, shufflesLeft: 1 },
+    { difficulty: 'training' },
+    { difficulty: 'constructor' },
+    { difficulty: null },
+  ])('拒绝无效的难度、时间或道具数量 %j', (progress) => {
+    expect(parsePetLinkState(baseState(progress))).toBeNull()
+  })
+
   it('合法存档恢复成功并带出 maxId', () => {
     const parsed = parsePetLinkState(baseState())
     expect(parsed).not.toBeNull()
@@ -121,5 +153,16 @@ describe('parsePetLinkState', () => {
     expect(parsePetLinkState(null)).toBeNull()
     expect(parsePetLinkState([])).toBeNull()
     expect(parsePetLinkState('x')).toBeNull()
+  })
+})
+
+describe('petLinkShufflesForLevel', () => {
+  it.each(['easy', 'normal'])('%s 难度沿用原版九关重排数', (difficulty) => {
+    expect(Array.from({ length: 9 }, (_, i) => petLinkShufflesForLevel(difficulty, i + 1))).toEqual([6, 7, 8, 9, 11, 13, 15, 17, 19])
+  })
+
+  it('困难难度从第一关至末关都给两次重排', () => {
+    expect(petLinkShufflesForLevel('hard', 1)).toBe(2)
+    expect(petLinkShufflesForLevel('hard', 9)).toBe(2)
   })
 })

@@ -2,9 +2,10 @@
   <GameShell
     ref="shellEl"
     class="pl-shell"
-    :title="$t('games.petlink.title')"
+    :title="screen === 'game' ? `${$t('games.petlink.title')} · ${difficultyName}` : $t('games.petlink.title')"
     body-align="start"
     :new-game="screen === 'game' && !play.active"
+    :new-game-disabled="animating"
     :new-game-confirm="screen === 'game' && !won && !lost"
     :room-mode="play.active"
     :default-wide="play.active"
@@ -14,6 +15,7 @@
   >
     <template #rules>
       <p>{{ $t('games.petlink.coverHint') }}</p>
+      <p>{{ difficultyName }} · {{ difficultySummary }}</p>
     </template>
 
     <!-- 提示/重排/暂停:竖屏与桌面用棋盘下面那条(.game-bottombar),
@@ -21,7 +23,7 @@
          静音键在外壳头部(一份状态同时压住音效与悬浮 BGM,见 utils/games/gameSound.js) -->
     <template #actions>
       <div v-if="screen === 'game'" class="pl-rail-actions">
-        <el-button size="small" :disabled="frozen" @click="doHint">💡 {{ $t('games.petlink.hint') }}</el-button>
+        <el-button size="small" :disabled="hintDisabled" @click="doHint">💡 {{ hintLabel }}</el-button>
         <el-button size="small" :disabled="frozen || shufflesLeft <= 0" @click="doShuffle">
           🔀 {{ $t('games.petlink.shuffle') }}
         </el-button>
@@ -57,11 +59,25 @@
     <div class="pl-layout" :style="{ '--pl-pad': padPx + 'px' }" @contextmenu.prevent @dblclick.prevent>
       <!-- 封面(复刻原版标题屏):开始/继续 + 版权;玩法说明在规则弹窗 -->
       <div v-if="screen === 'cover'" class="cover">
-        <button class="start-btn" type="button" @click="continueGame">
-          {{ savedState ? $t('games.petlink.resume') : $t('games.petlink.start') }}
+        <fieldset v-if="choosingDifficulty" class="difficulty-picker">
+          <legend>{{ $t('games.petlink.difficultyLabel') }}</legend>
+          <label v-for="(_, key) in PETLINK_DIFFICULTIES" :key="key">
+            <input v-model="difficulty" type="radio" name="petlink-difficulty" :value="key" />
+            <span>{{ $t('games.petlink.difficulty.' + key) }}</span>
+          </label>
+        </fieldset>
+        <strong v-else>{{ $t('games.petlink.savedLevel', { difficulty: difficultyName, n: savedState.level }) }}</strong>
+        <p class="difficulty-summary" aria-live="polite">{{ difficultySummary }}</p>
+        <button class="start-btn" type="button" @click="choosingDifficulty ? startFresh() : continueGame()">
+          {{ choosingDifficulty ? $t('games.petlink.start') : $t('games.petlink.resume') }}
         </button>
-        <button v-if="savedState" class="cover-new-btn" type="button" @click="startFresh">
-          {{ $t('games.petlink.newGame') }}
+        <button
+          v-if="savedState"
+          class="cover-new-btn"
+          type="button"
+          @click="choosingDifficulty ? continueGame() : (choosingDifficulty = true)"
+        >
+          {{ choosingDifficulty ? $t('games.petlink.resumeSaved') : $t('games.petlink.newGame') }}
         </button>
         <div class="cover-credits">{{ $t('games.petlink.credits') }}</div>
       </div>
@@ -128,7 +144,7 @@
         </div>
 
         <div class="game-bottombar">
-          <el-button size="small" :disabled="frozen" @click="doHint">💡 {{ $t('games.petlink.hint') }}</el-button>
+          <el-button size="small" :disabled="hintDisabled" @click="doHint">💡 {{ hintLabel }}</el-button>
           <el-button size="small" :disabled="frozen || shufflesLeft <= 0" @click="doShuffle">
             🔀 {{ $t('games.petlink.shuffle') }}
           </el-button>
@@ -195,7 +211,7 @@
 <script setup>
 // 宠物连连看 ihomy 版(自 Flash 5「宠物连连看2.5」复刻,原作者村子 cunzi.com):
 // 黑底白卡蓝边 40 种宠物、9 关(关卡名:入门/增加难度/上下分离/左右分离/向左看齐/
-// 地心引力/飘向天空/向右看齐/中央集中)、150s 倒计时(每消除一对 +3s)、得分 +10/对、
+// 地心引力/飘向天空/向右看齐/中央集中)、普通难度 150s 倒计时(每消除一对 +3s)、得分 +10/对、
 // 过关时间奖励 = 剩余秒数×4、重排(第 1~9 关 6/7/8/9/11/13/15/17/19 次)、
 // 蓝色连线动画 + 点击/消除/胜利音效(无背景音乐,可静音);通关按后端发积分。
 // 支持全屏,进入时关闭全局光影特效(与图片/视频/看书一致)。
@@ -211,14 +227,8 @@ import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
 import { seededRng } from '@/utils/games/seededRng'
 import { gameMuted } from '@/utils/games/gameSound'
 import { isSpectatorRole } from '@/utils/gameRoom'
-import {
-  PETLINK_CELLS,
-  PETLINK_LEVEL_TIME,
-  PETLINK_MAX_LEVEL,
-  PETLINK_STORAGE_KEY,
-  parsePetLinkState,
-  serializePetLinkState,
-} from '@/utils/games/petlinkSave'
+import { PETLINK_DIFFICULTIES, petLinkShufflesForLevel } from '@/utils/games/petlinkDifficulty'
+import { PETLINK_CELLS, PETLINK_MAX_LEVEL, PETLINK_STORAGE_KEY, parsePetLinkState, serializePetLinkState } from '@/utils/games/petlinkSave'
 import {
   PETLINK_COLS,
   PETLINK_ROWS,
@@ -253,10 +263,7 @@ const PAD = 44 // 外圈占位(供连线 SVG 绕外圈绘制)
 // 外圈留白 = 环线 + 半个描边(2.5)向上取 3 = 15,844×390 下棋盘高从 347 长到 372。
 const RING_OUT_COMPACT = 12
 const PAD_COMPACT = RING_OUT_COMPACT + 3
-const LEVEL_TIME = PETLINK_LEVEL_TIME
 const MAX_LEVEL = PETLINK_MAX_LEVEL
-const TIME_BONUS = 3 // 每消除一对补充 3 秒(原件 36 帧)
-const BASE_SHUFFLE = 6
 const MATCH_LINE_MS = 150 // 消除连线展示时长(原 280,贴近原版 12fps 连线瞬时节奏)
 const MATCH_FLIP_MS = 120 // 消除后牌位滑行动画时长(原 220)
 const HINT_MS = 2400 // 提示高亮停留时长(原 1600,太短还没找到牌就灭了)
@@ -268,14 +275,27 @@ const petImages = Object.keys(petModules)
   .map((k) => petModules[k])
 
 const screen = ref('cover')
+const choosingDifficulty = ref(true)
+const difficulty = ref('normal')
+const rules = computed(() => PETLINK_DIFFICULTIES[difficulty.value])
+const difficultyName = computed(() => t('games.petlink.difficulty.' + difficulty.value))
+const difficultySummary = computed(() =>
+  t('games.petlink.difficultyRules.' + difficulty.value, {
+    time: rules.value.levelTime,
+    bonus: rules.value.timeBonus,
+    hints: rules.value.hintsPerLevel,
+    lives: petLinkShufflesForLevel(difficulty.value, 1),
+  }),
+)
 
 // 扁平 140,每格为 null(空) 或 { id, type }(id 唯一,用于 FLIP 滑行动画稳定身份)
 const board = ref([])
 let tileSeq = 0
 const score = ref(0)
 const level = ref(1)
-const shufflesLeft = ref(BASE_SHUFFLE)
-const timeLeft = ref(LEVEL_TIME)
+const shufflesLeft = ref(petLinkShufflesForLevel(difficulty.value, 1))
+const timeLeft = ref(rules.value.levelTime)
+const hintsLeft = ref(rules.value.hintsPerLevel)
 // 自己的选中锚点(待配对的第一张牌);房间合作模式里另有 peerAnchors 存其他玩家的锚点
 const selected = ref(-1)
 const peerAnchors = ref({})
@@ -425,6 +445,10 @@ function onRoomChange(next) {
 
 function onRestartClick() {
   if (play.ended) return
+  if (!play.active) {
+    openNewGame()
+    return
+  }
   if (coopGuest.value) {
     play.send('op', { kind: 'restart' })
     return
@@ -434,7 +458,7 @@ function onRestartClick() {
 
 function onResultAction() {
   if (play.active) play.leave()
-  else restart()
+  else openNewGame()
 }
 
 // ---------- 调试版(地址加 ?debug=1) ----------
@@ -486,6 +510,10 @@ const scaledW = computed(() => Math.round(svgW.value * boardScale.value))
 const scaledH = computed(() => Math.round(svgH.value * boardScale.value))
 // 观战成员整体冻结:只看盘面,不参与任何交互(计时也由玩家端推进)
 const frozen = computed(() => animating.value || paused.value || won.value || lost.value || play.ended || play.isSpectator)
+const hintDisabled = computed(() => frozen.value || hintsLeft.value === 0 || (hintsLeft.value !== null && hinted.value.length > 0))
+const hintLabel = computed(() =>
+  hintsLeft.value === null ? t('games.petlink.hint') : t('games.petlink.hintsLeft', { n: hintsLeft.value }),
+)
 const levelName = computed(() => t(`games.petlink.levelNames.${level.value}`) || '')
 const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九']
 // 原版关卡号用中文数字:第一关/第二关…(英文回退 Level N)
@@ -498,7 +526,7 @@ const timeText = computed(() => {
   const s = timeLeft.value % 60
   return `${m}:${String(s).padStart(2, '0')}`
 })
-const timePct = computed(() => Math.max(0, Math.min(100, (timeLeft.value / LEVEL_TIME) * 100)))
+const timePct = computed(() => Math.max(0, Math.min(100, (timeLeft.value / rules.value.levelTime) * 100)))
 
 let ticker = null
 let hintTimer = null
@@ -643,6 +671,8 @@ const saveState = () => {
           board: board.value,
           score: score.value,
           level: level.value,
+          difficulty: difficulty.value,
+          hintsLeft: hintsLeft.value,
           shufflesLeft: shufflesLeft.value,
           timeLeft: timeLeft.value,
           paused: paused.value,
@@ -680,16 +710,19 @@ const scheduleSave = () => {
   }, 800)
 }
 
-// 恢复出来的盘面若已无解(极少见),先按剩余重排次数自救;救不回来直接判负
+// 消牌后和续局都按同一套规则处理死局；棋盘内核保证一次重排就有解。
 const ensurePlayable = () => {
-  while (!findAnyPair() && shufflesLeft.value > 0) applyShuffle()
-  if (!findAnyPair()) {
-    lost.value = true
-    stopTicker()
-    clearState()
-    return false
+  if (findAnyPair()) return true
+  const cost = rules.value.autoShuffleCost
+  if (shufflesLeft.value >= cost) {
+    applyShuffle(cost)
+    ElMessage.info(t(cost === 0 ? 'games.petlink.freeAutoShuffle' : 'games.petlink.autoShuffle'))
+    return true
   }
-  return true
+  lost.value = true
+  stopTicker()
+  clearState()
+  return false
 }
 
 const applySavedState = (saved) => {
@@ -697,6 +730,8 @@ const applySavedState = (saved) => {
   board.value = saved.board
   score.value = saved.score
   level.value = saved.level
+  difficulty.value = saved.difficulty
+  hintsLeft.value = saved.hintsLeft
   shufflesLeft.value = saved.shufflesLeft
   timeLeft.value = saved.timeLeft
   paused.value = saved.paused
@@ -787,8 +822,7 @@ async function match(a, b, path) {
   removePetLinkPair(board.value, level.value, a, b)
   if (debugMode.value) auditRemoval(removedTiles, beforeIds, a, b)
   score.value += 10
-  // 消除补充倒计时:每消除一对 +3 秒(原件 thetimer 回退 36 帧)
-  timeLeft.value = Math.min(LEVEL_TIME, timeLeft.value + TIME_BONUS)
+  timeLeft.value = Math.min(rules.value.levelTime, timeLeft.value + rules.value.timeBonus)
   await nextTick()
   flipAnimate(before, flipMs)
   await sleep(flipMs)
@@ -798,25 +832,18 @@ async function match(a, b, path) {
     await levelComplete()
     return
   }
-  while (!findAnyPair() && shufflesLeft.value > 0) {
-    applyShuffle()
-    ElMessage.info(t('games.petlink.autoShuffle'))
-  }
-  if (board.value.some((v) => v !== null) && !findAnyPair()) {
-    lost.value = true
-    stopTicker()
-    clearState()
-  }
+  ensurePlayable()
 }
 
 // 提示:高亮那一对 + 其余牌压暗成聚光灯 + 虚线画出可连路径。
 // 只加光环不够看——棋盘列间距 2px、行间距 0,相邻牌会把光环盖掉,手机缩放后更糊。
 function doHint() {
-  if (frozen.value) return
+  if (hintDisabled.value) return
   const pair = findAnyPair()
   if (!pair) return
   const [a, b] = pair
   const path = findPetLinkPath(board.value, Math.floor(a / COLS), a % COLS, Math.floor(b / COLS), b % COLS)
+  if (hintsLeft.value !== null) hintsLeft.value -= 1
   hinted.value = [a, b]
   hintPoints.value = path ? path.map(([r, c]) => `${centerX(c)},${centerY(r)}`).join(' ') : ''
   clearTimeout(hintTimer)
@@ -837,15 +864,15 @@ function doShuffle() {
     play.send('op', { kind: 'shuffle' })
     return
   }
-  applyShuffle()
+  applyShuffle(1)
   playClick()
 }
 
-function applyShuffle() {
+function applyShuffle(cost) {
   // 房间内按 (seed, 关卡, 剩余重排次数) 派生随机源:双方用同样次数重排时盘面依然一致
   const rand = play.active ? seededRng((Number(play.seed) + level.value * 7919 + shufflesLeft.value * 104729) >>> 0) : Math.random
   shufflePetLinkBoard(board.value, rand)
-  shufflesLeft.value -= 1
+  shufflesLeft.value -= cost
   // 盘面洗过了:所有人的锚点都作废(旧格子位置已失效)
   anchorClearAll()
   clearHint()
@@ -894,8 +921,9 @@ function debugJump(lv) {
   const next = Math.min(MAX_LEVEL, Math.max(1, Number(lv) || 1))
   level.value = next
   board.value = buildBoard(next)
+  hintsLeft.value = rules.value.hintsPerLevel
   shufflesLeft.value = DEBUG_SHUFFLES
-  timeLeft.value = LEVEL_TIME
+  timeLeft.value = rules.value.levelTime
   anchorClearAll()
   clearHint()
   animating.value = false
@@ -994,11 +1022,8 @@ async function levelComplete() {
     await grantReward()
     return
   }
-  // 进入下一关:重排数 = 6 + (关-1) + max(0, 关-4)(第 1~9 关 6/7/8/9/11/13/15/17/19)
   level.value += 1
-  shufflesLeft.value = BASE_SHUFFLE + (level.value - 1) + Math.max(0, level.value - 4)
-  board.value = buildBoard(level.value)
-  timeLeft.value = LEVEL_TIME
+  dealLevel()
   anchorClearAll()
   clearHint()
   startTicker()
@@ -1075,16 +1100,20 @@ function updateBoardScale() {
   boardScale.value = scale
 }
 
-// 封面主按钮:有存档就接着上次的盘面,没有就开新局
+// 回到封面挑选难度，玩家真正开新局时才替换旧档。
+function openNewGame() {
+  stopTicker()
+  stopAutoPlay()
+  saveState()
+  savedState.value = debugMode.value ? null : loadSavedState()
+  choosingDifficulty.value = true
+  screen.value = 'cover'
+}
+
 function continueGame() {
   screen.value = 'game'
-  if (savedState.value) {
-    applySavedState(savedState.value)
-    savedState.value = null
-  } else {
-    restart()
-  }
-  applyDebugStart()
+  applySavedState(savedState.value)
+  savedState.value = null
 }
 
 // 封面「新游戏」:丢掉旧档,从第 1 关开始
@@ -1095,13 +1124,18 @@ function startFresh() {
   applyDebugStart()
 }
 
+function dealLevel() {
+  shufflesLeft.value = petLinkShufflesForLevel(difficulty.value, level.value)
+  hintsLeft.value = rules.value.hintsPerLevel
+  timeLeft.value = rules.value.levelTime
+  board.value = buildBoard(level.value)
+}
+
 function restart() {
   clearState()
   if (play.coop && play.isHost) coopRound += 1
   level.value = 1
   score.value = 0
-  shufflesLeft.value = BASE_SHUFFLE
-  timeLeft.value = LEVEL_TIME
   anchorClearAll()
   clearHint()
   animating.value = false
@@ -1110,7 +1144,7 @@ function restart() {
   lost.value = false
   linePoints.value = ''
   rewardMsg.value = ''
-  board.value = buildBoard(level.value)
+  dealLevel()
   startTicker()
   saveState()
 }
@@ -1168,7 +1202,7 @@ function flipAnimate(before, ms = 200) {
 }
 
 // 棋面/分数/关卡/重排/暂停变化即落盘;计时每秒变化走防抖,避免每秒写 localStorage
-watch([board, score, level, shufflesLeft, paused], saveState, { deep: true })
+watch([board, score, level, shufflesLeft, hintsLeft, paused], saveState, { deep: true })
 watch(timeLeft, scheduleSave)
 // 合作模式:房主把共享盘面变化(含每秒倒计时)同步给其他成员
 watch(
@@ -1228,7 +1262,11 @@ onMounted(async () => {
   }
 
   // 封面先读出可续存档,由「继续游戏」决定是否装载
-  savedState.value = loadSavedState()
+  savedState.value = debugMode.value ? null : loadSavedState()
+  if (savedState.value) {
+    difficulty.value = savedState.value.difficulty
+    choosingDifficulty.value = false
+  }
   nextTick(() => {
     updateBoardScale()
     if (boardScrollRef.value) resizeObserver.observe(boardScrollRef.value)
@@ -1399,6 +1437,58 @@ html.dark .pl-shell {
   justify-content: center;
   gap: 16px;
   text-align: center;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: safe center;
+  padding: 8px;
+}
+.difficulty-picker {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  gap: 6px;
+}
+.difficulty-picker legend {
+  width: 100%;
+  margin-bottom: 10px;
+  color: #c0cbda;
+  font-size: 14px;
+}
+.difficulty-picker label {
+  position: relative;
+  cursor: pointer;
+}
+.difficulty-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.difficulty-picker span {
+  display: block;
+  padding: 7px 16px;
+  border: 1px solid #687386;
+  border-radius: 999px;
+  color: #e0e5ec;
+}
+.difficulty-picker input:checked + span {
+  border-color: #ffba80;
+  background: #593927;
+  color: #ffdbbc;
+  font-weight: 700;
+}
+.difficulty-picker input:focus-visible + span {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.difficulty-summary {
+  max-width: 39em;
+  margin: 0;
+  color: #c0cbda;
+  font-size: 14px;
+  line-height: 1.6;
 }
 .start-btn {
   font-size: 20px;
