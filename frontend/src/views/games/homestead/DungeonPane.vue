@@ -178,48 +178,51 @@
           <b>{{ $t('games.homestead.arena.roundN', { n: phase === 'END' ? session.rounds : session.rounds + 1 }) }}</b>
           <em>{{ tally }}</em>
         </header>
-        <div v-if="phase === 'LOADING'" class="arena-loading" role="status">
-          <div class="arena-load"><i :style="{ width: loadPct + '%' }" /></div>
-          <p>{{ $t('games.homestead.arena.loading') }}</p>
+        <!-- 战场常驻:加载与间隔期间保留上一场画面,血量条不闪退,底部按钮不上下跳 -->
+        <div class="arena-stage-slot">
+          <BattleStage
+            v-if="lastBattle && (phase !== 'LOADING' || session.rounds > 0)"
+            :battle="lastBattle"
+            :table="battleTable"
+            :name-of="monsterName"
+            :locale="locale"
+            @done="onStageDone"
+          />
         </div>
-        <BattleStage
-          v-else-if="phase === 'FIGHT' && lastBattle"
-          :battle="lastBattle"
-          :table="battleTable"
-          :name-of="monsterName"
-          :locale="locale"
-          @done="onStageDone"
-        />
-        <p v-else-if="phase === 'GAP'" class="arena-gap" role="status">
-          {{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}
-        </p>
-        <template v-else>
-          <p>{{ endText }}</p>
-          <div class="arena-results">
-            <label v-if="lootRows.length" class="arena-map">
-              <span>{{ $t('games.homestead.arena.loot') }}</span>
-              <select :value="selectedLoot?.item" @change="lootCode = $event.target.value">
-                <option v-for="row in lootRows" :key="row.item" :value="row.item">{{ row.name }} ×{{ row.qty }}</option>
-              </select>
-            </label>
-            <button v-if="selectedLoot" type="button" class="hs-mini" @click="$emit('inspect', selectedLoot.item)">
-              {{ $t('games.homestead.workshop.itemGuide') }}
-            </button>
-            <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
-          </div>
-        </template>
+        <div class="arena-session-status" role="status">
+          <template v-if="phase === 'LOADING'">
+            <div class="arena-load"><i :style="{ width: loadPct + '%' }" /></div>
+            <span>{{ $t('games.homestead.arena.loading') }}</span>
+          </template>
+          <span v-else-if="phase === 'GAP'">{{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}</span>
+          <span v-else-if="phase === 'END'">{{ endText }}</span>
+        </div>
+        <div v-if="phase === 'END'" class="arena-results">
+          <label v-if="lootRows.length" class="arena-map">
+            <span>{{ $t('games.homestead.arena.loot') }}</span>
+            <select :value="selectedLoot?.item" @change="lootCode = $event.target.value">
+              <option v-for="row in lootRows" :key="row.item" :value="row.item">{{ row.name }} ×{{ row.qty }}</option>
+            </select>
+          </label>
+          <button v-if="selectedLoot" type="button" class="hs-mini" @click="$emit('inspect', selectedLoot.item)">
+            {{ $t('games.homestead.workshop.itemGuide') }}
+          </button>
+          <button type="button" class="hs-card-go" @click="restart">{{ $t('games.homestead.arena.again') }}</button>
+        </div>
         <p v-if="appliedLoadout">{{ $t('games.homestead.preparation.changed', { n: appliedLoadout }) }}</p>
-        <button
-          v-if="(phase === 'GAP' || phase === 'END') && Object.keys(roundGains || {}).length"
-          type="button"
-          class="hs-mini arena-gains"
-          @click="showGains(roundGains)"
-        >
-          {{ $t('games.homestead.professions.gains') }}
-        </button>
-        <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" @click="stop()">
-          {{ $t('games.homestead.arena.stop') }}
-        </button>
+        <div class="arena-session-foot">
+          <button v-if="phase !== 'END'" type="button" class="hs-mini arena-stop" @click="stop()">
+            {{ $t('games.homestead.arena.stop') }}
+          </button>
+          <button
+            v-if="(phase === 'GAP' || phase === 'END') && Object.keys(roundGains || {}).length"
+            type="button"
+            class="hs-mini arena-gains"
+            @click="showGains(roundGains)"
+          >
+            {{ $t('games.homestead.professions.gains') }}
+          </button>
+        </div>
       </article>
     </template>
 
@@ -995,17 +998,26 @@ async function resetSlots(school) {
   box-shadow: 0 0 8px color-mix(in srgb, var(--gs-accent) 55%, transparent);
   transition: width 0.12s linear;
 }
-.arena-loading,
-.arena-gap {
-  display: grid;
-  gap: 8px;
-  padding: 14px 0;
-  font-size: 13px;
-  color: var(--color-text-secondary);
+/* 战场槽位固定占位:首轮加载时还没有画面,也不让后面的内容顶上去 */
+.arena-stage-slot {
+  min-height: 150px;
 }
-.arena-gap {
-  place-items: center;
+.arena-session-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
+}
+.arena-session-status .arena-load {
+  flex: 0 1 140px;
+}
+.arena-session-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .arena-stop {
   justify-self: start;
@@ -1025,6 +1037,12 @@ async function resetSlots(school) {
   }
   .arena .arena-session {
     gap: 5px;
+  }
+  .arena-stage-slot {
+    min-height: 118px;
+  }
+  .arena-session-status {
+    min-height: 18px;
   }
 
   .arena-targets :deep(.hs-tile) {

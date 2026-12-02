@@ -6,11 +6,6 @@
         <span>{{ $t('games.homestead.combatTime.seconds', { s: ((current?.atMs || 0) / 1000).toFixed(1) }) }}</span>
       </div>
       <div class="bs-controls">
-        <button type="button" class="hs-mini" @click="toggle">
-          {{ playing ? $t('games.homestead.battle.pause') : $t('games.homestead.battle.resume') }}
-        </button>
-        <button type="button" class="hs-mini" @click="cycleRate">{{ $t('games.homestead.battle.rate', { n: rate }) }}</button>
-        <button type="button" class="hs-mini" @click="skip">{{ $t('games.homestead.battle.skip') }}</button>
         <button type="button" class="hs-mini" aria-haspopup="dialog" @click="showDetails('LOG')">
           {{ $t('games.homestead.textMode.log') }}
         </button>
@@ -116,12 +111,10 @@ const { t } = useI18n()
 
 let remainingMs = 0
 let startedAt = 0
-let scheduledRate = 1
 
 const waves = computed(() => props.battle?.waves || [])
 const cursor = reactive({ wave: 0, step: -1 })
 const playing = ref(false)
-const rate = ref(1)
 const finished = ref(false)
 let timer = null
 let doneId = ''
@@ -134,7 +127,7 @@ const shown = current
 const bars = computed(() => current.value?.bars || waveStartBars(wave.value))
 function barFor(side) {
   const bar = bars.value?.[side]
-  return bar ? { key: bar.key, ms: Math.max(1, Math.round(bar.ms / rate.value)) } : null
+  return bar ? { key: bar.key, ms: Math.max(1, Math.round(bar.ms)) } : null
 }
 const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
@@ -170,21 +163,19 @@ const detailTabs = computed(() => [
   ...(casts.value.length ? [{ key: 'SKILLS', name: t('games.homestead.battle.tabs.skill') }] : []),
   { key: 'WAVES', name: t('games.homestead.arena.waves') },
 ])
+// 日志给整场战报:所有波次、每一帧都列出来,不随回放进度截断
 const history = computed(() => {
   if (!detailOpen.value || detail.value !== 'LOG') return []
   const rows = []
-  for (let w = cursor.wave; w >= 0; w--) {
-    const steps = w === cursor.wave ? frames.value.slice(0, cursor.step + 1) : waveFrames(waves.value[w], props.table)
-    for (let i = steps.length - 1; i >= 0; i--) {
-      rows.push({ key: w + ':' + i, waveIndex: w, frame: steps[i] })
-    }
-  }
+  waves.value.forEach((one, w) => {
+    waveFrames(one, props.table).forEach((frame, i) => rows.push({ key: w + ':' + i, waveIndex: w, frame }))
+  })
   return rows
 })
 const rowsPerPage = 3
 const firstRow = computed(() => (detailPage.value - 1) * rowsPerPage)
 const visibleHistory = computed(() =>
-  history.value.slice(firstRow.value, firstRow.value + rowsPerPage).map(({ key, waveIndex, frame }) => {
+  history.value.map(({ key, waveIndex, frame }) => {
     const waveText = t('games.homestead.battle.waveOf', { n: waveIndex + 1, total: waves.value.length })
     const time = t('games.homestead.combatTime.seconds', { s: (frame.atMs / 1000).toFixed(1) })
     return { key, time: waveText + ' · ' + time, text: labelOf(frame), tone: toneOf(frame) }
@@ -194,11 +185,10 @@ const visibleWaves = computed(() =>
   waves.value.slice(firstRow.value, firstRow.value + rowsPerPage).map((one, i) => ({ one, index: firstRow.value + i })),
 )
 const detailSkill = computed(() => casts.value[detailPage.value - 1])
-const pageCount = computed(() =>
-  detail.value === 'SKILLS'
-    ? casts.value.length
-    : Math.ceil((detail.value === 'WAVES' ? waves.value.length : history.value.length) / rowsPerPage),
-)
+const pageCount = computed(() => {
+  if (detail.value === 'LOG') return 1
+  return detail.value === 'SKILLS' ? casts.value.length : Math.ceil(waves.value.length / rowsPerPage)
+})
 function chooseDetail(key) {
   detail.value = key
   detailPage.value = key === 'WAVES' ? Math.floor(cursor.wave / rowsPerPage) + 1 : 1
@@ -285,9 +275,8 @@ const dotClass = (index) => {
 function schedule(ms) {
   clearTimer()
   remainingMs = Math.max(0, ms)
-  scheduledRate = rate.value
   startedAt = performance.now()
-  timer = setTimeout(tick, remainingMs / scheduledRate)
+  timer = setTimeout(tick, remainingMs)
 }
 
 function clearTimer() {
@@ -328,7 +317,8 @@ function finish() {
   }
 }
 
-function skip() {
+/** 减少动效偏好下不逐帧播,直接落到最后一帧 */
+function jumpToEnd() {
   clearTimer()
   playing.value = false
   finished.value = true
@@ -349,31 +339,23 @@ function restart() {
   playing.value = false
   if (!waves.value.length) return
   if (reduced()) {
-    skip()
+    jumpToEnd()
     return
   }
   playing.value = true
   schedule(frames.value[0]?.atMs || 0)
 }
 
+/** 只用于「打开详情弹窗时暂停、关掉继续」,不做加速/跳过 */
 function toggle() {
-  if (finished.value) {
-    restart()
-    return
-  }
   if (playing.value) {
-    remainingMs = Math.max(0, remainingMs - (performance.now() - startedAt) * scheduledRate)
+    remainingMs = Math.max(0, remainingMs - (performance.now() - startedAt))
     clearTimer()
     playing.value = false
   } else {
     playing.value = true
     schedule(remainingMs)
   }
-}
-
-function cycleRate() {
-  rate.value = rate.value >= 4 ? 1 : rate.value * 2
-  if (playing.value) schedule(Math.max(0, remainingMs - (performance.now() - startedAt) * scheduledRate))
 }
 
 watch(
@@ -442,10 +424,14 @@ onBeforeUnmount(clearTimer)
   color: var(--color-text-tertiary);
 }
 .bs-cast {
-  min-height: 22px;
+  height: 22px;
   margin: 0;
+  overflow: hidden;
   font-size: 15px;
   font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   animation: bs-pop 0.3s ease-out;
 }
 .bs-cast.hit {
@@ -531,9 +517,9 @@ onBeforeUnmount(clearTimer)
     font-size: 12px;
   }
   .bs-cast {
-    min-height: 18px;
+    height: 18px;
     font-size: 13px;
-    line-height: 1.35;
+    line-height: 18px;
   }
 }
 .bs-dot {
