@@ -1,10 +1,8 @@
 package com.ihomy.service;
 
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.SolarUtil;
 import com.moodysalem.TimezoneMapper;
-import com.ihomy.common.ThirdPartyHttp;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -29,9 +27,9 @@ import java.util.concurrent.TimeUnit;
 public class SunService {
 
     private final StringRedisTemplate redis;
+    private final IpGeoService ipGeo;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    private static final String LOC_PREFIX = "ihomy:sun:loc:";
     private static final Set<String> KNOWN_ZONES = ZoneId.getAvailableZoneIds();
     private static final String SLOTS_PREFIX = "ihomy:sun:slots:v3:";
     /** 每日月相列表天数(天气页「日月与晨昏」卡片的月相条) */
@@ -110,7 +108,7 @@ public class SunService {
         return data;
     }
 
-    /** IP → [lat, lng, timezone](Redis 缓存 6h);familyLocation 非空时优先使用 */
+    /** IP → [lat, lng, timezone];家庭位置优先,IP 定位走共享的 IpGeoService(失败回落济南) */
     private String[] resolveLocation(String ip, String[] familyLocation) {
         // 家庭设置的位置偏好优先
         if (familyLocation != null && familyLocation.length >= 2
@@ -122,31 +120,10 @@ public class SunService {
             if ("Asia/Urumqi".equals(zone)) zone = "Asia/Shanghai";
             return new String[]{ familyLocation[0], familyLocation[1], zone != null && KNOWN_ZONES.contains(zone) ? zone : "UTC" };
         }
-        if (ip != null && (ip.equals("127.0.0.1") || ip.equals("0:0:0:0:0:0:0:1") || ip.startsWith("192.168."))) {
-            ip = "";
-        }
-        String cacheKey = LOC_PREFIX + (ip != null ? ip : "local");
-        String cached = redis.opsForValue().get(cacheKey);
-        if (cached != null) {
-            try {
-                JsonNode node = mapper.readTree(cached);
-                return new String[]{ String.valueOf(node.get("lat").asDouble()), String.valueOf(node.get("lng").asDouble()), node.get("tz").asText() };
-            } catch (Exception ignored) {}
-        }
-        try {
-            String url = "http://ip-api.com/json/" + ip + "?fields=status,lat,lon,timezone";
-            JsonNode resp = mapper.readTree(ThirdPartyHttp.get("ipapi", url, null, 8000).body());
-            if (resp != null && resp.has("lat")) {
-                String lat = String.valueOf(resp.get("lat").asDouble());
-                String lng = String.valueOf(resp.get("lon").asDouble());
-                String tz = resp.has("timezone") ? resp.get("timezone").asText() : "Asia/Shanghai";
-                Map<String, Object> loc = Map.of("lat", Double.parseDouble(lat), "lng", Double.parseDouble(lng), "tz", tz);
-                redis.opsForValue().set(cacheKey, mapper.writeValueAsString(loc), 6, TimeUnit.HOURS);
-                return new String[]{ lat, lng, tz };
-            }
-        } catch (Exception e) {
-            log.warn("IP 定位失败,使用默认济南: {}", e.getMessage());
-        }
-        return new String[]{ "36.6512", "117.1201", "Asia/Shanghai" };
+        IpGeoService.Geo geo = ipGeo.lookup(ip);
+        String zone = geo.timezone();
+        if ("Asia/Urumqi".equals(zone)) zone = "Asia/Shanghai";
+        return new String[]{ String.valueOf(geo.lat()), String.valueOf(geo.lng()),
+                KNOWN_ZONES.contains(zone) ? zone : IpGeoService.DEFAULT.timezone() };
     }
 }

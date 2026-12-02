@@ -12,7 +12,8 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
 class SunServiceTest {
-    private final SunService service = new SunService(mock(StringRedisTemplate.class, RETURNS_DEEP_STUBS));
+    private final SunService service = new SunService(
+            mock(StringRedisTemplate.class, RETURNS_DEEP_STUBS), mock(IpGeoService.class));
 
     @Test
     @SuppressWarnings("unchecked")

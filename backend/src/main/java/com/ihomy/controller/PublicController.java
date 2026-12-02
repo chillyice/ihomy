@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.AppVersion;
 import com.ihomy.common.BizException;
+import com.ihomy.common.Ips;
 import com.ihomy.common.Result;
 import com.ihomy.common.ResultCode;
 import com.ihomy.entity.Family;
@@ -92,8 +93,7 @@ public class PublicController {
     @GetMapping("/sun-info")
     public Result<Map<String, Object>> sunInfo(HttpServletRequest request,
             @RequestParam(value = "date", required = false) String date) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank()) ip = request.getRemoteAddr();
+        String ip = Ips.realIp(request);
         LocalDate ld = null;
         if (date != null && !date.isBlank()) {
             try { ld = LocalDate.parse(date); } catch (Exception ignored) {}
@@ -111,16 +111,14 @@ public class PublicController {
     @Operation(summary = "天气(IP 定位或家庭偏好位置,和风天气 API,Key 未配返回 null)")
     @GetMapping("/weather")
     public Result<Map<String, Object>> weather(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank()) ip = request.getRemoteAddr();
+        String ip = Ips.realIp(request);
         return Result.success(weatherService.getWeather(ip, resolveFamilyLocation()));
     }
 
     @Operation(summary = "天气详情聚合(当前+7d预报+24h+预警+指数+空气+分钟降水,Key 未配返回 null)")
     @GetMapping("/weather/detail")
     public Result<Map<String, Object>> weatherDetail(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank()) ip = request.getRemoteAddr();
+        String ip = Ips.realIp(request);
         return Result.success(weatherService.getDetail(ip, resolveFamilyLocation()));
     }
 

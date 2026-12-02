@@ -1,9 +1,7 @@
 package com.ihomy.service;
 
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.ReportAggregateUtil;
-import com.ihomy.common.ThirdPartyHttp;
 import com.ihomy.common.WeatherConst;
 import com.ihomy.entity.Family;
 import com.ihomy.entity.SysUserRole;
@@ -64,6 +62,9 @@ public class WeatherService {
     private final NotificationService notificationService;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /** IP 定位(与日月共用一份缓存与熔断) */
+    private final IpGeoService ipGeo;
+
     /** 全部天气源适配器(Spring 收集);按 code 索引后按凭证 provider 分发 */
     private final List<WeatherProvider> providers;
     private final Map<String, WeatherProvider> providerMap = new HashMap<>();
@@ -76,7 +77,6 @@ public class WeatherService {
     }
 
     private static final Duration NOW_TTL = Duration.ofMinutes(30);
-    private static final Duration LOCATION_TTL = Duration.ofHours(6);
 
     /** 取启用凭证:DB 优先(status=1 且凭证字段非空),空则 fallback yml(仅和风)。
      *  和风(QWEATHER)看 private_key,其他天气源看 config_json;ENC(...) 包裹时用 ParameterService 取盐值解密。 */
@@ -139,8 +139,7 @@ public class WeatherService {
         if (p == null) return null;
         // 先定位再取缓存:缓存键必须带坐标,否则所有匿名访客共用一个键,
         // 谁先请求谁的城市就会被别人的响应复用(家庭偏好位置同理,按坐标区分)
-        String coords = resolveLocation(clientIp, cred, familyLocation);
-        if (coords == null) return null;
+        String coords = resolveLocation(clientIp, familyLocation);
         String cacheKey = "ihomy:weather:now:" + (familyLocation != null ? "fam:" : "") + coords;
         Map<String, Object> cached = readCache(cacheKey);
         if (cached != null) return cached;
@@ -160,8 +159,7 @@ public class WeatherService {
         if (cred == null) return null;
         WeatherProvider p = providerOf(cred.getProvider());
         if (p == null) return null;
-        String coords = resolveLocation(clientIp, cred, familyLocation);
-        if (coords == null) return null;
+        String coords = resolveLocation(clientIp, familyLocation);
         String cacheKey = "ihomy:weather:detail:" + (familyLocation != null ? "fam:" : "") + coords;
         Map<String, Object> cached = readCache(cacheKey);
         if (cached != null) return cached;
@@ -257,57 +255,20 @@ public class WeatherService {
 
     // ---------- 坐标/城市解析(provider 无关,门面共享) ----------
 
-    /** IP → location 坐标 "lng,lat";家庭偏好位置优先,其次 ip-api.com 定位 */
-    private String resolveLocation(String clientIp, WeatherCredential cred, String[] familyLocation) {
+    /** IP → location 坐标 "lng,lat";家庭偏好位置优先,其次共享的 IpGeoService(失败/内网回落济南) */
+    private String resolveLocation(String clientIp, String[] familyLocation) {
         if (familyLocation != null && familyLocation.length >= 2
                 && familyLocation[0] != null && familyLocation[1] != null) {
             return familyLocation[1] + "," + familyLocation[0];
         }
-        String lookupIp = clientIp;
-        // 内网/本机 IP 无法做地理定位,统一回退到服务器默认位置(济南 117.1201,36.6512)
-        if (clientIp == null || clientIp.isBlank()
-                || clientIp.equals("0:0:0:0:0:0:0:1") || clientIp.equals("127.0.0.1")
-                || clientIp.startsWith("192.168.") || clientIp.startsWith("10.")) {
-            String cacheKey = "ihomy:weather:loc:default";
-            String cached = redis.opsForValue().get(cacheKey);
-            if (cached != null) return cached;
-            redis.opsForValue().set(cacheKey, "117.1201,36.6512", LOCATION_TTL);
-            redis.opsForValue().set("ihomy:weather:city:default", "济南", LOCATION_TTL);
-            return "117.1201,36.6512";
-        }
-
-        String cacheKey = "ihomy:weather:loc:" + clientIp;
-        String cached = redis.opsForValue().get(cacheKey);
-        if (cached != null) return cached;
-
-        try {
-            String url = "http://ip-api.com/json/" + clientIp + "?fields=status,lat,lon,city";
-            ThirdPartyHttp.Resp r = ThirdPartyHttp.get("ipapi", url, null, 5000);
-            JsonNode resp = mapper.readTree(r.body());
-            if (resp != null && resp.has("lat") && "success".equals(resp.get("status").asText())) {
-                double lng = resp.get("lon").asDouble();
-                double lat = resp.get("lat").asDouble();
-                String coords = String.format("%.4f,%.4f", lng, lat);
-                redis.opsForValue().set(cacheKey, coords, LOCATION_TTL);
-                String city = resp.has("city") ? resp.get("city").asText() : "未知";
-                redis.opsForValue().set("ihomy:weather:city:" + clientIp, city, LOCATION_TTL);
-                return coords;
-            }
-        } catch (Exception e) {
-            log.warn("ip-api lookup failed: {}", e.getMessage());
-        }
-        // 定位服务不可用/查询失败:同样退回默认位置(济南),别让天气整体不可用
-        redis.opsForValue().set("ihomy:weather:city:" + (clientIp == null ? "default" : clientIp), "济南", LOCATION_TTL);
-        return "117.1201,36.6512";
+        IpGeoService.Geo geo = ipGeo.lookup(clientIp);
+        return String.format("%.4f,%.4f", geo.lng(), geo.lat());
     }
 
-    /** 取城市名(与 resolveLocation 同步缓存) */
+    /** 取城市名(只读 IpGeoService 缓存,不再单独出站) */
     private String resolveCityName(String clientIp) {
-        String key = "ihomy:weather:city:" + (clientIp == null || clientIp.isBlank()
-                || clientIp.equals("0:0:0:0:0:0:0:1") || clientIp.equals("127.0.0.1")
-                || clientIp.startsWith("192.168.") || clientIp.startsWith("10.") ? "default" : clientIp);
-        String city = redis.opsForValue().get(key);
-        return city != null ? city : "济南";
+        IpGeoService.Geo geo = ipGeo.cached(clientIp);
+        return geo != null ? geo.city() : IpGeoService.DEFAULT.city();
     }
 
     // ---------- 预警主动推送(30 分钟一轮,家庭级开关) ----------
