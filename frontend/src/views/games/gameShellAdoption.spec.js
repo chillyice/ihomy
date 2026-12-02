@@ -103,6 +103,13 @@ describe('统一游戏外壳守门', () => {
     }
   })
 
+  it('数独首次开局弹窗允许直接返回上级，重开的弹窗可以取消', () => {
+    const sudoku = read(stagePath('Sudoku.vue'))
+    expect(sudoku).toContain(':closable="chooserClosable"')
+    const firstVisitActions = sudoku.match(/<template v-if="!chooserClosable" #extra>([\s\S]*?)<\/template>/)?.[1]
+    expect(firstVisitActions).toMatch(/<el-button\b[^>]*\bdata-back-to-parent\b[^>]*@click="navigateBack\(router\)"/)
+  })
+
   it('外壳样式唯一来源是 main.css 的统一游戏外壳段', () => {
     const css = read(join(SRC, 'styles/main.css'))
     for (const sel of ['.page.game-shell', '.gs-head', '.gs-controls', '.gs-body']) {

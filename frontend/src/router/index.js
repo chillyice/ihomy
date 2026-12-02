@@ -1,5 +1,6 @@
 // 路由表 + 登录守卫:默认所有页面游客可浏览,仅纯写/个人页需登录
 import { createRouter, createWebHistory } from 'vue-router'
+import { createBackAwareRouter } from './browserBack'
 import { useUserStore } from '@/stores/user'
 import { getDisplayMode } from '@/composables/useDisplayMode'
 import { isPathHiddenNow } from '@/composables/useFeatureGates'
@@ -9,7 +10,12 @@ import { isChunkLoadError, nextHealStep, purgeOfflineCaches } from '@/utils/chun
 const routes = [
   { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { public: true } },
   // 密码找回:无 token=请求发送邮件;带 ?token=... =凭邮件链接设置新密码。公开页,不套登录守卫
-  { path: '/reset-password', name: 'ResetPassword', component: () => import('@/views/ResetPassword.vue'), meta: { public: true } },
+  {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: () => import('@/views/ResetPassword.vue'),
+    meta: { public: true, parent: '/login' },
+  },
   // 首页:/ 恒重定向到模块化首页 /home(暖居/光尘共用同一首页,由主题切换系统决定外壳)
   { path: '/', redirect: '/home' },
   { path: '/home', name: 'Home', component: () => import('@/views/HomeRoute.vue'), meta: { public: true } },
@@ -72,15 +78,15 @@ const routes = [
     path: '/storage/baidu/callback',
     name: 'BaiduCallback',
     component: () => import('@/views/storage/BaiduCallback.vue'),
-    meta: { public: true },
+    meta: { public: true, parent: '/settings?tab=storage' },
   },
   // 文件浏览:独立功能页,登录用户浏览/预览/下载存储设备文件(管理操作仅 OWNER)
-  // meta.parent:从设置页「存储」进入,顶栏返回按上一级回设置,而不是按历史回去
+  // 文件浏览与 OAuth 回调都属于设置页的「存储」子屏。
   {
     path: '/storage/files',
     name: 'FileBrowse',
     component: () => import('@/views/storage/FileBrowse.vue'),
-    meta: { requiresAuth: true, parent: '/settings' },
+    meta: { requiresAuth: true, parent: '/settings?tab=storage' },
   },
   { path: '/item', name: 'Item', component: () => import('@/views/item/Item.vue'), meta: { public: true } },
   { path: '/kitchen', name: 'Kitchen', component: () => import('@/views/kitchen/Kitchen.vue'), meta: { public: true } },
@@ -131,7 +137,7 @@ const routes = [
     path: '/tools/light-lab',
     name: 'LightLab',
     component: () => import('@/views/tools/LightLab.vue'),
-    meta: { public: true, immersive: true },
+    meta: { public: true, immersive: true, parent: '/settings?tab=appearance' },
   },
   // PDF 转换:PDF↔图片、PDF 提取文字,全部在本机浏览器完成(不上传服务器)
   { path: '/tools/pdf', name: 'PdfConverter', component: () => import('@/views/tools/PdfConverter.vue'), meta: { public: true } },
@@ -301,10 +307,7 @@ const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes,
-})
+const router = createBackAwareRouter(() => createRouter({ history: createWebHistory(), routes }))
 
 // 全局前置守卫:仅 requiresAuth 页面拦截;OPS 专属页仅运维角色放行
 router.beforeEach((to) => {

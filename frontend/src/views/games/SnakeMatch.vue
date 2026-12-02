@@ -2,13 +2,7 @@
      本地输入即时上屏并经 WS game-signal 转发;一方跑结束后等对方,双方都结束按比分结算。
      状态机与判定在 utils/games/snakeMatch.js(纯函数),本页只做渲染/转发/上报 -->
 <template>
-  <GameShell
-    ref="shellEl"
-    class="sm-shell"
-    :title="$t('games.snake.title') + ' · ' + $t('games.match.tag')"
-    body-align="stretch"
-    @back="router.push(`/games/match/${matchId}`)"
-  >
+  <GameShell ref="shellEl" class="sm-shell" :title="$t('games.snake.title') + ' · ' + $t('games.match.tag')" body-align="stretch">
     <div ref="gameCardEl" class="duel-card" @contextmenu.prevent @dblclick.prevent>
       <div class="duel-head">
         <div class="duel-side" :class="{ dead: match.host.status !== STATUS.PLAYING }">
@@ -32,7 +26,7 @@
         </div>
         <div v-else-if="match.over" class="duel-mask">
           <div class="duel-wait">{{ outcomeText }}</div>
-          <el-button round @click="router.push(`/games/match/${matchId}`)">{{ $t('games.match.backToDetail') }}</el-button>
+          <el-button round @click="navigateBack(router)">{{ $t('games.match.backToDetail') }}</el-button>
         </div>
       </div>
 
@@ -46,6 +40,7 @@
 // 一方结束即上报 finish(服务端幂等),双方上报后终局出结果。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { matchApi } from '@/api'

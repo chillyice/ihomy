@@ -4,7 +4,7 @@
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { homesteadApi } from '@/api'
@@ -71,7 +71,6 @@ export function useHomestead() {
   const AUTO_FOCUS = ['SPEED', 'XP', 'RARE', 'YIELD']
   const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']
 
-  const router = useRouter()
   const { t, te, locale } = useI18n()
   /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
   const bandName = (tier) => {
@@ -2288,8 +2287,6 @@ export function useHomestead() {
     reportOpen.value = true
   }
 
-  const goBack = () => router.push('/')
-
   // ---------- 随身行囊:装/卸的格位算术只此一处(组件与文字命令共用) ----------
   function packCarry(bagCode, code, qty = 1) {
     const bag = carryBags.value.find((one) => one.bag === bagCode)
@@ -2881,7 +2878,6 @@ export function useHomestead() {
     openGearStats,
     dispatch,
     openReport,
-    goBack,
     packCarry,
     unpackCarry,
     textMode,

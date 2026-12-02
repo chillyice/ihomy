@@ -11,7 +11,6 @@
     :new-game-disabled="newDisabled"
     :new-game-confirm="isStarted && !isOver"
     @new-game="startGame"
-    @back="router.push('/games')"
   >
     <!-- 对战模式与难度同处一行;AI 先手跟在后面 -->
     <template #titleExtra>
@@ -115,13 +114,11 @@
 
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useUndoHotkey } from '@/composables/useUndoHotkey'
 
-const router = useRouter()
 const { t, locale } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 const shellEl = ref(null)

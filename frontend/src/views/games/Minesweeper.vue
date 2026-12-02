@@ -10,7 +10,6 @@
     :new-game-confirm="board.status === 'PLAYING'"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
     @new-game="onNewGameClick"
   >
     <!-- 等级跟游戏名走(和 2048 的棋盘规格同一处),控件行只留数据与按钮 -->
@@ -162,7 +161,6 @@
 // 扫雷:布雷/连锁展开/插旗/和弦全在 utils/games/minesweeper.js(纯函数,单测覆盖)。
 // 本页负责渲染、长按插旗与标记模式、计时与最高纪录;通关按积分规则发奖励。
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Flag } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
@@ -187,7 +185,6 @@ import {
 const BEST_KEY = 'ihomy:games:minesweeper:best:v1'
 const STATE_KEY = 'ihomy:games:minesweeper:state:v1'
 
-const router = useRouter()
 const { t } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
@@ -206,11 +203,6 @@ const bestTimes = ref({})
 // 房主权威:只有房主布雷/翻格/插旗,操作结果全量广播;其他成员点击只发意图,倒计时跟房主走。
 const play = useGameRoomPlay({ onSignal: onRoomSignal, onRoom: onRoomChange })
 const title = computed(() => t('games.minesweeper.title') + (play.active ? ' · ' + t('games.room.together') : ''))
-/** 房间局返回房间大厅;单机回小游戏列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 const coopGuest = computed(() => play.active && play.coop && !play.isHost)
 
 const randFor = () => (play.active ? seededRng(Number(play.seed) || 1) : Math.random)

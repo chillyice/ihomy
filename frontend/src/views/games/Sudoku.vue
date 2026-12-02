@@ -9,7 +9,6 @@
     :new-game-confirm="gameInProgress"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
     @new-game="onNewGame"
   >
     <!-- 模式与难度跟在游戏名后面(不再占控件行);改了就按新设置开局 -->
@@ -78,7 +77,7 @@
         @confirm="startFromChooser"
       >
         <template v-if="!chooserClosable" #extra>
-          <el-button @click="leaveChooser">{{ $t('games.sudoku.chooser.back') }}</el-button>
+          <el-button data-back-to-parent @click="navigateBack(router)">{{ $t('games.sudoku.chooser.back') }}</el-button>
           <el-button v-if="savedGame" @click="resumeSaved">{{ $t('games.sudoku.chooser.resume') }}</el-button>
         </template>
       </GameSetupDialog>
@@ -132,11 +131,11 @@
             :class="cellClass(index)"
             :aria-label="cellLabel(index, value)"
             :aria-invalid="checkedErrors?.includes(index) || undefined"
-            @click="select(index)"
-            @pointerdown="onCellPressStart(index, $event)"
-            @pointerup="onCellPressEnd"
-            @pointerleave="onCellPressEnd"
-            @pointercancel="onCellPressEnd"
+            @click="cellPress.click(index, $event)"
+            @pointerdown="cellPress.down(index, $event)"
+            @pointerup="cellPress.end"
+            @pointerleave="cellPress.end"
+            @pointercancel="cellPress.cancel"
           >
             <template v-if="variant === 'KILLER'">
               <i v-if="cageEdge(index, 't')" class="sd-cage sd-cage-t" aria-hidden="true"></i>
@@ -298,6 +297,7 @@
 // 计时与进度存档;快填模式先选数字再点格子直填;通关按后端积分规则发奖励。
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
@@ -307,6 +307,7 @@ import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
 import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { seededRng } from '@/utils/games/seededRng'
+import { createSudokuCellPress } from '@/utils/games/sudokuCellPress'
 import {
   CELLS,
   DIFFICULTY_KEYS,
@@ -344,7 +345,6 @@ const STORAGE_KEY = 'ihomy:games:sudoku:v1'
 const SNAP_KEY = 'ihomy:games:sudoku:snapshot:v1'
 const QUICK_FILL_KEY = 'ihomy:games:sudoku:quickfill:v1'
 const MAX_HISTORY = 120
-const LONG_PRESS_MS = 500
 
 /** 技巧教学弹窗按难度阶梯列出的条目(提示引擎用到的同一套技巧) */
 const TECH_LIST = [
@@ -491,11 +491,6 @@ const startFromChooser = (values) => {
   return startNew()
 }
 
-const leaveChooser = () => {
-  chooserOpen.value = false
-  goBack()
-}
-
 const resumeSaved = () => {
   if (!savedGame.value) return
   chooserOpen.value = false
@@ -515,11 +510,6 @@ const snapTime = computed(() => {
 // 房主把整盘(题面/答案/笔记/线索/用时/提示次数)广播回来,所有人看到同一盘。
 const play = useGameRoomPlay({ onSignal: onRoomSignal, onRoom: onRoomChange })
 const coopGuest = computed(() => play.active && play.coop && !play.isHost)
-/** 房间局返回房间大厅;单机回小游戏列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 
 function snapshotRoomState() {
   return {
@@ -621,7 +611,7 @@ function onRoomSignal(data) {
   else if (data.kind === 'hint') applyHint()
   else if (data.kind === 'check') applyCheck()
   else if (data.kind === 'undo') applyUndo()
-  else if (data.kind === 'promote') applyPromote(at)
+  else if (data.kind === 'promote') promoteSingleNote(at)
   else if (data.kind === 'newGame') startNewWith({ difficulty: data.difficulty, variant: data.variant })
 }
 
@@ -1187,6 +1177,7 @@ const restoreSnapshot = () => {
 
 /** 把一份校验过的进度铺到棋盘上(自动恢复与手动载入共用) */
 const applySavedState = (saved) => {
+  cellPress.cancel()
   variant.value = saved.variant
   difficulty.value = saved.difficulty
   puzzle.value = saved.puzzle
@@ -1251,7 +1242,7 @@ const startNew = async () => {
   notesMode.value = false
   activeNumber.value = 0
   focusDigit.value = 0
-  skipClick = false
+  cellPress.cancel()
   history.value = []
   hintsUsed.value = 0
   checksUsed.value = 0
@@ -1296,11 +1287,6 @@ const changeVariant = () => {
 
 const select = (index) => {
   if (won.value || generating.value) return
-  // 长按直填会紧随一次 click,别让这次点击再落一遍数字
-  if (skipClick) {
-    skipClick = false
-    return
-  }
   selected.value = index
   // 快填模式:先点数字再点格子,已有数字可覆盖(给定格不可改);同数字再点不擦除
   if (quickFill.value && activeNumber.value > 0 && !isGiven(index)) {
@@ -1403,52 +1389,28 @@ const flashCell = (index) => {
 
 // 长按只有一个候选的格子:把该笔记直接转成正式数字(可撤销,不计提示次数)
 const promoteSingleNote = (index) => {
-  if (coopGuest.value) {
-    play.send('op', { kind: 'promote', index })
-    return true
-  }
-  return applyPromote(index)
-}
-
-const applyPromote = (index) => {
   if (won.value || generating.value || index < 0) return false
   if (isGiven(index) || board.value[index]) return false
   const candidates = notesOf(notes.value[index])
   if (candidates.length !== 1) return false
   const n = candidates[0]
+  selected.value = index
+  focusDigit.value = n
+  if (coopGuest.value) {
+    play.send('op', { kind: 'promote', index })
+    return true
+  }
   hint.value = null
   snapshot()
   board.value[index] = n
   notes.value[index] = 0
   clearNotesAround(index, n)
-  selected.value = index
-  focusDigit.value = n
   flashCell(index)
   if (solvedNow()) finish()
   return true
 }
 
-let pressTimer = null
-let skipClick = false
-const cancelCellPress = () => {
-  if (pressTimer) {
-    clearTimeout(pressTimer)
-    pressTimer = null
-  }
-}
-
-const onCellPressStart = (index, event) => {
-  // 只认主键/触摸,避免右键长按也触发
-  if (event.pointerType === 'mouse' && event.button !== 0) return
-  cancelCellPress()
-  pressTimer = setTimeout(() => {
-    pressTimer = null
-    // 长按直填后浏览器还会补一次 click,标掉它免得快填模式再覆盖一次
-    if (promoteSingleNote(index)) skipClick = true
-  }, LONG_PRESS_MS)
-}
-
-const onCellPressEnd = () => cancelCellPress()
+const cellPress = createSudokuCellPress({ select, promote: promoteSingleNote })
 
 const undo = () => {
   if (coopGuest.value) {
@@ -1635,7 +1597,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopTimer()
-  cancelCellPress()
+  cellPress.cancel()
   panelObserver?.disconnect()
   panelObserver = null
   window.removeEventListener('resize', syncPanelHeight)
@@ -1845,13 +1807,12 @@ onBeforeUnmount(() => {
   font-weight: 600;
   cursor: pointer;
   overflow: hidden;
-  transition:
-    background-color 0.12s ease,
-    transform 0.1s ease;
+  transition: background-color 0.12s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.sd-cell:active {
-  transform: scale(0.97);
+/* 数字与笔记在长按时会替换，始终让稳定的按钮接收整次点按。 */
+.sd-cell > * {
+  pointer-events: none;
 }
 .sd-cell.edge-r {
   border-right-width: 2px;

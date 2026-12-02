@@ -569,7 +569,12 @@ const onSave = async () => {
 onMounted(async () => {
   const draft = readDraft()
   if (isEdit.value) {
+    const editingPath = route.path
     const d = await diaryApi.detail(route.params.id)
+    if (route.path !== editingPath) return
+    if (d.authorId != null && route.query.author !== String(d.authorId)) {
+      router.replace({ path: editingPath, query: { ...route.query, author: String(d.authorId) }, hash: route.hash })
+    }
     content.value = d.content || ''
     authorId.value = d.authorId
     strokes.value = parseDoodle(d.doodle)

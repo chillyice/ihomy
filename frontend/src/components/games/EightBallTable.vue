@@ -6,7 +6,6 @@
     :room-mode="online"
     :default-wide="online"
     @new-game="newGame"
-    @back="goBack"
   >
     <template #rules>
       <p>{{ $t('games.eightBall.rules') }}</p>
@@ -74,7 +73,7 @@
           <div class="game-overlay-card">
             <strong class="game-overlay-title">{{ resultTitle }}</strong>
             <div v-if="game.winner != null" class="game-overlay-meta">{{ $t('games.eightBall.' + game.lastResult) }}</div>
-            <el-button v-if="online" type="primary" round @click="goBack">{{ $t('games.room.backRoom') }}</el-button>
+            <el-button v-if="online" type="primary" round @click="navigateBack(router)">{{ $t('games.room.backRoom') }}</el-button>
             <el-button v-else type="primary" round @click="newGame">{{ $t('games.newGame') }}</el-button>
           </div>
         </div>
@@ -92,6 +91,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { useEightBallRoom } from '@/composables/useEightBallRoom'
@@ -157,11 +157,6 @@ const caption = computed(() => {
   const message = t('games.eightBall.' + key)
   return room?.watching ? t('games.eightBall.watching') + ' · ' + message : message
 })
-
-function goBack() {
-  if (room) room.back()
-  else router.push('/games')
-}
 
 function saveTable() {
   if (online) return

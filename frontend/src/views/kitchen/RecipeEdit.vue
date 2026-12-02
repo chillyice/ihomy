@@ -118,7 +118,7 @@
 
       <!-- 提交 -->
       <div class="form-actions">
-        <el-button @click="$router.back()">{{ $t('kitchen.cancel') }}</el-button>
+        <el-button @click="navigateBack(router)">{{ $t('kitchen.cancel') }}</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">{{ $t('kitchen.save') }}</el-button>
       </div>
     </div>
@@ -128,6 +128,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'

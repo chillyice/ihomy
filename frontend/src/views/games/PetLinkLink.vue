@@ -10,7 +10,6 @@
     :room-mode="play.active"
     :default-wide="play.active"
     sound
-    @back="goBack"
     @new-game="onRestartClick"
   >
     <template #rules>
@@ -213,7 +212,7 @@
 // 支持全屏,进入时关闭全局光影特效(与图片/视频/看书一致)。
 // 进度按关卡存档(棋盘/分数/重排数/剩余时间),下次进来可从封面继续或新开一局。
 import { ref, computed, onBeforeUnmount, onMounted, nextTick, inject, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
@@ -245,7 +244,6 @@ const route = useRoute()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
 // 原版棋盘:16×12 格(含一圈 1 格外圈用于绕外圈连线),内圈 14×10 为可玩区;
-const router = useRouter()
 // 格子 44×40 间距(卡牌 42×40、左右间隙 2px、上下无间隙)。
 const ROWS = PETLINK_ROWS
 const COLS = PETLINK_COLS
@@ -316,11 +314,6 @@ const savedState = ref(null)
 const play = useGameRoomPlay({ onSignal: onRoomSignal, onRoom: onRoomChange })
 const coopGuest = computed(() => play.active && play.coop && !play.isHost)
 
-/** 房间局返回房间大厅(别把玩家丢回小游戏列表,大厅里还要准备/邀请);单机回列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 let roomTimer = null
 // 合作模式:房主每重开一局本地推进一轮,换一副新牌面(同 seed + 同关卡原本会发出一样的牌,
 // 「再来一局」看起来像没反应)。访客只看房主快照,不参与计算。

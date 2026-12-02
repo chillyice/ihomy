@@ -52,7 +52,7 @@
         </el-form>
       </template>
 
-      <div v-a11y-click class="toggle" @click="router.push('/login')">{{ $t('passwordReset.backToLogin') }}</div>
+      <div v-a11y-click class="toggle" @click="navigateBack(router)">{{ $t('passwordReset.backToLogin') }}</div>
     </div>
   </div>
 </template>
@@ -61,6 +61,7 @@
 import IhomyWordmark from '@/components/IhomyWordmark.vue'
 import { ref, reactive, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api'
 import { ElMessage } from 'element-plus'

@@ -9,7 +9,6 @@
     :new-game-confirm="!gameOver && !won && history.length > 0"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
     @new-game="onNewGame"
   >
     <!-- 棋盘规格跟游戏名走:和数独的模式/难度同一处,控件行只留数据与按钮 -->
@@ -157,7 +156,7 @@
 // 本页负责方块定位与动画、键盘/滑动输入、最高分与本局进度存档;达成 2048 按积分规则发奖励。
 // 列宽模式 4~8 各自独立存档与最高分;4 列沿用旧键,老玩家的进度与最高分不丢。
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { gameApi, matchApi } from '@/api'
 import { useUserStore } from '@/stores/user'
@@ -172,17 +171,11 @@ import { seededRng } from '@/utils/games/seededRng'
 
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
 // ---------- 「一起玩」房间(?room=<id>):同 seed 各自跑,终局/交卷上报 ----------
 const play = useGameRoomPlay()
-/** 房间局返回房间大厅;单机回小游戏列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 
 // ---------- 对战模式(?match=<id>):同种子赛,禁存档/撤销/列宽/奖励,终局自动上报 ----------
 const matchId = computed(() => Number(route.query.match) || 0)

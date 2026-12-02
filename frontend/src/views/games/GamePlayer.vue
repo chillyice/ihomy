@@ -5,10 +5,10 @@
     :title="game.name"
     :game-id="game.id"
     :system="game.type"
-    back-to="/games"
+    show-back
   />
-  <DesktopGame v-else-if="game && isDesktopType(game.type)" :game="game" back-to="/games" />
-  <FlashPlayer v-else-if="game && game.type !== 'LINK'" :src="game.fileUrl" :title="game.name" back-to="/games" />
+  <DesktopGame v-else-if="game && isDesktopType(game.type)" :game="game" />
+  <FlashPlayer v-else-if="game && game.type !== 'LINK'" :src="game.fileUrl" :title="game.name" show-back />
 </template>
 
 <script setup>
@@ -19,6 +19,7 @@ import EmulatorPlayer from '@/views/games/EmulatorPlayer.vue'
 import DesktopGame from '@/views/games/DesktopGame.vue'
 import { isEmulatorType } from '@/utils/games/emulatorSystems'
 import { isDesktopType } from '@/utils/games/desktopGames'
+import { importedGameLocation } from '@/utils/games/gameCategory'
 import { gameApi } from '@/api'
 import { recordDoing } from '@/utils/lastDoing'
 
@@ -37,12 +38,11 @@ watch(
     })
     const data = await gameApi.get(id)
     if (!active || !data) return
-    if (data.type === 'LINK') {
-      router.replace(`/games/web/${data.id}`)
-      return
-    }
+    const target = router.resolve(importedGameLocation(data, route))
+    if (route.fullPath !== target.fullPath) router.replace(target.fullPath)
+    if (data.type === 'LINK') return
     game.value = data
-    recordDoing({ kind: 'GAME', id: `/games/play/${data.id}`, title: data.name })
+    recordDoing({ kind: 'GAME', id: target.path, title: data.name })
   },
   { immediate: true },
 )

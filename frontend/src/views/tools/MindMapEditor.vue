@@ -2,7 +2,7 @@
   <div class="page mm-page">
     <div class="mm-topbar">
       <el-tooltip :content="$t('tools.mindmap.back')" placement="bottom">
-        <el-button :icon="ArrowLeft" circle size="small" @click="goList" />
+        <el-button :icon="ArrowLeft" circle size="small" @click="navigateBack(router)" />
       </el-tooltip>
       <div v-a11y-click class="mm-title" @click="rename">
         <span class="mm-title-text">{{ title }}</span>
@@ -332,6 +332,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -1324,10 +1325,6 @@ const pollRemote = async () => {
   } catch (e) {
     /* 网络失败静默 */
   }
-}
-
-const goList = () => {
-  router.push({ name: 'MindMapList' })
 }
 
 const onResize = () => mm && mm.resize()

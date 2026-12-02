@@ -20,7 +20,7 @@
             <p class="gc-sub">{{ familyDescription || $t('warm.tagline') }}</p>
           </div>
         </div>
-        <button v-if="canBack" class="gc-back" :title="$t('warm.backPrev')" @click="goBack">
+        <button v-if="canBack" class="gc-back" :title="$t('warm.backPrev')" @click="navigateBack(router)">
           <svg
             viewBox="0 0 24 24"
             width="16"
@@ -172,6 +172,7 @@ import { addedCodes } from '@/utils/warmHomeShared'
 import { buildNavItems, groupNavItems, isActive } from '@/utils/navModules'
 import { nextScrolled } from '@/utils/warmToolbar'
 import { parentPathOf } from '@/utils/navParent'
+import { navigateBack } from '@/utils/appBack'
 import { warnLevelColor, topWarning } from '@/utils/dict'
 import { useDisplayMode } from '@/composables/useDisplayMode'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
@@ -387,20 +388,7 @@ watch(pinned, async (val) => {
   if (val) setTimeout(() => toolbar.classList.add('fused'), 200)
 })
 
-// 返回按钮:回「上一级」(路由层级),不按浏览历史倒回上一页;根级页面没有上级,不显示
-// (从首页卡片/聊天分享/通知深链直达详情时,历史里的来路不是上级;解析规则见 utils/navParent.js)
-const canBack = ref(false)
-const goBack = () => {
-  const target = parentPathOf(route.path, router.getRoutes())
-  if (target) router.push(target)
-}
-watch(
-  () => route.fullPath,
-  () => {
-    canBack.value = !!parentPathOf(route.path, router.getRoutes())
-  },
-  { immediate: true },
-)
+const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes(), userStore.isPureOps ? '/ops' : '/home'))
 </script>
 
 <style>

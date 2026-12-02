@@ -3,7 +3,7 @@
 <template>
   <div class="page desktop-game-page">
     <PageToolbar root-class="game-topbar" :holder-margin="0" always>
-      <el-button class="gt-back" size="small" round @click="router.push(props.backTo)">
+      <el-button class="gt-back" size="small" round @click="navigateBack(router)">
         <el-icon><ArrowLeft /></el-icon>
         <span class="gt-label">{{ $t('games.back') }}</span>
       </el-button>
@@ -45,6 +45,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { ArrowLeft, Download, Monitor } from '@element-plus/icons-vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { gameApi } from '@/api'
@@ -52,8 +53,6 @@ import { gameApi } from '@/api'
 const props = defineProps({
   /** 上层播放器页已经取到的游戏对象(直接访问 /games/play/{id} 时也有) */
   game: { type: Object, default: null },
-  /** 返回按钮目标(默认回游戏库) */
-  backTo: { type: String, default: '/games' },
 })
 
 const route = useRoute()

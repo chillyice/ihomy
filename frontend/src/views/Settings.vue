@@ -25,7 +25,7 @@
         <div v-if="isMobile && currentPanel" class="panel-bar paper-heading">
           <SettingsIcon :name="currentPanel.id" class="panel-icon" />
           <span class="panel-title">{{ $t(currentPanel.labelKey) }}</span>
-          <button type="button" class="panel-back" @click="closePanel">
+          <button type="button" class="panel-back" @click="navigateBack(router)">
             <el-icon><ArrowLeft /></el-icon>
             <span>{{ $t('settings.allSettings') }}</span>
           </button>
@@ -61,6 +61,7 @@
 <script setup>
 import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
@@ -170,8 +171,6 @@ const openPanel = (id) => {
   if (!id) return
   router.push({ path: '/settings', query: { tab: id } })
 }
-
-const closePanel = () => router.push({ path: '/settings' })
 </script>
 
 <style scoped>

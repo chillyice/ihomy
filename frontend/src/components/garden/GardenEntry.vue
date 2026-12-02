@@ -560,15 +560,13 @@ async function replay() {
 const reading = ref(false)
 
 function visit() {
-  router.push({ path: route.path, query: { ...route.query, garden: 'window' }, hash: route.hash, state: { gardenFrom: route.fullPath } })
+  router.push({ path: route.path, query: { ...route.query, garden: 'window' }, hash: route.hash })
 }
 
 function leave() {
   const query = { ...route.query }
   delete query.garden
-  const home = { path: route.path, query, hash: route.hash }
-  if (window.history.state?.gardenFrom === router.resolve(home).fullPath) router.back()
-  else router.replace(home)
+  router.replace({ path: route.path, query, hash: route.hash })
 }
 
 async function openLetter() {

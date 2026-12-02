@@ -1,15 +1,6 @@
 <template>
   <Ludo v-if="roomId" />
-  <GameShell
-    v-else
-    ref="shellEl"
-    class="rw-shell"
-    :title="$t('games.ludo.title')"
-    body-align="stretch"
-    new-game
-    @back="goBack"
-    @new-game="onShellNewGame"
-  >
+  <GameShell v-else ref="shellEl" class="rw-shell" :title="$t('games.ludo.title')" body-align="stretch" new-game @new-game="onShellNewGame">
     <!-- 规则进外壳左栏的规则弹窗:文案与 runway-52.html 的规则弹窗是同一份(i18n games.runway52.rule*),两处要同步 -->
     <template #rules>
       <ol>
@@ -24,12 +15,11 @@
 
 <script setup>
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import GameShell from '@/components/games/GameShell.vue'
 
 const Ludo = defineAsyncComponent(() => import('./Ludo.vue'))
 const route = useRoute()
-const router = useRouter()
 const roomId = computed(() => Number(route.query.room) || 0)
 const tableUrl = `${import.meta.env.BASE_URL}runway-52.html?v=${__APP_VERSION__}`
 
@@ -39,11 +29,6 @@ const frameEl = ref(null)
 // 外壳「新游戏」透传给 iframe 里的「新对局」:静态页自己的弹窗带「开始后会替换当前棋局」确认,外壳不再二次确认
 const onShellNewGame = () => {
   frameEl.value?.contentDocument?.getElementById('new')?.click()
-}
-
-// 返回固定回上一级(小游戏列表):从首页卡片 / 分享链接直达时也回列表,不按浏览历史回到上一页
-const goBack = () => {
-  router.push('/games')
 }
 </script>
 

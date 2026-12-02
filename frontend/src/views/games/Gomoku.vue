@@ -4,7 +4,6 @@
     :new-game="true"
     :new-game-confirm="game.moves.length > 0 && !game.result"
     @new-game="newGame"
-    @back="router.push('/games')"
   >
     <template #rules>
       <p>{{ $t('games.gomoku.rules') }}</p>
@@ -62,7 +61,6 @@
 <script setup>
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import GameShell from '@/components/games/GameShell.vue'
 import { GOMOKU_SIZE, chooseGomokuMove, createGomoku, playGomoku, restoreGomoku } from '@/utils/games/gomoku'
 
@@ -72,7 +70,6 @@ const CENTER = Math.floor(GOMOKU_SIZE ** 2 / 2)
 const STARS = new Set([48, 56, CENTER, 168, 176])
 const rows = Array.from({ length: GOMOKU_SIZE }, (_, r) => Array.from({ length: GOMOKU_SIZE }, (_, c) => r * GOMOKU_SIZE + c))
 const { t } = useI18n()
-const router = useRouter()
 const boardEl = ref(null)
 
 function read(key) {

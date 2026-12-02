@@ -13,7 +13,7 @@
     :new-game-confirm="true"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
+    :on-back="goBack"
     @new-game="onNewGame"
   >
     <!-- 新游戏:外壳确认后选人数(封面之外,进行中也能重开) -->
@@ -259,7 +259,7 @@
               <el-button v-if="play.active" round type="primary" @click="goRoom">{{ $t('games.room.backRoom') }}</el-button>
               <template v-else>
                 <el-button round @click="restart">{{ $t('games.ludo.again') }}</el-button>
-                <el-button round type="primary" @click="goBack">{{ $t('games.back') }}</el-button>
+                <el-button round type="primary" @click="navigateBack(router)">{{ $t('games.back') }}</el-button>
               </template>
             </div>
           </div>
@@ -272,6 +272,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack, returnToParent } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
@@ -767,8 +768,7 @@ function startRoomGame() {
 const restart = () => startSolo()
 
 function goRoom() {
-  if (play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
+  return returnToParent(router)
 }
 
 // ---------- 房间信令 ----------

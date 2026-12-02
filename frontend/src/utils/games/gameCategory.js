@@ -24,6 +24,13 @@ export const normalizeGameCategory = (value) => {
   return GAME_CATEGORIES.includes(upper) ? upper : OTHER_CATEGORY
 }
 
+/** 导入游戏的可分享地址带上实际分类，刷新或从「继续上次」打开时也能回到该目录。 */
+export const importedGameLocation = (game, route = {}) => ({
+  path: `/games/${game.type === 'LINK' ? 'web' : 'play'}/${game.id}`,
+  query: { ...route.query, category: normalizeGameCategory(game.category) },
+  hash: route.hash,
+})
+
 /** 统计各分类数量,返回的键恒在 GAME_CATEGORIES 内(筛选条按它决定显示哪些分类) */
 export const countGameCategories = (items) => {
   const counts = Object.fromEntries(GAME_CATEGORIES.map((c) => [c, 0]))

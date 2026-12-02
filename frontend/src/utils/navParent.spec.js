@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parentPathOf, normalizePath, routePatternMatches, findRoute } from './navParent'
+import { GAME_ENTRIES } from './games/gameEntries'
 
 // 路由表按真实 router/index.js 的形状抽样(只需覆盖各类路径模式)
 const ROUTES = [
@@ -29,7 +30,12 @@ const ROUTES = [
   { path: '/bit-pouch/tools', name: 'BitPouchTools' },
   { path: '/bit-pouch/tools/:id', name: 'BitPouchTool' },
   { path: '/settings', name: 'Settings' },
-  { path: '/storage/files', name: 'FileBrowse', meta: { parent: '/settings' } },
+  { path: '/storage/files', name: 'FileBrowse', meta: { parent: '/settings?tab=storage' } },
+  { path: '/diary', name: 'DiaryList' },
+  { path: '/diary/book/:authorId', name: 'DiaryBook' },
+  { path: '/diary/edit/:id?', name: 'DiaryEdit' },
+  { path: '/games/play/:id', name: 'GamePlayer' },
+  { path: '/games/web/:id', name: 'WebGame' },
   { path: '/health', name: 'Health' },
   { path: '/health/shared/:token', name: 'HealthShared', meta: { parent: '/home' } },
   { path: '/chat', name: 'Chat' },
@@ -77,7 +83,6 @@ describe('parentPathOf', () => {
   it('可选参数段剥出来还是当前页时继续往上剥', () => {
     expect(parentPathOf('/blog/edit/12', ROUTES)).toBe('/blog/12')
     expect(parentPathOf('/blog/edit', ROUTES)).toBe('/blog')
-    expect(parentPathOf('/games/cards/klondike', ROUTES)).toBe('/games')
   })
 
   it('多级路径回到最近一层兄弟页', () => {
@@ -94,7 +99,7 @@ describe('parentPathOf', () => {
   })
 
   it('meta.parent 显式指定时覆盖推导', () => {
-    expect(parentPathOf('/storage/files', ROUTES)).toBe('/settings')
+    expect(parentPathOf('/storage/files', ROUTES)).toBe('/settings?tab=storage')
     // 公开分享快照:上级给首页,免得游客被 /health 的登录守卫弹去登录页
     expect(parentPathOf('/health/shared/abc', ROUTES)).toBe('/home')
   })
@@ -114,16 +119,28 @@ describe('parentPathOf', () => {
     expect(parentPathOf('/chat?peer=3', ROUTES)).toBe('/home')
   })
 
+  it.each(GAME_ENTRIES)('内置游戏 $path 的上级由卡片分类 $category 决定', ({ path, category }) => {
+    expect(parentPathOf(path, ROUTES)).toBe(`/games?category=${category}`)
+  })
+
   it.each([
     ['/settings?tab=client', '/settings', '/home'],
     ['/chat?target=conversation', '/chat', '/home'],
     ['/chat?target=assistant#last', '/chat', '/home'],
     ['/item?view=map&focus=search', '/item?focus=search', '/item', '/home'],
     ['/blog/edit/31?from=feed', '/blog/31', '/blog', '/home'],
+    ['/diary/edit/31?author=9', '/diary/book/9', '/diary', '/home'],
+    ['/diary/edit?author=9', '/diary', '/home'],
+    ['/games/sudoku?category=BOARD', '/games?category=PUZZLE', '/games', '/home'],
+    ['/games/cards', '/games?category=CARD', '/games', '/home'],
+    ['/games/play/44?category=RPG', '/games?category=RPG', '/games', '/home'],
+    ['/games/web/21?category=BOARD#start', '/games?category=BOARD', '/games', '/home'],
+    ['/games/play/44?category=invalid', '/games', '/home'],
+    ['/games/2048?match=17', '/games/match/17', '/games', '/home'],
     ['/games/mahjong?room=18', '/games/room/18', '/games', '/home'],
     ['/games/cards/klondike?room=18', '/games/room/18', '/games', '/home'],
     ['/games/room/18?room=18', '/games', '/home'],
-    ['/games/mahjong?room=0', '/games', '/home'],
+    ['/games/mahjong?room=0', '/games?category=CASUAL', '/games', '/home'],
     ['/games/snake/match/6', '/games/match/6', '/games', '/home'],
     ['/bit_pouch', '/home'],
   ])('从 %s 逐级回到首页后终止', (...steps) => {

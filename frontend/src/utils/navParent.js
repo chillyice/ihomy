@@ -7,6 +7,8 @@
 // 路由显式声明的上级优先。独立子屏和房间对局按实际入口返回，
 // 其他页面从路由模式中找最近的父级，最终到达当前账号的首页。
 import { ROOM_GAMES } from './gameRoom'
+import { GAME_ENTRIES } from './games/gameEntries'
+import { GAME_CATEGORIES } from './games/gameCategory'
 
 export const HOME_PATH = '/home'
 
@@ -59,6 +61,9 @@ function entryByPattern(pattern, entries = []) {
 }
 
 const roomGamePaths = new Set(Object.values(ROOM_GAMES).map((game) => game.path))
+const gameCategoriesByPath = new Map(GAME_ENTRIES.map(({ path, category }) => [path, category]))
+// 无玩法参数的旧纸牌地址也会直接打开一个牌桌。
+gameCategoriesByPath.set('/games/cards', 'CARD')
 
 /** 只还原表示独立子屏的查询参数，列表筛选与锚点不算一级。 */
 function queryParent(path, fullPath) {
@@ -66,6 +71,7 @@ function queryParent(path, fullPath) {
   const queryStart = beforeHash.indexOf('?')
   if (queryStart < 0) return null
   const query = new URLSearchParams(beforeHash.slice(queryStart + 1))
+  if (path === '/games' && GAME_CATEGORIES.includes(query.get('category'))) return '/games'
   if (path === '/settings' && query.get('tab')) return '/settings'
   if (path === '/chat' && ['assistant', 'conversation'].includes(query.get('target'))) return '/chat'
   if (path === '/item' && query.get('focus') === 'search') {
@@ -73,6 +79,12 @@ function queryParent(path, fullPath) {
   }
   const room = query.get('room')
   if (roomGamePaths.has(path) && /^[1-9]\d*$/.test(room)) return `/games/room/${room}`
+  const match = query.get('match')
+  if (path === '/games/2048' && /^[1-9]\d*$/.test(match)) return `/games/match/${match}`
+  const category = query.get('category')
+  if (/^\/games\/(?:play|web)\/[^/]+$/.test(path) && GAME_CATEGORIES.includes(category)) return `/games?category=${category}`
+  const author = query.get('author')
+  if (/^\/diary\/edit\/[1-9]\d*$/.test(path) && /^[1-9]\d*$/.test(author)) return `/diary/book/${author}`
   return null
 }
 
@@ -94,6 +106,8 @@ export function parentPathOf(fullPath, entries = [], fallback = HOME_PATH) {
 
   const parentScreen = queryParent(path, fullPath)
   if (parentScreen) return parentScreen
+  const category = gameCategoriesByPath.get(path)
+  if (category) return `/games?category=${category}`
 
   // 这两个详情入口和当前页的路径不构成前缀，例如 /blog/edit/12 的上级是 /blog/12。
   const id = path.split('/').at(-1)

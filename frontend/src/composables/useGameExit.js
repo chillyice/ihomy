@@ -1,4 +1,5 @@
 import { inject, onBeforeUnmount, onMounted } from 'vue'
+import { useAppBack } from '@/composables/useAppBack'
 
 /**
  * 手机游戏沉浸态的「返回」出口。
@@ -36,7 +37,10 @@ export function createGameExitRegistry() {
 /** 游戏页侧:注册自己的退出逻辑，保留到卸载以支持取消确认后再次返回。 */
 export function useGameExit(handler) {
   const registry = inject(GAME_EXIT_KEY, null)
-  if (!registry || typeof handler !== 'function') return
+  if (!registry) {
+    useAppBack(handler)
+    return
+  }
   onMounted(() => registry.set(handler))
   onBeforeUnmount(() => registry.clear(handler))
 }

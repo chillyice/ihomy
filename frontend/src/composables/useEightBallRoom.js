@@ -176,6 +176,5 @@ export function useEightBallRoom({ getGame, applyState, applyShot, applyPlacemen
     shoot: (angle, power) => act({ type: 'shoot', angle, power }),
     place: (x, y) => act({ type: 'place', x, y }),
     settled,
-    back: () => play.exitToLobby(),
   })
 }

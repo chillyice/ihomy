@@ -12,7 +12,6 @@
     :new-game-disabled="newDisabled"
     :new-game-confirm="state === 'playing'"
     @new-game="restart"
-    @back="router.push('/games')"
   >
     <!-- 难度跟游戏名走(和象棋/黑白棋同一处),开局进行中锁定 -->
     <template #titleExtra>
@@ -88,12 +87,10 @@
 
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 
-const router = useRouter()
 const { t, locale } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 const shellEl = ref(null)

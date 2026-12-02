@@ -3,7 +3,6 @@
     ref="shellEl"
     class="hs-shell"
     rules-dialog-class="hs-dialog"
-    :back-label="$t('games.homestead.backToSite')"
     :title="$t('games.homestead.title')"
     :rules-pages="[
       $t('games.homestead.rules.pagePlay'),
@@ -14,7 +13,6 @@
     :fit="false"
     :view-controls="false"
     body-align="stretch"
-    @back="goBack"
   >
     <template #titleExtra>
       <span class="hs-purse"
@@ -825,7 +823,6 @@ const {
   openGearStats,
   dispatch,
   openReport,
-  goBack,
   packCarry,
   protectionOptions,
   protectionRules,

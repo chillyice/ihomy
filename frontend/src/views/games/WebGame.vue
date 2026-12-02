@@ -3,7 +3,7 @@
      站内沉浸浮层只盖住游戏区(外壳游戏区带布局遏制,fixed 会被困住,§27);
      站点登录信息统一存家庭保险箱 -->
 <template>
-  <GameShell ref="shellEl" class="wg-shell" :title="game?.name || $t('games.title')" body-align="stretch" @back="router.push('/games')">
+  <GameShell ref="shellEl" class="wg-shell" :title="game?.name || $t('games.title')" body-align="stretch">
     <template #head>
       <el-button size="small" round :title="$t('games.web.reload')" :aria-label="$t('games.web.reload')" @click="reloadFrame">
         <el-icon><Refresh /></el-icon>
@@ -47,7 +47,7 @@
           <el-button v-if="game?.linkUrl" size="small" round type="primary" @click="openExternal">{{
             $t('games.web.openExternal')
           }}</el-button>
-          <el-button v-else size="small" round type="primary" @click="router.push('/games')">{{ $t('games.back') }}</el-button>
+          <el-button v-else size="small" round type="primary" @click="navigateBack(router)">{{ $t('games.back') }}</el-button>
         </template>
         <template v-else>
           <div class="wg-cover-spinner"></div>
@@ -71,10 +71,12 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { Close, Expand, Fold, Lock, Refresh, TopRight } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
 import { recordDoing } from '@/utils/lastDoing'
 import { gameApi } from '@/api'
+import { importedGameLocation } from '@/utils/games/gameCategory'
 import { useUserStore } from '@/stores/user'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useIframeFit } from '@/composables/useIframeFit'
@@ -138,14 +140,15 @@ const loadGame = async (id) => {
   try {
     const data = await gameApi.get(id)
     if (route.name !== 'WebGame' || route.params.id !== id) return
-    if (data && data.type === 'LINK' && data.linkUrl) {
-      game.value = data
-      recordDoing({ kind: 'GAME', id: `/games/web/${data.id}`, title: data.name })
-    } else if (data) {
-      router.replace(`/games/play/${data.id}`)
-    } else {
+    if (!data || (data.type === 'LINK' && !data.linkUrl)) {
       loadError.value = true
+      return
     }
+    const target = router.resolve(importedGameLocation(data, route))
+    if (route.fullPath !== target.fullPath) router.replace(target.fullPath)
+    if (data.type !== 'LINK') return
+    game.value = data
+    recordDoing({ kind: 'GAME', id: target.path, title: data.name })
   } catch (e) {
     loadError.value = true
   }

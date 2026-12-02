@@ -8,7 +8,6 @@
     :new-game-confirm="game.status === 'PLAYING'"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
     @new-game="startNew"
   >
     <template #rules>
@@ -154,7 +153,6 @@
 // 俄罗斯方块:7-bag/旋转踢墙/消行计分/暂存全在 utils/games/tetris.js(纯函数,单测覆盖)。
 // 本页负责重力节拍、键盘与屏幕按键、幽灵落点预览、最高分与续玩存档;消行达标发一次奖励。
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowDownBold, ArrowLeftBold, ArrowRightBold, RefreshRight } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
@@ -181,17 +179,11 @@ const BEST_KEY = 'ihomy:games:tetris:best:v1'
 const STATE_KEY = 'ihomy:games:tetris:state:v1'
 const REWARD_LINES = 10
 
-const router = useRouter()
 const { t } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
 const shellEl = ref(null)
 const play = useGameRoomPlay()
-/** 房间局返回房间大厅;单机回小游戏列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 const title = computed(() => t('games.tetris.title') + (play.active ? ' · ' + t('games.room.together') : ''))
 /** 房间模式下的种子随机数:7-bag 序列两端一致 */
 let rng = null

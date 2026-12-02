@@ -5,7 +5,7 @@
     <div v-loading="loading" class="room-wrap">
       <div v-if="!room" class="room-empty card">
         <div class="room-empty-text">{{ $t('games.room.loadFailed') }}</div>
-        <el-button size="small" round @click="router.push('/games')">{{ $t('games.room.backGames') }}</el-button>
+        <el-button size="small" round @click="navigateBack(router)">{{ $t('games.room.backGames') }}</el-button>
       </div>
 
       <template v-else>
@@ -278,6 +278,7 @@
 // 房主换游戏按进房顺序重排席位(不踢人),只换玩法不动席位。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, CloseBold, Monitor, Phone, Plus, Promotion, Switch, UserFilled, VideoCamera } from '@element-plus/icons-vue'

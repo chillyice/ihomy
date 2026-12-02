@@ -372,7 +372,9 @@ const viewMode = useViewMode('album')
 const selectAllVisible = () => selectAll(topAlbums.value.filter((a) => !a.readOnly).map((a) => a.id))
 const wideList = computed(() => viewWide.value && !selectMode.value)
 const { wideEl, colStyle } = useWideCols(wideList)
-const activeAlbumId = ref(null)
+const navigation = router.options.history
+const inAlbumPanel = () => navigation.state?.ihomy === 'album-panel'
+const activeAlbumId = ref(inAlbumPanel() ? (navigation.state.albumId ?? null) : null)
 const activeAlbum = computed(() => albums.value.find((a) => a.id === activeAlbumId.value) || null)
 let panelClosed = false
 watch([wideList, topAlbums], ([wide, roots]) => {
@@ -383,34 +385,41 @@ watch([wideList, topAlbums], ([wide, roots]) => {
 
 // 返回键先回「全部相册」:第一次选中压一层同 URL 历史,popstate 只清选中、不离开页面
 // Android 返回键识别 album-panel 标记，也会先弹出这个同 URL 的历史项。
-let panelLayerPushed = false
+let panelLayerPushed = inAlbumPanel()
 const selectAlbum = (id) => {
   panelClosed = false
   if (activeAlbumId.value === id) return
   activeAlbumId.value = id
-  if (!panelLayerPushed) {
-    history.pushState({ ...(history.state || {}), ihomy: 'album-panel' }, '')
-    panelLayerPushed = true
-  }
+  const state = { ihomy: 'album-panel', albumId: id }
+  if (inAlbumPanel()) navigation.replace(route.fullPath, state)
+  else navigation.push(route.fullPath, state)
+  panelLayerPushed = true
 }
 const clearActive = () => {
   panelClosed = true
-  if (panelLayerPushed) {
+  if (inAlbumPanel()) {
     // 交给 popstate 统一清:程序内关闭也把这层退掉,免得下次返回要多按一次
-    history.back()
+    router.back()
     return
   }
   activeAlbumId.value = null
 }
-const onPopState = () => {
-  panelClosed = true
-  panelLayerPushed = false
-  activeAlbumId.value = null
-}
+const stopPanelHistory = navigation.listen((to, from) => {
+  if (to !== from || to !== route.fullPath) return
+  if (inAlbumPanel()) {
+    panelClosed = false
+    panelLayerPushed = true
+    activeAlbumId.value = navigation.state.albumId ?? activeAlbumId.value
+  } else if (panelLayerPushed && !navigation.state?.windowDirectory) {
+    panelClosed = true
+    panelLayerPushed = false
+    activeAlbumId.value = null
+  }
+})
 // 拖窗口回到窄屏:双栏不渲染了,顺手把压着的历史层退掉,窄屏返回行为与旧版一致
 watch(viewWide, (w) => {
   if (w) return
-  if (panelLayerPushed) history.back()
+  if (inAlbumPanel()) router.back()
   else activeAlbumId.value = null
 })
 
@@ -536,13 +545,12 @@ onMounted(() => {
     cascadeVisible.value = true
     router.replace({ path: '/album' })
   }
-  window.addEventListener('popstate', onPopState)
   load()
 })
 
 onBeforeUnmount(() => {
   dispose()
-  window.removeEventListener('popstate', onPopState)
+  stopPanelHistory()
 })
 </script>
 

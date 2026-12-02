@@ -4,7 +4,7 @@
   <div class="page">
     <PageToolbar root-class="game-topbar" :holder-margin="0" always>
       <div class="game-top-actions">
-        <el-button v-if="backTo" class="gt-back" size="small" round @click="router.push(backTo)">
+        <el-button v-if="showBack" class="gt-back" size="small" round @click="navigateBack(router)">
           <el-icon><ArrowLeft /></el-icon>
           <span class="gt-label">{{ $t('games.back') }}</span>
         </el-button>
@@ -241,6 +241,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick, inject } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { FullScreen, ArrowLeft, RefreshRight } from '@element-plus/icons-vue'
@@ -256,7 +257,7 @@ import { emulatorAccept, emulatorSystemsText, systemOf, typeForFile, typeLabel }
 const props = defineProps({
   src: { type: String, default: '' },
   title: { type: String, default: '' },
-  backTo: { type: String, default: '' },
+  showBack: { type: Boolean, default: false },
   // 已导入游戏的机种码(GBA/GB/NES/SNES/SEGA/ARCADE/NDS);工具箱本地模式按文件扩展名自动判定
   system: { type: String, default: 'GBA' },
   // 已导入游戏的 id:带上它才启用「游戏目录 saves/」云端存档(工具箱本地模式没有游戏目录)

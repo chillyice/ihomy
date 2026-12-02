@@ -3,14 +3,7 @@
      本组件只负责外壳、画布容器、按外壳游戏区等比放大,以及卸载时收干净定时器与监听。
      规范见 docs/UI设计提示词.md §43;精灵图与音效走 src/assets ESM 导入(不再读 public/)。 -->
 <template>
-  <GameShell
-    ref="shellEl"
-    class="tx-shell"
-    :title="$t('games.embedded.trex.title')"
-    body-align="center"
-    sound
-    @back="router.push('/games')"
-  >
+  <GameShell ref="shellEl" class="tx-shell" :title="$t('games.embedded.trex.title')" body-align="center" sound>
     <template #rules>
       <p>{{ $t('games.embedded.trex.tip') }}</p>
     </template>
@@ -27,7 +20,6 @@
 
 <script setup>
 import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { createTrexRunner, setTrexSounds, setTrexMuted } from '@/utils/games/trexRunner'
@@ -36,7 +28,6 @@ import { TREX_SOUNDS } from '@/assets/games/trex/sounds'
 import sprite1x from '@/assets/games/trex/100-offline-sprite.png'
 import sprite2x from '@/assets/games/trex/200-offline-sprite.png'
 
-const router = useRouter()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 const shellEl = ref(null)
 

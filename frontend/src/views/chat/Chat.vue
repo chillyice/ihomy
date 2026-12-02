@@ -43,7 +43,7 @@
         </aside>
         <ChatPanel single-pane @contacts="focusContacts" @select="selected" />
       </div>
-      <ChatPanel v-else :single-pane="singlePane" @contacts="contacts" @select="selected" />
+      <ChatPanel v-else :single-pane="singlePane" @contacts="navigateBack(router)" @select="selected" />
     </div>
   </div>
 </template>
@@ -52,6 +52,7 @@
 // 页面壳:声明在看状态、拉历史、补建连接;离开不断开(全局连接,浮窗/未读继续收)
 import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useChatStore } from '@/stores/chat'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
@@ -99,10 +100,6 @@ function selected() {
   if (chatStore.activeKey == null && chatStore.unread) chatStore.loadHistory({ force: true, markRead: true })
   if (route.query.target === target) return
   router[showContacts.value ? 'push' : 'replace']({ path: '/chat', query: { target } })
-}
-function contacts() {
-  if (window.history.state?.back === '/chat') router.back()
-  else router.replace({ path: '/chat' })
 }
 function focusContacts() {
   chatBox.value?.querySelector('.family-inbox aside button')?.focus()

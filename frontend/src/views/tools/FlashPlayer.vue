@@ -4,7 +4,7 @@
     <!-- 顶栏:返回 + 全屏(工具按钮统一进顶栏,与物品定位一致) -->
     <PageToolbar root-class="game-topbar" :holder-margin="0" always>
       <div class="game-top-actions">
-        <el-button v-if="backTo" class="gt-back" size="small" round @click="router.push(backTo)">
+        <el-button v-if="showBack" class="gt-back" size="small" round @click="navigateBack(router)">
           <el-icon><ArrowLeft /></el-icon>
           <span class="gt-label">{{ $t('tools.flash.back') }}</span>
         </el-button>
@@ -65,6 +65,7 @@
 // 无 src 时为本地模式(Blob URL 播放本地 .swf);有 src 时直接按 URL 播放已导入的游戏。支持浏览器原生全屏。
 import { ref, onMounted, onBeforeUnmount, nextTick, inject } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { FullScreen, ArrowLeft } from '@element-plus/icons-vue'
@@ -76,7 +77,7 @@ import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 const props = defineProps({
   src: { type: String, default: '' },
   title: { type: String, default: '' },
-  backTo: { type: String, default: '' },
+  showBack: { type: Boolean, default: false },
 })
 
 const router = useRouter()

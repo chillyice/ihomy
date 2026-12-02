@@ -106,7 +106,7 @@
 
       <div v-if="!loading && !entries.length" class="empty-state">
         <el-empty :description="$t('diary.emptyBook')">
-          <button class="ghost-btn" @click="router.push('/diary')">{{ $t('common.back') }}</button>
+          <button class="ghost-btn" @click="navigateBack(router)">{{ $t('common.back') }}</button>
         </el-empty>
       </div>
     </div>
@@ -116,6 +116,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { diaryApi } from '@/api'
@@ -279,7 +280,7 @@ const onAction = async (action, page) => {
     return
   }
   if (action === 'edit') {
-    router.push(`/diary/edit/${page.e.id}`)
+    router.push({ name: 'DiaryEdit', params: { id: page.e.id }, query: { author: route.params.authorId } })
   } else if (action === 'delete') {
     try {
       await ElMessageBox.confirm(t('diary.deleteConfirm'), {

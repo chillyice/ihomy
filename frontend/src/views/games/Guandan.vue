@@ -14,7 +14,7 @@
     :default-wide="play.active"
     :new-game="!play.active && phase === 'playing'"
     :new-game-confirm="true"
-    @back="goBack"
+    :on-back="goBack"
     @new-game="startMatch"
   >
     <template #rules>
@@ -85,7 +85,7 @@
                     <el-button type="primary" size="small" round @click="nextRound">
                       {{ phase === 'idle' ? $t('games.fight.start') : $t('games.fight.again') }}
                     </el-button>
-                    <el-button v-if="phase === 'ended'" size="small" round @click="goBack">
+                    <el-button v-if="phase === 'ended'" size="small" round @click="navigateBack(router)">
                       {{ $t('games.back') }}
                     </el-button>
                   </template>
@@ -104,6 +104,7 @@
 // 单机连局:一局打完先结算升级(打几 → 下一局级牌),下一局发牌前自动进贡还贡;房间局打一局即结束。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack, returnToParent } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import FightTable from '@/components/games/FightTable.vue'
@@ -593,8 +594,7 @@ function toggleAuto() {
 }
 
 function backToRoom() {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
+  return returnToParent(router)
 }
 
 function blockedByLink() {

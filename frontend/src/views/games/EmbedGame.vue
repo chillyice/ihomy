@@ -13,7 +13,6 @@
     :new-game-disabled="!frameLoaded"
     :new-game-confirm="true"
     :sound="isPinball"
-    @back="router.push('/games')"
     @new-game="startNewGame"
   >
     <template #head>
@@ -60,7 +59,7 @@
       <div v-if="!frameLoaded" class="wg-cover">
         <template v-if="!src">
           <div class="wg-cover-title">{{ $t('games.loadFailed') }}</div>
-          <el-button size="small" round type="primary" @click="router.push('/games')">{{ $t('games.back') }}</el-button>
+          <el-button size="small" round type="primary" @click="navigateBack(router)">{{ $t('games.back') }}</el-button>
         </template>
         <template v-else>
           <div class="wg-cover-spinner"></div>
@@ -84,6 +83,7 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { Close, Expand, Fold, Refresh, TopRight } from '@element-plus/icons-vue'
 import { defineAsyncComponent } from 'vue'

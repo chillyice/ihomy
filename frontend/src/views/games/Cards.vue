@@ -8,7 +8,6 @@
     :new-game-confirm="board?.status === 'PLAYING'"
     :room-mode="inRoom"
     :default-wide="inRoom"
-    @back="goBack"
     @new-game="onNewGame"
   >
     <template #rules>
@@ -63,7 +62,7 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import GameShell from '@/components/games/GameShell.vue'
 import { recordDoing } from '@/utils/lastDoing'
 import GameSetupDialog from '@/components/games/GameSetupDialog.vue'
@@ -108,7 +107,6 @@ function savedMode() {
 
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 // 绑上 ref 才能取到外壳的全屏态:棋盘里的下拉/浮层按它决定挂在哪一层
 const shellEl = ref(null)
@@ -118,8 +116,6 @@ provide('gameFullscreen', isFullscreen)
 
 /** 房间对局:牌桌模式固定由房主定,不给重开、不改模式、不给撤销 */
 const inRoom = computed(() => !!route.query.room)
-/** 房间局返回 = 回房间页(牌桌本身没有要交接的席位);单人回游戏列表 */
-const goBack = () => router.push(inRoom.value ? `/games/room/${route.query.room}` : '/games')
 /** 当前挂着的牌桌(只挂一个,三桌共用一个 ref) */
 const board = ref(null)
 /** 翻牌数/难度由页面持有(头部有控件),棋盘用 v-model 同步 */

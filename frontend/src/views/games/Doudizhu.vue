@@ -14,7 +14,7 @@
     :default-wide="play.active"
     :new-game="!play.active && (phase === 'playing' || phase === 'bid')"
     :new-game-confirm="true"
-    @back="goBack"
+    :on-back="goBack"
     @new-game="startGame"
   >
     <template #rules>
@@ -100,7 +100,7 @@
                     <el-button type="primary" size="small" round @click="startGame">
                       {{ phase === 'idle' ? $t('games.fight.start') : $t('games.fight.again') }}
                     </el-button>
-                    <el-button v-if="phase === 'ended'" size="small" round @click="goBack">
+                    <el-button v-if="phase === 'ended'" size="small" round @click="navigateBack(router)">
                       {{ $t('games.back') }}
                     </el-button>
                   </template>
@@ -120,6 +120,7 @@
 // 旧定时器/旧等待醒来发现令牌变了就自行退出,避免切页后还在改状态。
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack, returnToParent } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import FightTable from '@/components/games/FightTable.vue'
 import GameShell from '@/components/games/GameShell.vue'
@@ -658,7 +659,7 @@ function toggleAuto() {
 
 function onResultAction() {
   if (!play.active) return startGame()
-  router.push(`/games/room/${play.room?.id}`)
+  return returnToParent(router)
 }
 
 function toggleCard(card) {

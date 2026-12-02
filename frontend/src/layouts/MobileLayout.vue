@@ -40,7 +40,7 @@
     <MobileTabBar v-if="showTabBar" :items="tabs" :active-code="activeCode" :capturing="capturing" @pick="onTabPick" @edit="openEditor" />
     <MobileTabEditor v-model="editorOpen" />
 
-    <MobileGameChrome v-if="isGameRoute" @back="exitGame" />
+    <MobileGameChrome v-if="isGameRoute" @back="navigateBack(router)" />
 
     <BackToTop v-if="!windowHost" />
     <InstallPrompt v-if="!windowHost" />
@@ -66,7 +66,7 @@ import InstallPrompt from '@/components/InstallPrompt.vue'
 import { isMobileGamePath, isMobileHomePath, mobileHeaderTitleKey } from '@/utils/mobileNav'
 import { isNativeApp } from '@/utils/platform'
 import { useAppBack } from '@/composables/useAppBack'
-import { parentPathOf } from '@/utils/navParent'
+import { navigateBack } from '@/utils/appBack'
 import { useDevice } from '@/composables/useDevice'
 import { GAME_EXIT_KEY, createGameExitRegistry } from '@/composables/useGameExit'
 import { isMobileTabActive } from '@/utils/mobileTabs'
@@ -254,27 +254,8 @@ function applyGameMode(on) {
   }
 }
 
-/** 左上角浮动返回:优先页面注册的退出逻辑,否则回上一级(工具里的播放器 → 工具箱,其余 → 小游戏列表) */
-async function exitGame() {
-  if (document.fullscreenElement) {
-    try {
-      await document.exitFullscreen?.()
-    } catch {
-      // 退出全屏失败不阻塞返回
-    }
-  }
-  if (gameExit.hasHandler()) {
-    return gameExit.run()
-  }
-  // 上一级而不是上一页:从首页卡片 / 分享链接直达时也回所属列表,不按浏览历史倒回去
-  return router.replace(parentPathOf(route.fullPath, router.getRoutes()))
-}
-
 useAppBack(() => {
-  if (isGameRoute.value) {
-    exitGame()
-    return true
-  }
+  if (isMobileGamePath(route.path) && gameExit.hasHandler()) return gameExit.run() ?? true
   if (isHomeRoute.value && displayedTab.value !== 'home') {
     startTabSwitch('home', 'mobile-tab-prev')
     return true

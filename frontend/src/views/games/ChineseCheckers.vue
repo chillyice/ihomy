@@ -4,7 +4,6 @@
     :new-game="true"
     :new-game-confirm="(game.turns > 0 || chaining) && game.winner == null"
     @new-game="newGame"
-    @back="router.push('/games')"
   >
     <template #rules>
       <p>{{ $t('games.chineseCheckers.rules') }}</p>
@@ -137,7 +136,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import GameShell from '@/components/games/GameShell.vue'
 import {
   CHECKER_HOLES,
@@ -149,7 +147,6 @@ import {
 } from '@/utils/games/chineseCheckers'
 
 const { t } = useI18n()
-const router = useRouter()
 const key = 'ihomy:games:chinese-checkers:'
 const mode = ref('cpu')
 const game = ref(createCheckersGame())

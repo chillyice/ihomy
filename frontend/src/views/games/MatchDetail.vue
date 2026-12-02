@@ -3,7 +3,7 @@
 <template>
   <div class="page">
     <PageToolbar root-class="game-topbar" :holder-margin="0" always>
-      <GameTopActions :is-fullscreen="false" :wide="false" @back="router.push('/games')" />
+      <GameTopActions :is-fullscreen="false" :wide="false" @back="navigateBack(router)" />
     </PageToolbar>
 
     <div class="match-card card" v-loading="loading">
@@ -72,6 +72,7 @@
 // 对战详情:数据 matchApi;邀请补发走 chatStore.sendContent(GAME_INVITE + matchId)
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Trophy } from '@element-plus/icons-vue'

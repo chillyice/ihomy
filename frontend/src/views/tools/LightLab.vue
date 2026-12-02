@@ -12,7 +12,7 @@
     <div ref="canvasRef" class="light-lab-canvas"></div>
 
     <div class="hud">
-      <button class="hud-back" @click="goBack" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
+      <button class="hud-back" @click="navigateBack(router)" :title="$t('lightLab.backToTools')">← {{ $t('lightLab.back') }}</button>
       <div class="hud-title">{{ $t('lightLab.title') }}</div>
 
       <div class="hud-row">
@@ -118,6 +118,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -283,7 +284,6 @@ const SUN_BASE_INTENSITY = 6
 const { t } = useI18n()
 const canvasRef = ref(null)
 const router = useRouter()
-const goBack = () => router.push('/settings?tab=appearance')
 const mode = ref('sun')
 const lightType = ref('directional')
 const shadowOn = ref(true)

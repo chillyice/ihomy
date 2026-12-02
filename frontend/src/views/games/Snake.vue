@@ -8,7 +8,6 @@
     :new-game-confirm="game.status === 'PLAYING'"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
     @new-game="startNew"
   >
     <template #rules>
@@ -119,7 +118,6 @@
 // 贪吃蛇:转向/前进/吃食物/撞墙撞身判定全在 utils/games/snake.js(纯函数,单测覆盖)。
 // 本页负责节拍、键盘/滑动/方向键输入、最高分与续玩存档;一局吃到 10 个食物发一次奖励。
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { gameApi } from '@/api'
@@ -132,17 +130,11 @@ const BEST_KEY = 'ihomy:games:snake:best:v1'
 const STATE_KEY = 'ihomy:games:snake:state:v1'
 const REWARD_SCORE = 10
 
-const router = useRouter()
 const { t } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 
 const shellEl = ref(null)
 const play = useGameRoomPlay()
-/** 房间局返回房间大厅;单机回小游戏列表 */
-const goBack = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else router.push('/games')
-}
 const title = computed(() => t('games.snake.title') + (play.active ? ' · ' + t('games.room.together') : ''))
 /** 房间模式下的种子随机数:两条蛇/食物序列由同一 seed 生成,各自跑各自的盘面 */
 let rng = null

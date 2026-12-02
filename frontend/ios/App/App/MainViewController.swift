@@ -23,6 +23,14 @@ class MainViewController: CAPBridgeViewController {
             return
         }
 
+        if let webView = bridge.webView {
+            let backGesture = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleBackGesture(_:)))
+            backGesture.edges = .left
+            webView.allowsBackForwardNavigationGestures = false
+            webView.addGestureRecognizer(backGesture)
+            webView.scrollView.panGestureRecognizer.require(toFail: backGesture)
+        }
+
         // 与前端 `src/native/*.js` 的 registerPlugin 名一一对应,改名会直接让调用落空。
         bridge.registerPluginInstance(IhomyBiometricPlugin())
         bridge.registerPluginInstance(IhomyHapticsPlugin())
@@ -50,5 +58,12 @@ class MainViewController: CAPBridgeViewController {
         // Capacitor 原生约定投递,插件会把事件保留到 JS 装上 appUrlOpen 监听为止。
         IhomyLaunch.bridge = bridge
         IhomyLaunch.flushPending(after: 1.0)
+    }
+
+    @objc private func handleBackGesture(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended, let view = gesture.view else { return }
+        let distance = gesture.translation(in: view)
+        guard distance.x >= 48, distance.x > abs(distance.y) else { return }
+        bridge?.triggerWindowJSEvent(eventName: "ihomy:edge-back")
     }
 }

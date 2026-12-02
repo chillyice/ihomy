@@ -8,11 +8,11 @@
       </template>
       <template v-else-if="state === 'ok'">
         <p class="cb-text ok">{{ t('storage.baidu.cbSuccess') }}</p>
-        <el-button type="primary" @click="router.push('/settings?tab=storage')">{{ t('storage.baidu.backToStorage') }}</el-button>
+        <el-button type="primary" @click="navigateBack(router)">{{ t('storage.baidu.backToStorage') }}</el-button>
       </template>
       <template v-else>
         <p class="cb-text fail">{{ error }}</p>
-        <el-button @click="router.push('/settings?tab=storage')">{{ t('storage.baidu.backToStorage') }}</el-button>
+        <el-button @click="navigateBack(router)">{{ t('storage.baidu.backToStorage') }}</el-button>
       </template>
     </div>
   </div>
@@ -21,6 +21,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { storageApi } from '@/api'
 import { useUserStore } from '@/stores/user'

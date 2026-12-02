@@ -9,7 +9,6 @@
     :title="$t('games.embedded.xiangqi.title')"
     body-align="center"
     new-game
-    @back="router.push('/games')"
     @new-game="newGame"
   >
     <!-- 难度与 AI 先手跟游戏名走(和数独模式/难度同一处) -->
@@ -70,13 +69,11 @@
 
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import GameShell from '@/components/games/GameShell.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { useUndoHotkey } from '@/composables/useUndoHotkey'
 
-const router = useRouter()
 const { t, locale } = useI18n()
 const sunLight = inject(SUN_LIGHT_KEY, null)
 const shellEl = ref(null)

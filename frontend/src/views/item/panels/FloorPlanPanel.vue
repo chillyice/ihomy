@@ -46,7 +46,7 @@
       <el-icon><Microphone /></el-icon>
     </el-button>
     <div class="fp-top-actions">
-      <el-button v-if="focusedSearch" @click="mapOpen ? returnToSearch() : showMap()">{{
+      <el-button v-if="focusedSearch" @click="mapOpen ? navigateBack(router) : showMap()">{{
         $t(mapOpen ? 'windowTools.backResults' : 'windowTools.browseMap')
       }}</el-button>
       <el-button v-else @click="listMode = !listMode">{{ listMode ? $t('item.done') : $t('item.listView') }}</el-button>
@@ -534,6 +534,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { useItemSearchStore } from '@/stores/itemSearch'
 import { useThemeStore } from '@/stores/theme'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1542,10 +1543,6 @@ const showMap = async (item) => {
   searchMemory.selection = item?.id ?? null
   if (!mapOpen.value) await router.push({ path: route.path, query: { ...route.query, view: 'map' } })
   if (item) await locateItem(item)
-}
-const returnToSearch = () => {
-  if (window.history.state?.back === '/item?focus=search') router.back()
-  else router.replace({ path: route.path, query: { ...route.query, view: undefined } })
 }
 watch(
   () => [focusedSearch.value, mapOpen.value],

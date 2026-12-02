@@ -11,7 +11,6 @@
     default-wide
     :new-game="phase === 'playing'"
     :new-game-confirm="true"
-    @back="goBack"
     @new-game="onNewGame"
   >
     <template #rules>
@@ -145,7 +144,6 @@
 // 单机对局循环:发牌→庄家掷骰定首家→摸/打/吃碰杠询问(胡>杠>碰>吃,无超时,AI 延迟应答)→结算。
 // 3D 渲染交给 createMahjong3dTable;每次状态变化后 renderTable() 全量同步。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { gameApi } from '@/api'
 import GameShell from '@/components/games/GameShell.vue'
@@ -173,7 +171,6 @@ import {
   sortMahjongTiles,
 } from '@/utils/games/mahjong'
 
-const router = useRouter()
 const { t } = useI18n()
 
 const HONOR_KEYS = ['east', 'south', 'west', 'north', 'zhong', 'fa', 'bai']
@@ -715,9 +712,6 @@ function toggleView() {
   try {
     localStorage.setItem('ihomy:mahjong3d:view', view.value)
   } catch {}
-}
-function goBack() {
-  router.push('/games')
 }
 
 onMounted(async () => {

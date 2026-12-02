@@ -14,7 +14,7 @@
     :new-game-confirm="true"
     :room-mode="play.active"
     :default-wide="play.active"
-    @back="goBack"
+    :on-back="goBack"
     @new-game="onNewGame"
   >
     <template #rules>
@@ -417,6 +417,7 @@
 <script setup>
 import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { returnToParent } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
@@ -1696,8 +1697,8 @@ function autoReport() {
 }
 
 const onResultAction = () => {
-  if (play.active && play.room?.id) router.push(`/games/room/${play.room.id}`)
-  else startGame()
+  if (play.active) return returnToParent(router)
+  startGame()
 }
 
 async function grantReward() {

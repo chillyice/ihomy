@@ -16,7 +16,7 @@
           round
           :title="backLabel || $t('games.back')"
           :aria-label="backLabel || $t('games.back')"
-          @click="$emit('back')"
+          @click="navigateBack(router)"
         >
           <el-icon><ArrowLeft /></el-icon>
           <span class="gs-back-label">{{ backLabel || $t('games.back') }}</span>
@@ -168,12 +168,13 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessageBox } from 'element-plus'
 import { ArrowLeft, FullScreen, Monitor, Reading } from '@element-plus/icons-vue'
 import { useGameView } from '@/composables/useGameView'
 import { useGameExit } from '@/composables/useGameExit'
+import { navigateBack, returnToParent } from '@/utils/appBack'
 import { gameMuted, toggleGameMuted } from '@/utils/games/gameSound'
 import { GAME_ENTRIES } from '@/utils/games/gameEntries'
 import { recordDoing } from '@/utils/lastDoing'
@@ -183,6 +184,8 @@ const props = defineProps({
   title: { type: String, required: true },
   /** 返回按钮文案,缺省「返回」 */
   backLabel: { type: String, default: '' },
+  /** 房间局可先处理退场确认、结束或托管，再回到房间。 */
+  onBack: { type: Function, default: null },
   showBack: { type: Boolean, default: true },
   viewControls: { type: Boolean, default: true },
   /** 是否把页面锁成一屏高(牌桌类自己算高度的页面传 false) */
@@ -209,8 +212,9 @@ const props = defineProps({
   /** 这款游戏有声音:头部出静音键(音效、iframe 音频与悬浮 BGM 共用一份状态) */
   sound: { type: Boolean, default: false },
 })
-const emit = defineEmits(['back', 'newGame'])
-useGameExit(() => emit('back'))
+const emit = defineEmits(['newGame'])
+const router = useRouter()
+useGameExit(() => (props.onBack ? props.onBack() : returnToParent(router)))
 
 const { t } = useI18n()
 const route = useRoute()

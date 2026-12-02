@@ -3,6 +3,7 @@
 // PK:各端用同一 seed 独立跑,终局调 report();COOP:房主权威,房主广播快照、其他人只发操作意图。
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { returnToParent } from '@/utils/appBack'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { roomApi } from '@/api'
@@ -163,10 +164,7 @@ export function useGameRoomPlay({ onSignal, onRoom } = {}) {
    * 其余人先把席位交 AI(托管)再走,别人继续打。
    */
   const exitToLobby = async ({ aiGame = false } = {}) => {
-    if (!active.value) {
-      router.push('/games')
-      return
-    }
+    if (!active.value) return returnToParent(router)
     if (playing.value && aiGame) {
       if (isHost.value) {
         try {
@@ -183,7 +181,7 @@ export function useGameRoomPlay({ onSignal, onRoom } = {}) {
         send('auto', { to: room.value?.hostId, on: true })
       }
     }
-    router.push(`/games/room/${roomId.value}`)
+    return returnToParent(router)
   }
 
   // 房间临时聊天由全局聊天浮窗承载:页面进房即登记,离开/房间结束自动交还

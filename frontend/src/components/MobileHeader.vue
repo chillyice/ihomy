@@ -1,6 +1,6 @@
 <template>
   <div class="mobile-header">
-    <span v-a11y-click class="back-btn" @click="goBack">
+    <span v-a11y-click class="back-btn" :aria-label="$t('common.back')" @click="navigateBack(router)">
       <el-icon><ArrowLeft /></el-icon>
     </span>
     <!-- 直达首页:详情/编辑页的返回只上一级,想一步回首页走这个键 -->
@@ -16,16 +16,10 @@
 
 <script setup>
 import { ArrowLeft, HomeFilled } from '@element-plus/icons-vue'
-import { useRoute, useRouter } from 'vue-router'
-import { parentPathOf } from '@/utils/navParent'
+import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 defineProps({ title: { type: String, default: '' } })
-const route = useRoute()
 const router = useRouter()
-const goBack = () => {
-  // 上一级而不是上一页:从首页卡片/聊天分享/通知深链直达详情时,浏览历史里的来路不是上级;
-  // 按路由表退一级,落点与从列表点进来的路径一致(见 utils/navParent.js)
-  router.replace(parentPathOf(route.fullPath, router.getRoutes()) || '/home')
-}
 const goHome = () => router.replace('/home')
 </script>
 

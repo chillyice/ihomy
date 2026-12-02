@@ -9,7 +9,7 @@
       <p class="vl-title">{{ $t('vault.lockTitle') }}</p>
       <p class="vl-tip">{{ $t('vault.lockTip') }}</p>
       <el-button type="primary" :loading="verifying" @click="unlockVaultNow">{{ $t('vault.lockButton') }}</el-button>
-      <el-button link @click="goBack">{{ $t('vault.lockLeave') }}</el-button>
+      <el-button link @click="navigateBack(router)">{{ $t('vault.lockLeave') }}</el-button>
     </div>
 
     <template v-else>
@@ -255,6 +255,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/appBack'
 import { Search, View, Hide, DocumentCopy, Edit, Delete, Lock } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { vaultApi } from '@/api'
@@ -578,11 +579,6 @@ const unlockVaultNow = async () => {
   } finally {
     verifying.value = false
   }
-}
-
-const goBack = () => {
-  if (window.history.length > 1) router.back()
-  else router.push('/home')
 }
 
 onMounted(async () => {

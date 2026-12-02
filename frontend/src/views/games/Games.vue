@@ -1,6 +1,12 @@
 <template>
   <div class="page">
-    <Breadcrumb :items="[{ label: $t('games.title') }]" />
+    <Breadcrumb
+      :items="
+        activeCategory
+          ? [{ label: $t('games.title'), to: '/games' }, { label: categoryText(activeCategory) }]
+          : [{ label: $t('games.title') }]
+      "
+    />
 
     <PageToolbar>
       <div class="tb-left">
@@ -68,7 +74,7 @@
         type="button"
         class="game-cat-card card paper-surface"
         :data-category="c.value"
-        @click="activeCategory = c.value"
+        @click="router.push({ path: '/games', query: { category: c.value } })"
       >
         <span v-if="theme.theme === 'warm'" class="game-cat-art" aria-hidden="true">
           <GameIcon v-for="key in c.previewKeys" :key="key" :code="key" :size="44" />
@@ -83,7 +89,7 @@
 
     <!-- 进了分类:一行返回 + 当前分类 -->
     <div v-else class="game-cat-head">
-      <el-button text size="small" class="game-cat-back" @click="activeCategory = ''">
+      <el-button text size="small" class="game-cat-back" @click="navigateBack(router)">
         <el-icon><ArrowLeft /></el-icon>
         {{ $t('games.allCategories') }}
       </el-button>
@@ -252,7 +258,7 @@
 
 <script setup>
 import { computed, ref, reactive, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -281,10 +287,17 @@ import { visibilityOptions as buildVisibilityOptions, visibilityLabel, needsAudi
 import { useAudience } from '@/composables/useAudience'
 import { useUserStore } from '@/stores/user'
 import { useThemeStore } from '@/stores/theme'
-import { GAME_CATEGORIES, countGameCategories, inGameCategory, normalizeGameCategory } from '@/utils/games/gameCategory'
+import {
+  GAME_CATEGORIES,
+  countGameCategories,
+  importedGameLocation,
+  inGameCategory,
+  normalizeGameCategory,
+} from '@/utils/games/gameCategory'
 import { importAccept, typeForFile, typeLabel } from '@/utils/games/emulatorSystems'
 import { DESKTOP_TYPE, desktopAccept, isDesktopPackage, isDesktopType } from '@/utils/games/desktopGames'
 import { GAME_ENTRIES, gameFeatureId } from '@/utils/games/gameEntries'
+import { navigateBack } from '@/utils/appBack'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
 import { UNSERIES, inGameSeries, normalizeGameSeries, seriesOptionsOf } from '@/utils/games/gameSeries'
 import { lastRoomGame, rememberRoomGame } from '@/utils/gameRoom'
@@ -293,6 +306,7 @@ import { getWebVersion } from '@/utils/platform'
 import { applySaveFile, buildSaveFile, parseSaveFile, saveFileName, saveStorage } from '@/utils/games/saveFile'
 
 const router = useRouter()
+const route = useRoute()
 const { t } = useI18n()
 const userStore = useUserStore()
 const theme = useThemeStore()
@@ -309,26 +323,9 @@ const canVault = computed(() => userStore.isOwner || userStore.hasPerm('vault:ma
 const games = ref([])
 const saveFileInput = ref(null)
 const loading = ref(false)
-// 从小游戏返回时恢复上次所在的分类:进分类时记住,回本页直接落在对应分类列表
-const CAT_REMEMBER_KEY = 'ihomy:games:cat:v1'
-const rememberedCat = (() => {
-  try {
-    const v = sessionStorage.getItem(CAT_REMEMBER_KEY)
-    return GAME_CATEGORIES.includes(v) ? v : ''
-  } catch {
-    // Storage may be disabled.
-  }
-  return ''
-})()
-const activeCategory = ref(rememberedCat)
-watch(activeCategory, (v) => {
-  try {
-    if (v) sessionStorage.setItem(CAT_REMEMBER_KEY, v)
-    else sessionStorage.removeItem(CAT_REMEMBER_KEY)
-  } catch {
-    // Storage may be disabled.
-  }
-})
+const activeCategory = computed(() =>
+  route.name === 'Games' && GAME_CATEGORIES.includes(route.query.category) ? route.query.category : '',
+)
 const activeSeries = ref('')
 const autoSeriesLoading = ref(false)
 
@@ -376,7 +373,7 @@ const visibleTotal = computed(() => visibleBuiltins.value.length + visibleGames.
 // 切换系列后,原分类在新范围内可能没有游戏,回到分类总览
 watch(activeSeries, () => {
   if (activeCategory.value && !categoryCounts.value[activeCategory.value]) {
-    activeCategory.value = ''
+    router.replace('/games')
   }
 })
 
@@ -464,7 +461,7 @@ const load = async () => {
     games.value = list.map((g) => ({ ...g, category: normalizeGameCategory(g.category) }))
     // 选中的分类被删空时回到分类总览,避免停留在空白列表
     if (activeCategory.value && !categoryCounts.value[activeCategory.value]) {
-      activeCategory.value = ''
+      router.replace('/games')
     }
     if (activeSeries.value && activeSeries.value !== UNSERIES && !seriesOptions.value.includes(activeSeries.value)) {
       activeSeries.value = ''
@@ -495,7 +492,7 @@ const typeText = (g) =>
 
 const play = (g) => {
   // 网页游戏在站内嵌入打开(不跳走、不丢 ihomy 外壳);桌面游戏进详情页(只有下载与说明);其余走播放器页
-  router.push(g.type === 'LINK' ? `/games/web/${g.id}` : `/games/play/${g.id}`)
+  router.push(importedGameLocation(g))
 }
 
 const openImport = () => {
