@@ -466,6 +466,8 @@ export const homesteadApi = {
   // 战斗排到队尾(monster 空 = 整区一轮):服务端到点自动开打结算,queueRan 说明本次打了几场
   queueBattle: (payload, opId) => request.post('/game/homestead/queue/battle', payload, homesteadOp(opId)),
   expandQueue: (opId) => request.post('/game/homestead/queue/expand', null, homesteadOp(opId)),
+  // 队列换位:to=0 立即执行(在做的这件退回队列第一位,半件进度保留)
+  moveQueue: (from, to, opId) => request.post('/game/homestead/queue/move', { from, to }, homesteadOp(opId)),
   // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
   serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清

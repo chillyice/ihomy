@@ -337,9 +337,61 @@ export function useHomestead() {
   const serviceJob = computed(() => state.value?.serviceJob || null)
   const serviceTimes = computed(() => state.value?.serviceTimes || {})
   const serviceProgress = computed(() => serviceJobProgress(serviceJob.value, elapsedMs.value))
-  const serviceRemainingSec = computed(() => Math.max(1, Math.ceil(serviceProgress.value.remainingMs / 1000)))
+  // 倒计时跟进度条同口径:都是「当前这一件」还剩多久,不是整批
+  const serviceRemainingSec = computed(() => Math.max(1, Math.ceil(serviceProgress.value.unitRemainingMs / 1000)))
   const serviceProgressStyle = computed(() => ({ transform: `scaleX(${serviceProgress.value.ratio})` }))
   const serviceKindText = (kind) => t('games.homestead.serviceJob.kinds.' + kind)
+  /** 最近一次完成回执的逐件结果:开工的那条消失后,详情页还能回看做过什么 */
+  const serviceReceiptRuns = ref({ id: '', kind: '', runs: [] })
+  /** 详情页「结果」页签:在途任务看当前这趟,做完看最近一次回执 */
+  const serviceRunRows = computed(() => {
+    const job = serviceJob.value
+    if (job) return { id: job.id, kind: job.kind, runs: job.runs || [] }
+    return serviceReceiptRuns.value
+  })
+  /** 逐件结果的文案:成功与失败都各自一行,不并进整批摘要 */
+  function serviceRunText(run, kind, target = '') {
+    const no = Number(run?.no) || 0
+    const items = Object.entries(run?.items || {})
+      .filter(([, qty]) => Number(qty) > 0)
+      .map(([code, qty]) => `${itemName(code)} ×${qty}`)
+      .join(listSep.value)
+    switch (kind) {
+      case 'CONVERT':
+        return run?.ok
+          ? t('games.homestead.serviceJob.runs.convertOk', { no, items: items || '—' })
+          : t('games.homestead.serviceJob.runs.convertFail', { no })
+      case 'TRADE':
+        return t(run?.ok ? 'games.homestead.serviceJob.runs.tradeHit' : 'games.homestead.serviceJob.runs.tradeMiss', {
+          no,
+          coins: Number(run?.coins) || 0,
+        })
+      case 'ENHANCE':
+        return t(run?.ok ? 'games.homestead.serviceJob.runs.enhanceOk' : 'games.homestead.serviceJob.runs.enhanceFail', {
+          no,
+          from: Number(run?.from) || 0,
+          to: Number(run?.to) || 0,
+        })
+      case 'SALVAGE':
+        return t('games.homestead.serviceJob.runs.salvageOk', { no, items: items || '—' })
+      default:
+        return items ? t('games.homestead.serviceJob.runs.gain', { no, items }) : ''
+    }
+  }
+  // 逐件结果只播报一次:按任务 id 记住已展示到第几次(服务端只留最近 200 条)
+  let seenServiceRuns = { id: '', last: 0 }
+  function syncServiceRuns(source) {
+    if (!source?.id) return
+    if (seenServiceRuns.id !== source.id) seenServiceRuns = { id: source.id, last: 0 }
+    for (const run of source.runs || []) {
+      const no = Number(run?.no) || 0
+      if (no <= seenServiceRuns.last) continue
+      seenServiceRuns.last = no
+      if (!textMode.value) continue
+      const text = serviceRunText(run, source.kind, source.target)
+      if (text) pushTextLog({ text, tone: run.ok ? undefined : 'warn' })
+    }
+  }
   /** 预估一次服务要多久:九阶表按阶取单件 × 件数(REDEEM/EXCHANGE 是固定毫秒) */
   const serviceEtaMs = (kind, tier = 1, qty = 1) => serviceEta(serviceTimes.value, kind, tier, qty)
   function etaText(ms) {
@@ -496,6 +548,7 @@ export function useHomestead() {
       const mapName = map ? pickName(map, locale.value) : row.region
       return {
         action: row.action,
+        index: Number.isFinite(Number(row.index)) ? Number(row.index) : index,
         battle,
         region: row.region || null,
         monster: row.monster || null,
@@ -504,6 +557,8 @@ export function useHomestead() {
         name: battle ? (foe ? `${foe} · ${mapName}` : mapName) : def ? pickName(def, locale.value) : row.action,
         times: Number(row.times) || 0,
         done: Number(row.done) || 0,
+        // 被「立即执行」顶下去时攒下的半件进度,轮回来接着做
+        progressMs: Number(row.progressMs) || 0,
         current: index === 0,
       }
     }),
@@ -1884,8 +1939,11 @@ export function useHomestead() {
     const done = res.serviceDone
     if (done?.id && done.id !== ackedReceiptId) {
       ackedReceiptId = done.id
+      serviceReceiptRuns.value = { id: done.id, kind: done.kind, runs: done.runs || [] }
       showServiceReceipt(done)
     }
+    // 在途服务的逐件结果:刷新一次就播报新做完的那几件(文字模式各占一行)
+    syncServiceRuns(res.serviceJob)
     // 主动技能用即成长:熟练度打满自动升级,升级只在发生的那一次快照里出现
     const ups = res.combatSkills?.levelUps || []
     if (ups.length) {
@@ -1960,6 +2018,8 @@ export function useHomestead() {
 
   function showServiceReceipt(receipt) {
     const summary = receipt.summary || {}
+    // 收尾前没轮询到的那些件也要各占一行落进日志(按 id 去重,不会与在途时重复)
+    syncServiceRuns({ id: receipt.id, kind: receipt.kind, runs: receipt.runs })
     if (receipt.kind === 'DUNGEON' && summary.report) {
       const report = summary.report
       // 副本的逐回合日志随这次快照一起回来:图形模式直接切到「战场」开演,文字模式只写摘要
@@ -2172,6 +2232,8 @@ export function useHomestead() {
   }
   /** 花铜板给队列加一格 */
   const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
+  /** 队列换位:to=0 就是「立即执行」,正在做的这件退回队列第一位并保留半件进度 */
+  const moveQueueRow = (from, to) => runOp((key) => homesteadApi.moveQueue(from, to, key))
   const stopAction = () => runOp((key) => homesteadApi.stop(key))
   const sellItem = (code, qty) => {
     if (qty > 0) runOp((key) => homesteadApi.sell(code, qty, key))
@@ -2696,6 +2758,13 @@ export function useHomestead() {
     if (progress.value.due >= 1 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
     // 服务工作本地插值到点:拉一次把完成回执取回来(服务端才是入账方)
     if (serviceJob.value && serviceProgress.value.remainingMs <= 0 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
+    // 每走完一件也拉一次:逐件结果要当场显示,别攒到整批结束或下一轮 60 秒轮询
+    else if (
+      serviceJob.value &&
+      serviceProgress.value.done > (Number(serviceJob.value.done) || 0) &&
+      Date.now() - syncedAt > DUE_SYNC_GAP_MS
+    )
+      refreshState()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()
@@ -2817,6 +2886,8 @@ export function useHomestead() {
     serviceProgress,
     serviceProgressStyle,
     serviceRemainingSec,
+    serviceRunRows,
+    serviceRunText,
     serviceEtaText,
     etaText,
     buffRows,
@@ -2896,6 +2967,7 @@ export function useHomestead() {
     startAction,
     enqueueAction,
     expandQueue,
+    moveQueueRow,
     queueRows,
     queueSlots,
     queueMax,

@@ -92,6 +92,27 @@ class HomesteadTradeTest {
     }
 
     @Test
+    void perPieceRunsMatchTheBatchTotalsAndKeepTheirOrder() {
+        List<String> pool = List.of("WILD_BERRY", "PEBBLE");
+        var runs = HomesteadTrade.swapRuns(42, 100, 1, 1, 100, pool, 0);
+        var swap = HomesteadTrade.swap(42, 100, 1, 1, 100, pool);
+        assertEquals(100, runs.size());
+        assertEquals(swap.successes(), runs.stream().filter(HomesteadTrade.SwapRun::ok).count());
+        assertEquals(swap.successes(), runs.stream().filter(HomesteadTrade.SwapRun::ok)
+                .mapToLong(HomesteadTrade.SwapRun::qty).sum());
+        for (int i = 0; i < runs.size(); i++) {
+            assertEquals(runs.get(i), HomesteadTrade.swapRuns(42, 100 + i, 1, 1, 1, pool, 0).getFirst(),
+                    "拆成单件与整批必须同一套掷点");
+        }
+
+        var bargain = HomesteadTrade.bargain(31, 200, 1, 1, 75, 13);
+        var bargainRuns = HomesteadTrade.bargainRuns(31, 200, 1, 1, 75, 13, 0);
+        assertEquals(75, bargainRuns.size());
+        assertEquals(bargain.hits(), bargainRuns.stream().filter(HomesteadTrade.BargainRun::hit).count());
+        assertEquals(bargain.coins(), bargainRuns.stream().mapToLong(HomesteadTrade.BargainRun::coins).sum());
+    }
+
+    @Test
     void bargainBatchAndSplitUseTheSameSequenceAndPrices() {
         var together = HomesteadTrade.bargain(31, 200, 1, 1, 75, 13);
         var first = HomesteadTrade.bargain(31, 200, 1, 1, 30, 13);

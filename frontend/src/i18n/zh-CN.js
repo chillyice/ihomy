@@ -1886,6 +1886,17 @@ export default {
         exchangeResult: '兑换完成：{items}',
         redeemResult: '兑换完成：{items}',
         stopped: '只做完 {done}/{qty} 件：{reason}',
+        runs: {
+          title: '结果 {n}',
+          convertOk: '第 {no} 次 · 换得 {items}',
+          convertFail: '第 {no} 次 · 没换出去',
+          tradeHit: '第 {no} 次 · 谈成 {coins} 铜板',
+          tradeMiss: '第 {no} 次 · 压价卖出 {coins} 铜板',
+          enhanceOk: '第 {no} 次 · 强化 {from} → {to}',
+          enhanceFail: '第 {no} 次 · 强化 {from} → {to} 失败',
+          salvageOk: '第 {no} 次 · 拆出 {items}',
+          gain: '第 {no} 次 · 得到 {items}',
+        },
         reasons: {
           MISSING: '对象或材料已经不在了',
           MATERIALS: '材料不够了',
@@ -2115,6 +2126,9 @@ export default {
         pendingBattle: '待开打 · {name}',
         battleProgress: '打 {done}/{n} 场',
         expandShop: '去集市扩容',
+        moveUp: '往前挪一格',
+        moveDown: '往后挪一格',
+        runNow: '立即执行',
       },
       shop: {
         title: '集市',

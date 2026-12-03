@@ -1929,6 +1929,17 @@ export default {
         exchangeResult: 'Exchange finished: {items}',
         redeemResult: 'Redeemed: {items}',
         stopped: 'Only {done}/{qty} finished: {reason}',
+        runs: {
+          title: 'Results {n}',
+          convertOk: '#{no} · traded for {items}',
+          convertFail: '#{no} · nothing traded',
+          tradeHit: '#{no} · closed at {coins} coins',
+          tradeMiss: '#{no} · sold at 70% for {coins} coins',
+          enhanceOk: '#{no} · enhanced {from} → {to}',
+          enhanceFail: '#{no} · enhance {from} → {to} failed',
+          salvageOk: '#{no} · salvaged {items}',
+          gain: '#{no} · received {items}',
+        },
         reasons: {
           MISSING: 'The item or materials are gone',
           MATERIALS: 'Not enough materials',
@@ -2159,6 +2170,9 @@ export default {
         pendingBattle: 'Waiting to fight · {name}',
         battleProgress: 'Round {done}/{n}',
         expandShop: 'Expand at the market',
+        moveUp: 'Move up one slot',
+        moveDown: 'Move down one slot',
+        runNow: 'Run now',
       },
       shop: {
         title: 'Market',

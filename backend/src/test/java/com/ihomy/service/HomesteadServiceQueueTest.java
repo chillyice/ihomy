@@ -198,6 +198,56 @@ class HomesteadServiceQueueTest {
                 () -> service.enqueueBattle(USER, 1L, "HUNT_1", null, "NOPE", null, null, null)).getMessage());
     }
 
+    /** 「立即执行」:目标挪到队头开工,正在做的那件退回第一位并保留半件进度。 */
+    @Test
+    void runNowPreemptsTheHeadAndRemembersItsHalfPiece() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        // 走 4 秒:3 秒一件,做满 1 件,第 2 件走了 1 秒
+        rewind(4_000);
+        service.moveQueue(USER, 1L, 1, 0, null);
+        assertEquals("COOK_RICE", player.getActionCode(), "立即执行的那件当场开工");
+        var rows = queue();
+        assertEquals(2, rows.size());
+        assertEquals("COOK_RICE", rows.get(0).action());
+        assertEquals("PICK_TWIG", rows.get(1).action());
+        assertEquals(1, rows.get(1).done(), "做满的那件记在它自己身上");
+        long kept = rows.get(1).progress();
+        assertTrue(kept >= 1_000L && kept < 2_000L, "半件进度跟着这件一起退回队列");
+        assertEquals(0L, player.getActionProgressMs(), "新队头从零开始");
+
+        // 再把队头挪回后面:原队头轮回来时接着上次的半件做
+        service.moveQueue(USER, 1L, 0, 1, null);
+        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals(kept, player.getActionProgressMs(), "轮回来接着上次的半件");
+        assertEquals("PICK_TWIG", queue().get(0).action());
+    }
+
+    /** 只换等待中的两件:正在做的队头不动,顺序按新的排。 */
+    @Test
+    void reorderingWaitingJobsKeepsTheRunningOneGoing() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.expandQueue(USER, 1L, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 7, null);
+
+        service.moveQueue(USER, 1L, 1, 2, null);
+        var rows = queue();
+        assertEquals("PICK_TWIG", rows.get(0).action(), "正在做的队头不挪");
+        assertEquals(7, rows.get(1).times());
+        assertEquals(5, rows.get(2).times());
+        assertEquals("PICK_TWIG", player.getActionCode());
+    }
+
+    /** 队列在两次请求之间变短时,旧序号必须打回而不是挪错一件。 */
+    @Test
+    void movingAnIndexThatNoLongerExistsIsRejected() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        var error = assertThrows(BizException.class, () -> service.moveQueue(USER, 1L, 0, 3, null));
+        assertEquals("队列已经变了,请刷新后再试", error.getMessage());
+    }
+
     private List<HomesteadService.QueueJob> queue() {
         String json = player.getActionQueue();
         if (json == null || json.isBlank()) return List.of();

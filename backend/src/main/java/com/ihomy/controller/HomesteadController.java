@@ -19,6 +19,7 @@ import com.ihomy.dto.HomesteadGearLockDTO;
 import com.ihomy.dto.HomesteadLoadoutDTO;
 import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
+import com.ihomy.dto.HomesteadQueueMoveDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadSetCrownDTO;
@@ -114,6 +115,16 @@ public class HomesteadController {
         return Result.success(homesteadService.enqueueBattle(
                 user.getUserId(), user.getFamilyId(), dto.getRegionCode(), dto.getMonster(),
                 dto.getDifficulty(), dto.getLoadoutIndex(), dto.getTimes(), opId));
+    }
+
+    @Operation(summary = "调整动作队列顺序(挪到第 0 格 = 立即执行)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "调整工作队列")
+    @PostMapping("/queue/move")
+    public Result<Map<String, Object>> moveQueue(@RequestBody @Valid HomesteadQueueMoveDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.moveQueue(
+                user.getUserId(), user.getFamilyId(), dto.getFrom(), dto.getTo(), opId));
     }
 
     @Operation(summary = "扩容动作队列(一次加一格)")

@@ -280,12 +280,15 @@
               pendingBattle,
               progressStyle,
               queuePending,
+              moveQueueRow,
               remainingSec,
               serviceJob,
               serviceKindText,
               serviceProgress,
               serviceProgressStyle,
               serviceRemainingSec,
+              serviceRunRows,
+              serviceRunText,
               serviceTargetName,
               stopAction,
             }"
@@ -718,6 +721,8 @@ const {
   serviceProgress,
   serviceProgressStyle,
   serviceRemainingSec,
+  serviceRunRows,
+  serviceRunText,
   serviceTargetName,
   serviceEtaText,
   buffRows,
@@ -790,6 +795,7 @@ const {
   startAction,
   enqueueAction,
   expandQueue,
+  moveQueueRow,
   queueRows,
   queueSlots,
   queueMax,
@@ -1388,6 +1394,43 @@ watch([activeSkill, pane, textMode], () => {
   font-style: normal;
   font-variant-numeric: tabular-nums;
   color: var(--gs-accent);
+}
+.hs-now-queue-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+.hs-now-queue-ops .el-button + .el-button {
+  margin-left: 0;
+}
+/* 服务任务逐件结果:工作条下只露最近几条,详情页「结果」看全量 */
+.hs-now-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-top: 4px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.hs-now-run {
+  line-height: 16px;
+}
+.hs-now-run.is-fail {
+  color: var(--color-text-tertiary);
+  opacity: 0.85;
+}
+.hs-now-runs.is-detail {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-top: 2px;
+}
+.hs-now-runs.is-detail .hs-now-run {
+  padding: 1px 0;
+  line-height: 18px;
 }
 .hs-cards {
   flex: 1 1 auto;

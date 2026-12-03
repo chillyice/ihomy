@@ -128,6 +128,37 @@ class HomesteadServiceJobTest {
         assertNull(state.get("serviceDone"));
     }
 
+    /** 进度按「当前这一件」走,每做完一件各自留一条结果(不合并成整批一条)。 */
+    @Test
+    void everyFinishedPieceGetsItsOwnRunAndUnitProgress() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(10L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        long per = slot().job().perMs();
+        rewind(per * 4 + per / 2);
+        var state = service.state(USER, 1L);
+        var view = (Map<?, ?>) state.get("serviceJob");
+        assertEquals(4, view.get("done"));
+        long unitElapsed = ((Number) view.get("unitElapsedMs")).longValue();
+        assertTrue(unitElapsed >= per / 2 && unitElapsed < per, "进度条锚在当前这一件的中段");
+        assertEquals(per - unitElapsed, ((Number) view.get("unitRemainingMs")).longValue());
+        @SuppressWarnings("unchecked")
+        var runs = (List<HomesteadService.ServiceRun>) view.get("runs");
+        assertEquals(4, runs.size(), "每做完一件各自一条");
+        for (int i = 0; i < runs.size(); i++) {
+            assertEquals(i + 1, runs.get(i).no());
+            assertTrue(runs.get(i).coins() > 0, "议价每件都有进账");
+        }
+
+        rewind(per * 10);
+        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        assertEquals(10, receipt.done());
+        assertEquals(10, receipt.runs().size(), "回执里保留逐件结果");
+        assertEquals(10, receipt.runs().get(9).no());
+    }
+
     @Test
     void taskGearEnhancesLikeAnyOtherGearAndLandsOnTheRow() {
         var badge = new com.ihomy.entity.HomesteadGear();
@@ -159,13 +190,13 @@ class HomesteadServiceJobTest {
         return parsed;
     }
 
-    /** 把在途工作的开工/完成时刻整体往前推,模拟已过去 ms 毫秒 */
+    /** 把在途工作的开工/完成时刻整体往前推,模拟已过去 ms 毫秒(已做过的逐件结果原样保留) */
     private void rewind(long ms) {
         var mapper = new ObjectMapper();
         var slot = slot();
         var job = slot.job();
         var shifted = new HomesteadService.ServiceJob(job.id(), job.kind(), job.target(), job.qty(), job.done(),
-                job.perMs(), job.startedAt() - ms, job.finishAt() - ms, job.extra(), job.summary());
+                job.perMs(), job.startedAt() - ms, job.finishAt() - ms, job.extra(), job.summary(), job.runs());
         player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, slot.last())));
     }
 }

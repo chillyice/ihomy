@@ -1,5 +1,6 @@
 package com.ihomy.homestead.core;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,21 +41,39 @@ public final class HomesteadTrade {
 
     public static Swap swap(long userId, long previousSeq, int level, int tier, int quantity, List<String> pool, int bonusBp) {
         int rate = swapRate(level, tier);
-        int bonus = levelBonus(level, 20) + bonusBp;
+        List<SwapRun> runs = swapRuns(userId, previousSeq, level, tier, quantity, pool, bonusBp);
         Map<String, Long> gained = new LinkedHashMap<>();
         int successes = 0;
-        for (int i = 1; i <= quantity; i++) {
-            long seed = HomesteadLoot.base(userId, CONVERT, previousSeq + i);
-            if (draw(seed, 0) >= rate) {
+        for (SwapRun run : runs) {
+            if (!run.ok()) {
                 continue;
             }
             successes++;
-            int pick = (int) Long.remainderUnsigned(HomesteadEngine.mix64(seed ^ 1), pool.size());
-            String item = pool.get(pick);
-            gained.merge(item, draw(seed, 2) < bonus ? 2L : 1L, Long::sum);
+            gained.merge(run.item(), run.qty(), Long::sum);
         }
         int failed = quantity - successes;
         return new Swap(tier, pool.size(), rate, successes, failed, Map.copyOf(gained), failed / 2, quantity * swapFee(tier));
+    }
+
+    /**
+     * 逐件换物的结果(与 {@link #swap} 同一套掷点):成功给换到的物品与件数,失败记 ok=false。
+     * 服务任务要「每次都能看到结果」,按单件落档用这一份。
+     */
+    public static List<SwapRun> swapRuns(long userId, long previousSeq, int level, int tier, int quantity,
+                                         List<String> pool, int bonusBp) {
+        int rate = swapRate(level, tier);
+        int bonus = levelBonus(level, 20) + bonusBp;
+        List<SwapRun> runs = new ArrayList<>(Math.max(1, quantity));
+        for (int i = 1; i <= quantity; i++) {
+            long seed = HomesteadLoot.base(userId, CONVERT, previousSeq + i);
+            if (draw(seed, 0) >= rate) {
+                runs.add(new SwapRun(false, null, 0));
+                continue;
+            }
+            int pick = (int) Long.remainderUnsigned(HomesteadEngine.mix64(seed ^ 1), pool.size());
+            runs.add(new SwapRun(true, pool.get(pick), draw(seed, 2) < bonus ? 2L : 1L));
+        }
+        return runs;
     }
 
     public static Sale bargain(long userId, long previousSeq, int level, int tier, int quantity, long unitPrice) {
@@ -63,15 +82,30 @@ public final class HomesteadTrade {
 
     public static Sale bargain(long userId, long previousSeq, int level, int tier, int quantity, long unitPrice, int premiumBp) {
         int rate = bargainRate(level, tier);
+        List<BargainRun> runs = bargainRuns(userId, previousSeq, level, tier, quantity, unitPrice, premiumBp);
         int hits = 0;
-        for (int i = 1; i <= quantity; i++) {
-            if (draw(HomesteadLoot.base(userId, TRADE, previousSeq + i), 0) < rate) {
+        long coins = 0;
+        for (BargainRun run : runs) {
+            if (run.hit()) {
                 hits++;
             }
+            coins += run.coins();
         }
-        int misses = quantity - hits;
-        long coins = hits * (unitPrice * (15_000 + premiumBp) / 10_000) + misses * (unitPrice * 70 / 100);
-        return new Sale(rate, hits, misses, coins);
+        return new Sale(rate, hits, quantity - hits, coins);
+    }
+
+    /** 逐件议价的结果(与 {@link #bargain} 同一套掷点):命中给溢价,没谈拢按七折卖。 */
+    public static List<BargainRun> bargainRuns(long userId, long previousSeq, int level, int tier, int quantity,
+                                               long unitPrice, int premiumBp) {
+        int rate = bargainRate(level, tier);
+        long hitCoins = unitPrice * (15_000 + premiumBp) / 10_000;
+        long missCoins = unitPrice * 70 / 100;
+        List<BargainRun> runs = new ArrayList<>(Math.max(1, quantity));
+        for (int i = 1; i <= quantity; i++) {
+            boolean hit = draw(HomesteadLoot.base(userId, TRADE, previousSeq + i), 0) < rate;
+            runs.add(new BargainRun(hit, hit ? hitCoins : missCoins));
+        }
+        return runs;
     }
 
     private static int draw(long seed, int salt) {
@@ -83,5 +117,13 @@ public final class HomesteadTrade {
     }
 
     public record Sale(int rateBp, int hits, int misses, long coins) {
+    }
+
+    /** 单件换物:ok=false 表示没换出去(件数按原样扣掉),成功带换到的物品与件数(偶发两件)。 */
+    public record SwapRun(boolean ok, String item, long qty) {
+    }
+
+    /** 单件议价:命中 = 溢价成交,没命中按七折成交,coins 是这一件的进账。 */
+    public record BargainRun(boolean hit, long coins) {
     }
 }
