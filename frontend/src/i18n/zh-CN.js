@@ -2833,6 +2833,11 @@ export default {
         gearLabel: '选择装备',
         qualityLabel: '品质',
         gearGrant: '发放',
+        resetTitle: '初始化存档',
+        resetHint: '清空本账号在小院里的全部存档（材料、铜板、技能、工具、装备、任务记录等），回到刚进小院时的状态。',
+        resetButton: '初始化存档',
+        resetConfirm: '将清空本账号的全部瓦舍炊烟存档，且无法撤销。确定继续吗？',
+        resetDone: '已重置为新玩家',
       },
     },
     petlink: {

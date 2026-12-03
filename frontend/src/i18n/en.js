@@ -2887,6 +2887,12 @@ export default {
         gearLabel: 'Pick equipment',
         qualityLabel: 'Quality',
         gearGrant: 'Grant',
+        resetTitle: 'Reset save',
+        resetHint:
+          "Wipes this account's entire homestead save (materials, coins, skills, tools, gear, quest records) and starts over as a new player.",
+        resetButton: 'Reset save',
+        resetConfirm: 'This clears all of your homestead save and cannot be undone. Continue?',
+        resetDone: 'Reset to a new player',
       },
     },
     petlink: {

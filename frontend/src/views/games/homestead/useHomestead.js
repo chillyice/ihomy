@@ -2175,6 +2175,8 @@ export function useHomestead() {
   const devSetSkill = (skillCode, level, xp) => runOp(() => homesteadApi.devSkill(skillCode, level, xp))
   const devSetTool = (toolCode, tier, enhance, wear) => runOp(() => homesteadApi.devTool(toolCode, tier, enhance, wear))
   const devGrantGear = (gearCode, quality, enhance) => runOp(() => homesteadApi.devGear(gearCode, quality, enhance))
+  /** 初始化存档:清空本账号全部小院数据,回到什么也没有的初始玩家 */
+  const devReset = () => runOp(() => homesteadApi.devReset())
 
   const campaign = computed(() => state.value?.campaign || {})
   const professions = computed(() => state.value?.professions)
@@ -3032,5 +3034,6 @@ export function useHomestead() {
     devSetSkill,
     devSetTool,
     devGrantGear,
+    devReset,
   }
 }

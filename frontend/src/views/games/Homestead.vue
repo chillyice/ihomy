@@ -128,6 +128,7 @@
           setSkill: devSetSkill,
           setTool: devSetTool,
           grantGear: devGrantGear,
+          reset: devReset,
         }"
       />
       <el-dialog
@@ -862,6 +863,7 @@ const {
   devSetSkill,
   devSetTool,
   devGrantGear,
+  devReset,
 } = useHomestead()
 
 const { t } = useI18n()

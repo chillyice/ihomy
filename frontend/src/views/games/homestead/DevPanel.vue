@@ -121,13 +121,24 @@
         </el-button>
       </div>
     </section>
+
+    <!-- 初始化存档:清空本账号全部小院数据,回到什么也没有的初始玩家 -->
+    <section class="hs-dev-section">
+      <h4>{{ $t('games.homestead.dev.resetTitle') }}</h4>
+      <p class="hs-dev-note">{{ $t('games.homestead.dev.resetHint') }}</p>
+      <div class="hs-dev-row">
+        <el-button type="danger" size="small" plain :disabled="busy" @click="resetSave">
+          {{ $t('games.homestead.dev.resetButton') }}
+        </el-button>
+      </div>
+    </section>
   </el-dialog>
 </template>
 
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
   modelValue: null,
@@ -147,6 +158,7 @@ const props = defineProps({
   setSkill: null,
   setTool: null,
   grantGear: null,
+  reset: null,
 })
 const emit = defineEmits(['update:modelValue'])
 const { t } = useI18n()
@@ -239,6 +251,16 @@ async function submitGear() {
   if (await props.grantGear?.(form.gearCode, form.quality, form.gearEnhance)) {
     ElMessage.success(t('games.homestead.dev.saved'))
   }
+}
+
+/** 初始化存档:不可撤销,先二次确认再清空 */
+async function resetSave() {
+  try {
+    await ElMessageBox.confirm(t('games.homestead.dev.resetConfirm'), t('games.homestead.dev.resetTitle'), { type: 'warning' })
+  } catch {
+    return
+  }
+  if (await props.reset?.()) ElMessage.success(t('games.homestead.dev.resetDone'))
 }
 </script>
 

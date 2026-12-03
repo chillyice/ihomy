@@ -85,4 +85,12 @@ public class HomesteadDevController {
         LoginUser user = current();
         return Result.success(devService.grantGear(user.getUserId(), user.getFamilyId(), gearCode, quality, enhance));
     }
+
+    @Operation(summary = "[测试] 初始化存档(清空为初始玩家)")
+    @OperationLog(module = "GAME", operationType = "DELETE", description = "调试初始化小院存档")
+    @PostMapping("/reset")
+    public Result<Map<String, Object>> reset() {
+        LoginUser user = current();
+        return Result.success(devService.reset(user.getUserId(), user.getFamilyId()));
+    }
 }

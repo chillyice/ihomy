@@ -558,6 +558,8 @@ export const homesteadApi = {
   devSkill: (skillCode, level, xp) => request.post('/game/homestead/dev/skill', null, { params: { skillCode, level, xp } }),
   devTool: (toolCode, tier, enhance, wear) => request.post('/game/homestead/dev/tool', null, { params: { toolCode, tier, enhance, wear } }),
   devGear: (gearCode, quality, enhance) => request.post('/game/homestead/dev/gear', null, { params: { gearCode, quality, enhance } }),
+  // 初始化存档:清空本账号全部小院数据,回全量存档(初始玩家)
+  devReset: () => request.post('/game/homestead/dev/reset'),
 }
 
 // 「一起玩」房间(2~8 人,PK/COOP):点「一起玩」直接进房、房内选游戏;状态变化经 WS game-signal(event=room)推送
