@@ -271,8 +271,8 @@
               currentAction,
               currentIcon,
               currentMaterialsOut,
-              currentRunsText,
               currentPerMs,
+              currentRunsText,
               currentXp,
               currentYieldText,
               locale,
@@ -325,7 +325,7 @@
               v-if="section === 'craft'"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear, research, researchGear }"
+              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText }"
             />
             <TextMode
               v-else-if="textMode"
@@ -441,7 +441,9 @@
               crownSetCostText,
               dismantleGear,
               filterFamily,
+              filterSchool,
               gearFamilies,
+              gearSchools,
               gearInstRows,
               gearRows,
               createLoadout,
@@ -477,6 +479,7 @@
               workHands,
             }"
             v-model:filter-family="filterFamily"
+            v-model:filter-school="filterSchool"
             v-model:ascend-panel="ascendPanel"
             @enhance="openGearEnhance"
             @inspect="inspectItem"
@@ -679,6 +682,7 @@ const {
   pane,
   selectedSkill,
   filterFamily,
+  filterSchool,
   offlineOpen,
   offlineInfo,
   reportOpen,
@@ -694,6 +698,7 @@ const {
   index,
   compact,
   gearFamilies,
+  gearSchools,
   rerollCostText,
   crownMeta,
   crownSetCostText,
@@ -725,6 +730,7 @@ const {
   serviceRunText,
   serviceTargetName,
   serviceEtaText,
+  etaText,
   buffRows,
   actionRows,
   market,

@@ -18,6 +18,8 @@
  *       与 35% / 50% / 首领必掉 3 一致(偏差 <1%)、探险每趟 2–4 / 5–8 枚
  *   [6] 任务:每档奖励系数(= 净产出百分比,目标 ≤15%)、凭证收支、兑换类型与访客池合法
  *   [7] 生产链:按阶推算素材闭包、工坊混用配方数、全部物品用途和怪物素材双用途
+ *   [8] 七维成长、九图三档收益、强化逐级通关与控制/触发器实战对照(JDK 跑服务端规则)
+ *   [9] 九档战斗装备:家族齐全、每件 4–6 项属性、取值与生成器口径一致、单件战力随档递增
  *
  * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
@@ -25,6 +27,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEVELS as GEAR_LEVELS, gearStatValue } from "./homestead-gear-content.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CONTENT = join(
@@ -600,6 +603,109 @@ function recipeAccess() {
   if (missingUses.length) red.push("怪物素材缺少生活或装备配方 " + missingUses.join(" "));
 }
 
+// ---------------- [9] 九档战斗装备 ----------------
+/** 从 CombatStat.java 读战力权重(百万分之一),避免脚本里再抄一份 */
+function combatWeights() {
+  const source = readFileSync(join(ROOT, "backend", "src", "main", "java", "com", "ihomy", "homestead",
+    "content", "CombatStat.java"), "utf8");
+  const weights = new Map();
+  for (const match of source.matchAll(/^\s{4}([A-Z_]+)\(Unit\.(?:FLAT|BP), Group\.\w+, (\d[\d_]*), ([\d_]+)\)/gm)) {
+    weights.set(match[1], Number(match[3].replace(/_/g, "")));
+  }
+  return weights;
+}
+
+const GEAR_ARMOR_SLOTS = ["HEAD", "BODY", "SHOULDER", "HANDS", "WAIST", "FEET", "CLOAK", "NECK", "WRIST", "RING", "CHARM"];
+const GEAR_SCHOOLS = ["COMMON", "MELEE", "RANGED", "MAGIC"];
+
+/** 九档装备结构/属性口径检查:生成器改了公式,这里会逐项报出漂移 */
+function gearBudgetReport() {
+  console.log("\n[9] 九档战斗装备:家族齐全、每件 4–6 项属性、单件战力随档递增");
+  const slots = read("equipment.json").slots;
+  const weights = combatWeights();
+  const tierOf = new Map(GEAR_LEVELS.map((level, tier) => [level, tier]));
+  for (const stat of ["HP", "ATK", "CRIT"]) {
+    if (!weights.has(stat)) red.push(`CombatStat 权重解析失败,缺少 ${stat}`);
+  }
+
+  // 护具 11 槽 × 9 档 × 4 流派,每格至少一件(旧版同档备选可能多于一件)
+  for (const slot of GEAR_ARMOR_SLOTS) {
+    for (const level of GEAR_LEVELS) {
+      for (const school of GEAR_SCHOOLS) {
+        const count = slots.filter(row => row.slot === slot && row.school === school
+          && row.require_level === level).length;
+        if (count === 0) red.push(`护具 ${slot}/${school}/L${level} 缺蓝本`);
+      }
+    }
+  }
+  // 武器 11 种攻击方式 × 9 档
+  const attacks = [...new Set(slots.filter(row => row.slot === "WEAPON").map(row => row.attack_type))].sort();
+  if (attacks.length !== 11) red.push(`武器攻击方式 ${attacks.length} 种,应为 11`);
+  for (const type of attacks) {
+    for (const level of GEAR_LEVELS) {
+      if (!slots.some(row => row.slot === "WEAPON" && row.attack_type === type && row.require_level === level)) {
+        red.push(`武器 ${type}/L${level} 缺蓝本`);
+      }
+    }
+  }
+
+  const statGear = slots.filter(row => !String(row.slot).startsWith("TASK_")
+    && !["BOX", "SKIN"].includes(row.slot));
+  const powerByLine = new Map();
+  let minStats = 99;
+  let maxStats = 0;
+  for (const gear of statGear) {
+    const tier = tierOf.get(gear.require_level);
+    const stats = gear.stats || {};
+    const keys = Object.keys(stats);
+    minStats = Math.min(minStats, keys.length);
+    maxStats = Math.max(maxStats, keys.length);
+    if (tier === undefined) {
+      red.push(`${gear.code} 的 require_level ${gear.require_level} 不在九档表内`);
+      continue;
+    }
+    if (keys.length < 4 || keys.length > 6) red.push(`${gear.code} 属性 ${keys.length} 项,应为 4–6`);
+    let power = 0;
+    for (const [key, value] of Object.entries(stats)) {
+      if (!weights.has(key)) red.push(`${gear.code} 属性 ${key} 不在 CombatStat 目录`);
+      if (!Number.isInteger(value) || value <= 0) red.push(`${gear.code} 属性 ${key}=${value} 非正整数`);
+      const expected = gearStatValue(key, tier);
+      if (value !== expected) red.push(`${gear.code} ${key}=${value} 与九档预算口径 ${expected} 不一致`);
+      power += Math.floor((value * (weights.get(key) || 0)) / 1_000_000);
+    }
+    const line = gear.slot === "WEAPON" ? `WEAPON:${gear.attack_type}` : `${gear.slot}:${gear.school}`;
+    if (!powerByLine.has(line)) powerByLine.set(line, []);
+    powerByLine.get(line).push({ level: gear.require_level, power, code: gear.code });
+  }
+  for (const gear of slots) {
+    const isPlain = String(gear.slot).startsWith("TASK_") || ["BOX", "SKIN"].includes(gear.slot);
+    if (isPlain && Object.keys(gear.stats || {}).length) red.push(`${gear.code} 不应该带战斗属性`);
+  }
+  // 同档可能有旧版备选,取每档最强的一件比较,检查档次之间严格递增
+  const lineChain = (line) => {
+    const byLevel = new Map();
+    for (const row of powerByLine.get(line) || []) {
+      byLevel.set(row.level, Math.max(byLevel.get(row.level) || 0, row.power));
+    }
+    return [...byLevel.entries()].sort((left, right) => left[0] - right[0]);
+  };
+  for (const line of powerByLine.keys()) {
+    const chain = lineChain(line);
+    for (let i = 1; i < chain.length; i++) {
+      if (chain[i][1] <= chain[i - 1][1]) {
+        red.push(`${line} 战力未随档位递增:L${chain[i - 1][0]} ${chain[i - 1][1]} → L${chain[i][0]} ${chain[i][1]}`);
+      }
+    }
+  }
+
+  const chain = (line) => lineChain(line).map(([level, power]) => `L${level} ${power}`).join(" → ");
+  console.log(`  护具 ${GEAR_ARMOR_SLOTS.length} 槽 × ${GEAR_LEVELS.length} 档 × ${GEAR_SCHOOLS.length} 流派;`
+    + `武器 ${attacks.length} 种 × ${GEAR_LEVELS.length} 档;蓝本合计 ${slots.length} 件`);
+  console.log(`  每件属性 ${minStats}–${maxStats} 项,取值与生成器九档口径逐项一致`);
+  console.log(`  长刀单件战力:${chain("WEAPON:SLASH")}`);
+  console.log(`  躯干 COMMON 单件战力:${chain("BODY:COMMON")}`);
+}
+
 // Run the actual duel engine so this report tracks changes to equipment, monsters and profession growth.
 function professionReport() {
   console.log("\n[8] 七维成长、九图三档单位时间收益、强化逐级通关、控制与触发器实战对照");
@@ -628,6 +734,7 @@ if (!onlyQuests && !onlyTable && !onlyProfessions) {
   battleReport();
   questReport();
   recipeAccess();
+  gearBudgetReport();
 }
 if (!onlyQuests && !onlyTable) professionReport();
 

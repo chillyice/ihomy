@@ -12,6 +12,8 @@ import java.util.List;
  * 数值一律基点(10000 = 100%):power_bp 是伤害/治疗/回蓝倍率,effects 里的 value_bp 是增益/减益幅度。
  * 读条与目标:cast_ms 是回放时这一手的读条时长(展示节奏),cast_turns 是施放后自己跳过的回合;
  * target=ALL 是群体技能(同时结算全部存活怪),缺省 SINGLE 只打当前最前那只。
+ * shape 是九宫格作用形态(SINGLE/COLUMN 横扫整列/ROW 贯穿整行/ALL),缺省由 target 推导;
+ * channel 决定读哪一路攻击属性(INHERIT 跟武器,或 MELEE/RANGED/MAGIC),element 是五行加成(缺省跟武器)。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BattleSkillDef(
@@ -36,10 +38,21 @@ public record BattleSkillDef(
         @JsonProperty("per_level_bp") int perLevelBp,
         @JsonProperty("target") String target,
         @JsonProperty("cast_ms") int castMs,
-        @JsonProperty("dot_kind") String dotKind) {
+        @JsonProperty("dot_kind") String dotKind,
+        @JsonProperty("shape") String shape,
+        @JsonProperty("channel") String channel,
+        @JsonProperty("element") String element) {
 
     public static final String TARGET_SINGLE = "SINGLE";
     public static final String TARGET_ALL = "ALL";
+
+    public static final String SHAPE_SINGLE = "SINGLE";
+    public static final String SHAPE_COLUMN = "COLUMN";
+    public static final String SHAPE_ROW = "ROW";
+    public static final String SHAPE_ALL = "ALL";
+
+    public static final String CHANNEL_INHERIT = "INHERIT";
+    public static final String ELEMENT_NONE = "NONE";
 
     public static final String DOT_DAMAGE = "DAMAGE";
     public static final String DOT_BURN = "BURN";
@@ -90,6 +103,15 @@ public record BattleSkillDef(
         return explicit != null ? explicit : legacy == null ? 0 : Math.multiplyExact(legacy, 1000);
     }
 
+    private static String pick(String raw, String fallback, String... allowed) {
+        if (raw == null || raw.isBlank()) return fallback;
+        String value = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        for (String option : allowed) {
+            if (option.equals(value)) return value;
+        }
+        return fallback;
+    }
+
     public BattleSkillDef {
         cdMs = milliseconds(cdMs, cdTurns);
         recoverMs = milliseconds(recoverMs, castTurns);
@@ -98,16 +120,21 @@ public record BattleSkillDef(
         castTurns = recoverMs / 1000;
         turns = durationMs / 1000;
         effects = effects == null ? List.of() : List.copyOf(effects);
-        target = target == null || target.isBlank() ? TARGET_SINGLE : target;
+        target = pick(target, TARGET_SINGLE, TARGET_SINGLE, TARGET_ALL);
         dotKind = dotKind == null || dotKind.isBlank() ? DOT_DAMAGE : dotKind;
+        // ALL 形态跟着 target 走(既有内容只写了 target),其余形态由 shape 显式指定
+        shape = pick(shape, TARGET_ALL.equals(target) ? SHAPE_ALL : SHAPE_SINGLE,
+                SHAPE_SINGLE, SHAPE_COLUMN, SHAPE_ROW, SHAPE_ALL);
+        channel = pick(channel, CHANNEL_INHERIT, CHANNEL_INHERIT, "MELEE", "RANGED", "MAGIC");
+        element = pick(element, ELEMENT_NONE, ELEMENT_NONE, "METAL", "WOOD", "WATER", "FIRE", "EARTH");
         if (castMs <= 0) {
             castMs = 1500;
         }
     }
 
-    /** 是否群体技能 */
+    /** 是否群体技能(九宫格全体) */
     public boolean aoe() {
-        return TARGET_ALL.equals(target);
+        return SHAPE_ALL.equals(shape);
     }
 
     /** 单个增益/减益条目;turns 以持有者回合计。 */

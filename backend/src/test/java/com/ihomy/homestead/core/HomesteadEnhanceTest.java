@@ -153,8 +153,23 @@ class HomesteadEnhanceTest {
                 assertEquals(10000 + 3000 * n, HomesteadBonus.multiplierOf(CONTENT, item, legacy));
                 long oldPrice = HomesteadGearValue.baseCoins(tier) * 12500 * (10 + 3L * n) / 100000;
                 assertEquals(oldPrice, HomesteadGearValue.sellValue(CONTENT, tier, "RARE", item.slot(), n, n), item.code());
-                if (item.power() > 0) {
-                    assertEquals(item.power() * 12500 / 10000 * (10 + 3 * n) / 10, HomesteadBonus.instancePower(CONTENT, legacy));
+                if (item.hasStats()) {
+                    // 新口径:战力由属性 × 品质 × 强化倍率折算,与面板同源
+                    int power = HomesteadBonus.instancePower(CONTENT, legacy);
+                    assertTrue(power > 0, item.code());
+                    if (n > 0) {
+                        var plain = HomesteadBonus.WornGear.plain(item.code(), 0);
+                        // 低档小件战力是整数颗粒(单件 2–30 点),每级 +2% 不一定跨整数;
+                        // 因此逐级只保证不倒挂,满强化 +10 必须严格高于 0 强。
+                        int plainPower = HomesteadBonus.instancePower(CONTENT, plain);
+                        if (n == 10) {
+                            assertTrue(power > plainPower, item.code());
+                        } else {
+                            assertTrue(power >= plainPower, item.code());
+                        }
+                    }
+                } else {
+                    assertEquals(0, HomesteadBonus.instancePower(CONTENT, legacy), "无战斗属性的蓝本不计战力:" + item.code());
                 }
                 int last = DEF.multiplierBp(item.slot(), n, n);
                 for (int lv = n + 1; lv <= 20; lv++) {

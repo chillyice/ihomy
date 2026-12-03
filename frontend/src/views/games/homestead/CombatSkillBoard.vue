@@ -108,6 +108,10 @@
               <dt>{{ $t('games.homestead.battle.skillBoard.cast') }}</dt>
               <dd>{{ (detail.castMs / 1000).toFixed(1) }}s</dd>
             </div>
+            <div v-if="detail.shape">
+              <dt>{{ $t('games.homestead.battle.skillBoard.shape') }}</dt>
+              <dd>{{ $t('games.homestead.shape.' + detail.shape) }}</dd>
+            </div>
           </dl>
           <p v-if="detailSkill.learned" class="cs-note">{{ proficiencyText }}</p>
 

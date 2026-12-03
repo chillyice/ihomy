@@ -1,5 +1,5 @@
 {
-  "comment": "地块设施配置(玩法稿 §14.4 四件一次性设施;每地块最多一件,买了不消失、不占仓)。价格与解锁阶段照抄 §14.4:遮阳棚 80/阶段 4、保温棚 120/阶段 4、支架 100/阶段 8、堆肥箱 150/阶段 8。effect 是机器可读的效果码:DROUGHT_IMMUNE(该地块免疫干旱)/ FROST_IMMUNE+WINTER_GROWTH_BP 125(免疫霜冻 + 冬季成长 ×1.25)/ SHADE_RELIEF(解除遮荫惩罚,P2 遮荫落地后生效)/ FERTILIZE_COST_BP 60(施肥 −40%)。设施维护(浇水/除草/修缮)与授粉管理属 P2,不在此表。",
+  "comment": "地块设施配置(玩法稿 §14.4 四件 + §13.1 功能动物设施化两件;每地块最多一件,买了不消失、不占仓)。价格与解锁阶段照抄 §14.4:遮阳棚 80/阶段 4、保温棚 120/阶段 4、支架 100/阶段 8、堆肥箱 150/阶段 8;蜂箱 140/阶段 6、甲虫屋 90/阶段 6(§13.1「授粉是增益不是门槛」:有蜂箱坐果 ×1.2、没蜂箱照样收满;瓢虫→甲虫屋把虫害压掉,不做自动化)。effect 是机器可读的效果码:DROUGHT_IMMUNE(该地块免疫干旱)/ FROST_IMMUNE+WINTER_GROWTH_BP 125(免疫霜冻 + 冬季成长 ×1.25)/ SHADE_RELIEF(解除遮荫惩罚,P2 遮荫落地后生效)/ FERTILIZE_COST_BP 60(施肥 −40%)/ POLLINATION_BP 120(该地块收获量 ×1.2)/ PEST_IMMUNE(该地块不判虫害)。设施维护(浇水/除草/修缮)与授粉管理属 P2,不在此表。",
   "facilities": [
     {
       "code": "SHADE",
@@ -34,6 +34,23 @@
       "effect": "FERTILIZE_COST_BP",
       "fertilize_cost_bp": 60,
       "effect_text": "这块地施肥成本 −40%(15 → 9 园币);材料/过剩果实转肥料随 P3 加工落地"
+    },
+    {
+      "code": "BEEHIVE",
+      "name": "蜂箱",
+      "price": 140,
+      "unlock_stage": 6,
+      "effect": "POLLINATION_BP",
+      "yield_bp": 120,
+      "effect_text": "这块地有蜂箱坐果,收回来的果实 ×1.2(授粉是增益不是门槛:没蜂箱照样收满)"
+    },
+    {
+      "code": "BEETLE_HOUSE",
+      "name": "甲虫屋",
+      "price": 90,
+      "unlock_stage": 6,
+      "effect": "PEST_IMMUNE",
+      "effect_text": "瓢虫住进来看着这块地:这块地不判虫害(别的地块该修枝还是要修枝)"
     }
   ]
 }

@@ -1,6 +1,7 @@
 package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.content.CombatStat;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.GearSetDef;
 import com.ihomy.homestead.content.HomesteadContent;
@@ -109,40 +110,70 @@ class HomesteadBonusTest {
     }
 
     @Test
-    void setsCountPiecesAndStackTiers() {
+    void setsCountBySchoolAndFamilyAndNoLongerCarryLifeEffects() {
         List<HomesteadBonus.WornGear> two = List.of(
                 HomesteadBonus.WornGear.plain("STRAW_HAT", 0),
                 HomesteadBonus.WornGear.plain("CLOTH_APRON", 0));
-        // 战斗套按成员名单同时计数(两件都在猎风名单里),但 3 件才触发档位
-        assertEquals(Map.of("GROVE", 2, "HUNT", 1), HomesteadBonus.setCounts(CONTENT, two));
-        // 林间 2 件:采集速度 +300。草帽对全部动作 +150,围裙只给加工 +250
-        assertEquals(450, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
-                .speedBp(), "捡野莓应吃到林间 2 件的采集速度");
+        // 两件都是 COMMON:按穿戴家族计入磐石套,3 件才触发档位
+        assertEquals(Map.of("BASTION", 2), HomesteadBonus.setCounts(CONTENT, two));
+        assertEquals(0, HomesteadBonus.setSteps(CONTENT, two).size(), "护具套 3 件才触发");
+        // 套装效果已下线,生活速度只来自蓝本自身:草帽 ALL +150,围裙只给加工 +250
+        assertEquals(150, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
+                .speedBp(), "采集动作只吃草帽的 +150");
         assertEquals(400, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
-                .speedBp(), "加工动作只吃两件蓝本自身加成,不该吃采集套装");
+                .speedBp(), "加工动作吃草帽 +150 与围裙 +250");
 
-        List<HomesteadBonus.WornGear> six = List.of(
-                HomesteadBonus.WornGear.plain("STRAW_HAT", 0),
-                HomesteadBonus.WornGear.plain("CLOTH_APRON", 0),
-                HomesteadBonus.WornGear.plain("LINEN_SLEEVES", 0),
-                HomesteadBonus.WornGear.plain("CLOTH_SHOES", 0),
-                HomesteadBonus.WornGear.plain("PINE_CHARM", 0),
-                HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0));
-        HomesteadBonus.Bonus full = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, six, Map.of());
-        assertEquals(400, full.rareBp(), "林间 6 件应给采集稀有 +400");
-        // 林间 2/4/6 三档 + 猎风 3 件档(围裙/松木坠/羊毛披风三件在成员名单里)
-        assertEquals(4, HomesteadBonus.setSteps(CONTENT, six).size(), "林间三档全生效、猎风 3 件档也激活");
-        assertEquals(1, HomesteadBonus.setSteps(CONTENT, two).size(), "两件只到林间 2 件档,猎风还没到 3 件");
+        // 9 件近战流派件(武器也算)按 school 计入破军
+        List<HomesteadBonus.WornGear> melee = CONTENT.equipment().stream()
+                .filter(gear -> "MELEE".equals(gear.school()) && gear.hasStats())
+                .limit(9)
+                .map(gear -> HomesteadBonus.WornGear.plain(gear.code(), 0))
+                .toList();
+        assertEquals(9, HomesteadBonus.setCounts(CONTENT, melee).get("VANGUARD"));
+        List<GearSetDef.SetStep> steps = HomesteadBonus.setSteps(CONTENT, melee);
+        assertEquals(3, steps.size(), "破军 3/6/9 三档全生效");
+        assertEquals(120, steps.get(0).stats().get("ATK_MELEE"));
+        assertEquals(300, steps.get(0).stats().get("BLOCK"));
+
+        // 七件护具凑满磐石 3/6 两档
+        List<HomesteadBonus.WornGear> armor = armorOfTier(true);
+        List<GearSetDef.SetStep> bastion = HomesteadBonus.setSteps(CONTENT, armor);
+        assertEquals(2, bastion.size(), "磐石 3/6 两档");
+        int[] stats = HomesteadBonus.combatStats(CONTENT, armor);
+        assertTrue(stats[CombatStat.DEF.ordinal()] >= 200, "磐石 6 件档要折进 DEF");
+        assertTrue(stats[CombatStat.HP.ordinal()] >= 2200, "磐石 6 件档要折进 HP");
+        // 套装表按九档口径书写:1 级七件护具只吃 4% 档位预算,不会直接满额
+        int[] lowStats = HomesteadBonus.combatStats(CONTENT, armorOfTier(false));
+        assertTrue(lowStats[CombatStat.DEF.ordinal()] < stats[CombatStat.DEF.ordinal()],
+                "低档套装的属性要按档位预算缩小");
+    }
+
+    /** 七件磐石护具:top=true 取各部位最高档蓝本,false 取最低档 */
+    private static List<HomesteadBonus.WornGear> armorOfTier(boolean top) {
+        return CONTENT.equipment().stream()
+                .filter(gear -> "COMMON".equals(gear.school()) && gear.hasStats())
+                .filter(gear -> java.util.Set.of("HEAD", "BODY", "SHOULDER", "HANDS", "FEET", "WAIST", "CLOAK")
+                        .contains(gear.slot()))
+                .collect(java.util.stream.Collectors.toMap(EquipmentDef::slot, gear -> gear,
+                        (a, b) -> (top ? a.requireLevel() >= b.requireLevel() : a.requireLevel() <= b.requireLevel()) ? a : b))
+                .values().stream()
+                .map(gear -> HomesteadBonus.WornGear.plain(gear.code(), 0))
+                .toList();
     }
 
     @Test
     void powerGrowsWithQualityAndEnhance() {
         List<HomesteadBonus.WornGear> plus0 = List.of(HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0));
-        assertEquals(3, HomesteadBonus.powerOf(CONTENT, plus0));
+        assertEquals(CONTENT.gear("WOOL_CLOAK").statPower(), HomesteadBonus.powerOf(CONTENT, plus0));
+        assertTrue(HomesteadBonus.powerOf(CONTENT, plus0) > 0);
         List<HomesteadBonus.WornGear> rare5 = List.of(
                 new HomesteadBonus.WornGear("WOOL_CLOAK", "RARE", 5, List.of()));
-        assertEquals(8, HomesteadBonus.powerOf(CONTENT, rare5));
+        assertTrue(HomesteadBonus.powerOf(CONTENT, rare5) > HomesteadBonus.powerOf(CONTENT, plus0),
+                "品质与强化应抬高实例战力");
         assertEquals(0, HomesteadBonus.powerOf(CONTENT, List.of()));
+        EquipmentDef carry = CONTENT.equipment().stream().filter(gear -> !gear.hasStats()).findFirst().orElseThrow();
+        assertEquals(0, HomesteadBonus.instancePower(CONTENT, HomesteadBonus.WornGear.plain(carry.code(), 0)),
+                "行囊/任务孤品不计战力");
     }
 
     @Test
@@ -212,65 +243,61 @@ class HomesteadBonusTest {
     }
 
     @Test
-    void attrsSplitRebuildsPowerExactly() {
-        int[] powers = {0, 1, 2, 3, 5, 8, 13, 21, 34};
-        for (String slot : HomesteadConst.GEAR_FAMILIES) {
-            for (int power : powers) {
-                EquipmentDef.Attrs attrs = HomesteadBonus.splitPower(power, HomesteadBonus.slotWeights(slot));
-                assertEquals(power, attrs.power(), "三维折算应守恒:" + slot + "/" + power);
-            }
-        }
-        // 实例口径:品质/强化先折进战力,再按同一战力拆三维,总和回到穿戴战力
+    void gearStatsAggregateEveryBlueprintEntryAndClampBp() {
+        int[] stats = HomesteadBonus.gearStats(CONTENT, HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0));
+        assertEquals(36, stats[CombatStat.MP.ordinal()]);
+        assertEquals(7, stats[CombatStat.DEF_MAGIC.ordinal()]);
+        assertEquals(72, stats[CombatStat.RES_FIRE.ordinal()]);
+        // 多件叠加与面板视图同口径
         List<HomesteadBonus.WornGear> worn = List.of(
                 new HomesteadBonus.WornGear("WOOL_CLOAK", "RARE", 5, List.of()),
                 HomesteadBonus.WornGear.plain("STRAW_HAT", 0));
-        EquipmentDef.Attrs attrs = HomesteadBonus.attrsOf(CONTENT, worn);
-        assertEquals(HomesteadBonus.powerOf(CONTENT, worn), attrs.power(), "穿戴三维总和应等于穿戴战力");
+        Map<String, Integer> view = HomesteadBonus.statsOf(CONTENT, worn);
+        assertEquals(HomesteadBonus.powerOf(CONTENT, worn), CombatStat.powerOf(HomesteadBonus.combatStats(CONTENT, worn)));
+        assertTrue(view.get("HP") >= 60, "草帽的生命应计入面板");
+        assertTrue(view.values().stream().allMatch(value -> value > 0), "面板只列非零项");
+        // bp 属性读取时夹上限:暴击塞 9000 只保留 7500
+        int[] crit = CombatStat.zeros();
+        crit[CombatStat.CRIT.ordinal()] = 9000;
+        assertEquals(7500, CombatStat.values()[CombatStat.CRIT.ordinal()].clamp(crit[CombatStat.CRIT.ordinal()]));
     }
 
     @Test
-    void refineMovesPowerBandAndSplitsByRefinedWeights() {
-        HomesteadBonus.WornGear plain = new HomesteadBonus.WornGear("WOOL_CLOAK", "COMMON", 0, List.of(), "");
-        assertEquals(3, HomesteadBonus.powerOf(CONTENT, List.of(plain)));
-        // 战力档 95%:3 × 0.95 = 2.85 → 2(向下取整)
-        HomesteadBonus.WornGear low = new HomesteadBonus.WornGear(
-                "WOOL_CLOAK", "COMMON", 0, List.of(), "3000:3000:4000:9500");
-        assertEquals(2, HomesteadBonus.powerOf(CONTENT, List.of(low)));
-        // 洗练只改三维权重时战力不动(FOREST_CROWN 蓝本 14)
-        HomesteadBonus.WornGear reshaped = new HomesteadBonus.WornGear(
-                "FOREST_CROWN", "COMMON", 0, List.of(), "6000:2000:2000:10000");
-        assertEquals(14, HomesteadBonus.powerOf(CONTENT, List.of(reshaped)));
-        EquipmentDef.Attrs attrs = HomesteadBonus.attrsOfInstance(CONTENT, reshaped);
-        assertEquals(14, attrs.power());
-        assertTrue(attrs.atk() * 3 > attrs.def() * 2 && attrs.atk() * 3 > attrs.hp() / 5,
-                "攻权 6000 时战力应主要落在攻击上");
+    void refineScalesEveryStatAndBoostsTheFocus() {
+        int[] plain = HomesteadBonus.gearStats(CONTENT, HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0));
+        int[] low = HomesteadBonus.gearStats(CONTENT, new HomesteadBonus.WornGear(
+                "WOOL_CLOAK", "COMMON", 0, List.of(), "EMPTY:9500"));
+        assertTrue(low[CombatStat.MP.ordinal()] < plain[CombatStat.MP.ordinal()], "95% 战力档应压平所有属性");
+        int[] focused = HomesteadBonus.gearStats(CONTENT, new HomesteadBonus.WornGear(
+                "WOOL_CLOAK", "COMMON", 0, List.of(), "MP:9500"));
+        assertTrue(focused[CombatStat.MP.ordinal()] > low[CombatStat.MP.ordinal()], "焦点属性额外 +10%");
+        // 旧四段串只取战力档,不设焦点;坏串按未洗练处理
+        HomesteadBonus.Refine legacy = HomesteadBonus.Refine.parse("3000:3000:4000:9500");
+        assertTrue(legacy.applied());
+        assertEquals("", legacy.focus());
+        assertEquals(9500, legacy.powerBp());
         assertTrue(!HomesteadBonus.Refine.parse("5000:2000").applied(), "残缺串按未洗练处理");
-        assertEquals("5000:2000:3000:10500", new HomesteadBonus.Refine(5000, 2000, 3000, 10500).format());
+        assertEquals("CRIT:10500", new HomesteadBonus.Refine("CRIT", 10500).format());
+        assertEquals("EMPTY:10000", new HomesteadBonus.Refine("", HomesteadConst.BP_BASE).format());
     }
 
     @Test
-    void battleSetsOverlapFamilySetsAndCrownBoostsEffects() {
-        List<HomesteadBonus.WornGear> worn = List.of(
-                HomesteadBonus.WornGear.plain("FOREST_CROWN", 0),
-                HomesteadBonus.WornGear.plain("THORN_GLOVES", 0),
-                HomesteadBonus.WornGear.plain("TRAVEL_BOOTS", 0),
-                HomesteadBonus.WornGear.plain("WOOL_CLOAK", 0),
-                HomesteadBonus.WornGear.plain("FISH_BONE_NECKLACE", 0),
-                HomesteadBonus.WornGear.plain("PEBBLE_PADS", 0));
-        Map<String, Integer> counts = HomesteadBonus.setCounts(CONTENT, worn);
-        assertEquals(6, counts.get("HUNT"), "战斗套按成员名单计件");
-        assertEquals(3, counts.get("GROVE"), "同一批件仍计入家族套");
-        assertEquals(2, counts.get("WAYFARER"));
-        // 未加冕:猎风 3 件档 POWER 400 + 6 件档 POWER 900 / SPEED 200
-        HomesteadBonus.Bonus plain = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_BERRY"), 0, worn, Map.of());
-        HomesteadBonus.Bonus crowned = HomesteadBonus.resolve(
-                CONTENT, CONTENT.action("PICK_BERRY"), 0, worn, Map.of(), java.util.Set.of("HUNT"));
-        assertEquals(plain.powerBp() + 650, crowned.powerBp(), "加冕后 400/900 档变 600/1350");
-        assertEquals(plain.speedBp() + 100, crowned.speedBp(), "加冕后 6 件档速度 200 → 300");
-        GearSetDef hunt = CONTENT.gearSet("HUNT");
-        assertEquals(3, hunt.crownedSteps().get(0).pieces());
-        assertEquals(9, hunt.crownedSteps().get(hunt.crownedSteps().size() - 1).pieces());
+    void crownedBattleSetsBoostStepsAndFoldStats() {
+        List<HomesteadBonus.WornGear> worn = CONTENT.equipment().stream()
+                .filter(gear -> "MELEE".equals(gear.school()) && gear.hasStats())
+                .limit(9)
+                .map(gear -> HomesteadBonus.WornGear.plain(gear.code(), 0))
+                .toList();
+        List<GearSetDef.SetStep> plain = HomesteadBonus.setSteps(CONTENT, worn);
+        assertEquals(3, plain.size(), "破军 3/6/9 三档");
+        assertEquals(520, plain.get(2).stats().get("ATK_MELEE"));
+        GearSetDef vanguard = CONTENT.gearSet("VANGUARD");
+        assertEquals(3, vanguard.crownedSteps().get(0).pieces());
+        assertEquals(9, vanguard.crownedSteps().get(vanguard.crownedSteps().size() - 1).pieces());
+        List<GearSetDef.SetStep> crowned = HomesteadBonus.setSteps(CONTENT, worn, java.util.Set.of("VANGUARD"));
+        assertEquals(780, crowned.get(2).stats().get("ATK_MELEE"), "加冕后属性 ×1.5");
+        int[] stats = HomesteadBonus.combatStats(CONTENT, worn, java.util.Set.of("VANGUARD"));
+        assertTrue(stats[CombatStat.ATK_MELEE.ordinal()] >= 780, "套装属性要折进穿戴合计");
         assertEquals(9, HomesteadConst.CROWN_SET_PIECES);
     }
 

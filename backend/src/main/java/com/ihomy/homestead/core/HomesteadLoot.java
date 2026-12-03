@@ -78,8 +78,9 @@ public final class HomesteadLoot {
 
     public static List<HomesteadBonus.Affix> affixes(HomesteadContent content, String quality, long base, boolean weapon) {
         RarityDef rarity = content == null ? null : content.rarity(quality);
+        // 武器只滚战斗词缀;护具/首饰战斗与生活词缀都可能出
         List<AffixDef> pool = content == null ? List.of() : content.affixPool().stream()
-                .filter(row -> "COMBAT".equals(row.target()) == weapon).toList();
+                .filter(row -> !weapon || "COMBAT".equals(row.target())).toList();
         if (rarity == null || rarity.affixes() <= 0 || pool.isEmpty()) {
             return List.of();
         }

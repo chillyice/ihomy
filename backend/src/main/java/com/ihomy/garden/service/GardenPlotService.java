@@ -4,21 +4,32 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.ResultCode;
 import com.ihomy.garden.GardenConst;
+import com.ihomy.garden.content.AnomalyDef;
 import com.ihomy.garden.content.CropDef;
 import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
+import com.ihomy.garden.content.HybridDef;
+import com.ihomy.garden.content.TraitDef;
 import com.ihomy.garden.content.VenueDef;
+import com.ihomy.garden.core.GardenAnomaly;
 import com.ihomy.garden.core.GardenGrowth;
+import com.ihomy.garden.core.GardenHybrid;
 import com.ihomy.garden.core.GardenIntercrop;
 import com.ihomy.garden.core.GardenSeason;
 import com.ihomy.garden.core.GardenSolarEvents;
+import com.ihomy.garden.core.GardenTrait;
 import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.core.Ulid;
 import com.ihomy.garden.dto.BatchCareRequest;
 import com.ihomy.garden.dto.BatchSowRequest;
+import com.ihomy.garden.dto.CutRequest;
+import com.ihomy.garden.dto.HybridRequest;
 import com.ihomy.garden.dto.PlotActionVO;
+import com.ihomy.garden.dto.PlotVO;
 import com.ihomy.garden.dto.SowRequest;
+import com.ihomy.garden.entity.GardenCodex;
+import com.ihomy.garden.entity.GardenInventory;
 import com.ihomy.garden.entity.GardenLog;
 import com.ihomy.garden.entity.GardenMember;
 import com.ihomy.garden.entity.GardenPlot;
@@ -135,7 +146,7 @@ public class GardenPlotService {
                 content.intercrop(), plot.getFacility()).neighborBp();
         // 占坑:仅空地可种(0 行 = 已有植物,FR-04 ①)
         if (plotMapper.sow(plot.getId(), familyId, crop.code(), now, variant.code(),
-                crop.family(), streak, neighborBp) == 0) {
+                crop.family(), streak, neighborBp, GardenConst.ORIGIN_SEED, 100) == 0) {
             throw new BizException(ResultCode.CONFLICT, "这块地已经有植物在长了");
         }
         // 付费:有包用包(免费),没包按种子价扣园币(§11:种子不入仓,播种直接扣 1 包种子价)
@@ -389,6 +400,101 @@ public class GardenPlotService {
                 GardenConst.FERTILIZE_COST, opIdIn, "施了肥");
     }
 
+    /**
+     * 修枝(玩法稿 §8.2 虫害解法之一):剪刀第 1 级就能修,每多 1 级多压 6 小时(5 级 = 48h);
+     * 每地块每天一次。压制到期时刻写 {@code garden_plot.pest_cleared_at}——
+     * 存「到期」而不是「动作时刻」,是因为剪刀等级会变,读侧不该再回表查工具。
+     */
+    @Transactional
+    public PlotActionVO prune(Long familyId, Long userId, Long plotId, String opIdIn) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenPlot plot = requirePlot(familyId, plotId);
+        requireOperable(plot, familyId, me);
+        int shears = tools.levels(familyId).getOrDefault("SHEARS", 0);
+        if (shears < 1) {
+            throw new BizException(ResultCode.FORBIDDEN, "修枝得先有剪刀,工具页打造一把再来");
+        }
+        AnomalyDef.Prune cfg = content.anomalies().prune();
+        int hours = cfg.clearHours(shears);
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "PRUNE", plot.getId(),
+                plot.getCropCode(), null);
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, "PRUNE");
+        }
+        if (plot.getCropCode() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这块地还没种东西");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = now.toLocalDate();
+        // 截到秒:落库列是 DATETIME(秒精度),回执里的时刻必须与面板回读到的完全一致
+        LocalDateTime until = now.plusHours(hours).withNano(0);
+        if (plotMapper.prune(plot.getId(), familyId, today, until) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "这块地今天已经修过枝了,明天再来");
+        }
+        memberMapper.touchActive(familyId, me.getPlayerUid(), today);
+        log.info("[garden] prune familyId={} plot={} shears={} clearHours={} opId={}",
+                familyId, plot.getId(), shears, hours, opId);
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me, v -> {
+            v.setPestClearHours(hours);
+            v.setPestClearUntil(until);
+            v.setToolLevel(shears);
+        });
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("pestClearHours", hours);
+        snap.put("pestClearUntil", until.toString());
+        snap.put("toolLevel", shears);
+        ledger.complete(familyId, opId, GardenOpLedger.clip("修了枝,虫害压下去 " + hours + " 小时"), snap);
+        return vo;
+    }
+
+    /**
+     * 喷驱虫剂(玩法稿 §8.2 另一条解法):消耗仓库里一瓶 PEST_REPELLENT(薄荷 ×2 现做),
+     * 压制 24 小时。与修枝**可叠加**(取更晚的到期)——两条解法是并列的,不是二选一。
+     * 库存判定放在占键之后:首笔恰好用掉最后一瓶时,同键重试仍拿到原回执而不是 409。
+     */
+    @Transactional
+    public PlotActionVO repellent(Long familyId, Long userId, Long plotId, String opIdIn) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenPlot plot = requirePlot(familyId, plotId);
+        requireOperable(plot, familyId, me);
+        AnomalyDef.Repellent cfg = content.anomalies().repellent();
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "REPELLENT", plot.getId(),
+                plot.getCropCode(), null);
+        if (claimed != null) {
+            return replay(familyId, plot.getId(), me, claimed, "REPELLENT");
+        }
+        if (plot.getCropCode() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这块地还没种东西");
+        }
+        if (inventoryMapper.deduct(familyId, cfg.itemCode(), 1) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "仓库里没有" + cfg.name() + "了(薄荷 ×" + cfg.cropQty()
+                    + " 能配一瓶)");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = now.toLocalDate();
+        LocalDateTime until = now.plusHours(cfg.clearHours()).withNano(0);
+        if (plotMapper.suppressPest(plot.getId(), familyId, until) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "这块地刚被家人动过,刷新看看");
+        }
+        memberMapper.touchActive(familyId, me.getPlayerUid(), today);
+        log.info("[garden] repellent familyId={} plot={} clearHours={} opId={}",
+                familyId, plot.getId(), cfg.clearHours(), opId);
+        PlotActionVO vo = actionVO(familyId, plot.getId(), me, v -> {
+            v.setPestClearHours(cfg.clearHours());
+            v.setPestClearUntil(until);
+            v.setItemUsed(1);
+        });
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("pestClearHours", cfg.clearHours());
+        snap.put("pestClearUntil", until.toString());
+        snap.put("itemUsed", 1);
+        ledger.complete(familyId, opId, GardenOpLedger.clip("喷了" + cfg.name() + ",虫害压下去 "
+                + cfg.clearHours() + " 小时"), snap);
+        return vo;
+    }
+
     /** 收获(FR-12/14/15/18):锁定地块 + 入仓 + 图鉴 + 入账,同一事务 */
     @Transactional
     public PlotActionVO harvest(Long familyId, Long userId, Long plotId, String opIdIn) {
@@ -430,6 +536,10 @@ public class GardenPlotService {
         int codexBp = codex.growthBp(familyId);
         int recipeGrowthBp = buffs.bp(familyId, "GROWTH_BP", plot.getVenue(), crop.use());
         int familyBp = GardenGrowth.combineBp(codexBp, recipeGrowthBp);
+        // 状态异常(§8.2):与全景同一处判定与同一套参数,否则面板显示「可收」而收获报「还没熟」
+        GardenAnomaly.Result anomaly = this.growth.anomalyOf(plot,
+                this.growth.anomalyEnv(familyId, now),
+                !(venue != null && venue.indoor()) && !"GREENHOUSE".equals(plot.getVenue()), now);
         GardenGrowth.GrowthView growth = GardenGrowth.evaluate(
                 crop.durationHours(), crop.soilPreference(), crop.soilCompatible(), crop.hardiness(),
                 crop.seasons(), crop.seasonMultBp(), crop.offSeasonMultBp(), season, plot.getVenue(),
@@ -439,15 +549,21 @@ public class GardenPlotService {
                 // 气温胁迫(§8.1):与全景同口径,否则面板显示「可收」而收获报「还没熟」
                 this.growth.tempStressBpOf(familyId, crop.code(),
                         (venue != null && venue.indoor()) || "GREENHOUSE".equals(plot.getVenue())),
-                facilityBp, neighborBp, continuousBp, familyBp);
+                facilityBp, neighborBp, continuousBp, familyBp,
+                plot.getGrowthBp() == null ? 100 : plot.getGrowthBp(), anomaly.growthBp());
         if (!growth.harvestable()) {
             long remainMin = growth.minutesToHarvest();
             throw new BizException(ResultCode.CONFLICT,
                     "还没成熟,还要长 " + humanDuration(remainMin));
         }
-        // 产量:剪刀(§13)× 产量类食谱增益(§14.2)只放大这一茬的果实数,不回头改成长
-        int yieldBp = GardenGrowth.combineBp(tools.yieldBp(familyId),
-                buffs.bp(familyId, "YIELD_BP", plot.getVenue(), crop.use()));
+        // 产量:剪刀(§13)× 产量类食谱增益(§14.2)× 蜂箱(§13.1)× 状态异常(§8.2:徒长/灼叶/沤根/虫害 扣、锦化 加),
+        // 只放大或缩小这一茬的果实数,不回头改成长
+        int facilityYieldBp = fac != null && "POLLINATION_BP".equals(fac.effect())
+                ? fac.yieldBpOr100() : 100;
+        int yieldBp = GardenGrowth.combineBp(
+                GardenGrowth.combineBp(tools.yieldBp(familyId),
+                        buffs.bp(familyId, "YIELD_BP", plot.getVenue(), crop.use())),
+                GardenGrowth.combineBp(facilityYieldBp, anomaly.yieldBp()));
         int baseYield = GardenGrowth.yieldAmount(crop.yieldMin(), crop.yieldMax(), growth.soilBp());
         int yieldQty = yieldBp == 100 ? baseYield : Math.max(1, (baseYield * yieldBp + 50) / 100);
         // 满仓禁收(FR-13:容量现算,含仓廪技能加成)
@@ -468,16 +584,23 @@ public class GardenPlotService {
         codex.noteVariant(familyId, crop.code(), plot.getVariant());
         codex.invalidate(familyId);
         // 收获入账:错季 ×0.5 后再乘节气卖价事件(立秋/霜降 ×1.1、秋分 ×1.2)与变体系数(§5.3),
-        // 三个系数合起来只在总数上四舍五入一次(与历史口径逐位一致,variantBp=100 时不变)
-        int priceBp = events.priceBp(today);
+        // 三个系数合起来只在总数上四舍五入一次(与历史口径逐位一致,variantBp=100 时不变)。
+        // 杂交子代走侧支价(§5.5.2):单果价固定 = fruitPrice × hybridPriceBp(120)/100,
+        // <b>不吃季节(错季/本命季)也不吃节气卖价事件</b>——否则它就成了「另一种主栽」而不是侧支。
+        HybridDef.Rules hybridRules = content.hybrids() == null ? null : content.hybrids().rules();
+        boolean hybrid = hybridRules != null && GardenConst.ORIGIN_HYBRID.equals(plot.getOrigin());
+        int priceBp = hybrid ? 100 : events.priceBp(today);
         // 变体:播种时已把短码冻结进 plot.variant,这里只按码表反查卖价系数(不重掷);
-        // 第四批之前种下的老地块 variant 为 NULL → 系数 100(不会凭空多给钱)
-        int variantBp = GardenVariant.describe(plot.getVariant(), content.variants()).priceBp();
+        // 第四批之前种下的老地块 variant 为 NULL → 系数 100(不会凭空多给钱)。
+        // 第七批起短码可能是性状(T-xxx),走 content.variant 统一解释,否则性状植株会退回 100bp
+        int variantBp = content.variant(plot.getVariant()).priceBp();
         // 卖价类(蓝莓派 ×1.2)与园币类(向日葵蜜 ×1.2)短效增益:独立乘子,不并进 priceBp(那是节气事件的口径)
         int sellBuffBp = buffs.bp(familyId, "SELL_BP", null, null);
         int coinBuffBp = buffs.bp(familyId, "COIN_BP", null, null);
-        int baseCoins = GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp()) * yieldQty;
-        int unitPriceBase = GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp());
+        int unitPriceBase = hybrid
+                ? Math.max(1, (int) (((long) crop.fruitPrice() * hybridRules.hybridPriceBp() + 50) / 100))
+                : GardenGrowth.sellPrice(crop.fruitPrice(), growth.seasonBp() == crop.seasonMultBp());
+        int baseCoins = unitPriceBase * yieldQty;
         long scaled = (long) baseCoins * priceBp * variantBp * sellBuffBp * coinBuffBp;
         int coinsGranted = (int) ((scaled + 50000000L) / 100000000L);
         int unitPrice = (int) (((long) unitPriceBase * priceBp * variantBp * sellBuffBp * coinBuffBp
@@ -500,6 +623,8 @@ public class GardenPlotService {
             v.setUnitPrice(unitPrice);
             v.setPriceBp(priceBp == 100 ? null : priceBp);
             v.setVariantBp(variantBp == 100 ? null : variantBp);
+            v.setOrigin(plot.getOrigin());
+            v.setHybridBp(hybrid ? hybridRules.hybridPriceBp() : null);
             v.setYieldBp(yieldBp == 100 ? null : yieldBp);
             v.setFirstCodex(firstCodex);
         });
@@ -510,11 +635,605 @@ public class GardenPlotService {
         snap.put("unitPrice", unitPrice);
         snap.put("priceBp", priceBp);
         snap.put("variantBp", variantBp);
+        if (hybrid) {
+            snap.put("origin", plot.getOrigin());
+            snap.put("hybridBp", hybridRules.hybridPriceBp());
+        }
         snap.put("yieldBp", yieldBp);
         snap.put("firstCodex", firstCodex);
         ledger.complete(familyId, opId, GardenOpLedger.clip(
                 "收获了" + crop.name() + " ×" + yieldQty + (firstCodex ? ",记进图鉴了" : "")), snap);
         return vo;
+    }
+
+    // ---------- P4 繁殖:扦插 / 定向杂交(玩法稿 §5.5)----------
+
+    /** 扦插费:每份 10 园币起,「繁 · 保种」每级 −2(10 / 8 / 6) */
+    public static int cuttingCoins(int beisuiLevel) {
+        return Math.max(6, GardenConst.CUTTING_COST - 2 * Math.max(0, Math.min(2, beisuiLevel)));
+    }
+
+    /**
+     * 扦插(§5.5):从一块已熟的母株上取枝,插到同场域的空位。
+     *
+     * <p>三条硬口径:
+     * <ol>
+     *   <li><b>母株必须已熟</b>:用与全景/收获同一套推导判,别让「面板说可收、扦插说没熟」;</li>
+     *   <li><b>变体原样复制</b>:扦插是克隆,不重掷、不吃保底窗口(harvest_count 不动);</li>
+     *   <li><b>成长 ×0.6 冻结进 growth_bp</b>:扦插苗长得慢,但不扣产量;一批最多 3 块(需「繁 · 移株」)。</li>
+     * </ol>
+     *
+     * <p>批量与「一畦齐播」同构:子动作确定性 op_id + 逐块 savepoint,一块失败只回滚这一块。
+     */
+    @Transactional
+    public Map<String, Object> cut(Long familyId, Long userId, CutRequest req, String opIdIn) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        worldService.ensureWorld(familyId);
+        Map<String, Integer> lv = growth.levels(familyId);
+        if (lv.getOrDefault("XUANZHU", 0) < 1) {
+            throw new BizException(ResultCode.FORBIDDEN, "还没学会「繁 · 选株」,扦插先要能对照母株");
+        }
+        if (req == null || req.getMotherPlotId() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "要从哪块地的母株上取枝,得说清楚");
+        }
+        GardenPlot mother = requirePlot(familyId, req.getMotherPlotId());
+        requireOperable(mother, familyId, me);
+        if (mother.getCropCode() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这块地还没种东西");
+        }
+        CropDef crop = content.crop(mother.getCropCode());
+        if (crop == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这种作物已下架,联系运维处理");
+        }
+        // 母株成熟判定与全景同口径(assembler 内部就是那一套成长链)
+        if (!plotView(mother, familyId, me).isHarvestable()) {
+            throw new BizException(ResultCode.CONFLICT, "母株还没长熟,再养养才能取枝");
+        }
+        int batchMax = lv.getOrDefault("YIZHU", 0) >= 1 ? GardenConst.CUTTING_BATCH_MAX : 1;
+        int coinsPer = cuttingCoins(lv.getOrDefault("BEISUI", 0));
+        List<Long> targets = req.getTargetPlotIds() == null ? List.of()
+                : req.getTargetPlotIds().stream().filter(Objects::nonNull).distinct().toList();
+        if (targets.isEmpty()) {
+            Long auto = firstEmptyTarget(familyId, me, mother.getVenue());
+            if (auto == null) {
+                throw new BizException(ResultCode.CONFLICT, "这个场域没有空位了,先腾一块出来");
+            }
+            targets = List.of(auto);
+        }
+        if (targets.size() > batchMax) {
+            throw new BizException(ResultCode.CONFLICT, batchMax == 1
+                    ? "一次只能插 1 块(「繁 · 移株」可到 3 块)"
+                    : "一次最多插 " + batchMax + " 块");
+        }
+        // 果实与园币逐块结算(在各自的 savepoint 内):一块失败只回滚这一块的扣减,
+        // 不会出现「整批预扣、失败了几块还得退」的账
+        String batchKey = Ulid.orNext(opIdIn);
+        List<Map<String, Object>> results = new ArrayList<>();
+        int succeeded = 0;
+        int coinsSpent = 0;
+        for (Long targetId : targets) {
+            Object sp = savepoint();
+            try {
+                GardenPlot target = requirePlot(familyId, targetId);
+                requireOperable(target, familyId, me);
+                // 先占键再判占用:重放时目标地上已经长着这一茬了,若先判空位会把重放打成 409
+                // (首次失败由 savepoint 回滚占位行,不会留下「键被吃掉」)
+                String opId = GardenConst.synthOpId('P', "cut", familyId, batchKey, targetId);
+                GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "CUT", targetId,
+                        crop.code(), trim(req.getMessage()));
+                if (claimed != null) {
+                    Map<String, Object> snap = ledger.snapshotOf(claimed);
+                    int spent = snap.get("coinsSpent") instanceof Number n ? n.intValue() : coinsPer;
+                    results.add(cutRow(target, crop, GardenConst.ORIGIN_CUTTING,
+                            snap.get("variant") instanceof String s ? s : mother.getVariant(), spent, true));
+                    succeeded++;
+                    coinsSpent += spent;
+                    continue;
+                }
+                if (!mother.getVenue().equals(target.getVenue())) {
+                    throw new BizException(ResultCode.CONFLICT, "只能在同一个场域里扦插");
+                }
+                if (target.getCropCode() != null) {
+                    throw new BizException(ResultCode.CONFLICT, "那块地已经有植物在长了");
+                }
+                LocalDateTime now = LocalDateTime.now();
+                consumeFruit(familyId, crop, GardenConst.CUTTING_FRUIT);
+                chargeCoins(familyId, me.getPlayerUid(), coinsPer);
+                int streak = streakAfterSow(target, crop.family());
+                int neighborBp = GardenIntercrop.evaluate(crop.code(), neighborsOf(target, familyId),
+                        content.intercrop(), target.getFacility()).neighborBp();
+                if (plotMapper.sow(target.getId(), familyId, crop.code(), now, mother.getVariant(),
+                        crop.family(), streak, neighborBp, GardenConst.ORIGIN_CUTTING,
+                        GardenConst.CUTTING_GROWTH_BP) == 0) {
+                    throw new BizException(ResultCode.CONFLICT, "那块地刚刚被种上了");
+                }
+                statMapper.upsertDeltas(familyId, now.toLocalDate(), 0, 1, 0, 0, coinsPer, 0);
+                Map<String, Object> snap = new LinkedHashMap<>();
+                snap.put("itemCode", crop.code());
+                snap.put("variant", mother.getVariant());
+                snap.put("coinsSpent", coinsPer);
+                snap.put("fruitUsed", GardenConst.CUTTING_FRUIT);
+                snap.put("origin", GardenConst.ORIGIN_CUTTING);
+                snap.put("growthBp", GardenConst.CUTTING_GROWTH_BP);
+                ledger.complete(familyId, opId, GardenOpLedger.clip(
+                        "从「" + crop.name() + "」母株上取了一枝插下"), snap);
+                results.add(cutRow(target, crop, GardenConst.ORIGIN_CUTTING, mother.getVariant(), coinsPer, false));
+                succeeded++;
+                coinsSpent += coinsPer;
+            } catch (BizException e) {
+                rollbackTo(sp);
+                results.add(perPlotFailure(targetId, e));
+            }
+        }
+        memberMapper.touchActive(familyId, me.getPlayerUid(), LocalDate.now());
+        if (succeeded == 0) {
+            throw new BizException(ResultCode.CONFLICT, "一块也没插成:" + firstFailureMessage(results));
+        }
+        Map<String, Object> out = batchOut(crop.code(), targets.size(), succeeded, coinsSpent, 0,
+                results, familyId, me);
+        out.put("action", "CUT");
+        out.put("origin", GardenConst.ORIGIN_CUTTING);
+        out.put("growthBp", GardenConst.CUTTING_GROWTH_BP);
+        out.put("fruitPer", GardenConst.CUTTING_FRUIT);
+        out.put("fruitUsed", GardenConst.CUTTING_FRUIT * succeeded);
+        return out;
+    }
+
+    private Map<String, Object> cutRow(GardenPlot target, CropDef crop, String origin, String variant,
+                                       int coinsSpent, boolean alreadyDone) {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("plotId", target.getId());
+        r.put("venue", target.getVenue());
+        r.put("slotNo", target.getSlotNo());
+        r.put("code", 0);
+        r.put("itemCode", crop.code());
+        r.put("variant", variant);
+        r.put("origin", origin);
+        r.put("growthBp", GardenConst.CUTTING_GROWTH_BP);
+        r.put("coinsSpent", coinsSpent);
+        r.put("alreadyDone", alreadyDone);
+        return r;
+    }
+
+    /**
+     * 定向杂交(§5.5.2):按配方把两块亲本植株的性状融合进一株子代。
+     *
+     * <p>门槛与成本:学会「繁 · 对亲」、子代已解锁、双亲都在图鉴里见过(收过至少一次)、
+     * 仓里有亲本果实各 1 枚、园币 15。融合按 {@link GardenHybrid#fuse} 的确定性规则,
+     * 子代来源 HYBRID:单果价固定 ×1.2,不吃季节与节气卖价事件(侧支,不是主栽)。
+     */
+    @Transactional
+    public PlotActionVO hybrid(Long familyId, Long userId, HybridRequest req, String opIdIn) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenWorld world = worldService.ensureWorld(familyId);
+        Map<String, Integer> lv = growth.levels(familyId);
+        if (lv.getOrDefault("DUIQIN", 0) < 1) {
+            throw new BizException(ResultCode.FORBIDDEN, "还没学会「繁 · 对亲」,先去技能树点它");
+        }
+        if (req == null || req.getRecipeCode() == null || req.getRecipeCode().isBlank()
+                || req.getParentPlotIds() == null || req.getParentPlotIds().size() != 2
+                || req.getTargetPlotId() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "要哪条配方、用哪两块亲本、种到哪块地,得说清楚");
+        }
+        HybridDef rules = content.hybrids();
+        HybridDef.Recipe recipe = content.hybrid(req.getRecipeCode());
+        if (recipe == null || rules == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "没有这条杂交配方");
+        }
+        CropDef pa = content.crop(recipe.parents().get(0));
+        CropDef pb = content.crop(recipe.parents().get(1));
+        CropDef child = content.crop(recipe.child());
+        if (pa == null || pb == null || child == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "配方里的作物已下架,联系运维处理");
+        }
+        if (child.unlockStage() > worldService.stageOf(world)) {
+            throw new BizException(ResultCode.FORBIDDEN, "子代这一阶还没解锁,先看看当期的任务");
+        }
+        GardenPlot pA = requirePlot(familyId, req.getParentPlotIds().get(0));
+        GardenPlot pB = requirePlot(familyId, req.getParentPlotIds().get(1));
+        requireOperable(pA, familyId, me);
+        requireOperable(pB, familyId, me);
+        if (!pa.code().equals(pA.getCropCode()) || !pb.code().equals(pB.getCropCode())) {
+            throw new BizException(ResultCode.CONFLICT,
+                    "亲本对不上:这条配方要「" + pa.name() + "」和「" + pb.name() + "」");
+        }
+        if (!GardenHybrid.crossable(rules, pa, pb)) {
+            throw new BizException(ResultCode.CONFLICT, "这两个亲本阶段不相容,配不了");
+        }
+        if (!codexSeen(familyId, pa.code()) || !codexSeen(familyId, pb.code())) {
+            throw new BizException(ResultCode.CONFLICT, "两个亲本都要先收过、进图鉴了才能配");
+        }
+        GardenPlot target = requirePlot(familyId, req.getTargetPlotId());
+        requireOperable(target, familyId, me);
+        int coins = rules.coinsOf(recipe);
+        String opId = Ulid.orNext(opIdIn);
+        GardenLog claimed = ledger.claim(familyId, me.getPlayerUid(), opId, "HYBRID", target.getId(),
+                child.code(), trim(req.getMessage()));
+        if (claimed != null) {
+            PlotActionVO vo = replay(familyId, target.getId(), me, claimed, "HYBRID");
+            vo.setOrigin(GardenConst.ORIGIN_HYBRID);
+            vo.setHybridBp(rules.rules() == null ? null : rules.rules().hybridPriceBp());
+            return vo;
+        }
+        // 占键之后才判空位:重放时子代已经长在这块地上,先判空位会把重放打成 409
+        if (target.getCropCode() != null) {
+            throw new BizException(ResultCode.CONFLICT, "那块地已经有植物在长了");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int streak = streakAfterSow(target, familyOf(child));
+        int neighborBp = GardenIntercrop.evaluate(child.code(), neighborsOf(target, familyId),
+                content.intercrop(), target.getFacility()).neighborBp();
+        // 子代变体:先按自己的池正常 roll,再由双亲各继承最多一个允许位点(确定性)
+        GardenVariant.Variant base = GardenVariant.roll(target.getId(),
+                target.getHarvestCount() == null ? 0 : target.getHarvestCount(), child, content.variants());
+        int slotsPerParent = rules.rules() == null ? 1 : rules.rules().inheritSlotsPerParent();
+        // 带性状的亲本先摊成三位点短码(性状码 T-xxx 直接按 '-' 拆会拆成 T/xxx,一位都对不上)
+        String fused = GardenHybrid.fuse(base.code(), inheritCodeOf(pA.getVariant()), inheritCodeOf(pB.getVariant()),
+                child, content.variants(), slotsPerParent);
+        List<String> inherited = inheritedSlots(base.code(), fused, child);
+        // 性状(第七批):子代物种还有没配出来的性状,这一株就定型成它——按码序第一条未拥有,确定性
+        TraitDef trait = nextTrait(familyId, child);
+        String variantCode = trait != null ? trait.variantCode() : fused;
+        if (trait != null) {
+            inherited = List.of(); // 性状是整株的长相,不再按位点继承
+        }
+        final List<String> inheritedOut = inherited;
+        if (plotMapper.sow(target.getId(), familyId, child.code(), now, variantCode, familyOf(child), streak,
+                neighborBp, GardenConst.ORIGIN_HYBRID, 100) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "那块地刚刚被种上了");
+        }
+        consumeFruit(familyId, pa, rules.rules() == null ? 1 : rules.rules().parentFruit());
+        consumeFruit(familyId, pb, rules.rules() == null ? 1 : rules.rules().parentFruit());
+        chargeCoins(familyId, me.getPlayerUid(), coins);
+        statMapper.upsertDeltas(familyId, now.toLocalDate(), 0, 1, 0, 0, coins, 0);
+        memberMapper.touchActive(familyId, me.getPlayerUid(), now.toLocalDate());
+        List<Long> parentIds = List.of(pA.getId(), pB.getId());
+        Map<String, Object> snap = new LinkedHashMap<>();
+        snap.put("itemCode", child.code());
+        snap.put("variant", variantCode);
+        snap.put("coinsSpent", coins);
+        snap.put("recipeCode", recipe.code());
+        snap.put("parentPlotIds", parentIds);
+        snap.put("inheritedSlots", inheritedOut);
+        snap.put("origin", GardenConst.ORIGIN_HYBRID);
+        if (trait != null) {
+            snap.put("trait", trait.code());
+            snap.put("traitName", trait.name());
+        }
+        ledger.complete(familyId, opId, GardenOpLedger.clip(
+                "用「" + pa.name() + "」×「" + pb.name() + "」配出了「" + child.name() + "」"
+                        + (trait != null ? ",是「" + trait.name() + "」" : "")), snap);
+        log.info("[garden] hybrid familyId={} recipe={} target={} child={} variant={} trait={} coins={} opId={}",
+                familyId, recipe.code(), target.getId(), child.code(), variantCode,
+                trait == null ? null : trait.code(), coins, opId);
+        return actionVO(familyId, target.getId(), me, v -> {
+            v.setItemCode(child.code());
+            v.setCoinsSpent(coins);
+            v.setOrigin(GardenConst.ORIGIN_HYBRID);
+            v.setHybridBp(rules.rules() == null ? null : rules.rules().hybridPriceBp());
+            v.setRecipeCode(recipe.code());
+            v.setParentPlotIds(parentIds);
+            v.setInheritedSlots(inheritedOut);
+            if (trait != null) {
+                v.setTraitCode(trait.code());
+                v.setTraitName(trait.name());
+            }
+        });
+    }
+
+    private static String familyOf(CropDef crop) {
+        return crop == null ? null : crop.family();
+    }
+
+    /** 亲本短码 → 供融合拆位用的三位码:性状码先摊成「声明的取值 + 其余位点 x」 */
+    private String inheritCodeOf(String variantCode) {
+        TraitDef trait = content.traitOfVariant(variantCode);
+        if (trait == null) {
+            return variantCode;
+        }
+        String slots = GardenTrait.slotCode(trait, content.variants());
+        return slots == null ? variantCode : slots;
+    }
+
+    /**
+     * 这一株子代该定型成哪条性状:该物种性状表里按码序第一条「本家庭还没配出来」的;全都有了 → null。
+     *
+     * <p>「拥有」以 {@code garden_codex.variant_codes} 为准(收获过一次才算进图鉴),所以同一条性状
+     * 配两次会先给第二条——这是刻意的收集节奏,也让重放安全(首株的短码已经冻结在地块上)。
+     */
+    private TraitDef nextTrait(Long familyId, CropDef child) {
+        List<TraitDef> all = content.traitsOf(child.code());
+        if (all.isEmpty()) {
+            return null;
+        }
+        GardenCodex row = codexMapper.selectOne(new LambdaQueryWrapper<GardenCodex>()
+                .eq(GardenCodex::getFamilyId, familyId)
+                .eq(GardenCodex::getCropCode, child.code()));
+        String owned = row == null || row.getVariantCodes() == null ? "" : row.getVariantCodes();
+        for (TraitDef t : all) {
+            if (!GardenTrait.is(t.variantCode())) {
+                continue;
+            }
+            if (("," + owned + ",").contains("," + t.variantCode() + ",")) {
+                continue;
+            }
+            return t;
+        }
+        return null;
+    }
+
+    /** 融合后与母版不同的位点(回执展示「哪几位是继承来的」) */
+    private List<String> inheritedSlots(String baseCode, String fusedCode, CropDef child) {
+        List<String> out = new ArrayList<>();
+        com.ihomy.garden.content.VariantDef def = content.variants();
+        if (def == null || def.slots() == null || baseCode == null || fusedCode == null) {
+            return out;
+        }
+        String[] a = baseCode.split("-", -1);
+        String[] b = fusedCode.split("-", -1);
+        for (int i = 0; i < def.slots().size(); i++) {
+            String x = i < a.length ? a[i] : null;
+            String y = i < b.length ? b[i] : null;
+            if (!Objects.equals(x, y)) {
+                out.add(def.slots().get(i).code());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 繁殖面板(只读):扦插能力与母株、杂交配方与可用性、融合预览。
+     * 三条技能只影响展示细节(对照 / 反查 / 预览),不影响端点能否调用——端点只看 XUANZHU / DUIQIN。
+     */
+    public Map<String, Object> breedView(Long familyId, Long userId) {
+        GardenMember me = worldService.requireMember(familyId, userId);
+        GardenWorld world = worldService.ensureWorld(familyId);
+        int stage = worldService.stageOf(world);
+        Map<String, Integer> lv = growth.levels(familyId);
+        List<GardenPlot> plots = plotMapper.selectList(new LambdaQueryWrapper<GardenPlot>()
+                .eq(GardenPlot::getFamilyId, familyId));
+
+        Map<String, Object> cutting = new LinkedHashMap<>();
+        cutting.put("skill", "XUANZHU");
+        cutting.put("unlocked", lv.getOrDefault("XUANZHU", 0) >= 1);
+        cutting.put("batchMax", lv.getOrDefault("YIZHU", 0) >= 1 ? GardenConst.CUTTING_BATCH_MAX : 1);
+        cutting.put("coinsPer", cuttingCoins(lv.getOrDefault("BEISUI", 0)));
+        cutting.put("beisuiLevel", lv.getOrDefault("BEISUI", 0));
+        cutting.put("yizhu", lv.getOrDefault("YIZHU", 0) >= 1);
+        cutting.put("fruitPer", GardenConst.CUTTING_FRUIT);
+        cutting.put("growthBp", GardenConst.CUTTING_GROWTH_BP);
+
+        List<Map<String, Object>> mothers = new ArrayList<>();
+        for (GardenPlot p : plots) {
+            if (p.getCropCode() == null || !GardenConst.mayOperate(p.getOwnerUid(), me.getPlayerUid())) {
+                continue;
+            }
+            CropDef crop = content.crop(p.getCropCode());
+            if (crop == null) {
+                continue;
+            }
+            PlotVO view = plotView(p, familyId, me);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("plotId", p.getId());
+            row.put("venue", p.getVenue());
+            row.put("slotNo", p.getSlotNo());
+            row.put("cropCode", crop.code());
+            row.put("cropName", crop.name());
+            row.put("variant", view.getVariant());
+            row.put("variantName", view.getVariantName());
+            row.put("variantRarity", view.getVariantRarity());
+            row.put("origin", view.getOrigin());
+            row.put("harvestable", view.isHarvestable());
+            row.put("minutesToHarvest", view.getMinutesToHarvest());
+            row.put("fruitsOwned", inventoryQty(familyId, crop.code()));
+            row.put("emptyTargets", emptyTargets(familyId, me, p.getVenue()));
+            mothers.add(row);
+        }
+        cutting.put("mothers", mothers);
+
+        HybridDef rules = content.hybrids();
+        Map<String, Object> hybrid = new LinkedHashMap<>();
+        hybrid.put("skill", "DUIQIN");
+        hybrid.put("unlocked", lv.getOrDefault("DUIQIN", 0) >= 1);
+        hybrid.put("coins", rules == null || rules.rules() == null ? 0 : rules.rules().coins());
+        hybrid.put("parentFruit", rules == null || rules.rules() == null ? 1 : rules.rules().parentFruit());
+        hybrid.put("inheritSlotsPerParent", rules == null || rules.rules() == null ? 1
+                : rules.rules().inheritSlotsPerParent());
+        hybrid.put("priceBp", rules == null || rules.rules() == null ? 120 : rules.rules().hybridPriceBp());
+        Map<String, Object> helpers = new LinkedHashMap<>();
+        helpers.put("duxing", lv.getOrDefault("DUXING", 0) >= 1);
+        helpers.put("chafang", lv.getOrDefault("CHAFANG", 0) >= 1);
+        helpers.put("yifang", lv.getOrDefault("YIFANG", 0) >= 1);
+        helpers.put("biweidian", lv.getOrDefault("BIWEIDIAN", 0) >= 1);
+        helpers.put("zeqin", lv.getOrDefault("ZEQIN", 0) >= 1);
+        hybrid.put("helpers", helpers);
+
+        List<Map<String, Object>> recipes = new ArrayList<>();
+        if (rules != null && rules.recipes() != null) {
+            for (HybridDef.Recipe r : rules.recipes()) {
+                CropDef pa = content.crop(r.parents().get(0));
+                CropDef pb = content.crop(r.parents().get(1));
+                CropDef child = content.crop(r.child());
+                if (pa == null || pb == null || child == null) {
+                    continue;
+                }
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("code", r.code());
+                row.put("parents", List.of(parentCard(familyId, pa, stage), parentCard(familyId, pb, stage)));
+                Map<String, Object> cv = new LinkedHashMap<>();
+                cv.put("code", child.code());
+                cv.put("name", child.name());
+                cv.put("stage", child.unlockStage());
+                cv.put("unlocked", child.unlockStage() <= stage);
+                cv.put("form", child.form());
+                row.put("child", cv);
+                // 第七批:这条配方可能配出哪些性状(配出来的是「同种的不同长相」,不占图鉴种层)
+                List<Map<String, Object>> traitCards = traitCards(familyId, child);
+                if (!traitCards.isEmpty()) {
+                    row.put("traits", traitCards);
+                }
+                row.put("coins", rules.coinsOf(r));
+                row.put("compatible", GardenHybrid.crossable(rules, pa, pb));
+                List<String> reasons = new ArrayList<>();
+                if (lv.getOrDefault("DUIQIN", 0) < 1) {
+                    reasons.add("还没学会「繁 · 对亲」");
+                }
+                if (!codexSeen(familyId, pa.code())) {
+                    reasons.add("还没收过「" + pa.name() + "」");
+                }
+                if (!codexSeen(familyId, pb.code())) {
+                    reasons.add("还没收过「" + pb.name() + "」");
+                }
+                if (child.unlockStage() > stage) {
+                    reasons.add("子代这一阶还没解锁");
+                }
+                row.put("available", reasons.isEmpty());
+                row.put("reasons", reasons);
+                if (helpers.get("biweidian").equals(Boolean.TRUE)) {
+                    row.put("childPools", poolsOf(child));
+                }
+                recipes.add(row);
+            }
+        }
+        hybrid.put("recipes", recipes);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("stage", stage);
+        out.put("cutting", cutting);
+        out.put("hybrid", hybrid);
+        out.put("walletCoins", walletOf(familyId, me.getPlayerUid()));
+        out.put("inventoryUsed", inventoryMapper.sumQty(familyId));
+        out.put("inventoryCap", GardenConst.WAREHOUSE_BASE + GardenConst.WAREHOUSE_PER_PLOT
+                * plotMapper.countAll(familyId) + growth.warehouseBonus(familyId));
+        return out;
+    }
+
+    /** 该子代物种的性状清单(繁殖面板展示「这条配方还可能配出什么」;owned = 本家庭已收过) */
+    private List<Map<String, Object>> traitCards(Long familyId, CropDef child) {
+        List<TraitDef> all = content.traitsOf(child.code());
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        GardenCodex row = codexMapper.selectOne(new LambdaQueryWrapper<GardenCodex>()
+                .eq(GardenCodex::getFamilyId, familyId)
+                .eq(GardenCodex::getCropCode, child.code()));
+        String owned = row == null || row.getVariantCodes() == null ? "" : row.getVariantCodes();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (TraitDef t : all) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", t.code());
+            m.put("variant", t.variantCode());
+            m.put("name", t.name());
+            m.put("priceBp", t.priceBp());
+            m.put("owned", ("," + owned + ",").contains("," + t.variantCode() + ","));
+            out.add(m);
+        }
+        return out;
+    }
+
+    private Map<String, Object> parentCard(Long familyId, CropDef crop, int stage) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("code", crop.code());
+        row.put("name", crop.name());
+        row.put("stage", crop.unlockStage());
+        row.put("unlocked", crop.unlockStage() <= stage);
+        row.put("seen", codexSeen(familyId, crop.code()));
+        row.put("fruitsOwned", inventoryQty(familyId, crop.code()));
+        return row;
+    }
+
+    private Map<String, Object> poolsOf(CropDef crop) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        com.ihomy.garden.content.VariantDef def = content.variants();
+        if (def == null || def.slots() == null) {
+            return out;
+        }
+        for (com.ihomy.garden.content.VariantDef.Slot slot : def.slots()) {
+            out.put(slot.code(), def.pool(crop.code(), slot.code()));
+        }
+        return out;
+    }
+
+    private PlotVO plotView(GardenPlot plot, Long familyId, GardenMember me) {
+        LocalDateTime now = LocalDateTime.now();
+        VenueDef venue = content.venue(plot.getVenue());
+        return assembler.toVO(plot, now, me.getPlayerUid(), worldService.nicknames(familyId),
+                GardenSeason.seasonOf(now.toLocalDate()), growth.scheduleOf(familyId),
+                growth.weatherEventOf(familyId, plot.getVenue(), venue != null && venue.indoor(),
+                        plot.getLastWateredAt(), plot.getPlantedAt(), now, plot.getFacility()));
+    }
+
+    /** 母株同场域的第一个可操作空位(不传 targetPlotIds 时的默认落点) */
+    private Long firstEmptyTarget(Long familyId, GardenMember me, String venue) {
+        for (Map<String, Object> row : emptyTargets(familyId, me, venue)) {
+            return (Long) row.get("plotId");
+        }
+        return null;
+    }
+
+    private List<Map<String, Object>> emptyTargets(Long familyId, GardenMember me, String venue) {
+        String ownerUid = GardenConst.isPersonalVenue(venue) ? me.getPlayerUid() : GardenConst.OWNER_SHARED;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (GardenPlot p : plotMapper.selectList(new LambdaQueryWrapper<GardenPlot>()
+                .eq(GardenPlot::getFamilyId, familyId)
+                .eq(GardenPlot::getVenue, venue)
+                .eq(GardenPlot::getOwnerUid, ownerUid)
+                .isNull(GardenPlot::getCropCode)
+                .orderByAsc(GardenPlot::getSlotNo))) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("plotId", p.getId());
+            row.put("venue", p.getVenue());
+            row.put("slotNo", p.getSlotNo());
+            row.put("soilType", p.getSoilType());
+            row.put("prepared", p.getPrepared() != null && p.getPrepared() == 1);
+            out.add(row);
+            if (out.size() >= GardenConst.CUTTING_BATCH_MAX) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    private boolean codexSeen(Long familyId, String cropCode) {
+        GardenCodex row = codexMapper.selectOne(new LambdaQueryWrapper<GardenCodex>()
+                .eq(GardenCodex::getFamilyId, familyId)
+                .eq(GardenCodex::getCropCode, cropCode));
+        return row != null && row.getHarvestCnt() != null && row.getHarvestCnt() > 0;
+    }
+
+    private int inventoryQty(Long familyId, String itemCode) {
+        GardenInventory row = inventoryMapper.selectOne(new LambdaQueryWrapper<GardenInventory>()
+                .eq(GardenInventory::getFamilyId, familyId)
+                .eq(GardenInventory::getItemCode, itemCode));
+        return row == null || row.getQty() == null ? 0 : row.getQty();
+    }
+
+    /** 亲本果实条件扣减(不够 → 409 带现存量) */
+    private void consumeFruit(Long familyId, CropDef crop, int qty) {
+        if (qty <= 0) {
+            return;
+        }
+        if (inventoryMapper.deduct(familyId, crop.code(), qty) == 0) {
+            throw new BizException(ResultCode.CONFLICT, "仓库里的「" + crop.name() + "」不够,要 "
+                    + qty + " 个,现在只有 " + inventoryQty(familyId, crop.code()) + " 个");
+        }
+        inventoryMapper.deleteIfZero(familyId, crop.code());
+    }
+
+    private String firstFailureMessage(List<Map<String, Object>> results) {
+        for (Map<String, Object> r : results) {
+            if (r.get("message") instanceof String s && !s.isBlank()) {
+                return s;
+            }
+        }
+        return "检查地块与仓库";
+    }
+
+    private long walletOf(Long familyId, String playerUid) {
+        GardenWallet wallet = walletMapper.selectOne(new LambdaQueryWrapper<GardenWallet>()
+                .eq(GardenWallet::getFamilyId, familyId)
+                .eq(GardenWallet::getPlayerUid, playerUid));
+        return wallet == null ? 0L : wallet.getCoins();
     }
 
     /** 批量上限(约束单事务规模;36 块地上限远用不满) */
@@ -852,6 +1571,65 @@ public class GardenPlotService {
         Object variantBp = snap.get("variantBp");
         if (variantBp instanceof Number n) {
             vo.setVariantBp(n.intValue());
+        }
+        Object yieldBp = snap.get("yieldBp");
+        if (yieldBp instanceof Number n) {
+            vo.setYieldBp(n.intValue());
+        }
+        // P4:来源 / 杂交价 / 配方与继承位点(重放回执要能原样画出「这是扦插苗 / 这株是谁配的」)
+        Object origin = snap.get("origin");
+        if (origin instanceof String s) {
+            vo.setOrigin(s);
+        }
+        Object hybridBp = snap.get("hybridBp");
+        if (hybridBp instanceof Number n) {
+            vo.setHybridBp(n.intValue());
+        }
+        Object fruitUsed = snap.get("fruitUsed");
+        if (fruitUsed instanceof Number n) {
+            vo.setFruitUsed(n.intValue());
+        }
+        Object recipeCode = snap.get("recipeCode");
+        if (recipeCode instanceof String s) {
+            vo.setRecipeCode(s);
+        }
+        if (snap.get("parentPlotIds") instanceof java.util.List<?> ids) {
+            vo.setParentPlotIds(ids.stream().filter(Number.class::isInstance)
+                    .map(v -> ((Number) v).longValue()).toList());
+        }
+        if (snap.get("inheritedSlots") instanceof java.util.List<?> slots) {
+            vo.setInheritedSlots(slots.stream().filter(String.class::isInstance)
+                    .map(String.class::cast).toList());
+        }
+        // 第七批:性状(重放回执也要能原样画出「这株桃蛋是配出来的」)
+        Object traitCode = snap.get("trait");
+        if (traitCode instanceof String s) {
+            vo.setTraitCode(s);
+        }
+        Object traitName = snap.get("traitName");
+        if (traitName instanceof String s) {
+            vo.setTraitName(s);
+        }
+        // P5:虫害压制的时长 / 到期 / 消耗(重放要能原样画出「压到什么时候」)
+        Object pestClearHours = snap.get("pestClearHours");
+        if (pestClearHours instanceof Number n) {
+            vo.setPestClearHours(n.intValue());
+        }
+        Object pestClearUntil = snap.get("pestClearUntil");
+        if (pestClearUntil instanceof String s) {
+            try {
+                vo.setPestClearUntil(LocalDateTime.parse(s));
+            } catch (Exception ignored) {
+                // 快照手改过就不回填这一项,不给客户端半个时间戳
+            }
+        }
+        Object itemUsed = snap.get("itemUsed");
+        if (itemUsed instanceof Number n) {
+            vo.setItemUsed(n.intValue());
+        }
+        Object toolLevel = snap.get("toolLevel");
+        if (toolLevel instanceof Number n) {
+            vo.setToolLevel(n.intValue());
         }
     }
 

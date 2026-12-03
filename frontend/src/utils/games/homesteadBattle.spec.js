@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   EVENT_KIND,
   battleTotals,
+  formationCells,
   frameDuration,
   hitSide,
   ratio,
   skillTable,
+  slotOrder,
   waveCasts,
   waveCount,
+  waveFoes,
   waveFrames,
   waveStartBars,
 } from './homesteadBattle'
@@ -205,5 +208,66 @@ describe('homesteadBattle 连续读条', () => {
     expect(frames[3].bars[1]).toEqual(frames[2].bars[1])
     expect(frames[4].bars[1]).toBeNull()
     expect(frames.at(-1).bars).toEqual([null, null])
+  })
+})
+
+describe('homesteadBattle 九宫格', () => {
+  const multiWave = {
+    hp0: 100,
+    hpMax: 120,
+    mp0: 60,
+    mpMax: 60,
+    emp0: 20,
+    empMax: 20,
+    foes: [
+      { code: 'RAT', name: '田鼠', slot: 3, hp0: 40, hpMax: 40, boss: false },
+      { code: 'WOLF', name: '野狼', slot: 5, hp0: 60, hpMax: 60, boss: true },
+    ],
+    events: [
+      { turn: 1, actor: 0, kind: EVENT_KIND.BASIC, skill: '', value: 25, hp: 100, mp: 60, atMs: 650, hits: [{ slot: 3, v: 25, hp: 15 }] },
+      {
+        turn: 1,
+        actor: 0,
+        kind: EVENT_KIND.SKILL,
+        skill: 'COMMON_STRIKE',
+        value: 20,
+        hp: 100,
+        mp: 48,
+        atMs: 900,
+        hits: [{ slot: 5, v: 20, hp: 40 }],
+      },
+    ],
+  }
+
+  it('九宫格按 slot 落位,空位保留 null', () => {
+    const cells = formationCells(waveFoes(multiWave))
+    expect(cells).toHaveLength(9)
+    expect(cells[3].foe.code).toBe('RAT')
+    expect(cells[5].foe).toMatchObject({ code: 'WOLF', boss: true })
+    expect(cells.filter((cell) => cell.foe)).toHaveLength(2)
+    expect(cells[0].foe).toBeNull()
+    expect(formationCells(null).every((cell) => cell.foe === null)).toBe(true)
+  })
+
+  it('单挑/旧日志合成中宫一格,多怪按 foes 逐格', () => {
+    expect(waveFoes(multiWave)).toHaveLength(2)
+    const legacy = waveFoes(wave)
+    expect(legacy).toHaveLength(1)
+    expect(legacy[0].slot).toBe(4)
+    expect(waveCount(multiWave)).toBe(2)
+    expect(waveCount(wave)).toBe(1)
+  })
+
+  it('逐格血量取命中目标的剩余血量,合计血条按格相加', () => {
+    const frames = waveFrames(multiWave, table)
+    expect(frames[0].foes.find((foe) => foe.slot === 3)).toMatchObject({ hp: 15, hit: 25 })
+    expect(frames[0].foes.find((foe) => foe.slot === 5)).toMatchObject({ hp: 60, hit: 0 })
+    expect(frames[0].foe.hp).toBe(75)
+    expect(frames[1].foes.find((foe) => foe.slot === 5)).toMatchObject({ hp: 40, hit: 20 })
+    expect(frames[1].foe.hp).toBe(55)
+  })
+
+  it('站位顺序列优先、列内自上而下', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(slotOrder)).toEqual([0, 3, 6, 1, 4, 7, 2, 5, 8])
   })
 })

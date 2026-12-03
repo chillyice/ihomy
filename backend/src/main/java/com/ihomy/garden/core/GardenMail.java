@@ -59,7 +59,14 @@ public final class GardenMail {
         return pick.code();
     }
 
-    /** 每日种子:当季池 → 全年池 → 全部;hash 选取并避开前一天的种子 */
+    /**
+     * 每日种子:当季池 → 全年池 → 全部;同世界同一天确定,相邻两天必不同(§18.7「另一种当季」)。
+     *
+     * <p>旧写法是「hash 取一位,撞上前一天就顺延一位」,但它比较的是前一天的<b>原始</b>位置——
+     * 前一天自己也可能被顺延过,于是两天落到同一个码(2026-11-29 补种到 110 种、当季池成员变多后
+     * 单测实测撞上)。改成「起点由 hash 决定 + 年内在池内平移」:池大于 1 时每天前进一位,
+     * 与池大小无关地保证不重样,也不再依赖对前一天的递归推算;同世界同季的序列依然稳定。
+     */
     public static String dailySeedCode(List<CropDef> crops, LocalDate date, String worldId) {
         List<CropDef> pool = crops.stream()
                 .filter(c -> GardenSeason.inSeason(c.seasons(), GardenSeason.seasonOf(date))).toList();
@@ -69,18 +76,13 @@ public final class GardenMail {
         if (pool.isEmpty()) {
             pool = crops;
         }
-        int idx = (int) (hash(worldId, date, GardenSeason.seasonOf(date)) % pool.size());
-        // 「另一种当季」(§18.7 第 2 天):与前一天相同则顺延一位(前一天只用 hash,不再递归避让)
-        LocalDate prev = date.minusDays(1);
-        List<CropDef> prevPool = crops.stream()
-                .filter(c -> GardenSeason.inSeason(c.seasons(), GardenSeason.seasonOf(prev))).toList();
-        if (!prevPool.isEmpty()) {
-            int prevIdx = (int) (hash(worldId, prev, GardenSeason.seasonOf(prev)) % prevPool.size());
-            if (pool.size() > 1 && prevPool.get(prevIdx).code().equals(pool.get(idx).code())) {
-                idx = (idx + 1) % pool.size();
-            }
+        int size = pool.size();
+        if (size <= 1) {
+            return pool.get(0).code();
         }
-        return pool.get(idx).code();
+        // 起点 = hash(世界 + 当年 1 月 1 日 + 当季);逐日 +1 平移,相邻两天必落在不同位
+        int offset = (int) (hash(worldId, date.withDayOfYear(1), GardenSeason.seasonOf(date)) % size);
+        return pool.get(Math.floorMod(offset + date.getDayOfYear(), size)).code();
     }
 
     /** 教学信文案(第 4 天含季节名占位符) */

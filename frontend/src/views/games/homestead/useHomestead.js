@@ -58,6 +58,7 @@ import {
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { guideTarget, itemRoutes } from '@/utils/games/homesteadItems.js'
 import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
+import { statKey, topStats, GEAR_SCHOOLS } from '@/utils/games/homesteadStats.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 
@@ -92,6 +93,7 @@ export function useHomestead() {
   const pane = ref('VILLAGE')
   const selectedSkill = ref('')
   const filterFamily = ref('ALL')
+  const filterSchool = ref('ALL')
 
   /** 进度条动画锚点:拿到 /state 的本地时刻;nowTick 每秒推进(只喂数字与到点对账) */
   const anchorAt = ref(performance.now())
@@ -114,8 +116,10 @@ export function useHomestead() {
   const coins = computed(() => Number(player.value.coins) || 0)
   const points = computed(() => Number(player.value.explorePoints) || 0)
   const power = computed(() => Number(state.value?.power) || 0)
-  /** 穿戴聚合三维(服务端按件折好再求和,右栏属性段直接展示) */
-  const attributeSummary = computed(() => attrsTextOf(state.value?.attrs))
+  /** 穿戴属性摘要(服务端按件折成 stats 表,这里按目录顺序取前三条当招牌 chip) */
+  const attributeSummary = computed(() =>
+    topStats(state.value?.stats, 3).map((row) => ({ id: row.id, label: t(statKey(row.id)), text: row.text })),
+  )
   const combat = computed(() => state.value?.combat || null)
   const attackStyle = computed(() => state.value?.attackType || 'UNARMED')
   const styleName = (type) => t('games.homestead.attackTypes.' + type)
@@ -379,6 +383,18 @@ export function useHomestead() {
         })
       case 'SALVAGE':
         return t('games.homestead.serviceJob.runs.salvageOk', { no, items: items || '—' })
+      case 'GEAR':
+        return t('games.homestead.serviceJob.runs.gearOk', { no, items: items || '—' })
+      case 'TOOL': {
+        const tool = (content.value?.tools || []).find((one) => one.code === target)
+        const name = tool ? toolName(tool, Number(run?.to) || 0) : 'T' + (Number(run?.to) || 0)
+        return t('games.homestead.serviceJob.runs.levelOk', { no, name })
+      }
+      case 'HAND': {
+        const key = 'games.homestead.hands.' + target
+        const name = target && te(key) ? t(key) : 'T' + (Number(run?.to) || 0)
+        return t('games.homestead.serviceJob.runs.levelOk', { no, name })
+      }
       default:
         return items ? t('games.homestead.serviceJob.runs.gain', { no, items }) : ''
     }
@@ -401,6 +417,9 @@ export function useHomestead() {
   const serviceEtaMs = (kind, tier = 1, qty = 1) => serviceEta(serviceTimes.value, kind, tier, qty)
   function etaText(ms) {
     const total = Math.max(0, Math.ceil((Number(ms) || 0) / 1000))
+    if (total >= 86400) {
+      return t('games.homestead.serviceJob.etaDay', { d: Math.floor(total / 86400), h: Math.floor((total % 86400) / 3600) })
+    }
     if (total >= 3600) {
       return t('games.homestead.serviceJob.etaHour', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
     }
@@ -427,8 +446,29 @@ export function useHomestead() {
       const tool = (content.value?.tools || []).find((one) => one.code === code)
       if (tool) return toolName(tool, tierByTool.value[tool.code] || 0) || code
     }
+    if (job.kind === 'TOOL') {
+      const tool = (content.value?.tools || []).find((one) => one.code === code)
+      return tool ? toolName(tool, (tierByTool.value[code] || 0) + 1) || code : code
+    }
+    if (job.kind === 'GEAR') return pickName(gearMap.value[code], locale.value) || code
+    if (job.kind === 'HAND') return t('games.homestead.hands.' + code)
     return itemName(code)
   })
+
+  /** 刚开工那趟服务的预计时长:用服务端冻结的单件毫秒 × 件数,不用前端表重估 */
+  const startedEta = (res) => Number(res?.serviceJob?.perMs || 0) * Number(res?.serviceJob?.qty || 1)
+
+  /** 同一件东西正在读条时的提示(制造与副手共用服务工作位) */
+  function servicePendingText(kind, target) {
+    const job = serviceJob.value
+    if (!job || job.kind !== kind || String(job.target) !== String(target)) return ''
+    const progress = serviceProgress.value
+    return t('games.homestead.workshop.crafting', {
+      done: progress.done,
+      qty: progress.qty,
+      eta: etaText(progress.remainingMs),
+    })
+  }
 
   const buffRows = computed(() =>
     (state.value?.buffs || []).map((buff) => {
@@ -1018,7 +1058,7 @@ export function useHomestead() {
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(tool.craftSkill) >= (step?.requireLevel || tool.requireLevel || 1)
       const siteOk = buildingLevel(step?.workshop) >= (step?.workshopLevel || 0)
-      const pending = projectText('TOOL', tool.code)
+      const pending = projectText('TOOL', tool.code) || servicePendingText('TOOL', tool.code)
       const row = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
       const enhance = Number(row.enhance) || 0
       const wornLevel = Number(row.wornLevel) || 0
@@ -1040,6 +1080,9 @@ export function useHomestead() {
         alternate: alternateCost(step?.alternate, levelOk && siteOk && !pending),
         pending,
         days: step?.days,
+        perMs: Number(step?.perMs) || 0,
+        // 单件读条时长(服务端按档位下发毫秒;老内容没有 perMs 时退回天数文本)
+        eta: step?.perMs ? etaText(step.perMs) : step?.days != null ? t('games.homestead.workshop.days', { n: step.days }) : '',
         gate:
           step?.workshopLevel > 0
             ? t('games.homestead.workshop.siteGate', {
@@ -1119,12 +1162,12 @@ export function useHomestead() {
       recipeEffect: t('games.homestead.hands.effect.' + row.code, {
         n: row.nextBonusBp == null ? row.bonusBp / 100 : row.bonusBp / 100 + '% → +' + row.nextBonusBp / 100,
       }),
-      pending: projectText('TOOL', row.code),
+      pending: projectText('TOOL', row.code) || servicePendingText('HAND', row.code),
       gate: row.level
         ? [
             t('games.homestead.workshop.siteGate', { name: skillName(row.trade), n: row.level }),
             t('games.homestead.workshop.siteGate', { name: pickName(buildingMap.value[row.workshop], locale.value), n: row.workshopLevel }),
-            t('games.homestead.workshop.days', { n: row.days }),
+            row.perMs ? etaText(row.perMs) : t('games.homestead.workshop.days', { n: row.days }),
           ].join(' · ')
         : '',
       cost: row.materials ? costTextOf(row) : '',
@@ -1164,7 +1207,8 @@ export function useHomestead() {
         steps: (row.steps || []).map((step) => ({
           pieces: Number(step.pieces) || 0,
           active: !!step.active,
-          text: effectsText(step.effects),
+          // 套装档位现在既有生活效果也有战斗属性,两段拼一行展示
+          text: [effectsText(step.effects), attrsTextOf(step.stats)].filter(Boolean).join(' · '),
         })),
       }
     }),
@@ -1194,14 +1238,15 @@ export function useHomestead() {
     loadoutNames.value[index] = value
   }
 
-  /** 三维展示:攻/防/血都由服务端按件算好,界面只拼一行 */
-  function attrsTextOf(attrs) {
-    if (!attrs) return ''
-    const atk = Number(attrs.atk) || 0
-    const def = Number(attrs.def) || 0
-    const hp = Number(attrs.hp) || 0
-    if (!atk && !def && !hp) return ''
-    return t('games.homestead.gear.attrsShort', { atk, def, hp })
+  /**
+   * 属性摘要:stats 是服务端下发的「属性 id → 数值」表(键名与 CombatStat 同名,顺序即目录顺序)。
+   * limit 只影响装备页那一行招牌,详情/套装里给全量。
+   */
+  function attrsTextOf(stats, limit = 99) {
+    if (!stats) return ''
+    const rows = topStats(stats, limit)
+    if (!rows.length) return ''
+    return rows.map((row) => t(statKey(row.id)) + ' ' + row.text).join(listSep.value)
   }
 
   /** 分解产出按品质倍率折算,和后端 HomesteadLoot.dismantle 同一口径(只用于预览) */
@@ -1271,6 +1316,7 @@ export function useHomestead() {
         code: row.code,
         name: pickName(def, locale.value),
         family: def.slot,
+        school: row.school || def.school || 'COMMON',
         bagTiers,
         carryTier: row.carryTier,
         carryBonusBp: row.carryBonusBp,
@@ -1312,7 +1358,7 @@ export function useHomestead() {
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
         affixText: bagTiers ? '' : (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
-        attrsText: bagTiers ? '' : attrsTextOf(row.attrs),
+        attrsText: bagTiers ? '' : attrsTextOf(row.stats),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
         // 卖价只认服务端下发的 sellPrice(阶层 × 品质 × 强化,含卖价加成),前端不重算
@@ -1332,6 +1378,7 @@ export function useHomestead() {
   const gearRows = computed(() =>
     gearInstRows.value
       .filter((row) => filterFamily.value === 'ALL' || row.family === filterFamily.value)
+      .filter((row) => filterSchool.value === 'ALL' || row.school === filterSchool.value)
       .sort((a, b) => b.power - a.power || a.id - b.id),
   )
 
@@ -1377,11 +1424,23 @@ export function useHomestead() {
     runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
   }
 
+  /** 一次能排多少件:铜板与材料共同封顶(至少 1;服务端逐件扣料,断料会停在已做件数上) */
+  function craftMaxQty(step, coins, inventory) {
+    if (!step) return 1
+    let max = 999
+    if (Number(step.coins) > 0) max = Math.min(max, Math.floor(Number(coins) / Number(step.coins)))
+    for (const need of step.materials || []) {
+      const have = Number(inventory?.[need.item]) || 0
+      max = Math.min(max, Math.floor(have / Math.max(1, Number(need.qty) || 1)))
+    }
+    return Math.max(1, max)
+  }
+
   const craftRows = computed(() =>
     (content.value?.equipment || [])
       .filter((def) => def.craft)
       .map((def) => {
-        const pending = projectText('CRAFT', def.code)
+        const pending = projectText('CRAFT', def.code) || servicePendingText('GEAR', def.code)
         const bandOk = (def.band || 1) <= research.value.tier
         const craftable = !!def.craft
         const gap = costGap(def.craft, coins.value, inventory.value)
@@ -1406,6 +1465,11 @@ export function useHomestead() {
           lackText: craftable ? lackTextOf(gap) : '',
           pending,
           days: def.days,
+          band: def.band || 1,
+          perMs: Number(def.perMs) || 0,
+          // 单件读条时长与服务端冻结的开工件数
+          eta: def.perMs ? etaText(def.perMs) : def.days != null ? t('games.homestead.workshop.days', { n: def.days }) : '',
+          maxQty: craftMaxQty(def.craft, coins.value, inventory.value),
           gate: t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
           skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
           ok: craftable && gap.ok && levelOk && !pending && bandOk,
@@ -2313,9 +2377,15 @@ export function useHomestead() {
     const res = await runOp((key) => homesteadApi.redeemFind(token, target, key))
     if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1))
   }
-  const craftTool = (code, useFind = false) => {
+  // 制造都要读条:开工只占工作位,每做完一件才扣料入账;工具/副手一件一阶,装备可一次排多件
+  const craftTool = async (code, useFind = false) => {
     const tier = tierByTool.value[code] || 0
-    return runOp((key) => homesteadApi.tool(code, key, tier, useFind))
+    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind))
+    if (res) {
+      const name = toolRows.value.find((row) => row.code === code)?.name || code
+      noticeStarted('TOOL', name, startedEta(res))
+    }
+    return res
   }
   const upgradeBuilding = (code, useFind = false) => {
     const level = buildingLevel(code)
@@ -2323,7 +2393,11 @@ export function useHomestead() {
   }
 
   // ---------- 装备 ----------
-  const craftGear = (code, useFind = false) => runOp((key) => homesteadApi.craftGear(code, key, useFind))
+  const craftGear = async (code, useFind = false, qty = 1) => {
+    const res = await runOp((key) => homesteadApi.craftGear(code, key, useFind, qty))
+    if (res) noticeStarted('GEAR', pickName(gearMap.value[code], locale.value) || code, startedEta(res))
+    return res
+  }
   /** 强化一手:开工占工作位,走完才掷点扣费改等级;结果随完成回执来 */
   const enhanceGear = async (row, materials = [], minProtectLevel = 0) => {
     const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel))
@@ -2338,7 +2412,11 @@ export function useHomestead() {
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
   const wearGear = (row, slot = '') => runOp((key) => homesteadApi.wear(slot, row.id, key))
   const selectHand = (slot) => runOp((key) => homesteadApi.selectHand(slot, key))
-  const craftWorkHand = (row) => runOp((key) => homesteadApi.tool(row.code, key, row.rank, false))
+  const craftWorkHand = async (row) => {
+    const res = await runOp((key) => homesteadApi.tool(row.code, key, row.rank, false))
+    if (res) noticeStarted('HAND', row.name, startedEta(res))
+    return res
+  }
   const unwearSlot = (slot) => runOp((key) => homesteadApi.wear(slot.code, null, key))
   const unwearInstance = (row) => runOp((key) => homesteadApi.wear(row.wornSlot, null, key))
   const toggleLock = (row) => runOp((key) => homesteadApi.lockGear(row.id, !row.locked, key))
@@ -2846,6 +2924,8 @@ export function useHomestead() {
     pane,
     selectedSkill,
     filterFamily,
+    filterSchool,
+    gearSchools: GEAR_SCHOOLS,
     offlineOpen,
     offlineInfo,
     reportOpen,

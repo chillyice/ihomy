@@ -396,6 +396,21 @@
         "WHT"
       ]
     },
+    "HAWORTHIA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED",
+        "VGT",
+        "RDN"
+      ],
+      "COLOR": [
+        "GRN",
+        "SLV",
+        "PUR",
+        "BRN"
+      ]
+    },
     "IVY": {
       "FLOWER_FORM": [],
       "FOLIAGE": [
@@ -470,6 +485,36 @@
         "RED",
         "PNK",
         "WHT"
+      ]
+    },
+    "AFRICAN_VIOLET": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK",
+        "BLU",
+        "PUR",
+        "BPL",
+        "WSP"
+      ]
+    },
+    "ASPARAGUS_FERN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED",
+        "GED"
+      ],
+      "COLOR": [
+        "GRN",
+        "YGR"
       ]
     },
     "VIOLA": {
@@ -564,6 +609,62 @@
       "COLOR": [
         "YLW",
         "WHT"
+      ]
+    },
+    "CALATHEA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "WED",
+        "ALB",
+        "RDN",
+        "PLE",
+        "SED"
+      ],
+      "COLOR": [
+        "GRN",
+        "WHT",
+        "PUR"
+      ]
+    },
+    "MONSTERA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "ALB",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "DGR"
+      ]
+    },
+    "MAIDENHAIR": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "GED",
+        "CRL"
+      ],
+      "COLOR": [
+        "GRN",
+        "YGR"
+      ]
+    },
+    "PEACE_LILY": {
+      "FLOWER_FORM": [
+        "SGL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "CRM",
+        "GRN"
       ]
     },
     "RADISH": {
@@ -691,6 +792,20 @@
         "PNK"
       ]
     },
+    "KALE": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "PLE",
+        "VGT",
+        "CRL"
+      ],
+      "COLOR": [
+        "GRN",
+        "PUR",
+        "SLV"
+      ]
+    },
     "MUSTARD": {
       "FLOWER_FORM": [],
       "FOLIAGE": [
@@ -763,6 +878,35 @@
       ],
       "COLOR": [
         "GRN",
+        "PUR"
+      ]
+    },
+    "CHIMONANTHUS": {
+      "FLOWER_FORM": [
+        "SGL",
+        "DBL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "GED"
+      ],
+      "COLOR": [
+        "YLW",
+        "WHT",
+        "GLD"
+      ]
+    },
+    "SNOW_PEA": {
+      "FLOWER_FORM": [
+        "SGL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK",
         "PUR"
       ]
     },
@@ -889,6 +1033,50 @@
       "COLOR": [
         "GRN",
         "RED"
+      ]
+    },
+    "FITTONIA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "RDN",
+        "WED"
+      ],
+      "COLOR": [
+        "GRN",
+        "RED",
+        "PNK",
+        "WHT"
+      ]
+    },
+    "CHRISTMAS_CACTUS": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "CRL"
+      ],
+      "COLOR": [
+        "RED",
+        "PNK",
+        "WHT",
+        "ORG",
+        "PUR"
+      ]
+    },
+    "CYCLAMEN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "PNK",
+        "RED",
+        "PUR",
+        "BPL"
       ]
     },
     "CORN": {
@@ -1036,6 +1224,42 @@
         "WHT"
       ]
     },
+    "BAMBOO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "GED",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "YGR",
+        "TAN"
+      ]
+    },
+    "HEMP": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "YGR"
+      ]
+    },
+    "GARLIC": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED"
+      ],
+      "COLOR": [
+        "WHT",
+        "CRM",
+        "PUR"
+      ]
+    },
     "SESAME": {
       "FLOWER_FORM": [],
       "FOLIAGE": [
@@ -1132,6 +1356,33 @@
         "BGY"
       ]
     },
+    "COTTON": {
+      "FLOWER_FORM": [
+        "SGL"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "WHT",
+        "CRM",
+        "PNK"
+      ]
+    },
+    "WILLOW": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "WED",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "SLV",
+        "GLD"
+      ]
+    },
     "TEA": {
       "FLOWER_FORM": [],
       "FOLIAGE": [
@@ -1213,6 +1464,32 @@
         "PUR",
         "BPL",
         "WHT"
+      ]
+    },
+    "RATTAN": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "GED"
+      ],
+      "COLOR": [
+        "GRN",
+        "TAN",
+        "BRN"
+      ]
+    },
+    "REED": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "GED",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "TAN",
+        "SLV"
       ]
     },
     "COFFEE": {
@@ -1369,6 +1646,62 @@
       "COLOR": [
         "WHT",
         "YLW"
+      ]
+    },
+    "INDIGO": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "PLE"
+      ],
+      "COLOR": [
+        "BLU",
+        "PUR",
+        "GRN"
+      ]
+    },
+    "GOURD": {
+      "FLOWER_FORM": [
+        "RND",
+        "FLT",
+        "NCK"
+      ],
+      "FOLIAGE": [
+        "GRN",
+        "VGT"
+      ],
+      "COLOR": [
+        "GRN",
+        "YLW",
+        "ORG",
+        "CRM"
+      ]
+    },
+    "VANILLA": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "GED"
+      ],
+      "COLOR": [
+        "CRM",
+        "YLW",
+        "GRN"
+      ]
+    },
+    "GINGER": {
+      "FLOWER_FORM": [],
+      "FOLIAGE": [
+        "GRN",
+        "VGT",
+        "GED"
+      ],
+      "COLOR": [
+        "YLW",
+        "GRN",
+        "CRM"
       ]
     }
   }

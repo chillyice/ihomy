@@ -44,7 +44,10 @@
         </div>
         <div class="hs-gear-power">
           <b>{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
-          <span v-if="attributeSummary">{{ attributeSummary }}</span>
+          <span v-for="stat in attributeSummary" :key="stat.id" class="hs-power-chip">
+            <small>{{ stat.label }}</small
+            ><b>{{ stat.text }}</b>
+          </span>
         </div>
         <div class="hs-auto">
           <span class="hs-auto-label">{{ $t('games.homestead.gear.autoLabel') }}</span>
@@ -231,6 +234,16 @@
             >
               <option value="ALL">{{ $t('games.homestead.gear.all') }}</option>
               <option v-for="family in gearFamilies" :key="family" :value="family">{{ slotName(family) }}</option>
+            </select>
+            <select
+              :value="filterSchool"
+              :aria-label="$t('games.homestead.gear.school')"
+              @change="$emit('update:filterSchool', $event.target.value)"
+            >
+              <option value="ALL">{{ $t('games.homestead.gear.schoolAll') }}</option>
+              <option v-for="school in gearSchools" :key="school" :value="school">
+                {{ $t('games.homestead.school.' + school) }}
+              </option>
             </select>
           </header>
           <p v-if="sellTotal?.count" class="hs-stock-value" :title="$t('games.homestead.gear.sellTotalHint')">
@@ -498,7 +511,7 @@ const bandName = (tier) => {
 
 const props = defineProps({
   itemName: { type: Function, required: true },
-  attributeSummary: String,
+  attributeSummary: { type: Array, default: () => [] },
   AUTO_FOCUS: { type: Array, default: () => [] },
   applyLoadout: Function,
   ascendCostText: String,
@@ -521,7 +534,9 @@ const props = defineProps({
   crownSetCostText: String,
   dismantleGear: Function,
   filterFamily: { type: String, default: 'ALL' },
+  filterSchool: { type: String, default: 'ALL' },
   gearFamilies: { type: Array, default: () => [] },
+  gearSchools: { type: Array, default: () => [] },
   gearInstRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },
   loadoutFree: { type: Number, default: 2 },
@@ -556,7 +571,7 @@ const props = defineProps({
   wearGear: Function,
   workHands: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['update:filterFamily', 'update:ascendPanel', 'inspect', 'enhance'])
+const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'inspect', 'enhance'])
 
 const inventoryGroups = computed(() => groupGear(props.gearRows))
 const selectedSlot = ref('')

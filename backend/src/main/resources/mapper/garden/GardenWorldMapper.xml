@@ -46,4 +46,12 @@
                OR JSON_UNQUOTE(JSON_EXTRACT(settings, '$.warned_date')) &lt;&gt; CAST(#{date} AS CHAR))
     </update>
 
+    <!-- 天气历史(玩法稿 §8.2 状态异常判「连续几天」的唯一输入):覆盖写整个数组。
+         CAST(... AS JSON) 让 JSON_SET 写入的是数组而不是字符串;每日 23:55 落当天一行 -->
+    <update id="saveWeatherHistory">
+        UPDATE games.garden_world
+        SET settings = JSON_SET(COALESCE(settings, '{}'), '$.weather_history', CAST(#{json} AS JSON))
+        WHERE id = #{familyId}
+    </update>
+
 </mapper>

@@ -1,0 +1,802 @@
+{
+  "comment": "品种层(玩法稿 §5.2.2):同物种下的园艺品种,形态继承父种,只写差异——季节倍率 / 售价 / 变体池子集三处可覆写,其余一律从父种抄。**只收「现实里是独立物种或独立栽培品种群」的条目**;仅颜色/花纹/皮色/株型/大小不同的那些不进这里,归 traits.json 当性状(跨形态表现,靠杂交获得)。outlet 是 §5.2.2 的准入条件(答不出为什么种它就不该存在)。",
+  "cultivars": [
+    {
+      "code": "CACT_GOLDEN",
+      "name": "金琥",
+      "parent": "CACTUS",
+      "fruit_price": 18,
+      "seed_price": 14,
+      "outlet": "球体带金刺,不用天天管:桌面「忘了浇也活着」的一盆"
+    },
+    {
+      "code": "CACT_PINK",
+      "name": "绯花玉",
+      "parent": "CACTUS",
+      "fruit_price": 15,
+      "seed_price": 13,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "开花最勤的球:夏末那几天给一点颜色"
+    },
+    {
+      "code": "MINT_PEPPER",
+      "name": "胡椒薄荷",
+      "parent": "MINT",
+      "fruit_price": 7,
+      "seed_price": 11,
+      "outlet": "凉味最冲的一支:夏天泡水、做菜都用它"
+    },
+    {
+      "code": "MINT_APPLE",
+      "name": "苹果薄荷",
+      "parent": "MINT",
+      "fruit_price": 7,
+      "seed_price": 11,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN"
+        ]
+      },
+      "outlet": "果香、不冲:给不喝薄荷茶的家人"
+    },
+    {
+      "code": "LETTUCE_BUTTER",
+      "name": "奶油生菜",
+      "parent": "LETTUCE",
+      "fruit_price": 16,
+      "seed_price": 22,
+      "season_mult": 1.1,
+      "outlet": "叶片软、苦味低:沙拉生吃"
+    },
+    {
+      "code": "LETTUCE_ROMAINE",
+      "name": "罗马生菜",
+      "parent": "LETTUCE",
+      "fruit_price": 18,
+      "seed_price": 23,
+      "outlet": "直立长叶、脆:涮锅与凯撒沙拉"
+    },
+    {
+      "code": "BASIL_SWEET",
+      "name": "甜罗勒",
+      "parent": "BASIL",
+      "fruit_price": 16,
+      "seed_price": 22,
+      "outlet": "青酱的正统原料:番茄的伴生邻居"
+    },
+    {
+      "code": "BASIL_THAI",
+      "name": "泰国罗勒",
+      "parent": "BASIL",
+      "fruit_price": 19,
+      "seed_price": 24,
+      "season_mult": 0.95,
+      "variant_values": {
+        "COLOR": [
+          "GRN",
+          "PUR"
+        ]
+      },
+      "outlet": "八角香气:咖喱与热炒"
+    },
+    {
+      "code": "THYME_FRENCH",
+      "name": "法国百里香",
+      "parent": "THYME",
+      "fruit_price": 17,
+      "seed_price": 22,
+      "outlet": "香气最正:烤鸡与炖菜"
+    },
+    {
+      "code": "THYME_LEMON",
+      "name": "柠檬百里香",
+      "parent": "THYME",
+      "fruit_price": 18,
+      "seed_price": 23,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "SED"
+        ]
+      },
+      "outlet": "柠檬香、更柔和:鱼与甜点"
+    },
+    {
+      "code": "STRAWBERRY_BENIHOPPE",
+      "name": "红颜",
+      "parent": "STRAWBERRY",
+      "fruit_price": 20,
+      "seed_price": 24,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "PNK"
+        ]
+      },
+      "outlet": "果大、酸甜平衡:家庭草莓的首选"
+    },
+    {
+      "code": "STRAWBERRY_AKIHIME",
+      "name": "章姬",
+      "parent": "STRAWBERRY",
+      "fruit_price": 21,
+      "seed_price": 26,
+      "variant_values": {
+        "COLOR": [
+          "RED"
+        ]
+      },
+      "outlet": "更软更甜、不耐放:摘下来就吃"
+    },
+    {
+      "code": "TULIP_DARWIN",
+      "name": "达尔文郁金香",
+      "parent": "TULIP",
+      "fruit_price": 48,
+      "seed_price": 48,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "YLW"
+        ]
+      },
+      "outlet": "花大、杆硬:窗台切花的经典"
+    },
+    {
+      "code": "TULIP_TRIUMPH",
+      "name": "胜利郁金香",
+      "parent": "TULIP",
+      "fruit_price": 46,
+      "seed_price": 48,
+      "variant_values": {
+        "COLOR": [
+          "WHT",
+          "PUR"
+        ]
+      },
+      "outlet": "中杆整齐、颜色多:一排摆开"
+    },
+    {
+      "code": "ROSE_PIERRE",
+      "name": "龙沙宝石",
+      "parent": "ROSE",
+      "fruit_price": 64,
+      "seed_price": 78,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "DBL",
+          "HGC"
+        ]
+      },
+      "outlet": "藤本大花、外白内粉:院子的「一季主角」"
+    },
+    {
+      "code": "ROSE_JUICE",
+      "name": "果汁阳台",
+      "parent": "ROSE",
+      "fruit_price": 55,
+      "seed_price": 69,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "PNK",
+          "RED"
+        ]
+      },
+      "outlet": "小株勤花、橙粉渐变:窗台也能开"
+    },
+    {
+      "code": "GERANIUM_UPRIGHT",
+      "name": "直立天竺葵",
+      "parent": "GERANIUM",
+      "fruit_price": 39,
+      "seed_price": 44,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "BLL"
+        ]
+      },
+      "outlet": "花球立起来:花箱中景"
+    },
+    {
+      "code": "GERANIUM_IVY",
+      "name": "垂吊天竺葵",
+      "parent": "GERANIUM",
+      "fruit_price": 41,
+      "seed_price": 46,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "PND"
+        ]
+      },
+      "outlet": "藤性垂下来:挂盆与栏杆"
+    },
+    {
+      "code": "PETUNIA_WAVE",
+      "name": "波浪矮牵牛",
+      "parent": "PETUNIA",
+      "fruit_price": 42,
+      "seed_price": 48,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "PNK",
+          "PUR"
+        ]
+      },
+      "outlet": "会自己铺开的一整片:花箱满铺"
+    },
+    {
+      "code": "PETUNIA_SUPER",
+      "name": "超级矮牵牛",
+      "parent": "PETUNIA",
+      "fruit_price": 39,
+      "seed_price": 44,
+      "outlet": "株型紧凑、雨打不散:窗台小盆"
+    },
+    {
+      "code": "NARCISSUS_ZHANGZHOU",
+      "name": "漳州水仙",
+      "parent": "NARCISSUS",
+      "fruit_price": 57,
+      "seed_price": 58,
+      "season_mult": 1.1,
+      "outlet": "球大花多、香得远:冬天的年花"
+    },
+    {
+      "code": "NARCISSUS_TRUMPET",
+      "name": "喇叭水仙",
+      "parent": "NARCISSUS",
+      "fruit_price": 51,
+      "seed_price": 53,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "SGL"
+        ]
+      },
+      "outlet": "副冠像小喇叭:比漳州水仙更耐寒"
+    },
+    {
+      "code": "TOMATO_CHERRY",
+      "name": "樱桃番茄",
+      "parent": "TOMATO",
+      "fruit_price": 44,
+      "seed_price": 66,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "YLW"
+        ]
+      },
+      "outlet": "小果成串、边摘边吃:阳台零嘴"
+    },
+    {
+      "code": "TOMATO_ROMA",
+      "name": "罗马番茄",
+      "parent": "TOMATO",
+      "fruit_price": 50,
+      "seed_price": 72,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN"
+        ],
+        "COLOR": [
+          "RED",
+          "PUR"
+        ]
+      },
+      "outlet": "长果、肉厚籽少:熬酱与烤"
+    },
+    {
+      "code": "CHILI_BIRD",
+      "name": "朝天椒",
+      "parent": "CHILI",
+      "fruit_price": 62,
+      "seed_price": 69,
+      "variant_values": {
+        "COLOR": [
+          "RED"
+        ]
+      },
+      "outlet": "小尖椒、辣度集中:晒干挂一串"
+    },
+    {
+      "code": "CHILI_BELL",
+      "name": "灯笼椒",
+      "parent": "CHILI",
+      "fruit_price": 55,
+      "seed_price": 66,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "YLW"
+        ]
+      },
+      "outlet": "不辣、肉厚:给孩子吃的那一盘"
+    },
+    {
+      "code": "POTATO_SHEPODY",
+      "name": "夏波蒂",
+      "parent": "POTATO",
+      "fruit_price": 48,
+      "seed_price": 63,
+      "outlet": "薯形大、粉质:薯条与烤土豆"
+    },
+    {
+      "code": "GRAPE_SHINE",
+      "name": "阳光玫瑰",
+      "parent": "GRAPE",
+      "fruit_price": 66,
+      "seed_price": 84,
+      "variant_values": {
+        "COLOR": [
+          "GRN"
+        ]
+      },
+      "outlet": "玫瑰香、无籽:一串就够一家人分"
+    },
+    {
+      "code": "GRAPE_KYOHO",
+      "name": "巨峰",
+      "parent": "GRAPE",
+      "fruit_price": 57,
+      "seed_price": 72,
+      "variant_values": {
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "大粒、酸甜浓:家庭葡萄的稳妥款"
+    },
+    {
+      "code": "BEAN_POLE",
+      "name": "架豆",
+      "parent": "BEAN",
+      "fruit_price": 51,
+      "seed_price": 66,
+      "outlet": "爬架结荚、越摘越多:院子的夏菜"
+    },
+    {
+      "code": "BEAN_OIL",
+      "name": "油豆",
+      "parent": "BEAN",
+      "fruit_price": 55,
+      "seed_price": 69,
+      "outlet": "豆荚油亮、炖得烂:东北做法"
+    },
+    {
+      "code": "CAMELLIA_RED",
+      "name": "赤丹",
+      "parent": "CAMELLIA",
+      "fruit_price": 74,
+      "seed_price": 85,
+      "variant_values": {
+        "COLOR": [
+          "RED"
+        ]
+      },
+      "outlet": "正红重瓣:冬末的一树红"
+    },
+    {
+      "code": "CAMELLIA_EIGHTEEN",
+      "name": "十八学士",
+      "parent": "CAMELLIA",
+      "fruit_price": 84,
+      "seed_price": 92,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "DBL"
+        ]
+      },
+      "outlet": "花瓣层层、文气:老桩山茶的名品"
+    },
+    {
+      "code": "CHIMONANTHUS_SUXIN",
+      "name": "素心蜡梅",
+      "parent": "CHIMONANTHUS",
+      "fruit_price": 115,
+      "seed_price": 172,
+      "variant_values": {
+        "COLOR": [
+          "YLW"
+        ]
+      },
+      "outlet": "花心纯黄、香最清:一枝插瓶满屋香"
+    },
+    {
+      "code": "CHIMONANTHUS_QINGKOU",
+      "name": "磬口蜡梅",
+      "parent": "CHIMONANTHUS",
+      "fruit_price": 125,
+      "seed_price": 180,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "DBL"
+        ]
+      },
+      "outlet": "花瓣内扣像磬口:老园子的冬花"
+    },
+    {
+      "code": "POPPY_ICELAND",
+      "name": "冰岛虞美人",
+      "parent": "POPPY",
+      "fruit_price": 76,
+      "seed_price": 132,
+      "variant_values": {
+        "COLOR": [
+          "WHT",
+          "ORG"
+        ]
+      },
+      "outlet": "无毛茎、花色柔:春天的野趣"
+    },
+    {
+      "code": "POPPY_SHIRLEY",
+      "name": "雪莉虞美人",
+      "parent": "POPPY",
+      "fruit_price": 82,
+      "seed_price": 138,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "ORG"
+        ]
+      },
+      "outlet": "红瓣黑心:一片就够醒目"
+    },
+    {
+      "code": "LOTUS_PINK",
+      "name": "粉霞碗莲",
+      "parent": "LOTUS",
+      "fruit_price": 37,
+      "seed_price": 44,
+      "variant_values": {
+        "COLOR": [
+          "PNK",
+          "RED"
+        ]
+      },
+      "outlet": "小缸就开花:夏天的窗台水面"
+    },
+    {
+      "code": "LOTUS_BAIYANGDIAN",
+      "name": "白洋淀碗莲",
+      "parent": "LOTUS",
+      "fruit_price": 40,
+      "seed_price": 46,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "白花大瓣:缸里的一朵云"
+    },
+    {
+      "code": "VENUS_RED_DRAGON",
+      "name": "红龙",
+      "parent": "VENUS",
+      "fruit_price": 42,
+      "seed_price": 48,
+      "variant_values": {
+        "FOLIAGE": [
+          "RDN"
+        ]
+      },
+      "outlet": "全株泛红:捕蝇草里最上镜的"
+    },
+    {
+      "code": "VENUS_GREEN",
+      "name": "绿龙",
+      "parent": "VENUS",
+      "fruit_price": 38,
+      "seed_price": 46,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN"
+        ]
+      },
+      "outlet": "绿夹红齿:生长更稳"
+    },
+    {
+      "code": "AIRPLANT_ELF",
+      "name": "小精灵",
+      "parent": "AIR_PLANT",
+      "fruit_price": 180,
+      "seed_price": 230,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "ALB"
+        ]
+      },
+      "outlet": "拇指大的一团:不用土,摆在石头上"
+    },
+    {
+      "code": "AIRPLANT_KING",
+      "name": "霸王",
+      "parent": "AIR_PLANT",
+      "fruit_price": 225,
+      "seed_price": 280,
+      "season_mult": 0.95,
+      "outlet": "叶片张开像冠:缸景的视觉中心"
+    },
+    {
+      "code": "FERN_BOSTON",
+      "name": "波斯顿蕨",
+      "parent": "FERN",
+      "fruit_price": 37,
+      "seed_price": 44,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "VGT"
+        ]
+      },
+      "outlet": "垂叶密、耐阴:挂盆的绿帘"
+    },
+    {
+      "code": "FERN_BIRDNEST",
+      "name": "鸟巢蕨",
+      "parent": "FERN",
+      "fruit_price": 40,
+      "seed_price": 46,
+      "outlet": "叶丛像鸟巢:缸里的附生层"
+    },
+    {
+      "code": "CORN_SWEET",
+      "name": "甜玉米",
+      "parent": "CORN",
+      "fruit_price": 31,
+      "seed_price": 144,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "YLW",
+          "WHT"
+        ]
+      },
+      "outlet": "现掰现煮:夏天的甜"
+    },
+    {
+      "code": "CORN_WAXY",
+      "name": "糯玉米",
+      "parent": "CORN",
+      "fruit_price": 29,
+      "seed_price": 132,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "糯、有嚼劲:冻起来冬天吃"
+    },
+    {
+      "code": "PUMPKIN_BEIBEI",
+      "name": "贝贝南瓜",
+      "parent": "PUMPKIN",
+      "fruit_price": 195,
+      "seed_price": 150,
+      "season_mult": 1.1,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "RND"
+        ]
+      },
+      "outlet": "小个、粉糯:一顿一个"
+    },
+    {
+      "code": "PUMPKIN_BUTTER",
+      "name": "奶油南瓜",
+      "parent": "PUMPKIN",
+      "fruit_price": 180,
+      "seed_price": 138,
+      "variant_values": {
+        "COLOR": [
+          "ORG",
+          "GRN"
+        ]
+      },
+      "outlet": "奶油质、做汤:秋天的浓汤"
+    },
+    {
+      "code": "BLUEBERRY_BLUE",
+      "name": "蓝丰",
+      "parent": "BLUEBERRY",
+      "fruit_price": 108,
+      "seed_price": 138,
+      "variant_values": {
+        "COLOR": [
+          "BLU"
+        ]
+      },
+      "outlet": "果大、抗寒:北方院子的蓝莓"
+    },
+    {
+      "code": "BLUEBERRY_NORTHLAND",
+      "name": "北陆",
+      "parent": "BLUEBERRY",
+      "fruit_price": 103,
+      "seed_price": 132,
+      "variant_values": {
+        "COLOR": [
+          "BLU",
+          "PUR"
+        ]
+      },
+      "outlet": "更耐寒、早熟:冷一点也能种"
+    },
+    {
+      "code": "LAVENDER_UK",
+      "name": "英国薰衣草",
+      "parent": "LAVENDER",
+      "fruit_price": 100,
+      "seed_price": 144,
+      "variant_values": {
+        "COLOR": [
+          "PUR",
+          "BPL"
+        ]
+      },
+      "outlet": "香最正、做干花:窗台的一束紫"
+    },
+    {
+      "code": "LAVENDER_FR",
+      "name": "法国薰衣草",
+      "parent": "LAVENDER",
+      "fruit_price": 92,
+      "seed_price": 132,
+      "variant_values": {
+        "COLOR": [
+          "PUR",
+          "WHT"
+        ]
+      },
+      "outlet": "花期长、耐热:院子的紫边"
+    },
+    {
+      "code": "SUNFLOWER_TEDDY",
+      "name": "泰迪熊",
+      "parent": "SUNFLOWER",
+      "fruit_price": 8,
+      "seed_price": 12,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "DBL"
+        ]
+      },
+      "outlet": "重瓣毛茸茸:孩子最喜欢的一朵"
+    },
+    {
+      "code": "SUNFLOWER_BLACKOIL",
+      "name": "黑油葵",
+      "parent": "SUNFLOWER",
+      "fruit_price": 7,
+      "seed_price": 11,
+      "variant_values": {
+        "COLOR": [
+          "YLW"
+        ]
+      },
+      "outlet": "籽大出油多:收一盘瓜子"
+    },
+    {
+      "code": "ORCHID_SPRING",
+      "name": "春兰",
+      "parent": "ORCHID",
+      "fruit_price": 65,
+      "seed_price": 72,
+      "variant_values": {
+        "COLOR": [
+          "WHT",
+          "PUR"
+        ]
+      },
+      "outlet": "早春一箭、香清:案头的年花"
+    },
+    {
+      "code": "ORCHID_SUMMER",
+      "name": "建兰",
+      "parent": "ORCHID",
+      "fruit_price": 60,
+      "seed_price": 69,
+      "variant_values": {
+        "COLOR": [
+          "WHT",
+          "YLW",
+          "RED"
+        ]
+      },
+      "outlet": "夏秋开花、好养:新手的第一盆兰"
+    },
+    {
+      "code": "AZALEA_SPRING",
+      "name": "春鹃",
+      "parent": "AZALEA",
+      "fruit_price": 64,
+      "seed_price": 77,
+      "variant_values": {
+        "COLOR": [
+          "RED",
+          "PNK"
+        ]
+      },
+      "outlet": "春天一树、花密:院子的春色"
+    },
+    {
+      "code": "AZALEA_SUMMER",
+      "name": "夏鹃",
+      "parent": "AZALEA",
+      "fruit_price": 70,
+      "seed_price": 80,
+      "variant_values": {
+        "COLOR": [
+          "PUR",
+          "WHT"
+        ]
+      },
+      "outlet": "夏初补花:和春鹃接上"
+    },
+    {
+      "code": "HYDANGEA_ENDLESS",
+      "name": "无尽夏",
+      "parent": "HYDANGEA",
+      "fruit_price": 62,
+      "seed_price": 72,
+      "season_mult": 1.1,
+      "variant_values": {
+        "COLOR": [
+          "BLU",
+          "PNK"
+        ]
+      },
+      "outlet": "新枝开花、能开一夏:院子的蓝"
+    },
+    {
+      "code": "HYDANGEA_TEMARI",
+      "name": "花手鞠",
+      "parent": "HYDANGEA",
+      "fruit_price": 65,
+      "seed_price": 75,
+      "variant_values": {
+        "FLOWER_FORM": [
+          "BLL"
+        ]
+      },
+      "outlet": "球花更圆、瓣更厚:一朵就是一束"
+    },
+    {
+      "code": "COFFEE_ARABICA",
+      "name": "阿拉比卡",
+      "parent": "COFFEE",
+      "fruit_price": 208,
+      "seed_price": 250,
+      "variant_values": {
+        "COLOR": [
+          "GRN",
+          "RFR"
+        ]
+      },
+      "outlet": "香细、酸亮:手冲的方向"
+    },
+    {
+      "code": "COFFEE_ROBUSTA",
+      "name": "罗布斯塔",
+      "parent": "COFFEE",
+      "fruit_price": 176,
+      "seed_price": 210,
+      "variant_values": {
+        "COLOR": [
+          "RFR"
+        ]
+      },
+      "outlet": "苦强、耐病:浓缩与练习"
+    }
+  ]
+}

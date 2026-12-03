@@ -38,63 +38,9 @@ const opponents = [
   ['LUOTIAN_RITE','九幽玄魄','Nether sovereign','THRUST METAL','WATER THROW','MAGIC','THRUST'],
 ]
 
-const weapons = [
-  ['THRUST','短矛','Spear','SMITH','DEER_ANTLER'],
-  ['BASH','圆盾','Round shield','CRAFT','TIGER_BONE'],
-  ['SLASH','长刀','Sabre','SMITH','WOLF_FANG'],
-  ['METAL','鸣金铃','Metal chime','SMITH','BRONZE_BELL'],
-  ['WOOD','青枝杖','Greenwood staff','CRAFT','PEACH_NAIL'],
-  ['WATER','潮纹珠','Tide pearl','ALCHEMY','YIN_JADE'],
-  ['FIRE','引火符','Ember talisman','ALCHEMY','SOUL_FIRE'],
-  ['EARTH','镇土印','Earth seal','CRAFT','DEMON_CRYSTAL'],
-  ['BOW','竹背弓','Bamboo bow','CRAFT','PHEASANT_FEATHER'],
-  ['CROSSBOW','机弩','Crossbow','CRAFT','WATCH_TALISMAN'],
-  ['THROW','飞环','Throwing ring','SMITH','LEOPARD_HIDE'],
-]
-
-export function populateCombat(actions, slots) {
+export function populateCombat(actions) {
   for (const [code, name, nameEn, weak, tough, dodge, move] of opponents) {
     const { battle } = actions.find(action => action.code === code)
     Object.assign(battle, { name, name_en: nameEn, weak: weak.split(' '), tough: tough.split(' '), dodge, move })
-  }
-  const bands = [
-    {level: 1, code: 'APPRENTICE_', title: '', en: '', power: 3, coins: 40},
-    {level: 37, code: 'HONED_', title: '精制', en: 'Fine ', power: 40, coins: 12000},
-    {level: 75, code: 'MASTER_', title: '上品', en: 'Masterwork ', power: 65, coins: 54000},
-    {level: 100, code: 'HEIRLOOM_', title: '传世', en: 'Heirloom ', power: 90, coins: 160000},
-  ]
-  const combatPower = { 37: 250, 75: 400, 100: 600 }
-  const starter = slots.find(row => row.code === 'STONE_KNIFE')
-  const steel = slots.find(row => row.code === 'STEEL_SWORD')
-  const generated = new Set(bands.flatMap(band => weapons.map(([type]) => band.code + type)))
-  for (let i = slots.length - 1; i >= 0; i--) {
-    if (generated.has(slots[i].code)) slots.splice(i, 1)
-  }
-  for (const row of slots.filter(row => row.slot === 'WEAPON')) row.attack_type = 'SLASH'
-  for (const [type, name, nameEn, skill, trophy] of weapons) {
-    const raw = {SMITH:'PEBBLE', CRAFT:'PINE_TWIG', ALCHEMY:'WILD_BERRY'}[skill]
-    const binding = {SMITH:'PINE_TWIG', CRAFT:'FLAX', ALCHEMY:'TALISMAN_ASH'}[skill]
-    const midTrophy = {SMITH:'WOLF_FANG', CRAFT:'PHEASANT_FEATHER', ALCHEMY:'YIN_JADE'}[skill]
-    const finalTrophy = {SMITH:'DRAGON_SCALE', CRAFT:'JIAO_SINEW', ALCHEMY:'NINE_NETHER_PEARL'}[skill]
-    const recipes = {
-      1: [[raw,4],[binding,1]],
-      37: [[midTrophy,8],['WOOD_PLANK',12],['TIMBER_TRUSS',4]],
-      75: [[trophy,18],['TIMBER_TRUSS',7],['IRON_BRACKET',7],['AGATE',1]],
-      100: [[finalTrophy,48],['TIMBER_TRUSS',16],['IRON_BRACKET',16],['AGATE',2],['STAR_DUST',1]],
-    }
-    for (const band of bands) {
-      if (band.level === 1 && type === 'SLASH') continue
-      const code = band.code + type
-      const materials = recipes[band.level].map(([item,qty]) => ({item,qty}))
-      const gear = {
-        ...(band.level === 1 ? starter : steel), code, skill, craft_skill: skill, attack_type: type,
-        name: band.title + name, name_en: band.en + nameEn,
-        require_level: band.level, power: band.power,
-        effects: band.level === 1 ? starter.effects : [{ kind: 'POWER', target: 'COMBAT', bp: combatPower[band.level] }],
-        craft: {coins: band.coins, materials},
-        dismantle: [{item: materials[0].item, qty: band.level === 1 ? 1 : 2}],
-      }
-      slots.push(gear)
-    }
   }
 }

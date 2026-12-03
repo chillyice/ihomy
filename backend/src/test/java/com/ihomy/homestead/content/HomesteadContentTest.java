@@ -36,10 +36,10 @@ class HomesteadContentTest {
         assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(16, CONTENT.tools().size(), "每门有工作的技能一件工具");
-        assertEquals(107, CONTENT.equipment().size());
+        assertEquals(513, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件");
         assertEquals(5, CONTENT.rarities().size());
-        assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
-        assertEquals(18, CONTENT.affixPool().size());
+        assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
+        assertEquals(40, CONTENT.affixPool().size());
         assertEquals(12, CONTENT.dropGear().size(), "每个普通装备家族一件掉落专属");
         assertEquals(25, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
         assertEquals(10, CONTENT.regions().size());
@@ -121,11 +121,17 @@ class HomesteadContentTest {
                 assertNull(gear.craft(), "掉落装不应有配方:" + gear.code());
             }
             assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
-            assertTrue(gear.power() > 0, "装备缺战力:" + gear.code());
-            assertNotNull(CONTENT.gearSet(gear.set()), "套装未知:" + gear.code());
+            assertTrue(gear.hasStats(), "主线装备缺战斗属性:" + gear.code());
+            assertEquals(gear.statPower(), gear.power(), "旧 power 口径应等于属性折算:" + gear.code());
+            assertTrue(gear.stats().keySet().stream().allMatch(key -> CombatStat.of(key) != null),
+                    "属性键不在目录内:" + gear.code());
+            assertTrue(gear.stats().values().stream().allMatch(value -> value != null && value > 0),
+                    "属性值必须为正:" + gear.code());
+            assertTrue(EquipmentDef.SCHOOLS.contains(gear.school()), "流派非法:" + gear.code());
+            assertTrue(HomesteadTier.LEVELS.contains(gear.requireLevel()), "要求等级不在九档内:" + gear.code());
+            if (gear.set() != null) assertNotNull(CONTENT.gearSet(gear.set()), "套装未知:" + gear.code());
             assertTrue(!gear.dismantle().isEmpty(), "装备缺分解产出:" + gear.code());
             assertTrue(gear.requireLevel() > 0, "装备缺等级门槛:" + gear.code());
-            assertTrue(!gear.effects().isEmpty(), "装备缺效果:" + gear.code());
             for (int tier = 0; tier < HomesteadConst.MAX_GEAR_TIER; tier++) {
                 assertNotNull(gear.nextStep(tier));
             }
@@ -136,11 +142,34 @@ class HomesteadContentTest {
         });
         assertEquals(HomesteadConst.GEAR_FAMILIES.size(), perFamily.size());
         perFamily.forEach((family, count) -> {
-            int expected = "WEAPON".equals(family) ? 47 : HomesteadConst.GEAR_PER_FAMILY;
-            assertEquals(expected, count, "家族件数不符:" + family);
-            assertEquals(expected - 1, craftedPerFamily.getOrDefault(family, 0),
+            // 11 个穿戴家族:护具/首饰每族 37 件(36 可打造 + 1 件同档掉落),武器 101 件(100 可打造)
+            boolean weapon = "WEAPON".equals(family);
+            assertEquals(weapon ? 101 : 37, count, "家族件数不符:" + family);
+            assertEquals(weapon ? 100 : 36, craftedPerFamily.getOrDefault(family, 0),
                     "制造蓝本数量不符:" + family);
         });
+        // 每个家族九档齐全;护具三流派各 9 件,武器每型每档至少一件
+        HomesteadConst.GEAR_FAMILIES.forEach(family -> {
+            Set<Integer> levels = CONTENT.equipment().stream()
+                    .filter(gear -> family.equals(gear.slot()))
+                    .map(EquipmentDef::requireLevel)
+                    .collect(java.util.stream.Collectors.toSet());
+            assertEquals(new HashSet<>(HomesteadTier.LEVELS), levels, "档位不全:" + family);
+            if (!"WEAPON".equals(family)) {
+                for (String school : List.of("MELEE", "RANGED", "MAGIC")) {
+                    assertEquals(9, CONTENT.equipment().stream()
+                            .filter(gear -> family.equals(gear.slot()) && school.equals(gear.school()))
+                            .count(), "流派件数不符:" + family + "/" + school);
+                }
+            }
+        });
+        for (AttackType type : AttackType.values()) {
+            Set<Integer> levels = CONTENT.equipment().stream()
+                    .filter(gear -> gear.attackType() == type)
+                    .map(EquipmentDef::requireLevel)
+                    .collect(java.util.stream.Collectors.toSet());
+            assertEquals(new HashSet<>(HomesteadTier.LEVELS), levels, "武器档位不全:" + type);
+        }
         assertEquals(HomesteadConst.CARRY_BLUEPRINTS,
                 (int) CONTENT.equipment().stream()
                         .filter(gear -> HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot()))
@@ -152,35 +181,43 @@ class HomesteadContentTest {
     }
 
     /**
-     * 装备收益按需求等级分档:同一部位的四件制造蓝本按等级排序,非离线时长的效果值总和必须严格上升;
-     * 1 级件(初级)单项加成不超过 250bp,避免入门件压过后面几阶。
+     * 装备属性按需求等级分档:每个部位每档至少一件 COMMON 制造蓝本,
+     * 且 COMMON 蓝本的属性战力随档位严格上升,保证九档预算不倒挂。
      */
     @Test
-    void gearEffectBudgetGrowsWithRequireLevel() {
-        Map<String, List<EquipmentDef>> crafted = new HashMap<>();
-        CONTENT.equipment().stream()
-                .filter(gear -> HomesteadConst.SOURCE_CRAFT.equals(gear.source()))
-                .filter(gear -> HomesteadConst.GEAR_FAMILIES.contains(gear.slot()))
-                .filter(gear -> !"WEAPON".equals(gear.slot()))
-                .forEach(gear -> crafted.computeIfAbsent(gear.slot(), key -> new java.util.ArrayList<>()).add(gear));
-        assertEquals(HomesteadConst.GEAR_FAMILIES.size() - 1, crafted.size(), "制造蓝本部位不全");
-        crafted.forEach((slot, gears) -> {
-            gears.sort(java.util.Comparator.comparingInt(EquipmentDef::requireLevel));
-            assertEquals(HomesteadConst.GEAR_PER_FAMILY - 1, gears.size(), "部位制造蓝本数量不符:" + slot);
-            int previous = -1;
-            for (EquipmentDef gear : gears) {
-                int budget = gear.effects().stream()
-                        .filter(effect -> !EffectKind.OFFLINE_CAP.equals(effect.kind()))
-                        .mapToInt(EquipmentDef.EffectDef::bp)
-                        .sum();
-                assertTrue(budget > previous, "同部位收益应随等级递增:" + slot + "/" + gear.code());
-                previous = budget;
-                if (gear.requireLevel() < 37) {
-                    gear.effects().forEach(effect -> assertTrue(effect.bp() <= 250,
-                            "初级件单项加成不得超过 250bp:" + gear.code()));
-                }
+    void gearStatBudgetGrowsWithRequireLevel() {
+        for (String slot : HomesteadConst.GEAR_FAMILIES) {
+            if ("WEAPON".equals(slot)) {
+                continue;
             }
-        });
+            Map<Integer, Integer> commonPower = new java.util.TreeMap<>();
+            CONTENT.equipment().stream()
+                    .filter(gear -> slot.equals(gear.slot()))
+                    .filter(gear -> EquipmentDef.SCHOOL_COMMON.equals(gear.school()))
+                    .filter(gear -> HomesteadConst.SOURCE_CRAFT.equals(gear.source()))
+                    .forEach(gear -> commonPower.merge(gear.requireLevel(), gear.statPower(), Math::max));
+            HomesteadTier.LEVELS.forEach(level ->
+                    assertTrue(commonPower.containsKey(level), "每档都要有 COMMON 制造蓝本:" + slot + "/" + level));
+            int previous = 0;
+            for (int level : HomesteadTier.LEVELS) {
+                int power = commonPower.get(level);
+                assertTrue(power > previous, "同部位属性战力应随档位递增:" + slot + "/" + level);
+                previous = power;
+            }
+        }
+        // 武器按攻击型分线,每型九档战力也严格上升
+        for (AttackType type : AttackType.values()) {
+            Map<Integer, Integer> power = new java.util.TreeMap<>();
+            CONTENT.equipment().stream()
+                    .filter(gear -> gear.attackType() == type && gear.craftable())
+                    .forEach(gear -> power.merge(gear.requireLevel(), gear.statPower(), Math::max));
+            int previous = 0;
+            for (int level : HomesteadTier.LEVELS) {
+                int value = power.getOrDefault(level, 0);
+                assertTrue(value > previous, "武器战力应随档位递增:" + type + "/" + level);
+                previous = value;
+            }
+        }
     }
 
     @Test
@@ -193,32 +230,45 @@ class HomesteadContentTest {
         }
         for (GearSetDef set : CONTENT.gearSets()) {
             assertTrue(!set.steps().isEmpty(), "套装缺档位:" + set.code());
+            assertTrue(set.battle() || set.byMembers(), "非战斗套只保留旧成员名单口径:" + set.code());
             int pieces = 0;
             for (GearSetDef.SetStep step : set.steps()) {
                 assertTrue(step.pieces() > pieces, "套装件数应递增:" + set.code());
                 pieces = step.pieces();
-                assertTrue(!step.effects().isEmpty(), "套装档位缺效果:" + set.code());
+                assertTrue(!step.effects().isEmpty() || !step.stats().isEmpty(), "套装档位缺效果:" + set.code());
+                step.stats().keySet().forEach(key ->
+                        assertNotNull(CombatStat.of(key), "套装属性未知:" + set.code() + "/" + key));
             }
             if (set.byMembers()) {
-                // 战斗套按成员名单计数:同件蓝本可同时计入家族套,所以不能按 gear.set() 找成员
-                assertTrue(set.battle(), "成员名单套只能是战斗套:" + set.code());
-                assertTrue(set.members().size() > pieces, "战斗套成员不足:" + set.code());
-                set.members().forEach(code -> assertNotNull(CONTENT.gear(code), "战斗套引用未知装备:" + code));
+                // 成员名单套:同件蓝本可同时计入多个套,所以不能按 gear.set() 找成员
+                assertTrue(set.members().size() > pieces, "成员套成员不足:" + set.code());
+                set.members().forEach(code -> assertNotNull(CONTENT.gear(code), "成员套引用未知装备:" + code));
                 assertEquals(HomesteadConst.CROWN_SET_PIECES, set.crownedSteps().get(set.crownedSteps().size() - 1).pieces(),
                         "加冕套最高档应为九件:" + set.code());
-                int crownedFloor = 0;
-                for (GearSetDef.SetStep step : set.crownedSteps()) {
-                    assertTrue(step.pieces() > crownedFloor, "加冕档位应递增:" + set.code());
-                    crownedFloor = step.pieces();
-                    assertTrue(!step.effects().isEmpty(), "加冕档位缺效果:" + set.code());
-                }
+            } else if (set.bySchool()) {
+                assertTrue(List.of("MELEE", "RANGED", "MAGIC").contains(set.school()), "流派套口径非法:" + set.code());
+                long members = CONTENT.equipment().stream()
+                        .filter(gear -> set.school().equals(gear.school()) && gear.hasStats())
+                        .count();
+                assertTrue(members >= pieces, "流派套成员不足:" + set.code());
+            } else if (set.bySlots()) {
+                assertTrue(!set.slots().isEmpty(), "槽位套缺槽位:" + set.code());
+                long members = CONTENT.equipment().stream()
+                        .filter(gear -> set.slots().contains(gear.slot()) && gear.hasStats())
+                        .count();
+                assertTrue(members >= pieces, "槽位套成员不足:" + set.code());
             } else {
                 long members = CONTENT.equipment().stream().filter(g -> set.code().equals(g.set())).count();
                 assertTrue(members >= pieces, "套装成员不足:" + set.code());
             }
         }
         assertTrue(CONTENT.affixPool().size() > 0);
-        CONTENT.affixPool().forEach(affix -> assertTrue(affix.target() != null && !affix.target().isBlank()));
+        CONTENT.affixPool().forEach(affix -> {
+            assertTrue(affix.target() != null && !affix.target().isBlank());
+            if (EffectKind.TARGET_COMBAT.equals(affix.target())) {
+                assertTrue(!CombatStat.expand(affix.kind()).isEmpty(), "战斗词缀指向未知属性:" + affix.kind());
+            }
+        });
     }
 
     @Test

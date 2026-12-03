@@ -27,6 +27,17 @@ public interface GardenLogMapper extends BaseMapper<GardenLog> {
     @Select("SELECT * FROM games.garden_log WHERE family_id = #{familyId} AND op_id = #{opId} FOR UPDATE")
     GardenLog selectForUpdate(@Param("familyId") Long familyId, @Param("opId") String opId);
 
+    /**
+     * 本茬照料流水(锦化判定:最近 24h 照料过 + 本茬满 3 次,玩法稿 §8.2)。
+     * 只取 plot_id / action / created_at 三列,按时间升序;照料三动作 WATER/SUN/FERTILIZE 都是占键行(action 即动作名)。
+     */
+    @Select("SELECT id, family_id, plot_id, action, created_at FROM games.garden_log "
+            + "WHERE family_id = #{familyId} AND plot_id IS NOT NULL "
+            + "AND action IN ('WATER', 'SUN', 'FERTILIZE') AND created_at >= #{since} "
+            + "ORDER BY created_at")
+    java.util.List<GardenLog> careRowsSince(@Param("familyId") Long familyId,
+                                            @Param("since") LocalDateTime since);
+
     /** 首次结算收尾:把系统文案与回执快照写回已占键的流水行 */
     int completeOp(@Param("familyId") Long familyId, @Param("opId") String opId,
                    @Param("detail") String detail, @Param("resultJson") String resultJson);

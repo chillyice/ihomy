@@ -33,6 +33,10 @@ public class PlotActionVO {
     private Integer priceBp;
     /** 本茬变体卖价系数基点(100/130/180;100 时不下发)——入账以 coinsGranted 为准 */
     private Integer variantBp;
+    /** 植株来源:SEED / CUTTING / HYBRID(杂交单果价固定 ×1.2,不吃季节与节气卖价事件,§5.5) */
+    private String origin;
+    /** 杂交固定卖价系数基点(120;非杂交不下发) */
+    private Integer hybridBp;
     /** 产量系数基点 = 剪刀 × 产量类食谱增益(100 时不下发)——入账以 yieldQty 为准 */
     private Integer yieldBp;
     /** 本家庭首次收获该作物(图鉴新行,FR-18) */
@@ -41,4 +45,28 @@ public class PlotActionVO {
     // ---- 断线重试 ----
     /** true = 该 Idempotency-Key 已生效过,本次为重放回执(返回当前状态、不重复结算,契约 §0);正常成功不带此键 */
     private Boolean alreadyDone;
+
+    // ---- P4 繁殖(扦插 / 定向杂交) ----
+    /** 扦插消耗的果实数(每份 2 枚,§5.5) */
+    private Integer fruitUsed;
+    /** 杂交配方码(如 HYB_MINT_BASIL;非杂交不带) */
+    private String recipeCode;
+    /** 杂交双亲地块 id(顺序即配方的 A/B;非杂交不带) */
+    private java.util.List<Long> parentPlotIds;
+    /** 从双亲继承到子代变体的位点(如 ["FLOWER_FORM"];非杂交不带) */
+    private java.util.List<String> inheritedSlots;
+    /** 杂交子代定型的性状码(如 SUCC_PEACH;地块变体短码 = T-<性状码>;没配出新性状时不带) */
+    private String traitCode;
+    /** 性状中文名(如「桃蛋」;与 traitCode 同进同出) */
+    private String traitName;
+
+    // ---- P5 状态异常解法(修枝 / 驱虫剂,§8.2) ----
+    /** 虫害压制小时数(修枝 = 24 + 6×(剪刀等级−1);驱虫剂 = 24) */
+    private Integer pestClearHours;
+    /** 虫害压制到期时刻(此前不再判虫害) */
+    private java.time.LocalDateTime pestClearUntil;
+    /** 本次消耗的驱虫剂数量(修枝不带) */
+    private Integer itemUsed;
+    /** 修枝用的剪刀等级(1–5;驱虫剂不带) */
+    private Integer toolLevel;
 }

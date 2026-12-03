@@ -24,7 +24,20 @@
         :paused="!playing"
       />
       <span class="bs-vs" aria-hidden="true">VS</span>
+      <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
+      <BattleFormation
+        v-if="multiFoes"
+        :foes="formationFoes"
+        :title="foeName"
+        :name-of="nameOf"
+        :mp="foe.mp"
+        :mp-max="Number(wave?.empMax) || 0"
+        :casting="!!current?.casting[1]"
+        :bar="barFor(1)"
+        :paused="!playing"
+      />
       <BattleBar
+        v-else
         tone="foe"
         :name="foeName"
         :boss="!!wave?.boss"
@@ -94,8 +107,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
-import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
+import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFoes, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
 import BattleBar from './BattleBar.vue'
+import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
 
 const props = defineProps({
@@ -131,6 +145,9 @@ function barFor(side) {
 }
 const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
+/** 九宫格只在这波真的有多只怪时启用(服务端 foes 名单为准;旧战报没有 foes 就还是一条合计血条) */
+const multiFoes = computed(() => (wave.value?.foes?.length || 0) > 1)
+const formationFoes = computed(() => shown.value?.foes || waveFoes(wave.value))
 const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
 const pulse = computed(() => cursor.wave + ':' + cursor.step)
@@ -220,9 +237,10 @@ function skillTitle(code) {
   const def = props.table?.get(code)
   if (!def) return code
   const desc = pickDesc(def, props.locale)
+  const shape = def.shape ? t('games.homestead.shape.' + def.shape) : ''
   const cast = def.castMs ? t('games.homestead.battle.castTime', { s: (Number(def.castMs) / 1000).toFixed(1) }) : ''
   const cd = def.cdMs ? t('games.homestead.combatTime.cd', { s: def.cdMs / 1000 }) : ''
-  return [cast, cd, desc].filter(Boolean).join(' · ')
+  return [shape, cast, cd, desc].filter(Boolean).join(' · ')
 }
 
 const skillMp = (code) => Number(props.table?.get(code)?.mp) || 0
@@ -413,6 +431,16 @@ onBeforeUnmount(clearTimer)
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: rgba(var(--color-brand-rgb), 0.04);
+  container-type: inline-size;
+}
+/* 窄容器(手机竖屏)把九宫格挪到玩家条下面,不再挤在右半边 */
+@container (max-width: 520px) {
+  .bs-arena {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bs-vs {
+    justify-self: center;
+  }
 }
 .bs-arena > .bs-side:last-child {
   text-align: end;

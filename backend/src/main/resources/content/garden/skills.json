@@ -418,7 +418,7 @@
           "prereq": [],
           "levels": 1,
           "release": "P3",
-          "live": false,
+          "live": true,
           "effectText": "对照两株已发现的作物、变体及现有材料。"
         },
         {
@@ -430,7 +430,7 @@
           ],
           "levels": 2,
           "release": "P3",
-          "live": false,
+          "live": true,
           "effectText": "扦插费由每份 10 园币降到 8、6 园币。"
         },
         {
@@ -442,7 +442,7 @@
           ],
           "levels": 1,
           "release": "P3",
-          "live": false,
+          "live": true,
           "effectText": "选定母株变体,在同场域最多三个空位扦插。"
         },
         {
@@ -450,11 +450,14 @@
           "branch": "定向杂交",
           "tier": 2,
           "prereq": [
-            "XUANZHU"
+            "BEISUI"
           ],
+          "prereqMin": {
+            "BEISUI": 2
+          },
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "选中第一亲本,从已拥有的亲本中过滤兼容者。"
         },
         {
@@ -466,7 +469,7 @@
           ],
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "从已开放的定向配方反查库存中的亲本组合。"
         },
         {
@@ -478,7 +481,7 @@
           ],
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "从目标子代直接选择一对合格亲本,按已有配方培育。"
         },
         {
@@ -490,7 +493,7 @@
           ],
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "在亲本卡并列显示花型、叶纹与花色的实际变体码。"
         },
         {
@@ -502,7 +505,7 @@
           ],
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "预览双亲与子代允许变体池的交集。"
         },
         {
@@ -515,7 +518,7 @@
           ],
           "levels": 1,
           "release": "P4",
-          "live": false,
+          "live": true,
           "effectText": "按原规则结算各取一个允许位点,筛出有机会保留目标性状的双亲。"
         }
       ]

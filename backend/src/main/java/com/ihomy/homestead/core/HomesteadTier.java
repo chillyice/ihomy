@@ -6,7 +6,19 @@ import java.util.List;
 public final class HomesteadTier {
     public static final List<Integer> LEVELS = List.of(1, 13, 25, 37, 50, 62, 75, 88, 100);
 
+    /** 各档装备的属性预算(与 scripts/homestead-gear-content.mjs 的 SCALE 同源) */
+    private static final int[] GEAR_BUDGET = {6, 10, 16, 25, 38, 55, 78, 108, 150};
+
     private HomesteadTier() {
+    }
+
+    /**
+     * 某档相对第九档的预算比例(基点)。套装表里的属性按九档口径书写,
+     * 低档穿戴时按这个比例缩小,否则 1 级就能吃满终局套装加成。
+     */
+    public static int budgetBp(int tier) {
+        int index = Math.clamp(tier, 1, GEAR_BUDGET.length) - 1;
+        return GEAR_BUDGET[index] * 10_000 / GEAR_BUDGET[GEAR_BUDGET.length - 1];
     }
 
     /**

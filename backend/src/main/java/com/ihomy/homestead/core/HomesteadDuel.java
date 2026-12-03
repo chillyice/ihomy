@@ -3,9 +3,11 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.content.ActionDef.BattleDef;
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.BattleSkillDef;
-import com.ihomy.homestead.content.EquipmentDef.Attrs;
+import com.ihomy.homestead.content.CombatStat;
+import com.ihomy.homestead.content.EquipmentDef;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,9 @@ import java.util.function.LongUnaryOperator;
  * 带主动技能的版本:双方各有 HP/MP。一波可以同时有多只怪(副本 2~5 只),玩家单体技能只打当前最前那只,
  * 群体技能同时结算全部存活怪;每只怪按自身模板技能与蓝量单独判定。所有掷点仍然来自
  * mix64(seed + turn * GOLDEN),同一场战斗离线补算与在线一致。
+ * <p>
+ * 战斗属性走 {@link CombatStat} 目录:Loadout 只持有装备折算后的 int[](按 ordinal 索引),
+ * 职业训练、临时增益在这里叠加成 {@link CombatStats},伤害/命中/暴击/节奏全部从它读。
  */
 public final class HomesteadDuel {
     private HomesteadDuel() {}
@@ -28,48 +33,81 @@ public final class HomesteadDuel {
     /** 单场战斗最多保留的事件条数,超过后只保留收尾事件 */
     public static final int MAX_EVENTS = 72;
 
-    public record Loadout(AttackType weapon, Attrs attrs, HomesteadProfessions professions, HomesteadBonus.CombatTraits affixes) {
-        public Loadout(AttackType weapon, Attrs attrs, HomesteadProfessions professions) {
-            this(weapon, attrs, professions, HomesteadBonus.CombatTraits.NONE);
-        }
-        public static final Loadout UNARMED = new Loadout(null, Attrs.ZERO);
+    /** 出战配装:武器 + 装备属性合计(int[],按 {@link CombatStat} ordinal)+ 职业训练 */
+    public record Loadout(AttackType weapon, int[] gearStats, HomesteadProfessions professions) {
 
-        public Loadout(AttackType weapon, Attrs attrs) {
-            this(weapon, attrs, null);
+        public Loadout {
+            gearStats = gearStats == null || gearStats.length != CombatStat.values().length
+                    ? CombatStat.zeros() : gearStats.clone();
         }
+
+        public Loadout(AttackType weapon, int[] gearStats) {
+            this(weapon, gearStats, null);
+        }
+
+        public Loadout(AttackType weapon, HomesteadProfessions professions) {
+            this(weapon, (int[]) null, professions);
+        }
+
+        /** 旧三维口径的兼容构造:ATK/DEF/HP 各落到同名属性 */
+        public Loadout(AttackType weapon, EquipmentDef.Attrs attrs) {
+            this(weapon, attrs == null ? null : attrs.toStats(), null);
+        }
+
+        public Loadout(AttackType weapon, EquipmentDef.Attrs attrs, HomesteadProfessions professions) {
+            this(weapon, attrs == null ? null : attrs.toStats(), professions);
+        }
+
+        /** 旧三维视图(只读兼容) */
+        public EquipmentDef.Attrs attrs() {
+            return new EquipmentDef.Attrs(stat(CombatStat.ATK), stat(CombatStat.DEF), stat(CombatStat.HP));
+        }
+
+        public static final Loadout UNARMED = new Loadout((AttackType) null, (int[]) null, null);
 
         Loadout atLevel(int legacyLevel) {
-            return professions == null ? new Loadout(weapon, attrs, HomesteadProfessions.migrate(legacyLevel, weapon), affixes) : this;
+            return professions == null
+                    ? new Loadout(weapon, gearStats, HomesteadProfessions.migrate(legacyLevel, weapon))
+                    : this;
         }
 
-        private int armorFifths() {
-            return attrs.def() * 5 + professions.levelOf("QI");
+        /** 单条属性(未含职业训练与 buff) */
+        public int stat(CombatStat stat) {
+            return gearStats[stat.ordinal()];
         }
 
-        /** Uses the equipped instances' post-quality, enhancement and refinement attributes. */
+        /** 装备 + 职业训练的实战属性;职业为空时按 1 级训练迁移后计算 */
         public CombatStats stats() {
             if (professions == null) return atLevel(1).stats();
-            int attack = attrs.atk(), defense = attrs.def();
-            int training = professions.levelOf("ATTACK");
-            int haste = Math.min(2500, attack * 8 + defense * 2);
-            int speed = (int) (speedBp(weapon) * (10000L + haste) * (2000 + training) / 20000000);
-            var trainingTraits = professions.traits();
-            speed = speed * 10000 / (10000 - trainingTraits.speedBp());
-            int resist = armorResistanceBp(armorFifths());
-            return new CombatStats(speed, Math.min(7500, 500 + attack * 8 + trainingTraits.critBp() + affixes.critBp()),
-                    Math.min(1200, attack * 10) + trainingTraits.hitBp() + affixes.hitBp(),
-                    Math.min(2300, 800 + defense * 12 + affixes.evadeBp()), resist, resist, HIT_CAP_BP,
-                    Math.min(500, trainingTraits.lifeStealBp() + affixes.lifeStealBp()), trainingTraits.blockBp(),
-                    trainingTraits.controlResistBp(), Math.min(800, trainingTraits.pierceBp() + affixes.pierceBp()),
-                    Math.min(3500, affixes.reflectBp()), trainingTraits.mpRegenTenths(), trainingTraits.speedBp());
+            int[] s = gearStats.clone();
+            HomesteadProfessions.Traits traits = professions.traits();
+            s[CombatStat.ACCURACY.ordinal()] += traits.hitBp();
+            s[CombatStat.ATK_SPEED.ordinal()] += traits.speedBp();
+            s[CombatStat.BLOCK.ordinal()] += traits.blockBp();
+            s[CombatStat.TENACITY.ordinal()] += traits.controlResistBp();
+            s[CombatStat.LIFESTEAL.ordinal()] += traits.lifeStealBp();
+            s[CombatStat.CRIT.ordinal()] += traits.critBp();
+            s[CombatStat.PIERCE.ordinal()] += traits.pierceBp();
+            for (CombatStat stat : CombatStat.values()) {
+                s[stat.ordinal()] = stat.clamp(s[stat.ordinal()]);
+            }
+            return new CombatStats(weapon, s, traits.mpRegenTenths());
         }
     }
 
     private static final int HIT_CAP_BP = 9900;
     private static final int SWING_MS = 2000;
+    /** 防御平铺值折算伤害减免的基准:DEF/(400+DEF),DEF 400 时约 50% */
+    private static final int DEF_SOFT_CAP = 400;
+    /** 暴击基础倍率(CRIT_DMG 为额外加成,10000 = +100%) */
+    private static final int CRIT_BASE_BP = 5000;
+    /** 任何人的基准暴击/闪避(沿用旧口径 5% / 8%,属性在此之上叠加) */
+    private static final int BASE_CRIT_BP = 500;
+    private static final int BASE_DODGE_BP = 800;
 
-    private static int armorResistanceBp(int fifths) {
-        return (int) (10000L * fifths / (500 + Math.max(0, fifths)));
+    private static int armorResistanceBp(int defense) {
+        int value = Math.max(0, defense);
+        return (int) (10000L * value / (DEF_SOFT_CAP + value));
     }
 
     public record Derived(long maxHp, long maxMp, double armor, double elementResist,
@@ -79,8 +117,10 @@ public final class HomesteadDuel {
         gear = gear.atLevel(1);
         CombatStats stats = gear.stats();
         int hit = hitBp(gear.weapon(), stats.hitBonusBp(), 0);
-        double armor = gear.armorFifths() / 5.0;
-        return new Derived(maxHp(gear), playerMpMax(gear), armor, armor, hit,
+        int elementResist = Math.max(Math.max(stats.value(CombatStat.RES_METAL), stats.value(CombatStat.RES_WOOD)),
+                Math.max(Math.max(stats.value(CombatStat.RES_WATER), stats.value(CombatStat.RES_FIRE)),
+                        stats.value(CombatStat.RES_EARTH)));
+        return new Derived(maxHp(gear), playerMpMax(gear), stats.value(CombatStat.DEF), elementResist / 10000.0, hit,
                 (SWING_MS * 10000 + stats.speedBp() / 2) / stats.speedBp(),
                 critBp(gear.weapon(), stats.critBp(), hit), basicDamage(gear.weapon(), attack(gear, powerBp)));
     }
@@ -97,9 +137,170 @@ public final class HomesteadDuel {
     private static long basicDamage(AttackType weapon, long attack) {
         return Math.max(1, attack * (weapon == null ? 90 : weapon.damagePercent) / 100);
     }
-    public record CombatStats(int speedBp, int critBp, int hitBonusBp, int evadeBp,
-                              int physicalResistBp, int magicResistBp, int hitCapBp, int lifeStealBp, int blockBp,
-                              int controlResistBp, int pierceBp, int reflectBp, int mpRegenTenths, int hasteBp) {}
+
+    /**
+     * 实战属性视图:装备 + 职业训练叠好后按 {@link CombatStat} 读取,派生出伤害/命中等常用值。
+     * 只读,不改装备数组。
+     */
+    public static final class CombatStats {
+        private final AttackType weapon;
+        private final int[] stats;
+        private final int traitMpRegenTenths;
+
+        CombatStats(AttackType weapon, int[] stats, int traitMpRegenTenths) {
+            this.weapon = weapon;
+            this.stats = stats;
+            this.traitMpRegenTenths = traitMpRegenTenths;
+        }
+
+        public int value(CombatStat stat) {
+            return stats[stat.ordinal()];
+        }
+
+        /** 出手速率:武器基础速率 ×(1 + 攻速加成) */
+        public int speedBp() {
+            return HomesteadDuel.speedBp(weapon) * (10000 + value(CombatStat.ATK_SPEED)) / 10000;
+        }
+
+        public int critBp() {
+            return Math.min(7500, BASE_CRIT_BP + value(CombatStat.CRIT));
+        }
+
+        /** 暴击倍率(含基础 50%);CRIT_DMG 是额外加成 */
+        public int critDamageBp() {
+            return CRIT_BASE_BP + value(CombatStat.CRIT_DMG);
+        }
+
+        public int hitBonusBp() {
+            return value(CombatStat.ACCURACY);
+        }
+
+        /** 对应通道的闪避;攻击通道为空时按近战 */
+        public int dodgeBp(AttackType.Group group) {
+            int bonus = switch (group == null ? AttackType.Group.MELEE : group) {
+                case MELEE -> value(CombatStat.DODGE_MELEE);
+                case RANGED -> value(CombatStat.DODGE_RANGED);
+                case MAGIC -> value(CombatStat.DODGE_MAGIC);
+            };
+            return Math.min(5000, BASE_DODGE_BP + bonus);
+        }
+
+        /** 面板展示:三通道闪避取最高 */
+        public int evadeBp() {
+            return Math.max(dodgeBp(AttackType.Group.MELEE),
+                    Math.max(dodgeBp(AttackType.Group.RANGED), dodgeBp(AttackType.Group.MAGIC)));
+        }
+
+        /** 对应通道的防御减伤(DEF + 通道防御折算) */
+        public int defenseBp(AttackType.Group group) {
+            int defense = value(CombatStat.DEF) + switch (group == null ? AttackType.Group.MELEE : group) {
+                case MELEE -> value(CombatStat.DEF_MELEE);
+                case RANGED -> value(CombatStat.DEF_RANGED);
+                case MAGIC -> value(CombatStat.DEF_MAGIC);
+            };
+            return armorResistanceBp(defense);
+        }
+
+        public int physicalResistBp() {
+            return defenseBp(AttackType.Group.MELEE);
+        }
+
+        public int magicResistBp() {
+            return defenseBp(AttackType.Group.MAGIC);
+        }
+
+        public int blockBp() {
+            return value(CombatStat.BLOCK);
+        }
+
+        public int lifeStealBp() {
+            return value(CombatStat.LIFESTEAL);
+        }
+
+        public int pierceBp() {
+            return value(CombatStat.PIERCE);
+        }
+
+        public int reflectBp() {
+            return value(CombatStat.REFLECT);
+        }
+
+        public int controlResistBp() {
+            return value(CombatStat.TENACITY);
+        }
+
+        public int critResistBp() {
+            return value(CombatStat.CRIT_RESIST);
+        }
+
+        public int skillDamageBp() {
+            return value(CombatStat.SKILL_DMG);
+        }
+
+        public int bossDamageBp() {
+            return value(CombatStat.BOSS_DMG);
+        }
+
+        public int castSpeedBp() {
+            return value(CombatStat.CAST_SPEED);
+        }
+
+        public int cooldownBp() {
+            return value(CombatStat.CDR);
+        }
+
+        public int mpCostBp() {
+            return value(CombatStat.MP_COST);
+        }
+
+        public int healBonusBp() {
+            return value(CombatStat.HEAL_BONUS);
+        }
+
+        public int hpRegen() {
+            return value(CombatStat.HP_REGEN);
+        }
+
+        public int mpRegen() {
+            return value(CombatStat.MP_REGEN);
+        }
+
+        /** 职业训练给的每秒回蓝(十分位),保留旧口径 */
+        public int mpRegenTenths() {
+            return traitMpRegenTenths;
+        }
+
+        /** 下发视图(战报头部/面板用;键名沿用旧口径,新增项只增不改) */
+        public Map<String, Object> view() {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("speedBp", speedBp());
+            out.put("critBp", critBp());
+            out.put("critDmgBp", critDamageBp());
+            out.put("hitBonusBp", hitBonusBp());
+            out.put("evadeBp", evadeBp());
+            out.put("physicalResistBp", physicalResistBp());
+            out.put("magicResistBp", magicResistBp());
+            out.put("blockBp", blockBp());
+            out.put("lifeStealBp", lifeStealBp());
+            out.put("pierceBp", pierceBp());
+            out.put("reflectBp", reflectBp());
+            out.put("controlResistBp", controlResistBp());
+            out.put("critResistBp", critResistBp());
+            out.put("skillDmgBp", skillDamageBp());
+            out.put("bossDmgBp", bossDamageBp());
+            out.put("castSpeedBp", castSpeedBp());
+            out.put("cooldownBp", cooldownBp());
+            out.put("mpCostBp", mpCostBp());
+            out.put("healBonusBp", healBonusBp());
+            out.put("hpRegen", hpRegen());
+            out.put("mpRegen", mpRegen());
+            out.put("dodgeMeleeBp", value(CombatStat.DODGE_MELEE));
+            out.put("dodgeRangedBp", value(CombatStat.DODGE_RANGED));
+            out.put("dodgeMagicBp", value(CombatStat.DODGE_MAGIC));
+            return out;
+        }
+    }
+
     public record Matchup(int hitBp, int dodgeBp, int resistBp) {}
 
     /**
@@ -108,12 +309,25 @@ public final class HomesteadDuel {
      * 否则三只同时出手会让副本变成数值墙。
      * toughBp 与 attackToughBp 分别叠加地区深度和所选难度，再按本波只数折算血量和伤害。
      */
-    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp, int attackToughBp) {
+    public record Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp,
+                      int attackToughBp, int slot, String code) {
         public Foe {
             skills = skills == null ? List.of() : List.copyOf(skills);
             scaleBp = scaleBp <= 0 ? 10000 : Math.clamp(scaleBp, 1000, 10000);
-            toughBp = toughBp <= 0 ? 10000 : Math.clamp(toughBp, 1000, 1_000_000);
+            toughBp = toughBp <= 0 ? 10000 : Math.clamp(toughBp, 1000, 10_000_000);
             attackToughBp = attackToughBp <= 0 ? 10000 : Math.clamp(attackToughBp, 1000, 1_000_000);
+            slot = HomesteadFormation.slot(slot);
+            code = code == null ? (def == null ? "" : def.name()) : code;
+        }
+
+        public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp,
+                   int attackToughBp, int slot) {
+            this(def, finalBoss, skills, scaleBp, toughBp, attackToughBp, slot,
+                    def == null ? "" : def.name());
+        }
+
+        public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp, int attackToughBp) {
+            this(def, finalBoss, skills, scaleBp, toughBp, attackToughBp, HomesteadFormation.CENTER);
         }
 
         public Foe(BattleDef def, boolean finalBoss, List<SkillSlot> skills, int scaleBp, int toughBp) {
@@ -166,8 +380,38 @@ public final class HomesteadDuel {
         return resist > 0 ? resist * (10000 - pierceBp) / 10000 : resist;
     }
 
+    /** 普攻基础攻击(武器通道 + 五行加成),powerBp 是生活加成里的战力倍率 */
     public static long attack(Loadout gear, int powerBp) {
-        return (gear.atLevel(1).professions().baseAttack(gear.weapon()) + (long) gear.attrs().atk()) * (10000L + powerBp) / 10000;
+        AttackType weapon = gear.weapon();
+        return attackFor(gear, weapon, weapon, powerBp);
+    }
+
+    /**
+     * 某条攻击通道的伤害基数:职业基础 + 通用攻击 + 通道攻击 +(法术时)五行攻击。
+     * channel 决定读哪一路攻击属性,element 只为五行法术补对应加成。
+     */
+    public static long attackFor(Loadout gear, AttackType channel, AttackType element, int powerBp) {
+        Loadout leveled = gear.atLevel(1);
+        int base = leveled.professions().baseAttack(leveled.weapon());
+        long bonus = leveled.stat(CombatStat.ATK);
+        if (channel != null) {
+            bonus += leveled.stat(CombatStat.attackOf(channel));
+        }
+        CombatStat elementStat = CombatStat.elementAttackOf(element);
+        if (elementStat != null) {
+            bonus += leveled.stat(elementStat);
+        }
+        return (base + bonus) * (10000L + powerBp) / 10000;
+    }
+
+    /** 技能通道:默认跟武器走(与旧口径一致) */
+    public static AttackType channelOf(AttackType weapon) {
+        return weapon;
+    }
+
+    /** 技能元素:只有五行法术武器自带元素,其余为无属性 */
+    public static AttackType elementOf(AttackType weapon) {
+        return CombatStat.elementAttackOf(weapon) == null ? null : weapon;
     }
 
     public static boolean wins(BattleDef monster, int level, Loadout gear, int powerBp, long seed) {
@@ -182,12 +426,18 @@ public final class HomesteadDuel {
             this(won, hp, damage, swings, hits, crits, meals, turns, attackType, damageTaken, 0);
         }
     }
-    public static long maxHp(Loadout gear) { return gear.atLevel(1).professions().maxHp(gear.attrs().hp()); }
+    public static long maxHp(Loadout gear) {
+        Loadout leveled = gear.atLevel(1);
+        return leveled.professions().maxHp(leveled.stat(CombatStat.HP));
+    }
 
     public static long maxHp(int level, Loadout gear) { return maxHp(gear.atLevel(level)); }
 
-    /** 玩家蓝量上限:等级越高越能连续放技能(150 级 360 点,足够一轮副本连放) */
-    public static long playerMpMax(Loadout gear) { return gear.atLevel(1).professions().maxMp(); }
+    /** 玩家蓝量上限:职业精神等级 + 装备 MP */
+    public static long playerMpMax(Loadout gear) {
+        Loadout leveled = gear.atLevel(1);
+        return leveled.professions().maxMp() + leveled.stat(CombatStat.MP);
+    }
 
     /** 怪物蓝量上限:按战力给,够放两三次模板技能 */
     public static long enemyMpMax(int power) { return 30L + Math.max(0, power) / 4; }
@@ -243,8 +493,15 @@ public final class HomesteadDuel {
      * 一条对局事件:actor 0=玩家 1=怪物;hp/mp 是该角色事件后的数值(怪物侧为整波合计)。
      * kind:BASIC 普攻 / SKILL 技能伤害 / HEAL 治疗 / BUFF 增益或减益 / DOT 持续伤害 /
      *       EAT 吃干粮 / REFLECT 反弹 / END 收尾(其掉血为终局血量)。
+     * hits 是这一手实际命中的每个站位(slot=九宫格格号,hp=该只剩余血量);AOE 一条事件多目标。
      */
-    public record Event(int turn, int actor, String kind, String skill, long value, long hp, long mp, int atMs) {}
+    public record Hit(int slot, long value, long hp) {}
+    public record Event(int turn, int actor, String kind, String skill, long value, long hp, long mp, int atMs,
+                        List<Hit> hits) {
+        public Event {
+            hits = hits == null ? List.of() : List.copyOf(hits);
+        }
+    }
 
     /** 一场战斗的完整结果:聚合结论 + 逐回合事件 + 各技能施放次数(用于熟练度) */
     public record ControlSummary(int actor, int targetIndex, int successes, int resisted, int immune,
@@ -319,6 +576,7 @@ public final class HomesteadDuel {
         final List<SkillSlot> skills;
         final int scaleBp;
         final int toughBp;
+        final int slot;
         final long maxHp;
         long hp;
         long mp;
@@ -335,6 +593,7 @@ public final class HomesteadDuel {
             this.skills = foe.skills();
             this.scaleBp = foe.scaleBp();
             this.toughBp = foe.attackToughBp();
+            this.slot = foe.slot();
             this.index = index;
             this.maxHp = foe.maxHp();
             this.hp = this.maxHp;
@@ -365,6 +624,7 @@ public final class HomesteadDuel {
         private final int maxEvents;
         private final long enemyMaxAgg;
         private final long attackPower;
+        private final int powerBp;
         private final long defenseDamage;
         private final long playerDamage;
 
@@ -390,8 +650,11 @@ public final class HomesteadDuel {
             this.plan = plan;
             this.maxEvents = Math.clamp(maxEvents, 0, MAX_EVENTS);
             this.foes = new ArrayList<>(roster.size());
-            for (int i = 0; i < roster.size(); i++) {
-                foes.add(new FoeState(roster.get(i), i, plan.enemyMpMax()));
+            // 按站位(列优先)排序后建状态:front/aliveFoes/出手顺序共用这一份顺序,dot 的 target.index 也就稳定
+            var placed = new ArrayList<Foe>(roster);
+            placed.sort(Comparator.comparingInt((Foe foe) -> HomesteadFormation.order(foe.slot())));
+            for (int i = 0; i < placed.size(); i++) {
+                foes.add(new FoeState(placed.get(i), i, plan.enemyMpMax()));
             }
             this.enemyMaxAgg = Math.max(1, groupMax(roster));
             this.playerHp = Math.min(startingHp, playerMax);
@@ -403,6 +666,7 @@ public final class HomesteadDuel {
                 }
             }
             this.attackPower = attack(gear, powerBp);
+            this.powerBp = powerBp;
             this.defenseDamage = 10L + gear.professions().levelOf("QI");
             // 普攻按武器倍率(100 = 100%)折一次,抗性在每次出手时按目标单独结算
             this.playerDamage = basicDamage(weapon, attackPower);
@@ -422,8 +686,11 @@ public final class HomesteadDuel {
                 for (var foe : foes) foe.buffs.removeIf(buff -> buff.expiresMs() <= now);
                 if (now == nextRegenMs) {
                     regenTenths += ratings.mpRegenTenths();
-                    playerMp = Math.min(plan.playerMpMax(), playerMp + MP_REGEN + regenTenths / 10);
+                    playerMp = Math.min(plan.playerMpMax(), playerMp + MP_REGEN + ratings.mpRegen() + regenTenths / 10);
                     regenTenths %= 10;
+                    if (ratings.hpRegen() > 0) {
+                        playerHp = Math.min(playerMax, playerHp + ratings.hpRegen());
+                    }
                     for (var foe : foes) foe.mp = Math.min(foe.mpMax, foe.mp + ENEMY_MP_REGEN);
                     nextRegenMs += 1000;
                 }
@@ -444,7 +711,7 @@ public final class HomesteadDuel {
                 if (events.size() >= maxEvents) {
                     events.removeLast();
                 }
-                events.add(new Event(turn, 0, EVENT_END, null, won ? 1 : 0, won ? playerHp : 0, playerMp, now));
+                events.add(new Event(turn, 0, EVENT_END, null, won ? 1 : 0, won ? playerHp : 0, playerMp, now, List.of()));
             }
             List<ControlSummary> summaries = new ArrayList<>();
             summaries.add(playerClock.summary(0, 0, now));
@@ -461,7 +728,9 @@ public final class HomesteadDuel {
             SkillSlot slot = clock.casting;
             if (slot != null) {
                 clock.casting = null;
-                clock.cooldowns.put(slot.code(), now + slot.def().cdMs());
+                int cooldown = slot.def().cdMs();
+                if (player) cooldown = cooldown * (10000 - ratings.cooldownBp()) / 10000;
+                clock.cooldowns.put(slot.code(), now + Math.max(0, cooldown));
                 clock.readyAtMs = now + swing + slot.def().recoverMs();
                 long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
                 if (player) castPlayer(slot, draw); else castFoe(foe, slot, draw);
@@ -470,12 +739,12 @@ public final class HomesteadDuel {
             }
             slot = player ? pickPlayerSkill() : pickFoeSkill(foe);
             if (slot != null) {
-                if (player) playerMp -= slot.def().mp(); else foe.mp -= slot.def().mp();
+                if (player) playerMp -= mpCost(slot.def()); else foe.mp -= slot.def().mp();
                 clock.casting = slot;
                 clock.castStartMs = now;
                 int duration = slot.def().castMs();
                 if (player) duration = duration * 2000 / (2000 + gear.professions().levelOf("ATTACK"))
-                        * (10000 - ratings.hasteBp()) / 10000;
+                        * (10000 - ratings.castSpeedBp()) / 10000;
                 clock.readyAtMs = now + Math.max(1, duration);
                 emit("CAST", actor, slot.code(), clock.readyAtMs - now);
             } else {
@@ -492,7 +761,7 @@ public final class HomesteadDuel {
             for (SkillSlot slot : plan.skills().slots()) {
                 BattleSkillDef def = slot.def();
                 if (playerClock.cooldowns.getOrDefault(def.code(), 0) > now) continue;
-                if (playerMp < def.mp()) continue;
+                if (playerMp < mpCost(def)) continue;
                 if (!slot.trigger().holds(playerHp, playerMax, playerMp, plan.playerMpMax(),
                         active(playerBuffs, BattleSkillDef.STAT_SILENCE) || active(playerBuffs, BattleSkillDef.STAT_BLIND),
                         front() != null && "BOSS".equals(front().def.kind()))) continue;
@@ -513,6 +782,7 @@ public final class HomesteadDuel {
             switch (def.type()) {
                 case BattleSkillDef.TYPE_ATTACK -> {
                     List<FoeState> targets = targetsFor(def);
+                    List<Hit> hitList = new ArrayList<>(targets.size());
                     long total = 0;
                     swings++;
                     boolean hit = isHit(draw, playerHit(def));
@@ -523,8 +793,10 @@ public final class HomesteadDuel {
                         for (FoeState target : targets) {
                             if (target == null || !target.alive) continue;
                             long value = applyOutgoingBuffs(skillRaw(def, level, target), target);
-                            if (crit) value += (value + 1) / 2;
-                            total += target.hurt(value, now);
+                            if (crit) value = critDamage(value);
+                            long applied = target.hurt(value, now);
+                            total += applied;
+                            hitList.add(new Hit(target.slot, applied, target.hp));
                         }
                     }
                     int lifesteal = Math.min(10000, ratings.lifeStealBp()
@@ -540,7 +812,7 @@ public final class HomesteadDuel {
                         if (hasEffect(def, BattleSkillDef.STAT_DISPEL)) dispel(target.buffs);
                         applyLingering(def, level, playerBuffs, target.buffs, target);
                     }
-                    emit(EVENT_SKILL, 0, skill, total);
+                    emit(EVENT_SKILL, 0, skill, total, hitList);
                 }
                 case BattleSkillDef.TYPE_DOT -> {
                     List<FoeState> targets = targetsFor(def);
@@ -552,7 +824,8 @@ public final class HomesteadDuel {
                 }
                 case BattleSkillDef.TYPE_HEAL -> {
                     long restored = Math.min(playerMax - playerHp,
-                            playerMax * def.scaledPower(level) / 10000);
+                            playerMax * def.scaledPower(level) / 10000
+                                    * (10000 + ratings.healBonusBp()) / 10000);
                     playerHp += restored;
                     emit(EVENT_HEAL, 0, skill, restored);
                 }
@@ -563,7 +836,8 @@ public final class HomesteadDuel {
                     emit(EVENT_SKILL, 0, skill, restored);
                     int healBp = instantValue(def, BattleSkillDef.STAT_HEAL);
                     if (healBp > 0) {
-                        long hp = Math.min(playerMax - playerHp, playerMax * healBp / 10000);
+                        long hp = Math.min(playerMax - playerHp,
+                                playerMax * healBp / 10000 * (10000 + ratings.healBonusBp()) / 10000);
                         playerHp += hp;
                         emit(EVENT_HEAL, 0, skill, hp);
                     }
@@ -580,11 +854,21 @@ public final class HomesteadDuel {
             }
         }
 
-        /** 单体技能打当前最前那只,群体技能打全部存活;都为空时返回空表(不抛 NPE) */
+        /** 按技能形态选目标:单体/横扫(整列)/贯穿(整行)/全体,都只算存活;为空时返回空表(不抛 NPE) */
         private List<FoeState> targetsFor(BattleSkillDef def) {
-            if (def.aoe()) return aliveFoes();
-            FoeState target = front();
-            return target == null ? List.of() : List.of(target);
+            int[] slots = new int[foes.size()];
+            boolean[] alive = new boolean[foes.size()];
+            for (int i = 0; i < foes.size(); i++) {
+                slots[i] = foes.get(i).slot;
+                alive[i] = foes.get(i).alive;
+            }
+            List<Integer> picked = HomesteadFormation.targets(slots, alive,
+                    HomesteadFormation.Shape.of(def.shape()));
+            List<FoeState> out = new ArrayList<>(picked.size());
+            for (int index : picked) {
+                out.add(foes.get(index));
+            }
+            return out;
         }
 
         private void basicPlayer(long draw) {
@@ -593,11 +877,11 @@ public final class HomesteadDuel {
             swings++;
             long value = 0;
             if (isHit(draw, playerHit(null))) {
-                long raw = Math.max(1, playerDamage * (10000 - targetResist(target)) / 10000);
+                long raw = Math.max(1, playerDamage * (10000 - targetResist(target, weapon)) / 10000);
                 value = applyOutgoingBuffs(raw, target);
                 hits++;
                 if (isCrit(draw, playerCrit(null))) {
-                    value += (value + 1) / 2;
+                    value = critDamage(value);
                     crits++;
                 }
             }
@@ -608,7 +892,7 @@ public final class HomesteadDuel {
                 playerHp += restored;
                 emit(EVENT_HEAL, 0, null, restored);
             }
-            emit(EVENT_BASIC, 0, null, value);
+            emit(EVENT_BASIC, 0, null, value, List.of(new Hit(target.slot, value, target.hp)));
         }
 
         // ------------------------------------------------------------ 怪物出手
@@ -664,16 +948,17 @@ public final class HomesteadDuel {
             return (draw >>> 32) % 10000 < critBp;
         }
 
-        /** 一只怪一次出手:命中 → 抗性 → 玩家防护/减伤/敌方衰弱 → 暴击 */
+        /** 一只怪一次出手:命中 → 通道防御减伤 → 玩家防护/减伤/敌方衰弱 → 暴击(可被暴击抵抗压低) */
         private long foeStrike(FoeState foe, long raw, long draw) {
             if (!isHit(draw, foeHit(foe))) return 0;
-            int resist = foeResistance(foe);
+            int resist = ratings.defenseBp(foe.def.move().group);
             long damage = Math.max(1, raw * (10000 - resist) / 10000 * (10000 - ratings.blockBp()) / 10000);
             damage = damage * (10000 - Math.min(9000, buffValue(playerBuffs, BattleSkillDef.STAT_DEFENSE))) / 10000;
             damage = damage * (10000 - Math.min(9000, buffValue(playerBuffs, BattleSkillDef.STAT_GUARD))) / 10000;
             damage = damage * (10000 - Math.min(9000, buffValue(foe.buffs, BattleSkillDef.STAT_WEAKEN))) / 10000;
             damage = Math.max(1, damage);
-            if (isCrit(draw, 500)) damage += (damage + 1) / 2;
+            int foeCrit = Math.max(0, 500 - ratings.critResistBp());
+            if (isCrit(draw, foeCrit)) damage = critDamage(damage);
             return damage;
         }
 
@@ -683,14 +968,25 @@ public final class HomesteadDuel {
             if (value > 0 && playerHp > 0) eat();
         }
 
+        /** 暴击加成:基础 50% + 装备的暴击伤害(四舍五入,旧口径对奇数伤害 +1) */
+        private long critDamage(long value) {
+            long bonus = (value * Math.max(0, ratings.critDamageBp()) + 5000) / 10000;
+            return value + bonus;
+        }
+
         private long skillRaw(BattleSkillDef def, int level, FoeState target) {
-            int resist = piercedResistance(targetResist(target), Math.min(9000, instantValue(def, BattleSkillDef.STAT_PIERCE)));
+            AttackType channel = channelType(def);
+            int resist = piercedResistance(targetResist(target, channel), Math.min(9000, instantValue(def, BattleSkillDef.STAT_PIERCE)));
             // Both shield attacks use the same Qi-derived base as the counterattack stance.
             long base = switch (def.code()) {
                 case "WARD_BASH", "WARD_SWEEP" -> defenseDamage;
-                default -> attackPower;
+                default -> skillBase(def);
             };
             long raw = base * def.scaledPower(level) / 10000;
+            raw = raw * (10000 + ratings.skillDamageBp()) / 10000;
+            if (target != null && (target.finalBoss || "BOSS".equals(target.def.kind()))) {
+                raw = raw * (10000 + ratings.bossDamageBp()) / 10000;
+            }
             return Math.max(1, raw * (10000 - resist) / 10000);
         }
 
@@ -701,9 +997,36 @@ public final class HomesteadDuel {
                 return Math.max(1, target.maxHp * power / 10000);
             }
             if (BattleSkillDef.DOT_BURN.equals(def.dotKind())) {
-                return Math.max(1, attackPower * power / 10000);
+                return Math.max(1, skillBase(def) * power / 10000);
             }
             return applyOutgoingBuffs(skillRaw(def, level, target), target);
+        }
+
+        /** 技能的出手攻击力:通道由技能声明(或跟武器),元素再叠加五行加成 */
+        private long skillBase(BattleSkillDef def) {
+            AttackType channel = channelType(def);
+            if (channel == weapon) return attackPower;
+            return attackFor(gear, channel, elementType(def), powerBp);
+        }
+
+        private AttackType channelType(BattleSkillDef def) {
+            if (def == null) return weapon;
+            return switch (def.channel()) {
+                case "MELEE" -> weapon != null && weapon.group == AttackType.Group.MELEE ? weapon : AttackType.SLASH;
+                case "RANGED" -> weapon != null && weapon.group == AttackType.Group.RANGED ? weapon : AttackType.BOW;
+                case "MAGIC" -> {
+                    AttackType element = elementType(def);
+                    yield element != null ? element : AttackType.METAL;
+                }
+                default -> weapon;
+            };
+        }
+
+        private AttackType elementType(BattleSkillDef def) {
+            if (def != null && !BattleSkillDef.ELEMENT_NONE.equals(def.element())) {
+                return AttackType.valueOf(def.element());
+            }
+            return elementOf(weapon);
         }
 
         private long applyOutgoingBuffs(long raw, FoeState target) {
@@ -712,37 +1035,45 @@ public final class HomesteadDuel {
             return Math.max(1, out);
         }
 
-        private int targetResist(FoeState target) {
-            if (weapon == null) return 0;
-            var defense = target.def.defenses().get(weapon);
+        private int targetResist(FoeState target, AttackType channel) {
+            if (channel == null) return 0;
+            var defense = target.def.defenses().get(channel);
             return defense == null ? 0 : piercedResistance(defense.resistBp(), ratings.pierceBp());
         }
 
         private int playerHit(BattleSkillDef def) {
-            int hit = baseHit() + buffValue(playerBuffs, BattleSkillDef.STAT_HIT)
+            int hit = baseHit(channelType(def)) + buffValue(playerBuffs, BattleSkillDef.STAT_HIT)
                     - Math.min(HIT_CAP_BP, buffValue(playerBuffs, BattleSkillDef.STAT_BLIND));
             if (def != null) hit += instantValue(def, BattleSkillDef.STAT_HIT);
             return Math.clamp(hit, 1000, HIT_CAP_BP);
         }
 
         /** 玩家对当前最前那只的命中率(装备加成与怪物闪避对的那一只算) */
-        private int baseHit() {
+        private int baseHit(AttackType channel) {
             FoeState target = front();
             if (target == null) return HIT_CAP_BP;
-            int accuracy = weapon == null ? 8500 : weapon.accuracy;
-            return accuracy + ratings.hitBonusBp() - matchup(target.def, weapon).dodgeBp();
+            int accuracy = channel == null ? 8500 : channel.accuracy;
+            return accuracy + ratings.hitBonusBp() - matchup(target.def, channel).dodgeBp();
         }
 
         private int playerCrit(BattleSkillDef def) {
             int crit = ratings.critBp() + buffValue(playerBuffs, BattleSkillDef.STAT_CRIT);
             if (def != null) crit += instantValue(def, BattleSkillDef.STAT_CRIT);
-            return critBp(weapon, crit, playerHit(def));
+            FoeState target = front();
+            if (target != null) crit -= targetCritResist(target);
+            return critBp(channelType(def), crit, playerHit(def));
+        }
+
+        /** 怪物模板暂不带暴击抵抗;留钩子给后续首领词条 */
+        private static int targetCritResist(FoeState target) {
+            return 0;
         }
 
         private int foeHit(FoeState foe) {
             int evade = buffValue(playerBuffs, BattleSkillDef.STAT_EVADE);
             int blind = buffValue(foe.buffs, BattleSkillDef.STAT_BLIND);
-            return Math.clamp(foe.def.move().accuracy - ratings.evadeBp() - evade - blind, 500, HIT_CAP_BP);
+            int dodge = ratings.dodgeBp(foe.def.move().group);
+            return Math.clamp(foe.def.move().accuracy - dodge - evade - blind, 500, HIT_CAP_BP);
         }
 
         /** 单只怪的裸伤害(终局首领 ×1.15;整波只数按 scaleBp、难度按 toughBp 折算) */
@@ -754,8 +1085,16 @@ public final class HomesteadDuel {
         }
 
         private int foeResistance(FoeState foe) {
-            return foe.def.move().group == AttackType.Group.MAGIC
-                    ? ratings.magicResistBp() : ratings.physicalResistBp();
+            return ratings.defenseBp(foe.def.move().group);
+        }
+
+        /** 玩家施放消耗的蓝(受 MP_COST 降低,至少 1 点) */
+        private int mpCost(BattleSkillDef def) {
+            int cost = def.mp();
+            if (cost <= 0) {
+                return 0;
+            }
+            return Math.max(1, cost * (10000 - ratings.mpCostBp()) / 10000);
         }
 
         private void reflect(FoeState foe, long damage) {
@@ -785,7 +1124,7 @@ public final class HomesteadDuel {
                 if (dot.nextTickMs() > now) continue;
                 long damage = Math.min(owner.hp, Math.max(1, dot.damage()));
                 owner.hurt(damage, now);
-                emit(EVENT_DOT, 0, dot.skill(), damage);
+                emit(EVENT_DOT, 0, dot.skill(), damage, List.of(new Hit(owner.slot, damage, owner.hp)));
                 if (now + 1000 <= dot.expiresMs()) {
                     iterator.set(new Dot(dot.skill(), dot.damage(), now + 1000, dot.expiresMs(), dot.owner()));
                 } else iterator.remove();
@@ -972,10 +1311,14 @@ public final class HomesteadDuel {
         // ------------------------------------------------------------ 事件
 
         private void emit(String kind, int actor, String skill, long value) {
+            emit(kind, actor, skill, value, List.of());
+        }
+
+        private void emit(String kind, int actor, String skill, long value, List<Hit> hits) {
             if (events == null || events.size() >= maxEvents - 1) return;
             long hp = actor == 0 ? playerHp : enemyHp();
             long mp = actor == 0 ? playerMp : enemyMp();
-            events.add(new Event(turn, actor, kind, skill, value, Math.max(0, hp), Math.max(0, mp), now));
+            events.add(new Event(turn, actor, kind, skill, value, Math.max(0, hp), Math.max(0, mp), now, hits));
         }
     }
 }

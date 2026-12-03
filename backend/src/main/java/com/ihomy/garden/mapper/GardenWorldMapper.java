@@ -39,4 +39,11 @@ public interface GardenWorldMapper extends BaseMapper<GardenWorld> {
      * settings.warned_date 每次覆盖、不累积;这是读路径上唯一一次写(玩法稿 §8.4「一天一条」)。
      */
     int claimWarnedDay(@Param("familyId") Long familyId, @Param("date") LocalDate date);
+
+    /**
+     * 覆盖写天气历史(settings.weather_history = JSON 数组字面量)。
+     * 每日 23:55 由 GardenWeatherHistory 落当天一行(只记当天、不回溯);
+     * 传入的是完整数组(由调用方裁剪到最近 14 天),不是增量。
+     */
+    int saveWeatherHistory(@Param("familyId") Long familyId, @Param("json") String json);
 }

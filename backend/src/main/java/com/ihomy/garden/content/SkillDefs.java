@@ -33,6 +33,8 @@ public final class SkillDefs {
             @JsonProperty("branch") String branch,
             @JsonProperty("tier") int tier,
             @JsonProperty("prereq") List<String> prereq,
+            /** 前置节点的最低等级(缺省 = 1);用于「前置点满才开」的二阶节点 */
+            @JsonProperty("prereqMin") java.util.Map<String, Integer> prereqMin,
             @JsonProperty("levels") int levels,
             @JsonProperty("release") String release,
             @JsonProperty("live") boolean live,

@@ -22,14 +22,16 @@ public interface GardenPlotMapper extends BaseMapper<GardenPlot> {
                      @Param("soilType") String soilType, @Param("createdBy") String createdBy);
 
     /**
-     * 播种:仅空地可种。
-     * 第四批起一并落三个「播种时定型」的乘子:变体短码(§5.3)、同科连茬次数、相邻修正(§6.1)。
+     * 播种/扦插/杂交:仅空地可种。
+     * 第四批起一并落三个「播种时定型」的乘子:变体短码(§5.3)、同科连茬次数、相邻修正(§6.1);
+     * 第六批再加来源与来源成长系数(P4:扦插 origin=CUTTING + growth_bp=60)。
      * <b>不再复位 harvest_count</b>——它是该地块累计收获茬数,既是变体 roll 的种子,也是保底窗口的计数。
      */
     int sow(@Param("id") Long id, @Param("familyId") Long familyId, @Param("cropCode") String cropCode,
             @Param("plantedAt") LocalDateTime plantedAt, @Param("variant") String variant,
             @Param("family") String family, @Param("familyStreak") int familyStreak,
-            @Param("neighborBp") int neighborBp);
+            @Param("neighborBp") int neighborBp, @Param("origin") String origin,
+            @Param("growthBp") int growthBp);
 
     /** 备盆:一次性,已备返回 0 行(FR-04a) */
     int prepare(@Param("id") Long id, @Param("familyId") Long familyId);
@@ -67,6 +69,20 @@ public interface GardenPlotMapper extends BaseMapper<GardenPlot> {
 
     /** 家庭已装设施的种类数(FACILITY_N 条件;年终「遮阳棚、保温棚、支架、堆肥箱各来一件」) */
     int countDistinctFacilities(@Param("familyId") Long familyId);
+
+    /**
+     * 修枝(玩法稿 §8.2 虫害解法):每地块每天一次,落「压制到期时刻」= now + 24h + 6h×(剪刀等级−1)。
+     * 0 行 = 今天已修过 / 空地 / 并发冲突。
+     */
+    int prune(@Param("id") Long id, @Param("familyId") Long familyId,
+              @Param("today") LocalDate today, @Param("clearedUntil") LocalDateTime clearedUntil);
+
+    /**
+     * 驱虫剂(§8.2 另一条解法):消耗品喷一次,压制到期取「已有到期」与「本次到期」的较晚者
+     * (连喷两次不会把已压的时长缩短)。0 行 = 空地。
+     */
+    int suppressPest(@Param("id") Long id, @Param("familyId") Long familyId,
+                     @Param("clearedUntil") LocalDateTime clearedUntil);
 
     /**
      * 同一格组内的候选邻居:同家庭 + 同归属 + 同场域 + 在种(排除自己)。

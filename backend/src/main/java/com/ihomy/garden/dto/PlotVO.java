@@ -48,6 +48,16 @@ public class PlotVO {
     private String facilityName;
     /** 设施成长乘子基点(只有保温棚冬季会 ≠ 100;无加成时不下发) */
     private Integer facilityBp;
+    /** 设施产量乘子基点(蜂箱 120 = ×1.2;无加成时不下发;授粉是增益不是门槛,玩法稿 §13.1) */
+    private Integer facilityYieldBp;
+    /** 作物状态异常徽章(§8.2;空 = 没病。同株可多项,成长链只取最重一项) */
+    private java.util.List<AnomalyStateVO> states;
+    /** 状态异常成长乘子基点(灼叶 60 / 沤根 50 / 虫害 80 / 锦化 115;100 时不下发) */
+    private Integer stateBp;
+    /** 状态异常产量乘子基点(徒长 70 / 灼叶 80 / 沤根 80 / 虫害 80 / 锦化 120;100 时不下发) */
+    private Integer stateYieldBp;
+    /** 虫害压制到期时刻(修枝 / 驱虫剂写;null = 没压过) */
+    private LocalDateTime pestClearedAt;
     /** 本茬科(code / 中文名):重茬判定的口径来源(玩法稿 §6.1) */
     private String family;
     private String familyName;
@@ -64,6 +74,10 @@ public class PlotVO {
     /** 变体短码(如 DBL-GED-PNK;播种时定型,旧茬 / 空地 null) */
     private String variant;
     private String variantName;
+    /** 植株来源:SEED / CUTTING / HYBRID(空地 null;P4 繁殖,玩法稿 §5.5) */
+    private String origin;
+    /** 来源成长系数基点(扦插 60;100 = 正常,不下发) */
+    private Integer growthBp;
     /** 变体档位(COMMON/UNCOMMON/RARE)与中文名 */
     private String variantRarity;
     private String variantRarityName;

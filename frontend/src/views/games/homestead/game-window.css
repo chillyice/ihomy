@@ -176,3 +176,111 @@ html.theme-warm .page.game-shell.hs-shell {
     padding: 4px 8px;
   }
 }
+/* 地点目录:左列竖排图标 + 名称,右侧展示该地点的内容;战斗地图与采集地区共用一套 */
+.hs-place-list {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  min-width: 0;
+  max-height: min(56vh, 540px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.hs-place-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--hs-line, var(--color-border));
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.hs-place-item:hover {
+  border-color: color-mix(in srgb, var(--gs-accent) 45%, var(--hs-line, var(--color-border)));
+}
+.hs-place-item.is-on {
+  border-color: var(--gs-accent);
+  background: rgba(var(--color-brand-rgb), 0.09);
+  box-shadow: inset 3px 0 var(--gs-accent);
+}
+.hs-place-item.is-locked {
+  color: var(--color-text-secondary);
+}
+.hs-place-art {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 7px;
+  color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
+}
+.hs-place-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* 战报头像组件自带 58px 见方,放进目录行时按图标格缩一档 */
+.hs-place-list .hs-place-art .bestiary-portrait {
+  width: 100%;
+  height: 100%;
+}
+.hs-place-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hs-place-copy strong {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.hs-place-copy small {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+}
+.hs-place-dir {
+  display: grid;
+  grid-template-columns: minmax(136px, 180px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(8px, 1.2vw, 14px);
+  min-width: 0;
+}
+.hs-place-body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .hs-place-dir {
+    grid-template-columns: minmax(104px, 128px) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .hs-place-art {
+    width: 26px;
+    height: 26px;
+  }
+  .hs-place-copy strong {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .hs-place-list {
+    max-height: min(48vh, 220px);
+  }
+}

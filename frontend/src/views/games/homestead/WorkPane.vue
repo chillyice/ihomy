@@ -1,5 +1,5 @@
 <template>
-  <div class="work-directory" :class="{ 'has-groups': region || staged.length, 'has-pages': !picker && catalog.length > catalogSize }">
+  <div class="work-directory">
     <template v-if="picker">
       <ItemPicker
         v-if="pickerRows.length"
@@ -11,60 +11,73 @@
       />
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
-    <template v-else>
-      <label v-if="region" class="work-region">
-        <PlaceArt :code="region.key" :size="26" />
-        <span>{{ $t('games.homestead.workshop.stage.ZONE') }}</span>
-        <select :value="region.key" @change="pickedRegion = $event.target.value">
-          <option v-for="group in regions" :key="group.key" :value="group.key">
-            {{ group.name }}{{ group.locked ? ' · ' + $t('games.homestead.level', { n: group.level }) : '' }}
-          </option>
-        </select>
-      </label>
-      <div v-else-if="staged.length" class="action-tabs work-stages" role="group" :aria-label="$t('games.homestead.tabWork')">
+    <div v-else class="work-layout" :class="{ 'hs-place-dir': !!region }">
+      <!-- 采集地区目录:左列竖排(图标 + 地区名),右侧摆这一带的活 -->
+      <nav v-if="region" class="hs-place-list work-zones" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
         <button
-          v-for="part in staged"
-          :key="part.stage"
+          v-for="group in regions"
+          :key="group.key"
           type="button"
-          :class="{ 'is-on': stage === part.stage }"
-          :aria-pressed="stage === part.stage"
-          @click="stage = part.stage"
+          class="hs-place-item"
+          :class="{ 'is-on': group.key === region.key, 'is-locked': group.locked }"
+          :aria-pressed="group.key === region.key"
+          @click="pickedRegion = group.key"
         >
-          {{ $t('games.homestead.workshop.stage.' + part.stage) }}
+          <span class="hs-place-art" aria-hidden="true">
+            <PlaceArt :code="group.key" :size="32" />
+          </span>
+          <span class="hs-place-copy">
+            <strong>{{ group.name }}</strong>
+            <small>{{ $t('games.homestead.level', { n: group.level }) }}</small>
+          </span>
         </button>
+      </nav>
+      <div class="hs-place-body work-zone-body">
+        <div v-if="staged.length" class="action-tabs work-stages" role="group" :aria-label="$t('games.homestead.tabWork')">
+          <button
+            v-for="part in staged"
+            :key="part.stage"
+            type="button"
+            :class="{ 'is-on': stage === part.stage }"
+            :aria-pressed="stage === part.stage"
+            @click="stage = part.stage"
+          >
+            {{ $t('games.homestead.workshop.stage.' + part.stage) }}
+          </button>
+        </div>
+        <ItemTiles
+          class="work-cards"
+          :rows="pageTiles"
+          :selected="isOpen ? chosen : ''"
+          :label="catalogLabel"
+          @select="openWork($event.code)"
+        >
+          <template #default="{ row: job }">
+            <span class="work-mark" aria-hidden="true">
+              <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
+              <MaterialIcon v-else-if="materialArt[job.outputItem]" :code="job.outputItem" />
+              <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
+              <el-icon v-else><Box /></el-icon>
+            </span>
+            <span class="work-copy">
+              <strong>{{ job.name }}</strong>
+              <small>{{ job.tagText || job.badge }}</small>
+            </span>
+          </template>
+        </ItemTiles>
+        <el-pagination
+          v-if="catalog.length > catalogSize"
+          v-model:current-page="catalogPage"
+          size="small"
+          :page-size="catalogSize"
+          :total="catalog.length"
+          layout="prev, slot, next"
+          class="work-pages"
+        >
+          <span>{{ catalogPage }} / {{ Math.ceil(catalog.length / catalogSize) }}</span>
+        </el-pagination>
       </div>
-      <ItemTiles
-        class="work-cards"
-        :rows="pageTiles"
-        :selected="isOpen ? chosen : ''"
-        :label="catalogLabel"
-        @select="openWork($event.code)"
-      >
-        <template #default="{ row: job }">
-          <span class="work-mark" aria-hidden="true">
-            <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
-            <MaterialIcon v-else-if="materialArt[job.outputItem]" :code="job.outputItem" />
-            <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
-            <el-icon v-else><Box /></el-icon>
-          </span>
-          <span class="work-copy">
-            <strong>{{ job.name }}</strong>
-            <small>{{ job.tagText || job.badge }}</small>
-          </span>
-        </template>
-      </ItemTiles>
-      <el-pagination
-        v-if="catalog.length > catalogSize"
-        v-model:current-page="catalogPage"
-        size="small"
-        :page-size="catalogSize"
-        :total="catalog.length"
-        layout="prev, slot, next"
-        class="work-pages"
-      >
-        <span>{{ catalogPage }} / {{ Math.ceil(catalog.length / catalogSize) }}</span>
-      </el-pagination>
-    </template>
+    </div>
 
     <ActionDialog v-model="isOpen" :title="row?.name || ''">
       <template v-if="row">
@@ -435,15 +448,12 @@ watch(
   align-content: start;
   gap: 12px;
 }
-.work-region {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+.work-layout {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
 }
-.work-region select,
 .work-fields select,
 .work-runs input {
   max-width: 100%;
@@ -481,8 +491,11 @@ watch(
   color: var(--gs-accent);
   background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
 }
-.work-mark img,
 .work-mark .work-place-art {
+  width: 100%;
+  height: 100%;
+}
+.work-mark img {
   display: block;
   width: 100%;
   height: 100%;
@@ -635,24 +648,21 @@ button.work-detail {
   .work-cards.hs-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* 地区目录占掉一列后,右侧只够一列活计卡 */
+  .work-layout.hs-place-dir .work-cards.hs-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .work-directory {
+  .work-directory,
+  .work-layout {
     gap: 5px;
   }
-  .work-directory.has-pages {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .work-zone-body {
+    gap: 4px;
   }
-  .work-directory.has-pages > .work-pages {
-    grid-area: 1 / 2;
-    align-self: center;
-    gap: 2px;
-  }
-  .work-directory.has-pages > :is(.work-region, .work-stages, .work-cards) {
-    grid-area: 1 / 1;
-  }
-  .work-directory.has-pages.has-groups > .work-cards {
-    grid-area: 2 / 1 / auto / -1;
+  .work-zones {
+    max-height: min(52vh, 200px);
   }
   .work-cards.hs-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -72,7 +72,13 @@
       "sell_price": 60,
       "rarity": "RARE",
       "min_level": 1,
-      "expected_hours": 2
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "WOOD",
+        "bp": 700,
+        "minutes": 30
+      }
     },
     {
       "code": "DRAGON_AMBER",
@@ -256,7 +262,13 @@
       "sell_price": 90,
       "rarity": "RARE",
       "min_level": 1,
-      "expected_hours": 2
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 700,
+        "minutes": 30
+      }
     },
     {
       "code": "NIGHT_PEARL",
@@ -345,7 +357,13 @@
       "sell_price": 80,
       "rarity": "RARE",
       "min_level": 1,
-      "expected_hours": 2
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "STONE",
+        "bp": 700,
+        "minutes": 30
+      }
     },
     {
       "code": "STAR_DUST",
@@ -355,7 +373,13 @@
       "sell_price": 460,
       "rarity": "EPIC",
       "min_level": 75,
-      "expected_hours": 12
+      "expected_hours": 12,
+      "buff": {
+        "kind": "XP",
+        "target": "STONE",
+        "bp": 1200,
+        "minutes": 30
+      }
     },
     {
       "code": "MILK",
@@ -428,7 +452,13 @@
       "sell_price": 75,
       "rarity": "RARE",
       "min_level": 1,
-      "expected_hours": 2
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 700,
+        "minutes": 30
+      }
     },
     {
       "code": "GOLDEN_EGG",
@@ -731,7 +761,13 @@
       "sell_price": 100,
       "rarity": "RARE",
       "min_level": 1,
-      "expected_hours": 2
+      "expected_hours": 2,
+      "buff": {
+        "kind": "XP",
+        "target": "COOKING",
+        "bp": 700,
+        "minutes": 30
+      }
     },
     {
       "code": "CHEF_SCROLL",

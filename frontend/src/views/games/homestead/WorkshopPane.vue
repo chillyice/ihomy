@@ -125,14 +125,21 @@
         </template>
         <template v-else>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
-          <p v-if="entry.row.days != null">{{ t('games.homestead.workshop.days', { n: entry.row.days }) }}</p>
+          <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
           <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
-          <p v-if="entry.row.lackText" class="hs-short">{{ $t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
+          <p v-if="entry.row.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
           <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
+          <label v-if="!entry.tool && !entry.row.pending && entry.row.maxQty > 1">
+            {{ t('games.homestead.workshop.qtyLabel') }}
+            <input v-model.number="craftQty" type="number" min="1" :max="entry.row.maxQty" :disabled="busy" />
+          </label>
+          <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
+            {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
+          </p>
           <button
             class="hs-card-go"
             :disabled="busy || !entry.row.ok"
-            @click="entry.tool ? craftTool(entry.row.code) : craftGear(entry.row.code)"
+            @click="entry.tool ? craftTool(entry.row.code) : craftGear(entry.row.code, false, craftCount)"
           >
             {{
               entry.tool && entry.row.tier
@@ -145,7 +152,7 @@
             <button
               class="hs-mini"
               :disabled="busy || !entry.row.alternate.ok"
-              @click="entry.tool ? craftTool(entry.row.code, true) : craftGear(entry.row.code, true)"
+              @click="entry.tool ? craftTool(entry.row.code, true) : craftGear(entry.row.code, true, craftCount)"
             >
               {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
             </button>
@@ -181,6 +188,7 @@ const props = defineProps({
   protectionOptions: { type: Array, default: () => [] },
   protectionRules: Object,
   serviceEtaText: Function,
+  etaText: Function,
   // 强化页预选实例(任务装备条跳过来时带的那件)
   focus: { type: [Number, String], default: 0 },
 })
@@ -228,6 +236,19 @@ watch(
 )
 const entry = computed(
   () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
+)
+// 装备打造可一次排多件:件数默认 1,切换蓝本时归位;上限由铜板与材料共同封顶
+const craftQty = ref(1)
+const craftCount = computed(() => {
+  const max = Number(entry.value?.row?.maxQty) || 1
+  const n = Math.floor(Number(craftQty.value) || 1)
+  return Math.min(max, Math.max(1, n))
+})
+watch(
+  () => entry.value?.key,
+  () => {
+    craftQty.value = 1
+  },
 )
 const pickerGroups = computed(() =>
   [

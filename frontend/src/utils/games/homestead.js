@@ -2,6 +2,7 @@
 // 只做「按服务端状态算显示」,不做任何收益模拟——产出/经验/稀有掉落一律以 /state 为准,
 // 客户端重算收益会和服务端引擎漂移(见 docs/踩坑速查.md「放置游戏服务端权威」)。
 // 数值口径与后端 HomesteadEngine / HomesteadConst 对齐:整数毫秒 + 基点(10000 = 100%)。
+import { statMeta } from './homesteadStats.js'
 
 export const SKILL_GATHER = 'GATHER'
 export const SKILL_PROCESS = 'PROCESS'
@@ -66,16 +67,32 @@ export function chancePercent(bp) {
   return Math.round((Math.max(0, Number(bp) || 0) / 100) * 100) / 100
 }
 
-const combatWeaponAffixes = new Set(['LIFESTEAL', 'CRIT', 'HIT', 'EVADE', 'PIERCE', 'REFLECT'])
+const COMBAT_AFFIX_ALIASES = { HIT: 'ACCURACY', EVADE: 'DODGE_MELEE' }
 
-/** 六种武器战斗词缀按四分之一生效；战斗目标的速度、经验等常规加成使用全值。 */
+/** 战斗词缀的文案键:HIT/EVADE 是旧技能常量别名,其余与属性目录同名 */
+function combatAffixLabel(kind) {
+  const id = COMBAT_AFFIX_ALIASES[kind] || kind
+  if (!statMeta(id)) return ''
+  // 闪避在词缀里是三通道一起加,单用其中一条会误导,沿用旧的「闪避」
+  if (kind === 'EVADE') return 'games.homestead.combatTime.EVADE'
+  return 'games.homestead.stat.' + String(id).toLowerCase()
+}
+
+/**
+ * 词缀/装备效果文案。
+ * target=COMBAT 且 kind 是属性目录里的键 = 战斗词缀,只按 1/4 生效(后端 COMBAT_AFFIX_SCALE_BP);
+ * 同一 target 下的 SPEED/XP 等生活效果仍按全值,文案走 effect.*。
+ */
 export function formatGearEffect(effect, t, te, targetLabel) {
   if (!effect) return ''
-  if (effect.target === SKILL_COMBAT && combatWeaponAffixes.has(effect.kind)) {
-    return t('games.homestead.combatTime.affix', {
-      name: t('games.homestead.combatTime.' + effect.kind),
-      value: chancePercent(Math.floor(effect.bp / 4)),
-    })
+  if (effect.target === SKILL_COMBAT) {
+    const label = combatAffixLabel(effect.kind)
+    if (label && te(label)) {
+      return t('games.homestead.combatTime.affix', {
+        name: t(label),
+        value: chancePercent(Math.floor(effect.bp / 4)),
+      })
+    }
   }
   const key = 'games.homestead.effect.' + effect.kind
   if (!te(key)) return ''

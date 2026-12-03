@@ -3,6 +3,7 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.BuildingDef;
+import com.ihomy.homestead.content.CombatStat;
 import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.GearSetDef;
@@ -124,25 +125,156 @@ public final class HomesteadBonus {
         return rows;
     }
 
-    /** 掉落实例上的一条词缀(绝对值,不吃品质与强化) */
-    public record CombatTraits(int lifeStealBp, int critBp, int hitBp, int evadeBp, int pierceBp, int reflectBp) {
-        public static final CombatTraits NONE = new CombatTraits(0, 0, 0, 0, 0, 0);
-    }
-
+    /** 战斗词缀折算:词缀 bp 是掷点幅度,折成属性时只按 25% 计入 */
     private static final int COMBAT_AFFIX_SCALE_BP = 2500;
 
-    public static CombatTraits combatTraits(HomesteadContent content, List<WornGear> worn) {
-        var sums = new java.util.HashMap<String, Integer>();
-        for (WornGear instance : worn) {
-            var def = content.gear(instance.code());
-            if (def == null || def.attackType() == null) continue;
-            for (Affix affix : instance.affixes()) {
-                if ("COMBAT".equals(affix.target())) sums.merge(affix.kind(), affix.bp() * COMBAT_AFFIX_SCALE_BP / 10000, Integer::sum);
+    /** 一件实例的战斗属性(品质/强化/洗练/词缀已折进去,不含套装);按 CombatStat ordinal 排列 */
+    public static int[] gearStats(HomesteadContent content, WornGear wornGear) {
+        int[] out = CombatStat.zeros();
+        if (content == null || wornGear == null) {
+            return out;
+        }
+        EquipmentDef gear = content.gear(wornGear.code());
+        if (gear == null) {
+            return out;
+        }
+        int qualityBp = qualityBp(content, wornGear.quality());
+        int multiplier = multiplierOf(content, gear, wornGear);
+        int bpQuality = HomesteadConst.BP_BASE + Math.max(0, qualityBp - HomesteadConst.BP_BASE) / 2;
+        int bpEnhance = HomesteadConst.BP_BASE + Math.max(0, wornGear.enhance()) * 200;
+        Refine refine = Refine.parse(wornGear.refine());
+        for (Map.Entry<String, Integer> entry : gear.stats().entrySet()) {
+            CombatStat stat = CombatStat.of(entry.getKey());
+            if (stat == null || entry.getValue() == null || entry.getValue() <= 0) {
+                continue;
+            }
+            int value = stat.unit() == CombatStat.Unit.BP
+                    ? scaled(entry.getValue(), bpQuality, bpEnhance)
+                    : scaled(entry.getValue(), qualityBp, multiplier);
+            if (refine.applied()) {
+                value = (int) ((long) value * refine.powerBp() / HomesteadConst.BP_BASE);
+                if (stat.name().equals(refine.focus())) {
+                    value = (int) ((long) value * 11_000 / HomesteadConst.BP_BASE);
+                }
+            }
+            out[stat.ordinal()] += value;
+        }
+        for (Affix affix : wornGear.affixes()) {
+            if (affix == null || !"COMBAT".equals(affix.target())) {
+                continue;
+            }
+            int value = Math.max(0, affix.bp()) * COMBAT_AFFIX_SCALE_BP / HomesteadConst.BP_BASE;
+            for (CombatStat stat : CombatStat.expand(affix.kind())) {
+                out[stat.ordinal()] += value;
             }
         }
-        return new CombatTraits(sums.getOrDefault("LIFESTEAL", 0), sums.getOrDefault("CRIT", 0),
-                sums.getOrDefault("HIT", 0), sums.getOrDefault("EVADE", 0), sums.getOrDefault("PIERCE", 0),
-                sums.getOrDefault("REFLECT", 0));
+        for (CombatStat stat : CombatStat.values()) {
+            out[stat.ordinal()] = stat.clamp(out[stat.ordinal()]);
+        }
+        return out;
+    }
+
+    /** 当前穿戴的战斗属性合计(装备 + 词缀 + 套装),按 CombatStat ordinal 排列 */
+    public static int[] combatStats(HomesteadContent content, List<WornGear> worn) {
+        return combatStats(content, worn, java.util.Set.of());
+    }
+
+    public static int[] combatStats(HomesteadContent content, List<WornGear> worn, java.util.Set<String> crownedSets) {
+        int[] out = CombatStat.zeros();
+        if (content == null || worn == null) {
+            return out;
+        }
+        for (WornGear wornGear : worn) {
+            int[] one = gearStats(content, wornGear);
+            for (int i = 0; i < out.length; i++) {
+                out[i] += one[i];
+            }
+        }
+        for (Map.Entry<String, Integer> entry : scaledSetStats(content, worn, crownedSets).entrySet()) {
+            CombatStat stat = CombatStat.of(entry.getKey());
+            if (stat == null || entry.getValue() == null) {
+                continue;
+            }
+            out[stat.ordinal()] += Math.max(0, entry.getValue());
+        }
+        for (CombatStat stat : CombatStat.values()) {
+            out[stat.ordinal()] = stat.clamp(out[stat.ordinal()]);
+        }
+        return out;
+    }
+
+    /**
+     * 套装属性合计。套装表里的数值按九档口径书写,这里按成员蓝本的最高档位
+     * (见 {@link HomesteadTier#budgetBp})缩放,低档不会直接吃满终局加成。
+     */
+    private static Map<String, Integer> scaledSetStats(HomesteadContent content, List<WornGear> worn,
+                                                       java.util.Set<String> crownedSets) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        Map<String, Integer> counts = setCounts(content, worn);
+        if (counts.isEmpty()) {
+            return out;
+        }
+        for (GearSetDef set : content.gearSets()) {
+            int pieces = counts.getOrDefault(set.code(), 0);
+            if (pieces <= 0) {
+                continue;
+            }
+            boolean crowned = crownedSets != null && crownedSets.contains(set.code());
+            int scaleBp = HomesteadTier.budgetBp(setTier(content, worn, set));
+            for (GearSetDef.SetStep step : crowned ? set.crownedSteps() : set.steps()) {
+                if (pieces < step.pieces()) {
+                    continue;
+                }
+                for (Map.Entry<String, Integer> entry : step.stats().entrySet()) {
+                    if (entry.getValue() == null || entry.getValue() <= 0) {
+                        continue;
+                    }
+                    int value = (int) ((long) entry.getValue() * scaleBp / HomesteadConst.BP_BASE);
+                    if (value > 0) {
+                        out.merge(entry.getKey(), value, Integer::sum);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 套装成员蓝本的最高档位(1–9);没有成员时按第一档。 */
+    private static int setTier(HomesteadContent content, List<WornGear> worn, GearSetDef set) {
+        int tier = 0;
+        for (WornGear wornGear : worn) {
+            EquipmentDef gear = wornGear == null ? null : content.gear(wornGear.code());
+            if (gear != null && belongsTo(set, gear)) {
+                tier = Math.max(tier, HomesteadTier.of(gear.requireLevel()));
+            }
+        }
+        return Math.max(1, tier);
+    }
+
+    /** 一件实例的属性视图(只列非零项,已含品质/强化/洗练/词缀) */
+    public static Map<String, Integer> statsOfInstance(HomesteadContent content, WornGear wornGear) {
+        int[] stats = gearStats(content, wornGear);
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (CombatStat stat : CombatStat.values()) {
+            int value = stats[stat.ordinal()];
+            if (value > 0) {
+                out.put(stat.name(), value);
+            }
+        }
+        return out;
+    }
+
+    /** 穿戴属性合计(面板展示用,含套装) */
+    public static Map<String, Integer> statsOf(HomesteadContent content, List<WornGear> worn) {
+        int[] stats = combatStats(content, worn);
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (CombatStat stat : CombatStat.values()) {
+            int value = stats[stat.ordinal()];
+            if (value > 0) {
+                out.put(stat.name(), value);
+            }
+        }
+        return out;
     }
 
     public record Affix(String kind, String target, int bp) {
@@ -177,13 +309,17 @@ public final class HomesteadBonus {
         }
     }
 
-    /** 洗练分配:三维权重(和为 10000)+ 战力档位(9500–10500);没洗过按部位权重与 100% */
-    public record Refine(int atkBp, int defBp, int hpBp, int powerBp) {
+    /**
+     * 洗练结果:焦点属性(可为空)+ 战力档位(9500–10500)。
+     * 新落库串 {@code FOCUS:powerBp};旧串 {@code atk:def:hp:powerBp} 仍可解析(只取 powerBp,无焦点)。
+     * 焦点属性额外 +10%,其余属性按 powerBp 等比缩放。
+     */
+    public record Refine(String focus, int powerBp) {
 
-        public static final Refine NONE = new Refine(0, 0, 0, HomesteadConst.BP_BASE);
+        public static final Refine NONE = new Refine("", HomesteadConst.BP_BASE);
 
         public boolean applied() {
-            return atkBp > 0 || defBp > 0 || hpBp > 0;
+            return !focus.isBlank() || powerBp != HomesteadConst.BP_BASE;
         }
 
         /** 解析落库串,坏数据按 NONE(不抛异常) */
@@ -192,26 +328,37 @@ public final class HomesteadBonus {
                 return NONE;
             }
             String[] parts = raw.split(":");
-            if (parts.length != 4) {
-                return NONE;
-            }
             try {
-                int atk = Integer.parseInt(parts[0].trim());
-                int def = Integer.parseInt(parts[1].trim());
-                int hp = Integer.parseInt(parts[2].trim());
-                int power = Integer.parseInt(parts[3].trim());
-                if (atk < 0 || def < 0 || hp < 0 || atk + def + hp <= 0) {
-                    return NONE;
+                if (parts.length == 2) {
+                    String raw0 = parts[0].trim().toUpperCase(java.util.Locale.ROOT);
+                    String focus = "";
+                    if (!raw0.isEmpty() && !"EMPTY".equals(raw0)) {
+                        CombatStat stat = CombatStat.of(raw0);
+                        // 两段串只接受合法属性名或 EMPTY;别的残缺串按未洗练处理
+                        if (stat == null) {
+                            return NONE;
+                        }
+                        focus = stat.name();
+                    }
+                    int power = Integer.parseInt(parts[1].trim());
+                    return new Refine(focus, Math.clamp(power, 1, 100_000));
                 }
-                return new Refine(atk, def, hp, Math.max(1, power));
+                if (parts.length == 1) {
+                    return new Refine("", Math.clamp(Integer.parseInt(parts[0].trim()), 1, 100_000));
+                }
+                if (parts.length == 4) {
+                    int power = Integer.parseInt(parts[3].trim());
+                    return new Refine("", Math.max(1, power));
+                }
             } catch (NumberFormatException ignored) {
                 return NONE;
             }
+            return NONE;
         }
 
-        /** 落库串(atk:def:hp:powerBp) */
+        /** 落库串(focus:powerBp;无焦点时以 EMPTY 开头) */
         public String format() {
-            return atkBp + ":" + defBp + ":" + hpBp + ":" + powerBp;
+            return (focus.isBlank() ? "EMPTY" : focus) + ":" + powerBp;
         }
     }
 
@@ -507,7 +654,12 @@ public final class HomesteadBonus {
 
     /**
      * 穿戴的各套装件数(仅含有穿戴的套装,按内容表顺序)。
-     * 家族套按蓝本 set 归属一件计一次;战斗套(members 非空)按蓝本编码计,可与家族套重叠。
+     * <ul>
+     *   <li>MEMBERS:按蓝本编码计,一件可同时计入多个套;</li>
+     *   <li>SCHOOL:按蓝本流派计,武器按 attack_type 组归入(与护具混搭成套);</li>
+     *   <li>SLOTS:按穿戴家族计(护具套/首饰套),跨流派也能成套;</li>
+     *   <li>SET:旧家族套按蓝本 set 字段计(已下线,只用于读旧档)。</li>
+     * </ul>
      */
     public static Map<String, Integer> setCounts(HomesteadContent content, List<WornGear> worn) {
         if (content == null || worn == null || worn.isEmpty()) {
@@ -521,7 +673,7 @@ public final class HomesteadBonus {
                 if (gear == null) {
                     continue;
                 }
-                if (set.byMembers() ? set.members().contains(gear.code()) : set.code().equals(gear.set())) {
+                if (belongsTo(set, gear)) {
                     pieces++;
                 }
             }
@@ -532,127 +684,43 @@ public final class HomesteadBonus {
         return counts;
     }
 
-    /** 穿戴总战力由蓝本、品质、强化与洗练战力档折算，探险判定用。 */
-    public static int powerOf(HomesteadContent content, List<WornGear> worn) {
-        if (content == null || worn == null || worn.isEmpty()) {
-            return 0;
+    private static boolean belongsTo(GearSetDef set, EquipmentDef gear) {
+        if (set.byMembers()) {
+            return set.members().contains(gear.code());
         }
-        int total = 0;
-        for (WornGear wornGear : worn) {
-            EquipmentDef gear = wornGear == null ? null : content.gear(wornGear.code());
-            if (gear == null) {
-                continue;
+        if (set.bySchool()) {
+            return set.school() != null && set.school().equals(gear.school());
+        }
+        if (set.bySlots()) {
+            String slot = gear.slot() == null ? "" : gear.slot().trim().toUpperCase(java.util.Locale.ROOT);
+            for (String member : set.slots()) {
+                if (member != null && member.trim().equalsIgnoreCase(slot)) {
+                    return true;
+                }
             }
-            total += instancePower(content, wornGear);
+            return false;
         }
-        return total;
+        return set.code().equals(gear.set());
     }
 
     /**
-     * 一件实例的洗练战力(品质/强化/洗练档都已折进去,单位与蓝本 power 一致)。
-     * 有洗练档时乘 powerBp(9500–10500),形成「洗得好一点/差一点」的小幅浮动。
+     * 穿戴总战力(装备属性 + 词缀 + 已触发套装属性按 {@link CombatStat#powerOf} 折算)。
+     * 探险判定与副本站力门槛统一读这里,与面板显示同口径。
      */
+    public static int powerOf(HomesteadContent content, List<WornGear> worn) {
+        return CombatStat.powerOf(combatStats(content, worn));
+    }
+
+    /** 一件实例的战力(品质/强化/洗练/词缀已折进去);无战斗属性的蓝本(行囊/任务孤品)返回 0 */
     public static int instancePower(HomesteadContent content, WornGear wornGear) {
         if (content == null || wornGear == null) {
             return 0;
         }
         EquipmentDef gear = content.gear(wornGear.code());
-        if (gear == null) {
+        if (gear == null || !gear.hasStats()) {
             return 0;
         }
-        int value = scaled(gear.power(), qualityBp(content, wornGear.quality()), multiplierOf(content, gear, wornGear));
-        Refine refine = Refine.parse(wornGear.refine());
-        if (refine.applied()) {
-            value = Math.max(0, value * refine.powerBp() / HomesteadConst.BP_BASE);
-        }
-        return Math.max(1, value);
-    }
-
-    /** 一件实例的三维属性(atk/def/hp),折叠回它的洗练战力 */
-    public static EquipmentDef.Attrs attrsOfInstance(HomesteadContent content, WornGear wornGear) {
-        if (content == null || wornGear == null) {
-            return EquipmentDef.Attrs.ZERO;
-        }
-        EquipmentDef gear = content.gear(wornGear.code());
-        if (gear == null) {
-            return EquipmentDef.Attrs.ZERO;
-        }
-        Refine refine = Refine.parse(wornGear.refine());
-        int[] weights = refine.applied()
-                ? new int[]{refine.atkBp(), refine.defBp(), refine.hpBp()}
-                : slotWeights(gear.slot());
-        if (gear.attrs() != null && !gear.attrs().isZero() && !refine.applied()) {
-            // 蓝本显式写了 attrs:按品质/强化缩放三维(不再按部位权重推导)
-            int qualityBp = qualityBp(content, wornGear.quality());
-            int multiplier = multiplierOf(content, gear, wornGear);
-            return new EquipmentDef.Attrs(
-                    scaled(gear.attrs().atk(), qualityBp, multiplier),
-                    scaled(gear.attrs().def(), qualityBp, multiplier),
-                    scaled(gear.attrs().hp(), qualityBp, multiplier));
-        }
-        return splitPower(instancePower(content, wornGear), weights);
-    }
-
-    /** 穿戴三维总和(角色面板/战斗详情展示用;折叠后与 {@link #powerOf} 同口径) */
-    public static EquipmentDef.Attrs attrsOf(HomesteadContent content, List<WornGear> worn) {
-        EquipmentDef.Attrs total = EquipmentDef.Attrs.ZERO;
-        if (content == null || worn == null) {
-            return total;
-        }
-        for (WornGear wornGear : worn) {
-            total = total.plus(attrsOfInstance(content, wornGear));
-        }
-        return total;
-    }
-
-    /**
-     * 按部位权重把战力拆成 atk/def/hp,保证 {@code atk×3+def×2+hp/5 == power}。
-     * 先按权重取整,再把余数依次补到 atk(3)/def(2)/hp(5 → 1),零碎点不会丢失。
-     */
-    public static EquipmentDef.Attrs splitPower(int power, int[] weightsBp) {
-        int budget = Math.max(0, power);
-        if (budget == 0) {
-            return EquipmentDef.Attrs.ZERO;
-        }
-        int[] w = weightsBp == null || weightsBp.length != 3 ? new int[]{3000, 3000, 4000} : weightsBp;
-        int sum = Math.max(1, w[0] + w[1] + w[2]);
-        int atk = budget * w[0] / sum / 3;
-        int def = budget * w[1] / sum / 2;
-        int hp = budget * w[2] / sum * 5;
-        int rem = budget - (atk * 3 + def * 2 + hp / 5);
-        while (rem >= 3) {
-            atk++;
-            rem -= 3;
-        }
-        while (rem >= 2) {
-            def++;
-            rem -= 2;
-        }
-        while (rem >= 1) {
-            hp += 5;
-            rem--;
-        }
-        return new EquipmentDef.Attrs(atk, def, hp);
-    }
-
-    /** 部位的三维预算权重(atk/def/hp 的和为 10000);未知部位按均衡分配 */
-    public static int[] slotWeights(String slot) {
-        String code = slot == null ? "" : slot.toUpperCase(java.util.Locale.ROOT);
-        return switch (code) {
-            case "HEAD" -> new int[]{1000, 4000, 5000};
-            case "NECK" -> new int[]{2000, 2000, 6000};
-            case "SHOULDER" -> new int[]{1000, 4000, 5000};
-            case "BODY" -> new int[]{500, 4500, 5000};
-            case "CLOAK" -> new int[]{1000, 3000, 6000};
-            case "WRIST" -> new int[]{3000, 3000, 4000};
-            case "WEAPON" -> new int[]{8000, 1000, 1000};
-            case "HANDS" -> new int[]{5000, 2000, 3000};
-            case "WAIST" -> new int[]{1500, 3500, 5000};
-            case "FEET" -> new int[]{1500, 2500, 6000};
-            case "RING" -> new int[]{4000, 2000, 4000};
-            case "CHARM" -> new int[]{4000, 2000, 4000};
-            default -> new int[]{3000, 3000, 4000};
-        };
+        return Math.max(1, CombatStat.powerOf(gearStats(content, wornGear)));
     }
 
     /**

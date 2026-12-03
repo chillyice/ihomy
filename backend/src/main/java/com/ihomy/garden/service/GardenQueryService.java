@@ -11,6 +11,7 @@ import com.ihomy.garden.core.GardenSeason;
 import com.ihomy.garden.core.GardenSolarEvents;
 import com.ihomy.garden.core.GardenWarnings;
 import com.ihomy.garden.core.GardenWeatherEvents;
+import com.ihomy.garden.content.AnomalyDef;
 import com.ihomy.garden.content.CropDef;
 import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
@@ -107,7 +108,14 @@ public class GardenQueryService {
                     p.getPlantedAt(), p.getLastWateredAt(), p.getCareBoostMinutes(), now, events, weatherEvent,
                     growth.tempStressBpOf(familyId, crop.code(),
                             (venue != null && venue.indoor()) || "GREENHOUSE".equals(p.getVenue())),
-                    facilityBpOf(p, season));
+                    facilityBpOf(p, season),
+                    // 与全景/收获同一口径:播种期冻结的邻作/重茬、图鉴与食谱增益、来源成长系数
+                    // (老写法只算到设施,扦插苗会被判得比实际快——首页便签说「可收」而收获说「没熟」)
+                    p.getNeighborBp() == null ? 100 : p.getNeighborBp(),
+                    GardenGrowth.continuousCropBp(p.getFamilyStreak() == null ? 0 : p.getFamilyStreak()),
+                    GardenGrowth.combineBp(codex.growthBp(familyId),
+                            buffs.bp(familyId, "GROWTH_BP", p.getVenue(), crop.use())),
+                    p.getGrowthBp() == null ? 100 : p.getGrowthBp());
             if (g.harvestable()) {
                 harvestReady = true;
                 needsCare = true;
@@ -150,6 +158,11 @@ public class GardenQueryService {
         caps.put("buffs", true);
         caps.put("codex", true);
         caps.put("achievements", true);
+        // P4 繁殖:扦插与定向杂交(端点 GET /garden/breed、POST /garden/cut|hybrid)
+        caps.put("cutting", true);
+        caps.put("hybrid", true);
+        // P5 状态异常:五条状态读时推导(§8.2),解法端点 POST /plot/{id}/prune|repellent
+        caps.put("anomalies", true);
         caps.put("photo", false);
         caps.put("registry", false);
         caps.put("realtime", null);  // WS 推送后续接入;此前客户端轮询
@@ -157,6 +170,7 @@ public class GardenQueryService {
         vo.setCapabilities(caps);
         vo.setContent(content.cropStats());   // 作物总数 / 类分布 / 逐阶分布(前端不写死 86)
         vo.setFacilities(facilityCatalog());  // 四件设施目录(§14.4):价格 / 解锁阶段 / 效果文案
+        vo.setAnomalies(anomalyCatalog());     // 五条状态目录(§8.2):徽章名 / 乘子 / 一句话解法
         if (userId != null && familyId != null) {
             GardenWorld world = worldService.ensureWorld(familyId);
             Map<String, Object> w = new LinkedHashMap<>();
@@ -221,11 +235,14 @@ public class GardenQueryService {
         Integer tempMean = growth.tempMeanToday(familyId);
         Map<String, Object> weatherNow = growth.weatherOf(familyId);
         String weatherCondition = weatherNow == null ? null : (String) weatherNow.get("condition");
+        // 状态异常判定环境(天气历史 + 按地块归好的照料时刻):一次全景只算一份,逐盆复用
+        GardenGrowthService.AnomalyEnv anomalyEnv = growth.anomalyEnv(familyId, now);
         for (GardenPlot p : plotsOf(familyId)) {
             VenueDef vd0 = content.venue(p.getVenue());
             GardenWeatherEvents.Event weatherEvent = growth.weatherEventOf(familyId, p.getVenue(),
                     vd0 != null && vd0.indoor(), p.getLastWateredAt(), p.getPlantedAt(), now, p.getFacility());
-            plots.add(assembler.toVO(p, now, me.getPlayerUid(), nicknames, season, events, weatherEvent));
+            plots.add(assembler.toVO(p, now, me.getPlayerUid(), nicknames, season, events, weatherEvent,
+                    anomalyEnv));
         }
         plots.sort(Comparator.comparing((PlotVO pv) -> pv.getVenue() + String.format("%02d", pv.getSlotNo())));
         vo.setPlots(plots);
@@ -427,6 +444,25 @@ public class GardenQueryService {
             if (f.fertilizeCostBp() != null) {
                 m.put("fertilizeCostBp", f.fertilizeCostBp());
             }
+            if (f.yieldBp() != null) {
+                m.put("yieldBp", f.yieldBp());
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** 状态异常目录(§8.2):面板图例与「解法」文案的唯一来源,前端不写死 */
+    private List<Map<String, Object>> anomalyCatalog() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (AnomalyDef d : content.anomalies().states()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", d.code());
+            m.put("name", d.name());
+            m.put("tone", d.tone());
+            m.put("growthBp", d.growthBpOr100());
+            m.put("yieldBp", d.yieldBpOr100());
+            m.put("solverText", d.solverText());
             out.add(m);
         }
         return out;

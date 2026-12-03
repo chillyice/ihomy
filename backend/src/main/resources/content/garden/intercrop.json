@@ -45,6 +45,11 @@
       "a": "MOSS",
       "b": "FERN",
       "note": "缸内保湿互养"
+    },
+    {
+      "a": "TOMATO",
+      "b": "GARLIC",
+      "note": "蒜类驱虫"
     }
   ],
   "nitrogen_bp": 8,
@@ -64,6 +69,14 @@
     {
       "code": "PEA",
       "note": "豌豆"
+    },
+    {
+      "code": "SNOW_PEA",
+      "note": "雪豌豆(豆科)"
+    },
+    {
+      "code": "INDIGO",
+      "note": "木蓝(豆科)"
     }
   ],
   "allelopathy": [
@@ -96,7 +109,8 @@
       "SUNFLOWER",
       "SUNFLOWER_FIELD",
       "BANANA",
-      "BANANA_LEAF"
+      "BANANA_LEAF",
+      "BAMBOO"
     ],
     "note": "高秆作物遮荫紧邻的低作物;支架(TRELLIS)抵消这条"
   }

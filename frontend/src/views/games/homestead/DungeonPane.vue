@@ -24,32 +24,56 @@
       </header>
 
       <article v-if="phase === 'PREP'" class="arena-prep">
-        <label class="arena-map">
-          <PlaceArt :code="region.code" :size="26" />
-          <span>{{ $t('games.homestead.arena.chooseMap') }}</span>
-          <select :value="selected" @change="selectMap($event.target.value)">
-            <option v-for="map in dungeons" :key="map.code" :value="map.code">{{ map.rank }} · {{ map.label }}</option>
-            <option v-if="deepDungeons.length" value="DEEP">{{ $t('games.homestead.arena.modes.deep') }}</option>
-          </select>
-        </label>
-        <ItemTiles
-          class="arena-targets"
-          :rows="tiles"
-          :selected="prepOpen ? chosen : ''"
-          :label="$t('games.homestead.arena.opponent')"
-          @select="openTarget"
-        >
-          <template #default="{ row }">
-            <PlaceArt
-              v-if="selected === 'DEEP' || row.accent"
-              :code="selected === 'DEEP' ? row.code : region.code"
-              class="arena-place-art"
-            />
-            <BestiaryPortrait v-else :code="row.code" />
-            <span class="arena-card-name">{{ row.name }}</span>
-            <small v-if="row.badge != null" class="arena-badge">{{ row.badge }}</small>
-          </template>
-        </ItemTiles>
+        <nav class="hs-place-list arena-maps" :aria-label="$t('games.homestead.arena.chooseMap')">
+          <button
+            v-for="map in dungeons"
+            :key="map.code"
+            type="button"
+            class="hs-place-item"
+            :class="{ 'is-on': selected === map.code }"
+            :aria-pressed="selected === map.code"
+            @click="selectMap(map.code)"
+          >
+            <span class="hs-place-art" aria-hidden="true"><PlaceArt :code="map.code" :size="32" /></span>
+            <span class="hs-place-copy">
+              <strong>{{ map.label }}</strong>
+              <small>{{ $t('games.homestead.arena.mapMonsters', { n: (map.monsters || []).length + (map.boss ? 1 : 0) }) }}</small>
+            </span>
+          </button>
+          <button
+            v-if="deepDungeons.length"
+            type="button"
+            class="hs-place-item"
+            :class="{ 'is-on': selected === 'DEEP' }"
+            :aria-pressed="selected === 'DEEP'"
+            @click="selectMap('DEEP')"
+          >
+            <span class="hs-place-art" aria-hidden="true"><BestiaryPortrait code="MAP_DEEP" /></span>
+            <span class="hs-place-copy">
+              <strong>{{ $t('games.homestead.arena.modes.deep') }}</strong>
+            </span>
+          </button>
+        </nav>
+        <div class="hs-place-body arena-map-body">
+          <ItemTiles
+            class="arena-targets"
+            :rows="tiles"
+            :selected="prepOpen ? chosen : ''"
+            :label="$t('games.homestead.arena.opponent')"
+            @select="openTarget"
+          >
+            <template #default="{ row }">
+              <PlaceArt
+                v-if="selected === 'DEEP' || row.accent"
+                :code="selected === 'DEEP' ? row.code : region.code"
+                class="arena-place-art"
+              />
+              <BestiaryPortrait v-else :code="row.code" />
+              <span class="arena-card-name">{{ row.name }}</span>
+              <small v-if="row.badge != null" class="arena-badge">{{ row.badge }}</small>
+            </template>
+          </ItemTiles>
+        </div>
         <ActionDialog v-model="prepOpen" :title="mode === 'ONE' ? monsterName(chosen) : region.label">
           <nav class="action-tabs arena-views" :aria-label="$t('games.homestead.arena.prep')">
             <button
@@ -494,6 +518,7 @@ const blocked = computed(
     wait.value > 0 ||
     (runTimes.value !== '' && (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > 9999)),
 )
+
 /** 战斗排队:次数必填 1–999(整区一轮/副本整轮都算一场),队满或铜板不够一场时不能排 */
 const queueMaxTimes = 999
 const queueTimes = computed(() => Number(runTimes.value))
@@ -709,29 +734,26 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
+/* 地图目录:左列竖排地图(图标 + 名称),右侧摆这一图的对手 */
 .arena-prep {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(136px, 180px) minmax(0, 1fr);
+  align-items: start;
   min-width: 0;
-  align-content: start;
-  gap: 12px;
+  gap: clamp(8px, 1.2vw, 14px);
 }
-.arena-health,
-.arena-map {
+.arena-health {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
   font-size: 13px;
 }
-.arena-map select {
-  max-width: 100%;
-  color: var(--color-text);
-  background: var(--color-card);
-  border: 1px solid var(--hs-line);
-  padding: 5px 8px;
-  border-radius: 6px;
-  font: inherit;
+@media (max-width: 680px) {
+  .arena-prep {
+    grid-template-columns: minmax(104px, 128px) minmax(0, 1fr);
+    gap: 8px;
+  }
 }
 .arena-targets.hs-tiles {
   grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
@@ -1122,8 +1144,9 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 @media (max-width: 680px) {
+  /* 地图目录占掉一列后,右侧只够两列对手卡 */
   .arena-targets.hs-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-height: 480px) {

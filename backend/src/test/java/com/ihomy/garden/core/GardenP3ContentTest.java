@@ -100,7 +100,7 @@ class GardenP3ContentTest {
                 produced.add(r.output().item());
             }
         });
-        assertEquals(4, produced.size(), "三条材料规则产出 4 种物品(花汁 / 花露 / 纤维 + 干花束等)");
+        assertEquals(5, produced.size(), "四条材料规则产出 5 种物品(花汁 / 花露 / 纤维 / 干花束 + 驱虫剂 §8.2)");
         for (RecipeDef r : allRecipes()) {
             for (RecipeDef.Input in : r.inputs()) {
                 if (in.item() != null) {

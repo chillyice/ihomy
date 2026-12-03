@@ -9,8 +9,9 @@
         VALUES (#{familyId}, #{ownerUid}, #{venue}, #{slotNo}, #{soilType}, #{createdBy})
     </insert>
 
-    <!-- 播种:仅空地可种(crop_code IS NULL 条件防并发双播,FR-04 ①)。
+    <!-- 播种/扦插/杂交:仅空地可种(crop_code IS NULL 条件防并发双播,FR-04 ①)。
          第四批:变体短码 / 同科连茬 / 相邻修正都在这里一次定型(不是读时推导);
+         第六批:来源 origin 与来源成长系数 growth_bp 一起冻结(扦插 ×0.6,杂交价格另有口径);
          harvest_count 是「累计收获茬数」,播种<b>不</b>复位(变体种子 + 保底窗口都靠它) -->
     <update id="sow">
         UPDATE games.garden_plot
@@ -19,6 +20,8 @@
             prev_family     = #{family},
             family_streak   = #{familyStreak},
             neighbor_bp     = #{neighborBp},
+            origin          = #{origin},
+            growth_bp       = #{growthBp},
             planted_at      = #{plantedAt},
             last_watered_at = NULL,
             last_sun_at     = NULL,
@@ -28,7 +31,9 @@
             water_count     = 0,
             sun_count       = 0,
             mist_count      = 0,
-            fertilize_count = 0
+            fertilize_count = 0,
+            pest_cleared_at = NULL,
+            last_prune_date = NULL
         WHERE id = #{id}
           AND family_id = #{familyId}
           AND crop_code IS NULL
@@ -81,11 +86,14 @@
 
     <!-- 收获:锁定已种地块并清空照料状态(FR-12/FR-14);0 行 = 并发重复收获。
          prev_family <b>保留</b>:它是下一茬判重茬的依据(值 = 本茬刚收掉的作物科属);
+         origin / growth_bp 复位(空地不挂来源,下一茬播种自己会写);
          harvest_count 累加,既是变体种子也是保底窗口计数 -->
     <update id="harvest">
         UPDATE games.garden_plot
         SET crop_code          = NULL,
             variant            = NULL,
+            origin             = 'SEED',
+            growth_bp          = 100,
             planted_at         = NULL,
             last_watered_at    = NULL,
             last_sun_at        = NULL,
@@ -96,6 +104,8 @@
             sun_count          = 0,
             mist_count         = 0,
             fertilize_count    = 0,
+            pest_cleared_at    = NULL,
+            last_prune_date    = NULL,
             harvest_count      = harvest_count + 1
         WHERE id = #{id}
           AND family_id = #{familyId}
@@ -133,6 +143,27 @@
         SELECT COUNT(DISTINCT facility) FROM games.garden_plot
         WHERE family_id = #{familyId} AND facility IS NOT NULL
     </select>
+
+    <!-- 修枝(玩法稿 §8.2):每地块每天一次;落压制到期时刻(剪刀等级越高压得越久)。
+         条件里一并要求 crop_code IS NOT NULL —— 空地修枝没有意义,也不该占当天的额度 -->
+    <update id="prune">
+        UPDATE games.garden_plot
+        SET last_prune_date = #{today},
+            pest_cleared_at = #{clearedUntil}
+        WHERE id = #{id}
+          AND family_id = #{familyId}
+          AND crop_code IS NOT NULL
+          AND (last_prune_date IS NULL OR last_prune_date &lt; #{today})
+    </update>
+
+    <!-- 驱虫剂:消耗品喷一次;到期取 GREATEST(已有到期, 本次到期),连喷不会缩短已压时长 -->
+    <update id="suppressPest">
+        UPDATE games.garden_plot
+        SET pest_cleared_at = GREATEST(COALESCE(pest_cleared_at, #{clearedUntil}), #{clearedUntil})
+        WHERE id = #{id}
+          AND family_id = #{familyId}
+          AND crop_code IS NOT NULL
+    </update>
 
     <!-- 邻作候选:同家庭 + 同归属 + 同场域 + 在种(相邻判定由 Java 按 venues.json 的 grid 做) -->
     <select id="neighborCandidates" resultType="com.ihomy.garden.entity.GardenPlot">

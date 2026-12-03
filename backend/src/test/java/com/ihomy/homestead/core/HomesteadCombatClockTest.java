@@ -2,6 +2,7 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.BattleSkillDef;
+import com.ihomy.homestead.content.CombatStat;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.HomesteadContent;
 import org.junit.jupiter.api.Test;
@@ -110,24 +111,36 @@ class HomesteadCombatClockTest {
         assertEquals(6000, legacy.durationMs());
     }
 
-    @Test void combatAffixesAreExclusiveToWeaponsAndBoundedAfterScaling() {
+    @Test void combatAffixesScaleToAQuarterAndOpenUpOnArmor() {
+        boolean armorCombat = false;
+        boolean armorLife = false;
         for (int seed = 0; seed < 100; seed++) {
             var weapon = HomesteadLoot.affixes(CONTENT, "LEGENDARY", seed, true);
             var life = HomesteadLoot.affixes(CONTENT, "LEGENDARY", seed, false);
             assertFalse(weapon.isEmpty());
             assertFalse(life.isEmpty());
+            // 武器只出战斗词缀;护具两种都可能出
             assertTrue(weapon.stream().allMatch(a -> "COMBAT".equals(a.target())));
-            assertTrue(life.stream().noneMatch(a -> "COMBAT".equals(a.target())));
+            armorCombat |= life.stream().anyMatch(a -> "COMBAT".equals(a.target()));
+            armorLife |= life.stream().anyMatch(a -> !"COMBAT".equals(a.target()));
         }
+        assertTrue(armorCombat && armorLife, "护具应同时可能滚出战斗与生活词缀");
         var affix = new HomesteadBonus.Affix("LIFESTEAL","COMBAT",800);
         var weapon = new HomesteadBonus.WornGear("STONE_KNIFE", "FINE",0,List.of(affix));
-        var shirt = CONTENT.equipment().stream().filter(g -> "BODY".equals(g.slot())).findFirst().orElseThrow();
+        var shirt = CONTENT.equipment().stream()
+                .filter(g -> "BODY".equals(g.slot()) && g.hasStats()).findFirst().orElseThrow();
         var armor = new HomesteadBonus.WornGear(shirt.code(),"FINE",0,List.of(affix));
-        assertEquals(200, HomesteadBonus.combatTraits(CONTENT,List.of(weapon,armor)).lifeStealBp());
-        var capped = new HomesteadDuel.Loadout(GEAR.weapon(), GEAR.attrs(), GEAR.professions(),
-                new HomesteadBonus.CombatTraits(6000,9000,9000,9000,9000,9000));
-        assertEquals(500,capped.stats().lifeStealBp());
-        assertEquals(800,capped.stats().pierceBp());
+        int[] both = HomesteadBonus.combatStats(CONTENT, List.of(weapon, armor));
+        assertEquals(400, both[CombatStat.LIFESTEAL.ordinal()], "战斗词缀按 25% 折算(800 → 200/件)");
+        // 上限在读取时统一夹:吸血 3000、穿透 6000、暴击 7500、命中 9900
+        int[] raw = CombatStat.zeros();
+        raw[CombatStat.LIFESTEAL.ordinal()] = 6000;
+        raw[CombatStat.PIERCE.ordinal()] = 9000;
+        raw[CombatStat.CRIT.ordinal()] = 9000;
+        raw[CombatStat.ACCURACY.ordinal()] = 15000;
+        var capped = new HomesteadDuel.Loadout(GEAR.weapon(), raw, GEAR.professions());
+        assertEquals(3000,capped.stats().lifeStealBp());
+        assertEquals(6000,capped.stats().pierceBp());
         assertEquals(7500,capped.stats().critBp());
         assertEquals(9900,HomesteadDuel.derived(capped,0).hitBp());
     }
@@ -274,10 +287,14 @@ class HomesteadCombatClockTest {
         var gear = new HomesteadDuel.Loadout(AttackType.SLASH, new EquipmentDef.Attrs(80,45,300),
                 HomesteadProfessions.fresh());
         var base = compare("base","HUNT_BEAR",gear);
-        var drain = compare("life-steal cap","HUNT_BEAR",new HomesteadDuel.Loadout(gear.weapon(),gear.attrs(),
-                gear.professions(),new HomesteadBonus.CombatTraits(500,0,0,0,0,0)));
-        var pierce = compare("pierce cap","HUNT_BEAR",new HomesteadDuel.Loadout(gear.weapon(),gear.attrs(),
-                gear.professions(),new HomesteadBonus.CombatTraits(0,0,0,0,800,0)));
+        int[] drainStats = new EquipmentDef.Attrs(80,45,300).toStats();
+        drainStats[CombatStat.LIFESTEAL.ordinal()] = 3000;
+        var drain = compare("life-steal cap","HUNT_BEAR",
+                new HomesteadDuel.Loadout(gear.weapon(), drainStats, gear.professions()));
+        int[] pierceStats = new EquipmentDef.Attrs(80,45,300).toStats();
+        pierceStats[CombatStat.PIERCE.ordinal()] = 8000;
+        var pierce = compare("pierce cap","HUNT_BEAR",
+                new HomesteadDuel.Loadout(gear.weapon(), pierceStats, gear.professions()));
         assertTrue(drain.healed > base.healed);
         assertTrue(pierce.firstSwing > base.firstSwing);
 

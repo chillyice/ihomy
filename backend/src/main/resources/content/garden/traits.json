@@ -1,0 +1,371 @@
+{
+  "comment": "性状层(第七批):同一物种下的形态表现——颜色 / 花纹 / 皮色 / 株型 / 大小。性状**不是条目**:不占图鉴「种」层、不进商店、不由播种 roll 池产出,只能靠杂交(或扦插继承)得到,落到变体位点上,短码前缀 T-(如 T-SUCC_PEACH)。price_bp = 该性状的果实售价相对父种基价的百分比,收获时乘进卖价,与变体系数同一处,不并进成长链。variant_values 是父种变体池的子集,不得新增形态(启动校验)。",
+  "traits": [
+    {
+      "code": "SUCC_PEACH",
+      "name": "桃蛋",
+      "parent": "SUCCULENT",
+      "fruit_price": 14,
+      "seed_price": 14,
+      "price_bp": 117,
+      "variant_values": {
+        "COLOR": [
+          "RED"
+        ]
+      },
+      "outlet": "多肉的果冻色:同一盆里换一个颜色,观叶收藏的入门款"
+    },
+    {
+      "code": "SUCC_PEARL",
+      "name": "紫珍珠",
+      "parent": "SUCCULENT",
+      "fruit_price": 16,
+      "seed_price": 15,
+      "price_bp": 133,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "ALB"
+        ]
+      },
+      "outlet": "莲座更紧、叶缘泛紫:窗前小盆的「慢养」目标"
+    },
+    {
+      "code": "POTHOS_GOLD",
+      "name": "金葛",
+      "parent": "POTHOS",
+      "fruit_price": 10,
+      "seed_price": 11,
+      "price_bp": 125,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "WED"
+        ]
+      },
+      "outlet": "黄斑爬藤,挂墙最好看:窗台挂墙层的第一选择"
+    },
+    {
+      "code": "POTHOS_SNOW",
+      "name": "白金葛",
+      "parent": "POTHOS",
+      "fruit_price": 10,
+      "seed_price": 12,
+      "price_bp": 125,
+      "variant_values": {
+        "FOLIAGE": [
+          "WED"
+        ]
+      },
+      "outlet": "白斑更亮、长得更慢:耐阴的角落也能活"
+    },
+    {
+      "code": "SPIDER_GOLD",
+      "name": "金边吊兰",
+      "parent": "SPIDER_PLANT",
+      "fruit_price": 10,
+      "seed_price": 11,
+      "price_bp": 125,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN",
+          "WED"
+        ]
+      },
+      "outlet": "金边垂下来,一盆能分很多盆"
+    },
+    {
+      "code": "SPIDER_SILVER",
+      "name": "银心吊兰",
+      "parent": "SPIDER_PLANT",
+      "fruit_price": 10,
+      "seed_price": 12,
+      "price_bp": 125,
+      "variant_values": {
+        "FOLIAGE": [
+          "WED"
+        ]
+      },
+      "outlet": "银心更素,和木窗台更搭"
+    },
+    {
+      "code": "ROSEMARY_PROSTRATE",
+      "name": "匍匐迷迭香",
+      "parent": "ROSEMARY",
+      "fruit_price": 18,
+      "seed_price": 23,
+      "price_bp": 120,
+      "outlet": "垂下来像一条绿毯:花箱边缘的造景"
+    },
+    {
+      "code": "ROSEMARY_UPRIGHT",
+      "name": "直立迷迭香",
+      "parent": "ROSEMARY",
+      "fruit_price": 16,
+      "seed_price": 22,
+      "price_bp": 107,
+      "outlet": "枝条挺、好剪:烤肉与油浸"
+    },
+    {
+      "code": "POTATO_PURPLE",
+      "name": "紫土豆",
+      "parent": "POTATO",
+      "fruit_price": 55,
+      "seed_price": 69,
+      "price_bp": 125,
+      "variant_values": {
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "紫皮紫肉、花青素:蒸着吃最香"
+    },
+    {
+      "code": "PERILLA_GREEN",
+      "name": "青紫苏",
+      "parent": "PERILLA",
+      "fruit_price": 40,
+      "seed_price": 60,
+      "price_bp": 100,
+      "variant_values": {
+        "FOLIAGE": [
+          "GRN"
+        ]
+      },
+      "outlet": "清香不冲:包烤肉、拌黄瓜"
+    },
+    {
+      "code": "PERILLA_RED",
+      "name": "红紫苏",
+      "parent": "PERILLA",
+      "fruit_price": 48,
+      "seed_price": 69,
+      "price_bp": 120,
+      "variant_values": {
+        "FOLIAGE": [
+          "PLE"
+        ],
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "紫叶上色:腌梅子与染汁"
+    },
+    {
+      "code": "KALE_CURLY",
+      "name": "卷叶羽衣甘蓝",
+      "parent": "KALE",
+      "fruit_price": 41,
+      "seed_price": 66,
+      "price_bp": 114,
+      "variant_values": {
+        "FOLIAGE": [
+          "CRL"
+        ]
+      },
+      "outlet": "卷叶耐寒:冬天的沙拉与烤脆片"
+    },
+    {
+      "code": "KALE_REDSTEM",
+      "name": "红茎羽衣甘蓝",
+      "parent": "KALE",
+      "fruit_price": 45,
+      "seed_price": 69,
+      "price_bp": 125,
+      "variant_values": {
+        "FOLIAGE": [
+          "PLE"
+        ]
+      },
+      "outlet": "红茎紫叶:花箱里的观赏菜"
+    },
+    {
+      "code": "RADISH_CHERRY",
+      "name": "樱桃萝卜",
+      "parent": "RADISH",
+      "fruit_price": 7,
+      "seed_price": 12,
+      "price_bp": 117,
+      "variant_values": {
+        "COLOR": [
+          "RED"
+        ]
+      },
+      "outlet": "二十来天就红:孩子第一次收成的选择"
+    },
+    {
+      "code": "RADISH_WHITE",
+      "name": "白玉萝卜",
+      "parent": "RADISH",
+      "fruit_price": 7,
+      "seed_price": 10,
+      "price_bp": 117,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "白皮细长、辣味淡:腌与煮"
+    },
+    {
+      "code": "SNOWPEA_PURPLE",
+      "name": "紫花雪豆",
+      "parent": "SNOW_PEA",
+      "fruit_price": 55,
+      "seed_price": 80,
+      "price_bp": 125,
+      "variant_values": {
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "紫花紫荚:花箱里的冬景"
+    },
+    {
+      "code": "SNOWPEA_WHITE",
+      "name": "白花雪豆",
+      "parent": "SNOW_PEA",
+      "fruit_price": 48,
+      "seed_price": 74,
+      "price_bp": 109,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "白花、豆荚甜:冬天也能收一篮"
+    },
+    {
+      "code": "CYCLAMEN_LARGE",
+      "name": "大花仙客来",
+      "parent": "CYCLAMEN",
+      "fruit_price": 100,
+      "seed_price": 112,
+      "price_bp": 135,
+      "outlet": "花大、花期长:客厅的冬花"
+    },
+    {
+      "code": "CYCLAMEN_MINI",
+      "name": "迷你仙客来",
+      "parent": "CYCLAMEN",
+      "fruit_price": 85,
+      "seed_price": 99,
+      "price_bp": 115,
+      "outlet": "巴掌大一盆:书桌的冬花"
+    },
+    {
+      "code": "CARROT_BABY",
+      "name": "水果胡萝卜",
+      "parent": "CARROT",
+      "fruit_price": 48,
+      "seed_price": 144,
+      "price_bp": 126,
+      "variant_values": {
+        "COLOR": [
+          "ORG"
+        ]
+      },
+      "outlet": "小根、甜脆:洗洗就吃"
+    },
+    {
+      "code": "CARROT_PURPLE",
+      "name": "紫胡萝卜",
+      "parent": "CARROT",
+      "fruit_price": 49,
+      "seed_price": 144,
+      "price_bp": 129,
+      "variant_values": {
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "紫皮橙心:沙拉里的颜色"
+    },
+    {
+      "code": "GARLIC_PURPLE",
+      "name": "紫皮蒜",
+      "parent": "GARLIC",
+      "fruit_price": 41,
+      "seed_price": 63,
+      "price_bp": 121,
+      "variant_values": {
+        "COLOR": [
+          "PUR"
+        ]
+      },
+      "outlet": "辣味足、耐放:挂起来慢慢用"
+    },
+    {
+      "code": "GARLIC_WHITE",
+      "name": "白皮蒜",
+      "parent": "GARLIC",
+      "fruit_price": 37,
+      "seed_price": 58,
+      "price_bp": 109,
+      "variant_values": {
+        "COLOR": [
+          "WHT",
+          "CRM"
+        ]
+      },
+      "outlet": "味淡、蒜苗嫩:炒菜与腌"
+    },
+    {
+      "code": "SOYBEAN_BLACK",
+      "name": "黑豆",
+      "parent": "SOYBEAN",
+      "fruit_price": 52,
+      "seed_price": 144,
+      "price_bp": 130,
+      "variant_values": {
+        "COLOR": [
+          "BLK"
+        ]
+      },
+      "outlet": "黑皮绿心:打豆浆与醋泡"
+    },
+    {
+      "code": "SOYBEAN_EDAMAME",
+      "name": "毛豆",
+      "parent": "SOYBEAN",
+      "fruit_price": 48,
+      "seed_price": 138,
+      "price_bp": 120,
+      "variant_values": {
+        "COLOR": [
+          "GRN",
+          "YLW"
+        ]
+      },
+      "outlet": "豆荚嫩、盐水一煮:夏夜"
+    },
+    {
+      "code": "SESAME_BLACK",
+      "name": "黑芝麻",
+      "parent": "SESAME",
+      "fruit_price": 115,
+      "seed_price": 156,
+      "price_bp": 125,
+      "variant_values": {
+        "COLOR": [
+          "BLK"
+        ]
+      },
+      "outlet": "香浓、磨粉:冬天的芝麻糊"
+    },
+    {
+      "code": "SESAME_WHITE",
+      "name": "白芝麻",
+      "parent": "SESAME",
+      "fruit_price": 101,
+      "seed_price": 136,
+      "price_bp": 110,
+      "variant_values": {
+        "COLOR": [
+          "WHT"
+        ]
+      },
+      "outlet": "出油率高:榨油与撒面"
+    }
+  ]
+}

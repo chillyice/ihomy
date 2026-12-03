@@ -610,8 +610,9 @@ html .hs-shell .hs-upgrade-card,
   font-size: 15px;
 }
 .hs-gear-bar select {
+  flex: 0 1 46%;
   min-width: 0;
-  max-width: 65%;
+  max-width: 46%;
   color: var(--color-text);
   background: var(--color-card);
   border: 1px solid var(--hs-line);
@@ -633,6 +634,19 @@ html .hs-shell .hs-upgrade-card,
 }
 .hs-gear-power b {
   color: var(--color-text);
+}
+.hs-power-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 1px 6px;
+  background: var(--color-card-2);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.hs-power-chip small {
+  color: var(--color-text-secondary);
+  font-size: 10px;
 }
 .hs-doll-board {
   width: min(100%, 236px);

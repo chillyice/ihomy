@@ -46,8 +46,9 @@ public final class HomesteadDungeon {
         region("EXORCISE",7,"九幽镜宫","Nether mirror palace","SEAL_DEMON","PURGE_EVIL","TAIYI_CLEANSE","LUOTIAN_RITE")
     ).stream().sorted(java.util.Comparator.comparingInt(Region::rank)).toList();
 
-    private static final int FIRST_DEPTH_BP = 16_000;
-    private static final int LAST_DEPTH_BP = 240_000;
+    // 新属性体系的装备成长约 25 倍,深处血线/伤害要跟得上,否则低档深处被一回合推平。
+    private static final int FIRST_DEPTH_BP = 48_000;
+    private static final int LAST_DEPTH_BP = 1_500_000;
     private static final List<Region> DEEP = REGIONS.stream().map(HomesteadDungeon::deepen).toList();
 
     private static Region deepen(Region base) {
@@ -78,9 +79,10 @@ public final class HomesteadDungeon {
         for (Region region : DEEP) if (region.code().equals(code)) return region;
         return null;
     }
+    /** 掉落池:本档全部带战斗属性的蓝本(含旧版同档备选),与 source 无关 */
     public static List<EquipmentDef> equipmentPool(HomesteadContent content, Region region) {
         return content.equipment().stream()
-                .filter(g -> g.power() > 0 && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
+                .filter(g -> g.hasStats() && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
     }
 
     /**

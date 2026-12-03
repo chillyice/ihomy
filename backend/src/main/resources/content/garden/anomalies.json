@@ -1,0 +1,68 @@
+{
+  "comment": "作物状态异常配置(玩法稿 §8.2 软失败:会病不会死)。全部按当前数据即时推导,不另存状态位;同一株只取最重的一项进成长链(徽章可同时显示多项),避免叠乘把苗打停。数值照抄 §8.2:徒长成长 ×1.0/产量 −30%、灼叶 ×0.6/−20%、沤根 ×0.5/−20%、虫害 ×0.8/−20%(设计注:虫害固定 ×0.8,不按天累积)、锦化 ×1.15/+20%(唯一正向,72h 失效)。",
+  "states": [
+    {
+      "code": "ETIOLE",
+      "name": "徒长",
+      "tone": "NEGATIVE",
+      "growth_bp": 100,
+      "yield_bp": 70,
+      "non_clear_days": 2,
+      "sun_idle_hours": 48,
+      "solver_text": "连续几天没太阳,枝条抽出细长——晒太阳 2 次就拉回来(外观会变细长)"
+    },
+    {
+      "code": "SCORCH",
+      "name": "灼叶",
+      "tone": "NEGATIVE",
+      "growth_bp": 60,
+      "yield_bp": 80,
+      "temp_max_c": 35,
+      "solver_text": "晴天 35℃ 以上露天直晒,叶缘焦了——装遮阳棚,或这几天别搬出去晒"
+    },
+    {
+      "code": "ROOT_ROT",
+      "name": "沤根",
+      "tone": "NEGATIVE",
+      "growth_bp": 50,
+      "yield_bp": 80,
+      "after_rain_hours": 24,
+      "solver_text": "雨后又浇了一遍,盆底积水——停浇 24 小时,搬到通风处"
+    },
+    {
+      "code": "PEST",
+      "name": "虫害",
+      "tone": "NEGATIVE",
+      "growth_bp": 80,
+      "yield_bp": 80,
+      "temp_min_c": 25,
+      "temp_max_c": 32,
+      "rain_days": 2,
+      "solver_text": "闷热连阴两天,叶背有虫——剪刀修枝(每天一次)或喷驱虫剂"
+    },
+    {
+      "code": "CHIMERA",
+      "name": "锦化",
+      "tone": "POSITIVE",
+      "growth_bp": 115,
+      "yield_bp": 120,
+      "duration_hours": 72,
+      "care_within_hours": 24,
+      "care_min": 3,
+      "solver_text": "照料得法,叶面泛出金边——保持节奏;出现任何异常或 72 小时后会消失"
+    }
+  ],
+  "repellent": {
+    "item_code": "PEST_REPELLENT",
+    "name": "驱虫剂",
+    "clear_hours": 24,
+    "crop": "MINT",
+    "crop_qty": 2,
+    "note": "薄荷 ×2 现做现用(recipe PEST_REPELLENT);薄荷自己的化感 −10% 从此有了正面出口"
+  },
+  "prune": {
+    "clear_hours_base": 24,
+    "clear_hours_per_tool_level": 6,
+    "note": "剪刀第 1 级就能修枝,每级多压 6 小时(5 级 = 48 小时);每地块每天一次"
+  }
+}

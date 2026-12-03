@@ -20,6 +20,8 @@ public class GardenMetaVO {
     private Map<String, Object> content;
     /** 设施目录(玩法稿 §14.4:code/name/price/unlockStage/effect/effectText;地块 VO 只带 facility 码) */
     private List<Map<String, Object>> facilities;
+    /** 状态异常目录(玩法稿 §8.2:code/name/tone/growthBp/yieldBp/solverText;地块 VO 的 states 只带实例) */
+    private List<Map<String, Object>> anomalies;
     /** 登录成员返回 {worldId, kind, origin, authority, cycleStartAt};匿名返回 null */
     private Map<String, Object> world;
 }

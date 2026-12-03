@@ -46,11 +46,14 @@ class HomesteadBattleSkillTest {
                 HomesteadDuel.MAX_EVENTS);
     }
 
-    /** 一波多只怪:每只按同一模板入场,技能仍是这一套玩家技能栏。 */
+    /** 一波多只怪:按斜线错开站位(0/4/8…),技能仍是这一套玩家技能栏。 */
     private static HomesteadDuel.BattleReport runWave(List<String> roster, ActionDef action,
                                                       List<String> skills, long mpMax, long seed) {
         List<HomesteadDuel.Foe> foes = new ArrayList<>();
-        for (String code : roster) foes.add(new HomesteadDuel.Foe(CONTENT.action(code).battle(), false));
+        for (int i = 0; i < roster.size(); i++) {
+            foes.add(new HomesteadDuel.Foe(CONTENT.action(roster.get(i)).battle(), false, List.of(), 10000,
+                    10000, 10000, (i * 4) % HomesteadFormation.SLOTS, roster.get(i)));
+        }
         long hp = HomesteadDuel.maxHp(50, GEAR);
         return HomesteadDuel.duel(foes, 50, GEAR, 0, seed, hp, hp, missing -> 0,
                 plan(action, skills, mpMax), HomesteadDuel.MAX_EVENTS);

@@ -1,6 +1,7 @@
 // 小院慢生活·战斗回放:展示侧纯函数。
-// 服务端把每场对局压成有界事件行 [出手次数, 出手者(0 你 / 1 敌), 类型码, 技能码, 数值, 血量, 蓝量, 毫秒时间戳],
-// 这里只把它还原成可播放的画面帧,不做任何数值模拟(伤害/回复/冷却全按日志走,和服务端一致)。
+// 新服务端每场对局压成对象事件 {turn,actor,kind,skill,value,hp,mp,atMs,hits:[{slot,v,hp}]},
+// 并带 foes:[{code,name,slot,hp0,hpMax,boss}] 的九宫格站位;旧日志是 8 元组且没有 foes,
+// 这里统一读成一种形状,再还原成可播放的画面帧(不做任何数值模拟,伤害/回复/冷却全按日志走)。
 
 export const EVENT_KIND = Object.freeze({
   BASIC: 0,
@@ -29,6 +30,102 @@ const CAST_KINDS = new Set([EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF])
 const BAR_KINDS = new Set([EVENT_KIND.CAST, EVENT_KIND.BASIC, EVENT_KIND.SKILL, EVENT_KIND.HEAL, EVENT_KIND.BUFF, EVENT_KIND.INTERRUPT])
 
 const LEGACY_STEP_MS = 650
+const CENTER_SLOT = 4
+
+/** 事件统一形状:新日志是对象,旧日志是 8 元组;atMs 缺省时由调用方按序号折算 */
+export function readEvent(row) {
+  if (Array.isArray(row)) {
+    const at = Number(row[7])
+    return {
+      turn: Number(row[0]) || 0,
+      actor: Number(row[1]) === 1 ? 1 : 0,
+      kind: Number(row[2]) || 0,
+      skill: row[3] || '',
+      value: Number(row[4]) || 0,
+      hp: Number(row[5]) || 0,
+      mp: Number(row[6]) || 0,
+      atMs: Number.isFinite(at) ? at : null,
+      hits: [],
+    }
+  }
+  if (!row || typeof row !== 'object') return null
+  const at = Number(row.atMs)
+  return {
+    turn: Number(row.turn) || 0,
+    actor: Number(row.actor) === 1 ? 1 : 0,
+    kind: Number(row.kind) || 0,
+    skill: row.skill || '',
+    value: Number(row.value) || 0,
+    hp: Number(row.hp) || 0,
+    mp: Number(row.mp) || 0,
+    atMs: Number.isFinite(at) ? at : null,
+    hits: Array.isArray(row.hits) ? row.hits : [],
+  }
+}
+
+/** 一波的初始站位:新日志按 foes 上九宫格,旧日志合成中宫单怪(血量用整波合计) */
+export function waveFoes(wave) {
+  const list = Array.isArray(wave?.foes) ? wave.foes : []
+  if (list.length) {
+    return list.map((foe, index) => {
+      const max = Math.max(1, Number(foe?.hpMax) || Number(foe?.hp0) || 1)
+      const hp0 = Number(foe?.hp0)
+      return {
+        slot: Number.isFinite(Number(foe?.slot)) ? Number(foe.slot) : CENTER_SLOT,
+        code: foe?.code || '',
+        name: foe?.name || '',
+        boss: !!foe?.boss,
+        hpMax: max,
+        hp: Number.isFinite(hp0) ? Math.max(0, hp0) : max,
+        index,
+      }
+    })
+  }
+  const max = Math.max(1, Number(wave?.ehpMax) || Number(wave?.ehp0) || 1)
+  return [
+    {
+      slot: CENTER_SLOT,
+      code: wave?.code || '',
+      name: wave?.name || '',
+      boss: !!wave?.boss,
+      hpMax: max,
+      hp: Math.max(0, Number(wave?.ehp0) || max),
+      index: 0,
+    },
+  ]
+}
+
+/** 列优先、列内自上而下:与后端 HomesteadFormation.order 一致 */
+export function slotOrder(slot) {
+  const value = Number(slot)
+  if (!Number.isFinite(value) || value < 0 || value > 8) return CENTER_SLOT * 3 + Math.floor(CENTER_SLOT / 3)
+  return (value % 3) * 3 + Math.floor(value / 3)
+}
+
+/** 九宫格 9 格:按 slot 落到格子里,空位 foe 为 null(前端始终画满 3×3) */
+export function formationCells(foes) {
+  const list = Array.isArray(foes) ? foes : []
+  return Array.from({ length: 9 }, (_, slot) => ({
+    slot,
+    foe: list.find((one) => Number(one?.slot) === slot) || null,
+  }))
+}
+
+function frontIndex(foes) {
+  let best = -1
+  for (let i = 0; i < foes.length; i++) {
+    if (foes[i].hp <= 0) continue
+    if (best < 0 || slotOrder(foes[i].slot) < slotOrder(foes[best].slot)) best = i
+  }
+  return best
+}
+
+/** 没有逐格命中(旧日志)时把伤害记到最前一只,保证九宫格也会掉血 */
+function damageFront(foes, amount) {
+  const index = frontIndex(foes)
+  if (index < 0) return
+  foes[index].hp = Math.max(0, foes[index].hp - Math.max(0, Number(amount) || 0))
+}
 
 /** content 的主动技能表统一成 code → 定义(玩家战斗技能 + 怪物技能模板) */
 export function skillTable(content) {
@@ -58,35 +155,39 @@ export function hitSide(event, def) {
 
 /**
  * 把一波战斗还原成逐帧画面:
- * 帧 = { turn, actor, kind, skill, value, you:{hp,mp}, foe:{hp,mp}, cds:{code:剩余回合} }
+ * 帧 = { turn, actor, kind, skill, value, you:{hp,mp}, foe:{hp,mp}, foes:[{slot,hp,hpMax,boss,hit}],
+ *        cds:{code:剩余回合}, ... }
  * 冷却口径同后端:玩家每轮出手先 −1,施放后重置为该技能的 cd_turns。
  */
 export function waveFrames(wave, table) {
   const frames = []
   const cds = {}
+  const foes = waveFoes(wave)
   let youHp = Number(wave?.hp0) || 0
   let youMp = Number(wave?.mp0) || 0
-  let foeHp = Number(wave?.ehp0) || 0
   let foeMp = Number(wave?.emp0) || 0
   const casting = [null, null]
   let frozenUntil = 0
   for (const row of wave?.events || []) {
-    const [turn, actor, kind, skill, value, hp, mp, timestamp] = Array.isArray(row) ? row : []
+    const event = readEvent(row)
+    if (!event) continue
+    const { turn, actor, kind, skill, value: amount, hp, mp } = event
     const def = skill ? table?.get(skill) : null
-    const atMs = Number.isFinite(timestamp) ? timestamp : frames.length * LEGACY_STEP_MS
+    const atMs = Number.isFinite(event.atMs) ? event.atMs : frames.length * LEGACY_STEP_MS
+    const hits = []
     for (let side = 0; side < casting.length; side++) {
       if (casting[side]?.end <= atMs) casting[side] = null
     }
-    if (kind === EVENT_KIND.CAST) casting[actor] = { skill, atMs, duration: value, end: atMs + value }
+    if (kind === EVENT_KIND.CAST) casting[actor] = { skill, atMs, duration: amount, end: atMs + amount }
     if (kind === EVENT_KIND.INTERRUPT || kind === EVENT_KIND.END) casting[actor] = null
     if (actor === 0) {
       youHp = Math.max(0, Number(hp) || 0)
       youMp = Math.max(0, Number(mp) || 0)
     } else {
-      foeHp = Math.max(0, Number(hp) || 0)
       foeMp = Math.max(0, Number(mp) || 0)
+      // 旧日志/单挑没有逐格命中,hp 就是这只怪自己的血量;多怪时 hp 只是合计,不动分格
+      if (!event.hits.length && foes.length === 1) foes[0].hp = Math.max(0, Number(hp) || 0)
     }
-    const amount = Number(value) || 0
     if (actor === 0 && skill && (CAST_KINDS.has(kind) || kind === EVENT_KIND.INTERRUPT)) {
       cds[skill] = atMs + (Number(def?.cdMs) || (Number(def?.cdTurns) || 0) * 1000)
     }
@@ -101,19 +202,36 @@ export function waveFrames(wave, table) {
       for (const code of Object.keys(cds)) if (code !== skill) cds[code] -= unused
       frozenUntil = atMs
     }
-    if (kind !== EVENT_KIND.END) {
+    // 逐格血量:新日志直接取命中目标的剩余血量,旧日志把伤害记到最前一只
+    for (const hit of event.hits) {
+      const slot = Number(hit?.slot)
+      const foe = foes.find((one) => one.slot === slot)
+      if (!foe) continue
+      foe.hp = Math.max(0, Number(hit?.hp) || 0)
+      hits.push({ slot, value: Math.max(0, Number(hit?.v) || 0) })
+    }
+    if (!event.hits.length && kind !== EVENT_KIND.END) {
       const side = hitSide({ kind, actor }, def)
-      if (side === 'foe') foeHp = Math.max(0, foeHp - amount)
+      if (side === 'foe') damageFront(foes, amount)
       else if (side === 'you') youHp = Math.max(0, youHp - amount)
     }
     frames.push({
       turn: Number(turn) || 0,
-      actor: actor === 1 ? 1 : 0,
+      actor,
       kind,
       skill: skill || '',
       value: amount,
       you: { hp: youHp, mp: youMp },
-      foe: { hp: foeHp, mp: foeMp },
+      foe: { hp: foes.reduce((sum, foe) => sum + Math.max(0, foe.hp), 0), mp: foeMp },
+      foes: foes.map((foe) => ({
+        slot: foe.slot,
+        code: foe.code,
+        name: foe.name,
+        boss: foe.boss,
+        hp: foe.hp,
+        hpMax: foe.hpMax,
+        hit: hits.find((one) => one.slot === foe.slot)?.value || 0,
+      })),
       atMs,
       casting: [...casting],
       cds: Object.fromEntries(Object.entries(cds).map(([code, end]) => [code, Math.max(0, Math.ceil((end - atMs) / 1000))])),
@@ -162,9 +280,9 @@ function attachBars(frames) {
 export function waveStartBars(wave) {
   const first = [null, null]
   ;(wave?.events || []).forEach((row, index) => {
-    const actor = Number(row?.[1]) === 1 ? 1 : 0
-    if (!BAR_KINDS.has(row?.[2]) || first[actor] != null) return
-    first[actor] = Number.isFinite(row?.[7]) ? row[7] : index * LEGACY_STEP_MS
+    const event = readEvent(row)
+    if (!event || !BAR_KINDS.has(event.kind) || first[event.actor] != null) return
+    first[event.actor] = Number.isFinite(event.atMs) ? event.atMs : index * LEGACY_STEP_MS
   })
   return first.map((atMs, actor) => (atMs > 0 ? { key: actor + ':init', ms: atMs } : null))
 }
@@ -173,15 +291,18 @@ export function waveStartBars(wave) {
 export function waveCasts(wave) {
   const seen = []
   for (const row of wave?.events || []) {
-    const kind = row?.[2]
-    const code = row?.[3]
-    if ((CAST_KINDS.has(kind) || kind === EVENT_KIND.CAST) && code && !seen.includes(code)) seen.push(code)
+    const event = readEvent(row)
+    if (!event) continue
+    if ((CAST_KINDS.has(event.kind) || event.kind === EVENT_KIND.CAST) && event.skill && !seen.includes(event.skill)) {
+      seen.push(event.skill)
+    }
   }
   return seen
 }
 
-/** 这一波有几只怪(服务端 count 为 2~5,单挑与老日志按 1) */
+/** 这一波有几只怪(服务端 foes 给了按站位算,单挑与老日志按 count/1) */
 export function waveCount(wave) {
+  if (Array.isArray(wave?.foes) && wave.foes.length) return wave.foes.length
   return Math.max(1, Number(wave?.count) || 1)
 }
 

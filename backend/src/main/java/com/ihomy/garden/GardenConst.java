@@ -24,6 +24,18 @@ public final class GardenConst {
     public static final Set<String> PERSONAL_VENUES = Set.of("WINDOWSILL", "PLANTER", "TERRARIUM");
     public static final Set<String> SHARED_VENUES = Set.of("BACKYARD", "FARM", "GREENHOUSE");
 
+    // ---- 植株来源(P4 繁殖;garden_plot.origin)----
+    public static final String ORIGIN_SEED = "SEED";
+    public static final String ORIGIN_CUTTING = "CUTTING";
+    public static final String ORIGIN_HYBRID = "HYBRID";
+    /** 扦插苗的成长系数(玩法稿 §5.5:×0.6,播种期冻结,不吃保底窗口) */
+    public static final int CUTTING_GROWTH_BP = 60;
+    /** 扦插消耗:果实 2 枚(§5.5);园币 10 起,「繁 · 保种」每级降 2(10/8/6) */
+    public static final int CUTTING_FRUIT = 2;
+    public static final int CUTTING_COST = 10;
+    /** 「繁 · 移株」允许一次扦插的地块数(同场域空位) */
+    public static final int CUTTING_BATCH_MAX = 3;
+
     // ---- 费用(园币)----
     public static final int PREPARE_COST = 5;          // 备盆(玩法稿 §5.6)
     public static final int FERTILIZE_COST = 15;       // 施肥(FR-08)
@@ -151,6 +163,14 @@ public final class GardenConst {
     /** 世界级设置 JSON 的「今天已提醒过」日期键(霜冻 / 干旱预警一天一条;零新表) */
     public static final String SETTINGS_WARNED_DATE_KEY = "warned_date";
 
+    /**
+     * 世界级设置 JSON 的天气历史键(`weather_history` = [{date, condition, temp_max_c, temp_min_c}, ...],
+     * 最近 14 天、升序)。每日 23:55 由 GardenWeatherHistory 落当天一行(只记当天,不回溯);
+     * 徒长/虫害/沤根要判「连续几天」,而 WeatherService 只给当前天气与未来预报,所以要在世界设置里攒。
+     * 测试夹具可直接写同一个键(无需等真实天气)。
+     */
+    public static final String SETTINGS_WEATHER_HISTORY_KEY = "weather_history";
+
     /** 兑换口径(玩家可调):10 园币 → 1 积分;个人日封顶 20 分、家庭日封顶 40 分(玩法稿 §12.3) */
     public static final String SETTINGS_EXCHANGE_RATE_KEY = "exchange_coins_per_point";
     public static final String SETTINGS_EXCHANGE_PERSONAL_KEY = "exchange_personal_daily";
@@ -199,6 +219,11 @@ public final class GardenConst {
     }
     /** 技能层级点价(tier 1–5 每级;content/skills.json tierCost 同源) */
     public static final int[] SKILL_TIER_COST = {1, 2, 4, 6, 9};
+    /**
+     * 本期已开放到的分期(技能面板只列 release ≤ 它的节点、分配只放行这些)。
+     * P3 手艺 / P4 繁殖已接进端点,再按 P1 隐藏会让玩家永远学不到——后续批次上调这个值。
+     */
+    public static final int RELEASE_MAX = 4;
     /** 一次性技能点奖励(12 成就 + 6 任务/里程碑,推导口径见详细设计 §6.2) */
     public static final int ONE_TIME_SKILL_POINTS = 18;
 

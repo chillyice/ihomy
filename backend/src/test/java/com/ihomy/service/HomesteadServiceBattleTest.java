@@ -76,9 +76,17 @@ class HomesteadServiceBattleTest {
         assertTrue(((Number) wave.get("hpMax")).longValue() > 0);
         assertTrue(((Number) wave.get("mpMax")).longValue() > 0, "玩家有蓝条");
         assertTrue(((Number) wave.get("empMax")).longValue() > 0, "怪物也有蓝条");
+        var foes = (List<?>) wave.get("foes");
+        assertEquals(1, foes.size(), "单挑一波只有一只");
+        var foe = (Map<?, ?>) foes.getFirst();
+        assertEquals("HUNT_RABBIT", foe.get("code"));
+        assertEquals(4, ((Number) foe.get("slot")).intValue(), "1v1 站中宫");
+        assertEquals(((Number) foe.get("hpMax")).longValue(), ((Number) foe.get("hp0")).longValue());
         var events = (List<?>) wave.get("events");
         assertFalse(events.isEmpty(), "回放要有逐回合事件");
-        assertEquals(7, ((List<?>) events.getLast()).get(2), "最后一件事是收尾");
+        assertEquals(7, ((Map<?, ?>) events.getLast()).get("kind"), "最后一件事是收尾");
+        assertTrue(events.stream().map(Map.class::cast).anyMatch(event -> event.get("hits") instanceof List<?> hits
+                && !hits.isEmpty()), "攻击事件带每格命中");
         assertNotNull(player.getBattleLog(), "日志随存档落库");
         var awards = (Map<?, ?>) battle.get("professionXp");
         assertEquals(7, awards.size());

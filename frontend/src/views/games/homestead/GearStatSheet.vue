@@ -21,12 +21,23 @@
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsCombat') }}</h3>
         <dl class="gs-rows">
-          <div v-for="row in combatRows" :key="row.label">
+          <div v-for="row in overviewRows" :key="row.label">
             <dt>{{ row.label }}</dt>
             <dd>{{ row.value }}</dd>
           </div>
         </dl>
       </section>
+
+      <section v-for="block in statBlocks" :key="block.group" class="gs-block">
+        <h3 class="gs-title">{{ $t('games.homestead.statGroup.' + block.group) }}</h3>
+        <div class="gs-chips">
+          <div v-for="row in block.rows" :key="row.id" class="gs-chip">
+            <small>{{ $t(statKey(row.id)) }}</small>
+            <b>{{ row.text }}</b>
+          </div>
+        </div>
+      </section>
+      <p v-if="!statBlocks.length" class="gs-note">{{ $t('games.homestead.gear.statsNone') }}</p>
 
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsWork') }}</h3>
@@ -54,9 +65,11 @@
 
 <script setup>
 // 全部属性弹窗:战斗/生产两块数字来自 /game/homestead/stats(服务端把所有增益折进 Bonus),
+// 战斗区先给派生值(生命/伤害/命中这些),再按 CombatStat 四组列装备合计;
 // 这里的「增益来源」只是把快照里能看明白的条目列出来(buff / 套装档位 / 副手 / 加冕 / 行囊 / 场地)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { groupedStats, percentText, statKey } from '@/utils/games/homesteadStats.js'
 import PlaceArt from './PlaceArt.vue'
 
 const props = defineProps({
@@ -75,23 +88,17 @@ defineEmits(['update:open', 'update:skill'])
 const { t } = useI18n()
 
 /** 万分比 → 百分比文本,去掉多余的 0(1250 → 12.5,2000 → 20) */
-const percent = (bp) => {
-  const value = Math.round(Number(bp) || 0) / 100
-  return (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')) + '%'
-}
+const percent = percentText
 
-const combatRows = computed(() => {
+/** 派生概览:这些是打折后真正参与结算的数字,和装备合计分开看 */
+const overviewRows = computed(() => {
   const sheet = props.sheet
   const combat = sheet?.combat || {}
-  const attrs = sheet?.attrs || {}
   return [
+    { label: t('games.homestead.gear.statsPower'), value: Number(sheet?.power) || 0 },
     { label: t('games.homestead.gear.statsHpMax'), value: Number(combat.maxHp) || 0 },
     { label: t('games.homestead.gear.statsMpMax'), value: Number(combat.mpMax) || 0 },
     { label: t('games.homestead.gear.statsDamage'), value: Number(combat.damage) || 0 },
-    { label: t('games.homestead.gear.statsAtk'), value: Number(attrs.atk) || 0 },
-    { label: t('games.homestead.gear.statsDef'), value: Number(attrs.def) || 0 },
-    { label: t('games.homestead.gear.statsBody'), value: Number(attrs.hp) || 0 },
-    { label: t('games.homestead.gear.statsPower'), value: Number(sheet?.power) || 0 },
     { label: t('games.homestead.gear.statsSpeed'), value: (Number(combat.speedBp) || 0) / 10000 + '×' },
     { label: t('games.homestead.gear.statsCrit'), value: percent(combat.critBp) },
     { label: t('games.homestead.gear.statsHit'), value: percent(combat.hitBonusBp) },
@@ -100,6 +107,9 @@ const combatRows = computed(() => {
     { label: t('games.homestead.gear.statsResistM'), value: percent(combat.magicResistBp) },
   ]
 })
+
+/** 装备合计按目录四组切开,只列非零项(背包/任务孤品没有战斗属性) */
+const statBlocks = computed(() => groupedStats(props.sheet?.stats))
 
 const workRows = computed(() => {
   const bonus = props.sheet?.bonus || {}
@@ -216,6 +226,30 @@ const sourceRows = computed(() => {
 }
 .gs-rows dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gs-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.25rem 0.5rem;
+}
+.gs-chip {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.2rem 0.5rem;
+  background: var(--color-card-2);
+  border-radius: 6px;
+}
+.gs-chip small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+.gs-chip b {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

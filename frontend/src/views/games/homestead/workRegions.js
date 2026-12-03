@@ -10,6 +10,8 @@ export function buildRegions(rows) {
   if (!zones.length) return []
   const groups = zones.map((zone) => ({
     key: zone.code,
+    skill: zone.skill,
+    tier: zone.tier,
     level: zone.level,
     name: zone.name,
     locked: zone.state === 'LOCKED',

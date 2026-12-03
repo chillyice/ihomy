@@ -56,7 +56,7 @@ class GardenVariantTest {
         return new CropDef(code, code, "ORNAMENT", "POT", 1, 24, 1, 1, 10, 10,
                 List.of("SPRING", "SUMMER", "AUTUMN", "WINTER"), 1.0, 0.5,
                 List.of("POT"), List.of("POT"), "NORMAL",
-                null, null, false, null, null, "ASTERACEAE");
+                null, null, false, null, null, null, "ASTERACEAE");
     }
 
     @Test

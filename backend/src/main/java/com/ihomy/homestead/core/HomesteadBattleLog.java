@@ -37,10 +37,15 @@ public final class HomesteadBattleLog {
         return KIND_BASIC;
     }
 
-    /** 一波战斗的头部与事件;事件行 = [出手次数, 出手者(0玩家/1怪物), 类型码, 技能编码, 数值, 血量, 蓝量, 毫秒时间戳] */
+    /**
+     * 一波战斗的头部与事件。
+     * foes = [{code,name,slot,hp0,hpMax,boss}] 是九宫格上每只怪的初始站位与血量;
+     * 事件 = {turn,actor,kind,skill,value,hp,mp,atMs,hits:[{slot,value,hp}]},hits 是本手命中的每格。
+     */
     public static Map<String, Object> wave(String code, String name, boolean boss, int count, boolean won,
                                            long hp0, long hpMax, long mp0, long mpMax,
                                            long ehp0, long ehpMax, long emp0, long empMax,
+                                           List<HomesteadDuel.Foe> foes,
                                            HomesteadDuel.BattleReport report) {
         Map<String, Object> wave = new LinkedHashMap<>();
         wave.put("code", code);
@@ -61,10 +66,41 @@ public final class HomesteadBattleLog {
         wave.put("controls", report.controls());
         wave.put("damage", report.outcome().damage());
         wave.put("taken", report.outcome().damageTaken());
-        List<List<Object>> events = new ArrayList<>();
+        List<Map<String, Object>> roster = new ArrayList<>(foes.size());
+        for (HomesteadDuel.Foe foe : foes) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("code", foe.code());
+            one.put("name", foe.def().name());
+            one.put("slot", foe.slot());
+            one.put("hp0", foe.maxHp());
+            one.put("hpMax", foe.maxHp());
+            one.put("boss", foe.finalBoss() || "BOSS".equals(foe.def().kind()));
+            roster.add(one);
+        }
+        wave.put("foes", roster);
+        List<Map<String, Object>> events = new ArrayList<>(report.events().size());
         for (HomesteadDuel.Event event : report.events()) {
-            events.add(List.of(event.turn(), event.actor(), kindCode(event.kind()),
-                    event.skill() == null ? "" : event.skill(), event.value(), event.hp(), event.mp(), event.atMs()));
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("turn", event.turn());
+            one.put("actor", event.actor());
+            one.put("kind", kindCode(event.kind()));
+            one.put("skill", event.skill() == null ? "" : event.skill());
+            one.put("value", event.value());
+            one.put("hp", event.hp());
+            one.put("mp", event.mp());
+            one.put("atMs", event.atMs());
+            if (!event.hits().isEmpty()) {
+                List<Map<String, Object>> hits = new ArrayList<>(event.hits().size());
+                for (HomesteadDuel.Hit hit : event.hits()) {
+                    Map<String, Object> h = new LinkedHashMap<>();
+                    h.put("slot", hit.slot());
+                    h.put("v", hit.value());
+                    h.put("hp", hit.hp());
+                    hits.add(h);
+                }
+                one.put("hits", hits);
+            }
+            events.add(one);
         }
         wave.put("events", events);
         return wave;

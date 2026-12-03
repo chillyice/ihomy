@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -33,6 +34,10 @@ public class GardenPlot {
     private Integer familyStreak;
     /** 相邻修正基数 bp(80..115),播种时结算冻结 */
     private Integer neighborBp;
+    /** 植株来源:SEED 播种 / CUTTING 扦插 / HYBRID 定向杂交(玩法稿 §5.5);收获价与展示按它分叉 */
+    private String origin;
+    /** 播种期冻结的来源成长系数 bp(扦插 60 = ×0.6;普通/杂交 100) */
+    private Integer growthBp;
     private String facility;
     private LocalDateTime plantedAt;
     private LocalDateTime lastWateredAt;
@@ -40,6 +45,10 @@ public class GardenPlot {
     private LocalDateTime lastMistAt;
     private LocalDateTime lastFertilizedAt;
     private Integer careBoostMinutes;
+    /** 虫害压制到期时刻(修枝 / 驱虫剂写;now < 该值 = 不判虫害,玩法稿 §8.2) */
+    private LocalDateTime pestClearedAt;
+    /** 最近一次修枝日期(每地块每天一次) */
+    private LocalDate lastPruneDate;
     private Integer waterCount;
     private Integer sunCount;
     private Integer mistCount;

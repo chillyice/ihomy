@@ -5,10 +5,12 @@ import com.ihomy.garden.content.CropDef;
 import com.ihomy.garden.content.FacilityDef;
 import com.ihomy.garden.content.GardenContent;
 import com.ihomy.garden.content.VenueDef;
+import com.ihomy.garden.core.GardenAnomaly;
 import com.ihomy.garden.core.GardenGrowth;
 import com.ihomy.garden.core.GardenSolarEvents;
 import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
+import com.ihomy.garden.dto.AnomalyStateVO;
 import com.ihomy.garden.dto.PlotVO;
 import com.ihomy.garden.dto.VariantPartVO;
 import com.ihomy.garden.entity.GardenPlot;
@@ -35,6 +37,16 @@ public class GardenPlotAssembler {
     public PlotVO toVO(GardenPlot p, LocalDateTime now, String myUid,
                        Map<String, String> nicknames, String season, GardenSolarEvents.Schedule events,
                        GardenWeatherEvents.Event weatherEvent) {
+        return toVO(p, now, myUid, nicknames, season, events, weatherEvent, null);
+    }
+
+    /**
+     * @param anomalyEnv 全景一次算好的判定环境(天气历史 + 按地块归好的照料时刻);
+     *                   null = 单盆场景(动作回执 / 影子),这里现算一份(只多一次流水查询)
+     */
+    public PlotVO toVO(GardenPlot p, LocalDateTime now, String myUid,
+                       Map<String, String> nicknames, String season, GardenSolarEvents.Schedule events,
+                       GardenWeatherEvents.Event weatherEvent, GardenGrowthService.AnomalyEnv anomalyEnv) {
         PlotVO vo = new PlotVO();
         vo.setId(p.getId());
         vo.setVenue(p.getVenue());
@@ -65,6 +77,10 @@ public class GardenPlotAssembler {
         int facilityBp = GardenGrowth.facilityGrowthBp(p.getFacility(), season,
                 fac == null ? 100 : fac.winterGrowthBpOr100());
         vo.setFacilityBp(facilityBp == 100 ? null : facilityBp);
+        // 蜂箱(§13.1):只放大这一茬的产量,不进成长链;授粉是增益不是门槛
+        int facilityYieldBp = fac != null && "POLLINATION_BP".equals(fac.effect())
+                ? fac.yieldBpOr100() : 100;
+        vo.setFacilityYieldBp(facilityYieldBp == 100 ? null : facilityYieldBp);
 
         // 重茬 / 邻作(§6.1):都是播种时定型、此后冻结的乘子,读的时候只取落库值
         int continuousBp = GardenGrowth.continuousCropBp(p.getFamilyStreak() == null ? 0 : p.getFamilyStreak());
@@ -80,8 +96,12 @@ public class GardenPlotAssembler {
             vo.setForm(crop == null ? null : crop.form());
             vo.setFamily(crop == null ? null : crop.family());
             vo.setFamilyName(crop == null ? null : content.familyName(crop.family()));
-            // 变体:播种时已冻结成短码,这里只反查名字 / 档位 / 卖价系数(不重掷)
-            GardenVariant.Variant variant = GardenVariant.describe(p.getVariant(), content.variants());
+            // 来源(P4):SEED 只在扦插/杂交上有意义,普通播种不刷字段;扦插的成长系数要明示给前端
+            vo.setOrigin(p.getCropCode() == null ? null : p.getOrigin());
+            int originBp = p.getGrowthBp() == null ? 100 : p.getGrowthBp();
+            vo.setGrowthBp(originBp == 100 ? null : originBp);
+            // 变体:播种时已冻结成短码,这里只反查名字 / 档位 / 卖价系数(不重掷);性状码 T- 走 traits 表
+            GardenVariant.Variant variant = content.variant(p.getVariant());
             if (variant.code() != null) {
                 vo.setVariant(variant.code());
                 vo.setVariantName(variant.name());
@@ -99,6 +119,25 @@ public class GardenPlotAssembler {
                 }).toList());
             }
             if (crop != null) {
+                // 作物状态异常(§8.2):读时推导,同一株只取最重一项进成长链;锦化只在无负向时出现
+                GardenAnomaly.Result anomaly = growth.anomalyOf(p,
+                        anomalyEnv != null ? anomalyEnv : growth.anomalyEnv(p.getFamilyId(), now),
+                        !indoor && !"GREENHOUSE".equals(p.getVenue()), now);
+                if (!anomaly.states().isEmpty()) {
+                    vo.setStates(anomaly.states().stream().map(s -> {
+                        AnomalyStateVO sv = new AnomalyStateVO();
+                        sv.setCode(s.code());
+                        sv.setName(s.name());
+                        sv.setTone(s.tone());
+                        sv.setSolverText(s.solverText());
+                        sv.setGrowthBp(s.growthBp());
+                        sv.setYieldBp(s.yieldBp());
+                        return sv;
+                    }).toList());
+                }
+                vo.setStateBp(anomaly.growthBp() == 100 ? null : anomaly.growthBp());
+                vo.setStateYieldBp(anomaly.yieldBp() == 100 ? null : anomaly.yieldBp());
+                vo.setPestClearedAt(p.getPestClearedAt());
                 // 图鉴三层(§4.3)× 食谱短效增益(§14.2):两个独立乘子先合成一根,再进成长链(不并进 seasonBp)
                 int codexBp = codex.growthBp(p.getFamilyId());
                 int recipeBp = buffs.bp(p.getFamilyId(), "GROWTH_BP", p.getVenue(), crop.use());
@@ -110,7 +149,8 @@ public class GardenPlotAssembler {
                         crop.hardiness(), crop.seasons(), crop.seasonMultBp(), crop.offSeasonMultBp(),
                         season, p.getVenue(), indoor, vo.isPrepared(), p.getSoilType(),
                         p.getPlantedAt(), p.getLastWateredAt(), p.getCareBoostMinutes(), now, events,
-                        weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp, familyBp);
+                        weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp, familyBp,
+                        p.getGrowthBp() == null ? 100 : p.getGrowthBp(), anomaly.growthBp());
                 vo.setStage(growth.stageIndex());
                 vo.setStageName(growth.stageName());
                 vo.setGrowthRatioBp(growth.ratioBp());

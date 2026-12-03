@@ -245,7 +245,8 @@
       "target": "SINGLE",
       "cd_ms": 3000,
       "recover_ms": 0,
-      "duration_ms": 1000
+      "duration_ms": 1000,
+      "channel": "RANGED"
     },
     {
       "code": "HUNT_PIERCE",
@@ -271,7 +272,9 @@
       "target": "SINGLE",
       "cd_ms": 5000,
       "recover_ms": 0,
-      "duration_ms": 1000
+      "duration_ms": 1000,
+      "channel": "RANGED",
+      "shape": "ROW"
     },
     {
       "code": "HUNT_POISON",
@@ -291,7 +294,8 @@
       "dot_kind": "POISON",
       "cd_ms": 6000,
       "recover_ms": 0,
-      "duration_ms": 4000
+      "duration_ms": 4000,
+      "channel": "RANGED"
     },
     {
       "code": "HUNT_SNARE",
@@ -317,7 +321,8 @@
       "target": "SINGLE",
       "cd_ms": 7000,
       "recover_ms": 0,
-      "duration_ms": 4000
+      "duration_ms": 4000,
+      "channel": "RANGED"
     },
     {
       "code": "HUNT_MARK",
@@ -343,7 +348,8 @@
       "target": "SINGLE",
       "cd_ms": 9000,
       "recover_ms": 0,
-      "duration_ms": 5000
+      "duration_ms": 5000,
+      "channel": "RANGED"
     },
     {
       "code": "HUNT_HOUND",
@@ -363,7 +369,9 @@
       "dot_kind": "DAMAGE",
       "cd_ms": 6000,
       "recover_ms": 0,
-      "duration_ms": 3000
+      "duration_ms": 3000,
+      "channel": "RANGED",
+      "shape": "COLUMN"
     },
     {
       "code": "HUNT_RAIN",
@@ -382,7 +390,9 @@
       "target": "ALL",
       "cd_ms": 7000,
       "recover_ms": 1000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "RANGED",
+      "shape": "ALL"
     },
     {
       "code": "HUNT_KING",
@@ -408,7 +418,9 @@
       "target": "ALL",
       "cd_ms": 9000,
       "recover_ms": 1000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "RANGED",
+      "shape": "ALL"
     },
     {
       "code": "WARD_BASH",
@@ -512,7 +524,8 @@
       ],
       "cd_ms": 7000,
       "recover_ms": 0,
-      "duration_ms": 6000
+      "duration_ms": 6000,
+      "shape": "ROW"
     },
     {
       "code": "WARD_LANTERN",
@@ -581,7 +594,8 @@
       "target": "ALL",
       "cd_ms": 7000,
       "recover_ms": 1000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "shape": "ALL"
     },
     {
       "code": "WARD_BASTION",
@@ -626,7 +640,9 @@
       "target": "SINGLE",
       "cd_ms": 3000,
       "recover_ms": 0,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "element": "METAL"
     },
     {
       "code": "EXORCISE_FIRE",
@@ -652,7 +668,10 @@
       "target": "SINGLE",
       "cd_ms": 5000,
       "recover_ms": 0,
-      "duration_ms": 1000
+      "duration_ms": 1000,
+      "channel": "MAGIC",
+      "shape": "COLUMN",
+      "element": "FIRE"
     },
     {
       "code": "EXORCISE_CALM",
@@ -678,7 +697,8 @@
       "target": "SINGLE",
       "cd_ms": 7000,
       "recover_ms": 0,
-      "duration_ms": 4000
+      "duration_ms": 4000,
+      "channel": "MAGIC"
     },
     {
       "code": "EXORCISE_BURN",
@@ -698,7 +718,10 @@
       "dot_kind": "BURN",
       "cd_ms": 6000,
       "recover_ms": 0,
-      "duration_ms": 4000
+      "duration_ms": 4000,
+      "channel": "MAGIC",
+      "shape": "ROW",
+      "element": "FIRE"
     },
     {
       "code": "EXORCISE_THUNDER",
@@ -717,7 +740,10 @@
       "target": "SINGLE",
       "cd_ms": 6000,
       "recover_ms": 0,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "shape": "ROW",
+      "element": "METAL"
     },
     {
       "code": "EXORCISE_BREATH",
@@ -743,7 +769,8 @@
       "target": "SINGLE",
       "cd_ms": 9000,
       "recover_ms": 0,
-      "duration_ms": 1000
+      "duration_ms": 1000,
+      "channel": "MAGIC"
     },
     {
       "code": "EXORCISE_PURGE",
@@ -762,7 +789,9 @@
       "target": "ALL",
       "cd_ms": 8000,
       "recover_ms": 1000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "shape": "ALL"
     },
     {
       "code": "EXORCISE_EDICT",
@@ -781,7 +810,9 @@
       "target": "SINGLE",
       "cd_ms": 10000,
       "recover_ms": 2000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "shape": "COLUMN"
     },
     {
       "code": "COMMON_CLEANSE",
@@ -859,7 +890,8 @@
       "req_level": 50,
       "per_level_bp": 0,
       "cast_ms": 1000,
-      "target": "SINGLE"
+      "target": "SINGLE",
+      "channel": "MAGIC"
     },
     {
       "code": "MELEE_CLEAVE",
@@ -878,7 +910,9 @@
       "target": "SINGLE",
       "cd_ms": 3000,
       "recover_ms": 0,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MELEE",
+      "shape": "COLUMN"
     },
     {
       "code": "MELEE_RUPTURE",
@@ -904,7 +938,9 @@
           "value_bp": 4000,
           "duration_ms": 1000
         }
-      ]
+      ],
+      "channel": "MELEE",
+      "shape": "ROW"
     },
     {
       "code": "MELEE_BLEED",
@@ -924,7 +960,9 @@
       "cd_ms": 6000,
       "recover_ms": 0,
       "duration_ms": 4000,
-      "dot_kind": "DAMAGE"
+      "dot_kind": "DAMAGE",
+      "channel": "MELEE",
+      "shape": "ROW"
     },
     {
       "code": "MELEE_TRIP",
@@ -950,7 +988,8 @@
           "value_bp": -3500,
           "duration_ms": 4000
         }
-      ]
+      ],
+      "channel": "MELEE"
     },
     {
       "code": "MELEE_TAUNT",
@@ -976,7 +1015,8 @@
           "value_bp": 2000,
           "duration_ms": 5000
         }
-      ]
+      ],
+      "channel": "MELEE"
     },
     {
       "code": "MELEE_BLADE",
@@ -996,7 +1036,9 @@
       "cd_ms": 6000,
       "recover_ms": 0,
       "duration_ms": 3000,
-      "dot_kind": "DAMAGE"
+      "dot_kind": "DAMAGE",
+      "channel": "MELEE",
+      "shape": "COLUMN"
     },
     {
       "code": "MELEE_WHIRL",
@@ -1015,7 +1057,9 @@
       "target": "ALL",
       "cd_ms": 7000,
       "recover_ms": 1000,
-      "duration_ms": 0
+      "duration_ms": 0,
+      "channel": "MELEE",
+      "shape": "ALL"
     },
     {
       "code": "MELEE_EXECUTE",
@@ -1041,7 +1085,9 @@
           "value_bp": 2500,
           "duration_ms": 1000
         }
-      ]
+      ],
+      "channel": "MELEE",
+      "shape": "ALL"
     },
     {
       "code": "PASSIVE_IRONBODY",

@@ -3,23 +3,20 @@ package com.ihomy.homestead.content;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 装备蓝本(content/homestead/equipment.json 的 slots)。
- * 普通穿戴部位各有四档打造蓝本和一件同档掉落变体。一份蓝本可以打造多件实例。
+ * 每个主线部位有 9 个等级档 × 4 条线(COMMON + 近战/远程/法术),共 396 件;武器 11 型 × 9 档,另保留 4 件旧武器。
+ * 一份蓝本可以打造多件实例。
  * <p>
- * source = CRAFT(可打造)/ DROP(只能从探险、宝箱掉落);CRAFT 必须有 craft,DROP 的 craft 为 null。
- * power = 战力(探险事件判定用),实例的实际战力再乘品质倍率与强化系数。
- * set = 套装编码(body/sets 里定义);dismantle = 分解返还的材料(按品质放大)。
- * <p>
- * effects 是强化 0 级、品质普通时的基础值:品质倍率 × 每强化一级 +50%(整数向下取整);词缀不吃强化。
- * kind:SPEED / XP / YIELD / RARE / EFFICIENCY / OFFLINE_CAP / SELL_BONUS;
- * target:GATHER / PROCESS / ALL / 技能码(定向到具体工作,如 FARM、FISHING)。
- * <p>
- * attrs(atk/def/hp)是战力的三维分解,折叠口径 {@code atk×3 + def×2 + hp/5 = power};
- * 蓝本不写 attrs 时按部位权重从 power 推导(唯一口径 {@code HomesteadBonus.baseAttrs}),
- * 品质与强化倍率同时作用于三维,洗练只改三维内部分配。
+ * source = CRAFT(可打造)/ DROP(只能掉落)/ TASK(任务孤品);CRAFT 必须有 craft,DROP 的 craft 为 null。
+ * school 是流派线:COMMON 均衡、MELEE/RANGED/MAGIC 各偏一套属性;武器由 attack_type 推导流派。
+ * stats 是战斗属性(键为 {@link CombatStat} 的 id),战力由属性折算,不再有 atk/def/hp 三维。
+ * set 是旧家族套归属(已下线,保留字段读旧档);新套装按流派/槽位匹配,见 GearSetDef。
+ * effects 仍是生活加成(采集/加工/经验等),与战斗属性互不重叠。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EquipmentDef(
@@ -29,9 +26,9 @@ public record EquipmentDef(
         @JsonProperty("craft_skill") String craftSkill,
         @JsonProperty("require_level") int requireLevel,
         @JsonProperty("source") String source,
-        @JsonProperty("power") int power,
         @JsonProperty("attack_type") AttackType attackType,
-        @JsonProperty("attrs") Attrs attrs,
+        @JsonProperty("school") String school,
+        @JsonProperty("stats") Map<String, Integer> stats,
         @JsonProperty("set") String set,
         @JsonProperty("name") String name,
         @JsonProperty("name_en") String nameEn,
@@ -42,36 +39,65 @@ public record EquipmentDef(
         @JsonProperty("dismantle") List<ActionDef.ItemAmount> dismantle,
         @JsonProperty("steps") List<EquipmentStep> steps) {
 
+    public static final String SCHOOL_COMMON = "COMMON";
+    public static final String SCHOOL_MELEE = "MELEE";
+    public static final String SCHOOL_RANGED = "RANGED";
+    public static final String SCHOOL_MAGIC = "MAGIC";
+    public static final List<String> SCHOOLS = List.of(SCHOOL_COMMON, SCHOOL_MELEE, SCHOOL_RANGED, SCHOOL_MAGIC);
+
     public EquipmentDef {
         effects = effects == null ? List.of() : List.copyOf(effects);
         dismantle = dismantle == null ? List.of() : List.copyOf(dismantle);
         steps = steps == null ? List.of() : List.copyOf(steps);
         source = source == null || source.isBlank() ? "CRAFT" : source;
-        attrs = attrs == null ? Attrs.ZERO : attrs;
+        stats = normalize(stats);
+        school = school == null || school.isBlank() ? derivedSchool(attackType) : school.trim().toUpperCase();
     }
 
-    /** 三维属性(战力的分解);蓝本不写时由部位权重从 power 推导 */
-    public record Attrs(@JsonProperty("atk") int atk,
-                        @JsonProperty("def") int def,
-                        @JsonProperty("hp") int hp) {
-
-        public static final Attrs ZERO = new Attrs(0, 0, 0);
-
-        /** 折叠战力:atk×3 + def×2 + hp/5(向下取整) */
-        public int power() {
-            return atk * 3 + def * 2 + hp / 5;
+    private static Map<String, Integer> normalize(Map<String, Integer> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Map.of();
         }
-
-        public boolean isZero() {
-            return atk <= 0 && def <= 0 && hp <= 0;
-        }
-
-        public Attrs plus(Attrs other) {
-            if (other == null) {
-                return this;
+        Map<String, Integer> out = new LinkedHashMap<>();
+        raw.forEach((key, value) -> {
+            if (key == null || value == null || value == 0) {
+                return;
             }
-            return new Attrs(atk + other.atk, def + other.def, hp + other.hp);
+            out.put(key.trim().toUpperCase(), value);
+        });
+        return Map.copyOf(out);
+    }
+
+    private static String derivedSchool(AttackType type) {
+        if (type == null) {
+            return SCHOOL_COMMON;
         }
+        return switch (type.group) {
+            case MELEE -> SCHOOL_MELEE;
+            case RANGED -> SCHOOL_RANGED;
+            case MAGIC -> SCHOOL_MAGIC;
+        };
+    }
+
+    public int stat(CombatStat stat) {
+        Integer value = stats.get(stat.name());
+        return value == null ? 0 : value;
+    }
+
+    public boolean hasStats() {
+        return !stats.isEmpty();
+    }
+
+    /** 蓝本战力(品质/强化前的基准值,实例战力见 HomesteadBonus);与 {@link CombatStat#powerOf} 同口径 */
+    public int statPower() {
+        int[] values = CombatStat.zeros();
+        for (Map.Entry<String, Integer> entry : stats.entrySet()) {
+            CombatStat stat = CombatStat.of(entry.getKey());
+            if (stat != null && entry.getValue() != null && entry.getValue() > 0) {
+                values[stat.ordinal()] += entry.getValue();
+            }
+        }
+        return CombatStat.powerOf(values);
     }
 
     /** 强化到下一级的花费(level 为当前强化等级,0 起) */
@@ -81,6 +107,33 @@ public record EquipmentDef(
 
     public boolean craftable() {
         return "CRAFT".equals(source);
+    }
+
+    /** 旧三维战力(只读兼容:面板/测试的历史口径,新内容一律看 stats) */
+    public int power() {
+        return statPower();
+    }
+
+    /** 旧三维口径的最小兼容层(战斗测试与旧视图用),折算规则与新属性目录一致 */
+    public record Attrs(int atk, int def, int hp) {
+
+        public static final Attrs ZERO = new Attrs(0, 0, 0);
+
+        public boolean isZero() {
+            return atk <= 0 && def <= 0 && hp <= 0;
+        }
+
+        public int power() {
+            return CombatStat.powerOf(toStats());
+        }
+
+        public int[] toStats() {
+            int[] stats = CombatStat.zeros();
+            stats[CombatStat.ATK.ordinal()] = Math.max(0, atk);
+            stats[CombatStat.DEF.ordinal()] = Math.max(0, def);
+            stats[CombatStat.HP.ordinal()] = Math.max(0, hp);
+            return stats;
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

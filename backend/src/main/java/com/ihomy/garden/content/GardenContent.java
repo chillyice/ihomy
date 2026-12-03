@@ -3,6 +3,7 @@ package com.ihomy.garden.content;
 import com.ihomy.garden.GardenConst;
 import com.ihomy.garden.core.GardenSeason;
 import com.ihomy.garden.core.GardenSolarTerms;
+import com.ihomy.garden.core.GardenTrait;
 import com.ihomy.garden.core.GardenVariant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -46,6 +47,12 @@ public class GardenContent {
 
     private final List<CropDef> crops;
     private final Map<String, CropDef> cropByCode;
+    /** 品种层条目(§5.2.2):只存差异;crops 里已含解析后的品种视图 */
+    private final List<CultivarDef> cultivars;
+    private final Map<String, CultivarDef> cultivarByCode;
+    /** 性状层(第七批):同一物种的另一种长相,不占图鉴种层、不进商店,只由杂交 / 扦插获得 */
+    private final List<TraitDef> traits;
+    private final Map<String, TraitDef> traitByCode;
     private final List<VenueDef> venues;
     private final Map<String, VenueDef> venueByCode;
     private final List<FacilityDef> facilities;
@@ -65,6 +72,10 @@ public class GardenContent {
     private final RecipeFile recipes;
     private final CodexDef codex;
     private final AchievementFile achievements;
+    private final HybridDef hybrids;
+    private final Map<String, HybridDef.Recipe> hybridByCode;
+    private final AnomalyDef.File anomalies;
+    private final Map<String, AnomalyDef> anomalyByCode;
     private final String contentVersion;
 
     /** 成就码必须与 oneTime 的 18 个一次性奖励同码(成就只记账,点数不重复发) */
@@ -83,8 +94,16 @@ public class GardenContent {
 
     public GardenContent() {
         ObjectMapper mapper = new ObjectMapper();
+        List<CropDef> baseCrops;
         try {
-            this.crops = load(mapper, "crops.json", CropsFile.class).crops();
+            baseCrops = load(mapper, "crops.json", CropsFile.class).crops();
+            CultivarsFile cultivarFile = load(mapper, "cultivars.json", CultivarsFile.class);
+            this.cultivars = cultivarFile.cultivars() == null ? List.of() : cultivarFile.cultivars();
+            // 性状层(第七批):只写差异(父种 + 卖价 + 池内取值),不展开成作物——性状不是条目
+            TraitsFile traitFile = load(mapper, "traits.json", TraitsFile.class);
+            this.traits = traitFile.traits() == null ? List.of() : traitFile.traits();
+            // 品种层(§5.2.2):形态继承父种,只覆写季节倍率 / 售价 / 变体池子集;解析结果并入 crops
+            this.crops = resolveCultivars(baseCrops, this.cultivars);
             this.venues = load(mapper, "venues.json", VenuesFile.class).venues();
             this.facilities = load(mapper, "facilities.json", FacilitiesFile.class).facilities();
             this.mail = load(mapper, "mail.json", MailDef.class);
@@ -92,12 +111,15 @@ public class GardenContent {
             this.tasks = load(mapper, "tasks.json", TasksFile.class).tasks();
             this.skillTrees = load(mapper, "skills.json", SkillDefs.SkillFile.class).trees();
             this.families = load(mapper, "families.json", FamilyDef.class);
-            this.variants = load(mapper, "variants.json", VariantDef.class);
+            this.variants = mergeCultivarPools(load(mapper, "variants.json", VariantDef.class),
+                    this.cultivars);
             this.intercrop = load(mapper, "intercrop.json", IntercropDef.class);
             this.tools = load(mapper, "tools.json", ToolsFile.class).tools();
             this.recipes = load(mapper, "recipes.json", RecipeFile.class);
             this.codex = load(mapper, "codex.json", CodexDef.class);
             this.achievements = load(mapper, "achievements.json", AchievementFile.class);
+            this.hybrids = load(mapper, "hybrids.json", HybridDef.class);
+            this.anomalies = load(mapper, "anomalies.json", AnomalyDef.File.class);
         } catch (Exception e) {
             throw new IllegalStateException("garden content 加载失败:检查 resources/content/garden/*.json", e);
         }
@@ -107,19 +129,36 @@ public class GardenContent {
         this.facilityByCode = facilities.stream()
                 .collect(Collectors.toUnmodifiableMap(FacilityDef::code, Function.identity()));
         validateCrops(crops, facilityByCode.keySet());
+        if (!cultivars.isEmpty()) {
+            log.info("[garden] cultivars ok: {} 条(形态继承父种,只覆写季节倍率 / 售价 / 变体池子集)→ 合计 {} 种作物",
+                    cultivars.size(), crops.size());
+        }
         validateFamilies(crops, families);
         validateVenueGrids(venues);
         validateVariants(crops, variants);
         validateIntercrop(crops, intercrop);
         validateWeekly(tasks);
+        validateSkills(skillTrees);
         validateTools(tools);
         validateRecipes(crops, recipes);
         validateCodex(codex);
         validateAchievements(crops, achievements);
+        validateHybrids(crops, hybrids);
+        validateAnomalies(crops, anomalies);
+        // 性状层放最后:它的可达性要查杂交配方(每条性状的物种必须有配方能产出该子代)
+        validateTraits(baseCrops, this.cultivars, this.variants, this.traits, hybrids);
         this.toolByCode = tools.stream().collect(Collectors.toUnmodifiableMap(ToolDef::code, Function.identity()));
         this.cropByCode = crops.stream().collect(Collectors.toUnmodifiableMap(CropDef::code, Function.identity()));
+        this.cultivarByCode = cultivars.stream()
+                .collect(Collectors.toUnmodifiableMap(CultivarDef::code, Function.identity()));
+        this.traitByCode = traits.stream()
+                .collect(Collectors.toUnmodifiableMap(TraitDef::code, Function.identity()));
         this.venueByCode = venues.stream().collect(Collectors.toUnmodifiableMap(VenueDef::code, Function.identity()));
         this.taskByCode = tasks.stream().collect(Collectors.toUnmodifiableMap(TaskDef::code, Function.identity()));
+        this.hybridByCode = hybrids.recipes() == null ? Map.of()
+                : hybrids.recipes().stream().collect(Collectors.toUnmodifiableMap(HybridDef.Recipe::code, Function.identity()));
+        this.anomalyByCode = anomalies.states() == null ? Map.of()
+                : anomalies.states().stream().collect(Collectors.toUnmodifiableMap(AnomalyDef::code, Function.identity()));
         Map<String, SkillDefs.SkillNodeDef> nodeByTree = new HashMap<>();
         Map<String, SkillDefs.SkillTreeDef> treeByCode = new HashMap<>();
         for (SkillDefs.SkillTreeDef tree : skillTrees) {
@@ -131,13 +170,17 @@ public class GardenContent {
         this.skillNodeByTree = Map.copyOf(nodeByTree);
         this.skillTreeByCode = Map.copyOf(treeByCode);
         this.contentVersion = computeVersion();
-        log.info("[garden] content loaded: {} crops, {} venues, {} facilities, {} terms, {} tasks, {} skill trees, "
-                        + "{} families, {} variant pools, {} tools, {} recipes, {} achievements, content_version={}",
-                crops.size(), venues.size(), facilities.size(), solarTerms.size(), tasks.size(), skillTrees.size(),
+        log.info("[garden] content loaded: {} crops, {} cultivars, {} traits, {} venues, {} facilities, {} terms, "
+                        + "{} tasks, {} skill trees, {} families, {} variant pools, {} tools, {} recipes, "
+                        + "{} achievements, {} hybrid recipes, {} anomaly states, content_version={}",
+                crops.size(), cultivars.size(), traits.size(), venues.size(), facilities.size(), solarTerms.size(),
+                tasks.size(), skillTrees.size(),
                 families.families() == null ? 0 : families.families().size(),
                 variants.pools() == null ? 0 : variants.pools().size(),
                 tools.size(), recipes.recipes() == null ? 0 : recipes.recipes().size(),
-                achievements.achievements() == null ? 0 : achievements.achievements().size(), contentVersion);
+                achievements.achievements() == null ? 0 : achievements.achievements().size(),
+                hybrids.recipes() == null ? 0 : hybrids.recipes().size(),
+                anomalies.states() == null ? 0 : anomalies.states().size(), contentVersion);
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
@@ -150,6 +193,14 @@ public class GardenContent {
 
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     private record CropsFile(@com.fasterxml.jackson.annotation.JsonProperty("crops") List<CropDef> crops) {
+    }
+
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+    private record CultivarsFile(@com.fasterxml.jackson.annotation.JsonProperty("cultivars") List<CultivarDef> cultivars) {
+    }
+
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+    private record TraitsFile(@com.fasterxml.jackson.annotation.JsonProperty("traits") List<TraitDef> traits) {
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
@@ -247,6 +298,10 @@ public class GardenContent {
             if (f.fertilizeCostBp() != null && (f.fertilizeCostBp() < 1 || f.fertilizeCostBp() > 100)) {
                 throw new IllegalStateException("garden content 设施 " + f.code() + " fertilize_cost_bp="
                         + f.fertilizeCostBp() + " 超出可信范围 [1, 100](只许打折不许加价)");
+            }
+            if (f.yieldBp() != null && (f.yieldBp() < 100 || f.yieldBp() > 300)) {
+                throw new IllegalStateException("garden content 设施 " + f.code() + " yield_bp="
+                        + f.yieldBp() + " 超出可信范围 [100, 300](只许加成不许减益)");
             }
         }
         log.info("[garden] facilities ok: {} 件(每地块最多一件)", facilities.size());
@@ -629,6 +684,327 @@ public class GardenContent {
     }
 
     /**
+     * 技能树自检(content/skills.json,玩法稿 §4.2):树码/节点码唯一、前置必须同树存在、
+     * prereqMin 只能挂在自己的前置上且 ≥1、层与级数合法、根节点不得有前置。
+     * 前置写错会让整条分支永远点不亮(玩家攒了点数学不了),所以启动即拦。
+     */
+    private static void validateSkills(List<SkillDefs.SkillTreeDef> trees) {
+        if (trees == null || trees.isEmpty()) {
+            throw new IllegalStateException("garden content 没有技能树(skills.json)");
+        }
+        Set<String> treeCodes = new HashSet<>();
+        for (SkillDefs.SkillTreeDef tree : trees) {
+            if (tree.code() == null || tree.code().isBlank()) {
+                throw new IllegalStateException("garden content 技能树缺 code");
+            }
+            if (!treeCodes.add(tree.code())) {
+                throw new IllegalStateException("garden content 技能树码重复:" + tree.code());
+            }
+            List<SkillDefs.SkillNodeDef> nodes = tree.nodes() == null ? List.of() : tree.nodes();
+            if (nodes.isEmpty()) {
+                throw new IllegalStateException("garden content 技能树 " + tree.code() + " 没有节点");
+            }
+            Set<String> nodeCodes = new HashSet<>();
+            for (SkillDefs.SkillNodeDef node : nodes) {
+                if (node.code() == null || node.code().isBlank()) {
+                    throw new IllegalStateException("garden content 技能树 " + tree.code() + " 有节点缺 code");
+                }
+                if (!nodeCodes.add(node.code())) {
+                    throw new IllegalStateException("garden content 技能树 " + tree.code() + " 节点码重复:" + node.code());
+                }
+            }
+            for (SkillDefs.SkillNodeDef node : nodes) {
+                if (node.tier() < 1 || node.tier() > 5) {
+                    throw new IllegalStateException("garden content 技能 " + node.code() + " 层数越界(1–5):" + node.tier());
+                }
+                if (node.levels() < 1) {
+                    throw new IllegalStateException("garden content 技能 " + node.code() + " 级数必须 ≥1");
+                }
+                if (node.release() == null || node.release().isBlank()) {
+                    throw new IllegalStateException("garden content 技能 " + node.code() + " 缺 release 分期");
+                }
+                List<String> prereq = node.prereq() == null ? List.of() : node.prereq();
+                if (node.code().equals(tree.root())) {
+                    if (!prereq.isEmpty()) {
+                        throw new IllegalStateException("garden content 技能根基点 " + node.code() + " 不能有前置");
+                    }
+                } else if (prereq.isEmpty()) {
+                    throw new IllegalStateException("garden content 技能 " + node.code() + " 不是根基点却没有前置");
+                }
+                for (String pre : prereq) {
+                    if (!nodeCodes.contains(pre)) {
+                        throw new IllegalStateException("garden content 技能 " + node.code() + " 的前置 " + pre
+                                + " 不在同一棵树 " + tree.code() + " 里");
+                    }
+                }
+                if (node.prereqMin() != null) {
+                    for (Map.Entry<String, Integer> e : node.prereqMin().entrySet()) {
+                        if (!prereq.contains(e.getKey())) {
+                            throw new IllegalStateException("garden content 技能 " + node.code()
+                                    + " 的 prereqMin 键 " + e.getKey() + " 不在 prereq 里");
+                        }
+                        if (e.getValue() == null || e.getValue() < 1) {
+                            throw new IllegalStateException("garden content 技能 " + node.code()
+                                    + " 的 prereqMin 等级必须 ≥1:" + e.getKey());
+                        }
+                    }
+                }
+            }
+        }
+        log.info("[garden] skills ok: {} trees / {} nodes", trees.size(),
+                trees.stream().mapToInt(t -> t.nodes() == null ? 0 : t.nodes().size()).sum());
+    }
+
+    /**
+     * 定向杂交配方自检(content/hybrids.json,玩法稿 §5.5.2):配方码唯一、双亲存在且互不相同、
+     * 双亲阶段按规则表可交、子代存在且阶段不高于双亲上限、成本/继承系数在合理区间。
+     * 子代高于双亲 = 跳过解锁阶梯的捷径,内容侧就拦掉。
+     */
+    private static void validateHybrids(List<CropDef> crops, HybridDef file) {
+        if (file == null || file.rules() == null) {
+            throw new IllegalStateException("garden content 缺杂交规则(hybrids.json)");
+        }
+        HybridDef.Rules rules = file.rules();
+        if (rules.crossStage() < 0 || rules.maxChildStageOverParent() < 0) {
+            throw new IllegalStateException("garden content 杂交规则阶段跨度不能为负");
+        }
+        if (rules.parentFruit() < 1 || rules.inheritSlotsPerParent() < 0) {
+            throw new IllegalStateException("garden content 杂交亲本消耗/可继承位点非法");
+        }
+        if (rules.hybridPriceBp() < 100) {
+            throw new IllegalStateException("garden content 杂交子代卖价系数不得低于 100bp:" + rules.hybridPriceBp());
+        }
+        Map<String, CropDef> byCode = crops.stream().collect(Collectors.toMap(CropDef::code, Function.identity()));
+        List<HybridDef.Recipe> recipes = file.recipes() == null ? List.of() : file.recipes();
+        if (recipes.isEmpty()) {
+            throw new IllegalStateException("garden content 没有杂交配方(hybrids.json)");
+        }
+        Set<String> codes = new HashSet<>();
+        for (HybridDef.Recipe r : recipes) {
+            if (r.code() == null || !r.code().matches("[A-Z][A-Z0-9_]{2,31}")) {
+                throw new IllegalStateException("garden content 杂交配方码非法:" + r.code());
+            }
+            if (!codes.add(r.code())) {
+                throw new IllegalStateException("garden content 杂交配方码重复:" + r.code());
+            }
+            if (r.parents() == null || r.parents().size() != 2) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 必须正好两个亲本");
+            }
+            CropDef a = byCode.get(r.parents().get(0));
+            CropDef b = byCode.get(r.parents().get(1));
+            if (a == null || b == null) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 的亲本作物不存在:"
+                        + r.parents());
+            }
+            if (a.code().equals(b.code())) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 的双亲不能是同一种");
+            }
+            CropDef child = byCode.get(r.child());
+            if (child == null) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 的子代作物不存在:" + r.child());
+            }
+            if (!file.parentsCompatible(a.unlockStage(), b.unlockStage())) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 的双亲阶段不可交("
+                        + a.unlockStage() + " × " + b.unlockStage() + ")");
+            }
+            int maxParent = Math.max(a.unlockStage(), b.unlockStage());
+            if (child.unlockStage() > maxParent + rules.maxChildStageOverParent()) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 的子代阶段 " + child.unlockStage()
+                        + " 高于双亲上限 " + maxParent + "(不能借杂交跳阶)");
+            }
+            if (file.coinsOf(r) < 0) {
+                throw new IllegalStateException("garden content 杂交配方 " + r.code() + " 成本为负");
+            }
+        }
+        log.info("[garden] hybrids ok: {} recipes, crossStage {}, child ≤ parent+{}, price {}bp",
+                recipes.size(), rules.crossStage(), rules.maxChildStageOverParent(), rules.hybridPriceBp());
+    }
+
+    /**
+     * 性状自检(content/traits.json,第七批)。
+     *
+     * <p>性状是「同一物种的另一种长相」,所以四条铁律要在启动期守住:
+     * <ol>
+     *   <li><b>不能变成新条目</b>:码不能与作物 / 品种重名,短码 {@code T-<code>} 不得超过
+     *       {@code garden_plot.variant} 的 30 字符;</li>
+     *   <li><b>父种必须是基种</b>:性状挂在物种上,不能挂在品种下(否则「品种的性状」会再长出一层);</li>
+     *   <li><b>长相只能是池内取值</b>:variant_values 里每个值都必须本来就在父种的变体池里,
+     *       否则收获时按位反查会跳过这一位,玩家看到的与配出来的不是一回事;</li>
+     *   <li><b>必须配得出来</b>:每个有性状的物种至少要有一条杂交配方以它为子代——否则这条性状
+     *       没有任何获得途径(扦插只能复制已有的,不能凭空第一株)。</li>
+     * </ol>
+     */
+    private static void validateTraits(List<CropDef> baseCrops, List<CultivarDef> cultivars, VariantDef variants,
+                                       List<TraitDef> traits, HybridDef hybrids) {
+        if (traits == null || traits.isEmpty()) {
+            return;
+        }
+        Map<String, CropDef> base = baseCrops.stream()
+                .collect(Collectors.toMap(CropDef::code, Function.identity()));
+        Set<String> cultivarCodes = cultivars.stream().map(CultivarDef::code).collect(Collectors.toSet());
+        Set<String> childSpecies = new HashSet<>();
+        if (hybrids != null && hybrids.recipes() != null) {
+            for (HybridDef.Recipe r : hybrids.recipes()) {
+                if (r.child() != null) {
+                    childSpecies.add(r.child());
+                }
+            }
+        }
+        Set<String> codes = new HashSet<>();
+        Set<String> seenParents = new HashSet<>();
+        for (TraitDef t : traits) {
+            if (t.code() == null || !CROP_CODE.matcher(t.code()).matches()) {
+                throw new IllegalStateException("garden content 性状 code 非法:" + t.code()
+                        + "(须 2–20 位大写字母/数字/下划线)");
+            }
+            if (!codes.add(t.code())) {
+                throw new IllegalStateException("garden content 性状 code 重复:" + t.code());
+            }
+            if (base.containsKey(t.code()) || cultivarCodes.contains(t.code())) {
+                throw new IllegalStateException("garden content 性状 " + t.code()
+                        + " 与已有作物 / 品种同名:性状不是条目,不能占种层");
+            }
+            if (t.variantCode().length() > 30) {
+                throw new IllegalStateException("garden content 性状短码 " + t.variantCode()
+                        + " 超过 30 字符(garden_plot.variant 列宽)");
+            }
+            if (t.name() == null || t.name().isBlank()) {
+                throw new IllegalStateException("garden content 性状 " + t.code() + " 缺中文名");
+            }
+            if (t.outlet() == null || t.outlet().isBlank()) {
+                throw new IllegalStateException("garden content 性状 " + t.code()
+                        + " 缺独占出口 outlet(答不出它和父种差在哪,就不该存在)");
+            }
+            CropDef parent = base.get(t.parent());
+            if (parent == null) {
+                throw new IllegalStateException("garden content 性状 " + t.code() + " 的父种不存在:" + t.parent());
+            }
+            if (parent.parentCode() != null) {
+                throw new IllegalStateException("garden content 性状 " + t.code() + " 不能挂在品种下:" + t.parent()
+                        + "(性状只挂物种)");
+            }
+            if (t.priceBp() == null || t.priceBp() < 100 || t.priceBp() > 300) {
+                throw new IllegalStateException("garden content 性状 " + t.code() + " price_bp=" + t.priceBp()
+                        + " 超出可信范围 [100, 300]");
+            }
+            if (t.fruitPrice() != null && t.fruitPrice() > 0) {
+                int expected = Math.round(t.fruitPrice() * 100f / parent.fruitPrice());
+                if (expected != t.priceBp()) {
+                    throw new IllegalStateException("garden content 性状 " + t.code() + " price_bp=" + t.priceBp()
+                            + " 与 fruit_price=" + t.fruitPrice() + " 对不上(按父种 " + parent.fruitPrice()
+                            + " 应为 " + expected + ")");
+                }
+            }
+            if (t.variantValues() != null && !t.variantValues().isEmpty()) {
+                Map<String, List<String>> pool = variants == null || variants.pools() == null
+                        ? null : variants.pools().get(t.parent());
+                if (pool == null) {
+                    throw new IllegalStateException("garden content 性状 " + t.code() + " 的父种缺变体池:" + t.parent());
+                }
+                for (Map.Entry<String, List<String>> e : t.variantValues().entrySet()) {
+                    List<String> allowed = pool.get(e.getKey());
+                    if (allowed == null) {
+                        throw new IllegalStateException("garden content 性状 " + t.code() + " 指定的位点 "
+                                + e.getKey() + " 不在父种池里");
+                    }
+                    if (e.getValue() == null || e.getValue().isEmpty()) {
+                        throw new IllegalStateException("garden content 性状 " + t.code() + " 位点 " + e.getKey()
+                                + " 给了空表(要么删掉这一项,要么给至少一个取值)");
+                    }
+                    for (String v : e.getValue()) {
+                        if (!allowed.contains(v)) {
+                            throw new IllegalStateException("garden content 性状 " + t.code() + " 位点 " + e.getKey()
+                                    + " 含父种池里没有的取值 " + v + "(性状不能新增形态)");
+                        }
+                    }
+                }
+            }
+            if (!childSpecies.contains(t.parent())) {
+                throw new IllegalStateException("garden content 性状 " + t.code() + " 的物种 " + t.parent()
+                        + " 没有任何杂交配方以它为子代——这条性状配不出来(扦插只能复制已有的)");
+            }
+            seenParents.add(t.parent());
+        }
+        log.info("[garden] traits ok: {} 条性状 × {} 个物种(不占图鉴种层 / 不进商店,只由杂交与扦插获得)",
+                traits.size(), seenParents.size());
+    }
+
+    /**
+     * 作物状态异常自检(content/anomalies.json,玩法稿 §8.2)。
+     * 五条状态是「会病不会死」的软失败:码表写错会让某条判据永远不命中(玩家看不到解法),
+     * 数值写反(负向反而加成、正向反而减益)会让手感直接反掉,所以在启动期就拦。
+     * 驱虫剂与修枝两条解法参数也在这里核:缺了解法,状态一旦命中就变成死结。
+     */
+    private static void validateAnomalies(List<CropDef> crops, AnomalyDef.File file) {
+        if (file == null || file.states() == null || file.states().isEmpty()) {
+            throw new IllegalStateException("garden content 没有作物状态异常(anomalies.json)");
+        }
+        Set<String> codes = new HashSet<>();
+        for (AnomalyDef a : file.states()) {
+            if (a.code() == null || !CROP_CODE.matcher(a.code()).matches() || a.code().length() > 20) {
+                throw new IllegalStateException("garden content 状态异常 code 非法:" + a.code());
+            }
+            if (!codes.add(a.code())) {
+                throw new IllegalStateException("garden content 状态异常 code 重复:" + a.code());
+            }
+            if (a.name() == null || a.name().isBlank()) {
+                throw new IllegalStateException("garden content 状态异常 " + a.code() + " 缺中文名");
+            }
+            if (!AnomalyDef.TONE_NEGATIVE.equals(a.tone()) && !AnomalyDef.TONE_POSITIVE.equals(a.tone())) {
+                throw new IllegalStateException("garden content 状态异常 " + a.code() + " tone 非法:" + a.tone());
+            }
+            if (a.growthBp() < 1 || a.growthBp() > 300 || a.yieldBp() < 1 || a.yieldBp() > 300) {
+                throw new IllegalStateException("garden content 状态异常 " + a.code()
+                        + " growth_bp/yield_bp 超出可信范围 [1, 300]");
+            }
+            if (a.negative() && a.growthBp() > 100) {
+                throw new IllegalStateException("garden content 负向状态 " + a.code() + " 的成长乘子不得 > 100");
+            }
+            if (!a.negative() && a.growthBp() < 100) {
+                throw new IllegalStateException("garden content 正向状态 " + a.code() + " 的成长乘子不得 < 100");
+            }
+            switch (a.code()) {
+                case "ETIOLE" -> require(a.nonClearDays() != null && a.nonClearDays() >= 1
+                                && a.sunIdleHours() != null && a.sunIdleHours() >= 1,
+                        "ETIOLE 需要 non_clear_days / sun_idle_hours");
+                case "SCORCH" -> require(a.tempMaxC() != null, "SCORCH 需要 temp_max_c");
+                case "ROOT_ROT" -> require(a.afterRainHours() != null && a.afterRainHours() >= 1,
+                        "ROOT_ROT 需要 after_rain_hours");
+                case "PEST" -> require(a.tempMinC() != null && a.tempMaxC() != null
+                                && a.rainDays() != null && a.rainDays() >= 1,
+                        "PEST 需要 temp_min_c / temp_max_c / rain_days");
+                case "CHIMERA" -> require(a.durationHours() != null && a.careWithinHours() != null
+                                && a.careMin() != null && a.careMin() >= 1,
+                        "CHIMERA 需要 duration_hours / care_within_hours / care_min");
+                default -> {
+                }
+            }
+        }
+        Set<String> cropCodes = crops.stream().map(CropDef::code).collect(Collectors.toSet());
+        AnomalyDef.Repellent rep = file.repellent();
+        if (rep == null || rep.itemCode() == null || rep.itemCode().isBlank() || rep.clearHours() < 1) {
+            throw new IllegalStateException("garden content 驱虫剂配置缺失或 clear_hours < 1");
+        }
+        if (rep.crop() != null && !cropCodes.contains(rep.crop())) {
+            throw new IllegalStateException("garden content 驱虫剂作物不存在:" + rep.crop());
+        }
+        AnomalyDef.Prune prune = file.prune();
+        if (prune == null || prune.clearHoursBase() < 1 || prune.clearHoursPerToolLevel() < 0) {
+            throw new IllegalStateException("garden content 修枝配置缺失或小时数非法");
+        }
+        log.info("[garden] anomalies ok: {} states(负向 {} / 正向 {}),驱虫 {}h,修枝 {}–{}h",
+                file.states().size(), file.states().stream().filter(AnomalyDef::negative).count(),
+                file.states().stream().filter(a -> !a.negative()).count(),
+                rep.clearHours(), prune.clearHours(1), prune.clearHours(5));
+    }
+
+    private static void require(boolean ok, String message) {
+        if (!ok) {
+            throw new IllegalStateException("garden content " + message);
+        }
+    }
+
+    /**
      * 工具表自检(content/tools.json,玩法稿 §13):三件工具、等级 1–5、每一步强化都在。
      * 升级链缺一步 = 那级永远升不上去(玩家花钱到 3 级就卡住),所以按 to_level 逐级核对。
      */
@@ -905,6 +1281,60 @@ public class GardenContent {
         return code == null ? null : cropByCode.get(code);
     }
 
+    /** 品种层条目(§5.2.2;crops() 里已含解析后的品种视图) */
+    public List<CultivarDef> cultivars() {
+        return cultivars;
+    }
+
+    public CultivarDef cultivar(String code) {
+        return code == null ? null : cultivarByCode.get(code);
+    }
+
+    /** 品种的父种;非品种返回 null */
+    public CropDef parentOf(String cropCode) {
+        CultivarDef c = cultivar(cropCode);
+        return c == null ? null : crop(c.parent());
+    }
+
+    /** 性状层全部条目(第七批;按码序,杂交取「第一条未拥有」时直接用这个顺序) */
+    public List<TraitDef> traits() {
+        return traits;
+    }
+
+    public TraitDef trait(String code) {
+        return code == null ? null : traitByCode.get(code);
+    }
+
+    /** 某物种的全部性状(按 code 序——杂交「第一条未拥有」的定型顺序以此为准;没有性状返回空表) */
+    public List<TraitDef> traitsOf(String speciesCode) {
+        if (speciesCode == null) {
+            return List.of();
+        }
+        return traits.stream().filter(t -> speciesCode.equals(t.parent()))
+                .sorted(java.util.Comparator.comparing(TraitDef::code)).toList();
+    }
+
+    /** 短码是 {@code T-xxx} 时返回对应性状,否则 null(普通三位变体码走 {@link #variant}) */
+    public TraitDef traitOfVariant(String variantCode) {
+        if (!GardenTrait.is(variantCode)) {
+            return null;
+        }
+        return trait(variantCode.substring(TraitDef.CODE_PREFIX.length()));
+    }
+
+    /**
+     * 变体短码 → 展示用变体:性状码走 traits 表,普通三位码走变体池反查。
+     * 地块 VO / 卖价 / 图鉴三处都必须走这里,别各自 {@code GardenVariant.describe}——
+     * 那样性状植株会退回「无变体」,卖价与名字一起丢。
+     */
+    public GardenVariant.Variant variant(String code) {
+        TraitDef t = traitOfVariant(code);
+        if (t != null) {
+            return GardenTrait.describe(t, variants);
+        }
+        return GardenVariant.describe(code, variants);
+    }
+
     public List<VenueDef> venues() {
         return venues;
     }
@@ -975,6 +1405,25 @@ public class GardenContent {
         return achievements;
     }
 
+    /** 定向杂交配方与亲本兼容规则(§5.5.2) */
+    public HybridDef hybrids() {
+        return hybrids;
+    }
+
+    public HybridDef.Recipe hybrid(String code) {
+        return code == null ? null : hybridByCode.get(code);
+    }
+
+    /** 作物状态异常配置(§8.2 五条状态 + 驱虫剂 / 修枝两条解法参数) */
+    public AnomalyDef.File anomalies() {
+        return anomalies;
+    }
+
+    /** 单条异常定义(判定纯函数按码取参数;未知码 null) */
+    public AnomalyDef anomaly(String code) {
+        return code == null ? null : anomalyByCode.get(code);
+    }
+
     public MailDef mail() {
         return mail;
     }
@@ -1006,6 +1455,8 @@ public class GardenContent {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("crops", crops.size());
+        out.put("cultivars", cultivars.size());
+        out.put("traits", traits.size());
         out.put("byUse", byUse);
         out.put("byStage", byStage);
         return out;
@@ -1045,13 +1496,142 @@ public class GardenContent {
         return treeCode == null || nodeCode == null ? null : skillNodeByTree.get(treeCode + "/" + nodeCode);
     }
 
+    /**
+     * 品种层解析(玩法稿 §5.2.2):把「只写差异」的品种条目展开成完整 CropDef。
+     *
+     * <p>形态 / 用途 / 科 / 时长 / 产量 / 土壤 / 温度 / 阶段 / 前置设施一律继承父种——
+     * 这条是「零新增形态」的代码保证:品种不可能长成别的形状,也不可能绕开父种的阶段闸门。
+     * 只允许三处覆写:季节倍率、种子 / 单果价、变体池子集(池在 {@link #mergeCultivarPools} 里收窄)。
+     */
+    private static List<CropDef> resolveCultivars(List<CropDef> base, List<CultivarDef> cultivars) {
+        if (cultivars == null || cultivars.isEmpty()) {
+            return base;
+        }
+        Map<String, CropDef> parentByCode = base.stream()
+                .collect(Collectors.toMap(CropDef::code, Function.identity()));
+        List<CropDef> out = new java.util.ArrayList<>(base);
+        for (CultivarDef c : cultivars) {
+            if (c.code() == null || !CROP_CODE.matcher(c.code()).matches()) {
+                throw new IllegalStateException("garden content 品种 code 非法:" + c.code()
+                        + "(须 2–20 位大写字母/数字/下划线,库列 crop_code 上限 20)");
+            }
+            if (c.parent() == null || c.parent().isBlank()) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 缺父种 parent");
+            }
+            CropDef p = parentByCode.get(c.parent());
+            if (p == null) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 的父种不存在:" + c.parent());
+            }
+            if (p.parentCode() != null) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 不能挂在另一个品种下:"
+                        + c.parent() + "(品种层只有一层)");
+            }
+            if (c.name() == null || c.name().isBlank()) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 缺中文名");
+            }
+            if (c.outlet() == null || c.outlet().isBlank()) {
+                throw new IllegalStateException("garden content 品种 " + c.code()
+                        + " 缺独占出口 outlet(§5.2.2 准入条件:答不出为什么种它就不该存在)");
+            }
+            int seed = c.seedPrice() == null ? p.seedPrice() : c.seedPrice();
+            int fruit = c.fruitPrice() == null ? p.fruitPrice() : c.fruitPrice();
+            checkCultivarPrice(c.code(), "seed_price", seed, p.seedPrice());
+            checkCultivarPrice(c.code(), "fruit_price", fruit, p.fruitPrice());
+            double sm = c.seasonMult() == null ? p.seasonMult() : c.seasonMult();
+            double off = c.offSeasonMult() == null ? p.offSeasonMult() : c.offSeasonMult();
+            if (Math.round(sm * 100) < 20 || Math.round(sm * 100) > 300) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " season_mult=" + sm
+                        + " 超出可信范围 [0.20, 3.00]");
+            }
+            if (Math.round(off * 100) < 10 || Math.round(off * 100) > 200) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " off_season_mult=" + off
+                        + " 超出可信范围 [0.10, 2.00]");
+            }
+            out.add(new CropDef(c.code(), c.name(), p.use(), p.form(), p.unlockStage(),
+                    p.durationHours(), p.yieldMin(), p.yieldMax(), seed, fruit,
+                    p.seasons(), sm, off, p.soilPreference(), p.soilCompatible(),
+                    p.hardiness(), p.tempMinC(), p.tempMaxC(), false, c.outlet(),
+                    p.requiresFacility(), c.code(), p.family()));
+        }
+        return List.copyOf(out);
+    }
+
+    /** 品种售价只能围绕父种小幅偏移:太便宜等于白送、太贵会把父种变成摆设 */
+    private static void checkCultivarPrice(String code, String field, int value, int parent) {
+        if (value < 1) {
+            throw new IllegalStateException("garden content 品种 " + code + " " + field + " 必须为正");
+        }
+        long min = parent * 50L / 100L;
+        long max = parent * 300L / 100L;
+        if (value < min || value > max) {
+            throw new IllegalStateException("garden content 品种 " + code + " " + field + "=" + value
+                    + " 超出父种(=" + parent + ")的 [50%, 300%] 区间");
+        }
+    }
+
+    /**
+     * 品种变体池(§5.3.2):默认完整继承父种池;声明 variant_values 的位点按「父种池 ∩ 允许取值」收窄。
+     * 池里出现的取值必须本来就存在于父种池——否则等于凭空新增形态,违背 §5.2.2 的零新增形态。
+     */
+    private static VariantDef mergeCultivarPools(VariantDef def, List<CultivarDef> cultivars) {
+        if (cultivars == null || cultivars.isEmpty() || def.pools() == null) {
+            return def;
+        }
+        Map<String, Map<String, List<String>>> pools = new LinkedHashMap<>(def.pools());
+        for (CultivarDef c : cultivars) {
+            Map<String, List<String>> parent = def.pools().get(c.parent());
+            if (parent == null) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 的父种缺变体池:" + c.parent());
+            }
+            Map<String, List<String>> filtered = new LinkedHashMap<>();
+            boolean any = false;
+            for (Map.Entry<String, List<String>> e : parent.entrySet()) {
+                List<String> pool = e.getValue() == null ? List.of() : e.getValue();
+                List<String> narrowed = pool;
+                if (c.variantValues() != null && c.variantValues().containsKey(e.getKey())) {
+                    List<String> allowed = c.variantValues().get(e.getKey());
+                    if (allowed == null || allowed.isEmpty()) {
+                        throw new IllegalStateException("garden content 品种 " + c.code() + " 变体池 " + e.getKey()
+                                + " 收窄成空表(要么删掉这一项,要么给至少一个取值)");
+                    }
+                    for (String v : allowed) {
+                        if (!pool.contains(v)) {
+                            throw new IllegalStateException("garden content 品种 " + c.code() + " 变体池 " + e.getKey()
+                                    + " 含父种池里没有的取值 " + v + "(品种不能新增形态)");
+                        }
+                    }
+                    narrowed = List.copyOf(allowed);
+                }
+                if (!narrowed.isEmpty()) {
+                    any = true;
+                }
+                filtered.put(e.getKey(), narrowed);
+            }
+            if (c.variantValues() != null) {
+                for (String slot : c.variantValues().keySet()) {
+                    if (!parent.containsKey(slot)) {
+                        throw new IllegalStateException("garden content 品种 " + c.code() + " 指定的位点 "
+                                + slot + " 不在父种池里");
+                    }
+                }
+            }
+            if (!any) {
+                throw new IllegalStateException("garden content 品种 " + c.code() + " 变体池三位点全空");
+            }
+            pools.put(c.code(), filtered);
+        }
+        return new VariantDef(def.slots(), def.rarity(), def.guaranteeEvery(),
+                java.util.Collections.unmodifiableMap(pools));
+    }
+
     /** sha256 十六进制(64 字符) */
     private String computeVersion() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            List<String> names = List.of("achievements.json", "codex.json", "crops.json", "facilities.json",
-                    "families.json", "intercrop.json", "mail.json", "recipes.json", "solar_terms.json",
-                    "skills.json", "tasks.json", "tools.json", "variants.json", "venues.json");
+            List<String> names = List.of("achievements.json", "codex.json", "crops.json", "cultivars.json",
+                    "facilities.json", "families.json", "hybrids.json", "intercrop.json", "mail.json",
+                    "recipes.json", "solar_terms.json", "skills.json", "tasks.json",
+                    "tools.json", "traits.json", "variants.json", "venues.json");
             for (String name : names.stream().sorted().toList()) {
                 byte[] bytes;
                 try (var in = new ClassPathResource("content/garden/" + name).getInputStream()) {

@@ -38,6 +38,12 @@ public record CropDef(
          */
         @JsonProperty("requires_facility") String requiresFacility,
         /**
+         * 品种层父种码(玩法稿 §5.2.2 cultivar):非空 = 这条是**园艺品种**,形态 / 用途 / 科 / 时长 /
+         * 产量 / 土壤 / 温度 / 阶段全部继承父种,只允许季节倍率、售价、变体池子集三处覆写。
+         * 父种自己为 null;代码按它做「形态继承」校验与面板上的「(父种名)」括注。
+         */
+        @JsonProperty("parent_code") String parentCode,
+        /**
          * 科(families.json 的 code):重茬判定用——同一地块连续种同科会逐茬衰减(玩法稿 §6.1)。
          * 玩法稿那张科属对照表有 8 处与植物学不符(香蕉归棕榈科等),按植物学归一,逐条记在 families.json 的 note。
          */

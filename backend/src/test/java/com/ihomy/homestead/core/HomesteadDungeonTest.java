@@ -105,12 +105,23 @@ class HomesteadDungeonTest {
         assertEquals(0, base.magicResistBp());
         assertEquals(0, base.physicalResistBp());
         var enhanced = new HomesteadDuel.Loadout(null, new EquipmentDef.Attrs(64, 48, 125)).stats();
+        assertEquals(base.speedBp(), enhanced.speedBp(), "旧三维兼容层不带攻速");
+        // 新属性直接组数组:装备给攻速/命中/暴击/闪避才算真正进面板
+        int[] stats = CombatStat.zeros();
+        stats[CombatStat.ATK.ordinal()] = 64;
+        stats[CombatStat.DEF.ordinal()] = 48;
+        stats[CombatStat.HP.ordinal()] = 125;
+        stats[CombatStat.ACCURACY.ordinal()] = 600;
+        stats[CombatStat.CRIT.ordinal()] = 500;
+        stats[CombatStat.ATK_SPEED.ordinal()] = 700;
+        stats[CombatStat.DODGE_MELEE.ordinal()] = 800;
+        enhanced = new HomesteadDuel.Loadout(null, stats, null).stats();
         assertTrue(enhanced.speedBp() > base.speedBp());
         assertTrue(enhanced.critBp() > base.critBp());
         assertTrue(enhanced.hitBonusBp() > base.hitBonusBp());
-        assertTrue(enhanced.evadeBp() > base.evadeBp());
+        assertTrue(enhanced.dodgeBp(AttackType.Group.MELEE) > base.dodgeBp(AttackType.Group.MELEE));
         assertTrue(enhanced.magicResistBp() > 0 && enhanced.physicalResistBp() > 0);
-        assertEquals(48 * 10000 / (100 + 48), enhanced.physicalResistBp());
+        assertEquals(48 * 10000 / (400 + 48), enhanced.physicalResistBp());
         assertEquals(enhanced.physicalResistBp(), enhanced.magicResistBp());
         for (var region : HomesteadDungeon.all()) {
             var monsters = new ArrayList<>(region.monsters());
@@ -191,7 +202,7 @@ class HomesteadDungeonTest {
             if (level == 75 || level == 100) assertEquals(HomesteadTier.of(level), highestTier);
         }
         var worn = pieces.stream().map(item -> HomesteadBonus.WornGear.plain(item.code(), enhancement)).toList();
-        return new Sample(new HomesteadDuel.Loadout(weapon, HomesteadBonus.attrsOf(content, worn),
+        return new Sample(new HomesteadDuel.Loadout(weapon, HomesteadBonus.combatStats(content, worn),
                 HomesteadProfessions.migrate(trainingLevel, weapon)), HomesteadBonus.powerOf(content, worn), worn);
     }
 
@@ -217,14 +228,20 @@ class HomesteadDungeonTest {
             int powerBp = HomesteadBonus.resolve(content, openingAction, 0, sample.worn(), Map.of()).powerBp();
             for (List<String> group : roster) {
                 int scale = 30000 / (group.size() + 1);
+                long waveSeed = HomesteadEngine.mix64(seed + wave);
+                // 与线上一致:首领波首领固定中宫,其余按波次种子洗牌
+                int[] formation = HomesteadFormation.place(waveSeed, group.size(),
+                        wave == 9 ? group.indexOf(region.boss()) : -1);
                 var foes = new ArrayList<HomesteadDuel.Foe>();
                 int power = 0;
-                for (String code : group) {
+                for (int index = 0; index < group.size(); index++) {
+                    String code = group.get(index);
                     var monster = content.action(code).battle();
                     var slots = content.monsterBattleSkills(monster.kind(), monster.move().group).stream()
                             .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
                     foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale,
-                            region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp())));
+                            region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp()),
+                            formation[index], code));
                     power = Math.max(power, monster.power());
                 }
                 var plan = new HomesteadDuel.BattlePlan(skills, List.of(),
@@ -269,18 +286,28 @@ class HomesteadDungeonTest {
         for (var region : regions) {
             var gear = gearAtLevel(AttackType.SLASH, 20, 150, 150, true);
             var results = new LinkedHashMap<String,RunScore>();
+            var grades = new LinkedHashMap<String,BattleDifficulty>();
             for (var grade : content.difficulties()) {
                 var score = simulate(region, gear, grade);
                 assertTrue(score.durationMs > 0);
                 results.put(grade.code(), score);
+                grades.put(grade.code(), grade);
                 LOG.info("[difficulty] {} {} clears={}/{} elapsedSec={} xp/h={} grossCoins/h={}",
                         region.code(), grade.code(), score.clears, RUNS, score.durationMs / 1000,
                         Math.round(score.perHour(score.xp)), Math.round(score.perHour(score.coins)));
             }
             var hard = results.get("HARD");
             var nightmare = results.get("NIGHTMARE");
-            assertTrue(nightmare.perHour(nightmare.xp) <= hard.perHour(hard.xp) * 1.3, region.code() + " XP rate");
-            assertTrue(nightmare.perHour(nightmare.coins) <= hard.perHour(hard.coins) * 1.3, region.code() + " coin rate");
+            var hardGrade = grades.get("HARD");
+            var nightmareGrade = grades.get("NIGHTMARE");
+            // 更高难度只该靠自身的经验/铜板倍率提升单位时间收益;清怪耗时允许 ±15% 的模拟波动,
+            // 但不能额外变成「越难越快」。
+            double xpGain = nightmare.perHour(nightmare.xp) / (double) hard.perHour(hard.xp);
+            double coinGain = nightmare.perHour(nightmare.coins) / (double) hard.perHour(hard.coins);
+            double xpMultiplier = nightmareGrade.xpBp() / (double) hardGrade.xpBp();
+            double coinMultiplier = nightmareGrade.coinBp() / (double) hardGrade.coinBp();
+            assertTrue(xpGain <= xpMultiplier * 1.15, region.code() + " XP rate " + xpGain);
+            assertTrue(coinGain <= coinMultiplier * 1.15, region.code() + " coin rate " + coinGain);
         }
     }
 
@@ -332,18 +359,24 @@ class HomesteadDungeonTest {
         }
         var last = HomesteadDungeon.deep().getLast();
         LOG.info("[balance] fixed T7 common SLASH +0..20 by twos, L100 professions, highest rank with 50% clears: {}", Arrays.toString(reachable));
-        int best = 0, sameTier = 0;
+        int t5 = HomesteadTier.LEVELS.get(4);
         int t9 = HomesteadTier.LEVELS.get(8);
+        int best = 0, sameTier = 0, twoBelow = 0;
         for (var weapon : AttackType.values()) {
             int lowerClears = simulate(last, gearAtLevel(weapon, 20, t7, t9, true)).clears();
             int matchingClears = simulate(last, gearAtLevel(weapon, 20, t9, t9, true)).clears();
-            LOG.info("[balance] final dungeon {}: T7 +20 {}/{}, T9 +20 {}/{}", weapon, lowerClears, RUNS, matchingClears, RUNS);
+            int t5Clears = simulate(last, gearAtLevel(weapon, 20, t5, t9, true)).clears();
+            LOG.info("[balance] final dungeon {}: T5 +20 {}/{}, T7 +20 {}/{}, T9 +20 {}/{}",
+                    weapon, t5Clears, RUNS, lowerClears, RUNS, matchingClears, RUNS);
             best = Math.max(best, lowerClears);
             sameTier = Math.max(sameTier, matchingClears);
+            twoBelow = Math.max(twoBelow, t5Clears);
         }
-        LOG.info("[balance] best of eleven types, matched L{} professions vs last dungeon, T7 +20 {}/{}, T9 +20 {}/{}",
-                t9, best, RUNS, sameTier, RUNS);
-        assertEquals(0, best, "T7 +20 crosses the final dungeon");
+        LOG.info("[balance] best of eleven types, matched L{} professions vs last dungeon, T5 +20 {}/{}, T7 +20 {}/{}, T9 +20 {}/{}",
+                t9, twoBelow, RUNS, best, RUNS, sameTier, RUNS);
+        // 九档口径下 T7(75 级)与 T9(100 级)同属掉落第七档,T5 低两个档;
+        // 深处只该由本档装备压过去,低两档堆满强化也进不去。
+        assertEquals(0, twoBelow, "低两档的装备(+20)不该通最终副本");
         assertTrue(sameTier > 0, "T9 +20 must have a viable loadout for the final dungeon");
     }
 

@@ -22,6 +22,10 @@ public final class HomesteadServiceTime {
     public static final String EXCHANGE = "EXCHANGE";
     /** 旧版副本整轮任务(现已改为即时结算;仅用于兼容旧存档里在途的一趟) */
     public static final String DUNGEON = "DUNGEON";
+    /** 制造类:工具升阶 / 装备打造 / 副手工具升阶,按件读条、逐件入账 */
+    public static final String TOOL = "TOOL";
+    public static final String GEAR = "GEAR";
+    public static final String HAND = "HAND";
 
     /** 有技能参与的服务:单件基准秒数,下标 = 阶位 - 1 */
     private static final Map<String, List<Integer>> SECONDS = Map.of(
@@ -34,7 +38,33 @@ public final class HomesteadServiceTime {
     public static final int REDEEM_SECONDS = 10;
     public static final int EXCHANGE_SECONDS = 30;
 
+    private static final long MINUTE = 60_000L;
+    private static final long HOUR = 60 * MINUTE;
+    private static final long DAY = 24 * HOUR;
+
+    /**
+     * 制造类工作的单件工期(毫秒),键 = 工具目标阶位(1–9)、装备工艺档位(1/3/5/7/9)或副手阶位(1–3)。
+     * 二档以上沿用原工程工期(天);此前「0 天」的 T1 工具、T1 装备与 T3 装备改为按件读条,
+     * 最低 30 分钟,不再点一下就出成品。
+     */
+    private static final Map<String, Map<Integer, Long>> CRAFT_MS = Map.of(
+            TOOL, Map.of(1, 30 * MINUTE, 2, 2 * DAY, 3, 3 * DAY, 4, 5 * DAY, 5, 7 * DAY,
+                    6, 10 * DAY, 7, 14 * DAY, 8, 19 * DAY, 9, 30 * DAY),
+            GEAR, Map.of(1, 30 * MINUTE, 3, 3 * HOUR, 5, 3 * DAY, 7, 7 * DAY, 9, 14 * DAY),
+            HAND, Map.of(1, 7 * DAY, 2, 14 * DAY, 3, 30 * DAY));
+
     private HomesteadServiceTime() {
+    }
+
+    /** 制造类工作(工具/装备/副手):按件读条,不进九阶服务表 */
+    public static boolean craft(String kind) {
+        return CRAFT_MS.containsKey(kind);
+    }
+
+    /** 制造单件工期(毫秒);未知档位返回 0(调用方按 1 毫秒兜底) */
+    public static long craftMs(String kind, int tier) {
+        Map<Integer, Long> table = CRAFT_MS.get(kind);
+        return table == null ? 0L : table.getOrDefault(tier, 0L);
     }
 
     public static boolean supports(String kind) {

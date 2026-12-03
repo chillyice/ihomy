@@ -21,7 +21,7 @@ class GardenCodexSetsTest {
     private static CropDef crop(String code, int stage) {
         return new CropDef(code, code, "FOOD", "POT", stage, 24, 1, 1, 10, 10,
                 List.of("SPRING"), 1.0, 0.5, List.of("POT"), List.of("POT"), "NORMAL",
-                null, null, false, null, null, "ASTERACEAE");
+                null, null, false, null, null, null, "ASTERACEAE");
     }
 
     private static final List<CropDef> CROPS = List.of(

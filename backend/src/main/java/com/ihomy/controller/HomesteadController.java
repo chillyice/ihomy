@@ -245,7 +245,7 @@ public class HomesteadController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.craftGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), dto.getQty(), opId));
     }
 
     @Operation(summary = "强化装备(概率,失败归零)")

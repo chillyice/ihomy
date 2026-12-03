@@ -126,6 +126,42 @@ public final class GardenGrowth {
                                       int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
                                       GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp,
                                       int neighborBp, int continuousBp, int familyBp) {
+        return evaluate(durationHours, soilPreference, soilCompatible, hardiness, seasons, seasonMultBp,
+                offSeasonMultBp, season, venueCode, indoor, prepared, soilType, plantedAt, lastWateredAt,
+                careBoostMinutes, now, events, weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp,
+                familyBp, 100);
+    }
+
+    /**
+     * @param growthBp 播种期冻结的来源成长系数(garden_plot.growth_bp:扦插 60 = ×0.6,普通/杂交 100)。
+     *                 与设施/邻作/重茬/图鉴一样是独立乘子——不并进 seasonBp,否则「本命季判价」会误判;
+     *                 取 100 时与旧口径逐位一致。
+     */
+    public static GrowthView evaluate(int durationHours, List<String> soilPreference, List<String> soilCompatible,
+                                      String hardiness, List<String> seasons, int seasonMultBp, int offSeasonMultBp,
+                                      String season, String venueCode, boolean indoor, boolean prepared,
+                                      String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
+                                      int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
+                                      GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp,
+                                      int neighborBp, int continuousBp, int familyBp, int growthBp) {
+        return evaluate(durationHours, soilPreference, soilCompatible, hardiness, seasons, seasonMultBp,
+                offSeasonMultBp, season, venueCode, indoor, prepared, soilType, plantedAt, lastWateredAt,
+                careBoostMinutes, now, events, weatherEvent, tempStressBp, facilityBp, neighborBp, continuousBp,
+                familyBp, growthBp, 100);
+    }
+
+    /**
+     * @param anomalyBp 作物状态异常乘子(玩法稿 §8.2:徒长 100 / 灼叶 60 / 沤根 50 / 虫害 80 / 锦化 115;
+     *                  同一株只取最重的一项负向,不叠乘)。与设施/邻作/重茬/图鉴一样是独立乘子——
+     *                  不并进 seasonBp,否则「本命季判价」会误判;取 100 时与旧口径逐位一致。
+     */
+    public static GrowthView evaluate(int durationHours, List<String> soilPreference, List<String> soilCompatible,
+                                      String hardiness, List<String> seasons, int seasonMultBp, int offSeasonMultBp,
+                                      String season, String venueCode, boolean indoor, boolean prepared,
+                                      String soilType, LocalDateTime plantedAt, LocalDateTime lastWateredAt,
+                                      int careBoostMinutes, LocalDateTime now, GardenSolarEvents.Schedule events,
+                                      GardenWeatherEvents.Event weatherEvent, int tempStressBp, int facilityBp,
+                                      int neighborBp, int continuousBp, int familyBp, int growthBp, int anomalyBp) {
         long durationMin = durationHours * 60L;
         LocalDateTime base = plantedAt == null ? now : plantedAt;
         if (now.isBefore(base)) {
@@ -158,6 +194,8 @@ public final class GardenGrowth {
         int neighborBpEff = neighborBp <= 0 ? 100 : neighborBp;
         int continuousBpEff = continuousBp <= 0 ? 100 : continuousBp;
         int familyBpEff = familyBp <= 0 ? 100 : familyBp;
+        int growthBpEff = growthBp <= 0 ? 100 : growthBp;
+        int anomalyBpEff = anomalyBp <= 0 ? 100 : anomalyBp;
 
         long grown = progressRawMin;
         grown = grown * stressBp / 100;     // 气温胁迫:日均温越界,室外整体慢下来(§8.1)
@@ -168,6 +206,8 @@ public final class GardenGrowth {
         grown = grown * facilityBpEff / 100; // 设施加成(保温棚冬季 ×1.25,§14.4)
         grown = grown * preparedBp / 100;
         grown = grown * familyBpEff / 100;   // 图鉴 + 食谱短效增益(§4.3/§14.2,独立乘子)
+        grown = grown * growthBpEff / 100;   // 来源:扦插 ×0.6(§5.5,播种期冻结)
+        grown = grown * anomalyBpEff / 100;  // 状态异常:只取最重一项(§8.2,锦化是唯一正向)
         long progress = grown + Math.max(0, careBoostMinutes);
 
         int ratioBp = durationMin <= 0 ? 10000 : (int) Math.min(Integer.MAX_VALUE / 2, progress * 10000 / durationMin);
@@ -180,7 +220,7 @@ public final class GardenGrowth {
         boolean harvestable = progress >= durationMin;
         long minutesToHarvest = harvestable ? 0
                 : forecastMinutes(now, durationMin - progress, sheltered, events, weatherEvent, stressBp,
-                facilityBpEff, neighborBpEff, continuousBpEff, familyBpEff);
+                facilityBpEff, neighborBpEff, continuousBpEff, familyBpEff, growthBpEff, anomalyBpEff);
         long minutesToNextStage = 0;
         if (!harvestable && stageIndex < GardenConst.STAGE_THRESHOLDS_BP.length - 1) {
             int nextBp = GardenConst.STAGE_THRESHOLDS_BP[stageIndex + 1];
@@ -277,7 +317,7 @@ public final class GardenGrowth {
     private static long forecastMinutes(LocalDateTime now, long remaining, boolean sheltered,
                                         GardenSolarEvents.Schedule events, GardenWeatherEvents.Event weatherEvent,
                                         int tempStressBp, int facilityBp, int neighborBp, int continuousBp,
-                                        int familyBp) {
+                                        int familyBp, int growthBp, int anomalyBp) {
         // 气温胁迫 / 设施 / 邻作 / 重茬 / 图鉴与食谱都是这一茬恒定的:先把「还差的进度」折算成需要的现实分钟(向上取整),再走事件窗
         if (tempStressBp > 0 && tempStressBp != 100) {
             remaining = (remaining * 100 + tempStressBp - 1) / tempStressBp;
@@ -293,6 +333,12 @@ public final class GardenGrowth {
         }
         if (familyBp > 0 && familyBp != 100) {
             remaining = (remaining * 100 + familyBp - 1) / familyBp;
+        }
+        if (growthBp > 0 && growthBp != 100) {
+            remaining = (remaining * 100 + growthBp - 1) / growthBp;
+        }
+        if (anomalyBp > 0 && anomalyBp != 100) {
+            remaining = (remaining * 100 + anomalyBp - 1) / anomalyBp;
         }
         long[] minutesLeft = {0};
         // 今日剩余的天气事件段先行(霜冻停走 / 干旱 ×0.7,至明日 0 点),之后回节气速率

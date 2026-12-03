@@ -9,7 +9,9 @@ import com.ihomy.garden.content.GardenContent;
 import com.ihomy.garden.content.RecipeDef;
 import com.ihomy.garden.content.SkillDefs;
 import com.ihomy.garden.core.GardenCodexSets;
+import com.ihomy.garden.core.GardenAnomaly;
 import com.ihomy.garden.core.GardenSeason;
+import com.ihomy.garden.core.GardenTrait;
 import com.ihomy.garden.core.GardenVariant;
 import com.ihomy.garden.core.GardenWeatherEvents;
 import com.ihomy.garden.core.GardenSolarEvents;
@@ -213,6 +215,138 @@ public class GardenGrowthService {
     /** getDetail 的日均温夹具(settings.temp_fixture_c;仅测试) */
     private Integer tempFixture(Long familyId) {
         return intFixture(familyId, GardenConst.SETTINGS_TEMP_FIXTURE_KEY);
+    }
+
+    // ---------- 作物状态异常(玩法稿 §8.2;输入 = 天气历史 + 地块行 + 照料流水,零状态位)----------
+
+    /** 一次全景内复用的判定环境:天气历史 + 按地块归好的照料时刻(避免逐盆回表) */
+    public record AnomalyEnv(List<GardenAnomaly.WeatherDay> history,
+                             Map<Long, List<LocalDateTime>> careByPlot) {
+    }
+
+    /**
+     * 家庭天气历史(最近 14 天,含今天,升序)。真实路径读 `settings.weather_history`
+     * (每日 23:55 由 {@link GardenWeatherHistory} 落一行);测试夹具直接写同一个键。
+     * <b>没有历史</b> → 用当前天气 + 今日日均温合成「今天一行」:依赖昨天/前天的状态(徒长、虫害、沤根)
+     * 在第一天不判——不猜、不凭空造天气。
+     */
+    @SuppressWarnings("unchecked")
+    public List<GardenAnomaly.WeatherDay> weatherHistory(Long familyId) {
+        List<GardenAnomaly.WeatherDay> out = new ArrayList<>();
+        try {
+            GardenWorld world = worldMapper.selectById(familyId);
+            if (world != null && world.getSettings() != null && !world.getSettings().isBlank()) {
+                Map<String, Object> map = objectMapper.readValue(world.getSettings(), Map.class);
+                Object raw = map.get(GardenConst.SETTINGS_WEATHER_HISTORY_KEY);
+                if (raw instanceof List<?> rows) {
+                    for (Object row : rows) {
+                        if (!(row instanceof Map<?, ?> m)) {
+                            continue;
+                        }
+                        Map<String, Object> r = (Map<String, Object>) m;
+                        LocalDate date = parseDate(r.get("date"));
+                        if (date == null) {
+                            continue;
+                        }
+                        out.add(new GardenAnomaly.WeatherDay(date, str(r.get("condition")),
+                                integer(r.get("temp_max_c")), integer(r.get("temp_min_c"))));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[garden] weather_history 解析失败 familyId={}", familyId);
+        }
+        out.sort((a, b) -> a.date().compareTo(b.date()));
+        if (out.isEmpty()) {
+            // 没有历史(刚开的世界 / 天气源不可用):只合成今天一行,连阴类状态当天不判。
+            // 注意别写成三元表达式——`cond ? mean * 2 - min : mean` 两支会被统一拆箱成 int,
+            // 没有气温数据时 mean 为 null 就直接 NPE(2026-11-30 全景 500 的真因)。
+            Map<String, Object> weather = weatherOf(familyId);
+            String condition = weather == null ? null : conditionOf(weather);
+            Integer fixture = tempFixture(familyId);
+            Integer min;
+            Integer max;
+            if (fixture != null) {
+                // 夹具只强制「日均温」,真实最低温还是今天的预报值:拿 mean*2-min 反推最高温会造出
+                // 「20℃ 日均 + −3℃ 最低 = 43℃ 最高」这种自相矛盾的行,晴天地块被判灼叶 ×0.6
+                // (2026-11-30 growth 干旱分段断言实测)。夹具生效时最高/最低都取夹具值。
+                max = fixture;
+                min = fixture;
+            } else {
+                Integer mean = tempMeanToday(familyId);
+                min = tempMinToday(familyId);
+                max = null;
+                if (mean != null && min != null) {
+                    max = mean * 2 - min;
+                }
+            }
+            out.add(new GardenAnomaly.WeatherDay(LocalDate.now(), condition, max, min));
+        }
+        return out;
+    }
+
+    /** 判定环境:天气历史 + 最近 8 天照料流水(按地块分组,升序) */
+    public AnomalyEnv anomalyEnv(Long familyId, LocalDateTime now) {
+        Map<Long, List<LocalDateTime>> care = new HashMap<>();
+        try {
+            for (GardenLog row : logMapper.careRowsSince(familyId, now.minusDays(8))) {
+                if (row.getPlotId() != null && row.getCreatedAt() != null) {
+                    care.computeIfAbsent(row.getPlotId(), k -> new ArrayList<>()).add(row.getCreatedAt());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[garden] 照料流水读取失败 familyId={}", familyId);
+        }
+        return new AnomalyEnv(weatherHistory(familyId), care);
+    }
+
+    /**
+     * 单株判定:空地返回空结果(没有「状态」可言)。照料时刻只取本茬播种之后的
+     * (上一茬的照料不该把新苗判成锦化)。
+     */
+    public GardenAnomaly.Result anomalyOf(GardenPlot plot, AnomalyEnv env, boolean outdoor, LocalDateTime now) {
+        if (plot == null || plot.getCropCode() == null || env == null) {
+            return GardenAnomaly.Result.none();
+        }
+        List<LocalDateTime> cares = new ArrayList<>();
+        for (LocalDateTime t : env.careByPlot().getOrDefault(plot.getId(), List.of())) {
+            if (plot.getPlantedAt() == null || !t.isBefore(plot.getPlantedAt())) {
+                cares.add(t);
+            }
+        }
+        GardenAnomaly.Ctx ctx = new GardenAnomaly.Ctx(env.history(), outdoor, plot.getFacility(),
+                plot.getPlantedAt(), plot.getLastSunAt(), plot.getLastWateredAt(), cares,
+                plot.getPestClearedAt(), now);
+        return GardenAnomaly.evaluate(content.anomalies().states(), ctx);
+    }
+
+    private static LocalDate parseDate(Object v) {
+        if (v == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(String.valueOf(v).trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String str(Object v) {
+        return v == null ? null : String.valueOf(v);
+    }
+
+    private static Integer integer(Object v) {
+        if (v instanceof Number n) {
+            return n.intValue();
+        }
+        if (v == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 世界 settings 里的整数夹具(缺键 / 解析失败 → null,不影响正式口径) */
@@ -442,7 +576,7 @@ public class GardenGrowthService {
             tv.put("root", tree.root());
             List<Map<String, Object>> nodes = new ArrayList<>();
             for (SkillDefs.SkillNodeDef node : tree.nodes()) {
-                if (!node.isP1()) {
+                if (releaseRank(node.release()) > GardenConst.RELEASE_MAX) {
                     continue; // §4.2.2:没有可用玩法时隐藏相应节点
                 }
                 Map<String, Object> nv = new LinkedHashMap<>();
@@ -451,6 +585,9 @@ public class GardenGrowthService {
                 nv.put("tier", node.tier());
                 nv.put("cost", tierCost(node.tier()));
                 nv.put("prereq", node.prereq());
+                if (node.prereqMin() != null && !node.prereqMin().isEmpty()) {
+                    nv.put("prereqMin", node.prereqMin());
+                }
                 nv.put("levels", node.levels());
                 nv.put("learned", lv.getOrDefault(node.code(), 0));
                 nv.put("live", node.live());
@@ -477,7 +614,7 @@ public class GardenGrowthService {
         if (node == null) {
             throw new BizException(ResultCode.NOT_FOUND, "没有这项手艺");
         }
-        if (!node.isP1()) {
+        if (releaseRank(node.release()) > GardenConst.RELEASE_MAX) {
             throw new BizException(ResultCode.FORBIDDEN, "这项手艺还没到开放的季节");
         }
         if (!node.live()) {
@@ -495,8 +632,11 @@ public class GardenGrowthService {
             throw new BizException(ResultCode.CONFLICT, "这项已经学到头了");
         }
         for (String pre : node.prereq()) {
-            if (lv.getOrDefault(pre, 0) < 1) {
-                throw new BizException(ResultCode.CONFLICT, "还没学会前置:" + nameOf(pre));
+            int need = node.prereqMin() == null ? 1 : Math.max(1, node.prereqMin().getOrDefault(pre, 1));
+            if (lv.getOrDefault(pre, 0) < need) {
+                throw new BizException(ResultCode.CONFLICT,
+                        need == 1 ? "还没学会前置:" + nameOf(pre)
+                                : "前置「" + nameOf(pre) + "」要先学到 " + need + " 级");
             }
         }
         int cost = tierCost(node.tier());
@@ -612,6 +752,18 @@ public class GardenGrowthService {
         return GardenConst.SKILL_TIER_COST[Math.max(1, Math.min(5, tier)) - 1];
     }
 
+    /** "P3" → 3;格式不认识的一律当未开放(与旧 isP1 口径保守对齐) */
+    private static int releaseRank(String release) {
+        if (release == null || release.length() < 2 || release.charAt(0) != 'P') {
+            return Integer.MAX_VALUE;
+        }
+        try {
+            return Integer.parseInt(release.substring(1));
+        } catch (NumberFormatException e) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
     private long codexCount(Long familyId) {
         return codexMapper.selectCount(new LambdaQueryWrapper<GardenCodex>()
                 .eq(GardenCodex::getFamilyId, familyId));
@@ -626,11 +778,11 @@ public class GardenGrowthService {
         return out;
     }
 
-    /** 首次变体 = 收过任何一株「少见及以上」档的变体(档位按短码反查,与卖价同一套算法) */
+    /** 首次变体 = 收过任何一株「少见及以上」档的变体(档位按短码反查,与卖价同一套算法;性状算非常见) */
     private boolean hasNonCommonVariant(Map<String, GardenCodex> rows) {
         for (GardenCodex row : rows.values()) {
             for (String code : splitCodes(row.getVariantCodes())) {
-                GardenVariant.Variant v = GardenVariant.describe(code, content.variants());
+                GardenVariant.Variant v = content.variant(code);
                 if (v.code() != null && !GardenVariant.COMMON.equals(v.rarity())) {
                     return true;
                 }
@@ -643,6 +795,7 @@ public class GardenGrowthService {
      * 集齐一种作物的全部变体:该作物池内组合全部收过。
      * 只认组合数 ≥4 的作物——池里只有一两种组合的作物(如绿萝只有一个叶纹与花色)收一茬就「集齐」,
      * 那不算收藏成就;门槛写在这里而不改内容表,内容轮补池子后自动生效。
+     * <p>性状码(T-)不算池内组合,单独计入「变体数」但不算「集齐」(性状是物种长相,不是池子组合)。
      */
     private boolean allVariantsOfOne(Map<String, GardenCodex> rows) {
         for (GardenCodex row : rows.values()) {
@@ -650,7 +803,9 @@ public class GardenGrowthService {
             if (combos < 4) {
                 continue;
             }
-            if (splitCodes(row.getVariantCodes()).size() >= combos) {
+            long poolCodes = splitCodes(row.getVariantCodes()).stream()
+                    .filter(c -> !GardenTrait.is(c)).count();
+            if (poolCodes >= combos) {
                 return true;
             }
         }

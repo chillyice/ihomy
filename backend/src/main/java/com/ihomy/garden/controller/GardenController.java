@@ -6,9 +6,11 @@ import com.ihomy.common.Result;
 import com.ihomy.common.ResultCode;
 import com.ihomy.garden.dto.BatchCareRequest;
 import com.ihomy.garden.dto.BatchSowRequest;
+import com.ihomy.garden.dto.CutRequest;
 import com.ihomy.garden.dto.GardenEntryVO;
 import com.ihomy.garden.dto.GardenMetaVO;
 import com.ihomy.garden.dto.GardenPanoramaVO;
+import com.ihomy.garden.dto.HybridRequest;
 import com.ihomy.garden.dto.MailOpenVO;
 import com.ihomy.garden.dto.PlotActionVO;
 import com.ihomy.garden.dto.SowRequest;
@@ -193,6 +195,24 @@ public class GardenController {
         return Result.success(plotService.harvest(user.getFamilyId(), user.getUserId(), id, opIdOf(idempotencyKey)));
     }
 
+    @Operation(summary = "修枝(虫害解法:每地块每天一次,剪刀等级越高压得越久)")
+    @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "修枝")
+    @PostMapping("/plot/{id}/prune")
+    public Result<PlotActionVO> prune(@PathVariable Long id,
+                                      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.prune(user.getFamilyId(), user.getUserId(), id, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "喷驱虫剂(虫害解法:消耗 1 瓶,压制 24 小时)")
+    @OperationLog(module = "GARDEN", operationType = "UPDATE", description = "喷驱虫剂")
+    @PostMapping("/plot/{id}/repellent")
+    public Result<PlotActionVO> repellent(@PathVariable Long id,
+                                          @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.repellent(user.getFamilyId(), user.getUserId(), id, opIdOf(idempotencyKey)));
+    }
+
     @Operation(summary = "播种预览(邻作 / 重茬:种之前就看到挨着谁、加减多少)")
     @GetMapping("/sow-preview")
     public Result<Map<String, Object>> sowPreview(@RequestParam("plotId") Long plotId,
@@ -331,6 +351,31 @@ public class GardenController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         LoginUser user = requireCurrent();
         return Result.success(plotService.batchCare(user.getFamilyId(), user.getUserId(), dto, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "繁殖面板(只读):扦插母株与空位、杂交配方与可用性")
+    @GetMapping("/breed")
+    public Result<Map<String, Object>> breed() {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.breedView(user.getFamilyId(), user.getUserId()));
+    }
+
+    @Operation(summary = "扦插:母株取枝插到同场域空位(变体原样复制,成长 ×0.6)")
+    @OperationLog(module = "GARDEN", operationType = "CREATE", description = "扦插")
+    @PostMapping("/cut")
+    public Result<Map<String, Object>> cut(@RequestBody CutRequest dto,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.cut(user.getFamilyId(), user.getUserId(), dto, opIdOf(idempotencyKey)));
+    }
+
+    @Operation(summary = "定向杂交:双亲性状融合进子代(子代固定 ×1.2 卖价)")
+    @OperationLog(module = "GARDEN", operationType = "CREATE", description = "定向杂交")
+    @PostMapping("/hybrid")
+    public Result<PlotActionVO> hybrid(@RequestBody HybridRequest dto,
+                                       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        LoginUser user = requireCurrent();
+        return Result.success(plotService.hybrid(user.getFamilyId(), user.getUserId(), dto, opIdOf(idempotencyKey)));
     }
 
     @Operation(summary = "推进阶段(主线链 + 节气 + 园币三闸门)")

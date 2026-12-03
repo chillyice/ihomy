@@ -2,6 +2,18 @@
   "comment": "科属表(重茬判定用,玩法稿 §6.1)。family 写进 crops.json,这里给中文名与口径说明。重茬按『同一地块连续种同科』判:1 次 ×0.85、2 次 ×0.70、3 次及以后 ×0.55(地板),只作用成长不计产量。",
   "families": [
     {
+      "code": "ACANTHACEAE",
+      "name": "爵床科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "ADIANTACEAE",
+      "name": "铁线蕨科",
+      "count": 1,
+      "note": ""
+    },
+    {
       "code": "ALISMATACEAE",
       "name": "泽泻科",
       "count": 1,
@@ -16,7 +28,7 @@
     {
       "code": "AMARYLLIDACEAE",
       "name": "石蒜科",
-      "count": 3,
+      "count": 4,
       "note": "玩法稿 §6.1 写「百合科」,洋葱/水仙按 APG 归石蒜科"
     },
     {
@@ -28,7 +40,7 @@
     {
       "code": "ARACEAE",
       "name": "天南星科",
-      "count": 2,
+      "count": 4,
       "note": ""
     },
     {
@@ -40,13 +52,13 @@
     {
       "code": "ARECACEAE",
       "name": "棕榈科",
-      "count": 1,
+      "count": 2,
       "note": ""
     },
     {
       "code": "ASPARAGACEAE",
       "name": "天门冬科",
-      "count": 3,
+      "count": 5,
       "note": ""
     },
     {
@@ -58,7 +70,7 @@
     {
       "code": "BRASSICACEAE",
       "name": "十字花科",
-      "count": 4,
+      "count": 5,
       "note": ""
     },
     {
@@ -76,8 +88,20 @@
     {
       "code": "CACTACEAE",
       "name": "仙人掌科",
-      "count": 2,
+      "count": 3,
       "note": ""
+    },
+    {
+      "code": "CALYCANTHACEAE",
+      "name": "蜡梅科",
+      "count": 1,
+      "note": "玩法稿 §6.1 未列,按 APG 单列(腊梅)"
+    },
+    {
+      "code": "CANNABACEAE",
+      "name": "大麻科",
+      "count": 1,
+      "note": "工业大麻按 APG 归大麻科"
     },
     {
       "code": "CONVOLVULACEAE",
@@ -94,7 +118,7 @@
     {
       "code": "CUCURBITACEAE",
       "name": "葫芦科",
-      "count": 1,
+      "count": 2,
       "note": ""
     },
     {
@@ -112,12 +136,18 @@
     {
       "code": "FABACEAE",
       "name": "豆科",
-      "count": 4,
+      "count": 6,
       "note": ""
     },
     {
       "code": "GERANIACEAE",
       "name": "牻牛儿苗科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "GESNERIACEAE",
+      "name": "苦苣苔科",
       "count": 1,
       "note": ""
     },
@@ -160,8 +190,14 @@
     {
       "code": "MALVACEAE",
       "name": "锦葵科",
-      "count": 3,
+      "count": 4,
       "note": "玩法稿 §6.1 把可可归大戟科,按植物学归一"
+    },
+    {
+      "code": "MARANTACEAE",
+      "name": "竹芋科",
+      "count": 1,
+      "note": ""
     },
     {
       "code": "MUSACEAE",
@@ -190,7 +226,7 @@
     {
       "code": "ORCHIDACEAE",
       "name": "兰科",
-      "count": 1,
+      "count": 2,
       "note": ""
     },
     {
@@ -214,7 +250,7 @@
     {
       "code": "POACEAE",
       "name": "禾本科",
-      "count": 2,
+      "count": 4,
       "note": ""
     },
     {
@@ -230,6 +266,12 @@
       "note": ""
     },
     {
+      "code": "PRIMULACEAE",
+      "name": "报春花科",
+      "count": 1,
+      "note": ""
+    },
+    {
       "code": "ROSACEAE",
       "name": "蔷薇科",
       "count": 2,
@@ -240,6 +282,12 @@
       "name": "茜草科",
       "count": 2,
       "note": "玩法稿写「咖啡科」,植物学名茜草科"
+    },
+    {
+      "code": "SALICACEAE",
+      "name": "杨柳科",
+      "count": 1,
+      "note": ""
     },
     {
       "code": "SOLANACEAE",
@@ -262,6 +310,12 @@
     {
       "code": "VITACEAE",
       "name": "葡萄科",
+      "count": 1,
+      "note": ""
+    },
+    {
+      "code": "ZINGIBERACEAE",
+      "name": "姜科",
       "count": 1,
       "note": ""
     }

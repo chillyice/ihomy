@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * 瓦舍炊烟内容生成器。工作网格、生产链与普通装备档位在 homestead-work-grid.mjs，
- * 武器和怪物在 homestead-combat-content.mjs，鱼作与磨坊在 homestead-food-workshops.mjs。
+ * 瓦舍炊烟内容生成器。工作网格与生产链在 homestead-work-grid.mjs，
+ * 怪物在 homestead-combat-content.mjs，9 档战斗装备在 homestead-gear-content.mjs，
+ * 鱼作与磨坊在 homestead-food-workshops.mjs。
  * 生成后以 HomesteadContent 装载校验、内容测试和 homestead-balance.mjs 检查配方与收益。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { populateCombat } from './homestead-combat-content.mjs';
-import { buildWorkGrid, alignGearBands } from './homestead-work-grid.mjs';
+import { buildWorkGrid } from './homestead-work-grid.mjs';
+import { rebuildGear } from './homestead-gear-content.mjs';
 import { assignMonsterDefenses } from './homestead-monster-defenses.mjs';
 import { buildFoodWorkshops } from './homestead-food-workshops.mjs';
 
@@ -869,9 +871,10 @@ const BOOSTERS = [
   ['DAIRY_MILK_INCENSE', '奶香熏盏', 'Milk Incense', 'BOOSTER', 0, ['XP', 'DAIRY', 1500, 30]],
   ['SEWING_GOLD_NEEDLE', '金线针包', 'Gold-Thread Needle Kit', 'BOOSTER', 0, ['YIELD', 'SEWING', 700, 30]],
   ['CRAFT_LUBAN_SEAL', '鲁班香篆', 'Lu Ban Incense Seal', 'BOOSTER', 0, ['SPEED', 'CRAFT', 1200, 30]],
-  ['HUNT_WIND_WHISTLE', '猎风哨子', 'Wind Whistle', 'BOOSTER', 0, ['SPEED', 'HUNT', 1200, 30]],
-  ['WARD_CALM_INCENSE', '守夜安神香', 'Night-Watch Incense', 'BOOSTER', 0, ['RARE', 'WARD', 1200, 45]],
-  ['EXORCISE_CINNABAR_SEAL', '朱砂香篆', 'Cinnabar Incense', 'BOOSTER', 0, ['XP', 'EXORCISE', 1500, 30]],
+  // 狩猎/守夜/驱邪已从七维解绑(V16.71),这三件香改为通用加成,效果与线上内容一致
+  ['HUNT_WIND_WHISTLE', '猎风哨子', 'Wind Whistle', 'BOOSTER', 0, ['SPEED', 'ALL', 1200, 30]],
+  ['WARD_CALM_INCENSE', '守夜安神香', 'Night-Watch Incense', 'BOOSTER', 0, ['RARE', 'ALL', 1200, 45]],
+  ['EXORCISE_CINNABAR_SEAL', '朱砂香篆', 'Cinnabar Incense', 'BOOSTER', 0, ['XP', 'ALL', 1500, 30]],
   ['ALCHEMY_SPIRIT_OINTMENT', '灵犀膏', 'Spirit Ointment', 'BOOSTER', 0, ['XP', 'ALCHEMY', 2500, 30]],
   ['SMITH_EDGE_OIL', '磨刃油', 'Edge Oil', 'BOOSTER', 0, ['SPEED', 'SMITH', 1500, 30]],
   ['SALVAGE_DUST_POWDER', '拆解香粉', 'Salvage Dust', 'BOOSTER', 0, ['YIELD', 'SALVAGE', 1000, 30]],
@@ -1111,7 +1114,8 @@ const TOOL_NAMES = {
 };
 
 function buildTools() {
-  const tools = SKILLS.map((skill) => {
+  // 狩猎/守夜/驱邪已退出生活技能(V16.71),怪物独立成表,不再有对应工具
+  const tools = SKILLS.filter((skill) => skill.kind !== 'COMBAT').map((skill) => {
     const [name, nameEn] = TOOL_NAMES[skill.code];
     const workshop = {
       CRAFT: ['WOOD', 'RANCH', 'BREWING', 'DAIRY', 'FISHING', 'WARD'],
@@ -1386,10 +1390,12 @@ function buildBuildings() {
     for (const site of file.buildings) site.steps = constructionCosts(site.steps, site.code);
   }
   const known = new Set(file.buildings.map((b) => b.code));
-  const defs = [
-    ...COMBAT_BUILDINGS.map((d) => ({ ...d, target: 'COMBAT' })),
-    ...REFINE_BUILDINGS.map((d) => ({ ...d, target: 'REFINE' })),
-  ];
+  // 三座战斗场地随狩猎/守夜/驱邪下线(V16.71):旧档里残留的也要清掉
+  const retired = new Set(COMBAT_BUILDINGS.map((b) => b.code));
+  const before = file.buildings.length;
+  file.buildings = file.buildings.filter((b) => !retired.has(b.code));
+  const removed = before - file.buildings.length;
+  const defs = REFINE_BUILDINGS.map((d) => ({ ...d, target: 'REFINE' }));
   let added = 0;
   for (const def of defs) {
     if (known.has(def.code)) {
@@ -1413,7 +1419,7 @@ function buildBuildings() {
     });
     added++;
   }
-  return { file, added, changed: needsSchedule || added > 0 };
+  return { file, added, removed, changed: needsSchedule || added > 0 || removed > 0 };
 }
 
 // ---------------------------------------------------------------- 积分商店扩容(计划 §7.1/§7.4)
@@ -1494,10 +1500,17 @@ function main() {
   const tools = buildTools();
   buildFoodWorkshops(items.items, actions.actions, tools.tools, BANDS);
   const toolNames = new Map(read('tools.json').tools.map(row => [row.code, row]));
-  for (const tool of tools.tools) {
+  for (let i = 0; i < tools.tools.length; i++) {
+    const tool = tools.tools[i];
     const saved = toolNames.get(tool.code);
-    if (saved?.names) tool.names = saved.names;
-    if (saved?.names_en) tool.names_en = saved.names_en;
+    if (!saved?.names && !saved?.names_en) continue;
+    // 逐阶名保留在原位置(name 之后),避免整份 tools.json 因键序抖动
+    const merged = { code: tool.code, craft_skill: tool.craft_skill, action: tool.action, skill: tool.skill, name: tool.name };
+    if (saved.names) merged.names = saved.names;
+    merged.name_en = tool.name_en;
+    if (saved.names_en) merged.names_en = saved.names_en;
+    for (const [key, value] of Object.entries(tool)) if (!(key in merged)) merged[key] = value;
+    tools.tools[i] = merged;
   }
   const firstRare = new Map(SKILLS.map(skill => [skill.code, skill.rares[0][0]]));
   for (const action of actions.actions) {
@@ -1506,14 +1519,35 @@ function main() {
   const enhance = buildEnhance();
   const buildings = buildBuildings();
   const equipment = extendEquipment(read('equipment.json'));
-  for (const kind of ['LIFESTEAL', 'CRIT', 'HIT', 'EVADE', 'PIERCE', 'REFLECT']) {
+  // 动作表要先由 buildWorkGrid 收尾(工坊动作重挂 88 级、九图首领补位),装备配方才能取到正确的战利品档位
+  populateCombat(actions.actions);
+  buildWorkGrid(items.items, actions.actions, buildings.file.buildings, BANDS);
+  assignMonsterDefenses(actions.actions);
+  const gearContent = rebuildGear(equipment.slots, actions.actions, items.items);
+  equipment.sets = gearContent.sets;
+  for (const kind of gearContent.affixes) {
     if (!equipment.affixes.some(row => row.kind === kind && row.target === 'COMBAT')) {
       equipment.affixes.push({ kind, target: 'COMBAT' });
     }
   }
-  populateCombat(actions.actions, equipment.slots);
-  buildWorkGrid(items.items, actions.actions, buildings.file.buildings, BANDS);
-  assignMonsterDefenses(actions.actions);
+
+  // V16.71 起战斗怪物独立成表:狩猎/守夜/驱邪的动作写 monsters.json 并去掉 skill,
+  // actions.json 只留生活/地区动作(内容校验会拒绝两边编码冲突与带 skill 的怪物)。
+  const monsters = { monsters: [] };
+  const combatSkills = new Set(['HUNT', 'WARD', 'EXORCISE']);
+  actions.actions = actions.actions.filter((action) => {
+    if (!combatSkills.has(action.skill) || !action.battle) {
+      return true;
+    }
+    const { skill, ...monster } = action;
+    // 战斗场地已下线,工坊动作的场地门槛置空(内容校验要求编码存在)
+    if ('require_building' in monster) {
+      monster.require_building = null;
+      monster.require_building_level = 0;
+    }
+    monsters.monsters.push(monster);
+    return false;
+  });
 
   // 自检:物品不重复、动作引用的物品都存在
   const codes = new Set();
@@ -1523,7 +1557,8 @@ function main() {
     }
     codes.add(item.code);
   }
-  for (const action of actions.actions) {
+  const allActions = [...actions.actions, ...monsters.monsters];
+  for (const action of allActions) {
     for (const row of [...(action.inputs || []), ...action.yields]) {
       if (!codes.has(row.item)) {
         throw new Error(`动作 ${action.code} 引用未知物品 ${row.item}`);
@@ -1536,7 +1571,7 @@ function main() {
     }
   }
   for (const tool of tools.tools) {
-    if (!actions.actions.some((a) => a.skill === tool.skill)) {
+    if (!allActions.some((a) => a.skill === tool.skill)) {
       throw new Error(`工具 ${tool.code} 的技能没有动作`);
     }
     for (const step of tool.steps) {
@@ -1561,7 +1596,8 @@ function main() {
     }
     equipment.workshopRecipes = 1;
   }
-  alignGearBands(equipment.slots, actions.actions, items.items);
+  // 装备档位与配方已由 homestead-gear-content.mjs 的 rebuildGear 全量重建,
+  // 旧的 alignGearBands(只认 1/37/75/100 四档)已删除。
   for (const gear of equipment.slots) {
     const mats = [
       ...(gear.craft ? gear.craft.materials : []),
@@ -1632,6 +1668,7 @@ function main() {
   ]);
   write('items.json', items);
   write('actions.json', actions);
+  write('monsters.json', monsters);
   write('tools.json', tools);
   write('enhance.json', enhance);
   write('equipment.json', equipment);
