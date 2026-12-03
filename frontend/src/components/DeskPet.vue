@@ -1,4 +1,4 @@
-<!-- 桌宠:一只沿桌沿走动的小老虎(方块风)。装饰层,默认关闭,开关在「窗下桌面」设置卡。 -->
+<!-- 桌宠:一只沿桌沿走动的小老虎(圆润插画风)。装饰层,默认关闭,开关在「窗下桌面」设置卡。 -->
 <template>
   <Teleport to="body">
     <div v-if="seat" class="desk-pet-layer" data-desk-layer>
@@ -17,168 +17,153 @@
         <span class="pet-body">
           <span class="pet-float">
             <svg class="pet-svg" viewBox="0 0 200 200" focusable="false">
-              <!-- 走:四条腿一前一后 -->
+              <!-- 走:侧身行走,四腿交替 -->
               <g class="pose pose-walk">
-                <g class="tail">
-                  <rect x="30" y="118" width="16" height="16" fill="#E08A3C" />
-                  <polygon points="30,118 46,118 56,112 40,112" fill="#EC9C4E" />
-                  <rect x="18" y="104" width="16" height="16" fill="#3A2A20" />
-                  <polygon points="18,104 34,104 44,98 28,98" fill="#4A3527" />
-                  <rect x="16" y="88" width="16" height="16" fill="#E08A3C" />
-                  <polygon points="16,88 32,88 42,82 26,82" fill="#EC9C4E" />
-                  <rect x="26" y="74" width="14" height="14" fill="#3A2A20" />
-                  <polygon points="26,74 40,74 50,68 36,68" fill="#4A3527" />
-                </g>
                 <g class="leg leg-hind-far">
-                  <rect x="80" y="140" width="12" height="32" fill="#C9762F" />
-                  <rect x="80" y="164" width="12" height="8" fill="#F2DDBE" />
+                  <rect x="92" y="140" width="12" height="36" rx="6" fill="#C9762F" />
+                  <ellipse cx="98" cy="176" rx="8" ry="5" fill="#E4C49F" />
                 </g>
                 <g class="leg leg-front-far">
-                  <rect x="118" y="140" width="12" height="32" fill="#C9762F" />
-                  <rect x="118" y="164" width="12" height="8" fill="#F2DDBE" />
+                  <rect x="130" y="140" width="12" height="36" rx="6" fill="#C9762F" />
+                  <ellipse cx="136" cy="176" rx="8" ry="5" fill="#E4C49F" />
                 </g>
-                <polygon points="46,104 146,104 156,98 56,98" fill="#EC9C4E" />
-                <rect x="46" y="104" width="100" height="36" fill="#E08A3C" />
-                <rect x="58" y="104" width="7" height="24" fill="#3A2A20" opacity="0.85" />
-                <rect x="74" y="104" width="7" height="28" fill="#3A2A20" opacity="0.85" />
-                <rect x="90" y="104" width="7" height="24" fill="#3A2A20" opacity="0.85" />
-                <rect x="106" y="104" width="7" height="26" fill="#3A2A20" opacity="0.75" />
-                <polygon points="64,98 74,98 84,92 74,92" fill="#3A2A20" opacity="0.32" />
-                <polygon points="92,98 102,98 112,92 102,92" fill="#3A2A20" opacity="0.32" />
-                <rect x="60" y="132" width="52" height="8" fill="#FBE9CF" />
-                <rect x="126" y="104" width="20" height="36" fill="#FBE9CF" />
+                <g class="tail">
+                  <circle cx="66" cy="128" r="10" fill="#E08A3C" />
+                  <circle cx="58" cy="114" r="10" fill="#3A2A20" />
+                  <circle cx="54" cy="100" r="9.5" fill="#E08A3C" />
+                  <circle cx="56" cy="86" r="8.5" fill="#3A2A20" />
+                  <circle cx="62" cy="74" r="7.5" fill="#E08A3C" />
+                </g>
+                <rect x="72" y="104" width="92" height="46" rx="21" fill="#E08A3C" />
+                <path d="M84 108 q-3 12 0 22" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M102 105 q-2 14 0 26" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M120 108 q-2 12 0 22" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <ellipse cx="110" cy="144" rx="30" ry="8" fill="#FBE9CF" />
+                <ellipse cx="152" cy="126" rx="9" ry="16" fill="#FBE9CF" />
                 <g class="leg leg-hind-near">
-                  <rect x="62" y="140" width="12" height="32" fill="#E08A3C" />
-                  <rect x="62" y="164" width="12" height="8" fill="#FBE9CF" />
+                  <rect x="74" y="142" width="14" height="36" rx="7" fill="#E08A3C" />
+                  <ellipse cx="81" cy="178" rx="9" ry="6" fill="#FBE9CF" />
                 </g>
                 <g class="leg leg-front-near">
-                  <rect x="134" y="140" width="12" height="32" fill="#E08A3C" />
-                  <rect x="134" y="164" width="12" height="8" fill="#FBE9CF" />
+                  <rect x="144" y="142" width="14" height="36" rx="7" fill="#E08A3C" />
+                  <ellipse cx="151" cy="178" rx="9" ry="6" fill="#FBE9CF" />
                 </g>
                 <g class="head">
-                  <polygon points="126,52 178,52 188,46 136,46" fill="#EC9C4E" />
-                  <polygon points="132,36 148,36 158,30 142,30" fill="#EC9C4E" />
-                  <rect x="132" y="36" width="16" height="16" fill="#E08A3C" />
-                  <rect x="136" y="40" width="8" height="9" fill="#E0A17F" />
-                  <polygon points="160,36 176,36 186,30 170,30" fill="#EC9C4E" />
-                  <rect x="160" y="36" width="16" height="16" fill="#C9762F" />
-                  <rect x="164" y="40" width="8" height="9" fill="#E0A17F" />
-                  <rect x="126" y="52" width="52" height="56" fill="#E08A3C" />
-                  <rect x="138" y="52" width="28" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="142" y="59" width="20" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="146" y="66" width="12" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="150" y="52" width="4" height="18" fill="#3A2A20" opacity="0.85" />
-                  <rect x="128" y="72" width="12" height="4" fill="#3A2A20" opacity="0.7" />
-                  <rect x="128" y="80" width="10" height="4" fill="#3A2A20" opacity="0.7" />
+                  <circle cx="136" cy="50" r="14" fill="#E08A3C" />
+                  <circle cx="136" cy="50" r="8" fill="#E0A17F" />
+                  <circle cx="172" cy="48" r="14" fill="#D07B2E" />
+                  <circle cx="172" cy="48" r="8" fill="#D99A79" />
+                  <rect x="122" y="42" width="62" height="62" rx="26" fill="#E08A3C" />
+                  <path d="M142 52 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M152 50 q-1 9 0 15" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M162 52 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M126 74 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
+                  <path d="M125 84 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
                   <g class="eye">
-                    <rect x="148" y="70" width="16" height="16" fill="#FFFDF6" />
-                    <rect x="150" y="72" width="12" height="12" fill="#DDA945" />
-                    <rect x="154" y="75" width="6" height="6" fill="#2E2B2A" />
-                    <rect x="151" y="73" width="3" height="3" fill="#FFFDF6" />
+                    <ellipse cx="158" cy="76" rx="10" ry="11" fill="#FFFDF6" />
+                    <circle cx="159" cy="77" r="7" fill="#C98A38" />
+                    <circle cx="160" cy="78" r="3.6" fill="#2E2620" />
+                    <circle cx="156" cy="72" r="2.4" fill="#FFFDF6" />
                   </g>
-                  <rect x="158" y="86" width="20" height="18" fill="#FBE9CF" />
-                  <rect x="166" y="88" width="8" height="6" fill="#8C4A3A" />
-                  <path d="M170 94v4M166 96l-6 2M174 96l6 2" stroke="#8A5A38" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                  <ellipse cx="170" cy="94" rx="17" ry="10" fill="#FBE9CF" />
+                  <path d="M166 87 q4 -3 8 0 q-1 5 -4 5 q-3 0 -4 -5 Z" fill="#8C4A3A" />
+                  <path d="M170 92 v4 M166 97 q4 4 8 0" stroke="#8A5A38" stroke-width="2" stroke-linecap="round" fill="none" />
+                  <path d="M184 92 h7 M184 97 h8" stroke="#B08055" stroke-width="1.6" stroke-linecap="round" fill="none" />
                 </g>
               </g>
 
               <!-- 坐:后腿收在身下,尾巴绕到前爪 -->
               <g class="pose pose-sit">
                 <g class="tail">
-                  <rect x="50" y="148" width="14" height="12" fill="#E08A3C" />
-                  <rect x="36" y="156" width="14" height="12" fill="#3A2A20" />
-                  <rect x="26" y="164" width="14" height="8" fill="#E08A3C" />
-                  <rect x="38" y="168" width="20" height="4" fill="#3A2A20" />
-                  <rect x="56" y="168" width="18" height="4" fill="#E08A3C" />
+                  <circle cx="72" cy="158" r="9" fill="#E08A3C" />
+                  <circle cx="60" cy="165" r="9" fill="#3A2A20" />
+                  <circle cx="46" cy="168" r="8.5" fill="#E08A3C" />
+                  <circle cx="33" cy="166" r="8" fill="#3A2A20" />
+                  <circle cx="24" cy="158" r="7" fill="#E08A3C" />
                 </g>
-                <polygon points="54,122 96,122 106,116 64,116" fill="#EC9C4E" />
-                <rect x="54" y="122" width="42" height="50" fill="#E08A3C" />
-                <rect x="44" y="164" width="46" height="8" fill="#FBE9CF" />
-                <polygon points="78,98 124,98 134,92 88,92" fill="#EC9C4E" />
-                <rect x="78" y="98" width="46" height="60" fill="#E08A3C" />
-                <rect x="84" y="98" width="6" height="20" fill="#3A2A20" opacity="0.7" />
-                <rect x="94" y="98" width="7" height="28" fill="#3A2A20" opacity="0.85" />
-                <rect x="106" y="104" width="18" height="42" fill="#FBE9CF" />
-                <rect class="leg-static" x="128" y="138" width="13" height="34" fill="#C9762F" />
-                <rect x="128" y="164" width="13" height="8" fill="#F2DDBE" />
-                <rect class="leg-static" x="112" y="140" width="13" height="32" fill="#E08A3C" />
-                <rect x="112" y="164" width="13" height="8" fill="#FBE9CF" />
+                <ellipse cx="86" cy="146" rx="30" ry="27" fill="#E08A3C" />
+                <rect x="94" y="88" width="48" height="88" rx="24" fill="#E08A3C" />
+                <path d="M104 100 q-3 15 0 28" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M115 96 q-3 17 0 32" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <ellipse cx="124" cy="126" rx="11" ry="20" fill="#FBE9CF" />
+                <g class="leg-static">
+                  <rect x="132" y="140" width="14" height="36" rx="7" fill="#C9762F" />
+                  <ellipse cx="139" cy="178" rx="9" ry="6" fill="#E4C49F" />
+                </g>
+                <g class="leg-static">
+                  <rect x="112" y="140" width="14" height="36" rx="7" fill="#E08A3C" />
+                  <ellipse cx="119" cy="178" rx="9" ry="6" fill="#FBE9CF" />
+                </g>
                 <g class="head">
-                  <polygon points="104,44 156,44 166,38 114,38" fill="#EC9C4E" />
-                  <polygon points="110,28 126,28 136,22 120,22" fill="#EC9C4E" />
-                  <rect x="110" y="28" width="16" height="16" fill="#E08A3C" />
-                  <rect x="114" y="32" width="8" height="9" fill="#E0A17F" />
-                  <polygon points="138,28 154,28 164,22 148,22" fill="#EC9C4E" />
-                  <rect x="138" y="28" width="16" height="16" fill="#C9762F" />
-                  <rect x="142" y="32" width="8" height="9" fill="#E0A17F" />
-                  <rect x="104" y="44" width="52" height="52" fill="#E08A3C" />
-                  <rect x="116" y="44" width="28" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="120" y="51" width="20" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="124" y="58" width="12" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="128" y="44" width="4" height="18" fill="#3A2A20" opacity="0.85" />
-                  <rect x="106" y="64" width="12" height="4" fill="#3A2A20" opacity="0.7" />
-                  <rect x="106" y="72" width="10" height="4" fill="#3A2A20" opacity="0.7" />
+                  <circle cx="114" cy="34" r="14" fill="#E08A3C" />
+                  <circle cx="114" cy="34" r="8" fill="#E0A17F" />
+                  <circle cx="150" cy="32" r="14" fill="#D07B2E" />
+                  <circle cx="150" cy="32" r="8" fill="#D99A79" />
+                  <rect x="100" y="26" width="62" height="62" rx="26" fill="#E08A3C" />
+                  <path d="M120 36 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M130 34 q-1 9 0 15" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M140 36 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M104 58 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
+                  <path d="M103 68 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
                   <g class="eye">
-                    <rect x="126" y="62" width="16" height="16" fill="#FFFDF6" />
-                    <rect x="128" y="64" width="12" height="12" fill="#DDA945" />
-                    <rect x="132" y="67" width="6" height="6" fill="#2E2B2A" />
-                    <rect x="129" y="65" width="3" height="3" fill="#FFFDF6" />
+                    <ellipse cx="136" cy="60" rx="10" ry="11" fill="#FFFDF6" />
+                    <circle cx="137" cy="61" r="7" fill="#C98A38" />
+                    <circle cx="138" cy="62" r="3.6" fill="#2E2620" />
+                    <circle cx="134" cy="56" r="2.4" fill="#FFFDF6" />
                   </g>
-                  <rect x="136" y="78" width="20" height="18" fill="#FBE9CF" />
-                  <rect x="144" y="80" width="8" height="6" fill="#8C4A3A" />
-                  <path d="M148 86v4M144 88l-6 2M152 88l6 2" stroke="#8A5A38" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                  <ellipse cx="148" cy="78" rx="17" ry="10" fill="#FBE9CF" />
+                  <path d="M144 71 q4 -3 8 0 q-1 5 -4 5 q-3 0 -4 -5 Z" fill="#8C4A3A" />
+                  <path d="M148 76 v4 M144 81 q4 4 8 0" stroke="#8A5A38" stroke-width="2" stroke-linecap="round" fill="none" />
+                  <path d="M162 76 h7 M162 81 h8" stroke="#B08055" stroke-width="1.6" stroke-linecap="round" fill="none" />
                 </g>
               </g>
 
               <!-- 趴:身子贴地,前爪伸出去,尾巴沿地 -->
               <g class="pose pose-lie">
                 <g class="tail">
-                  <rect x="44" y="156" width="16" height="10" fill="#E08A3C" />
-                  <rect x="30" y="162" width="16" height="10" fill="#3A2A20" />
-                  <rect x="14" y="166" width="16" height="6" fill="#E08A3C" />
-                  <rect x="28" y="166" width="18" height="6" fill="#3A2A20" />
+                  <circle cx="56" cy="164" r="9" fill="#E08A3C" />
+                  <circle cx="44" cy="168" r="8.5" fill="#3A2A20" />
+                  <circle cx="32" cy="166" r="8" fill="#E08A3C" />
+                  <circle cx="22" cy="158" r="7" fill="#3A2A20" />
                 </g>
-                <polygon points="50,118 86,118 96,112 60,112" fill="#EC9C4E" />
-                <rect x="50" y="118" width="36" height="54" fill="#E08A3C" />
-                <polygon points="60,128 150,128 160,122 70,122" fill="#EC9C4E" />
-                <rect x="60" y="128" width="90" height="44" fill="#E08A3C" />
-                <rect x="70" y="128" width="7" height="30" fill="#3A2A20" opacity="0.85" />
-                <rect x="86" y="128" width="7" height="34" fill="#3A2A20" opacity="0.85" />
-                <rect x="102" y="128" width="7" height="30" fill="#3A2A20" opacity="0.85" />
-                <polygon points="76,122 86,122 96,116 86,116" fill="#3A2A20" opacity="0.32" />
-                <polygon points="102,122 112,122 122,116 112,116" fill="#3A2A20" opacity="0.32" />
-                <rect class="leg-static" x="140" y="144" width="14" height="20" fill="#E08A3C" />
-                <rect class="leg-static" x="156" y="148" width="12" height="16" fill="#C9762F" />
-                <rect x="140" y="160" width="20" height="12" fill="#FBE9CF" />
-                <rect x="158" y="162" width="18" height="10" fill="#F2DDBE" />
+                <rect x="58" y="122" width="98" height="54" rx="26" fill="#E08A3C" />
+                <path d="M74 126 q-3 14 0 26" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M92 124 q-2 16 0 30" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M110 126 q-3 14 0 26" stroke="#3A2A20" stroke-width="6" stroke-linecap="round" fill="none" />
+                <ellipse cx="96" cy="166" rx="34" ry="8" fill="#FBE9CF" />
+                <g class="leg-static">
+                  <rect x="148" y="152" width="26" height="14" rx="7" fill="#C9762F" />
+                  <ellipse cx="174" cy="159" rx="8" ry="6" fill="#E4C49F" />
+                </g>
+                <g class="leg-static">
+                  <rect x="138" y="160" width="28" height="15" rx="7.5" fill="#E08A3C" />
+                  <ellipse cx="166" cy="168" rx="9" ry="6" fill="#FBE9CF" />
+                </g>
                 <g class="head">
-                  <polygon points="132,98 184,98 194,92 142,92" fill="#EC9C4E" />
-                  <polygon points="138,82 154,82 164,76 148,76" fill="#EC9C4E" />
-                  <rect x="138" y="82" width="16" height="16" fill="#E08A3C" />
-                  <rect x="142" y="86" width="8" height="9" fill="#E0A17F" />
-                  <polygon points="166,82 182,82 192,76 176,76" fill="#EC9C4E" />
-                  <rect x="166" y="82" width="16" height="16" fill="#C9762F" />
-                  <rect x="170" y="86" width="8" height="9" fill="#E0A17F" />
-                  <rect x="132" y="98" width="52" height="58" fill="#E08A3C" />
-                  <rect x="144" y="98" width="28" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="148" y="105" width="20" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="152" y="112" width="12" height="4" fill="#3A2A20" opacity="0.85" />
-                  <rect x="156" y="98" width="4" height="18" fill="#3A2A20" opacity="0.85" />
-                  <rect x="134" y="120" width="12" height="4" fill="#3A2A20" opacity="0.7" />
-                  <rect x="134" y="128" width="10" height="4" fill="#3A2A20" opacity="0.7" />
+                  <circle cx="140" cy="98" r="14" fill="#E08A3C" />
+                  <circle cx="140" cy="98" r="8" fill="#E0A17F" />
+                  <circle cx="174" cy="96" r="14" fill="#D07B2E" />
+                  <circle cx="174" cy="96" r="8" fill="#D99A79" />
+                  <rect x="126" y="90" width="62" height="62" rx="26" fill="#E08A3C" />
+                  <path d="M146 100 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M156 98 q-1 9 0 15" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M166 100 q-1 8 0 13" stroke="#3A2A20" stroke-width="5" stroke-linecap="round" fill="none" />
+                  <path d="M130 122 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
+                  <path d="M129 132 q6 3 9 1" stroke="#3A2A20" stroke-width="4" stroke-linecap="round" fill="none" />
                   <g class="eye">
-                    <rect x="154" y="120" width="16" height="16" fill="#FFFDF6" />
-                    <rect x="156" y="122" width="12" height="12" fill="#DDA945" />
-                    <rect x="160" y="125" width="6" height="6" fill="#2E2B2A" />
-                    <rect x="157" y="123" width="3" height="3" fill="#FFFDF6" />
+                    <ellipse cx="162" cy="124" rx="10" ry="11" fill="#FFFDF6" />
+                    <circle cx="163" cy="125" r="7" fill="#C98A38" />
+                    <circle cx="164" cy="126" r="3.6" fill="#2E2620" />
+                    <circle cx="160" cy="120" r="2.4" fill="#FFFDF6" />
                   </g>
                   <g class="lid">
-                    <rect x="152" y="118" width="20" height="20" fill="#E08A3C" />
-                    <path d="M154 130h16" stroke="#3A2A20" stroke-width="2" stroke-linecap="round" />
+                    <ellipse cx="162" cy="124" rx="12" ry="13" fill="#E08A3C" />
+                    <path d="M154 124 q8 7 16 0" stroke="#3A2A20" stroke-width="2.5" stroke-linecap="round" fill="none" />
                   </g>
-                  <rect x="164" y="138" width="20" height="18" fill="#FBE9CF" />
-                  <rect x="172" y="140" width="8" height="6" fill="#8C4A3A" />
-                  <path d="M176 146v4M172 148l-6 2M180 148l6 2" stroke="#8A5A38" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                  <ellipse cx="174" cy="142" rx="17" ry="10" fill="#FBE9CF" />
+                  <path d="M170 135 q4 -3 8 0 q-1 5 -4 5 q-3 0 -4 -5 Z" fill="#8C4A3A" />
+                  <path d="M174 140 v4 M170 145 q4 4 8 0" stroke="#8A5A38" stroke-width="2" stroke-linecap="round" fill="none" />
+                  <path d="M188 140 h7 M188 145 h8" stroke="#B08055" stroke-width="1.6" stroke-linecap="round" fill="none" />
                 </g>
               </g>
             </svg>
@@ -517,15 +502,15 @@ html.dark .pet-svg {
   transform-box: view-box;
 }
 .pose-walk .tail {
-  transform-origin: 46px 132px;
+  transform-origin: 66px 128px;
   animation: pet-tail 3s ease-in-out infinite;
 }
 .pose-sit .tail {
-  transform-origin: 56px 154px;
+  transform-origin: 72px 158px;
   animation: pet-tail 3.4s ease-in-out infinite;
 }
 .pose-lie .tail {
-  transform-origin: 56px 161px;
+  transform-origin: 56px 164px;
   animation: pet-tail 3.8s ease-in-out infinite;
 }
 
@@ -534,16 +519,16 @@ html.dark .pet-svg {
   transform-box: view-box;
 }
 .leg-hind-far {
-  transform-origin: 86px 140px;
+  transform-origin: 98px 140px;
 }
 .leg-front-far {
-  transform-origin: 124px 140px;
+  transform-origin: 136px 140px;
 }
 .leg-hind-near {
-  transform-origin: 68px 140px;
+  transform-origin: 81px 142px;
 }
 .leg-front-near {
-  transform-origin: 140px 140px;
+  transform-origin: 151px 142px;
 }
 .desk-pet[data-pose='walk'] .leg-hind-far,
 .desk-pet[data-pose='walk'] .leg-front-near {
