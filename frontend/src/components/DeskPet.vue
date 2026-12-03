@@ -1,4 +1,4 @@
-<!-- 桌宠:一只沿桌沿散步的 DeepSeek 小鲸鱼(娘化)。装饰层,默认关闭,开关在「窗下桌面」设置卡。 -->
+<!-- 桌宠:一只沿桌沿走动的狸花猫(方块风)。装饰层,默认关闭,开关在「窗下桌面」设置卡。 -->
 <template>
   <Teleport to="body">
     <div v-if="seat" class="desk-pet-layer" data-desk-layer>
@@ -6,6 +6,7 @@
         type="button"
         class="desk-pet"
         :class="{ walking: moving, sleeping, happy }"
+        :data-pose="pose"
         :style="petStyle"
         :title="t('windowDesk.petPat')"
         tabindex="-1"
@@ -16,112 +17,215 @@
         <span class="pet-body">
           <span class="pet-float">
             <svg class="pet-svg" viewBox="0 0 200 200" focusable="false">
-              <defs>
-                <clipPath id="pet-body-clip">
-                  <path d="M100 42C132 42 157 67 159 101C161 138 135 163 100 163C65 163 39 138 41 101C43 67 68 42 100 42Z" />
-                </clipPath>
-                <linearGradient id="pet-body-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#657BF0" />
-                  <stop offset="62%" stop-color="#5A6FE4" />
-                  <stop offset="100%" stop-color="#4D60CE" />
-                </linearGradient>
-              </defs>
-
-              <!-- 尾鳍压在身后,散步时轻轻摆 -->
-              <path
-                class="pet-tail"
-                d="M149 124C164 112 180 116 186 130C175 133 169 143 164 152C159 143 154 133 149 124Z"
-                fill="#4A5BC4"
-                stroke="#3D4AA4"
-                stroke-width="2.4"
-                stroke-linejoin="round"
-              />
-
-              <!-- 两侧胸鳍 -->
-              <path
-                class="pet-fin pet-fin-left"
-                d="M48 110C33 117 26 128 30 140C38 133 45 127 54 123Z"
-                fill="#5A6FE4"
-                stroke="#3D4AA4"
-                stroke-width="2.2"
-                stroke-linejoin="round"
-              />
-              <path
-                class="pet-fin pet-fin-right"
-                d="M152 110C167 117 174 128 170 140C162 133 155 127 146 123Z"
-                fill="#5A6FE4"
-                stroke="#3D4AA4"
-                stroke-width="2.2"
-                stroke-linejoin="round"
-              />
-
-              <!-- 圆滚滚的身体 -->
-              <path
-                d="M100 42C132 42 157 67 159 101C161 138 135 163 100 163C65 163 39 138 41 101C43 67 68 42 100 42Z"
-                fill="url(#pet-body-fill)"
-                stroke="#3D4AA4"
-                stroke-width="2.6"
-              />
-
-              <!-- 奶油白肚皮与手绘边 -->
-              <ellipse cx="100" cy="137" rx="42" ry="25" fill="#E7ECFF" clip-path="url(#pet-body-clip)" />
-              <path
-                d="M60 128C72 146 128 146 140 128"
-                fill="none"
-                stroke="#C9D3F7"
-                stroke-width="2"
-                stroke-linecap="round"
-                clip-path="url(#pet-body-clip)"
-              />
-              <ellipse
-                cx="88"
-                cy="76"
-                rx="26"
-                ry="13"
-                fill="#F1F4FF"
-                opacity="0.24"
-                transform="rotate(-18 88 76)"
-                clip-path="url(#pet-body-clip)"
-              />
-              <!-- 两三笔干笔痕 -->
-              <path d="M120 58C128 63 134 70 138 78" fill="none" stroke="#8FA0F5" stroke-width="2" stroke-linecap="round" opacity="0.7" />
-              <path d="M54 122C56 132 60 140 66 147" fill="none" stroke="#8FA0F5" stroke-width="1.8" stroke-linecap="round" opacity="0.5" />
-
-              <!-- 眼睛、睫毛、腮红、ω 嘴 -->
-              <g class="pet-eyes">
-                <ellipse cx="78" cy="101" rx="8.4" ry="10.6" fill="#2B2A36" />
-                <ellipse cx="122" cy="101" rx="8.4" ry="10.6" fill="#2B2A36" />
-                <circle cx="75.2" cy="96.6" r="2.9" fill="#FFFDF6" />
-                <circle cx="119.2" cy="96.6" r="2.9" fill="#FFFDF6" />
-                <circle cx="81" cy="105.4" r="1.4" fill="#FFFDF6" opacity="0.75" />
-                <circle cx="125" cy="105.4" r="1.4" fill="#FFFDF6" opacity="0.75" />
-                <g stroke="#2B2A36" stroke-width="1.7" stroke-linecap="round">
-                  <path d="M69 92.4 65 88.6" />
-                  <path d="M73.4 89.6 71 85" />
-                  <path d="M78.6 88.6 77.4 83.8" />
-                  <path d="M131 92.4 135 88.6" />
-                  <path d="M126.6 89.6 129 85" />
-                  <path d="M121.4 88.6 122.6 83.8" />
+              <!-- 走:四条腿一前一后 -->
+              <g class="pose pose-walk">
+                <g class="tail">
+                  <rect x="30" y="118" width="16" height="16" fill="#A98D72" />
+                  <polygon points="30,118 46,118 56,112 40,112" fill="#C1A688" />
+                  <rect x="18" y="104" width="16" height="16" fill="#6E5847" />
+                  <polygon points="18,104 34,104 44,98 28,98" fill="#A98D72" />
+                  <rect x="16" y="88" width="16" height="16" fill="#A98D72" />
+                  <polygon points="16,88 32,88 42,82 26,82" fill="#C1A688" />
+                  <rect x="26" y="74" width="14" height="14" fill="#5F4B3B" />
+                  <polygon points="26,74 40,74 50,68 36,68" fill="#6E5847" />
                 </g>
-              </g>
-              <ellipse cx="64" cy="121" rx="10" ry="5.4" fill="#E8836B" opacity="0.34" />
-              <ellipse cx="136" cy="121" rx="10" ry="5.4" fill="#E8836B" opacity="0.34" />
-              <path d="M92 116Q100 124 108 116" fill="none" stroke="#2B2A36" stroke-width="2.6" stroke-linecap="round" />
-
-              <!-- 头顶小蝴蝶结 -->
-              <g transform="rotate(-14 70 52)">
-                <g class="pet-bow">
-                  <path d="M70 52 56 44 54 55 67 58Z" fill="#E07A5F" stroke="#C9654C" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M70 52 84 42 86 53 73 58Z" fill="#E88C74" stroke="#C9654C" stroke-width="1.6" stroke-linejoin="round" />
-                  <circle cx="70" cy="52" r="4.2" fill="#F2A891" stroke="#C9654C" stroke-width="1.4" />
+                <g class="leg leg-hind-far">
+                  <rect x="80" y="140" width="12" height="32" fill="#8C7359" />
+                  <rect x="80" y="164" width="12" height="8" fill="#DCCDB3" />
+                </g>
+                <g class="leg leg-front-far">
+                  <rect x="118" y="140" width="12" height="32" fill="#8C7359" />
+                  <rect x="118" y="164" width="12" height="8" fill="#DCCDB3" />
+                </g>
+                <polygon points="46,104 146,104 156,98 56,98" fill="#C1A688" />
+                <rect x="46" y="104" width="100" height="36" fill="#A98D72" />
+                <rect x="58" y="104" width="7" height="24" fill="#5F4B3B" opacity="0.82" />
+                <rect x="74" y="104" width="7" height="28" fill="#5F4B3B" opacity="0.82" />
+                <rect x="90" y="104" width="7" height="24" fill="#5F4B3B" opacity="0.82" />
+                <rect x="106" y="104" width="7" height="26" fill="#5F4B3B" opacity="0.7" />
+                <polygon points="64,98 74,98 84,92 74,92" fill="#5F4B3B" opacity="0.42" />
+                <polygon points="92,98 102,98 112,92 102,92" fill="#5F4B3B" opacity="0.42" />
+                <rect x="60" y="132" width="52" height="8" fill="#F1E6D2" />
+                <rect x="126" y="104" width="20" height="36" fill="#F1E6D2" />
+                <g class="leg leg-hind-near">
+                  <rect x="62" y="140" width="12" height="32" fill="#A98D72" />
+                  <rect x="62" y="164" width="12" height="8" fill="#F1E6D2" />
+                </g>
+                <g class="leg leg-front-near">
+                  <rect x="134" y="140" width="12" height="32" fill="#A98D72" />
+                  <rect x="134" y="164" width="12" height="8" fill="#F1E6D2" />
+                </g>
+                <g class="head">
+                  <polygon points="126,52 178,52 188,46 136,46" fill="#C1A688" />
+                  <polygon points="132,36 148,36 158,30 142,30" fill="#C1A688" />
+                  <rect x="132" y="36" width="16" height="16" fill="#A98D72" />
+                  <rect x="136" y="40" width="8" height="9" fill="#D9A79B" />
+                  <polygon points="160,36 176,36 186,30 170,30" fill="#C1A688" />
+                  <rect x="160" y="36" width="16" height="16" fill="#8C7359" />
+                  <rect x="164" y="40" width="8" height="9" fill="#D9A79B" />
+                  <rect x="126" y="52" width="52" height="56" fill="#A98D72" />
+                  <rect x="138" y="52" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="148" y="52" width="5" height="10" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="158" y="52" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="130" y="92" width="14" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <rect x="130" y="100" width="12" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <g class="eye">
+                    <rect x="148" y="70" width="16" height="16" fill="#FFFDF6" />
+                    <rect x="150" y="72" width="12" height="12" fill="#A9BF6B" />
+                    <rect x="154" y="75" width="6" height="6" fill="#2E2B2A" />
+                    <rect x="151" y="73" width="3" height="3" fill="#FFFDF6" />
+                  </g>
+                  <rect x="158" y="86" width="20" height="18" fill="#F1E6D2" />
+                  <rect x="166" y="88" width="8" height="6" fill="#D98C7E" />
+                  <path d="M170 94v4M166 96l-6 2M174 96l6 2" stroke="#7C5C49" stroke-width="1.6" stroke-linecap="round" fill="none" />
                 </g>
               </g>
 
-              <!-- 头顶水花,一直慢慢地冒 -->
-              <g class="pet-spout">
-                <circle class="pet-bubble b1" cx="95" cy="30" r="4.6" fill="#D7E2FF" stroke="#9FB2F4" stroke-width="1.2" />
-                <circle class="pet-bubble b2" cx="105" cy="20" r="3.4" fill="#E3EAFF" stroke="#9FB2F4" stroke-width="1.1" />
-                <circle class="pet-bubble b3" cx="99" cy="11" r="2.5" fill="#EDF2FF" stroke="#9FB2F4" stroke-width="1" />
+              <!-- 坐:后腿收在身下,尾巴绕到前爪 -->
+              <g class="pose pose-sit">
+                <g class="tail">
+                  <rect x="50" y="148" width="14" height="12" fill="#A98D72" />
+                  <rect x="36" y="156" width="14" height="12" fill="#6E5847" />
+                  <rect x="26" y="164" width="14" height="8" fill="#A98D72" />
+                  <rect x="38" y="168" width="20" height="4" fill="#5F4B3B" />
+                  <rect x="56" y="168" width="18" height="4" fill="#A98D72" />
+                </g>
+                <polygon points="54,122 96,122 106,116 64,116" fill="#C1A688" />
+                <rect x="54" y="122" width="42" height="50" fill="#A98D72" />
+                <rect x="44" y="164" width="46" height="8" fill="#F1E6D2" />
+                <polygon points="78,98 124,98 134,92 88,92" fill="#C1A688" />
+                <rect x="78" y="98" width="46" height="60" fill="#A98D72" />
+                <rect x="84" y="98" width="6" height="20" fill="#5F4B3B" opacity="0.55" />
+                <rect x="94" y="98" width="7" height="28" fill="#5F4B3B" opacity="0.82" />
+                <rect x="106" y="104" width="18" height="42" fill="#F1E6D2" />
+                <rect class="leg-static" x="128" y="138" width="13" height="34" fill="#8C7359" />
+                <rect x="128" y="164" width="13" height="8" fill="#DCCDB3" />
+                <rect class="leg-static" x="112" y="140" width="13" height="32" fill="#A98D72" />
+                <rect x="112" y="164" width="13" height="8" fill="#F1E6D2" />
+                <g class="head">
+                  <polygon points="104,44 156,44 166,38 114,38" fill="#C1A688" />
+                  <polygon points="110,28 126,28 136,22 120,22" fill="#C1A688" />
+                  <rect x="110" y="28" width="16" height="16" fill="#A98D72" />
+                  <rect x="114" y="32" width="8" height="9" fill="#D9A79B" />
+                  <polygon points="138,28 154,28 164,22 148,22" fill="#C1A688" />
+                  <rect x="138" y="28" width="16" height="16" fill="#8C7359" />
+                  <rect x="142" y="32" width="8" height="9" fill="#D9A79B" />
+                  <rect x="104" y="44" width="52" height="52" fill="#A98D72" />
+                  <rect x="116" y="44" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="126" y="44" width="5" height="10" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="136" y="44" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="108" y="84" width="14" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <rect x="108" y="92" width="12" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <g class="eye">
+                    <rect x="126" y="62" width="16" height="16" fill="#FFFDF6" />
+                    <rect x="128" y="64" width="12" height="12" fill="#A9BF6B" />
+                    <rect x="132" y="67" width="6" height="6" fill="#2E2B2A" />
+                    <rect x="129" y="65" width="3" height="3" fill="#FFFDF6" />
+                  </g>
+                  <rect x="136" y="78" width="20" height="18" fill="#F1E6D2" />
+                  <rect x="144" y="80" width="8" height="6" fill="#D98C7E" />
+                  <path d="M148 86v4M144 88l-6 2M152 88l6 2" stroke="#7C5C49" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                </g>
+              </g>
+
+              <!-- 趴:身子贴地,前爪伸出去,尾巴沿地 -->
+              <g class="pose pose-lie">
+                <g class="tail">
+                  <rect x="44" y="156" width="16" height="10" fill="#A98D72" />
+                  <rect x="30" y="162" width="16" height="10" fill="#6E5847" />
+                  <rect x="14" y="166" width="16" height="6" fill="#A98D72" />
+                  <rect x="28" y="166" width="18" height="6" fill="#5F4B3B" />
+                </g>
+                <polygon points="50,118 86,118 96,112 60,112" fill="#C1A688" />
+                <rect x="50" y="118" width="36" height="54" fill="#A98D72" />
+                <polygon points="60,128 150,128 160,122 70,122" fill="#C1A688" />
+                <rect x="60" y="128" width="90" height="44" fill="#A98D72" />
+                <rect x="70" y="128" width="7" height="30" fill="#5F4B3B" opacity="0.82" />
+                <rect x="86" y="128" width="7" height="34" fill="#5F4B3B" opacity="0.82" />
+                <rect x="102" y="128" width="7" height="30" fill="#5F4B3B" opacity="0.82" />
+                <polygon points="76,122 86,122 96,116 86,116" fill="#5F4B3B" opacity="0.42" />
+                <polygon points="102,122 112,122 122,116 112,116" fill="#5F4B3B" opacity="0.42" />
+                <rect class="leg-static" x="140" y="144" width="14" height="20" fill="#A98D72" />
+                <rect class="leg-static" x="156" y="148" width="12" height="16" fill="#8C7359" />
+                <rect x="140" y="160" width="20" height="12" fill="#F1E6D2" />
+                <rect x="158" y="162" width="18" height="10" fill="#DCCDB3" />
+                <g class="head">
+                  <polygon points="132,98 184,98 194,92 142,92" fill="#C1A688" />
+                  <polygon points="138,82 154,82 164,76 148,76" fill="#C1A688" />
+                  <rect x="138" y="82" width="16" height="16" fill="#A98D72" />
+                  <rect x="142" y="86" width="8" height="9" fill="#D9A79B" />
+                  <polygon points="166,82 182,82 192,76 176,76" fill="#C1A688" />
+                  <rect x="166" y="82" width="16" height="16" fill="#8C7359" />
+                  <rect x="170" y="86" width="8" height="9" fill="#D9A79B" />
+                  <rect x="132" y="98" width="52" height="58" fill="#A98D72" />
+                  <rect x="144" y="98" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="154" y="98" width="5" height="10" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="164" y="98" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="136" y="140" width="14" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <rect x="136" y="148" width="12" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <g class="eye">
+                    <rect x="154" y="120" width="16" height="16" fill="#FFFDF6" />
+                    <rect x="156" y="122" width="12" height="12" fill="#A9BF6B" />
+                    <rect x="160" y="125" width="6" height="6" fill="#2E2B2A" />
+                    <rect x="157" y="123" width="3" height="3" fill="#FFFDF6" />
+                  </g>
+                  <g class="lid">
+                    <rect x="152" y="118" width="20" height="20" fill="#A98D72" />
+                    <path d="M154 130h16" stroke="#5F4B3B" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                  <rect x="164" y="138" width="20" height="18" fill="#F1E6D2" />
+                  <rect x="172" y="140" width="8" height="6" fill="#D98C7E" />
+                  <path d="M176 146v4M172 148l-6 2M180 148l6 2" stroke="#7C5C49" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                </g>
+              </g>
+
+              <!-- 老吴:往后一仰,肚子挺出来,一只爪子搭在肚皮上,一条后腿伸出去 -->
+              <g class="pose pose-lao">
+                <g class="tail">
+                  <rect x="40" y="156" width="14" height="12" fill="#A98D72" />
+                  <rect x="26" y="162" width="14" height="8" fill="#6E5847" />
+                  <rect x="12" y="166" width="14" height="6" fill="#A98D72" />
+                </g>
+                <polygon points="42,124 88,124 98,118 52,118" fill="#C1A688" />
+                <rect x="42" y="124" width="46" height="48" fill="#A98D72" />
+                <polygon points="74,104 126,104 134,98 82,98" fill="#C1A688" />
+                <polygon points="84,172 132,172 126,104 74,104" fill="#A98D72" />
+                <path d="M76 120 L83 166 L90 166 L83 120 Z" fill="#5F4B3B" opacity="0.72" />
+                <path d="M92 116 L99 164 L106 164 L99 116 Z" fill="#5F4B3B" opacity="0.62" />
+                <rect x="112" y="128" width="26" height="44" fill="#F1E6D2" />
+                <polygon points="106,160 150,160 158,155 114,155" fill="#C1A688" />
+                <rect x="106" y="160" width="44" height="12" fill="#A98D72" />
+                <rect x="138" y="162" width="16" height="10" fill="#F1E6D2" />
+                <rect x="98" y="136" width="24" height="12" fill="#A98D72" />
+                <rect x="114" y="136" width="12" height="12" fill="#F1E6D2" />
+                <rect class="leg-static" x="120" y="144" width="12" height="28" fill="#A98D72" />
+                <rect x="120" y="164" width="12" height="8" fill="#F1E6D2" />
+                <g class="head" transform="rotate(-6 126 104)">
+                  <polygon points="100,48 152,48 162,42 110,42" fill="#C1A688" />
+                  <polygon points="106,32 122,32 132,26 116,26" fill="#C1A688" />
+                  <rect x="106" y="32" width="16" height="16" fill="#A98D72" />
+                  <rect x="110" y="36" width="8" height="9" fill="#D9A79B" />
+                  <polygon points="134,32 150,32 160,26 144,26" fill="#C1A688" />
+                  <rect x="134" y="32" width="16" height="16" fill="#8C7359" />
+                  <rect x="138" y="36" width="8" height="9" fill="#D9A79B" />
+                  <rect x="100" y="48" width="52" height="54" fill="#A98D72" />
+                  <rect x="112" y="48" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="122" y="48" width="5" height="10" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="132" y="48" width="5" height="12" fill="#5F4B3B" opacity="0.62" />
+                  <rect x="104" y="90" width="14" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <rect x="104" y="98" width="12" height="4" fill="#5F4B3B" opacity="0.45" />
+                  <g class="eye">
+                    <rect x="124" y="68" width="16" height="16" fill="#FFFDF6" />
+                    <rect x="126" y="70" width="12" height="12" fill="#A9BF6B" />
+                    <rect x="130" y="73" width="6" height="6" fill="#2E2B2A" />
+                    <rect x="127" y="71" width="3" height="3" fill="#FFFDF6" />
+                    <rect x="124" y="68" width="16" height="6" fill="#A98D72" />
+                    <path d="M125 74h14" stroke="#5F4B3B" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                  <rect x="132" y="84" width="20" height="18" fill="#F1E6D2" />
+                  <rect x="140" y="86" width="8" height="6" fill="#D98C7E" />
+                  <path d="M144 92v4M140 94l-6 2M148 94l6 2" stroke="#7C5C49" stroke-width="1.6" stroke-linecap="round" fill="none" />
+                </g>
               </g>
             </svg>
           </span>
@@ -161,6 +265,8 @@ const seat = shallowRef(null)
 const moving = ref(false)
 const sleeping = ref(false)
 const happy = ref(false)
+// 四种样子:走、坐、趴、老吴。老吴是偶尔才摊一次的彩蛋姿势。
+const pose = ref('sit')
 const duration = ref(0)
 const lean = ref(0)
 const blinkDelay = ref('0s')
@@ -228,6 +334,7 @@ function place() {
   moving.value = false
   sleeping.value = false
   lean.value = 0
+  pose.value = 'sit'
   blinkDelay.value = (-Math.random() * 5.6).toFixed(2) + 's'
   seat.value = spot
   schedule(petIdleDelay())
@@ -244,13 +351,15 @@ function walk() {
   if (target == null) return schedule(petIdleDelay())
   const distance = Math.abs(target - spot.y)
   duration.value = petWalkDuration(distance) / 1000
-  lean.value = target > spot.y ? 7 : -7
+  lean.value = target > spot.y ? 6 : -6
+  pose.value = 'walk'
   moving.value = true
   seat.value = { ...spot, y: target }
   walkTimer = setTimeout(() => {
     moving.value = false
     lean.value = 0
     duration.value = 0
+    pose.value = 'sit'
     schedule(petIdleDelay())
   }, petWalkDuration(distance))
 }
@@ -259,20 +368,31 @@ function step() {
   if (!seat.value) return place()
   if (!reduced || reduced.matches || document.hidden || inDeskPlayback()) return hide()
   const roll = Math.random()
-  if (roll < 0.5) walk()
-  else if (roll < 0.62) {
+  if (roll < 0.46) walk()
+  else if (roll < 0.72) {
+    pose.value = 'sit'
+    schedule(petIdleDelay())
+  } else if (roll < 0.86) {
+    pose.value = 'lie'
+    schedule(petIdleDelay())
+  } else if (roll < 0.93) {
+    pose.value = 'lao'
+    schedule(petIdleDelay())
+  } else {
+    pose.value = 'lie'
     sleeping.value = true
     timer = setTimeout(() => {
       sleeping.value = false
       schedule(petIdleDelay())
     }, petSleepMs())
-  } else schedule(petIdleDelay())
+  }
 }
 
-// 摸一下:醒来、蹦两下、冒几颗心,不跳转也不改数据。
+// 摸一下:醒来、坐好、蹦两下、冒几颗心,不跳转也不改数据。
 function pat() {
   if (!seat.value) return
   sleeping.value = false
+  pose.value = 'sit'
   happy.value = true
   clearTimeout(happyTimer)
   happyTimer = setTimeout(() => {
@@ -395,7 +515,8 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
-  animation: pet-bob 3.6s ease-in-out infinite;
+  transform-origin: 50% 92%;
+  animation: pet-breathe 4.4s ease-in-out infinite;
 }
 .pet-svg {
   display: block;
@@ -406,59 +527,90 @@ onBeforeUnmount(() => {
 html.dark .pet-svg {
   filter: brightness(0.9) saturate(0.92);
 }
-.pet-tail,
-.pet-fin,
-.pet-eyes,
-.pet-bow,
-.pet-bubble {
-  transform-box: view-box;
+
+/* 四种样子叠在一起,靠 data-pose 交叉淡化切换,避免硬切 */
+.pose {
+  opacity: 0;
+  transition: opacity 220ms ease-out;
 }
-.pet-tail {
-  transform-origin: 152px 128px;
-  animation: pet-tail 2.6s ease-in-out infinite;
+.desk-pet[data-pose='walk'] .pose-walk,
+.desk-pet[data-pose='sit'] .pose-sit,
+.desk-pet[data-pose='lie'] .pose-lie,
+.desk-pet[data-pose='lao'] .pose-lao {
+  opacity: 1;
 }
-.pet-fin-left {
-  transform-origin: 50px 118px;
-  animation: pet-fin 3.4s ease-in-out infinite;
-}
-.pet-fin-right {
-  transform-origin: 150px 118px;
-  animation: pet-fin 3.4s ease-in-out infinite reverse;
-}
-.pet-eyes {
+
+/* 眨眼:每个姿态各有一只眼睛,统一按随机延时眨 */
+.eye {
   transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 50% 55%;
   animation: pet-blink 5.6s infinite;
   animation-delay: var(--pet-blink-delay, 0s);
 }
-.pet-bow {
-  transform-origin: 70px 52px;
-  animation: pet-bow-sway 4.8s ease-in-out infinite;
+/* 睡觉:趴着的姿态换成闭眼线,眼睛隐掉 */
+.pose-lie .lid {
+  opacity: 0;
+  transition: opacity 240ms ease;
 }
-.pet-bubble {
+.desk-pet.sleeping .pose-lie .eye {
+  opacity: 0;
+}
+.desk-pet.sleeping .pose-lie .lid {
+  opacity: 1;
+}
+.pet-svg .lid {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: pet-bubble 4s ease-in-out infinite;
 }
-.pet-bubble.b2 {
-  animation-delay: -1.3s;
+
+/* 尾巴:每种姿态的根部位置不同,各自指定旋转点 */
+.tail {
+  transform-box: view-box;
 }
-.pet-bubble.b3 {
-  animation-delay: -2.6s;
+.pose-walk .tail {
+  transform-origin: 46px 132px;
+  animation: pet-tail 3s ease-in-out infinite;
 }
-.desk-pet.walking .pet-float {
-  animation-duration: 1.1s;
+.pose-sit .tail {
+  transform-origin: 56px 154px;
+  animation: pet-tail 3.4s ease-in-out infinite;
 }
-.desk-pet.walking .pet-tail {
-  animation-duration: 0.9s;
+.pose-lie .tail {
+  transform-origin: 56px 161px;
+  animation: pet-tail 3.8s ease-in-out infinite;
 }
-.desk-pet.sleeping .pet-float {
-  animation-duration: 6s;
+.pose-lao .tail {
+  transform-origin: 50px 162px;
+  animation: pet-tail 3.2s ease-in-out infinite;
 }
-.desk-pet.sleeping .pet-eyes {
-  animation: none;
-  transform: scaleY(0.08);
+
+/* 走路时四条腿前后摆,身体轻微颠 */
+.leg {
+  transform-box: view-box;
 }
+.leg-hind-far {
+  transform-origin: 86px 140px;
+}
+.leg-front-far {
+  transform-origin: 124px 140px;
+}
+.leg-hind-near {
+  transform-origin: 68px 140px;
+}
+.leg-front-near {
+  transform-origin: 140px 140px;
+}
+.desk-pet[data-pose='walk'] .leg-hind-far,
+.desk-pet[data-pose='walk'] .leg-front-near {
+  animation: pet-step 0.56s ease-in-out infinite alternate;
+}
+.desk-pet[data-pose='walk'] .leg-front-far,
+.desk-pet[data-pose='walk'] .leg-hind-near {
+  animation: pet-step 0.56s ease-in-out infinite alternate-reverse;
+}
+.desk-pet[data-pose='walk'] .pet-float {
+  animation: pet-trot 0.56s ease-in-out infinite alternate;
+}
+
 .desk-pet.happy .pet-float {
   animation: pet-hop 0.38s ease-out 3;
 }
@@ -503,24 +655,40 @@ html.dark .pet-svg {
 }
 .pet-zzz {
   position: absolute;
-  right: 6%;
-  top: 18%;
+  right: 8%;
+  top: 30%;
   font-size: 15px;
   font-weight: 600;
-  color: #6a7bd8;
+  color: #7c6650;
   opacity: 0;
   pointer-events: none;
 }
 .desk-pet.sleeping .pet-zzz {
   animation: pet-zzz 3.2s ease-in-out infinite;
 }
-@keyframes pet-bob {
+@keyframes pet-breathe {
   0%,
   100% {
-    transform: translateY(0);
+    transform: scale(1, 1);
   }
   50% {
-    transform: translateY(-4%);
+    transform: scale(1.008, 1.018);
+  }
+}
+@keyframes pet-trot {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-2.4%);
+  }
+}
+@keyframes pet-step {
+  from {
+    transform: rotate(-11deg);
+  }
+  to {
+    transform: rotate(11deg);
   }
 }
 @keyframes pet-tail {
@@ -529,16 +697,7 @@ html.dark .pet-svg {
     transform: rotate(0deg);
   }
   50% {
-    transform: rotate(-9deg);
-  }
-}
-@keyframes pet-fin {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(8deg);
+    transform: rotate(-7deg);
   }
 }
 @keyframes pet-blink {
@@ -548,35 +707,10 @@ html.dark .pet-svg {
     transform: scaleY(1);
   }
   94% {
-    transform: scaleY(0.08);
+    transform: scaleY(0.12);
   }
   97% {
     transform: scaleY(1);
-  }
-}
-@keyframes pet-bow-sway {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(6deg);
-  }
-}
-@keyframes pet-bubble {
-  0% {
-    opacity: 0;
-    transform: translateY(4px) scale(0.8);
-  }
-  30% {
-    opacity: 0.95;
-  }
-  70% {
-    opacity: 0.8;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(1.05);
   }
 }
 @keyframes pet-hop {
