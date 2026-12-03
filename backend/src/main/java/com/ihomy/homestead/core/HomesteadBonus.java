@@ -30,6 +30,9 @@ public final class HomesteadBonus {
 
     private static final long HOUR_MS = 3600_000L;
 
+    /** 场地整体升级的全局增益:每级 +1bp 经验与稀有(数值刻意压低) */
+    private static final int BUILDING_LEVEL_GLOBAL_BP = 1;
+
     private HomesteadBonus() {
     }
 
@@ -256,10 +259,13 @@ public final class HomesteadBonus {
         if (content == null) {
             return NONE;
         }
-        // action 为空 = 空闲(卖货/看离线上限):只折全局效果(OFFLINE_CAP / SELL_BONUS),不认工具
+        // action 为空 = 空闲(卖货/看离线上限):只折全局效果(OFFLINE_CAP / SELL_BONUS),不认工具。
+        // 怪物不绑生活技能(skill == null),但仍是战斗动作:按 COMBAT 类目命中战斗装备/套装/buff。
         SkillDef skill = action == null ? null : content.skill(action.skill());
         String skillCode = skill == null ? null : skill.code();
-        String kind = skill == null ? EffectKind.TARGET_ALL : skill.kind();
+        String kind = skill == null
+                ? (action != null && action.battle() != null ? EffectKind.TARGET_COMBAT : EffectKind.TARGET_ALL)
+                : skill.kind();
         int speed = 0;
         int xp = 0;
         int yield = 0;
@@ -402,8 +408,73 @@ public final class HomesteadBonus {
                 }
             }
         }
+
+        // 5) 场地整体等级:每升一级都小幅提高经验与稀有获取(全满 25 栋 × 10 级 ≈ +2.5%)
+        int totalBuildingLevels = totalBuildingLevels(content, buildingLevels);
+        xp += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
+        rare += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
+
         return new Bonus(speed, xp, yield, rare, efficiency, sell, capHours,
                 power, taskSpeed, taskDamage).capped();
+    }
+
+    /** 所有场地等级之和(不含未建/越界的行) */
+    private static int totalBuildingLevels(HomesteadContent content, Map<String, Integer> buildingLevels) {
+        if (buildingLevels == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Map.Entry<String, Integer> entry : buildingLevels.entrySet()) {
+            BuildingDef building = content.building(entry.getKey());
+            if (building == null || entry.getValue() == null || entry.getValue() <= 0) {
+                continue;
+            }
+            total += Math.min(entry.getValue(), building.maxLevel());
+        }
+        return total;
+    }
+
+    /**
+     * 七维场地给对应战斗职业的经验加成(场地 XP 效果 × 等级)。
+     * 战斗结算按这一维放大职业经验,和上面按动作聚合的 Bonus 分开算(动作处没有七维维度)。
+     */
+    public static Map<String, Integer> professionXpBp(HomesteadContent content, Map<String, Integer> buildingLevels) {
+        Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        if (content == null || buildingLevels == null) {
+            return out;
+        }
+        for (Map.Entry<String, Integer> entry : buildingLevels.entrySet()) {
+            BuildingDef building = content.building(entry.getKey());
+            if (building == null || entry.getValue() == null || entry.getValue() <= 0) {
+                continue;
+            }
+            int level = Math.min(entry.getValue(), building.maxLevel());
+            for (BuildingDef.EffectDef effect : building.effects()) {
+                if (EffectKind.XP.equals(effect.kind()) && HomesteadProfessions.CODES.contains(effect.target())) {
+                    out.merge(effect.target(), effect.bp() * level, Integer::sum);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 七维场地每升一级给对应维度 +1 有效等级(战斗 HP/攻击/战斗等级都跟着涨) */
+    public static Map<String, Integer> professionLevelBonus(HomesteadContent content,
+                                                            Map<String, Integer> buildingLevels) {
+        Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        if (content == null || buildingLevels == null) {
+            return out;
+        }
+        for (Map.Entry<String, Integer> entry : buildingLevels.entrySet()) {
+            BuildingDef building = content.building(entry.getKey());
+            if (building == null || building.skill() == null || entry.getValue() == null || entry.getValue() <= 0
+                    || !HomesteadProfessions.CODES.contains(building.skill())) {
+                continue;
+            }
+            int level = Math.min(entry.getValue(), building.maxLevel());
+            out.merge(building.skill(), level, Integer::sum);
+        }
+        return out;
     }
 
     /** 当前穿戴已触发(件数够)的套装档位,按内容表顺序 */

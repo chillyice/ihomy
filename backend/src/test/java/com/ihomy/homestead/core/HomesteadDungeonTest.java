@@ -25,7 +25,7 @@ class HomesteadDungeonTest {
             }
             assertEquals(List.of(region.boss()), order.getLast(), "第十波首领独自压阵");
             order.forEach(targets::addAll);
-            assertNotNull(content.item(region.skill()+"_SHARD_"+region.tier()));
+            assertNotNull(content.item(region.shard()), "地图碎片:" + region.code());
         }
         assertEquals(45, targets.size());
         for (String target : targets) assertNotNull(content.action(target).battle());

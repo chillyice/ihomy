@@ -34,11 +34,15 @@ final class HomesteadProductionRules {
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM", QuestDef.TASK_CRYSTAL));
 
         for (ActionDef action : content.actions()) {
-            if (action.battle() != null) collect(trophies, action.yields());
             if (action.inputs().isEmpty()) collect(raw, action.yields());
             if (lines.containsKey(action.skill())) collect(prepared, action.yields());
-            if (!"SALVAGE".equals(action.skill()) && action.battle() == null) collect(household, action.inputs());
+            if (!"SALVAGE".equals(action.skill())) collect(household, action.inputs());
             collect(used, action.inputs());
+        }
+        // 怪物独立成表:战利品口径不变,巡逻怪吃掉的弹药同样要算「有用途」
+        for (ActionDef monster : content.monsters()) {
+            collect(trophies, monster.yields());
+            collect(used, monster.inputs());
         }
         for (String skill : List.of("COOKING", "BREWING", "ALCHEMY")) {
             var jobs = content.actionsOf(skill);
@@ -85,7 +89,7 @@ final class HomesteadProductionRules {
                 throw new IllegalStateException("稀有物缺少使用或装备配方: " + item.code());
             }
         }
-        HomesteadDungeon.all().forEach(r -> trophies.add(r.skill() + "_SHARD_" + r.tier()));
+        HomesteadDungeon.all().forEach(r -> trophies.add(r.shard()));
         trophies.removeIf(code -> household.contains(code) && crafted.contains(code));
         if (!trophies.isEmpty()) throw new IllegalStateException("怪物素材缺少生活或装备配方: " + trophies);
     }
@@ -109,7 +113,7 @@ final class HomesteadProductionRules {
     private static void validateDungeons(HomesteadContent content) {
         Set<String> bestiary = new HashSet<>();
         for (var dungeon : HomesteadDungeon.all()) {
-            String shardCode = dungeon.skill() + "_SHARD_" + dungeon.tier();
+            String shardCode = dungeon.shard();
             var boss = content.action(dungeon.boss());
             if (content.item(shardCode) == null || boss == null || boss.battle() == null
                     || !ActionDef.BATTLE_BOSS.equals(boss.battle().kind())
@@ -121,8 +125,8 @@ final class HomesteadProductionRules {
                 throw new IllegalStateException("副本怪物数量有误: " + dungeon.code());
             }
             for (String code : pool) {
-                var action = content.action(code);
-                if (action == null || !dungeon.skill().equals(action.skill()) || action.battle() == null
+                var action = content.monster(code);
+                if (action == null || action.battle() == null
                         || action.yields().isEmpty() || action.rares().isEmpty() || !bestiary.add(code)) {
                     throw new IllegalStateException("副本怪物来源有误: " + code);
                 }

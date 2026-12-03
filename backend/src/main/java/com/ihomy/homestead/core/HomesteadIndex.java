@@ -21,8 +21,10 @@ public final class HomesteadIndex {
                                HomesteadContent content) {
         long score = 0;
         if (levelBySkill != null) {
-            for (Integer level : levelBySkill.values()) {
-                if (level != null && level > 0) {
+            for (Map.Entry<String, Integer> entry : levelBySkill.entrySet()) {
+                Integer level = entry.getValue();
+                // 旧存档可能还留着已下线技能的等级行,不计入指数
+                if (level != null && level > 0 && content.skill(entry.getKey()) != null) {
                     score += (long) level * HomesteadConst.INDEX_LEVEL_POINTS;
                 }
             }

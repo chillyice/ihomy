@@ -151,11 +151,23 @@ class HomesteadBonusTest {
         HomesteadBonus.Bonus wood = HomesteadBonus.resolve(
                 CONTENT, CONTENT.action("PICK_TWIG"), 0, List.of(), levels);
         assertEquals(1250 + 240, wood.speedBp());
-        assertEquals(900, wood.xpBp());
+        // 7 级场地整体再给 +7bp 经验与稀有(每级 1bp)
+        assertEquals(900 + 7, wood.xpBp());
+        assertEquals(7, wood.rareBp());
         HomesteadBonus.Bonus cook = HomesteadBonus.resolve(
                 CONTENT, CONTENT.action("COOK_RICE"), 0, List.of(), levels);
         assertEquals(240, cook.speedBp());
-        assertEquals(0, cook.xpBp());
+        assertEquals(7, cook.xpBp());
+    }
+
+    @Test
+    void sevenDimensionBuildingsRaiseLevelAndXpShareOnlyForTheirDimension() {
+        Map<String, Integer> levels = Map.of("VITALITY", 3, "MELEE", 10);
+        assertEquals(Map.of("VITALITY", 3, "MELEE", 10), HomesteadBonus.professionLevelBonus(CONTENT, levels));
+        assertEquals(Map.of("VITALITY", 60, "MELEE", 200), HomesteadBonus.professionXpBp(CONTENT, levels));
+        Map<String, Integer> over = Map.of("VITALITY", 99);
+        assertEquals(Map.of("VITALITY", 10), HomesteadBonus.professionLevelBonus(CONTENT, over), "加成按场地满级封顶");
+        assertEquals(Map.of("VITALITY", 200), HomesteadBonus.professionXpBp(CONTENT, over));
     }
 
     @Test

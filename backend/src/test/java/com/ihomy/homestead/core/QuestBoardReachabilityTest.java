@@ -1,6 +1,5 @@
 package com.ihomy.homestead.core;
 
-import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.EquipmentDef.Attrs;
 import com.ihomy.homestead.content.HomesteadContent;
@@ -35,31 +34,35 @@ class QuestBoardReachabilityTest {
                         new HomesteadDuel.Loadout(AttackType.BOW, new Attrs(15,12,20)),
                         new HomesteadDuel.Loadout(AttackType.FIRE, new Attrs(220,180,1200)))) {
                     var access = new QuestAccess(CONTENT,levels,sites,gear, a -> 0);
-                    var obtainable = renewableAt(level, sites, gear);
+                    var obtainable = renewableAt(level, sites);
                     for (int nonce = 0; nonce < 24; nonce++) {
                         var q = QuestBoard.generate(CONTENT,CONTENT.questContent(),83,10,nonce % 6,nonce,access,false,0);
                         assertNotNull(q);
                         var action = CONTENT.action(q.action());
+                        assertNotNull(action, q.action());
+                        if (QuestDef.TYPE_HUNT.equals(q.type())) {
+                            // 讨伐单挂地图:怪物独立于技能,只校验地图归属与当前战力打得过
+                            var map = HomesteadDungeon.get(q.targetCode());
+                            assertNotNull(map, "讨伐单应挂一张真实地图:" + q.targetCode());
+                            assertTrue(map.contains(action.code()), action.code() + " 不属于 " + map.code());
+                            assertTrue(access.expectedDamage(action) > 0, action.code());
+                            assertTrue(q.target() >= q.hits(), "HP 目标应不小于场数");
+                            if (map.boss().equals(action.code())) assertEquals(1, q.hits(), "首领只打一场");
+                            kinds.add(q.type());
+                            continue;
+                        }
                         var skill = CONTENT.skill(action.skill());
                         assertNotEquals(SkillDef.KIND_SERVICE, skill.kind());
                         assertTrue(action.level() <= level);
                         assertTrue(action.inputs().stream().allMatch(input -> obtainable.contains(input.item())), action.code());
                         assertTrue(!action.needsBuilding() || sites.getOrDefault(action.requireBuilding(),0) >= action.requireBuildingLevel());
-                        int band = SkillDef.KIND_COMBAT.equals(skill.kind())
-                                ? Math.max(1, HomesteadProfessions.migrate(level, gear.weapon()).combatLevel()) : level;
-                        assertTrue(HomesteadTier.of(action.level()) >= HomesteadTier.of(band) - 1);
+                        assertTrue(HomesteadTier.of(action.level()) >= HomesteadTier.of(level) - 1);
                         var template = CONTENT.questContent().templates().stream().filter(t -> t.code().equals(q.code())).findFirst().orElseThrow();
                         assertTrue(template.minLevel() <= level);
                         if (QuestDef.TYPE_DELIVER.equals(q.type())) {
                             assertEquals(Math.clamp((q.minutes() * 36L + action.seconds() - 1) / action.seconds(),1,40),q.target());
                             assertTrue(obtainable.contains(q.item()), q.item());
                             if (HomesteadTier.of(level) < 3) assertEquals(SkillDef.KIND_GATHER, skill.kind());
-                        }
-                        if (QuestDef.TYPE_HUNT.equals(q.type())) {
-                            int damage = winningDamage(action, level, gear);
-                            assertTrue(damage > 0, action.code());
-                            assertEquals(damage * q.hits(),q.target());
-                            if (QuestBoard.isDungeonBoss(action.code())) assertEquals(1, q.hits());
                         }
                         kinds.add(q.type());
                     }
@@ -69,10 +72,9 @@ class QuestBoardReachabilityTest {
         assertEquals(Set.of("DELIVER","PRACTICE","HUNT","REFINE"), kinds);
     }
 
-    private static Set<String> renewableAt(int level, Map<String, Integer> sites, HomesteadDuel.Loadout gear) {
+    private static Set<String> renewableAt(int level, Map<String, Integer> sites) {
         var sources = CONTENT.actions().stream()
                 .filter(a -> a.level() <= level && (!a.needsBuilding() || sites.getOrDefault(a.requireBuilding(), 0) >= a.requireBuildingLevel()))
-                .filter(a -> a.battle() == null || winningDamage(a, level, gear) > 0)
                 .toList();
         Set<String> items = new HashSet<>();
         boolean changed;
@@ -84,17 +86,6 @@ class QuestBoardReachabilityTest {
             }
         } while (changed);
         return items;
-    }
-
-    private static int winningDamage(ActionDef action, int level, HomesteadDuel.Loadout gear) {
-        var defeated = new java.util.ArrayList<Long>();
-        long hp = HomesteadDuel.maxHp(level, gear);
-        for (int i = 0; i < 3; i++) {
-            long seed = HomesteadEngine.roll(0xab31L, HomesteadEngine.actionHash(action.code()), i);
-            var fight = HomesteadDuel.fight(action.battle(), level, gear, 0, seed, hp, hp, false, missing -> 0);
-            if (fight.won()) defeated.add(fight.damage());
-        }
-        return defeated.size() >= 2 ? (int) defeated.stream().mapToLong(Long::longValue).average().orElseThrow() : 0;
     }
 
     @Test

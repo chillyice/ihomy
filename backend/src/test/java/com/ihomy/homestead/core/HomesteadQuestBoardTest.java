@@ -1,7 +1,9 @@
 package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.QuestDef;
 import org.junit.jupiter.api.Test;
 
@@ -50,24 +52,29 @@ class HomesteadQuestBoardTest {
     }
 
     @Test
-    void combatBlockChangesOnlyCommonOffersFromTheChosenSchool() {
+    void combatBlockChangesOnlyHuntOffersFromTheChosenMap() {
         var levels = new HashMap<>(LEVELS);
         levels.replaceAll((code, level) -> 150);
-        var access = new QuestAccess(CONTENT, levels, BUILDINGS, HomesteadDuel.Loadout.UNARMED, a -> 0);
+        var gear = new HomesteadDuel.Loadout(AttackType.SLASH, EquipmentDef.Attrs.ZERO,
+                HomesteadProfessions.migrate(150, AttackType.SLASH));
+        var access = new QuestAccess(CONTENT, levels, BUILDINGS, gear, a -> 0);
+        var maps = access.huntMaps(CONTENT);
+        assertFalse(maps.isEmpty(), "满级应至少有一张打得过的地图");
+        String mapCode = maps.getFirst().code();
         int matched = 0;
-        for (int nonce = 0; nonce < 200; nonce++) {
+        for (int nonce = 0; nonce < 400; nonce++) {
             var original = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, false, 5);
-            var filtered = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, true, 5, "WARD");
-            if (original != null && "WARD".equals(original.skill()) && QuestBoard.RARITY_COMMON.equals(original.rarity())) {
+            var filtered = QuestBoard.generate(CONTENT, QUESTS, 7, 20600, 0, nonce, access, true, 5, mapCode);
+            if (original != null && QuestDef.TYPE_HUNT.equals(original.type())
+                    && mapCode.equals(original.targetCode()) && QuestBoard.RARITY_COMMON.equals(original.rarity())) {
                 matched++;
                 assertNotNull(filtered);
-                assertEquals("WARD", filtered.skill());
-                assertEquals(QuestBoard.RARITY_FINE, filtered.rarity());
+                assertNotEquals(mapCode, filtered.targetCode(), "被屏蔽的地图不应再出讨伐单");
             } else {
                 assertEquals(original, filtered);
             }
         }
-        assertTrue(matched > 0);
+        assertTrue(matched > 0, "应能采到被屏蔽地图的普通讨伐单");
     }
 
     @Test
@@ -124,9 +131,11 @@ class HomesteadQuestBoardTest {
                 assertNull(quest.item(), "非交付任务不带交付物");
             }
             if (QuestDef.TYPE_HUNT.equals(quest.type())) {
+                assertNotNull(HomesteadDungeon.get(quest.targetCode()), "讨伐单应挂一张真实地图:" + quest.targetCode());
                 assertTrue(quest.hits() >= 1 && quest.hits() <= 400, "讨伐场数应夹在 1..400");
                 assertTrue(quest.target() >= quest.hits(), "HP 目标应不小于场数(战力至少 1)");
             } else {
+                assertNull(HomesteadDungeon.get(quest.targetCode()), "杂务委托不挂地图:" + quest.targetCode());
                 assertEquals(0, quest.hits(), "非讨伐任务不带场数");
                 assertTrue(quest.target() >= 1 && quest.target() <= 400, "目标次数应夹在 1..400");
             }

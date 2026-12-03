@@ -3496,7 +3496,7 @@ DROP TABLE IF EXISTS `game_homestead_skill`;
 CREATE TABLE `game_homestead_skill` (
   `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
-  `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码(14 门,见 content/homestead/skills.json)',
+  `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码(19 门,见 content/homestead/skills.json)',
   `level`      INT         NOT NULL DEFAULT 1 COMMENT '当前等级(1–150)',
   `xp`         BIGINT      NOT NULL DEFAULT 0 COMMENT '当前等级内经验(满级后不再增长)',
   `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
@@ -3601,14 +3601,12 @@ CREATE TABLE `game_homestead_loadout` (
   `slot_index` INT           NOT NULL COMMENT '预设序号(1–50,1/2 建号即有,3 起铜板解锁)',
   `name`       VARCHAR(24)   NOT NULL DEFAULT '' COMMENT '预设名(空则前端按序号展示)',
   `payload`    VARCHAR(1024) NOT NULL DEFAULT '' COMMENT '穿戴快照(HEAD:蓝本编码,RING_A:15;数字=旧实例 id;空串=空预设)',
-  `bind_skill` VARCHAR(24)   NULL COMMENT '绑定的技能编码(NULL=不自动换装,一门技能只归一套)',
   `combat_skills` JSON       DEFAULT NULL COMMENT '技能栏快照(流派→slots/triggers;NULL=不随配装切换)',
   `created_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
   `updated_at` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_user_index` (`user_id`, `slot_index`),
-  UNIQUE KEY `uk_user_bind` (`user_id`, `bind_skill`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活换装预设(最多 50 套,可绑技能自动换装)';
+  UNIQUE KEY `uk_user_index` (`user_id`, `slot_index`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活换装预设(最多 50 套,开打前手动切换)';
 
 DROP TABLE IF EXISTS `game_homestead_expedition`;
 CREATE TABLE `game_homestead_expedition` (
@@ -3677,7 +3675,7 @@ CREATE TABLE `game_homestead_quest_state` (
   `quest_code`     VARCHAR(24) DEFAULT NULL COMMENT '任务模板编码(Q_DELIVER_C 等,见 quests.json)',
   `type`           VARCHAR(12) DEFAULT NULL COMMENT '任务类型(DELIVER/PRACTICE/HUNT/REFINE)',
   `rarity`         VARCHAR(12) DEFAULT NULL COMMENT '任务品质(COMMON/FINE/RARE/EPIC)',
-  `skill`          VARCHAR(16) DEFAULT NULL COMMENT '目标技能编码',
+  `target_code`    VARCHAR(24) DEFAULT NULL COMMENT '归属编码(讨伐存地图码,其余存技能码)',
   `action_code`    VARCHAR(32) DEFAULT NULL COMMENT '目标动作编码',
   `item_code`      VARCHAR(24) DEFAULT NULL COMMENT '交付物编码(仅 DELIVER)',
   `target`         INT         NOT NULL DEFAULT 0 COMMENT '目标值(次数/件数/累计伤害)',
@@ -3686,7 +3684,7 @@ CREATE TABLE `game_homestead_quest_state` (
   `coins`          BIGINT      NOT NULL DEFAULT 0 COMMENT '奖励铜板(接取时锁定)',
   `tokens`         INT         NOT NULL DEFAULT 0 COMMENT '奖励任务凭证',
   `progress`       INT         NOT NULL DEFAULT 0 COMMENT '已完成进度(结算累计,不跨格共享)',
-  `blocked_skill` VARCHAR(16) DEFAULT NULL,
+  `blocked_code`   VARCHAR(24) DEFAULT NULL COMMENT '屏蔽的归属编码(地图码或技能码,NULL=按牌面档位)',
   `blocked`        TINYINT     NOT NULL DEFAULT 0 COMMENT '此格已用屏蔽牌(不再出杂务)',
   `cooldown_until` DATETIME(3) DEFAULT NULL COMMENT '冷却结束时刻(领取/放弃后开始计时)',
   `accepted_at`    DATETIME(3) DEFAULT NULL COMMENT '接取时刻',

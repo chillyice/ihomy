@@ -407,15 +407,6 @@ public class HomesteadController {
         return Result.success(homesteadService.createLoadout(user.getUserId(), user.getFamilyId(), opId));
     }
 
-    @Operation(summary = "给配装绑定技能(开工该技能时自动换这套)")
-    @PostMapping("/loadout/bind")
-    public Result<Map<String, Object>> bindLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
-                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
-        LoginUser user = current();
-        return Result.success(homesteadService.bindLoadout(
-                user.getUserId(), user.getFamilyId(), dto.indexOrOne(), dto.getSkill(), opId));
-    }
-
     @Operation(summary = "派遣一趟探险")
     @PostMapping("/expedition/start")
     public Result<Map<String, Object>> startExpedition(@RequestBody @Valid HomesteadExpeditionDTO dto,
@@ -522,7 +513,7 @@ public class HomesteadController {
                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.blockQuest(
-                user.getUserId(), user.getFamilyId(), dto.getSlot(), dto.getSkill(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getSlot(), dto.getTargetCode(), opId));
     }
 
     @Operation(summary = "领取任务福袋")

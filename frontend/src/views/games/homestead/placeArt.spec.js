@@ -5,11 +5,13 @@ import { placeArt } from './placeArt'
 const load = (file) =>
   JSON.parse(readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/' + file, import.meta.url), 'utf8'))
 const codes = (rows) => rows.map((row) => row.code)
+/** 已下线三场地(狩猎小屋/瞭望台/祭坛)的美术位保留,免得以后想复用还要重画 */
+const KEPT_ASSETS = ['HUNTING_LODGE', 'WATCHTOWER', 'ALTAR']
 
 describe('homestead place and combat attribute illustrations', () => {
   it('covers the gathering, expedition, battle, yard and attribute catalogs', () => {
-    const regions = load('actions.json')
-      .actions.filter((row) => row.battle && row.code.includes('_BOSS_'))
+    const regions = load('monsters.json')
+      .monsters.filter((row) => row.code.includes('_BOSS_'))
       .map((row) => row.code.replace('_BOSS_', '_'))
     const expected = [
       ...codes(load('zones.json').zones),
@@ -18,8 +20,10 @@ describe('homestead place and combat attribute illustrations', () => {
       ...regions.map((code) => code + '_DEEP'),
       ...codes(load('buildings.json').buildings),
       ...codes(load('professions.json')),
+      ...KEPT_ASSETS,
     ]
-    expect(Object.keys(placeArt).sort()).toEqual(expected.sort())
+    // 七维场地与七维职业共用同一组码,去重后按唯一键比对
+    expect(Object.keys(placeArt).sort()).toEqual([...new Set(expected)].sort())
   })
 
   it('gives every entry a distinct cell in a 4 by 4 sheet', () => {

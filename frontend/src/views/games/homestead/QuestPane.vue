@@ -89,16 +89,16 @@
           {{ $t(row.nonce >= 4 ? 'games.homestead.quest.refreshCapped' : 'games.homestead.quest.refresh', { n: row.refreshCost }) }}
         </button>
         <button
-          v-if="!row.blocked && questInfo.blocks < questInfo.blockMax && (!row.combatSkill || questInfo.combatBlock)"
+          v-if="!row.blocked && questInfo.blocks < questInfo.blockMax && (!row.map || questInfo.combatBlock)"
           type="button"
           class="hs-mini"
           :disabled="busy || questInfo.taskToken < row.blockCost"
-          @click="blockQuest(row.slot, row.combatSkill)"
+          @click="blockQuest(row.slot, row.map ? row.map.code : '')"
         >
           {{
-            $t(row.combatSkill ? 'games.homestead.quest.blockCombat' : 'games.homestead.quest.block', {
+            $t(row.map ? 'games.homestead.quest.blockMap' : 'games.homestead.quest.block', {
               n: row.blockCost,
-              skill: row.combatSkill ? $t('games.homestead.quest.schools.' + row.combatSkill) : '',
+              map: row.map ? row.map.name : '',
             })
           }}
         </button>

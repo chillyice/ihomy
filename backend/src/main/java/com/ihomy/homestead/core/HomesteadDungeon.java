@@ -7,16 +7,17 @@ import com.ihomy.homestead.content.BattleDifficulty;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Monster codes reference the same actions, defenses and loot tables as combat work. */
+/** 地图只引用怪物码、防御与掉落表,不再绑定任何生活技能。 */
 public final class HomesteadDungeon {
     private HomesteadDungeon() {}
 
     /**
      * 一张战斗地图。普通区域一轮十波(前九波 2~5 只小怪、第十波首领)按轮收 15*tier²;
      * 深处沿用地区排名，门票、敌人强度和奖励单独计算。
+     * shard 是首领必掉的碎片码,由内容显式给出,不再按技能拼。
      */
-    public record Region(String code, String name, String nameEn, String skill, int tier, int rank,
-                         List<String> monsters, String boss, int toughBp, boolean deep) {
+    public record Region(String code, String name, String nameEn, int tier, int rank,
+                         List<String> monsters, String boss, String shard, int toughBp, boolean deep) {
         public Region {
             monsters = monsters == null ? List.of() : List.copyOf(monsters);
         }
@@ -26,10 +27,12 @@ public final class HomesteadDungeon {
         public int difficultyBp(int factorBp) { return (int) ((long) toughBp * factorBp / 10000); }
     }
 
-    private static Region region(String skill, int tier, String name, String en, String... monsters) {
-        int rank = tier + List.of("HUNT", "WARD", "EXORCISE").indexOf(skill);
-        return new Region(skill + "_" + tier, name, en, skill, tier, rank,
-                List.of(monsters), skill + "_BOSS_" + tier, 10000, false);
+    /** 地图编码沿用 HUNT/WARD/EXORCISE_阶 的历史命名(只是地名),这三个词不再对应技能。 */
+    private static Region region(String legacy, int tier, String name, String en, String... monsters) {
+        int rank = tier + List.of("HUNT", "WARD", "EXORCISE").indexOf(legacy);
+        String code = legacy + "_" + tier;
+        return new Region(code, name, en, tier, rank, List.of(monsters),
+                legacy + "_BOSS_" + tier, legacy + "_SHARD_" + tier, 10000, false);
     }
     private static final List<Region> REGIONS = List.of(
         region("HUNT",1,"青篱猎径","Hedgerow trail","HUNT_RABBIT","SHOOT_PHEASANT","TRACK_DEER","FIGHT_WOLF"),
@@ -52,8 +55,7 @@ public final class HomesteadDungeon {
         // 高阶蓝本和配件有更高的强化收益，深处按九档逐渐拉开；外图沿用各自的怪物强度。
         int toughBp = FIRST_DEPTH_BP + (LAST_DEPTH_BP - FIRST_DEPTH_BP) * step * step * step / (8 * 8 * 8);
         return new Region(base.code() + "_DEEP", base.name() + "·深处", base.nameEn() + " Depths",
-                base.skill(), base.tier(), base.rank(),
-                base.monsters(), base.boss(), toughBp, true);
+                base.tier(), base.rank(), base.monsters(), base.boss(), base.shard(), toughBp, true);
     }
 
     public static long waveXp(ActionDef lead, int count) {

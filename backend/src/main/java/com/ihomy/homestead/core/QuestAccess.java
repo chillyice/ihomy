@@ -15,7 +15,6 @@ import java.util.function.ToIntFunction;
 /** One player's renewable inputs and viable opponents, shared by all slots in a board snapshot. */
 public final class QuestAccess {
     private final Map<String,Integer> levels;
-    private final Set<String> combatSkills;
     private final Set<String> reachable = new HashSet<>();
     private final List<ActionDef> unlocked;
     private final Map<String, Integer> winDamage = new HashMap<>();
@@ -27,8 +26,6 @@ public final class QuestAccess {
                        HomesteadDuel.Loadout gear, ToIntFunction<ActionDef> powerBp) {
         this.levels = Map.copyOf(levels);
         this.gear = gear.atLevel(levels.values().stream().mapToInt(Integer::intValue).max().orElse(1));
-        this.combatSkills = content.skills().stream().filter(s -> SkillDef.KIND_COMBAT.equals(s.kind()))
-                .map(SkillDef::code).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.powerBp = powerBp;
         this.maxHp = HomesteadDuel.maxHp(this.gear);
         unlocked = content.actions().stream()
@@ -46,8 +43,12 @@ public final class QuestAccess {
     }
 
     public int level(String skill) {
-        int level = levels.getOrDefault(skill, 1);
-        return combatSkills.contains(skill) ? Math.min(level, Math.max(1, gear.professions().combatLevel())) : level;
+        return levels.getOrDefault(skill, 1);
+    }
+
+    /** 战斗等级:七维聚合(含七维场地的等级加成),讨伐委托与怪物胜率都按它算 */
+    public int combatLevel() {
+        return Math.max(1, gear.professions().combatLevel());
     }
 
     private boolean hasInputs(ActionDef action) {
@@ -62,7 +63,7 @@ public final class QuestAccess {
             int bonus = powerBp.applyAsInt(action);
             for (int i = 0; i < 3; i++) {
                 long seed = HomesteadEngine.roll(0xab31L, HomesteadEngine.actionHash(code), i);
-                var result = HomesteadDuel.fight(action.battle(), level(action.skill()), gear, bonus, seed,
+                var result = HomesteadDuel.fight(action.battle(), combatLevel(), gear, bonus, seed,
                         maxHp, maxHp, false, ignored -> 0L);
                 if (result.won()) {
                     wins++;
@@ -73,16 +74,33 @@ public final class QuestAccess {
         });
     }
 
+    /** 能出讨伐单的地图:至少有一只怪在当前战斗等级下打得过 */
+    public List<HomesteadDungeon.Region> huntMaps(HomesteadContent content) {
+        return HomesteadDungeon.all().stream()
+                .filter(region -> !huntMonsters(content, region).isEmpty())
+                .toList();
+    }
+
+    /** 地图里当前打得过的怪(三次模拟胜两场),首领与普通怪都算 */
+    public List<ActionDef> huntMonsters(HomesteadContent content, HomesteadDungeon.Region region) {
+        List<String> codes = new java.util.ArrayList<>(region.monsters());
+        codes.add(region.boss());
+        List<ActionDef> out = new java.util.ArrayList<>();
+        for (String code : codes) {
+            ActionDef monster = content.monster(code);
+            if (monster != null && expectedDamage(monster) > 0) {
+                out.add(monster);
+            }
+        }
+        return out;
+    }
+
     public List<ActionDef> options(HomesteadContent content, SkillDef skill, String type) {
         int band = HomesteadTier.of(level(skill.code()));
         return unlocked.stream().filter(a -> a.skill().equals(skill.code()))
                 .filter(a -> a.level() <= level(skill.code()))
                 .filter(a -> HomesteadTier.of(a.level()) >= band - 1)
                 .filter(this::hasInputs)
-                .filter(a -> !QuestDef.TYPE_HUNT.equals(type) || a.battle() != null
-                        && HomesteadDungeon.all().stream().anyMatch(r -> r.skill().equals(skill.code())
-                                && r.contains(a.code()))
-                        && expectedDamage(a) > 0)
                 .filter(a -> {
                     if (!QuestDef.TYPE_DELIVER.equals(type)) return true;
                     var item = QuestBoard.deliverableOf(content, a);

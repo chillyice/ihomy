@@ -31,7 +31,8 @@ public class HomesteadQuestState {
     private String questCode;
     private String type;
     private String rarity;
-    private String skill;
+    /** 归属编码:讨伐单存地图码,其它存生活技能码 */
+    private String targetCode;
     private String actionCode;
     private String itemCode;
     /** 目标值(次数/件数/累计伤害) */
@@ -44,7 +45,8 @@ public class HomesteadQuestState {
     private Integer progress;
     /** 此格已用屏蔽牌(不再出杂务) */
     private Integer blocked;
-    private String blockedSkill;
+    /** 屏蔽的归属编码(地图码或技能码) */
+    private String blockedCode;
     private LocalDateTime cooldownUntil;
     private LocalDateTime acceptedAt;
     private LocalDateTime updatedAt;

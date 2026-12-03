@@ -14,8 +14,13 @@ final class HomesteadItemTiers {
     private final Map<String, Integer> tiers = new HashMap<>();
     private final Map<String, List<String>> pools = new HashMap<>();
 
-    HomesteadItemTiers(List<SkillDef> skills, List<ItemDef> items, List<ActionDef> actions) {
-        validateRecipeAccess(actions);
+    HomesteadItemTiers(List<SkillDef> skills, List<ItemDef> items, List<ActionDef> actions,
+                       List<ActionDef> monsters) {
+        List<ActionDef> all = new ArrayList<>(actions);
+        if (monsters != null) {
+            all.addAll(monsters);
+        }
+        validateRecipeAccess(all);
         Set<String> rawSkills = new HashSet<>();
         for (SkillDef skill : skills) {
             if (SkillDef.KIND_GATHER.equals(skill.kind()) || SkillDef.KIND_COMBAT.equals(skill.kind())) {
@@ -24,12 +29,14 @@ final class HomesteadItemTiers {
         }
         Set<String> raw = new HashSet<>();
         Set<String> produced = new HashSet<>();
-        for (ActionDef action : actions) {
+        for (ActionDef action : all) {
             int tier = HomesteadTier.of(action.level());
+            // 怪物不绑技能(skill == null):不耗材的怪物与采集动作一样直接产原料
+            boolean rawSource = action.skill() == null || rawSkills.contains(action.skill());
             for (ActionDef.ItemAmount output : action.yields()) {
                 produced.add(output.item());
                 tiers.merge(output.item(), tier, Math::min);
-                if (!action.consumesMaterials() && rawSkills.contains(action.skill())) {
+                if (!action.consumesMaterials() && rawSource) {
                     raw.add(output.item());
                 }
             }

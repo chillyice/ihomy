@@ -136,7 +136,7 @@ class HomesteadConstructionTest {
     void dungeonRoundSettlesImmediatelyAndAReplayCannotChargeOrPayTwice() {
         HomesteadSkill hunter = new HomesteadSkill();
         hunter.setUserId(USER);
-        hunter.setSkillCode("HUNT");
+        hunter.setSkillCode("WOOD");
         hunter.setLevel(150);
         hunter.setXp(0L);
         when(skills.selectList(any())).thenReturn(List.of(hunter));
@@ -176,7 +176,7 @@ class HomesteadConstructionTest {
     @Test
     void firstLevelCanEnterTheDepthsAtTripleFeeAndTripleClearPay() {
         HomesteadSkill hunter = new HomesteadSkill();
-        hunter.setSkillCode("HUNT");
+        hunter.setSkillCode("WOOD");
         hunter.setLevel(1);
         when(skills.selectList(any())).thenReturn(List.of(hunter));
         var report = (com.ihomy.homestead.core.HomesteadCampaign.Report)
@@ -199,7 +199,7 @@ class HomesteadConstructionTest {
     @Test
     void singleChallengeSettlesAtOnceAndKeepsTheRareCounterRunning() {
         var hunter = new HomesteadSkill();
-        hunter.setSkillCode("HUNT");
+        hunter.setSkillCode("WOOD");
         hunter.setLevel(150);
         var action = content.action("HUNT_RABBIT");
         var drop = action.rares().getFirst();

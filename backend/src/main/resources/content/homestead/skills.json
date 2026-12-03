@@ -308,39 +308,6 @@
       "line": "WOOD"
     },
     {
-      "code": "HUNT",
-      "name": "狩猎",
-      "name_en": "Hunting",
-      "kind": "COMBAT",
-      "icon": "🏹",
-      "desc": "野兔、雉鸡、鹿与狼，一路追到龙鳞，凭战力分胜负。",
-      "desc_en": "Rabbits, pheasants, deer and wolves, all the way to dragon scales.",
-      "group": "combat",
-      "sort": 0
-    },
-    {
-      "code": "WARD",
-      "name": "守夜",
-      "name_en": "Night Watch",
-      "kind": "COMBAT",
-      "icon": "🏮",
-      "desc": "巡更守谷、斗山魈镇夜哭，灯火不灭就有人守。",
-      "desc_en": "Patrols, granary watches and keeping the lamps burning.",
-      "group": "combat",
-      "sort": 1
-    },
-    {
-      "code": "EXORCISE",
-      "name": "驱邪",
-      "name_en": "Exorcism",
-      "kind": "COMBAT",
-      "icon": "🧿",
-      "desc": "净宅破煞、收妖渡幽，桃木剑与朱砂镇到九幽。",
-      "desc_en": "Purify houses, capture demons and seal the nine nethers.",
-      "group": "combat",
-      "sort": 2
-    },
-    {
       "code": "ALCHEMY",
       "name": "炼丹",
       "name_en": "Alchemy",

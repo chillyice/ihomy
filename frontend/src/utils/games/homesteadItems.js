@@ -14,7 +14,8 @@ export function itemRoutes(content) {
     link(action.rares, 'sources', 'rare', action)
     link(action.inputs, 'uses', 'action', action)
   }
-  const actions = new Map((content?.actions || []).map((action) => [action.code, action]))
+  // 怪物单独下发(不绑技能),图鉴按码合并后仍能取到战斗与掉落
+  const actions = new Map([...(content?.actions || []), ...(content?.monsters || [])].map((action) => [action.code, action]))
   for (const dungeon of content?.dungeons || []) {
     for (const monster of [...dungeon.monsters, dungeon.boss]) {
       const action = actions.get(monster)

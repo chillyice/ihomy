@@ -156,14 +156,12 @@
             </em>
           </h2>
           <p class="hs-loadout-hint">{{ $t('games.homestead.gear.loadoutsHint', { n: loadoutFree }) }}</p>
-          <p class="hs-loadout-hint">{{ $t('games.homestead.gear.bindHint') }}</p>
           <p v-if="!loadoutRows.length" class="hs-empty">{{ $t('games.homestead.gear.loadoutEmptyHint') }}</p>
           <div class="hs-loadout-list">
-            <article v-for="row in loadoutRows" :key="row.index" class="hs-loadout" :class="{ 'is-active': row.active }">
+            <article v-for="row in loadoutRows" :key="row.index" class="hs-loadout">
               <header class="hs-loadout-head">
                 <b>{{ $t('games.homestead.gear.loadoutN', { n: row.index }) }}</b>
                 <span>{{ $t('games.homestead.gear.loadoutPieces', { n: row.pieces }) }}</span>
-                <span v-if="row.active" class="hs-loadout-on">{{ $t('games.homestead.gear.activeNow') }}</span>
               </header>
               <input
                 :value="loadoutNames[row.index]"
@@ -181,25 +179,6 @@
                   {{ $t('games.homestead.gear.loadoutApply') }}
                 </button>
               </div>
-              <label class="hs-loadout-bind">
-                <span>{{ $t('games.homestead.gear.bind') }}</span>
-                <select :value="row.boundSkill || ''" :disabled="busy" @change="bindLoadout(row.index, $event.target.value)">
-                  <option value="">{{ $t('games.homestead.gear.bindNone') }}</option>
-                  <option
-                    v-for="skill in skills"
-                    :key="skill.code"
-                    :value="skill.code"
-                    :disabled="boundBy(skill.code) && boundBy(skill.code) !== row.index"
-                  >
-                    {{ skill.name
-                    }}{{
-                      boundBy(skill.code) && boundBy(skill.code) !== row.index
-                        ? ' · ' + $t('games.homestead.gear.bindTaken', { n: boundBy(skill.code) })
-                        : ''
-                    }}
-                  </option>
-                </select>
-              </label>
             </article>
           </div>
           <div v-if="loadoutNext" class="hs-loadout-acts">
@@ -527,7 +506,6 @@ const props = defineProps({
   ascendPanel: Number,
   ascendPick: { type: Array, default: () => [] },
   autoWear: Function,
-  bindLoadout: Function,
   buffRows: { type: Array, default: () => [] },
   buildingRows: { type: Array, default: () => [] },
   busy: Boolean,
@@ -696,7 +674,6 @@ function wearCandidate(row) {
 }
 
 // 配装列表只出现建好的那几套;下一条的位置与价格由服务端算好
-const boundBy = (skill) => props.loadoutRows.find((row) => row.boundSkill === skill)?.index || 0
 
 function openSheet() {
   statsOpen.value = true

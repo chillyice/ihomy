@@ -121,4 +121,18 @@ class HomesteadProfessionsTest {
         assertEquals(10L * (10 + stats.levelOf("VITALITY")), stats.maxHp(0));
         assertEquals(10 + stats.primaryLevel(AttackType.FIRE), stats.baseAttack(AttackType.FIRE));
     }
+
+    @Test
+    void buildingBonusRaisesEffectiveLevelButNotTheXpThreshold() {
+        var stats = HomesteadProfessions.fresh();
+        int threshold = CONTENT.xpForNextLevel(1);
+        // 七维场地加成是瞬态:有效等级 +N(封顶),升级阈值仍按存档基础等级算
+        stats.withLevelBonus(Map.of("VITALITY", 3, "MELEE", 200));
+        assertEquals(4, stats.levelOf("VITALITY"));
+        assertEquals(150, stats.levelOf("MELEE"), "场地加成同样封顶");
+        assertEquals(threshold, stats.xpToNext("VITALITY", CONTENT));
+        assertEquals(stats.write(JSON), HomesteadProfessions.read(stats.write(JSON), JSON, 1, null).write(JSON),
+                "加成不落库");
+        assertEquals(1, HomesteadProfessions.read(stats.write(JSON), JSON, 1, null).levelOf("VITALITY"));
+    }
 }

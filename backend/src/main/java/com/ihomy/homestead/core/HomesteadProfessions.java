@@ -30,6 +30,8 @@ public final class HomesteadProfessions {
     private final Map<String, Integer> levels = new LinkedHashMap<>();
     private final Map<String, Integer> xp = new LinkedHashMap<>();
     private final Map<String, Map<String, Integer>> allocationDebt = new LinkedHashMap<>();
+    /** 七维场地给的临时等级加成:只影响读出来的有效等级,不写进存档 */
+    private Map<String, Integer> levelBonus = Map.of();
     private boolean migrated;
     private int hpAdjustment;
     private String migratedSchool;
@@ -111,10 +113,28 @@ public final class HomesteadProfessions {
     }
 
     public boolean migrated() { return migrated; }
-    public int levelOf(String code) { return levels.get(code); }
+
+    /** 挂上七维场地的等级加成(瞬态,不落库);返回自身方便链式调用 */
+    public HomesteadProfessions withLevelBonus(Map<String, Integer> bonus) {
+        this.levelBonus = bonus == null ? Map.of() : Map.copyOf(bonus);
+        return this;
+    }
+
+    private int baseLevelOf(String code) {
+        Integer level = levels.get(code);
+        return level == null ? 0 : level;
+    }
+
+    /** 有效等级 = 存档基础等级 + 场地加成;封顶 MAX_LEVEL */
+    public int levelOf(String code) {
+        int level = baseLevelOf(code);
+        Integer extra = levelBonus.get(code);
+        return extra == null || extra <= 0 ? level : Math.min(MAX_LEVEL, level + extra);
+    }
     public int xpOf(String code) { return xp.get(code); }
     public int xpToNext(String code, HomesteadContent content) {
-        int level = levelOf(code);
+        // 升级阈值始终按存档基础等级算,场地加成不会白送一整级
+        int level = baseLevelOf(code);
         return level >= MAX_LEVEL ? 0 : content.xpForNextLevel(Math.max(1, level));
     }
 
@@ -181,6 +201,15 @@ public final class HomesteadProfessions {
     }
 
     public Map<String, Long> grant(long actionXp, boolean won, AttackType weapon, HomesteadContent content) {
+        return grant(actionXp, won, weapon, content, Map.of());
+    }
+
+    /**
+     * 按七维场地加成放大对应维度的经验份额(professionXpBp:职业码 → 基点)。
+     * 放大后再 credit,返回值是实际入账的经验。
+     */
+    public Map<String, Long> grant(long actionXp, boolean won, AttackType weapon, HomesteadContent content,
+                                   Map<String, Integer> professionXpBp) {
         long base = Math.max(0, actionXp);
         int bp = HomesteadConst.BP_BASE;
         int factor = won ? XP_FACTOR_BP : XP_FACTOR_BP * HomesteadConst.BATTLE_LOSS_XP_BP / bp;
@@ -188,12 +217,24 @@ public final class HomesteadProfessions {
         String school = schoolOf(weapon);
         var debt = allocationDebt.computeIfAbsent(school, ignored -> new LinkedHashMap<>());
         Map<String, Long> shares = allocate(total, school, debt);
-        shares.replaceAll((code, amount) -> credit(code, amount, content));
+        shares.replaceAll((code, amount) -> credit(code, boosted(code, amount, professionXpBp), content));
         return shares;
     }
 
+    private static long boosted(String code, long amount, Map<String, Integer> professionXpBp) {
+        if (professionXpBp == null || amount <= 0) {
+            return amount;
+        }
+        Integer extra = professionXpBp.get(code);
+        if (extra == null || extra <= 0) {
+            return amount;
+        }
+        int bp = HomesteadConst.BP_BASE + Math.min(extra, HomesteadConst.MAX_XP_BONUS_BP);
+        return amount * bp / HomesteadConst.BP_BASE;
+    }
+
     private long credit(String code, long amount, HomesteadContent content) {
-        int startLevel = levelOf(code);
+        int startLevel = baseLevelOf(code);
         int level = startLevel;
         int value = xpOf(code);
         long remaining = amount;

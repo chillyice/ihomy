@@ -2704,624 +2704,6 @@
       ]
     },
     {
-      "code": "HUNTING_LODGE",
-      "name": "猎屋",
-      "name_en": "Hunting Lodge",
-      "icon": "🏹",
-      "desc": "猎屋提升本门工作的效率。",
-      "desc_en": "Hunting Lodge improves this skill’s work.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "COMBAT",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "COMBAT",
-          "bp": 180
-        }
-      ],
-      "steps": [
-        {
-          "coins": 350,
-          "materials": [
-            {
-              "item": "RABBIT_FUR",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 2274,
-          "materials": [
-            {
-              "item": "RABBIT_FUR",
-              "qty": 16
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 6798,
-          "materials": [
-            {
-              "item": "RABBIT_FUR",
-              "qty": 36
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 29560,
-          "materials": [
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 16
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 8
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1
-            }
-          ]
-        },
-        {
-          "coins": 53990,
-          "materials": [
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 30
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 15
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 110415,
-          "materials": [
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 48
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 24
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 239150,
-          "materials": [
-            {
-              "item": "DEER_ANTLER",
-              "qty": 24
-            },
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 40
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 4
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 420140,
-          "materials": [
-            {
-              "item": "DEER_ANTLER",
-              "qty": 40
-            },
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 60
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 60
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 6
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 659925,
-          "materials": [
-            {
-              "item": "DEER_ANTLER",
-              "qty": 60
-            },
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 96
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 96
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 8
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 1403360,
-          "materials": [
-            {
-              "item": "DEER_ANTLER",
-              "qty": 120
-            },
-            {
-              "item": "PHEASANT_FEATHER",
-              "qty": 200
-            },
-            {
-              "item": "RABBIT_FUR",
-              "qty": 200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 12
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 18
-            }
-          ]
-        }
-      ],
-      "skill": "HUNT"
-    },
-    {
-      "code": "WATCHTOWER",
-      "name": "更楼",
-      "name_en": "Watchtower",
-      "icon": "🏮",
-      "desc": "更楼提升本门工作的效率。",
-      "desc_en": "Watchtower improves this skill’s work.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "COMBAT",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "COMBAT",
-          "bp": 180
-        }
-      ],
-      "steps": [
-        {
-          "coins": 350,
-          "materials": [
-            {
-              "item": "NIGHT_DEW",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 2274,
-          "materials": [
-            {
-              "item": "NIGHT_DEW",
-              "qty": 16
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 6798,
-          "materials": [
-            {
-              "item": "NIGHT_DEW",
-              "qty": 36
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 29560,
-          "materials": [
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 16
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 8
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1
-            }
-          ]
-        },
-        {
-          "coins": 53990,
-          "materials": [
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 30
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 15
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 110415,
-          "materials": [
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 48
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 24
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 239150,
-          "materials": [
-            {
-              "item": "WATCH_TALISMAN",
-              "qty": 24
-            },
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 40
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 4
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 420140,
-          "materials": [
-            {
-              "item": "WATCH_TALISMAN",
-              "qty": 40
-            },
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 60
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 60
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 6
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 659925,
-          "materials": [
-            {
-              "item": "WATCH_TALISMAN",
-              "qty": 60
-            },
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 96
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 96
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 8
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 1403360,
-          "materials": [
-            {
-              "item": "WATCH_TALISMAN",
-              "qty": 120
-            },
-            {
-              "item": "LAMP_FLOWER",
-              "qty": 200
-            },
-            {
-              "item": "NIGHT_DEW",
-              "qty": 200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 12
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 18
-            }
-          ]
-        }
-      ],
-      "skill": "WARD"
-    },
-    {
-      "code": "ALTAR",
-      "name": "法坛",
-      "name_en": "Altar",
-      "icon": "🧿",
-      "desc": "法坛提升本门工作的效率。",
-      "desc_en": "Altar improves this skill’s work.",
-      "max_level": 10,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "target": "COMBAT",
-          "bp": 250
-        },
-        {
-          "kind": "XP",
-          "target": "COMBAT",
-          "bp": 180
-        }
-      ],
-      "steps": [
-        {
-          "coins": 350,
-          "materials": [
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 2274,
-          "materials": [
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 16
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 6798,
-          "materials": [
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 36
-            },
-            {
-              "item": "WOOD_PLANK",
-              "qty": 4
-            }
-          ]
-        },
-        {
-          "coins": 29560,
-          "materials": [
-            {
-              "item": "YIN_JADE",
-              "qty": 16
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 8
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 1
-            }
-          ]
-        },
-        {
-          "coins": 53990,
-          "materials": [
-            {
-              "item": "YIN_JADE",
-              "qty": 30
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 15
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 2
-            }
-          ]
-        },
-        {
-          "coins": 110415,
-          "materials": [
-            {
-              "item": "YIN_JADE",
-              "qty": 48
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 24
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 3
-            }
-          ]
-        },
-        {
-          "coins": 239150,
-          "materials": [
-            {
-              "item": "DEMON_CRYSTAL",
-              "qty": 24
-            },
-            {
-              "item": "YIN_JADE",
-              "qty": 40
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 4
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 5
-            }
-          ]
-        },
-        {
-          "coins": 420140,
-          "materials": [
-            {
-              "item": "DEMON_CRYSTAL",
-              "qty": 40
-            },
-            {
-              "item": "YIN_JADE",
-              "qty": 60
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 60
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 6
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 8
-            }
-          ]
-        },
-        {
-          "coins": 659925,
-          "materials": [
-            {
-              "item": "DEMON_CRYSTAL",
-              "qty": 60
-            },
-            {
-              "item": "YIN_JADE",
-              "qty": 96
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 96
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 8
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 12
-            }
-          ]
-        },
-        {
-          "coins": 1403360,
-          "materials": [
-            {
-              "item": "DEMON_CRYSTAL",
-              "qty": 120
-            },
-            {
-              "item": "YIN_JADE",
-              "qty": 200
-            },
-            {
-              "item": "TALISMAN_ASH",
-              "qty": 200
-            },
-            {
-              "item": "TIMBER_TRUSS",
-              "qty": 12
-            },
-            {
-              "item": "IRON_BRACKET",
-              "qty": 18
-            }
-          ]
-        }
-      ],
-      "skill": "EXORCISE"
-    },
-    {
       "code": "ALCHEMY_LAB",
       "name": "炼丹房",
       "name_en": "Alchemy Lab",
@@ -4100,6 +3482,1245 @@
       ],
       "skill": null,
       "unlock_action": null
+    },
+    {
+      "code": "VITALITY",
+      "name": "体魄堂",
+      "name_en": "Vitality Hall",
+      "icon": "🏋️",
+      "desc": "体魄堂每升一级，体魄等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Vitality level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "VITALITY",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "WOLF_FANG",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "LEOPARD_HIDE",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "JIAO_SINEW",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "VITALITY"
+    },
+    {
+      "code": "QI",
+      "name": "气海阁",
+      "name_en": "Qi Pavilion",
+      "icon": "🌬️",
+      "desc": "气海阁每升一级，气等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Qi level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "QI",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "LAMP_FLOWER",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "WATCH_TALISMAN",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "BRONZE_BELL",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "CINNABAR",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "PEACH_NAIL",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "SOUL_NAIL",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "QILIN_LAMP",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "ETERNAL_WICK",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "ETERNAL_WICK",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "ETERNAL_WICK",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "QI"
+    },
+    {
+      "code": "SPIRIT",
+      "name": "神魂台",
+      "name_en": "Spirit Terrace",
+      "icon": "🔮",
+      "desc": "神魂台每升一级，神魂等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Spirit level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "SPIRIT",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "NIGHT_DEW",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "GHOST_ORCHID",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "SOUL_FIRE",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "DEMON_SEAL",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "PURE_LOTUS",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "MOONSTONE",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "NINE_NETHER_PEARL",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "SPIRIT"
+    },
+    {
+      "code": "ATTACK",
+      "name": "演武场",
+      "name_en": "Drill Yard",
+      "icon": "⚔️",
+      "desc": "演武场每升一级，攻击等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Attack level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ATTACK",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOLF_FANG",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "LEOPARD_HIDE",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "JIAO_SINEW",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "ATTACK"
+    },
+    {
+      "code": "MELEE",
+      "name": "刀兵坊",
+      "name_en": "Blade Workshop",
+      "icon": "🗡️",
+      "desc": "刀兵坊每升一级，近战等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Melee level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "MELEE",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOLF_FANG",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "LEOPARD_HIDE",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "JIAO_SINEW",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "MELEE"
+    },
+    {
+      "code": "RANGED",
+      "name": "射圃",
+      "name_en": "Archery Range",
+      "icon": "🏹",
+      "desc": "射圃每升一级，远程等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Ranged level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "RANGED",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "PHEASANT_FEATHER",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "DEER_ANTLER",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "WOLF_FANG",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "TIGER_BONE",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "LEOPARD_HIDE",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "JIAO_SINEW",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "RABBIT_FUR",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "BEAR_GALL",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "DRAGON_SCALE",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "RANGED"
+    },
+    {
+      "code": "MAGIC",
+      "name": "法坛",
+      "name_en": "Ritual Altar",
+      "icon": "🪄",
+      "desc": "法坛每升一级，道法等级 +1；场地整体升级还会小幅提高经验与稀有获取。",
+      "desc_en": "Each level adds 1 Magic level; every building level also slightly boosts experience and rare drops.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "MAGIC",
+          "bp": 20
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "YIN_JADE",
+              "qty": 4
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "DEMON_CRYSTAL",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "GHOST_ORCHID",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "SOUL_FIRE",
+              "qty": 48
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "DEMON_SEAL",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "PURE_LOTUS",
+              "qty": 96
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "MOONSTONE",
+              "qty": 120
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "NINE_NETHER_PEARL",
+              "qty": 160
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "TALISMAN_ASH",
+              "qty": 200
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "NINE_NETHER_PEARL",
+              "qty": 260
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "MAGIC"
     }
   ],
   "schedule": [

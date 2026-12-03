@@ -132,7 +132,8 @@ export function useHomestead() {
   }
   const skillMap = computed(() => byCode(content.value?.skills))
   const itemMap = computed(() => byCode(content.value?.items))
-  const actionMap = computed(() => byCode(content.value?.actions))
+  /** 工作动作与怪物分开下发(怪物不绑生活技能),界面按码取名字/战斗数据时共用一张索引 */
+  const actionMap = computed(() => byCode([...(content.value?.actions || []), ...(content.value?.monsters || [])]))
   const gearMap = computed(() => byCode(content.value?.equipment))
   const toolMap = computed(() => byCode(content.value?.tools))
   const buildingMap = computed(() => byCode(content.value?.buildings))
@@ -195,8 +196,12 @@ export function useHomestead() {
   )
 
   const itemName = (code) => pickName(itemMap.value[code], locale.value)
+  /** 七维码自带 i18n 名(探险事件、场地效果目标等处会直接给七维码) */
+  const PROFESSION_CODES = ['VITALITY', 'QI', 'SPIRIT', 'ATTACK', 'MELEE', 'RANGED', 'MAGIC']
   const skillName = (code) =>
-    pickName(skillMap.value[code], locale.value) || (COMBAT_SCHOOLS.includes(code) ? t('games.homestead.battle.schools.' + code) : '')
+    pickName(skillMap.value[code], locale.value) ||
+    (PROFESSION_CODES.includes(code) ? t('games.homestead.professions.' + code) : '') ||
+    (COMBAT_SCHOOLS.includes(code) ? t('games.homestead.battle.schools.' + code) : '')
   /** 工具按当前阶取名:names[tier-1],未配置或越界回退基础名(tier 0 显示一阶名) */
   const toolName = (tool, tier = 0) => {
     if (!tool) return ''
@@ -1170,8 +1175,6 @@ export function useHomestead() {
       index: row.index,
       name: row.name || '',
       pieces: Object.keys(row.items || {}).length,
-      boundSkill: row.boundSkill || '',
-      active: !!row.active,
     })),
   )
   /** 下一条配装的位置与价格;null = 50 套已建满 */
@@ -1520,8 +1523,9 @@ export function useHomestead() {
     if (quest.type === 'HUNT') {
       const dmg = t('games.homestead.quest.targetHunt', { n: compact(quest.target) })
       const hits = t('games.homestead.quest.targetHits', { n: quest.hits })
+      const mapName = quest.map ? pickName(quest.map, locale.value) : ''
       const target = pickName(actionMap.value[quest.action]?.battle, locale.value)
-      return [target, quest.boss ? t('games.homestead.battleKind.BOSS') : '', dmg, hits, minutes].filter(Boolean).join(' · ')
+      return [mapName, target, quest.boss ? t('games.homestead.battleKind.BOSS') : '', dmg, hits, minutes].filter(Boolean).join(' · ')
     }
     const name = pickName(actionMap.value[quest.action], locale.value)
     return t('games.homestead.quest.targetCount', { name, n: quest.target }) + ' · ' + minutes
@@ -1535,7 +1539,8 @@ export function useHomestead() {
         slot: Number(slot.slot ?? index),
         state: String(slot.state || 'IDLE'),
         blocked: !!slot.blocked,
-        combatSkill: ['HUNT', 'WARD', 'EXORCISE'].includes(slot.quest?.skill) ? slot.quest.skill : null,
+        /** 讨伐单挂的地图(杂务委托为 null),屏蔽牌按它挂 */
+        map: slot.quest?.map || null,
         blockCost,
         refreshCost: Number(slot.refreshCost) || 0,
         nonce: Number(slot.nonce) || 0,
@@ -1564,7 +1569,7 @@ export function useHomestead() {
       row.name = t('games.homestead.quest.type.' + quest.type)
       row.rarity = quest.rarity || ''
       row.type = quest.type || ''
-      row.skill = quest.skill || ''
+      row.skill = quest.targetCode || ''
       row.action = quest.action || ''
       row.progress = progress
       row.total = total
@@ -1672,7 +1677,8 @@ export function useHomestead() {
   const abandonQuest = (slot) => runOp((key) => homesteadApi.questAbandon(slot, key))
   const refreshQuest = (slot) => runOp((key) => homesteadApi.questRefresh(slot, key))
   const deleteQuest = (slot) => runOp((key) => homesteadApi.questDelete(slot, key))
-  const blockQuest = (slot, skill) => runOp((key) => homesteadApi.questBlock(slot, key, skill))
+  /** 挂屏蔽牌:讨伐单带地图码,杂务委托不带 */
+  const blockQuest = (slot, targetCode) => runOp((key) => homesteadApi.questBlock(slot, key, targetCode))
   const questGift = () => runOp((key) => homesteadApi.questGift(questInfo.value.giftSeq, key))
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
   const exchangeQuestRow = async (row) => {
@@ -1894,7 +1900,7 @@ export function useHomestead() {
         diffEntry(prevSnapshot, res, {
           itemName,
           isRare: (code) => itemMap.value[code]?.category === 'RARE',
-          skillName: (code) => pickName(skillMap.value[code], locale.value),
+          skillName,
           coinUnit: t('games.homestead.coins'),
           xpUnit: t('games.homestead.bonus.xp'),
         }),
@@ -2180,12 +2186,11 @@ export function useHomestead() {
 
   const campaign = computed(() => state.value?.campaign || {})
   const professions = computed(() => state.value?.professions)
-  /** 地图卡片与战报标签共用一套派生:名字 / 门槛是否够 / 流派名 */
+  /** 地图卡片与战报标签共用一套派生:名字 / 门槛是否够 */
   const mapRegion = (region) => ({
     ...region,
     label: pickName(region, locale.value),
     rank: Number(region.rank),
-    skillName: pickName(skillMap.value[region.skill], locale.value),
   })
   const dungeons = computed(() => (content.value?.dungeons || []).map(mapRegion))
   /** 副本是同一批地图的精英版(门槛更高、怪更硬、奖励更好) */
@@ -2346,8 +2351,6 @@ export function useHomestead() {
   const applyLoadout = (index) => runOp((key) => homesteadApi.applyLoadout(index, key))
   /** 新建配装:把当前穿戴整套存成一条,名称之后可改 */
   const createLoadout = () => runOp((key) => homesteadApi.createLoadout(key))
-  /** 给配装绑技能(空串 = 解绑);这门技能开工或打对应副本时自动换这套 */
-  const bindLoadout = (index, skill) => runOp((key) => homesteadApi.bindLoadout(index, skill || '', key))
 
   // ---------- 全部属性 ----------
   /** 只读快照:服务端把装备/词条/套装/工具/副手/料理 buff/行囊/场地全折进 Bonus,界面不自己算 */
@@ -3007,7 +3010,6 @@ export function useHomestead() {
     saveLoadout,
     applyLoadout,
     createLoadout,
-    bindLoadout,
     loadoutMax,
     statSheet,
     statsLoading,

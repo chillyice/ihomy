@@ -339,8 +339,8 @@ const props = defineProps({
   dungeons: { type: Array, default: () => [] },
   difficulties: { type: Array, default: () => [] },
   deepDungeons: { type: Array, default: () => [] },
-  /** 从左侧流派点进来时,先把该流派的地图选上 */
-  focusSchool: { type: String, default: '' },
+  /** 任务板「前往」跳过来时,先把这张地图选上 */
+  focusMap: { type: String, default: '' },
   /** 任务页「前往」:先选中目标怪物(或首领所在地区)并预填场次 */
   initialTarget: { type: String, default: '' },
   initialRuns: { type: Number, default: 0 },
@@ -415,7 +415,7 @@ const feeOf = (map) => (map ? Number(map.entryFee) || 15 * map.tier ** 2 * (map.
 /** 战报里的地图码可能是原图也可能是副本,两组都查 */
 const labelOf = (code) => ([...(props.dungeons || []), ...(props.deepDungeons || [])].find((r) => r.code === code) || {}).label || code
 watch(
-  () => props.focusSchool && props.dungeons.find((map) => map.skill === props.focusSchool)?.code,
+  () => props.focusMap && [...(props.dungeons || []), ...(props.deepDungeons || [])].find((map) => map.code === props.focusMap)?.code,
   (code) => {
     if (code) selectMap(code)
   },

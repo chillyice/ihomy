@@ -60,18 +60,17 @@ class HomesteadServiceBattleTest {
     }
 
     @Test
-    void workBattleLeavesAReplayLogWithBothManaPools() {
-        service.startAction(USER, 1L, "HUNT_RABBIT", null);
-        rewind(60000);
+    void dungeonDuelLeavesAReplayLogWithBothManaPools() {
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
         var state = service.state(USER, 1L);
 
         var battle = (Map<?, ?>) state.get("battle");
         assertNotNull(battle, "打完一场应当留下回放日志");
-        assertEquals("WORK", battle.get("kind"));
+        assertEquals("DUNGEON", battle.get("kind"));
         assertEquals("MELEE", battle.get("school"), "空手按近战流派");
         assertEquals("HUNT_RABBIT", battle.get("monster"));
         var waves = (List<?>) battle.get("waves");
-        assertEquals(1, waves.size(), "挂机一场一波");
+        assertEquals(1, waves.size(), "单挑一场一波");
         var wave = (Map<?, ?>) waves.get(0);
         assertEquals("HUNT_RABBIT", wave.get("code"));
         assertTrue(((Number) wave.get("hpMax")).longValue() > 0);
@@ -89,7 +88,7 @@ class HomesteadServiceBattleTest {
 
     @Test
     void migrationClampsHealthPreservesRevivalAndRunsOnce() {
-        when(skills.selectList(any())).thenReturn(List.of(skill("HUNT", 50)));
+        when(skills.selectList(any())).thenReturn(List.of(skill("WOOD", 50)));
         long reviveAt = System.currentTimeMillis() + 180_000;
         player.setCombatJournal("{\"vitals\":{\"hp\":900,\"at\":1000,\"reviveAt\":" + reviveAt + "}}");
         var first = service.state(USER, 1L);
@@ -136,7 +135,6 @@ class HomesteadServiceBattleTest {
     void firstLevelCanChooseLastMapAndReplayKeepsOriginalDifficultyAndLoadout() {
         var outfit = new com.ihomy.entity.HomesteadLoadout();
         outfit.setSlotIndex(1);
-        outfit.setBindSkill("HUNT");
         outfit.setPayload("{}");
         when(outfits.selectList(any())).thenReturn(List.of(outfit));
         var result = service.challenge(USER, 1L, "EXORCISE_7", "SEAL_DEMON", 0L, "HARD", 1, null);
@@ -164,9 +162,7 @@ class HomesteadServiceBattleTest {
         player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
                 Map.of(), Map.of(), Map.of(), List.of("HUNT_AIM", "COMMON_STRIKE", "COMMON_GALE",
                         "COMMON_FURY", "COMMON_BULWARK", "COMMON_HEAL"))));
-        service.startAction(USER, 1L, "HUNT_RABBIT", null);
-        rewind(30 * 60000L);
-        service.state(USER, 1L);
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
 
         var saved = mapper.readValue(player.getCombatSkills(), HomesteadCombatBook.Data.class);
         assertNotNull(saved, "技能熟练度随对局落库");
@@ -181,12 +177,10 @@ class HomesteadServiceBattleTest {
 
     @Test
     void acknowledgementOnlyClearsTheMatchingBattle() {
-        service.startAction(USER, 1L, "HUNT_RABBIT", null);
-        rewind(60000);
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
         var battle = (Map<?, ?>) service.state(USER, 1L).get("battle");
         assertNotNull(battle);
 
-        service.stop(USER, 1L, null);
         var kept = service.ackBattle(USER, 1L, "another-one");
         assertNotNull(kept.get("battle"), "别的 id 不能清掉日志");
 
@@ -316,18 +310,16 @@ class HomesteadServiceBattleTest {
 
     @Test
     void contentShipsEveryMonsterAttributeForTheScoutingPanel() {
-        var actions = (List<?>) service.contentView().get("actions");
-        int monsters = 0;
-        for (Object value : actions) {
+        var monsters = (List<?>) service.contentView().get("monsters");
+        for (Object value : monsters) {
             var battle = (Map<?, ?>) ((Map<?, ?>) value).get("battle");
-            if (battle == null) continue;
-            monsters++;
+            assertNotNull(battle, "怪物要带战斗属性: " + value);
             assertEquals(2, ((List<?>) battle.get("weak")).size(), "弱点两项: " + battle);
             assertEquals(2, ((List<?>) battle.get("tough")).size(), "抗性两项: " + battle);
             assertNotNull(battle.get("dodge"), "闪避倾向要下发: " + battle);
             assertEquals(12, ((Map<?, ?>) battle.get("defenses")).size(), "11 种攻击方式 + 徒手");
         }
-        assertEquals(60, monsters, "全部战斗动作都带完整对手属性");
+        assertEquals(60, monsters.size(), "全部怪物都带完整对手属性");
     }
 
     /** 七维等级:战斗解锁门槛只看这里(近战/远程/道法/气),与生活技能无关 */
@@ -375,10 +367,5 @@ class HomesteadServiceBattleTest {
         row.setItemCode(code);
         row.setQty(qty);
         return row;
-    }
-
-    /** 把结算锚点往前推,模拟已经过去的毫秒 */
-    private void rewind(long ms) {
-        player.setLastSettleAt(LocalDateTime.now().minusSeconds(ms / 1000));
     }
 }

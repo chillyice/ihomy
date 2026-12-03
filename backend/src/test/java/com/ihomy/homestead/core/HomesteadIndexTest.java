@@ -30,4 +30,10 @@ class HomesteadIndexTest {
         assertEquals(0, HomesteadIndex.compute(Map.of(), 0,
                 Map.of("NOPE", 100L, "PINE_TWIG", -5L), CONTENT));
     }
+
+    @Test
+    void ignoresLegacyCombatSkillRowsThatNoLongerExist() {
+        // 旧存档可能还留着 HUNT 等级行,战斗已解绑,不计入指数
+        assertEquals(3000, HomesteadIndex.compute(Map.of("WOOD", 3, "HUNT", 99, "VITALITY", 50), 0, Map.of(), CONTENT));
+    }
 }

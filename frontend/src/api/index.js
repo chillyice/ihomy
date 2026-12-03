@@ -525,8 +525,6 @@ export const homesteadApi = {
   applyLoadout: (index, opId) => request.post('/game/homestead/loadout/apply', { index }, homesteadOp(opId)),
   // 新建配装:把当前穿戴整套存成一条,名称之后可改
   createLoadout: (opId) => request.post('/game/homestead/loadout/create', {}, homesteadOp(opId)),
-  // 绑定技能:开工该技能(或打对应副本)时自动换这套;skill 传空串等于解绑
-  bindLoadout: (index, skill, opId) => request.post('/game/homestead/loadout/bind', { index, skill: skill || null }, homesteadOp(opId)),
   // 全部属性快照(只读):skill 留空只折全局加成
   stats: (skill) => request.get('/game/homestead/stats', { params: skill ? { skill } : undefined }),
   startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
@@ -545,7 +543,8 @@ export const homesteadApi = {
   questAbandon: (slot, opId) => request.post('/game/homestead/quest/abandon', { slot }, homesteadOp(opId)),
   questRefresh: (slot, opId) => request.post('/game/homestead/quest/refresh', { slot }, homesteadOp(opId)),
   questDelete: (slot, opId) => request.post('/game/homestead/quest/delete', { slot }, homesteadOp(opId)),
-  questBlock: (slot, opId, skill) => request.post('/game/homestead/quest/block', { slot, skill }, homesteadOp(opId)),
+  // 屏蔽牌:讨伐单传地图码,杂务委托不传
+  questBlock: (slot, opId, targetCode) => request.post('/game/homestead/quest/block', { slot, targetCode }, homesteadOp(opId)),
   questVisitor: (opId) => request.post('/game/homestead/quest/visitor', null, homesteadOp(opId)),
   questGift: (expected, opId) => request.post('/game/homestead/quest/gift', null, { ...homesteadOp(opId), params: { expected } }),
   questUpgrade: (code, expected, opId) =>

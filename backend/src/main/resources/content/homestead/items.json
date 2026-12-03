@@ -1371,7 +1371,7 @@
       "expected_hours": 2,
       "buff": {
         "kind": "XP",
-        "target": "EXORCISE",
+        "target": "ALL",
         "bp": 700,
         "minutes": 30
       }
@@ -1387,7 +1387,7 @@
       "expected_hours": 300,
       "buff": {
         "kind": "XP",
-        "target": "HUNT",
+        "target": "ALL",
         "bp": 2000,
         "minutes": 30
       }
@@ -1466,7 +1466,7 @@
       "expected_hours": 2,
       "buff": {
         "kind": "XP",
-        "target": "HUNT",
+        "target": "ALL",
         "bp": 700,
         "minutes": 30
       }
@@ -1482,7 +1482,7 @@
       "expected_hours": 12,
       "buff": {
         "kind": "XP",
-        "target": "WARD",
+        "target": "ALL",
         "bp": 1200,
         "minutes": 30
       }
@@ -1561,7 +1561,7 @@
       "expected_hours": 2,
       "buff": {
         "kind": "XP",
-        "target": "EXORCISE",
+        "target": "ALL",
         "bp": 700,
         "minutes": 30
       }
@@ -1577,7 +1577,7 @@
       "expected_hours": 12,
       "buff": {
         "kind": "XP",
-        "target": "EXORCISE",
+        "target": "ALL",
         "bp": 1200,
         "minutes": 30
       }
@@ -2637,7 +2637,7 @@
       "sell_price": 0,
       "buff": {
         "kind": "SPEED",
-        "target": "HUNT",
+        "target": "ALL",
         "bp": 1200,
         "minutes": 30
       }
@@ -2650,7 +2650,7 @@
       "sell_price": 0,
       "buff": {
         "kind": "RARE",
-        "target": "WARD",
+        "target": "ALL",
         "bp": 1200,
         "minutes": 45
       }
@@ -2663,7 +2663,7 @@
       "sell_price": 0,
       "buff": {
         "kind": "XP",
-        "target": "EXORCISE",
+        "target": "ALL",
         "bp": 1500,
         "minutes": 30
       }

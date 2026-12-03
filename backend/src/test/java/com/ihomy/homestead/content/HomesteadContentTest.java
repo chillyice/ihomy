@@ -30,17 +30,18 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(22, CONTENT.skills().size());
+        assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
         assertEquals(532, CONTENT.items().size(), "431 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
-        assertEquals(360 + 49 + 108, CONTENT.actions().size());
-        assertEquals(19, CONTENT.tools().size(), "每门有工作的技能一件工具");
+        assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
+        assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
+        assertEquals(16, CONTENT.tools().size(), "每门有工作的技能一件工具");
         assertEquals(107, CONTENT.equipment().size());
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(6, CONTENT.gearSets().size(), "四套家族套 + 猎风/守夜两套战斗套");
         assertEquals(18, CONTENT.affixPool().size());
         assertEquals(12, CONTENT.dropGear().size(), "每个普通装备家族一件掉落专属");
-        assertEquals(21, CONTENT.buildings().size(), "11 门 + 3 战斗场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
+        assertEquals(25, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
         assertEquals(150, CONTENT.maxLevel());
@@ -236,7 +237,10 @@ class HomesteadContentTest {
                 assertTrue(!gear.craftable(), "区域装备池不应放打造装:" + code);
             });
             region.events().forEach(event -> {
-                assertNotNull(CONTENT.skill(event.skill()), "事件指向未知技能:" + region.code());
+                // 探险事件可以判定生活技能,也可以判定七维(战斗类事件只沾边,不再挂狩猎/守夜/驱邪)
+                assertTrue(CONTENT.skill(event.skill()) != null
+                                || com.ihomy.homestead.core.HomesteadProfessions.CODES.contains(event.skill()),
+                        "事件指向未知技能:" + event.skill() + "(" + region.code() + ")");
                 assertTrue(event.difficulty() > 0);
                 assertTrue(!event.loot().isEmpty());
                 event.loot().forEach(loot -> {
@@ -278,7 +282,7 @@ class HomesteadContentTest {
                 .forEach(a -> a.yields().forEach(m -> starters.add(m.item())));
         Map<String, Long> shops = CONTENT.tools().stream().collect(java.util.stream.Collectors.groupingBy(
                 ToolDef::craftSkill, java.util.stream.Collectors.counting()));
-        assertEquals(Map.of("CRAFT", 6L, "SMITH", 6L, "SEWING", 4L, "ALCHEMY", 3L), shops);
+        assertEquals(Map.of("CRAFT", 5L, "SMITH", 6L, "SEWING", 3L, "ALCHEMY", 2L), shops);
         for (ToolDef tool : CONTENT.tools()) {
             var first = tool.nextStep(0).materials();
             assertEquals(2, first.size());
@@ -355,10 +359,6 @@ class HomesteadContentTest {
                     if (!action.needsBuilding()) {
                         assertTrue(action.inputs().isEmpty(), "野外采集动作不应耗材:" + action.code());
                     }
-                } else if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
-                    // P2 口径:战斗补给(箭矢/灯油/符纸)的产线要等 P3 精炼与灶台分支,
-                    // 所以战斗动作先空输入(见计划 §17 实施差异),耗材动作照旧必须耗材
-                    assertTrue(action.inputs().isEmpty() || action.consumesMaterials(), "战斗动作输入非法:" + action.code());
                 } else {
                     assertTrue(action.consumesMaterials(), "加工动作应耗材:" + action.code());
                 }
@@ -367,23 +367,19 @@ class HomesteadContentTest {
     }
 
     @Test
-    void combatActionsCarryBattleAndOthersDoNot() {
-        int combat = 0;
-        for (SkillDef skill : CONTENT.skills()) {
-            boolean isCombat = SkillDef.KIND_COMBAT.equals(skill.kind());
-            for (ActionDef action : CONTENT.actionsOf(skill.code())) {
-                if (!isCombat) {
-                    assertNull(action.battle(), "非战斗动作不应带战力档:" + action.code());
-                    continue;
-                }
-                combat++;
-                assertNotNull(action.battle(), "战斗动作缺战力档:" + action.code());
-                assertTrue(action.battle().power() > 0, "对手战力应为正:" + action.code());
-                assertTrue(Set.of(ActionDef.BATTLE_NORMAL, ActionDef.BATTLE_ELITE, ActionDef.BATTLE_BOSS)
-                        .contains(action.battle().kind()), "战斗档位非法:" + action.code());
-            }
+    void monstersCarryBattleAndWorkActionsDoNot() {
+        for (ActionDef action : CONTENT.actions()) {
+            assertNull(action.battle(), "工作动作不应带战力档:" + action.code());
         }
-        assertEquals(3 * 20, combat, "战斗三门均有双工作网格");
+        for (ActionDef monster : CONTENT.monsters()) {
+            assertNull(monster.skill(), "怪物不绑生活技能:" + monster.code());
+            assertNotNull(monster.battle(), "怪物缺战力档:" + monster.code());
+            assertTrue(monster.battle().power() > 0, "对手战力应为正:" + monster.code());
+            assertTrue(Set.of(ActionDef.BATTLE_NORMAL, ActionDef.BATTLE_ELITE, ActionDef.BATTLE_BOSS)
+                    .contains(monster.battle().kind()), "战斗档位非法:" + monster.code());
+            assertNotNull(CONTENT.action(monster.code()), "怪物码应能被 action() 解析:" + monster.code());
+        }
+        assertTrue(!CONTENT.monsters().isEmpty(), "怪物表为空");
     }
 
     @Test
@@ -518,6 +514,11 @@ class HomesteadContentTest {
             if (shop.item() != null) reachable.add(shop.item());
             shop.pool().forEach(loot -> reachable.add(loot.item()));
         });
+        // 怪物是独立来源:能在地图里打赢就能拿到它的产出与稀有(不再经工作动作)
+        for (ActionDef monster : CONTENT.monsters()) {
+            monster.yields().forEach(amount -> reachable.add(amount.item()));
+            monster.rares().forEach(drop -> reachable.add(drop.item()));
+        }
         int previousSize;
         do {
             previousSize = reachable.size();
@@ -533,6 +534,8 @@ class HomesteadContentTest {
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, QuestDef.TASK_CRYSTAL, "FORGE_CHARM"));
         used.addAll(serviceFinds);
         CONTENT.actions().forEach(action -> action.inputs().forEach(material -> used.add(material.item())));
+        // 怪物出战也要吃补给/箭矢等消耗
+        CONTENT.monsters().forEach(monster -> monster.inputs().forEach(material -> used.add(material.item())));
         CONTENT.tools().forEach(tool -> tool.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
         CONTENT.buildings().forEach(building -> building.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
         CONTENT.equipment().stream().filter(EquipmentDef::craftable)

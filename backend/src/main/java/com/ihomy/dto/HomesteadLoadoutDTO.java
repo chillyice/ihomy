@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/** 小院慢生活:配装(保存 / 应用 / 绑定技能)。序号 1–50,前两套免费。 */
+/** 小院慢生活:配装(保存 / 应用)。序号 1–50,前两套免费。 */
 @Data
 public class HomesteadLoadoutDTO {
     @NotNull(message = "配装序号不能为空")
@@ -16,10 +16,6 @@ public class HomesteadLoadoutDTO {
 
     @Size(max = 24, message = "配装名过长")
     private String name;
-
-    /** 绑定的技能编码;不传或空串 = 解除绑定 */
-    @Size(max = 24, message = "技能编码过长")
-    private String skill;
 
     public int indexOrOne() {
         return index == null ? 1 : index;

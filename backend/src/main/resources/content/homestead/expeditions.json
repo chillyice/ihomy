@@ -853,7 +853,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "HUNT",
+          "skill": "RANGED",
           "difficulty": 980,
           "points": 96,
           "fail_points": 10,
@@ -896,7 +896,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "WARD",
+          "skill": "ATTACK",
           "difficulty": 1020,
           "points": 100,
           "fail_points": 12,
@@ -981,7 +981,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "HUNT",
+          "skill": "RANGED",
           "difficulty": 1040,
           "points": 108,
           "fail_points": 12,
@@ -1104,7 +1104,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "HUNT",
+          "skill": "RANGED",
           "difficulty": 1080,
           "points": 104,
           "fail_points": 12,
@@ -1147,7 +1147,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "EXORCISE",
+          "skill": "MAGIC",
           "difficulty": 1120,
           "points": 108,
           "fail_points": 12,
@@ -1212,7 +1212,7 @@
       "events": [
         {
           "kind": "FIGHT",
-          "skill": "HUNT",
+          "skill": "RANGED",
           "difficulty": 1280,
           "points": 120,
           "fail_points": 14,
@@ -1274,7 +1274,7 @@
         },
         {
           "kind": "FIGHT",
-          "skill": "WARD",
+          "skill": "ATTACK",
           "difficulty": 1320,
           "points": 126,
           "fail_points": 16,

@@ -427,7 +427,6 @@
               ascendPanel,
               ascendPick,
               autoWear,
-              bindLoadout,
               buffRows,
               buildingRows,
               busy,
@@ -575,7 +574,7 @@
               dungeons,
               difficulties,
               deepDungeons,
-              focusSchool: battleSchool,
+              focusMap,
               arenaClock,
               runDungeon,
               queueDungeon,
@@ -832,7 +831,6 @@ const {
   saveLoadout,
   applyLoadout,
   createLoadout,
-  bindLoadout,
   loadoutFree,
   loadoutMax,
   loadoutNext,
@@ -907,8 +905,8 @@ const pendingBattle = computed(() => (queueRows.value?.[0]?.battle && !currentAc
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
-/** 从左侧战斗流派点进战斗页时,让战斗页先选上该流派的地图 */
-const battleSchool = ref('')
+/** 从任务板「前往」跳到战斗页时,让战斗页先选上这张地图 */
+const focusMap = ref('')
 const focusProfession = ref('')
 const user = useUserStore()
 watch(
@@ -968,7 +966,7 @@ function goQuest(row) {
   pendingRuns.value = Number(row.runs) > 0 ? Math.min(9999, Math.floor(row.runs)) : 0
   pendingSeq.value += 1
   if (row.type === 'HUNT') {
-    battleSchool.value = row.skill
+    focusMap.value = row.map ? row.map.code : ''
     pendingDuel.value = row.action
     dungeonTab.value = 'FIELD'
     navigate('DUNGEON')
@@ -988,15 +986,8 @@ function navigate(code) {
   } else if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
     pane.value = code
   } else if (skillRows.value.some((s) => s.code === code)) {
-    const row = skillRows.value.find((s) => s.code === code)
-    if (row?.group === 'combat') {
-      // 战斗技能并进战斗页:点哪个流派就先把那张地图选上
-      battleSchool.value = code
-      pane.value = 'DUNGEON'
-    } else {
-      selectedSkill.value = code
-      pane.value = 'WORK'
-    }
+    selectedSkill.value = code
+    pane.value = 'WORK'
   } else pane.value = code
 }
 /** 「进入游戏」:落到正在工作的功能页,空闲时进工作页 */

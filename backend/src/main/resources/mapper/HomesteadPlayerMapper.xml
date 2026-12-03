@@ -57,7 +57,7 @@
                 FROM game_homestead_buff WHERE user_id = #{userId}), JSON_ARRAY()),
             'loadouts', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'slotIndex', `slot_index`,
-                    'name', `name`, 'payload', `payload`, 'bindSkill', `bind_skill`))
+                    'name', `name`, 'payload', `payload`))
                 FROM game_homestead_loadout WHERE user_id = #{userId}), JSON_ARRAY()),
             'carry', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'bag', `bag`,
@@ -67,10 +67,10 @@
                     'id', `id`, 'userId', `user_id`, 'slot', `slot`,
                     'state', `state`, 'boardEpoch', `board_epoch`, 'spawnEpoch', `spawn_epoch`, 'nonce', `nonce`,
                     'questCode', `quest_code`, 'type', `type`, 'rarity', `rarity`,
-                    'skill', `skill`, 'actionCode', `action_code`, 'itemCode', `item_code`,
+                    'targetCode', `target_code`, 'actionCode', `action_code`, 'itemCode', `item_code`,
                     'target', `target`, 'hits', `hits`, 'minutes', `minutes`,
                     'coins', `coins`, 'tokens', `tokens`, 'progress', `progress`,
-                    'blocked', `blocked`, 'blockedSkill', `blocked_skill`, 'cooldownUntil', DATE_FORMAT(`cooldown_until`, '%Y-%m-%dT%H:%i:%s.%f'), 'acceptedAt', DATE_FORMAT(`accepted_at`, '%Y-%m-%dT%H:%i:%s.%f')))
+                    'blocked', `blocked`, 'blockedCode', `blocked_code`, 'cooldownUntil', DATE_FORMAT(`cooldown_until`, '%Y-%m-%dT%H:%i:%s.%f'), 'acceptedAt', DATE_FORMAT(`accepted_at`, '%Y-%m-%dT%H:%i:%s.%f')))
                 FROM game_homestead_quest_state WHERE user_id = #{userId}), JSON_ARRAY()),
             'meta', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'blocks', `blocks`, 'upgrades', CAST(`upgrades` AS CHAR), 'lastSpawnEpoch', `last_spawn_epoch`,

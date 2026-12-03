@@ -33,6 +33,9 @@ import java.util.function.Function;
 @Component
 public class HomesteadContent {
 
+    /** 产出独占校验里代表怪物的归属前缀(怪物不绑生活技能) */
+    private static final String MONSTER_OWNER_PREFIX = "monster/";
+
     private final int maxLevel;
     private final int[] xpToNext;
     private final List<SkillDef> skills;
@@ -43,6 +46,9 @@ public class HomesteadContent {
     private final Map<String, ItemDef> itemByCode;
     private final HomesteadItemTiers itemTiers;
     private final List<ActionDef> actions;
+    /** 战斗怪物(monsters.json):结构同工作动作但不绑生活技能,战斗引擎按码取 */
+    private final List<ActionDef> monsters;
+    private final Map<String, ActionDef> monsterByCode;
     private final Map<String, ActionDef> actionByCode;
     private final Map<String, List<ActionDef>> actionsBySkill;
     /** 采集地区(每技能每阶一个):地区动作只放这里,不进 actions,免得污染任务/副本的可用动作集合 */
@@ -115,6 +121,9 @@ public class HomesteadContent {
                 rawActions.addAll(zonesFile.processing());
             }
             this.actions = List.copyOf(resolveRares(rawActions, index(rawItems, ItemDef::code, "item")));
+            // 怪物曾是战斗动作,独立成表后仍按同一套稀有掉率口径折算
+            this.monsters = List.copyOf(resolveRares(load(mapper, "monsters.json", MonstersFile.class).monsters(),
+                    index(rawItems, ItemDef::code, "item")));
             this.zones = List.copyOf(zonesFile.zones() == null ? List.of() : zonesFile.zones());
             this.tools = List.copyOf(load(mapper, "tools.json", ToolsFile.class).tools());
             equipmentFile = load(mapper, "equipment.json", EquipmentFile.class);
@@ -173,8 +182,11 @@ public class HomesteadContent {
         this.battleSkillByCode = index(battleSkills, BattleSkillDef::code, "battle_skill");
         this.monsterSkillByCode = index(monsterSkills, BattleSkillDef::code, "monster_skill");
         this.itemByCode = index(items, ItemDef::code, "item");
-        this.itemTiers = new HomesteadItemTiers(skills, items, actions);
-        this.actionByCode = index(actions, ActionDef::code, "action");
+        this.itemTiers = new HomesteadItemTiers(skills, items, actions, monsters);
+        Map<String, ActionDef> everyAction = new LinkedHashMap<>(index(actions, ActionDef::code, "action"));
+        everyAction.putAll(index(monsters, ActionDef::code, "monster"));
+        this.actionByCode = Map.copyOf(everyAction);
+        this.monsterByCode = index(monsters, ActionDef::code, "monster");
         this.toolByCode = index(tools, ToolDef::code, "tool");
         this.equipmentByCode = index(equipment, EquipmentDef::code, "equipment");
         this.rarityByCode = index(rarities, RarityDef::code, "rarity");
@@ -221,10 +233,11 @@ public class HomesteadContent {
 
         validate();
         this.contentVersion = computeVersion();
-        log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} zones, {} tools, {} gear ({} drop-only), "
+        log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} monsters, {} zones, {} tools, {} gear ({} drop-only), "
                         + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, {} quests, "
                         + "maxLevel={}, content_version={}",
-                skills.size(), items.size(), actions.size(), zones.size(), tools.size(), equipment.size(), dropGear.size(),
+                skills.size(), items.size(), actions.size(), monsters.size(), zones.size(), tools.size(),
+                equipment.size(), dropGear.size(),
                 rarities.size(), gearSets.size(), affixPool.size(), buildings.size(), regions.size(), shops.size(),
                 quests == null ? 0 : quests.templates().size(),
                 maxLevel, contentVersion);
@@ -251,6 +264,11 @@ public class HomesteadContent {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ActionsFile(@JsonProperty("actions") List<ActionDef> actions) {
+    }
+
+    /** 战斗怪物:沿用动作字段(level/seconds/xp/inputs/yields/rares/battle),不再带 skill */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record MonstersFile(@JsonProperty("monsters") List<ActionDef> monsters) {
     }
 
     /** 采集地区与配套特产:items/gather_actions/processing 跟主表合并,zones 单独成表 */
@@ -613,6 +631,8 @@ public class HomesteadContent {
             }
         }
 
+        validateMonsters();
+
         for (ToolDef tool : tools) {
             if (!skillByCode.containsKey(tool.skill())) {
                 throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 指向未知技能 " + tool.skill());
@@ -835,6 +855,68 @@ public class HomesteadContent {
     }
 
     /**
+     * 怪物表沿用战斗动作契约(battle.power/kind 合法、产出与稀有槽非空),
+     * 但不再绑定生活技能;地图靠 monster(code) 取,工作动作/地区动作的码不得被占用。
+     */
+    private void validateMonsters() {
+        if (monsters.isEmpty()) {
+            throw new IllegalStateException("homestead content 非法:monsters.json 没有怪物");
+        }
+        Set<String> workCodes = new HashSet<>();
+        actions.forEach(action -> workCodes.add(action.code()));
+        Set<String> codes = new HashSet<>();
+        for (ActionDef monster : monsters) {
+            if (monster.code() == null || monster.code().isBlank() || monster.name() == null || monster.name().isBlank()) {
+                throw new IllegalStateException("homestead content 非法:怪物缺少编码或名称");
+            }
+            if (!codes.add(monster.code())) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 编码重复");
+            }
+            if (workCodes.contains(monster.code()) || zoneByCode.containsKey(monster.code())) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 与工作动作编码冲突");
+            }
+            if (monster.skill() != null) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 不应绑定生活技能");
+            }
+            if (monster.battle() == null || monster.battle().power() <= 0) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 缺少 battle.power");
+            }
+            String battleKind = monster.battle().kind();
+            if (!ActionDef.BATTLE_NORMAL.equals(battleKind) && !ActionDef.BATTLE_ELITE.equals(battleKind)
+                    && !ActionDef.BATTLE_BOSS.equals(battleKind)) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code()
+                        + " battle.kind=" + battleKind);
+            }
+            if (monster.level() < 1 || monster.level() > maxLevel || monster.seconds() < 1 || monster.xp() < 0) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 等级/耗时/经验非法");
+            }
+            requireItems(monster.inputs(), "怪物 " + monster.code() + " 输入");
+            requireItems(monster.yields(), "怪物 " + monster.code() + " 产出");
+            if (monster.yields().isEmpty() || monster.rares().isEmpty() || monster.rares().size() > 3) {
+                throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 产出/稀有槽有误");
+            }
+            for (ActionDef.RareDrop rare : monster.rares()) {
+                if (rare == null) {
+                    continue;
+                }
+                ItemDef rareItem = itemByCode.get(rare.item());
+                if (rareItem == null || !ItemDef.CAT_RARE.equals(rareItem.category())
+                        || rareItem.serviceSkill() != null || rare.qty() < 1) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " rare 参数越界");
+                }
+                int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : rare.chanceBp() * 100;
+                if (ppm < 1 || ppm > 1_000_000) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code() + " 稀有掉率越界");
+                }
+                if (rareItem.expectedHours() > 0 && monster.level() < rareItem.minLevel()) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code()
+                            + " 等级低于稀有物门槛 " + rareItem.code());
+                }
+            }
+        }
+    }
+
+    /**
      * 每门有工作的技能至少保留「同阶两档」的梯子(120/140 各一档);
      * 地区特产与专料加工会额外追加同阶动作,所以只校验下限,不锁死数量。
      */
@@ -918,12 +1000,36 @@ public class HomesteadContent {
                 }
             }
         }
+        // 怪物也参与产出独占与耗材消耗:巡逻怪吃弹药、副本怪出战利品,口径与工作动作一致
+        for (ActionDef monster : monsters) {
+            String owner = MONSTER_OWNER_PREFIX + monster.code();
+            for (ActionDef.ItemAmount yield : monster.yields()) {
+                yieldOwners.computeIfAbsent(yield.item(), k -> new HashSet<>()).add(owner);
+                if (repairCodes.contains(yield.item())) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code()
+                            + " 产出修具石(只允许战斗掉落/探险/任务兑换产出)");
+                }
+            }
+            for (ActionDef.ItemAmount input : monster.inputs()) {
+                consumed.add(input.item());
+                ItemDef item = itemByCode.get(input.item());
+                if (item != null && item.rareDrop()) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code()
+                            + " 把稀有物 " + item.code() + " 当输入(稀有只能可选用途)");
+                }
+                if (repairCodes.contains(input.item())) {
+                    throw new IllegalStateException("homestead content 非法:怪物 " + monster.code()
+                            + " 消耗修具石(只允许战斗掉落/探险/任务兑换产出)");
+                }
+            }
+        }
         for (Map.Entry<String, Set<String>> entry : yieldOwners.entrySet()) {
-            // Different combat jobs can hunt the very same monster and obtain its listed trophies.
-            if (entry.getValue().size() > 1 && !entry.getValue().stream()
-                    .allMatch(code -> SkillDef.KIND_COMBAT.equals(skillByCode.get(code).kind()))) {
+            Set<String> owners = entry.getValue();
+            // 同一件战利品可以被多张地图的怪物共享,但不能和工作动作产出撞车
+            boolean sharedByMonsters = owners.stream().allMatch(code -> code.startsWith(MONSTER_OWNER_PREFIX));
+            if (owners.size() > 1 && !sharedByMonsters) {
                 throw new IllegalStateException("homestead content 非法:物品 " + entry.getKey()
-                        + " 被多门技能产出 " + entry.getValue());
+                        + " 被多门技能产出 " + owners);
             }
         }
         // 弹药没人吃就是死物(内容里每件耗材都要挂到至少一个动作的消耗上)
@@ -992,7 +1098,9 @@ public class HomesteadContent {
                 rareBudget.merge(item.rarity(), 1, Integer::sum);
             }
         }
-        long workingSkills = skills.stream().filter(skill -> !actionsOf(skill.code()).isEmpty()).count();
+        // 稀有预算:每门工作技能一份,另外九张地图各算一份(怪物稀有来自地图,不再绑战斗技能)
+        long workingSkills = skills.stream().filter(skill -> !actionsOf(skill.code()).isEmpty()).count()
+                + com.ihomy.homestead.core.HomesteadDungeon.all().size();
         if (rareBudget.getOrDefault("RARE", 0) > workingSkills
                 || rareBudget.getOrDefault("EPIC", 0) > 12
                 || rareBudget.getOrDefault("LEGEND", 0) > 9) {
@@ -1314,7 +1422,8 @@ public class HomesteadContent {
                 }
                 requireItems(step.materials(), "场地 " + building.code());
             }
-            if (building.skill() != null && !skillByCode.containsKey(building.skill())) {
+            if (building.skill() != null && !skillByCode.containsKey(building.skill())
+                    && !HomesteadProfessions.CODES.contains(building.skill())) {
                 throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " 指向未知技能");
             }
             if (building.unlockAction() != null) {
@@ -1363,7 +1472,8 @@ public class HomesteadContent {
                 if (!eventKinds.contains(event.kind())) {
                     throw new IllegalStateException("homestead content 非法:区域 " + region.code() + " 事件 kind=" + event.kind());
                 }
-                if (!skillByCode.containsKey(event.skill())) {
+                // 事件按七维判定(氛围保留):生活技能或战斗职业码都算合法
+                if (!skillByCode.containsKey(event.skill()) && !HomesteadProfessions.CODES.contains(event.skill())) {
                     throw new IllegalStateException("homestead content 非法:区域 " + region.code() + " 事件指向未知技能");
                 }
                 if (event.difficulty() < 1 || event.points() < 0 || event.failPoints() < 0) {
@@ -1603,9 +1713,12 @@ public class HomesteadContent {
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }
-        if (!EffectKind.TARGET_ALL.equals(target) && !EffectKind.TARGET_GATHER.equals(target)
-                && !EffectKind.TARGET_PROCESS.equals(target) && !EffectKind.TARGET_COMBAT.equals(target)
-                && !EffectKind.TARGET_REFINE.equals(target) && !skillByCode.containsKey(target)) {
+        // 场地/探险的目标除了生活技能家族,还接受七维战斗职业(场地升级直接抬对应维度)
+        boolean knownTarget = EffectKind.TARGET_ALL.equals(target) || EffectKind.TARGET_GATHER.equals(target)
+                || EffectKind.TARGET_PROCESS.equals(target) || EffectKind.TARGET_COMBAT.equals(target)
+                || EffectKind.TARGET_REFINE.equals(target) || HomesteadProfessions.CODES.contains(target)
+                || (target != null && skillByCode.containsKey(target));
+        if (!knownTarget) {
             throw new IllegalStateException("homestead content 非法:" + where + " target 未知 " + target);
         }
         if (EffectKind.HEAL.equals(kind) && !EffectKind.TARGET_COMBAT.equals(target)) {
@@ -1641,8 +1754,8 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json", "professions.json", "quests.json", "skills.json", "tools.json",
-                    "zones.json");
+                    "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json", "monsters.json",
+                    "professions.json", "quests.json", "skills.json", "tools.json", "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -1787,6 +1900,15 @@ public class HomesteadContent {
         return action != null ? action : zoneByCode.get(code);
     }
 
+    /** 战斗怪物(monsters.json);工作动作与地区动作不会出现在这里 */
+    public List<ActionDef> monsters() {
+        return monsters;
+    }
+
+    public ActionDef monster(String code) {
+        return code == null ? null : monsterByCode.get(code);
+    }
+
     public List<ActionDef> actionsOf(String skillCode) {
         return actionsBySkill.getOrDefault(skillCode, List.of());
     }
@@ -1830,7 +1952,8 @@ public class HomesteadContent {
      * 加成聚合与状态展示共用这一个口径,避免两处各写一套判断。
      */
     public ToolDef toolForAction(ActionDef action) {
-        if (action == null) {
+        // 怪物没有生活技能,不挂任何工作工具(战斗加成走装备与七维)
+        if (action == null || action.skill() == null) {
             return null;
         }
         List<ToolDef> bySkill = toolsOfSkill(action.skill());
@@ -1841,7 +1964,7 @@ public class HomesteadContent {
     }
 
     public List<ToolDef> toolsOfSkill(String skillCode) {
-        return toolsBySkill.getOrDefault(skillCode, List.of());
+        return skillCode == null ? List.of() : toolsBySkill.getOrDefault(skillCode, List.of());
     }
 
     public List<EquipmentDef> equipment() {

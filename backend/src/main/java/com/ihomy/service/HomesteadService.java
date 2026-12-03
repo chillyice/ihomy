@@ -229,7 +229,7 @@ public class HomesteadService {
             profile.queue.clear();
             profile.queue.add(new QueueJob(action.code(), runs, 0));
             boolean changed = !action.code().equals(profile.player.getActionCode());
-            if (changed || loadoutIndex != null) applied = prepareLoadout(profile, userId, action.skill(), loadoutIndex);
+            if (loadoutIndex != null) applied = prepareLoadout(profile, userId, loadoutIndex);
             if (changed) {
                 profile.player.setActionCode(action.code());
                 profile.player.setActionSeq(action.battle() == null ? 0L : nz(profile.player.getTotalBattles()));
@@ -1703,55 +1703,14 @@ public class HomesteadService {
         return nz(row.getId()) > nz(other.getId());
     }
 
-    /**
-     * 绑定技能:开工该技能(或打对应副本)时自动换这套,没绑的技能就用当前穿戴。
-     * 一门技能只归一套(别的套已绑同一门就报错),skill 传空 = 解绑。
-     */
-    @Transactional
-    public Map<String, Object> bindLoadout(Long userId, Long familyId, int index, String skill, String opId) {
-        Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
-        HomesteadLoadout row = requireLoadout(profile, index);
-        String want = skill == null || skill.isBlank() ? "" : skill.trim();
-        if (!want.isEmpty()) {
-            if (content.skill(want) == null) {
-                throw new BizException(ResultCode.BAD_REQUEST, "没有这门技能");
-            }
-            for (HomesteadLoadout other : profile.loadouts) {
-                if (other != row && want.equals(other.getBindSkill())) {
-                    throw new BizException(ResultCode.BAD_REQUEST, "这门技能已经绑定了别的配装");
-                }
-            }
+    /** 进副本前换装:显式指定序号就换上(0/空 = 保持当前穿戴),战斗不再按技能自动匹配配装 */
+    private Integer prepareLoadout(Profile profile, Long userId, Integer index) {
+        if (index == null || index == 0) {
+            return null;
         }
-        if (allowOp(userId, opId)) {
-            String value = want.isEmpty() ? null : want;
-            row.setBindSkill(value);
-            // MyBatis-Plus 默认跳过 null 字段,解绑要用显式 set 才能把列清空
-            loadoutMapper.update(null, new LambdaUpdateWrapper<HomesteadLoadout>()
-                    .eq(HomesteadLoadout::getId, row.getId())
-                    .set(HomesteadLoadout::getBindSkill, value));
-        }
-        return snapshot(profile, settle);
-    }
-
-    /** 开工/进副本前自动换装:该技能绑了预设就换上,没绑就保持当前穿戴 */
-    private Integer prepareLoadout(Profile profile, Long userId, String skill, Integer index) {
-        if (index != null) {
-            if (index == 0) return null;
-            HomesteadLoadout selected = requireLoadout(profile, index);
-            applyLoadoutInternal(profile, userId, selected, true);
-            return index;
-        }
-        for (HomesteadLoadout row : profile.loadouts) {
-            if (row.getPayload() == null || row.getPayload().isBlank()) {
-                continue;
-            }
-            if (skill.equals(row.getBindSkill())) {
-                applyLoadoutInternal(profile, userId, row);
-                return row.getSlotIndex();
-            }
-        }
-        return null;
+        HomesteadLoadout selected = requireLoadout(profile, index);
+        applyLoadoutInternal(profile, userId, selected, true);
+        return index;
     }
 
     /**
@@ -2228,9 +2187,9 @@ public class HomesteadService {
     private QuestAccess questAccess(Profile profile, long at) {
         Map<String, Integer> sites = new HashMap<>();
         profile.buildings.forEach(row -> sites.put(row.getBuildingCode(), nzInt(row.getLevel())));
-        Map<String, Integer> combatBonuses = new HashMap<>();
+        Map<String, Integer> powerByAction = new HashMap<>();
         return new QuestAccess(content, levelMap(profile.skills), sites, combatLoadout(profile),
-                action -> combatBonuses.computeIfAbsent(action.skill(), skill -> effectiveBonus(profile, action, at).powerBp()));
+                action -> powerByAction.computeIfAbsent(action.code(), code -> effectiveBonus(profile, action, at).powerBp()));
     }
 
     /** 任务装备三格(独立于主线 12 格:战力/套装/磨损都不受它影响) */
@@ -2271,7 +2230,7 @@ public class HomesteadService {
             return null;
         }
         return QuestBoard.generate(content, quests, nz(profile.player.getUserId()), spawnEpoch,
-                nzInt(row.getSlot()), nzInt(row.getNonce()), access, nzInt(row.getBlocked()) > 0, deskLevel, row.getBlockedSkill());
+                nzInt(row.getSlot()), nzInt(row.getNonce()), access, nzInt(row.getBlocked()) > 0, deskLevel, row.getBlockedCode());
     }
 
     /** 已接的任务读快照(升级换了动作也不改已接任务的目标与奖励) */
@@ -2280,7 +2239,7 @@ public class HomesteadService {
         boolean challenge = storedCode != null && storedCode.startsWith("DUEL_");
         String code = challenge ? storedCode.substring(5) : storedCode;
         QuestDef.Template template = questTemplate(code);
-        return new QuestBoard.Quest(code, row.getType(), row.getRarity(), row.getSkill(),
+        return new QuestBoard.Quest(code, row.getType(), row.getRarity(), row.getTargetCode(),
                 row.getActionCode(), row.getItemCode(), nzInt(row.getTarget()), nzInt(row.getHits()),
                 nzInt(row.getMinutes()), nz(row.getCoins()), nzInt(row.getTokens()),
                 template == null || challenge ? List.of() : template.materials());
@@ -2337,7 +2296,8 @@ public class HomesteadService {
         view.put("code", quest.code());
         view.put("type", quest.type());
         view.put("rarity", quest.rarity());
-        view.put("skill", quest.skill());
+        view.put("targetCode", quest.targetCode());
+        view.put("map", mapBrief(quest.targetCode()));
         view.put("action", quest.action());
         view.put("item", quest.item());
         view.put("target", quest.target());
@@ -2350,6 +2310,21 @@ public class HomesteadService {
         view.put("materials", amountViews(QuestBoard.questRewards(quest)));
         view.put("progress", progress);
         view.put("claimable", claimable);
+        return view;
+    }
+
+    /** 讨伐单的地图信息;非地图编码(技能/杂务)返回 null */
+    private Map<String, Object> mapBrief(String code) {
+        HomesteadDungeon.Region region = HomesteadDungeon.get(code);
+        if (region == null) {
+            return null;
+        }
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("code", region.code());
+        view.put("name", region.name());
+        view.put("nameEn", region.nameEn());
+        view.put("tier", region.tier());
+        view.put("deep", region.deep());
         return view;
     }
 
@@ -2400,7 +2375,7 @@ public class HomesteadService {
             view.put("slot", nzInt(row.getSlot()));
             view.put("spawnEpoch", nz(row.getSpawnEpoch()));
             view.put("nonce", nzInt(row.getNonce()));
-            view.put("blockedSkill", row.getBlockedSkill());
+            view.put("blockedCode", row.getBlockedCode());
             view.put("refreshCost", QuestBoard.refreshCost(board, nzInt(row.getNonce())));
             String state = questState(row);
             view.put("state", state);
@@ -2617,7 +2592,7 @@ public class HomesteadService {
         row.setQuestCode(QuestDef.TYPE_HUNT.equals(quest.type()) ? "DUEL_" + quest.code() : quest.code());
         row.setType(quest.type());
         row.setRarity(quest.rarity());
-        row.setSkill(quest.skill());
+        row.setTargetCode(quest.targetCode());
         row.setActionCode(quest.action());
         row.setItemCode(quest.item());
         row.setTarget(quest.target());
@@ -2677,12 +2652,13 @@ public class HomesteadService {
         return best;
     }
 
-    private void advanceDungeonQuests(Profile profile, String skill, List<HomesteadCampaign.Wave> waves) {
+    /** 讨伐单按地图累计:一场副本结束后,把命中的怪物伤害记到对应地图的委托上 */
+    private void advanceDungeonQuests(Profile profile, String mapCode, List<HomesteadCampaign.Wave> waves) {
         var buffs = QuestBoard.taskBonus(content, taskGearList(profile));
         for (HomesteadQuestState row : profile.quests) {
             if ((!QuestDef.STATE_ACTIVE.equals(questState(row)) && !QuestDef.STATE_QUEUED.equals(questState(row)))
                     || !QuestDef.TYPE_HUNT.equals(row.getType())
-                    || !skill.equals(row.getSkill())) continue;
+                    || !mapCode.equals(row.getTargetCode())) continue;
             long gained = 0;
             for (var wave : waves) {
                 if (wave.result().won() && wave.monster().equals(row.getActionCode())) {
@@ -2721,7 +2697,7 @@ public class HomesteadService {
                 .set("quest_code", row.getQuestCode())
                 .set("type", row.getType())
                 .set("rarity", row.getRarity())
-                .set("skill", row.getSkill())
+                .set("target_code", row.getTargetCode())
                 .set("action_code", row.getActionCode())
                 .set("item_code", row.getItemCode())
                 .set("target", row.getTarget())
@@ -2731,7 +2707,7 @@ public class HomesteadService {
                 .set("tokens", row.getTokens())
                 .set("progress", row.getProgress())
                 .set("blocked", row.getBlocked())
-                .set("blocked_skill", row.getBlockedSkill())
+                .set("blocked_code", row.getBlockedCode())
                 .set("cooldown_until", row.getCooldownUntil())
                 .set("accepted_at", row.getAcceptedAt()));
     }
@@ -2858,8 +2834,9 @@ public class HomesteadService {
             long huntXp = huntQuestXp(quest);
             Map<String, Long> professionXp = Map.of();
             if (huntXp > 0) {
-                grantServiceExperience(profile, skillOf(profile, quest.skill()), huntXp);
-                professionXp = profile.professions.grant(huntXp, true, equippedWeapon(profile), content);
+                // 战斗不再挂生活技能:讨伐奖的经验直接进七维(吃七维场地加成)
+                professionXp = profile.professions.grant(huntXp, true, equippedWeapon(profile), content,
+                        HomesteadBonus.professionXpBp(content, buildingLevels(profile)));
                 profile.player.setProfessions(profile.professions.write(objectMapper));
             }
             HomesteadLoot.Instance blueprint = !row.getQuestCode().startsWith("DUEL_") && QuestBoard.RARITY_EPIC.equals(row.getRarity())
@@ -2962,9 +2939,10 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
-    /** 买一张屏蔽牌挂在一条任务上:这条以后只出 FINE 及以上,最多三张,价格按已挂张数递增 */
+    /** 买一张屏蔽牌挂在一条任务上:这条以后只出 FINE 及以上,最多三张,价格按已挂张数递增。
+     *  讨伐单按地图屏蔽(要传地图码),杂务单按牌面档位屏蔽(不传编码)。 */
     @Transactional
-    public Map<String, Object> blockQuest(Long userId, Long familyId, int slot, String skill, String opId) {
+    public Map<String, Object> blockQuest(Long userId, Long familyId, int slot, String targetCode, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         QuestDef.QuestsFile quests = requireQuestContent();
@@ -2981,13 +2959,17 @@ public class HomesteadService {
         QuestAccess access = questAccess(profile, Instant.now().toEpochMilli());
         var quest = boardQuest(profile, row, nz(row.getSpawnEpoch()), deskLevel, access);
         if (quest == null) throw new BizException(ResultCode.BAD_REQUEST, "这条委托还不能挂屏蔽牌");
-        boolean combat = SkillDef.KIND_COMBAT.equals(skillKind(quest.skill()));
-        if (combat && profile.upgrades.getOrDefault("COMBAT_BLOCK", 0) == 0) {
+        boolean hunt = QuestDef.TYPE_HUNT.equals(quest.type());
+        if (hunt && profile.upgrades.getOrDefault("COMBAT_BLOCK", 0) == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "请先解锁战斗屏蔽");
         }
-        if (skill != null && (!combat || !quest.skill().equals(skill))) {
-            throw new BizException(ResultCode.BAD_REQUEST, "请选择这条任务对应的战斗手艺");
+        if (hunt && (targetCode == null || !quest.targetCode().equals(targetCode))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请选择这条委托所在的地图");
         }
+        if (!hunt && targetCode != null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "杂务委托不需要指定地图");
+        }
+        String blockCode = hunt ? quest.targetCode() : null;
         List<Integer> costs = board.blockCosts();
         int cost = costs.isEmpty() ? 0 : costs.get(Math.min(blocked, costs.size() - 1));
         long tokens = nzInt(profile.player.getTaskToken());
@@ -2997,11 +2979,11 @@ public class HomesteadService {
         if (allowOp(userId, opId)) {
             String state = questState(row);
             row.setBlocked(1);
-            row.setBlockedSkill(combat ? quest.skill() : null);
+            row.setBlockedCode(blockCode);
             QuestBoard.Quest next = boardQuest(profile, row, nz(row.getSpawnEpoch()), deskLevel,
                     questAccess(profile, Instant.now().toEpochMilli()));
             if (next == null) {
-                throw new BizException(ResultCode.BAD_REQUEST, "当前手艺等级还接不到更高档的委托");
+                throw new BizException(ResultCode.BAD_REQUEST, "当前战力还接不到更高档的委托");
             }
             profile.player.setTaskToken((int) Math.max(0L, tokens - cost));
             // 已接任务挂屏蔽牌会立刻换成一条更高档的委托,进度归零
@@ -3785,7 +3767,9 @@ public class HomesteadService {
         if (Integer.valueOf(4).equals(player.getGearCraftTier())) player.setGearCraftTier(5);
         ensureRows(profile, userId);
         int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
-        profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile));
+        profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile))
+                // 七维场地:对应维度的场地每升一级,该维度有效等级 +1(只影响读取,不落库)
+                .withLevelBonus(HomesteadBonus.professionLevelBonus(content, buildingLevels(profile)));
         // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后);全新档不补
         profile.combatBook.materialize(content, profile.professions::levelOf);
         if (profile.professions.migrated()) {
@@ -4062,7 +4046,7 @@ public class HomesteadService {
             // 同一格战斗只在开打前换一次配装(后续场次沿用);换格或换配装才再换
             String key = region.code() + "|" + job.monster() + "|" + job.loadout();
             if (!key.equals(outfitKey)) {
-                applied = prepareLoadout(profile, profile.player.getUserId(), region.skill(), job.loadout());
+                applied = prepareLoadout(profile, profile.player.getUserId(), job.loadout());
                 outfitKey = key;
             }
             long seed = HomesteadEngine.mix64(profile.player.getUserId() ^ ((long) region.code().hashCode() << 32)
@@ -4936,7 +4920,7 @@ public class HomesteadService {
             }
             com.ihomy.homestead.core.HomesteadExpedition.Report report =
                     com.ihomy.homestead.core.HomesteadExpedition.resolve(content, region,
-                            nz(profile.player.getUserId()), trip.getId(), levelMap(profile.skills),
+                            nz(profile.player.getUserId()), trip.getId(), expeditionLevels(profile),
                             wornList(profile));
             applyItems(profile, report.items(), Map.of());
             for (HomesteadLoot.Instance inst : report.gear()) {
@@ -5115,14 +5099,6 @@ public class HomesteadService {
         Map<String, Object> view = new LinkedHashMap<>(Map.of("hp", vitality.hp(), "maxHp", max, "reviveAt", vitality.reviveAt(),
                 "interval", loadout.weapon() == null ? 12 : loadout.weapon().interval, "critBp", stats.critBp(), "stats", stats,
                 "seq", campaign.seq, "readyAt", campaign.readyAt, "reports", campaign.reports, "bossKills", campaign.bossKills));
-        Map<String, Long> attack = new LinkedHashMap<>();
-        for (var skill : content.skills()) {
-            if (SkillDef.KIND_COMBAT.equals(skill.kind())) {
-                var action = content.actionsOf(skill.code()).getFirst();
-                attack.put(skill.code(), HomesteadDuel.derived(loadout, effectiveBonus(profile, action, now).powerBp()).damage());
-            }
-        }
-        view.put("attack", attack);
         return view;
     }
 
@@ -5423,8 +5399,8 @@ public class HomesteadService {
         int fee = monster == null ? region.entryFee() : 0;
         if (nz(profile.player.getCoins()) < fee) throw new BizException(ResultCode.BAD_REQUEST, "入场铜板不足");
         if (allowOp(userId, opId)) {
-            // 这门技能绑了预设就先换上;重放命中历史时已在上面提前返回,不会二次换装
-            Integer applied = prepareLoadout(profile, userId, region.skill(), loadoutIndex);
+            // 显式指定配装序号就换上;重放命中历史时已在上面提前返回,不会二次换装
+            Integer applied = prepareLoadout(profile, userId, loadoutIndex);
             long at = Instant.now().toEpochMilli();
             long seed = HomesteadEngine.mix64(userId ^ ((long)regionCode.hashCode() << 32) ^ journal.seq);
             profile.player.setCoins(nz(profile.player.getCoins()) - fee);
@@ -5455,7 +5431,6 @@ public class HomesteadService {
         long userId = profile.player.getUserId();
         String regionCode = region.code();
         var journal = profile.campaign;
-        var skill = skillOf(profile, region.skill());
         List<List<String>> roster = monster == null
                 ? HomesteadDungeon.waves(region, seed) : List.of(List.of(monster));
         var waves = new ArrayList<HomesteadCampaign.Wave>();
@@ -5525,8 +5500,8 @@ public class HomesteadService {
                 rareCounters.put(rare.item(), since);
             }
             if (boss && monster == null) {
-                // 副本的首领多掉一块碎片
-                loot.merge(region.skill() + "_SHARD_" + region.tier(), grade.quantity(region.deep() ? 2L : 1L, waveSeed), Long::sum);
+                // 副本的首领多掉一块碎片(碎片码由地图显式给出)
+                loot.merge(region.shard(), grade.quantity(region.deep() ? 2L : 1L, waveSeed), Long::sum);
             }
             if (boss) journal.bossKills++;
             // 技能书:普通波 2.5%、头目波 10%(整趟期望约半本),副本同档翻倍;只掉还没学会的
@@ -5541,9 +5516,10 @@ public class HomesteadService {
         // 副本的经验同档多五成
         xp = HomesteadDungeon.routeXp(region, grade, xp);
         // Regions award cleared waves. A lost single duel still grants the loss share.
+        var professionXpBp = HomesteadBonus.professionXpBp(content, buildingLevels(profile));
         var professionXp = monster != null && !won
-                ? profile.professions.grant(openingAction.xp() * grade.xpBp() / 10000, false, loadout.weapon(), content)
-                : profile.professions.grant(xp, true, loadout.weapon(), content);
+                ? profile.professions.grant(openingAction.xp() * grade.xpBp() / 10000, false, loadout.weapon(), content, professionXpBp)
+                : profile.professions.grant(xp, true, loadout.weapon(), content, professionXpBp);
         profile.battle.put("professionXp", professionXp);
         profile.battle.put("difficulty", grade.code());
         profile.battle.put("loadoutApplied", applied);
@@ -5570,8 +5546,7 @@ public class HomesteadService {
         flushMeals(profile);
         var consumed = carryConsumed(profile, carryBefore);
         persistDungeonRewards(profile, loot, rareCounters);
-        advanceDungeonQuests(profile, region.skill(), waves);
-        grantServiceExperience(profile, skill, xp);
+        advanceDungeonQuests(profile, region.code(), waves);
         profile.player.setTotalBattles(nz(profile.player.getTotalBattles()) + waves.size());
         profile.player.setTotalWins(nz(profile.player.getTotalWins()) + waves.stream().filter(w -> w.result().won()).count());
         journal.readyAt = 0L;
@@ -5936,8 +5911,6 @@ public class HomesteadService {
 
     /** 配装列表只回建好的那几条(空行是历史遗留的已购空位,不展示) */
     private List<Map<String, Object>> loadoutViews(Profile profile) {
-        ActionDef running = profile.player.getActionCode() == null ? null : content.action(profile.player.getActionCode());
-        String runningSkill = running == null ? null : running.skill();
         List<Map<String, Object>> out = new ArrayList<>();
         profile.loadouts.stream()
                 .sorted(Comparator.comparingInt(row -> nzInt(row.getSlotIndex())))
@@ -5945,12 +5918,9 @@ public class HomesteadService {
                     if (row.getPayload() == null || row.getPayload().isBlank()) {
                         return;
                     }
-                    String bound = row.getBindSkill() == null ? "" : row.getBindSkill();
                     Map<String, Object> view = new LinkedHashMap<>();
                     view.put("index", nzInt(row.getSlotIndex()));
                     view.put("name", row.getName() == null ? "" : row.getName());
-                    view.put("boundSkill", bound);
-                    view.put("active", !bound.isEmpty() && bound.equals(runningSkill));
                     view.put("items", parsePayload(row.getPayload()));
                     view.put("skills", combatSkillCounts(row.getCombatSkills()));
                     out.add(view);
@@ -6624,6 +6594,56 @@ public class HomesteadService {
      * 内容表整体下发(单独端点):名称/价格/耗时/配方/区域/商店只有一份来源(后端 JSON)。
      * /state 只回版本号,前端版本不符时再拉一次,避免 60 秒轮询拖着 44 件蓝本与区域事件。
      */
+    /** 单条工作动作/怪物的视图:怪物没有 skill,其余字段同构,前端合并进 actionMap */
+    private Map<String, Object> actionView(ActionDef def) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("code", def.code());
+        view.put("skill", def.skill());
+        view.put("name", def.name());
+        view.put("nameEn", def.nameEn());
+        view.put("level", def.level());
+        view.put("seconds", def.seconds());
+        view.put("xp", def.xp());
+        view.put("inputs", amountViews(def.inputs()));
+        if (def.battle() == null) {
+            view.put("battle", null);
+        } else {
+            Map<String, Object> battle = new LinkedHashMap<>();
+            battle.put("power", def.battle().power());
+            battle.put("kind", def.battle().kind());
+            battle.put("name", def.battle().name());
+            battle.put("nameEn", def.battle().nameEn());
+            battle.put("move", def.battle().move());
+            battle.put("dodge", def.battle().dodge());
+            battle.put("weak", def.battle().weak());
+            battle.put("tough", def.battle().tough());
+            Map<String, HomesteadDuel.Matchup> defenses = new LinkedHashMap<>();
+            for (AttackType type : AttackType.values()) {
+                defenses.put(type.name(), HomesteadDuel.matchup(def.battle(), type));
+            }
+            defenses.put("UNARMED", HomesteadDuel.matchup(def.battle(), null));
+            battle.put("defenses", defenses);
+            view.put("battle", battle);
+        }
+        view.put("yields", amountViews(def.yields()));
+        List<Map<String, Object>> rares = new ArrayList<>();
+        for (ActionDef.RareDrop drop : def.rares()) {
+            Map<String, Object> rare = new LinkedHashMap<>();
+            rare.put("item", drop.item());
+            rare.put("qty", drop.qty());
+            rare.put("chanceBp", drop.chanceBp());
+            rare.put("chancePpm", drop.chancePpm());
+            rare.put("expectedHours", drop.expectedHours());
+            rares.add(rare);
+        }
+        // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
+        view.put("rare", rares.isEmpty() ? null : rares.get(0));
+        view.put("rares", rares);
+        view.put("requireBuilding", def.requireBuilding());
+        view.put("requireBuildingLevel", def.requireBuildingLevel());
+        return view;
+    }
+
     public Map<String, Object> contentView() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", content.contentVersion());
@@ -6715,52 +6735,12 @@ public class HomesteadService {
 
         List<Map<String, Object>> actions = new ArrayList<>();
         for (ActionDef def : content.actions()) {
-            Map<String, Object> view = new LinkedHashMap<>();
-            view.put("code", def.code());
-            view.put("skill", def.skill());
-            view.put("name", def.name());
-            view.put("nameEn", def.nameEn());
-            view.put("level", def.level());
-            view.put("seconds", def.seconds());
-            view.put("xp", def.xp());
-            view.put("inputs", amountViews(def.inputs()));
-            if (def.battle() == null) {
-                view.put("battle", null);
-            } else {
-                Map<String, Object> battle = new LinkedHashMap<>();
-                battle.put("power", def.battle().power());
-                battle.put("kind", def.battle().kind());
-                battle.put("name", def.battle().name());
-                battle.put("nameEn", def.battle().nameEn());
-                battle.put("move", def.battle().move());
-                battle.put("dodge", def.battle().dodge());
-                battle.put("weak", def.battle().weak());
-                battle.put("tough", def.battle().tough());
-                Map<String, HomesteadDuel.Matchup> defenses = new LinkedHashMap<>();
-                for (AttackType type : AttackType.values()) {
-                    defenses.put(type.name(), HomesteadDuel.matchup(def.battle(), type));
-                }
-                defenses.put("UNARMED", HomesteadDuel.matchup(def.battle(), null));
-                battle.put("defenses", defenses);
-                view.put("battle", battle);
-            }
-            view.put("yields", amountViews(def.yields()));
-            List<Map<String, Object>> rares = new ArrayList<>();
-            for (ActionDef.RareDrop drop : def.rares()) {
-                Map<String, Object> rare = new LinkedHashMap<>();
-                rare.put("item", drop.item());
-                rare.put("qty", drop.qty());
-                rare.put("chanceBp", drop.chanceBp());
-                rare.put("chancePpm", drop.chancePpm());
-                rare.put("expectedHours", drop.expectedHours());
-                rares.add(rare);
-            }
-            // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
-            view.put("rare", rares.isEmpty() ? null : rares.get(0));
-            view.put("rares", rares);
-            view.put("requireBuilding", def.requireBuilding());
-            view.put("requireBuildingLevel", def.requireBuildingLevel());
-            actions.add(view);
+            actions.add(actionView(def));
+        }
+        // 怪物独立成表(monsters.json):没有 skill,战斗引擎按码取,前端合并进 actionMap 取名字与战斗数值
+        List<Map<String, Object>> monsters = new ArrayList<>();
+        for (ActionDef def : content.monsters()) {
+            monsters.add(actionView(def));
         }
         // 采集地区:同一张动作网格下发,前端按 zone 标记分组并把 yields 当候选池展示
         for (ActionDef def : content.zoneActions()) {
@@ -6785,6 +6765,7 @@ public class HomesteadService {
             actions.add(view);
         }
         out.put("actions", actions);
+        out.put("monsters", monsters);
 
         List<Map<String, Object>> tools = new ArrayList<>();
         for (ToolDef def : content.tools()) {
@@ -7607,7 +7588,18 @@ public class HomesteadService {
     private Map<String, Integer> levelMap(List<HomesteadSkill> skills) {
         Map<String, Integer> out = new HashMap<>();
         for (HomesteadSkill skill : skills) {
-            out.put(skill.getSkillCode(), skill.getLevel());
+            if (skill.getSkillCode() != null) {
+                out.put(skill.getSkillCode(), nzInt(skill.getLevel()));
+            }
+        }
+        return out;
+    }
+
+    /** 探险事件可能挂七维码(战斗类事件),判定时把七维等级并进技能等级表 */
+    private Map<String, Integer> expeditionLevels(Profile profile) {
+        Map<String, Integer> out = levelMap(profile.skills);
+        for (String code : HomesteadProfessions.CODES) {
+            out.put(code, profile.professions.levelOf(code));
         }
         return out;
     }

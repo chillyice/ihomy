@@ -91,7 +91,7 @@ class HomesteadQuestFlowTest {
         metaRow(epoch);
         quest.setState(QuestDef.STATE_ACTIVE);
         quest.setType(QuestDef.TYPE_HUNT);
-        quest.setSkill("HUNT");
+        quest.setTargetCode("HUNT_1");
         quest.setActionCode("HUNT_RABBIT");
         quest.setQuestCode("DUEL_HUNT");
         quest.setRarity(QuestBoard.RARITY_COMMON);

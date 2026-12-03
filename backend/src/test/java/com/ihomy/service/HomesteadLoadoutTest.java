@@ -31,12 +31,11 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 /**
  * 配装:50 位价格曲线、新建即快照当前穿戴、空穿戴不能建、同蓝本穿强化最高的、戒指两格不抢实例、
- * 一门技能只归一套配装、开工绑定技能自动换装、全部属性快照与状态同口径。
+ * 显式指定预设才换装、全部属性快照与状态同口径。
  * 只走 mock 装配,不依赖 Spring 上下文。
  */
 class HomesteadLoadoutTest {
@@ -189,67 +188,26 @@ class HomesteadLoadoutTest {
     }
 
     @Test
-    void oneSkillBelongsToOneLoadoutAndUnbindClearsTheColumn() {
-        HomesteadLoadout first = loadout(1, "HEAD:STRAW_HAT");
-        HomesteadLoadout second = loadout(2, "HEAD:STRAW_HAT");
-        when(outfits.selectList(any())).thenReturn(List.of(first, second));
-
-        service.bindLoadout(USER, 1L, 1, "FORAGE", null);
-        assertEquals("FORAGE", first.getBindSkill());
-
-        BizException taken = assertThrows(BizException.class,
-                () -> service.bindLoadout(USER, 1L, 2, "FORAGE", null));
-        assertEquals("这门技能已经绑定了别的配装", taken.getMessage());
-
-        BizException unknown = assertThrows(BizException.class,
-                () -> service.bindLoadout(USER, 1L, 2, "NOT_A_SKILL", null));
-        assertEquals("没有这门技能", unknown.getMessage());
-
-        service.bindLoadout(USER, 1L, 1, "", null);
-        assertNull(first.getBindSkill(), "skill 传空 = 解绑,列要写成 NULL");
-        verify(outfits, atLeast(2)).update(isNull(), any());
-    }
-
-    @Test
-    void startingABoundSkillWearsThatLoadout() {
-        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
-        slot.setBindSkill("FORAGE");
-        when(outfits.selectList(any())).thenReturn(List.of(slot));
-        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
-        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", null)));
-
-        service.startAction(USER, 1L, "PICK_BERRY", 1, null);
-
-        assertEquals("HEAD", gearView(21L).get("wornSlot"), "开工 FORAGE 绑定预设自动换上");
-        assertNull(gearView(22L).get("wornSlot"));
-    }
-
-    @Test
-    void explicitWorkLoadoutOverridesBindingAndKeepsMissingSlots() {
-        var bound = loadout(1, "HEAD:STRAW_HAT");
-        bound.setBindSkill("FORAGE");
+    void explicitWorkLoadoutIsAppliedAndKeepsMissingSlots() {
         var selected = loadout(2, "HEAD:MISSING_BLUEPRINT");
-        when(outfits.selectList(any())).thenReturn(List.of(bound, selected));
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:STRAW_HAT"), selected));
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
         var receipt = service.startAction(USER, 1L, "PICK_BERRY", 1, 2, null);
         assertEquals(2, receipt.get("loadoutApplied"));
         assertEquals("HEAD", gearView(22L).get("wornSlot"));
         assertNull(gearView(21L).get("wornSlot"));
-        assertEquals("FORAGE", bound.getBindSkill());
     }
 
     @Test
-    void startingAnUnboundSkillKeepsTheCurrentGear() {
-        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
-        slot.setBindSkill("FARM");
-        when(outfits.selectList(any())).thenReturn(List.of(slot));
+    void startingWithoutAnExplicitLoadoutKeepsTheCurrentGear() {
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:STRAW_HAT")));
         when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 3), gear(22L, "STRAW_HAT", 1)));
         when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 22L)));
 
         service.startAction(USER, 1L, "PICK_BERRY", 1, null);
 
-        assertEquals("HEAD", gearView(22L).get("wornSlot"), "没绑这门技能就用当前穿戴");
+        assertEquals("HEAD", gearView(22L).get("wornSlot"), "不指定配装就保持当前穿戴");
         assertNull(gearView(21L).get("wornSlot"));
     }
 
@@ -323,15 +281,14 @@ class HomesteadLoadoutTest {
         assertTrue(((Number) sheetBonus.get("speedBp")).intValue() >= 1_150, "草帽 1.5% + 料理 10%");
         assertEquals(state.get("power"), sheet.get("power"));
 
-        Map<String, Object> hunt = service.statSheet(USER, 1L, "HUNT");
+        Map<String, Object> hunt = service.statSheet(USER, 1L, "");
         @SuppressWarnings("unchecked")
         Map<String, Object> campaign = (Map<String, Object>) state.get("campaign");
         @SuppressWarnings("unchecked")
-        Map<String, Long> attack = (Map<String, Long>) campaign.get("attack");
-        @SuppressWarnings("unchecked")
         Map<String, Object> combat = (Map<String, Object>) hunt.get("combat");
-        assertEquals(attack.get("HUNT"), combat.get("damage"), "战斗技能的伤害与副本口径一致");
-        assertEquals(campaign.get("maxHp"), combat.get("maxHp"));
+        assertEquals(campaign.get("maxHp"), combat.get("maxHp"), "战斗面板与副本口径一致");
+        assertEquals(campaign.get("interval"), combat.get("interval"));
+        assertEquals(campaign.get("critBp"), combat.get("critBp"));
     }
 
     @Test

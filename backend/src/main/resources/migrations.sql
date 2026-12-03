@@ -4824,9 +4824,81 @@ EXECUTE quest_upgrade_stmt;
 DEALLOCATE PREPARE quest_upgrade_stmt;
 
 SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
-  AND table_name = 'game_homestead_quest_state' AND column_name = 'blocked_skill'), 'SELECT 1',
+  AND table_name = 'game_homestead_quest_state' AND column_name IN ('blocked_skill', 'blocked_code')), 'SELECT 1',
   'ALTER TABLE game_homestead_quest_state ADD COLUMN blocked_skill VARCHAR(16) DEFAULT NULL');
 PREPARE quest_upgrade_stmt FROM @ddl;
 EXECUTE quest_upgrade_stmt;
 DEALLOCATE PREPARE quest_upgrade_stmt;
+
+-- ---------------------------------------------------------------------------
+-- 瓦舍炊烟 V16.67:彻底解绑狩猎/守夜/驱邪
+-- 1) 任务格归属改 target_code/blocked_code(讨伐单存地图码);2) 配装去掉 bind_skill;
+-- 3) 清理三门旧技能、三件工具、三栋场地、九条旧 buff 目标和指向旧战斗动作的在途挂机。
+-- ---------------------------------------------------------------------------
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'skill')
+  AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'target_code'),
+  'ALTER TABLE game_homestead_quest_state CHANGE COLUMN `skill` `target_code` VARCHAR(24) DEFAULT NULL COMMENT ''归属编码(讨伐存地图码,其余存技能码)''',
+  'SELECT 1');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'target_code'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_state ADD COLUMN target_code VARCHAR(24) DEFAULT NULL COMMENT ''归属编码(讨伐存地图码,其余存技能码)''');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'blocked_skill')
+  AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'blocked_code'),
+  'ALTER TABLE game_homestead_quest_state CHANGE COLUMN `blocked_skill` `blocked_code` VARCHAR(24) DEFAULT NULL COMMENT ''屏蔽的归属编码(地图码或技能码,NULL=按牌面档位)''',
+  'SELECT 1');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_quest_state' AND column_name = 'blocked_code'), 'SELECT 1',
+  'ALTER TABLE game_homestead_quest_state ADD COLUMN blocked_code VARCHAR(24) DEFAULT NULL COMMENT ''屏蔽的归属编码(地图码或技能码,NULL=按牌面档位)''');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND index_name = 'uk_user_bind'),
+  'ALTER TABLE game_homestead_loadout DROP INDEX uk_user_bind', 'SELECT 1');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+  AND table_name = 'game_homestead_loadout' AND column_name = 'bind_skill'),
+  'ALTER TABLE game_homestead_loadout DROP COLUMN bind_skill', 'SELECT 1');
+PREPARE hs_unbind_stmt FROM @ddl;
+EXECUTE hs_unbind_stmt;
+DEALLOCATE PREPARE hs_unbind_stmt;
+
+SET @hs_unbind_pattern = '^(CLEAN_HOUSE|EXORCISE_BOSS_1|DRIVE_FRIGHT|EXORCISE_PATROL_2|BREAK_CURSE|EXORCISE_PATROL_3|CAPTURE_DEMON|EXORCISE_BOSS_4|CALM_SOUL|EXORCISE_PATROL_5|FERRY_GHOST|EXORCISE_PATROL_6|SLAY_PHANTOM|EXORCISE_BOSS_7|SEAL_DEMON|SEAL_NINE_NETHER|PURGE_EVIL|EXORCISE_PATROL_9|TAIYI_CLEANSE|LUOTIAN_RITE|HUNT_RABBIT|HUNT_BOSS_1|SHOOT_PHEASANT|HUNT_PATROL_2|TRACK_DEER|HUNT_PATROL_3|FIGHT_WOLF|HUNT_BOSS_4|HUNT_BEAR|HUNT_PATROL_5|AMBUSH_TIGER|HUNT_PATROL_6|CHASE_LEOPARD|HUNT_BOSS_7|BIND_JIAO|PIERCE_CLOUD|SLAY_DRAGON|HUNT_PATROL_9|BEAST_KING|HUNT_RITE|NIGHT_PATROL|WARD_BOSS_1|GUARD_GRANARY|WARD_PATROL_2|FIGHT_MOUNTAIN_SPIRIT|WARD_PATROL_3|CALM_NIGHT_CRY|WARD_BOSS_4|GUARD_VILLAGE_GATE|WARD_PATROL_5|GUARD_ANCESTRAL_HALL|WARD_PATROL_6|FIGHT_YAKSHA|WARD_BOSS_7|WARD_HOUSE|ETERNAL_LAMP|ETERNAL_LIGHT|WARD_PATROL_9|WARD_RITE|TEN_THOUSAND_LIGHTS)$';
+SET @hs_unbind_json = '(CLEAN_HOUSE|EXORCISE_BOSS_1|DRIVE_FRIGHT|EXORCISE_PATROL_2|BREAK_CURSE|EXORCISE_PATROL_3|CAPTURE_DEMON|EXORCISE_BOSS_4|CALM_SOUL|EXORCISE_PATROL_5|FERRY_GHOST|EXORCISE_PATROL_6|SLAY_PHANTOM|EXORCISE_BOSS_7|SEAL_DEMON|SEAL_NINE_NETHER|PURGE_EVIL|EXORCISE_PATROL_9|TAIYI_CLEANSE|LUOTIAN_RITE|HUNT_RABBIT|HUNT_BOSS_1|SHOOT_PHEASANT|HUNT_PATROL_2|TRACK_DEER|HUNT_PATROL_3|FIGHT_WOLF|HUNT_BOSS_4|HUNT_BEAR|HUNT_PATROL_5|AMBUSH_TIGER|HUNT_PATROL_6|CHASE_LEOPARD|HUNT_BOSS_7|BIND_JIAO|PIERCE_CLOUD|SLAY_DRAGON|HUNT_PATROL_9|BEAST_KING|HUNT_RITE|NIGHT_PATROL|WARD_BOSS_1|GUARD_GRANARY|WARD_PATROL_2|FIGHT_MOUNTAIN_SPIRIT|WARD_PATROL_3|CALM_NIGHT_CRY|WARD_BOSS_4|GUARD_VILLAGE_GATE|WARD_PATROL_5|GUARD_ANCESTRAL_HALL|WARD_PATROL_6|FIGHT_YAKSHA|WARD_BOSS_7|WARD_HOUSE|ETERNAL_LAMP|ETERNAL_LIGHT|WARD_PATROL_9|WARD_RITE|TEN_THOUSAND_LIGHTS)';
+START TRANSACTION;
+INSERT IGNORE INTO game_homestead_meta (k, v) VALUES ('unbind_combat_v16_67', 'migrated');
+SET @hs_unbind = ROW_COUNT();
+DELETE FROM game_homestead_skill WHERE @hs_unbind = 1 AND skill_code IN ('HUNT', 'WARD', 'EXORCISE');
+DELETE FROM game_homestead_tool WHERE @hs_unbind = 1 AND tool_code IN ('T_HUNT', 'T_WARD', 'T_EXORCISE');
+DELETE FROM game_homestead_building WHERE @hs_unbind = 1 AND building_code IN ('HUNTING_LODGE', 'WATCHTOWER', 'ALTAR');
+DELETE FROM game_homestead_buff WHERE @hs_unbind = 1 AND target IN ('HUNT', 'WARD', 'EXORCISE');
+DELETE FROM game_homestead_quest_state
+WHERE @hs_unbind = 1 AND (type = 'HUNT' OR target_code IN ('HUNT', 'WARD', 'EXORCISE'));
+UPDATE game_homestead_player SET action_code = NULL, action_progress_ms = 0
+WHERE @hs_unbind = 1 AND action_code REGEXP @hs_unbind_pattern;
+UPDATE game_homestead_player SET action_queue = NULL
+WHERE @hs_unbind = 1 AND action_queue IS NOT NULL AND action_queue REGEXP @hs_unbind_json;
+UPDATE game_homestead_player SET service_job = NULL
+WHERE @hs_unbind = 1 AND service_job IS NOT NULL AND service_job REGEXP @hs_unbind_json;
+COMMIT;
 

@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 任务板生成与任务口径(纯函数,唯一来源)。
@@ -45,11 +44,12 @@ public final class QuestBoard {
     /**
      * 一格任务(板面内容,不落库)。
      * target 的意义随类型变:PRACTICE/REFINE 是完成次数,DELIVER 是交付件数,HUNT 是累计伤害 HP。
+     * targetCode 对 HUNT 是地图码(HUNT_1…),其余类型是技能码。
      */
     public record Quest(String code,
                         String type,
                         String rarity,
-                        String skill,
+                        String targetCode,
                         String action,
                         String item,
                         int target,
@@ -163,20 +163,23 @@ public final class QuestBoard {
 
     public static Quest generate(HomesteadContent content, QuestDef.QuestsFile quests,
                                  long userId, long epoch, int slot, int nonce, QuestAccess access,
-                                 boolean blocked, int deskLevel, String blockedSkill) {
+                                 boolean blocked, int deskLevel, String blockedCode) {
         if (quests == null) return null;
         if (blocked) {
             var raw = generate(content, quests, userId, epoch, slot, nonce, access, false, deskLevel, null);
             if (raw == null || !RARITY_COMMON.equals(raw.rarity())) return raw;
-            SkillDef blockedDef = content.skill(raw.skill());
-            boolean combat = blockedDef != null && SkillDef.KIND_COMBAT.equals(blockedDef.kind());
-            if (combat ? !raw.skill().equals(blockedSkill) : blockedSkill != null) return raw;
-            blockedSkill = raw.skill();
+            boolean hunt = QuestDef.TYPE_HUNT.equals(raw.type());
+            if (hunt ? !raw.targetCode().equals(blockedCode) : blockedCode != null) return raw;
+            blockedCode = raw.targetCode();
         }
         long seed = HomesteadEngine.mix64(userId ^ epoch ^ (slot * GOLDEN) ^ ((long) nonce * 0xD6E8FEB86659FD93L));
         String rarity = rarityOf(seed, quests.board().epicBp(deskLevel));
         if (blocked && RARITY_COMMON.equals(rarity)) rarity = RARITY_FINE;
         String type = typeOf(seed);
+        // 讨伐按地图出:不再遍历技能家族,九张图各自独立
+        if (QuestDef.TYPE_HUNT.equals(type)) {
+            return huntQuest(content, quests, access, seed, rarity, blocked, blockedCode);
+        }
         var family = content.skills().stream().filter(s -> matchesType(s, type)).toList();
         int start = (int)((seed >>> 40) % family.size());
         var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
@@ -186,7 +189,7 @@ public final class QuestBoard {
             if (template == null) continue;
             for (int i = 0; i < family.size(); i++) {
                 var skill = family.get((start + i) % family.size());
-                if (blocked && !skill.code().equals(blockedSkill)) continue;
+                if (blocked && !skill.code().equals(blockedCode)) continue;
                 if (access.level(skill.code()) < template.minLevel()) continue;
                 var actions = access.options(content, skill, type);
                 if (!actions.isEmpty()) return taskFor(content, access, template, actions, seed);
@@ -200,12 +203,48 @@ public final class QuestBoard {
         return null;
     }
 
+    /**
+     * 讨伐委托:按当前战斗等级筛图,再在地图怪物里挑一只打得过的(三次模拟胜两场)。
+     * 屏蔽牌按地图生效——同品质区间内换一张图,换不到就降档。
+     */
+    private static Quest huntQuest(HomesteadContent content, QuestDef.QuestsFile quests, QuestAccess access,
+                                   long seed, String rarity, boolean blocked, String blockedMap) {
+        var rarities = List.of(RARITY_COMMON, RARITY_FINE, RARITY_RARE, RARITY_EPIC);
+        for (int rank = rarities.indexOf(rarity); rank >= (blocked ? 1 : 0); rank--) {
+            var template = pickTemplate(quests, QuestDef.TYPE_HUNT, rarities.get(rank));
+            if (template == null || access.combatLevel() < template.minLevel()) continue;
+            var maps = access.huntMaps(content);
+            if (maps.isEmpty()) continue;
+            int start = (int) ((seed >>> 44) % maps.size());
+            for (int i = 0; i < maps.size(); i++) {
+                var map = maps.get((start + i) % maps.size());
+                if (blocked && map.code().equals(blockedMap)) continue;
+                var monsters = access.huntMonsters(content, map);
+                if (monsters.isEmpty()) continue;
+                return huntTaskFor(content, access, template, monsters, map, seed);
+            }
+        }
+        return null;
+    }
+
+    private static Quest huntTaskFor(HomesteadContent content, QuestAccess access, QuestDef.Template template,
+                                     List<ActionDef> monsters, HomesteadDungeon.Region map, long seed) {
+        ActionDef monster = monsters.get((int) ((seed >>> 20) % monsters.size()));
+        int count = targetOf(monster, template.minutes());
+        boolean boss = map.boss().equals(monster.code());
+        int hits = boss ? 1 : count;
+        long net = netValue(content, monster);
+        int target = Math.clamp((long) hits * access.expectedDamage(monster), 1, Integer.MAX_VALUE);
+        long coins = rewardCoins(hits, net, template);
+        return new Quest(template.code(), template.type(), template.rarity(), map.code(), monster.code(), null,
+                target, hits, template.minutes(), coins, template.tokens(), List.of());
+    }
+
     private static boolean matchesType(SkillDef skill, String type) {
         if (SkillDef.KIND_SERVICE.equals(skill.kind())) return false;
         return switch (type) {
-            case QuestDef.TYPE_HUNT -> SkillDef.KIND_COMBAT.equals(skill.kind());
+            case QuestDef.TYPE_HUNT -> false; // 讨伐走地图,不再按技能家族出
             case QuestDef.TYPE_REFINE -> SkillDef.KIND_REFINE.equals(skill.kind());
-            case QuestDef.TYPE_DELIVER -> !SkillDef.KIND_COMBAT.equals(skill.kind());
             default -> true;
         };
     }
@@ -226,12 +265,6 @@ public final class QuestBoard {
             target = Math.clamp((minutes * 36L + action.seconds() - 1) / action.seconds(), 1, DELIVER_MAX_QTY);
             itemCode = item.code();
             coins = target * (long)item.sellPrice();
-        } else if (QuestDef.TYPE_HUNT.equals(type)) {
-            boolean boss = isDungeonBoss(action.code());
-            hits = boss ? 1 : count;
-            target = Math.clamp((long)hits * access.expectedDamage(action), 1, Integer.MAX_VALUE);
-            coins = rewardCoins(hits, net, template);
-            rewards = List.of();
         }
         return new Quest(template.code(), type, template.rarity(), action.skill(), action.code(), itemCode,
                 target, hits, minutes, coins, template.tokens(), rewards);
