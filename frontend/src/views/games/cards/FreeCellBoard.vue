@@ -25,7 +25,7 @@
     </div>
 
     <div ref="feltEl" class="sol-felt" :style="feltStyle" tabindex="0" role="region" :aria-label="$t('games.freecell.title')">
-      <div class="sol-row sol-top">
+      <div class="sol-row sol-top sol-top-fc" :style="topStyle">
         <div class="sol-pile-group">
           <div
             v-for="(card, cell) in game.freeCells"
@@ -36,14 +36,13 @@
             :data-cell="cell"
           >
             <div
-              v-if="card"
+              v-if="card && !isDragged(card)"
               class="sol-cardface"
               :class="[
                 cardClass(card),
                 {
                   selected: selected && selected.type === 'free' && selected.cell === cell,
                   'hint-source': isFreeHint(cell),
-                  'is-dragged': isDragged(card),
                 },
               ]"
               @pointerdown="startDrag({ type: 'free', cell }, $event)"
@@ -53,6 +52,9 @@
             </div>
             <div v-else class="sol-empty fc-free-empty" @click="onFreeClick(cell)">＋</div>
           </div>
+        </div>
+        <div v-if="topRow.logoW > 0" class="sol-top-logo" aria-hidden="true">
+          <IhomyWordmark />
         </div>
         <div class="sol-pile-group">
           <div
@@ -64,15 +66,9 @@
             :data-suit="suit"
           >
             <div
-              v-if="foundationTop(suit)"
+              v-if="foundationTop(suit) && !isDragged(foundationTop(suit))"
               class="sol-cardface"
-              :class="[
-                cardClass(foundationTop(suit)),
-                {
-                  selected: selected && selected.type === 'foundation' && selected.suit === suit,
-                  'is-dragged': isDragged(foundationTop(suit)),
-                },
-              ]"
+              :class="[cardClass(foundationTop(suit)), { selected: selected && selected.type === 'foundation' && selected.suit === suit }]"
               @pointerdown="startDrag({ type: 'foundation', suit }, $event)"
               @click="onFoundationClick(suit)"
             >
@@ -94,6 +90,8 @@
           @click="onPileClick(pi)"
         >
           <div v-if="!pile.length" class="sol-empty"></div>
+          <!-- 整列被提起来时在列顶留虚线空位:空位框留在原处,不跟着牌走 -->
+          <div v-else-if="isPileLifted(pile)" class="sol-empty sol-lift-empty"></div>
           <div
             v-for="(card, ci) in pile"
             :key="card.id"
@@ -138,6 +136,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
 import PlayingCard from '@/components/games/PlayingCard.vue'
+import IhomyWordmark from '@/components/IhomyWordmark.vue'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'
 import { cardRoomScore } from '@/utils/gameRoom'
 import { seededRng } from '@/utils/games/seededRng'
@@ -232,6 +231,22 @@ const feltStyle = computed(() => ({
   '--sol-card-w': `${layout.value.cardW}px`,
   '--sol-cols': COLUMNS,
   '--sol-gap': `${gap.value}px`,
+}))
+
+// 顶行(自由格 + 花色堆)中间留一段放 ihomy 字标:字标宽度按牌宽取比例,
+// 八张顶行牌相应等比缩窄,整行总宽仍与下方八列桌面一致。牌太小(手机竖屏)时不放字标。
+const TOP_LOGO_MIN_CARD = 64
+const topRow = computed(() => {
+  const cardW = layout.value.cardW
+  const g = gap.value
+  if (cardW < TOP_LOGO_MIN_CARD) return { cardW, logoW: 0 }
+  const rowW = COLUMNS * cardW + (COLUMNS - 1) * g
+  const logoW = Math.round(Math.min(cardW * 0.82, 88))
+  return { cardW: Math.floor((rowW - 8 * g - logoW) / COLUMNS), logoW }
+})
+const topStyle = computed(() => ({
+  '--sol-top-card-w': `${topRow.value.cardW}px`,
+  '--sol-logo-w': `${topRow.value.logoW}px`,
 }))
 const margins = computed(() =>
   game.value.tableau.map((pile) =>
@@ -430,6 +445,8 @@ const { drag, startDrag, shouldIgnoreClick, cancelDrag } = useCardDrag({
 })
 // 拖动中的牌在原位隐藏(显示已由跟随指针的幽灵接管),避免同张牌出现在两处;sourceCards 返回的就是牌桌上的对象,可按引用比对
 const isDragged = (card) => drag.active && drag.cards.includes(card)
+/** 整列都提在手上:源列顶上补一个虚线空位,免得空位框看着像被一起拎走 */
+const isPileLifted = (pile) => drag.active && pile.length > 0 && pile.every((card) => drag.cards.includes(card))
 
 // ---------- 点击与双击 ----------
 let lastTapKey = ''
@@ -445,13 +462,21 @@ const isDoubleTap = (key) => {
 const onFreeClick = (cell) => {
   if (shouldIgnoreClick()) return
   if (game.value.status !== STATUS.PLAYING) return
+  const card = game.value.freeCells[cell]
+  // 双击自由格的牌:自动收进花色堆,其次找能叠的桌面列(与桌面列双击同口径)
+  if (card && isDoubleTap(`c${cell}`)) {
+    selected.value = null
+    commit(autoMove(game.value, { type: 'free', cell }))
+    return
+  }
   if (selected.value) {
     const from = selected.value
     selected.value = null
+    if (from.type === 'free' && from.cell === cell) return
     commit(move(game.value, from, { type: 'free', cell }))
     return
   }
-  if (game.value.freeCells[cell]) selected.value = { type: 'free', cell }
+  if (card) selected.value = { type: 'free', cell }
 }
 
 const onFoundationClick = (suit) => {

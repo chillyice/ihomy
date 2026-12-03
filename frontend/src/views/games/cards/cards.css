@@ -121,6 +121,39 @@
   display: flex;
   gap: var(--sol-gap, 6px);
 }
+/* 自由纸牌顶行:左自由格 / 右花色堆之间留出中间段放 ihomy 字标。
+   文字标宽度由 JS 按牌宽算(--sol-logo-w),八张顶行牌等比缩窄(--sol-top-card-w),
+   整行总宽仍与下方八列桌面一致;牌太小(手机竖屏)时 JS 给 logoW=0,不渲染字标。 */
+.sol-top-fc {
+  /* JS 未注入前按整牌宽兜底(与下方八列同宽);字标宽度默认 0,即不渲染 */
+  --sol-top-card-w: var(--sol-card-w, 80px);
+  --sol-logo-w: 0px;
+}
+.sol-top-fc .sol-slot {
+  width: var(--sol-top-card-w, var(--sol-card-w, 80px));
+}
+.sol-top-fc .sol-slot .sol-cardface,
+.sol-top-fc .sol-slot .sol-empty {
+  height: calc(var(--sol-top-card-w, var(--sol-card-w, 80px)) * 1.4);
+}
+.sol-top-logo {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: var(--sol-logo-w, 0px);
+  color: rgba(255, 255, 255, 0.62);
+  font-size: clamp(9px, calc(var(--sol-top-card-w, 80px) * 0.16), 15px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+}
+.sol-top-logo .ihomy-wordmark img {
+  opacity: 0.9;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
 .sol-stock-waste {
   gap: calc(2 * var(--sol-gap, 6px));
 }
@@ -130,6 +163,7 @@
   width: var(--sol-card-w, 80px);
 }
 .sol-pile {
+  position: relative;
   cursor: pointer;
 }
 
@@ -241,6 +275,12 @@
   border: 2px dashed rgba(255, 255, 255, 0.3);
   color: rgba(255, 255, 255, 0.45);
   font-size: clamp(12px, calc(var(--sol-card-w, 80px) * 0.3), 28px);
+}
+/* 整列被提在手上时留在列顶的虚线空位:绝对定位叠在被隐藏的牌上,不加高列 */
+.sol-lift-empty {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
 }
 .sol-found {
   cursor: pointer;
