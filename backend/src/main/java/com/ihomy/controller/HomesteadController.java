@@ -4,6 +4,7 @@ import com.ihomy.common.BizException;
 import com.ihomy.common.Result;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.HomesteadActionDTO;
+import com.ihomy.dto.HomesteadBattleQueueDTO;
 import com.ihomy.dto.HomesteadBuildingDTO;
 import com.ihomy.dto.HomesteadCarryDTO;
 import com.ihomy.dto.HomesteadCombatDTO;
@@ -102,6 +103,17 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.enqueueAction(
                 user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), opId));
+    }
+
+    @Operation(summary = "把一场战斗排到队列尾(服务端到点自动开打)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "战斗排队")
+    @PostMapping("/queue/battle")
+    public Result<Map<String, Object>> queueBattle(@RequestBody @Valid HomesteadBattleQueueDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.enqueueBattle(
+                user.getUserId(), user.getFamilyId(), dto.getRegionCode(), dto.getMonster(),
+                dto.getDifficulty(), dto.getLoadoutIndex(), dto.getTimes(), opId));
     }
 
     @Operation(summary = "扩容动作队列(一次加一格)")

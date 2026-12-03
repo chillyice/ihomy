@@ -2108,6 +2108,12 @@ export default {
         empty: '队列空着，挑个动作排进来',
         progress: '做 {done}/{n} 次',
         endless: '一直做',
+        addBattle: '加入队列',
+        queued: '已排到队尾，轮到就自动开打',
+        queuedAndRan: '已排队，并自动开打 {n} 场',
+        pending: '待开打',
+        pendingBattle: '待开打 · {name}',
+        battleProgress: '打 {done}/{n} 场',
         expandShop: '去集市扩容',
       },
       shop: {

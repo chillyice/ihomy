@@ -138,6 +138,8 @@ export function useHomestead() {
   const rarityMap = computed(() => byCode(content.value?.rarities))
   const setMap = computed(() => byCode(content.value?.sets))
   const regionMap = computed(() => byCode(content.value?.regions))
+  /** 战斗队列要按地图码回名字:原图与深处副本共用一张索引 */
+  const dungeonLabelMap = computed(() => byCode([...(content.value?.dungeons || []), ...(content.value?.deepDungeons || [])]))
   /** 工具索引:一门技能一件(tool.skill);旧内容按单个动作(tool.action),两种键都建 */
   const toolIndex = computed(() => {
     const out = {}
@@ -483,12 +485,22 @@ export function useHomestead() {
   )
 
   // ---------- 技能动作队列(队头就是正在做的那件) ----------
+  // 战斗任务没有动作码,靠 region(可空)+monster(可空=整区/副本整轮)识别;名字拼「对手 · 地图」
   const queueRows = computed(() =>
     (state.value?.player?.queue || []).map((row, index) => {
-      const def = actionMap.value[row.action]
+      const battle = !!row.region
+      const def = battle ? null : actionMap.value[row.action]
+      const map = battle ? dungeonLabelMap.value[row.region] : null
+      const foe = battle && row.monster ? pickName(actionMap.value[row.monster]?.battle, locale.value) : ''
+      const mapName = map ? pickName(map, locale.value) : row.region
       return {
         action: row.action,
-        name: def ? pickName(def, locale.value) : row.action,
+        battle,
+        region: row.region || null,
+        monster: row.monster || null,
+        difficulty: row.difficulty || null,
+        loadout: row.loadout ?? null,
+        name: battle ? (foe ? `${foe} · ${mapName}` : mapName) : def ? pickName(def, locale.value) : row.action,
         times: Number(row.times) || 0,
         done: Number(row.done) || 0,
         current: index === 0,
@@ -2109,6 +2121,9 @@ export function useHomestead() {
   /** 一轮副本:服务端即时结算并在快照里带本轮战报,前端一轮播完再发下一轮 */
   const runDungeon = (region, monster, difficulty, loadoutIndex) =>
     runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key, difficulty, loadoutIndex))
+  /** 战斗排到队尾(单挑/整区/副本整轮):轮到就由服务端自动开打,返回 queueRan=本次自动打了几场 */
+  const queueDungeon = (region, monster, difficulty, loadoutIndex, times) =>
+    runOp((key) => homesteadApi.queueBattle({ regionCode: region, monster, difficulty, loadoutIndex, times }, key))
   const startAction = async (code, times = 0, loadoutIndex) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
@@ -2698,6 +2713,7 @@ export function useHomestead() {
     deepDungeons,
     arenaClock,
     runDungeon,
+    queueDungeon,
     actionMap,
     gearMap,
     battle,

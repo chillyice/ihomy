@@ -2152,6 +2152,12 @@ export default {
         empty: 'Queue is empty — add an action',
         progress: '{done}/{n} runs',
         endless: 'Endless',
+        addBattle: 'Add to queue',
+        queued: 'Queued — it runs automatically when its turn comes',
+        queuedAndRan: 'Queued and ran {n} rounds',
+        pending: 'Waiting to fight',
+        pendingBattle: 'Waiting to fight · {name}',
+        battleProgress: 'Round {done}/{n}',
         expandShop: 'Expand at the market',
       },
       shop: {

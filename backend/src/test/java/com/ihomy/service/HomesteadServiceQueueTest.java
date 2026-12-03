@@ -4,6 +4,7 @@ import com.ihomy.common.BizException;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,6 +130,72 @@ class HomesteadServiceQueueTest {
         service.state(USER, 1L);
         assertEquals("COOK_RICE", player.getActionCode(), "队列只剩这一件时保持选中,补上材料接着做");
         assertEquals(1, queue().size());
+    }
+
+    /** 整区排队:空闲加入当场打一场,扣门票、推序号、出队,不占工作位。 */
+    @Test
+    void aQueuedRegionBattleRunsOneRunAndChargesTheEntryFee() {
+        long before = player.getCoins();
+        var out = service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 1, null);
+        assertEquals(1, out.get("queueRan"), "空闲时加入的整区场次当场结算");
+        assertEquals(before - 15L, player.getCoins(), "整区门票 = 15 × 档位²");
+        var campaign = HomesteadCampaign.read(player.getCombatJournal());
+        assertEquals(1, campaign.seq, "每打一场都要推进序号");
+        assertEquals("HUNT_1", campaign.reports.getFirst().region());
+        assertNull(player.getActionCode(), "战斗是瞬时结算,不占工作位");
+        assertNull(player.getActionQueue(), "打满一场就出队");
+    }
+
+    /** 铜板不够门票时战斗队头留在原地等,不能当成坏任务丢掉。 */
+    @Test
+    void aQueuedBattleWaitsWhenCoinsCannotCoverTheFee() {
+        player.setCoins(10L);
+        service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 2, null);
+        var rows = queue();
+        assertEquals(1, rows.size(), "铜板不够就原地等,只有后面还有活才丢队头");
+        assertTrue(rows.get(0).battle());
+        assertEquals(2, rows.get(0).times());
+        assertEquals(10L, player.getCoins());
+    }
+
+    /** 休养中 action_code 为空,读档不能把战斗队头当空闲清掉;快照要带战斗字段。 */
+    @Test
+    void aBattleHeadSurvivesReloadWhileResting() {
+        long reviveAt = System.currentTimeMillis() + 60_000L;
+        player.setCombatJournal("{\"vitals\":{\"hp\":0,\"at\":0,\"reviveAt\":" + reviveAt
+                + "},\"seq\":0,\"readyAt\":0,\"bossKills\":0,\"history\":[]}");
+        player.setActionQueue("[{\"action\":null,\"times\":3,\"done\":1,"
+                + "\"region\":\"HUNT_1\",\"monster\":\"HUNT_RABBIT\",\"difficulty\":\"HARD\",\"loadout\":2}]");
+
+        var out = service.state(USER, 1L);
+        var rows = queue();
+        assertEquals(1, rows.size(), "休养中战斗队头不能被清掉");
+        assertEquals("HUNT_1", rows.get(0).region());
+        assertEquals("HUNT_RABBIT", rows.get(0).monster());
+        assertEquals("HARD", rows.get(0).difficulty());
+        assertEquals(2, rows.get(0).loadout());
+        assertEquals(1, rows.get(0).done());
+
+        @SuppressWarnings("unchecked")
+        var playerView = (java.util.Map<String, Object>) out.get("player");
+        @SuppressWarnings("unchecked")
+        var viewRows = (List<java.util.Map<String, Object>>) playerView.get("queue");
+        assertEquals("HUNT_1", viewRows.get(0).get("region"), "快照要带战斗字段给前端显示");
+        assertEquals("HARD", viewRows.get(0).get("difficulty"));
+        assertEquals(2, viewRows.get(0).get("loadout"));
+    }
+
+    /** 地图、目标与难度的校验都在入队前拦下,别让坏任务进队列。 */
+    @Test
+    void battleQueueValidatesRegionAndTarget() {
+        assertEquals("没有这张地图", assertThrows(BizException.class,
+                () -> service.enqueueBattle(USER, 1L, "NOPE", null, null, null, null, null)).getMessage());
+        assertEquals("副本只能整轮挑战", assertThrows(BizException.class,
+                () -> service.enqueueBattle(USER, 1L, "HUNT_1_DEEP", "HUNT_RABBIT", null, null, null, null)).getMessage());
+        assertEquals("首领只会在区域整轮的最后压阵，不能单独挑战", assertThrows(BizException.class,
+                () -> service.enqueueBattle(USER, 1L, "HUNT_1", "HUNT_BOSS_1", null, null, null, null)).getMessage());
+        assertEquals("请选择有效的战斗难度", assertThrows(BizException.class,
+                () -> service.enqueueBattle(USER, 1L, "HUNT_1", null, "NOPE", null, null, null)).getMessage());
     }
 
     private List<HomesteadService.QueueJob> queue() {

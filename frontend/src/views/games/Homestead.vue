@@ -276,6 +276,7 @@
               locale,
               perText,
               pickName,
+              pendingBattle,
               progressStyle,
               queuePending,
               remainingSec,
@@ -572,6 +573,8 @@
               focusSchool: battleSchool,
               arenaClock,
               runDungeon,
+              queueDungeon,
+              queueFull,
               actionMap,
               gearMap,
               attackStyle,
@@ -639,6 +642,7 @@ const {
   deepDungeons,
   arenaClock,
   runDungeon,
+  queueDungeon,
   actionMap,
   gearMap,
   battle,
@@ -882,8 +886,14 @@ const actionLayer = ref(null)
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
 const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
-/** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条 */
-const queuePending = computed(() => (queueRows.value || []).slice(1))
+/** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条;
+ * 队头是战斗任务时没有「正在做」的动作码,队头也要列出来(标待开打),否则玩家看不到它在排。 */
+const queuePending = computed(() => {
+  const rows = queueRows.value || []
+  return rows[0]?.battle ? rows : rows.slice(1)
+})
+/** 工作条在没有挂机动作时可显示「待开打」的战斗队头 */
+const pendingBattle = computed(() => (queueRows.value?.[0]?.battle && !currentAction.value ? queueRows.value[0] : null))
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')

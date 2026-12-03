@@ -91,6 +91,7 @@
             <p v-if="serviceJob" class="arena-note">{{ $t('games.homestead.arena.serviceBusy') }}</p>
             <p v-else-if="wait" class="arena-note">{{ $t('games.homestead.arena.revive', { s: wait }) }}</p>
             <p v-else-if="mode !== 'ONE' && coins < fee" class="arena-note">{{ $t('games.homestead.arena.feeShort') }}</p>
+            <p v-else-if="queueFull" class="arena-note">{{ $t('games.homestead.queue.full') }}</p>
             <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
           </template>
           <template v-else>
@@ -167,13 +168,18 @@
             </template>
           </template>
           <template #footer>
-            <button type="button" class="hs-card-go" :disabled="blocked" @click="begin">
-              {{
-                mode === 'ONE'
-                  ? $t('games.homestead.arena.startOne', { name: monsterName(chosen) })
-                  : $t(mode === 'DEEP' ? 'games.homestead.arena.startDeep' : 'games.homestead.arena.startRun', { fee })
-              }}
-            </button>
+            <div class="arena-prep-actions">
+              <button type="button" class="hs-mini" :disabled="queueBlocked" @click="queueBattle">
+                {{ $t('games.homestead.queue.addBattle') }}
+              </button>
+              <button type="button" class="hs-card-go" :disabled="blocked" @click="begin">
+                {{
+                  mode === 'ONE'
+                    ? $t('games.homestead.arena.startOne', { name: monsterName(chosen) })
+                    : $t(mode === 'DEEP' ? 'games.homestead.arena.startDeep' : 'games.homestead.arena.startRun', { fee })
+                }}
+              </button>
+            </div>
           </template>
         </ActionDialog>
       </article>
@@ -315,6 +321,7 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
 import { battleDefenses, battleDropRows, chancePercent, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
@@ -340,6 +347,9 @@ const props = defineProps({
   initialSeq: { type: Number, default: 0 },
   arenaClock: Number,
   runDungeon: Function,
+  /** 战斗排队:轮到这一格时由服务端自动开打结算 */
+  queueDungeon: Function,
+  queueFull: Boolean,
   actionMap: Object,
   gearMap: Object,
   attackStyle: String,
@@ -484,6 +494,29 @@ const blocked = computed(
     wait.value > 0 ||
     (runTimes.value !== '' && (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > 9999)),
 )
+/** 战斗排队:次数必填 1–999(整区一轮/副本整轮都算一场),队满或铜板不够一场时不能排 */
+const queueMaxTimes = 999
+const queueTimes = computed(() => Number(runTimes.value))
+const queueReady = computed(
+  () => runTimes.value !== '' && Number.isInteger(queueTimes.value) && queueTimes.value >= 1 && queueTimes.value <= queueMaxTimes,
+)
+const queueBlocked = computed(
+  () => props.busy || !targetValid.value || !!props.queueFull || (mode.value !== 'ONE' && props.coins < fee.value) || !queueReady.value,
+)
+async function queueBattle() {
+  if (queueBlocked.value) return
+  prepOpen.value = false
+  const res = await props.queueDungeon?.(
+    region.value.code,
+    mode.value === 'ONE' ? chosen.value : null,
+    difficulty.value,
+    loadoutIndex.value,
+    queueTimes.value,
+  )
+  if (!res) return
+  const ran = Number(res.queueRan) || 0
+  ElMessage.success(ran > 0 ? t('games.homestead.queue.queuedAndRan', { n: ran }) : t('games.homestead.queue.queued'))
+}
 
 // ---------- 整轮:加载 → 逐轮结算与回放 → 每轮间隔 1 秒 ----------
 const LOAD_MS = 2400
@@ -963,6 +996,14 @@ onBeforeUnmount(() => {
   margin: 8px 0;
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+/* 备战弹窗底部:开战为主按钮撑满,加入队列并列在左 */
+.arena-prep-actions {
+  display: flex;
+  gap: 8px;
+}
+.arena-prep-actions .hs-card-go {
+  flex: 1;
 }
 .arena-results {
   display: flex;

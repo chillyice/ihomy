@@ -7,11 +7,17 @@
         <b class="hs-now-title">
           <template v-if="currentAction">{{ $t('games.homestead.working', { name: pickName(currentAction, locale) }) }}</template>
           <template v-else-if="serviceJob">{{ serviceKindText(serviceJob.kind) }} · {{ serviceTargetName }}</template>
+          <template v-else-if="pendingBattle">{{ $t('games.homestead.queue.pendingBattle', { name: pendingBattle.name }) }}</template>
           <template v-else>{{ $t('games.homestead.idle') }}</template>
         </b>
         <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
         <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
           $t('games.homestead.remaining', { s: currentAction ? remainingSec : serviceRemainingSec })
+        }}</span>
+        <span v-else-if="pendingBattle" class="hs-now-sub">{{
+          pendingBattle.times
+            ? $t('games.homestead.queue.battleProgress', { done: pendingBattle.done, n: pendingBattle.times })
+            : $t('games.homestead.queue.endless')
         }}</span>
       </div>
       <el-button size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
@@ -66,7 +72,10 @@
         <span v-for="(item, index) in queuePending" :key="index" class="hs-now-queue-item">
           <b>{{ item.name }}</b>
           <em>{{
-            item.times ? $t('games.homestead.queue.progress', { done: item.done, n: item.times }) : $t('games.homestead.queue.endless')
+            (item.battle ? $t('games.homestead.queue.pending') + ' · ' : '') +
+            (item.times
+              ? $t('games.homestead.queue.' + (item.battle ? 'battleProgress' : 'progress'), { done: item.done, n: item.times })
+              : $t('games.homestead.queue.endless'))
           }}</em>
         </span>
       </div>
@@ -97,6 +106,8 @@ const props = defineProps({
   currentYieldText: null,
   locale: null,
   perText: null,
+  /** 没有挂机动作、队头是排队战斗时,工作条显示「待开打」 */
+  pendingBattle: null,
   pickName: null,
   progressStyle: null,
   /** 队列里排在队头(正在做)之后的部分,只读展示 */
