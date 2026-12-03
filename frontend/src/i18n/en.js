@@ -330,6 +330,8 @@ export default {
   windowDesk: {
     title: 'The desk by the window',
     pawToggle: 'Paw prints',
+    petToggle: 'Desk pet',
+    petPat: 'Give the little whale a pat',
     hint: 'Objects rest in the margins when there is room. On narrow screens they can peek in from either side. These preferences stay on this device.',
     bind: 'Open when an object is selected',
     chooseObject: 'Choose a desk object',

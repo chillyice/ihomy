@@ -52,6 +52,7 @@
       :plan="desk.plan"
     />
     <PawTrail v-if="routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'" />
+    <DeskPet v-if="deskPetVisible" />
     <div v-if="route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword" class="home-load-error" role="status">
       <span>{{ $t('home.familyLoadFailed') }}</span>
       <el-button text :loading="appStore.loading" @click="appStore.init()">{{ $t('common.retry') }}</el-button>
@@ -106,6 +107,7 @@ const WindowShell = defineAsyncComponent(() => import('@/components/window/Windo
 const WindowDesk = defineAsyncComponent(() => import('@/components/WindowDesk.vue'))
 const GardenEntry = defineAsyncComponent(() => import('@/components/garden/GardenEntry.vue'))
 const PawTrail = defineAsyncComponent(() => import('@/components/PawTrail.vue'))
+const DeskPet = defineAsyncComponent(() => import('@/components/DeskPet.vue'))
 const WindowMusicPlayer = defineAsyncComponent(() => import('@/components/WindowMusicPlayer.vue'))
 import BackToTop from '@/components/BackToTop.vue'
 import InstallPrompt from '@/components/InstallPrompt.vue'
@@ -177,6 +179,21 @@ const immersive = computed(() => !!route.meta.immersive)
 const routeReady = ref(false)
 // 独立站点页(咔哒软件首页等)：完全独立全屏，不套 ihomy 外壳/光影/侧栏/页脚
 const standalone = computed(() => routeReady.value && !!route.meta.standalone)
+// 桌宠:跟随「窗下桌面」总开关,手机与沉浸页/独立页不出现;默认关闭,设置卡里单独开
+const deskPetVisible = computed(
+  () =>
+    routeReady.value &&
+    desk.enabled &&
+    desk.pet &&
+    !standalone.value &&
+    !immersive.value &&
+    !userStore.isPureOps &&
+    !appStore.homeEditMode &&
+    !userStore.mustChangePassword &&
+    !isMobile.value &&
+    route.name !== 'Wallpaper' &&
+    route.name !== 'Homestead',
+)
 // 全局快捷键:模块级单例,只绑一次;面板状态由这里与 CommandPalette 共享
 const { closePalette, openPalette, paletteOpen } = useHotkeys()
 const paletteUsed = ref(false)

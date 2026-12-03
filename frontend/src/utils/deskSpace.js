@@ -175,6 +175,13 @@ function findSpace(slot, lanes, obstacles, preferred, minimum) {
   return null
 }
 
+// 桌宠沿用同一套避让搜索,但只占一条桌沿、且不参与物件的两件对摆。
+export function placeDeskPet(lanes, obstacles, size, random = Math.random) {
+  const slot = { side: Math.floor(random() * 2), u: random(), v: random() }
+  const seat = findSpace(slot, lanes, obstacles, size, Math.round(size * 0.86))
+  return seat ? { x: seat.x, y: seat.y, size: seat.size } : null
+}
+
 export function placeDeskItems(items, plan, lanes, obstacles, cards = []) {
   const result = []
   const occupied = obstacles.slice()

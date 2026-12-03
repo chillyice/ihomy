@@ -10,6 +10,12 @@
         </div>
       </el-form-item>
       <template v-if="desk.enabled">
+        <el-form-item>
+          <div class="setting-row">
+            <el-switch v-model="desk.pet" :aria-label="$t('windowDesk.petToggle')" />
+            <span class="setting-label">{{ $t('windowDesk.petToggle') }}</span>
+          </div>
+        </el-form-item>
         <div class="share-tip">{{ $t('windowDesk.hint') }}</div>
         <el-form-item :label="$t('windowDesk.bind')">
           <div class="desk-bindings">

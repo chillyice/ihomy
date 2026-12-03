@@ -300,6 +300,8 @@ export default {
   windowDesk: {
     title: '窗下桌面',
     pawToggle: '踩一踩',
+    petToggle: '桌宠',
+    petPat: '摸摸小鲸鱼',
     hint: '桌边有空时会摆放小物。窄屏上，小物会从左边或右边探出。摆放偏好保存在这台设备上。',
     bind: '点击物品时打开',
     chooseObject: '选择桌面物品',
