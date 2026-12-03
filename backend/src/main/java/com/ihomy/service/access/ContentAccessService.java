@@ -67,7 +67,9 @@ public class ContentAccessService {
             return;
         }
         if (viewer.guest()) {
-            qw.eq(visibilityCol, DictConst.VIS_PUBLIC);
+            // 游客只读「所在家庭」的公开内容:漏掉家庭条件会把所有家庭的 PUBLIC 一起捞出来
+            // (动态流等公开接口的 publicView 都走这里)
+            qw.eq(familyCol, familyId).eq(visibilityCol, DictConst.VIS_PUBLIC);
             return;
         }
         qw.and(w -> {

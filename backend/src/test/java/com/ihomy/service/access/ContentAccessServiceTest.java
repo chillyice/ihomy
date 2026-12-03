@@ -240,8 +240,10 @@ class ContentAccessServiceTest {
         LambdaQueryWrapper<Diary> qw = new LambdaQueryWrapper<>();
         service.applyVisible(qw, ContentKind.DIARY, guestOnA(),
                 Diary::getFamilyId, Diary::getAuthorId, Diary::getVisibility, Diary::getId);
-        assertThat(qw.getSqlSegment()).startsWith("(visibility = ");
-        assertThat(qw.getSqlSegment()).doesNotContain("family_id");
+        // 游客 = 所在家庭的 PUBLIC:必须同时带家庭条件,否则会读到别的家庭的公开内容
+        assertThat(qw.getSqlSegment()).startsWith("(family_id = ");
+        assertThat(qw.getSqlSegment()).contains("visibility = ");
+        assertThat(qw.getParamNameValuePairs()).containsValue(FAMILY_A);
         assertThat(qw.getParamNameValuePairs()).containsValue(DictConst.VIS_PUBLIC);
     }
 }

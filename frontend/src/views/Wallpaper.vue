@@ -1,9 +1,11 @@
 <!-- 壁纸页 /wallpaper(meta.public + meta.standalone):家庭私有「只读氛围屏」。
      定位:桌面壁纸/常开副屏用,只做展示——时钟、天气、家人照片轮播、纪念日、待办、动态流、计划、提醒、太阳驱动的光影。
-     设计边界(勿扩张):除首次登录外不含任何写操作、不上传、不导航;要写博客传照片回正常 ihomy 窗口。
-     交互(V9.93 起):天气 AI 生图为常驻底图(与暖居外壳同源 useWeatherBg);照片轮播/纪念日/待办
+     设计边界(勿扩张):除首次登录与「积分签到」外不含任何写操作、不上传、不导航;要写博客传照片回正常 ihomy 窗口。
+     交互(V9.93 起):天气 AI 生图为常驻底图(与暖居外壳同源 useWeatherBg);照片/纪念日/待办
           三个小组件常驻显示,整卡可拖拽,位置固化进 localStorage(浏览器与 WE 环境各自记忆);
           角落控件仍保留「移动浮现、静止 2.2s 淡出」(待机浮现照片的旧逻辑已移除)。
+     照片组件(V16.63 起):由扇形卡堆改为「一次一张」的可切换轮播(左右键 / 圆点 / 6s 自动),
+          切换控件不触发整卡拖拽;组件启用清单按账号同步(桌面壁纸里点不到角落面板也能跟着浏览器走)。
      组件可增删:组件库 WIDGET_DEFS 列出可用小组件(照片/纪念日/待办 + 动态流/家庭计划/提醒 +
           本月收支/积分/今日菜谱/健康),在角落控件的「组件」面板里点一下即添加/移除,
           启用态落 localStorage ihomy:wallpaper:widgets:v1(默认开照片/纪念日/待办,与旧版视觉一致;
@@ -48,15 +50,46 @@
     <!-- 小组件:组件库见 WIDGET_DEFS,默认只开照片/纪念日/待办,其余在角落「组件」面板里添加。
          常驻显示、整卡可拖拽、位置记忆;光影层仍在其上(照片被光柱/浮尘覆盖) -->
     <div
-      v-if="isOn('photos') && stackCards.length"
+      v-if="isOn('photos') && photos.length"
       class="wp-widget wpw-photos"
       :class="{ placed: widgetPos.photos, dragging: dragId === 'photos' }"
       :style="widgetStyle('photos')"
       @pointerdown="onWidgetDown('photos', $event)"
     >
-      <div class="wp-stack">
-        <div v-for="(p, i) in stackCards" :key="p.id" class="wp-pcard" :style="pcardStyle(i)">
-          <img :src="p.url" :alt="p.description || ''" loading="lazy" draggable="false" />
+      <div class="wp-stage">
+        <div class="wp-viewport">
+          <Transition :name="photoDir > 0 ? 'wps-next' : 'wps-prev'">
+            <img
+              v-if="topPhoto"
+              :key="topPhoto.id || topPhoto.url"
+              class="wp-photo"
+              :src="topPhoto.url"
+              :alt="topPhoto.description || ''"
+              draggable="false"
+            />
+          </Transition>
+          <template v-if="photos.length > 1">
+            <button type="button" class="wp-nav prev" :aria-label="$t('wallpaper.prevPhoto')" @pointerdown.stop @click.stop="prevPhoto">
+              <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button type="button" class="wp-nav next" :aria-label="$t('wallpaper.nextPhoto')" @pointerdown.stop @click.stop="nextPhoto">
+              <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+            <div v-if="photos.length <= 12" class="wp-dots">
+              <button
+                v-for="(p, i) in photos"
+                :key="p.id || p.url"
+                type="button"
+                class="wp-dot"
+                :class="{ on: i === photoIndex }"
+                :aria-label="String(i + 1)"
+                :aria-current="i === photoIndex"
+                @pointerdown.stop
+                @click.stop="goPhoto(i)"
+              ></button>
+            </div>
+            <div v-else class="wp-count">{{ photoIndex + 1 }} / {{ photos.length }}</div>
+          </template>
         </div>
       </div>
       <div v-if="topPhoto?.description" class="wp-cap">{{ topPhoto.description }}</div>
@@ -162,16 +195,16 @@
       </div>
     </div>
 
-    <!-- 本月收支(账本可读的成员才显示;数字卡只有三列,不做趋势图) -->
+    <!-- 本月收支(账本可读的成员才显示;数字卡只有三列,不做趋势图;本月无记录时给空态) -->
     <div
-      v-if="isOn('book') && bookSummary?.count"
+      v-if="isOn('book') && userStore.canReadBook"
       class="wp-widget wpw-book"
       :class="{ placed: widgetPos.book, dragging: dragId === 'book' }"
       :style="widgetStyle('book')"
       @pointerdown="onWidgetDown('book', $event)"
     >
       <div class="wpw-title">{{ $t('wallpaper.wBook') }}</div>
-      <div class="wpw-nums">
+      <div v-if="bookSummary?.count" class="wpw-nums">
         <div class="wpw-num">
           <div class="wpw-num-v income">+{{ moneyText(bookSummary.income) }}</div>
           <div class="wpw-num-k">{{ $t('wallpaper.bookIncome') }}</div>
@@ -185,52 +218,60 @@
           <div class="wpw-num-k">{{ $t('wallpaper.bookBalance') }}</div>
         </div>
       </div>
+      <div v-else class="wpw-sub">{{ $t('wallpaper.bookEmpty') }}</div>
     </div>
 
-    <!-- 积分(只读:余额 + 连续天数 + 今日签到状态;签到动作回积分页做) -->
+    <!-- 积分(余额 + 连续天数 + 签到;签到是本页唯一的写操作,控件不触发拖拽) -->
     <div
-      v-if="isOn('points') && pointsStats"
+      v-if="isOn('points')"
       class="wp-widget wpw-points"
       :class="{ placed: widgetPos.points, dragging: dragId === 'points' }"
       :style="widgetStyle('points')"
       @pointerdown="onWidgetDown('points', $event)"
     >
       <div class="wpw-title">{{ $t('wallpaper.wPoints') }}</div>
-      <div class="wpw-points-row">
-        <span class="wpw-big">{{ pointsStats.balance ?? 0 }}</span>
-        <span v-if="pointsStats.streak" class="wpw-points-sub">{{ $t('wallpaper.pointsStreak', { n: pointsStats.streak }) }}</span>
-      </div>
-      <div class="wpw-sub">
-        {{ pointsStats.checkedToday ? $t('wallpaper.pointsChecked') : $t('wallpaper.pointsCheckin', { n: pointsStats.todayPoints ?? 5 }) }}
-      </div>
+      <template v-if="pointsStats">
+        <div class="wpw-points-row">
+          <span class="wpw-big">{{ pointsStats.balance ?? 0 }}</span>
+          <span v-if="pointsStats.streak" class="wpw-points-sub">{{ $t('wallpaper.pointsStreak', { n: pointsStats.streak }) }}</span>
+        </div>
+        <div class="wpw-sub">
+          <span v-if="pointsStats.checkedToday">{{ $t('wallpaper.pointsChecked') }}</span>
+          <button v-else type="button" class="wpw-checkin" :disabled="checkingIn" @pointerdown.stop @click.stop="doCheckin">
+            {{ checkingIn ? $t('wallpaper.checkinBusy') : $t('wallpaper.pointsCheckin', { n: pointsStats.todayPoints ?? 5 }) }}
+          </button>
+        </div>
+      </template>
+      <div v-else class="wpw-sub">{{ $t('wallpaper.pointsEmpty') }}</div>
     </div>
 
-    <!-- 今日菜谱(只读:后端今日推荐,最多三条) -->
+    <!-- 今日菜谱(只读:后端今日推荐,最多三条;没有菜谱时给空态) -->
     <div
-      v-if="isOn('kitchen') && recipes.length"
+      v-if="isOn('kitchen')"
       class="wp-widget wpw-kitchen"
       :class="{ placed: widgetPos.kitchen, dragging: dragId === 'kitchen' }"
       :style="widgetStyle('kitchen')"
       @pointerdown="onWidgetDown('kitchen', $event)"
     >
       <div class="wpw-title">{{ $t('wallpaper.wKitchen') }}</div>
-      <div class="wpw-body">
+      <div v-if="recipes.length" class="wpw-body">
         <div v-for="r in recipes" :key="r.id" class="wpw-row">
           <div class="wpw-name">{{ r.name }}</div>
         </div>
       </div>
+      <div v-else class="wpw-sub">{{ $t('wallpaper.kitchenEmpty') }}</div>
     </div>
 
-    <!-- 健康摘要(只读,永远是本人数据:昨晚睡眠 + 今日步数;与首页健康卡同源同口径) -->
+    <!-- 健康摘要(只读,永远是本人数据:昨晚睡眠 + 今日步数;与首页健康卡同源同口径;无数据给空态) -->
     <div
-      v-if="isOn('health') && healthSummary?.hasData"
+      v-if="isOn('health') && userStore.isLoggedIn"
       class="wp-widget wpw-health"
       :class="{ placed: widgetPos.health, dragging: dragId === 'health' }"
       :style="widgetStyle('health')"
       @pointerdown="onWidgetDown('health', $event)"
     >
       <div class="wpw-title">{{ $t('wallpaper.wHealth') }}</div>
-      <div class="wpw-body">
+      <div v-if="healthSummary?.hasData" class="wpw-body">
         <div class="wpw-row">
           <div class="wpw-name">{{ $t('wallpaper.healthSleep') }}</div>
           <div class="wpw-v">{{ healthSleepRow ? sleepText($t, healthSleepRow.sleepMin) : '—' }}</div>
@@ -240,6 +281,7 @@
           <div class="wpw-v">{{ healthStepsText }}</div>
         </div>
       </div>
+      <div v-else class="wpw-sub">{{ $t('wallpaper.healthEmpty') }}</div>
     </div>
 
     <!-- 角落控件:鼠标移动浮现、静止隐去(壁纸不留常驻界面) -->
@@ -342,7 +384,8 @@ import { useUserStore } from '@/stores/user'
 import { useThemeStore, setThemePersist } from '@/stores/theme'
 import { DEFAULT_THEME, THEMES, loadTheme } from '@/theme'
 import { useWeatherBg } from '@/composables/useWeatherBg'
-import { authApi, publicApi, taskApi, planApi, reminderApi, bookApi, pointsApi, healthApi, kitchenApi } from '@/api'
+import { authApi, publicApi, homeApi, taskApi, planApi, reminderApi, bookApi, pointsApi, healthApi, kitchenApi } from '@/api'
+import { syncPref, writePref } from '@/utils/userPref'
 import { formatYuan } from '@/utils/money'
 import { formatMetric, sleepText } from '@/utils/healthMetrics'
 import { applyLocale } from '@/i18n'
@@ -381,29 +424,28 @@ const syncClock = () => {
 // ========== 家人照片轮播(仅登录后拉取;未登录不显示任何家庭内容) ==========
 const photos = ref([])
 const photoIndex = ref(0)
+// 切换方向:1 下一张 / -1 上一张,只决定入场滑动的方向
+const photoDir = ref(1)
 const familyName = ref('')
 // 纪念日组件数据:后端已算好下一次日期与剩余天数(stats.upcomingEvents,与首页卡片同源)
 const anniEvents = ref([])
-const PHOTO_STACK_N = 4
 const topPhoto = computed(() => photos.value[photoIndex.value] || null)
-const stackCards = computed(() => {
-  const arr = photos.value
-  const n = arr.length
-  if (!n) return []
-  const out = []
-  for (let i = 0; i < Math.min(PHOTO_STACK_N, n); i++) out.push(arr[(photoIndex.value + i) % n])
-  return out
-})
-// 扇形几何走 CSS 变量(与暖居卡牌堆同口径:变量才能被类覆写,写死在内联 transform 里就改不动)
-const pcardStyle = (i) => {
-  const n = stackCards.value.length
-  const mid = (n - 1) / 2
-  return {
-    '--dx': `${((i - mid) * 30).toFixed(1)}px`,
-    '--dy': `${(Math.abs(i - mid) * 14).toFixed(1)}px`,
-    '--rot': `${((i - mid) * 4).toFixed(2)}deg`,
-    '--z': 10 - i,
-  }
+const nextPhoto = () => {
+  const n = photos.value.length
+  if (n < 2) return
+  photoDir.value = 1
+  photoIndex.value = (photoIndex.value + 1) % n
+}
+const prevPhoto = () => {
+  const n = photos.value.length
+  if (n < 2) return
+  photoDir.value = -1
+  photoIndex.value = (photoIndex.value - 1 + n) % n
+}
+const goPhoto = (i) => {
+  if (i === photoIndex.value) return
+  photoDir.value = i > photoIndex.value ? 1 : -1
+  photoIndex.value = i
 }
 const loadPhotos = async () => {
   if (!userStore.isLoggedIn) return
@@ -457,6 +499,8 @@ const WIDGET_DEFS = [
 // 默认开照片/纪念日/待办(与 V9.93 的常驻组件一致,升级后视觉不变);新增组件默认关,由用户自己添加
 const DEFAULT_WIDGETS = ['photos', 'anni', 'task']
 const WIDGETS_KEY = 'ihomy:wallpaper:widgets:v1'
+// 账号级同步键:桌面壁纸(WE)里角落面板点不到鼠标,在浏览器里开好的组件要能跟着账号过去
+const WIDGETS_PREF = 'wallpaper.widgets'
 const enabled = ref(
   (() => {
     try {
@@ -468,11 +512,18 @@ const enabled = ref(
   })(),
 )
 const isOn = (id) => enabled.value.includes(id)
-const saveWidgets = () => {
+const saveWidgets = () => writePref(WIDGETS_KEY, WIDGETS_PREF, JSON.stringify(enabled.value))
+// 登录后与账号对齐:服务端有这份清单就以它为准(换设备/换到 WE 即恢复);本机有而账号没有则交上去
+const syncWidgets = async () => {
+  const remote = await syncPref(WIDGETS_KEY, WIDGETS_PREF)
+  if (!remote) return
   try {
-    localStorage.setItem(WIDGETS_KEY, JSON.stringify(enabled.value))
+    const arr = JSON.parse(remote)
+    if (Array.isArray(arr)) {
+      enabled.value = arr.filter((id) => WIDGET_DEFS.some((w) => w.id === id))
+    }
   } catch (e) {
-    /* 无痕环境:仅本次会话生效 */
+    /* 远端不是合法清单:保持本机现状 */
   }
 }
 const panelOpen = ref(false)
@@ -505,7 +556,8 @@ const loadWidgetData = async (only) => {
   if (!userStore.isLoggedIn) return
   if ((!only || only === 'feed') && isOn('feed')) {
     try {
-      const list = await publicApi.getFeed(8)
+      // 用成员视角的 /home/feed(而不是游客 publicView 的 /public/feed):壁纸显示本家庭动态
+      const list = await homeApi.getFeed(8)
       feedItems.value = (Array.isArray(list) ? list : []).slice(0, WIDGET_ROWS)
     } catch (e) {
       /* 静默:壁纸不弹错误 */
@@ -568,6 +620,31 @@ const loadWidgetData = async (only) => {
   }
 }
 
+// 积分签到(本页唯一的写操作):成功后本地即时刷新余额/连续天数,失败(已签/网络)再拉一次概览对齐
+const checkingIn = ref(false)
+const doCheckin = async () => {
+  if (checkingIn.value || pointsStats.value?.checkedToday) return
+  checkingIn.value = true
+  try {
+    const res = await pointsApi.checkin()
+    pointsStats.value = {
+      ...(pointsStats.value || {}),
+      balance: res?.balance ?? pointsStats.value?.balance ?? 0,
+      streak: res?.streak ?? pointsStats.value?.streak ?? 0,
+      checkedToday: true,
+      todayPoints: 0,
+    }
+  } catch (e) {
+    try {
+      pointsStats.value = await pointsApi.stats()
+    } catch (err) {
+      /* 静默:壁纸不弹错误 */
+    }
+  } finally {
+    checkingIn.value = false
+  }
+}
+
 // 账本金额:整数省掉小数位(壁纸上的数字卡求紧凑,零头才显示两位小数)
 const moneyText = (v) => formatYuan(v, Number(v) % 1 ? 2 : 0)
 // 健康:今日行取最后一条;睡眠按「入睡日」落库,卡上取最近一条有睡眠的记录(与首页健康卡同口径)
@@ -624,10 +701,7 @@ const startPhotoRefresh = () => {
 let slideTimer = null
 const startSlide = () => {
   if (slideTimer || photos.value.length < 2) return
-  slideTimer = setInterval(() => {
-    const n = photos.value.length
-    photoIndex.value = n ? (photoIndex.value + 1) % n : 0
-  }, 6000)
+  slideTimer = setInterval(nextPhoto, 6000)
 }
 const stopSlide = () => {
   if (slideTimer) {
@@ -635,11 +709,21 @@ const stopSlide = () => {
     slideTimer = null
   }
 }
+// 照片初始只有 1 张或稍后才补到多张时,自动启停轮播(否则永远停在第一张)
+watch(
+  () => photos.value.length,
+  (n) => {
+    if (n < 2) stopSlide()
+    else startSlide()
+  },
+)
 
 // 进入已登录状态后的统一收尾:页内登录、hash 令牌、WE 晚到令牌三条路都走这里
 const enterLoggedIn = async () => {
   await loadPhotos()
   loadTodos()
+  // 组件启用清单先与账号对齐,再按最终清单取数(WE 里点不到面板,靠浏览器开好后同步过来)
+  await syncWidgets()
   loadWidgetData()
   startSlide()
   startPhotoRefresh()
@@ -1195,6 +1279,31 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   color: var(--color-text-secondary);
 }
+/* 签到按钮:小纸签,不抢大数字的视觉;拖拽从整卡起手,这里单独吞掉 pointerdown */
+.wpw-checkin {
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: rgba(var(--color-brand-rgb), 0.12);
+  color: var(--color-brand);
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+}
+.wpw-checkin:hover {
+  background: rgba(var(--color-brand-rgb), 0.2);
+}
+.wpw-checkin:active {
+  transform: translateY(1px);
+}
+.wpw-checkin:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 /* 健康两行:数字右对齐 */
 .wpw-v {
   flex-shrink: 0;
@@ -1267,16 +1376,142 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-/* 照片轮播卡堆 */
-.wp-stack {
+/* 照片轮播:一次一张(左右键 / 圆点 / 6s 自动);舞台只负责尺寸,暖居主题再把舞台当册页 */
+.wp-stage {
   position: relative;
   width: min(46vw, 640px);
   aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--color-line);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.24);
+}
+.wp-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.wp-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* 切换动画:旧图淡出、新图从行进方向轻推入(只动 transform/opacity) */
+.wps-next-enter-active,
+.wps-next-leave-active,
+.wps-prev-enter-active,
+.wps-prev-leave-active {
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease;
+}
+.wps-next-enter-from {
+  transform: translateX(9%);
+  opacity: 0;
+}
+.wps-next-leave-to {
+  transform: translateX(-9%);
+  opacity: 0;
+}
+.wps-prev-enter-from {
+  transform: translateX(-9%);
+  opacity: 0;
+}
+.wps-prev-leave-to {
+  transform: translateX(9%);
+  opacity: 0;
+}
+.wp-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0.6;
+  transition:
+    background 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.wp-nav:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.58);
+  transform: translateY(-50%) scale(1.06);
+}
+.wp-nav.prev {
+  left: 10px;
+}
+.wp-nav.next {
+  right: 10px;
+}
+.wp-nav svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wp-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.wp-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.wp-dot.on {
+  background: #fff;
+  transform: scale(1.25);
+}
+.wp-count {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.38);
 }
 /* 屏幕不够高时相册收一档:顶部两条数字带与左下时钟都要留位置(1080p 及以上不受影响)。
    右列的健康卡与左侧的菜谱卡也跟着收:矮屏里它们各自的原位会压住右下默认开着的待办、压住钟面 */
 @media (max-height: 840px) {
-  .wp-stack {
+  .wp-stage {
     width: min(34vw, 460px);
   }
   .wpw-health {
@@ -1285,23 +1520,6 @@ onBeforeUnmount(() => {
   .wpw-kitchen {
     left: clamp(340px, 30vw, 440px);
   }
-}
-.wp-pcard {
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--color-line);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.24);
-  z-index: var(--z, 10);
-  transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg));
-  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.wp-pcard img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 .wp-cap {
   margin-top: 20px;
@@ -1626,9 +1844,9 @@ html.theme-warm .wpw-row + .wpw-row {
   border-top-color: var(--color-line);
 }
 
-/* 照片轮播 = 摊开的一页家庭相册:纸面册页 + 书布书脊,照片用相角贴住,说明写在册页下缘 */
-html.theme-warm .wpw-photos {
-  padding: 16px 16px 12px 24px;
+/* 照片轮播 = 摊开的一页家庭相册:纸面册页 + 书布书脊,印片用相角贴住,说明写在册页下缘 */
+html.theme-warm .wp-stage {
+  padding: 16px 16px 13px 24px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
   background-color: var(--color-card-2);
@@ -1639,41 +1857,40 @@ html.theme-warm .wpw-photos {
     0 2px 6px rgba(74, 53, 32, 0.14);
 }
 /* 书脊:亚麻书布压条,与角落分段器同一块布 */
-html.theme-warm .wpw-photos::before {
+html.theme-warm .wp-stage::before {
   content: '';
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 11px;
-  border-radius: 6px 0 0 6px;
+  z-index: 3;
+  pointer-events: none;
   background-color: var(--color-card-2);
   background-image: var(--album-cloth-texture);
   background-blend-mode: soft-light;
   background-size: 128px 128px;
   box-shadow: var(--shadow-inset);
 }
-html.theme-warm .wpw-photos.dragging {
+html.theme-warm .wpw-photos.dragging .wp-stage {
   box-shadow: 0 26px 60px rgba(74, 53, 32, 0.34);
 }
-/* 照片 = 相册里的印片:暖白留边、上薄下厚,四角用相角压住 */
-html.theme-warm .wp-pcard {
-  box-sizing: border-box;
-  padding: 9px 9px 13px;
-  background: var(--color-card);
+/* 照片 = 相册里的印片:暖白卡纸承托,四角用相角压住 */
+html.theme-warm .wp-viewport {
   border-radius: 3px;
+  background: var(--color-card);
   box-shadow:
     0 14px 30px rgba(74, 53, 32, 0.26),
     0 1px 3px rgba(74, 53, 32, 0.18);
 }
-html.theme-warm .wp-pcard img {
+html.theme-warm .wp-photo {
   border-radius: 1px;
 }
 /* 相角:四枚三角压在照片四角(渐变画,不加 DOM) */
-html.theme-warm .wp-pcard::before {
+html.theme-warm .wp-viewport::before {
   content: '';
   position: absolute;
-  inset: 9px 9px 13px;
+  inset: 0;
   z-index: 2;
   pointer-events: none;
   background-image:
