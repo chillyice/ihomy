@@ -16,12 +16,21 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { DESK_FLOATS, deskLanes, pawTrailDelay, pawTrailFits, placePawTrail } from '@/utils/deskSpace'
-import { inDeskPlayback } from '@/utils/deskPlayback'
 
+const PLAYBACK = '.photo-viewer,.el-image-viewer__wrapper,.pc-overlay,.ss,.call-overlay,.morning-overlay'
 const OBSTACLES = [DESK_FLOATS, '.app-sidebar', '.window-rail', '.desk-object', '[role="dialog"]'].join(',')
 const steps = shallowRef([])
 const dog = ref(false)
 let timer, fadeTimer, observer, reduced, frame
+
+function inPlayback() {
+  return (
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    [...document.querySelectorAll('video')].some((video) => video.webkitDisplayingFullscreen) ||
+    [...document.querySelectorAll(PLAYBACK)].some((el) => el.getClientRects().length)
+  )
+}
 
 function scene() {
   const width = document.documentElement.clientWidth
@@ -45,12 +54,12 @@ function recheck() {
   frame = requestAnimationFrame(() => {
     frame = 0
     const { lanes, obstacles } = scene()
-    if (inDeskPlayback() || !pawTrailFits(steps.value, lanes, obstacles)) clearTrail()
+    if (inPlayback() || !pawTrailFits(steps.value, lanes, obstacles)) clearTrail()
   })
 }
 
 function showTrail() {
-  if (document.hidden || reduced.matches || inDeskPlayback()) return
+  if (document.hidden || reduced.matches || inPlayback()) return
   const { lanes, obstacles } = scene()
   const trail = placePawTrail(lanes, obstacles)
   if (!trail.length) return

@@ -13,8 +13,6 @@ export const useWindowDeskStore = defineStore('windowDesk', () => {
     // 浏览器禁用存储时仍可在本次浏览中调整。
   }
   const enabled = ref(saved?.enabled !== false)
-  // 桌宠是新加的,老记录里没有这一项:默认关闭,由用户在设置卡里打开。
-  const pet = ref(saved?.pet === true)
   const destinations = ref(
     saved?.destinations && typeof saved.destinations === 'object' && !Array.isArray(saved.destinations) ? saved.destinations : {},
   )
@@ -35,13 +33,13 @@ export const useWindowDeskStore = defineStore('windowDesk', () => {
 
   function savePreferences() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: enabled.value, pet: pet.value, destinations: destinations.value }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: enabled.value, destinations: destinations.value }))
     } catch {
       // 本机存储不可用，保留内存中的选择。
     }
   }
   if (saved?.positions) savePreferences()
-  watch([enabled, pet, destinations], savePreferences)
+  watch([enabled, destinations], savePreferences)
 
-  return { enabled, pet, destinations, arrangement, plan, rearrange, setDestination }
+  return { enabled, destinations, arrangement, plan, rearrange, setDestination }
 })
