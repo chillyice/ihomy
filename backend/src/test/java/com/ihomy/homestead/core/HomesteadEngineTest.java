@@ -398,6 +398,11 @@ class HomesteadEngineTest {
                 zone.yields().stream().anyMatch(m -> m.item().equals(code))), "只能出候选池里的东西");
         assertTrue(r.gained().keySet().stream().noneMatch(code -> CONTENT.item(code).rareDrop()), "地区不掉稀有");
         assertTrue(r.gained().size() > 1, "池子的每件都应有机会出现");
+        // 每次完成的抽取都要记到产物上:任务进度按「抽中了哪件」匹配
+        long picks = r.zonePicks().values().stream().mapToLong(Long::longValue).sum();
+        assertEquals(r.completions(), picks, "每次完成记一次抽取");
+        assertTrue(r.zonePicks().keySet().stream().allMatch(code ->
+                zone.yields().stream().anyMatch(m -> m.item().equals(code))), "抽取只落在候选池产物上");
         assertEquals(r, HomesteadEngine.settle(
                 in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT));
     }

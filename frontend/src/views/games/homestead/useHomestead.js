@@ -45,7 +45,6 @@ import {
   serviceJobProgress,
   snapshotAnchor,
   questRatio,
-  questRemaining,
   sellCoinsWithBonus,
   slotFamily,
   xpRatio,
@@ -1442,6 +1441,9 @@ export function useHomestead() {
         tone: 'idle',
         name: '—',
         rarity: '',
+        type: '',
+        skill: '',
+        action: '',
         targetText: '',
         rewardText: '',
         materialText: '',
@@ -1449,6 +1451,9 @@ export function useHomestead() {
         total: 0,
         ratio: 0,
         claimable: false,
+        remaining: 0,
+        runs: 0,
+        goable: false,
         note: '',
       }
       const quest = slot.quest || null
@@ -1457,10 +1462,16 @@ export function useHomestead() {
       const total = Number(quest.target) || 0
       row.name = t('games.homestead.quest.type.' + quest.type)
       row.rarity = quest.rarity || ''
+      row.type = quest.type || ''
+      row.skill = quest.skill || ''
+      row.action = quest.action || ''
       row.progress = progress
       row.total = total
       row.ratio = questRatio(progress, total)
       row.claimable = !!quest.claimable
+      row.remaining = Number(slot.remaining) || 0
+      row.runs = Number(slot.runs) || 0
+      row.goable = row.state === 'ACTIVE' && !row.claimable && row.runs > 0 && !!row.action
       row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
       row.targetText = questTargetText(quest)
       row.rewardText = t('games.homestead.quest.rewardLine', {
@@ -1473,8 +1484,15 @@ export function useHomestead() {
       if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
       else if (row.claimable) row.note = t('games.homestead.quest.claimable')
       else if (row.blocked) row.note = t('games.homestead.quest.blockedNote')
-      else if (questRemaining(progress, total) > 0) {
-        row.note = t('games.homestead.quest.remainHint', { n: questRemaining(progress, total) })
+      else if (row.remaining > 0) {
+        if (row.type === 'HUNT') row.note = t('games.homestead.quest.runsFight', { n: row.runs })
+        else if (row.type === 'DELIVER') row.note = t('games.homestead.quest.runsDeliver', { n: row.runs })
+        else {
+          row.note =
+            row.runs < row.remaining
+              ? t('games.homestead.quest.runsLimited', { n: row.remaining, m: row.runs })
+              : t('games.homestead.quest.runsHint', { n: row.remaining })
+        }
       }
       return row
     })

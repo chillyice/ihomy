@@ -335,6 +335,8 @@
               :key="section"
               :action-rows="visibleActions"
               :initial-work="pendingWork"
+              :initial-runs="pendingRuns"
+              :initial-seq="pendingSeq"
               @prepared="pendingWork = ''"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
@@ -551,11 +553,16 @@
             }"
             @enhance="openGearEnhance"
             @ascend="openTaskGearAscend"
+            @go="goQuest"
           />
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
             v-model:tab="dungeonTab"
             :loadouts="loadoutRows"
+            :initial-target="pendingDuel"
+            :initial-runs="pendingRuns"
+            :initial-seq="pendingSeq"
+            @prepared="pendingDuel = ''"
             v-bind="{
               campaign,
               professions,
@@ -917,6 +924,11 @@ const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value
 // 采集技能按地区分块:先挑地区,再挑这一带的活(见 WorkPane)
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
 const pendingWork = ref('')
+/** 任务「前往」预填的执行次数与自增序号(同一项工作连点两次也能生效) */
+const pendingRuns = ref(0)
+const pendingSeq = ref(0)
+/** 任务「前往」指向的战斗目标(怪物码或首领),DungeonPane 据此选图与预填场次 */
+const pendingDuel = ref('')
 watch(
   [textMode, pane],
   ([text, currentPane]) => {
@@ -925,8 +937,26 @@ watch(
   { immediate: true },
 )
 function prepareVillageWork(row) {
+  pendingRuns.value = 0
+  pendingSeq.value += 1
   navigate(row.skill)
   pendingWork.value = row.code
+}
+/** 任务「前往」:打开对应工作并预填还能执行的次数,由玩家自己点「开始」或「加入队列」 */
+function goQuest(row) {
+  if (!row || !row.action) return
+  pendingRuns.value = Number(row.runs) > 0 ? Math.min(9999, Math.floor(row.runs)) : 0
+  pendingSeq.value += 1
+  if (row.type === 'HUNT') {
+    battleSchool.value = row.skill
+    pendingDuel.value = row.action
+    dungeonTab.value = 'FIELD'
+    navigate('DUNGEON')
+    return
+  }
+  pendingDuel.value = ''
+  navigate(row.skill)
+  pendingWork.value = row.action
 }
 function navigate(code) {
   pendingWork.value = ''

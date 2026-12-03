@@ -128,7 +128,9 @@ public final class HomesteadEngine {
             long battles,
             long wins, long wonDamage,
             /** 本件停在中途时窗口里没用完的毫秒(做满次数/材料断掉),交给队列下一件接着算 */
-            long leftoverMs) {
+            long leftoverMs,
+            /** 地区采集每次只取池中一件:这里记每件产物被抽中的次数(任务进度按实际抽到的产物匹配) */
+            Map<String, Long> zonePicks) {
 
         /** 是否停下来了(材料耗尽/做满次数) */
         public boolean stopped() {
@@ -142,7 +144,7 @@ public final class HomesteadEngine {
                     sum(earlier.consumed, consumed), sum(earlier.gained, gained),
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
                     rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage,
-                    leftoverMs);
+                    leftoverMs, sum(earlier.zonePicks, zonePicks));
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -240,6 +242,7 @@ public final class HomesteadEngine {
         });
         Map<String, Long> consumed = new LinkedHashMap<>();
         Map<String, Long> gained = new LinkedHashMap<>();
+        Map<String, Long> zonePicks = new LinkedHashMap<>();
         Map<String, Long> rareSince = new HashMap<>(in.rareSince());
 
         String skillKind = skillKindOf(content, action.skill());
@@ -310,6 +313,7 @@ public final class HomesteadEngine {
                     // 只是每样拿到的更少——这正是「扫一片」与「只采一样」之间的平衡口径。
                     int pick = (int) Long.remainderUnsigned(derived(baseRoll, SALT_ZONE, 0), yields.size());
                     ActionDef.ItemAmount output = yields.get(pick);
+                    zonePicks.merge(output.item(), 1L, Long::sum);
                     long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, 0);
                     earned.merge(output.item(), qty, Long::sum);
                 } else {
@@ -399,7 +403,8 @@ public final class HomesteadEngine {
                 Map.copyOf(rareSince),
                 battles,
                 wins, wonDamage,
-                stopReason != null ? remaining : 0L);
+                stopReason != null ? remaining : 0L,
+                Map.copyOf(zonePicks));
     }
 
     /** 地区动作(编码带 ZONE_ 前缀):yields 是候选池,一次只取一件 */

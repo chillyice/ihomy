@@ -199,6 +199,10 @@ const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,
   initialWork: String,
+  /** 任务页「前往」预填的执行次数(0 表示不预填) */
+  initialRuns: { type: Number, default: 0 },
+  /** 每次「前往」自增,保证同一项工作连点两次也能重新打开并按新次数预填 */
+  initialSeq: { type: Number, default: 0 },
   snapshotTime: Number,
   loadouts: Array,
   busy: Boolean,
@@ -406,10 +410,11 @@ watch(
     detailPage.value = Math.max(1, Math.min(detailPage.value, Math.ceil(length / detailSize.value)))
   },
 )
-// 村口推荐可能属于任意地区或加工阶段；关闭弹窗时应看到刚点的那一项。
+// 村口推荐与任务「前往」可能属于任意地区或加工阶段；关闭弹窗时应看到刚点的那一项。
 watch(
-  () => props.initialWork && props.actionRows.find((candidate) => candidate.code === props.initialWork),
-  (job) => {
+  () => [props.initialWork, props.initialSeq],
+  ([code]) => {
+    const job = code ? props.actionRows.find((candidate) => candidate.code === code) : null
     if (!job) return
     const group = regions.value.find((group) => group.key === job.code || group.rows.some((candidate) => candidate.code === job.code))
     if (group) pickedRegion.value = group.key
@@ -417,6 +422,7 @@ watch(
     const index = catalog.value.findIndex((candidate) => candidate.code === job.code)
     if (index >= 0) catalogPage.value = Math.floor(index / catalogSize.value) + 1
     openWork(job.code)
+    if (props.initialRuns > 0) runTimes.value = String(Math.min(9999, Math.floor(props.initialRuns)))
     emit('prepared')
   },
   { immediate: true },

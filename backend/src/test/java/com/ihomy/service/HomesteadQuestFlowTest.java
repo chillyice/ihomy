@@ -206,14 +206,26 @@ class HomesteadQuestFlowTest {
     }
 
     @Test
-    void acceptedTasksAreNotDeletable() {
+    void spawnedTasksAreAcceptedAutomatically() {
+        long epoch = currentEpoch();
+        idleRow(0, epoch, 0);
+        metaRow(epoch);
+        var state = service.state(USER, 1L);
+        var quest = (Map<?, ?>) state.get("quest");
+        var slot = (Map<?, ?>) ((List<?>) quest.get("slots")).getFirst();
+        assertEquals(QuestDef.STATE_ACTIVE, slot.get("state"), "刷新出来的任务直接就是已接状态");
+        assertNotNull(slot.get("quest"));
+        verify(questStates, atLeastOnce()).update(any(), any());
+    }
+
+    @Test
+    void acceptedTasksCanBeDeleted() {
         long epoch = currentEpoch();
         HomesteadQuestState row = idleRow(0, epoch, 0);
         row.setState(QuestDef.STATE_ACTIVE);
         metaRow(epoch);
-        var ex = assertThrows(com.ihomy.common.BizException.class,
-                () -> service.deleteQuest(USER, 1L, 0, null));
-        assertTrue(ex.getMessage().contains("放弃"), "进行中的任务要先放弃");
+        service.deleteQuest(USER, 1L, 0, null);
+        verify(questStates).delete(any());
     }
 
     @Test

@@ -5,7 +5,6 @@
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
         <span class="hs-now-sub">
-          {{ $t('games.homestead.quest.parallelLine', { active: questInfo.active, n: questInfo.parallel }) }} ·
           {{
             questInfo.count >= questInfo.maxTasks
               ? $t('games.homestead.quest.boardFull', { max: questInfo.maxTasks })
@@ -74,39 +73,38 @@
       </div>
       <div class="hs-quest-foot">
         <span v-if="row.note" class="hs-quest-note">{{ row.note }}</span>
-        <template v-if="row.state === 'IDLE'">
-          <button type="button" class="hs-mini is-main" :disabled="busy" @click="acceptQuest(row.slot)">
-            {{ $t('games.homestead.quest.accept') }}
-          </button>
-          <button type="button" class="hs-mini" :disabled="busy || coins < row.refreshCost" @click="refreshQuest(row.slot)">
-            {{ $t(row.nonce >= 4 ? 'games.homestead.quest.refreshCapped' : 'games.homestead.quest.refresh', { n: row.refreshCost }) }}
-          </button>
-          <button
-            v-if="!row.blocked && questInfo.blocks < questInfo.blockMax && (!row.combatSkill || questInfo.combatBlock)"
-            type="button"
-            class="hs-mini"
-            :disabled="busy || questInfo.taskToken < row.blockCost"
-            @click="blockQuest(row.slot, row.combatSkill)"
-          >
-            {{
-              $t(row.combatSkill ? 'games.homestead.quest.blockCombat' : 'games.homestead.quest.block', {
-                n: row.blockCost,
-                skill: row.combatSkill ? $t('games.homestead.quest.schools.' + row.combatSkill) : '',
-              })
-            }}
-          </button>
-          <button type="button" class="hs-mini" :disabled="busy" @click="deleteQuest(row.slot)">
-            {{ $t('games.homestead.quest.delete') }}
-          </button>
-        </template>
-        <template v-else-if="row.state === 'ACTIVE' || row.state === 'QUEUED'">
-          <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claim(row.slot)">
-            {{ $t('games.homestead.quest.claim') }}
-          </button>
-          <button type="button" class="hs-mini" :disabled="busy" @click="abandonQuest(row.slot)">
-            {{ $t('games.homestead.quest.abandon') }}
-          </button>
-        </template>
+        <button v-if="row.claimable" type="button" class="hs-mini is-main" :disabled="busy" @click="claim(row.slot)">
+          {{ $t('games.homestead.quest.claim') }}
+        </button>
+        <button v-if="row.goable" type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('go', row)">
+          {{ $t('games.homestead.quest.go') }}
+        </button>
+        <button
+          v-if="!row.claimable"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || coins < row.refreshCost"
+          @click="refreshQuest(row.slot)"
+        >
+          {{ $t(row.nonce >= 4 ? 'games.homestead.quest.refreshCapped' : 'games.homestead.quest.refresh', { n: row.refreshCost }) }}
+        </button>
+        <button
+          v-if="!row.blocked && questInfo.blocks < questInfo.blockMax && (!row.combatSkill || questInfo.combatBlock)"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || questInfo.taskToken < row.blockCost"
+          @click="blockQuest(row.slot, row.combatSkill)"
+        >
+          {{
+            $t(row.combatSkill ? 'games.homestead.quest.blockCombat' : 'games.homestead.quest.block', {
+              n: row.blockCost,
+              skill: row.combatSkill ? $t('games.homestead.quest.schools.' + row.combatSkill) : '',
+            })
+          }}
+        </button>
+        <button v-if="!row.claimable" type="button" class="hs-mini" :disabled="busy" @click="deleteQuest(row.slot)">
+          {{ $t('games.homestead.quest.delete') }}
+        </button>
       </div>
     </article>
   </div>
@@ -189,7 +187,7 @@ const props = defineProps({
   unwearTaskGear: null,
   wearTaskGear: null,
 })
-defineEmits(['enhance', 'ascend'])
+defineEmits(['enhance', 'ascend', 'go'])
 const { t } = useI18n()
 const giftReceipt = ref('')
 async function openGift() {

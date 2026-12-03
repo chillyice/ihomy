@@ -334,6 +334,10 @@ const props = defineProps({
   deepDungeons: { type: Array, default: () => [] },
   /** 从左侧流派点进来时,先把该流派的地图选上 */
   focusSchool: { type: String, default: '' },
+  /** 任务页「前往」:先选中目标怪物(或首领所在地区)并预填场次 */
+  initialTarget: { type: String, default: '' },
+  initialRuns: { type: Number, default: 0 },
+  initialSeq: { type: Number, default: 0 },
   arenaClock: Number,
   runDungeon: Function,
   actionMap: Object,
@@ -350,7 +354,7 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab'])
+const emit = defineEmits(['inspect', 'update:tab', 'prepared'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
@@ -427,6 +431,29 @@ const targetValid = computed(() => {
   if (mode.value === 'DEEP') return chosen.value === region.value.code
   return selected.value === region.value.code && (mode.value === 'REGION' || (routeMonsters.value.includes(chosen.value) && !!action.value))
 })
+// 任务「前往」:定位到目标怪物所在地区(首领任务选整轮),并预填执行场次
+watch(
+  () => [props.initialTarget, props.initialSeq, props.dungeons.length],
+  () => {
+    const code = props.initialTarget
+    if (!code) return
+    const map = props.dungeons.find((one) => (one.monsters || []).includes(code) || one.boss === code)
+    if (!map) return
+    selectMap(map.code)
+    if (map.boss === code) {
+      chosen.value = 'REGION'
+      inspectedMonster.value = routeMonsters.value[0] || ''
+    } else {
+      chosen.value = code
+      inspectedMonster.value = code
+    }
+    prepTab.value = prepViews[0]
+    if (props.initialRuns > 0) runTimes.value = String(Math.min(9999, Math.max(1, Math.floor(props.initialRuns))))
+    prepOpen.value = targetValid.value
+    emit('prepared')
+  },
+  { immediate: true },
+)
 watch([targetValid, () => props.tab], ([valid, tab]) => {
   if (!valid || tab !== 'FIELD') prepOpen.value = false
 })
