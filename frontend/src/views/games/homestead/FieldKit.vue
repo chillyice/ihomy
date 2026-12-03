@@ -65,7 +65,7 @@ const picked = ref('')
 const hands = computed(() =>
   props.slotRows
     .filter((row) => row.code === 'WEAPON' || row.code === 'OFF_HAND')
-    .map((row) => ({ ...row, tool: handTool(row.code, props.workHands) })),
+    .map((row) => ({ ...row, tool: handTool(row.code, props.workHands, !!row.gear || !!row.reserved) })),
 )
 const recipes = computed(() => (!props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
 /** 只能换「有件数」的预设;空预设换上等于全脱,不给这个口子 */
@@ -78,8 +78,9 @@ function applyPicked() {
 }
 const summary = computed(
   () =>
-    [hands.value.find((row) => row.active)?.gear?.name, props.workHands.primary].filter(Boolean).join(' · ') ||
-    t('games.homestead.attackTypes.UNARMED'),
+    [hands.value.find((row) => row.active)?.gear?.name, hands.value.find((row) => row.code === 'WEAPON')?.tool?.name]
+      .filter(Boolean)
+      .join(' · ') || t('games.homestead.attackTypes.UNARMED'),
 )
 </script>
 <style scoped>

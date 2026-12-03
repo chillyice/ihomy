@@ -22,10 +22,12 @@ const BACKEND_GEAR_SLOTS = [
 ]
 
 describe('homesteadDoll 纸娃娃布局', () => {
-  it('武器与工具可在同一手位查看，未制作的工具不占格', () => {
+  it('手位被武器占用时工具视为已卸下，空手才显示工具', () => {
     const work = { primary: '斧头', primaryEnhance: 3, secondary: { code: 'OFF_GATHER', name: '背篓', rank: 1 } }
     expect(handTool('WEAPON', work)).toMatchObject({ name: '斧头', enhance: 3 })
     expect(handTool('OFF_HAND', work)).toMatchObject({ name: '背篓', icon: '🧺' })
+    expect(handTool('WEAPON', work, true)).toBeNull()
+    expect(handTool('OFF_HAND', work, true)).toBeNull()
     expect(handTool('HEAD', work)).toBeNull()
     expect(handTool('OFF_HAND', { secondary: { rank: 0 } })).toBeNull()
   })

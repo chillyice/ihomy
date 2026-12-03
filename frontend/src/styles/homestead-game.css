@@ -764,11 +764,6 @@ html .hs-shell .hs-upgrade-card,
   font-size: 25px;
   line-height: 1;
 }
-.hs-doll-icon.hs-hand-icons {
-  display: flex;
-  align-items: center;
-  font-size: clamp(14px, 4cqi, 19px);
-}
 .hs-doll-level,
 .hs-doll-active {
   position: absolute;

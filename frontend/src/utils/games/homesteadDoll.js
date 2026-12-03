@@ -24,7 +24,12 @@ export const DOLL_CARRY = Object.freeze([
 
 const offhandIcons = { OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' }
 
-export function handTool(code, workHands) {
+/**
+ * 手位上的工具:工具和武器都是装备,手位被武器(或双手武器占掉的副手)占住时视为已卸下,
+ * 只有空手才显示当前技能的工具,不和武器并排展示。
+ */
+export function handTool(code, workHands, occupied = false) {
+  if (occupied) return null
   if (code === 'WEAPON' && workHands.primary) {
     return { name: workHands.primary, icon: workHands.primaryIcon || '🛠️', enhance: workHands.primaryEnhance }
   }

@@ -21,14 +21,8 @@
           >
             <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
             <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
-            <span
-              v-if="slot.item || slot.reserved || slot.tool"
-              class="hs-doll-icon"
-              :class="{ 'hs-hand-icons': slot.tool && (slot.item || slot.reserved) }"
-              aria-hidden="true"
-            >
-              <span v-if="slot.item || slot.reserved">{{ slot.reserved ? '🔒' : slot.icon }}</span
-              ><span v-if="slot.tool">{{ slot.tool.icon }}</span>
+            <span v-if="slot.item || slot.reserved || slot.tool" class="hs-doll-icon" aria-hidden="true">
+              {{ slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon }}
             </span>
             <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
           </button>
@@ -591,7 +585,10 @@ const selectedSlot = ref('')
 const panel = ref('mine')
 const bagCode = ref('')
 const inspectId = ref(0)
-const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))
+// 食盒/水囊是装备,没穿就不占格;穿上才显示,格子里放随身食水
+const bagTiles = computed(() =>
+  props.carryBags.filter((bag) => bag.cap > 0).map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })),
+)
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
 watch(
@@ -636,7 +633,7 @@ const tiles = computed(() =>
     const { code } = layout
     const slot = byCode.value.get(code)
     const name = slot?.name || (code === 'WEAPON' ? t('games.homestead.hands.main') : props.slotName(code))
-    const tool = handTool(code, props.workHands)
+    const tool = handTool(code, props.workHands, !!slot?.gear || !!slot?.reserved)
     const item = slot?.gear?.name
     const enhance = item ? slot.gear.enhance : tool?.enhance
     const icon = weaponIcons[slot?.attackType] || layout.icon
