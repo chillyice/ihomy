@@ -12,7 +12,9 @@
         </b>
         <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
         <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
-          $t('games.homestead.remaining', { s: currentAction ? remainingSec : serviceRemainingSec })
+          [$t('games.homestead.remaining', { s: currentAction ? remainingSec : serviceRemainingSec }), currentRunsText]
+            .filter(Boolean)
+            .join(' · ')
         }}</span>
         <span v-else-if="pendingBattle" class="hs-now-sub">{{
           pendingBattle.times
@@ -101,6 +103,8 @@ const props = defineProps({
   currentAction: null,
   currentIcon: null,
   currentMaterialsOut: null,
+  /** 正在做的工作还能做几次(本批剩余或材料折算,空串=不限) */
+  currentRunsText: null,
   currentPerMs: null,
   currentXp: null,
   currentYieldText: null,

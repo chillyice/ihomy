@@ -45,6 +45,7 @@ import {
   serviceJobProgress,
   snapshotAnchor,
   questRatio,
+  questRemaining,
   sellCoinsWithBonus,
   slotFamily,
   xpRatio,
@@ -511,6 +512,39 @@ export function useHomestead() {
   const queueMax = computed(() => Number(state.value?.player?.queueMax) || queueSlots.value)
   const queueExpandCost = computed(() => Number(state.value?.player?.queueExpandCost) || 0)
   const queueFull = computed(() => queueRows.value.length >= queueSlots.value)
+
+  /**
+   * 正在做的工作还能做几次:本批剩余次数与背包材料(加工/制作按 inputs 折算)取更紧的一个。
+   * 采集类不耗材料,只看本批还剩几次;两边都不限(次数为 0)时返回空字符串。
+   */
+  const currentRunsText = computed(() => {
+    if (currentAction.value) {
+      const head = queueRows.value.find((row) => !row.battle && row.action === currentCode.value)
+      const batch = Number(head?.times) || 0
+      const batchLeft = batch > 0 ? Math.max(0, batch - (Number(head?.done) || 0)) : 0
+      const inputs = currentAction.value.inputs || []
+      let material = 0
+      if (inputs.length) {
+        material = inputs.reduce(
+          (min, input) => Math.min(min, Math.floor((inventory.value[input.item] || 0) / Math.max(1, input.qty))),
+          Number.POSITIVE_INFINITY,
+        )
+        if (!Number.isFinite(material) || material < 0) material = 0
+      }
+      if (batchLeft && material) {
+        return material < batchLeft
+          ? t('games.homestead.runs.material', { n: material })
+          : t('games.homestead.runs.batch', { n: batchLeft })
+      }
+      if (batchLeft) return t('games.homestead.runs.batch', { n: batchLeft })
+      return material > 0 ? t('games.homestead.runs.material', { n: material }) : ''
+    }
+    if (serviceJob.value) {
+      const left = Math.max(0, serviceProgress.value.qty - serviceProgress.value.done)
+      return left > 0 ? t('games.homestead.runs.batch', { n: left }) : ''
+    }
+    return ''
+  })
 
   // ---------- 物品栏 ----------
   const market = computed(() => state.value?.market || { quota: 0, orders: [] })
@@ -1496,15 +1530,8 @@ export function useHomestead() {
       if (row.state === 'QUEUED') row.note = t('games.homestead.quest.queued')
       else if (row.claimable) row.note = t('games.homestead.quest.claimable')
       else if (row.blocked) row.note = t('games.homestead.quest.blockedNote')
-      else if (row.remaining > 0) {
-        if (row.type === 'HUNT') row.note = t('games.homestead.quest.runsFight', { n: row.runs })
-        else if (row.type === 'DELIVER') row.note = t('games.homestead.quest.runsDeliver', { n: row.runs })
-        else {
-          row.note =
-            row.runs < row.remaining
-              ? t('games.homestead.quest.runsLimited', { n: row.remaining, m: row.runs })
-              : t('games.homestead.quest.runsHint', { n: row.remaining })
-        }
+      else if (questRemaining(progress, total) > 0) {
+        row.note = t('games.homestead.quest.remainHint', { n: questRemaining(progress, total) })
       }
       return row
     })
@@ -2781,6 +2808,7 @@ export function useHomestead() {
     currentXp,
     currentYieldText,
     currentMaterialsOut,
+    currentRunsText,
     remainingSec,
     progressStyle,
     serviceJob,
