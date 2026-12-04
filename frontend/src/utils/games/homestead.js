@@ -116,12 +116,14 @@ export function msPerItem(action, level, bonusBp = 0) {
 
 /** Inspect server-provided defenses, including an unarmed row only while unarmed. */
 export function battleDefenses(battle, equipped = 'UNARMED', stats) {
+  // V16.72 起命中上限是服务端常量、stats 里不再下发 hitCapBp,缺省按 9900(后端 HIT_CAP_BP)
+  const cap = stats?.hitCapBp ?? 9900
   return Object.entries(battle?.defenses || {})
     .filter(([type]) => type !== 'UNARMED' || equipped === type)
     .map(([type, defense]) => ({
       type,
       ...defense,
-      hitBp: stats ? Math.min(stats.hitCapBp, defense.hitBp + stats.hitBonusBp) : defense.hitBp,
+      hitBp: stats ? Math.min(cap, defense.hitBp + stats.hitBonusBp) : defense.hitBp,
       equipped: type === equipped,
     }))
 }

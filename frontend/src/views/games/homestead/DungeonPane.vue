@@ -122,7 +122,9 @@
               <label>
                 <span>{{ $t('games.homestead.preparation.opponents') }}</span>
                 <select v-model="inspectedMonster">
-                  <option v-for="code in routeMonsters" :key="code" :value="code">{{ monsterName(code) }}</option>
+                  <option v-for="code in routeMonsters" :key="code" :value="code">
+                    {{ monsterName(code) }}{{ code === region.boss ? ' · ' + $t('games.homestead.battleKind.BOSS') : '' }}
+                  </option>
                 </select>
               </label>
             </div>
@@ -420,7 +422,9 @@ function selectMap(code) {
 }
 function openTarget(row) {
   chosen.value = row.code
-  inspectedMonster.value = routeMonsters.value[0] || ''
+  // 整轮/副本默认先看压阵首领的情报,弹窗里再切回小怪
+  const boss = region.value?.boss
+  inspectedMonster.value = mode.value !== 'ONE' && boss ? boss : routeMonsters.value[0] || ''
   prepTab.value = prepViews[0]
   prepOpen.value = targetValid.value
 }
@@ -445,7 +449,8 @@ watch(
   },
   { immediate: true },
 )
-const routeMonsters = computed(() => (region.value?.monsters || []).filter(Boolean))
+/** 本轮出现的对手:地区小怪 + 第十波压阵首领(首领不能单挑,但情报要能看) */
+const routeMonsters = computed(() => [...(region.value?.monsters || []), region.value?.boss].filter(Boolean))
 const inspectedMonster = ref('')
 watch(
   routeMonsters,
@@ -476,7 +481,7 @@ watch(
     selectMap(map.code)
     if (map.boss === code) {
       chosen.value = 'REGION'
-      inspectedMonster.value = routeMonsters.value[0] || ''
+      inspectedMonster.value = map.boss || routeMonsters.value[0] || ''
     } else {
       chosen.value = code
       inspectedMonster.value = code

@@ -87,6 +87,8 @@ describe('homestead display helpers', () => {
     expect(battleDefenses({ defenses }).at(-1)).toEqual({ type: 'UNARMED', hitBp: 6300, equipped: true })
     expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 400, hitCapBp: 9900 })[0].hitBp).toBe(9100)
     expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 1500, hitCapBp: 9900 })[0].hitBp).toBe(9900)
+    // 服务端不再下发 hitCapBp 时按 9900 兜底,不能算出 NaN
+    expect(battleDefenses({ defenses }, 'BOW', { hitBonusBp: 1500 })[0].hitBp).toBe(9900)
     expect(battleDefenses(null)).toEqual([])
   })
 
