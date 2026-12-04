@@ -22,23 +22,8 @@ export const DOLL_CARRY = Object.freeze([
   { bag: 'DRINK', row: 4, col: 3, icon: '🫗' },
 ])
 
-const offhandIcons = { OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' }
-
-/**
- * 手位上的工具:工具和武器都是装备,手位被武器(或双手武器占掉的副手)占住时视为已卸下,
- * 只有空手才显示当前技能的工具,不和武器并排展示。
- */
-export function handTool(code, workHands, occupied = false) {
-  if (occupied) return null
-  if (code === 'WEAPON' && workHands.primary) {
-    return { name: workHands.primary, icon: workHands.primaryIcon || '🛠️', enhance: workHands.primaryEnhance }
-  }
-  const tool = workHands.secondary
-  if (code === 'OFF_HAND' && tool?.rank) {
-    return { name: tool.name, icon: offhandIcons[tool.code] || '🛠️', bonusText: tool.bonusText }
-  }
-  return null
-}
+export const OFFHAND_ICONS = Object.freeze({ OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' })
+export const offhandIcon = (code) => OFFHAND_ICONS[code] || '🛠️'
 
 const gearCategories = {
   weapon: ['WEAPON'],

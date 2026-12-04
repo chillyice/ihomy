@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOLL_CARRY, DOLL_SLOTS, groupGear, handTool } from './homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGear, offhandIcon } from './homesteadDoll'
 import { slotFamily } from './homestead'
 
 // 与后端 HomesteadConst.GEAR_SLOTS 同口径:后端加格时这里必须一起加,
@@ -22,14 +22,11 @@ const BACKEND_GEAR_SLOTS = [
 ]
 
 describe('homesteadDoll 纸娃娃布局', () => {
-  it('手位被武器占用时工具视为已卸下，空手才显示工具', () => {
-    const work = { primary: '斧头', primaryEnhance: 3, secondary: { code: 'OFF_GATHER', name: '背篓', rank: 1 } }
-    expect(handTool('WEAPON', work)).toMatchObject({ name: '斧头', enhance: 3 })
-    expect(handTool('OFF_HAND', work)).toMatchObject({ name: '背篓', icon: '🧺' })
-    expect(handTool('WEAPON', work, true)).toBeNull()
-    expect(handTool('OFF_HAND', work, true)).toBeNull()
-    expect(handTool('HEAD', work)).toBeNull()
-    expect(handTool('OFF_HAND', { secondary: { rank: 0 } })).toBeNull()
+  it('副手工具图标按手艺区分，未知编码回退工具箱', () => {
+    expect(offhandIcon('OFF_GATHER')).toBe('🧺')
+    expect(offhandIcon('OFF_PROCESS')).toBe('🥣')
+    expect(offhandIcon('OFF_SERVICE')).toBe('🛠️')
+    expect(offhandIcon('SOMETHING_ELSE')).toBe('🛠️')
   })
 
   it('按用途归类，保留组内原排序，未识别家族仍可查看', () => {

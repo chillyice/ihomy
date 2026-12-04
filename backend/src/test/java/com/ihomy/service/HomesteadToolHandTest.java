@@ -24,8 +24,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * 工具要装在工作主手才生效:主手被武器占住时,工具与副手工具的加成都按已卸下处理。
- * 口径与纸娃娃一致——手位被占就只显示武器、不显示工具,所以加成也不该算。
+ * 工具也是装备:穿在手位格(wear.tool_code)上才生效,和武器同格互斥。
+ * 没穿在格上的工具只是一件存货,不参与加成;主手拿武器时该格放不了工具。
  */
 class HomesteadToolHandTest {
     private static final long USER = 7L;
@@ -72,26 +72,34 @@ class HomesteadToolHandTest {
     }
 
     @Test
-    void toolCountsOnlyWhileTheWorkHandIsFree() {
+    void toolCountsOnlyWhileItIsWornOnTheMainHand() {
         toolRows.add(tool("T_WOOD", 3));
-        // 空手:拾柴斧 3 阶 = 400 × 3 = +12% 速度
+        // 没穿在格上:只是存货,不生效
+        assertNull(toolRow());
+
+        // 穿到工作主手:拾柴斧 3 阶 = 400 × 3 = +12% 速度
+        wearTool("WEAPON", "T_WOOD");
         assertEquals(1200, toolRow().speedBp());
 
-        wear("WEAPON", gear(1L, "STONE_KNIFE"));
-        // 主手拿着武器:工具视为已卸下,加成整段消失
+        // 主手换成武器:同格互斥,工具让位,加成整段消失
+        wearRows.clear();
+        wearGear("WEAPON", gear(1L, "STONE_KNIFE"));
         assertNull(toolRow());
     }
 
     @Test
-    void offhandToolIsOffWhenOffHandOrTwoHandedWeaponTakesIt() {
+    void offhandToolCountsOnlyWhileItIsWorn() {
         toolRows.add(tool("OFF_GATHER", 1));
-        // 主手单手武器、副手空着:副手工具 +2% 多收(采集副手给 YIELD)
-        wear("WEAPON", gear(1L, "STONE_KNIFE"));
+        // 做出来了但没穿:不生效
+        assertNull(offhandRow());
+
+        // 穿在副手格:采集副手 +2% 多收
+        wearTool("OFF_HAND", "OFF_GATHER");
         assertEquals(200, offhandRow().yieldBp());
 
         // 主手换双手弓:副手被一起占掉,副手工具不生效
         wearRows.clear();
-        wear("WEAPON", gear(2L, "APPRENTICE_BOW"));
+        wearGear("WEAPON", gear(2L, "APPRENTICE_BOW"));
         assertNull(offhandRow());
     }
 
@@ -140,11 +148,19 @@ class HomesteadToolHandTest {
         return row;
     }
 
-    private void wear(String slot, HomesteadGear gear) {
+    private void wearGear(String slot, HomesteadGear gear) {
         HomesteadWear row = new HomesteadWear();
         row.setUserId(USER);
         row.setSlotCode(slot);
         row.setGearId(gear.getId());
+        wearRows.add(row);
+    }
+
+    private void wearTool(String slot, String toolCode) {
+        HomesteadWear row = new HomesteadWear();
+        row.setUserId(USER);
+        row.setSlotCode(slot);
+        row.setToolCode(toolCode);
         wearRows.add(row);
     }
 }

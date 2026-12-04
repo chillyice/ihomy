@@ -518,8 +518,12 @@ export const homesteadApi = {
   autoGear: (focus, opId) =>
     request.post('/game/homestead/gear/auto', null, { params: focus ? { focus } : undefined, ...homesteadOp(opId) }),
   selectHand: (slot, opId) => request.post('/game/homestead/wear/active', null, { params: { slot }, ...homesteadOp(opId) }),
-  wear: (slotCode, gearId, opId) =>
-    request.post('/game/homestead/wear', { slotCode: slotCode || '', gearId: gearId || null }, homesteadOp(opId)),
+  wear: (slotCode, gearId, opId, toolCode) =>
+    request.post(
+      '/game/homestead/wear',
+      { slotCode: slotCode || '', gearId: gearId || null, toolCode: toolCode || null },
+      homesteadOp(opId),
+    ),
   // 配装:index 1~50(新建前两套免费,3~5 沿用旧价,6 起每位 +15 万)
   saveLoadout: (index, name, opId) => request.post('/game/homestead/loadout', { index, name }, homesteadOp(opId)),
   applyLoadout: (index, opId) => request.post('/game/homestead/loadout/apply', { index }, homesteadOp(opId)),

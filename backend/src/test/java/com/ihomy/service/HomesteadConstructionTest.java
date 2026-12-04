@@ -121,7 +121,7 @@ class HomesteadConstructionTest {
         var bare = service.startAction(USER, 1L, "HUNT_RABBIT", null);
         assertEquals("UNARMED", bare.get("attackType"));
         assertEquals(15L, player.getActionSeq());
-        var armed = service.wear(USER, 1L, "WEAPON", bow.getId(), null);
+        var armed = service.wear(USER, 1L, "WEAPON", bow.getId(), null, null);
         assertEquals("BOW", armed.get("attackType"));
         // 换武器后战力与命中口径随之变化(装备属性汇总进面板)
         assertTrue(((Number) armed.get("power")).intValue() > 0, "弓应带来战斗属性");
@@ -260,15 +260,15 @@ class HomesteadConstructionTest {
             return gear;
         }).toList();
         when(gears.selectList(any())).thenReturn(equipment);
-        service.wear(USER, 1L, "MAIN_HAND", 1L, null);
-        service.wear(USER, 1L, "OFF_HAND", 2L, null);
+        service.wear(USER, 1L, "MAIN_HAND", 1L, null, null);
+        service.wear(USER, 1L, "OFF_HAND", 2L, null, null);
         var selected = service.selectHand(USER, 1L, "OFF_HAND", null);
         assertEquals("BASH", selected.get("attackType"));
         service.saveLoadout(USER, 1L, 1, "shield", null);
-        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "WEAPON", 3L, null));
-        service.wear(USER, 1L, "OFF_HAND", null, null);
-        assertEquals("BOW", service.wear(USER, 1L, "WEAPON", 3L, null).get("attackType"));
-        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "OFF_HAND", 1L, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "WEAPON", 3L, null, null));
+        service.wear(USER, 1L, "OFF_HAND", null, null, null);
+        assertEquals("BOW", service.wear(USER, 1L, "WEAPON", 3L, null, null).get("attackType"));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "OFF_HAND", 1L, null, null));
         assertEquals("BASH", service.applyLoadout(USER, 1L, 1, null).get("attackType"));
         assertEquals(1L, main.getGearId());
         assertEquals(2L, off.getGearId());
@@ -307,6 +307,12 @@ class HomesteadConstructionTest {
         finishServiceJob();
         assertEquals(1, basket.getTier());
         assertEquals(2000000L - recipe.coins(), player.getCoins());
+        // 做好之后要穿到副手格才生效
+        var hand = new HomesteadWear();
+        hand.setUserId(USER);
+        hand.setSlotCode("OFF_HAND");
+        hand.setToolCode(def.name());
+        when(wear.selectList(any())).thenReturn(List.of(hand));
         var state = service.startAction(USER, 1L, "PICK_TWIG", null);
         assertEquals(200, ((Map<?, ?>)state.get("bonus")).get("yieldBp"));
     }

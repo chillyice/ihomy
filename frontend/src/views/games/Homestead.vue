@@ -477,6 +477,8 @@
               unwearInstance,
               useCarry,
               wearGear,
+              wearTool,
+              unwearTool,
               workHands,
             }"
             v-model:filter-family="filterFamily"
@@ -829,6 +831,8 @@ const {
   enhanceToolRow,
   repairTool,
   wearGear,
+  wearTool,
+  unwearTool,
   unwearInstance,
   toggleLock,
   rerollGear,

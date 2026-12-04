@@ -4902,3 +4902,14 @@ UPDATE game_homestead_player SET service_job = NULL
 WHERE @hs_unbind = 1 AND service_job IS NOT NULL AND service_job REGEXP @hs_unbind_json;
 COMMIT;
 
+-- 2026-12-04: 工具也是装备。穿戴格加 tool_code(与 gear_id 互斥),手位穿工具才生效
+SET @hs_sql := IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_wear' AND COLUMN_NAME = 'tool_code') = 0,
+  'ALTER TABLE `game_homestead_wear`
+     ADD COLUMN `tool_code` VARCHAR(24) DEFAULT NULL COMMENT ''穿着的工具编码(主手 T_<技能> / 副手 OFF_GATHER|OFF_PROCESS|OFF_SERVICE;与 gear_id 互斥)'' AFTER `gear_id`',
+  'DO 0');
+PREPARE hs_stmt FROM @hs_sql;
+EXECUTE hs_stmt;
+DEALLOCATE PREPARE hs_stmt;
+

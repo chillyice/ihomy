@@ -1036,21 +1036,37 @@ public class HomesteadService {
     }
 
     /**
-     * 穿 / 脱:gearId 为空即脱下该部位;穿上按实例所在的槽位家族判格(戒指两格都能穿),
-     * 同一件实例只能穿一格(穿到新格会自动从旧格脱下),要求技能等级达标。
+     * 穿 / 脱:gearId 与 toolCode 都为空即脱下该部位。工具也是装备,占 WEAPON / OFF_HAND 格,
+     * 与武器同格互斥:穿上工具才算生效,拿着武器就没有工具。穿上按实例所在的槽位家族判格
+     * (戒指两格都能穿),同一件实例只能穿一格,要求技能等级达标。
      */
     @Transactional
-    public Map<String, Object> wear(Long userId, Long familyId, String slotCode, Long gearId, String opId) {
+    public Map<String, Object> wear(Long userId, Long familyId, String slotCode, Long gearId, String toolCode, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         slotCode = HomesteadHands.slot(slotCode);
+        boolean wearingTool = toolCode != null && !toolCode.isBlank();
+        if (wearingTool && gearId != null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "一只手只能拿一件,先卸下再换");
+        }
         String slot;
         Long target = null;
-        if (gearId == null) {
+        String targetTool = null;
+        if (gearId == null && !wearingTool) {
             if (slotCode == null || !wearableSlot(slotCode)) {
                 throw new BizException(ResultCode.BAD_REQUEST, "没有这个部位");
             }
             slot = slotCode;
+        } else if (wearingTool) {
+            slot = toolSlotOf(profile, toolCode);
+            if (slotCode != null && !slotCode.isBlank() && !slot.equals(slotCode)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这件工具装不到这个部位");
+            }
+            // 双手武器把副手一起占了:拿不了副手工具,先换下武器
+            if (HomesteadHands.OFF.equals(slot) && HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+                throw new BizException(ResultCode.BAD_REQUEST, "双手武器占着副手,先换下再拿工具");
+            }
+            targetTool = toolCode;
         } else {
             HomesteadGear row = requireGear(profile, gearId);
             EquipmentDef def = requireGearDef(row);
@@ -1074,13 +1090,31 @@ public class HomesteadService {
             target = row.getId();
         }
         if (allowOp(userId, opId)) {
-            setWear(profile, userId, slot, target);
+            setWear(profile, userId, slot, target, targetTool);
+            // 双手武器把副手一起占了:副手的手艺工具跟着卸下
+            if (HomesteadHands.MAIN.equals(slot) && target != null
+                    && HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+                setWear(profile, userId, HomesteadHands.OFF, null, null);
+            }
             profile.player.setActiveHand(activeHand(profile));
             // 行囊换装会改袋子容量:超出新容量的随身品原数退回背包(守恒)
             if (HomesteadConst.CARRY_SLOTS.contains(slot)) restoreCarryCapacity(profile);
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
+    }
+
+    /** 工具也是装备:三门手艺的副手工具落副手格,其余技能工具落工作主手;都得先做出来 */
+    private String toolSlotOf(Profile profile, String toolCode) {
+        HomesteadWorkHand hand = HomesteadWorkHand.find(toolCode);
+        if (hand == null && content.tool(toolCode) == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这件工具");
+        }
+        HomesteadTool row = toolRow(profile, toolCode);
+        if (row == null || nzInt(row.getTier()) <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件工具还没做出来");
+        }
+        return hand == null ? HomesteadHands.MAIN : HomesteadHands.OFF;
     }
 
     /** 分解实例:开工后按件计时,完成时返还蓝本材料 × 品质系数;锁定或穿在身上的不能分解 */
@@ -1775,16 +1809,18 @@ public class HomesteadService {
         HomesteadWorkHand hand = def == null ? null : HomesteadWorkHand.forSkill(def);
         Map<String, Object> offhand = null;
         if (hand != null) {
-            int rank = offHandOccupied(profile) ? 0 : workRank(profile, hand);
+            boolean offOn = !offHandOccupied(profile)
+                    && hand.name().equals(wornToolCode(profile, HomesteadHands.OFF));
+            int rank = offOn ? workRank(profile, hand) : 0;
             offhand = new LinkedHashMap<>();
             offhand.put("code", hand.name());
             offhand.put("rank", rank);
             offhand.put("bonusBp", rank * hand.perRankBp);
         }
         boolean crownTool = false;
-        if (action != null && !mainHandOccupied(profile)) {
+        if (action != null) {
             ToolDef toolDef = content.toolForAction(action);
-            HomesteadTool toolRow = toolDef == null ? null : toolRow(profile, toolDef.code());
+            HomesteadTool toolRow = mainToolWorn(profile, toolDef) ? toolRow(profile, toolDef.code()) : null;
             crownTool = toolRow != null && nzInt(toolRow.getCrowned()) > 0;
         }
 
@@ -3442,7 +3478,11 @@ public class HomesteadService {
     }
 
     private int serviceHandBonus(Profile profile) {
-        if (offHandOccupied(profile)) return 0;
+        // 副手工具也是装备:穿在副手格上、副手没被武器占住才算
+        if (offHandOccupied(profile)
+                || !HomesteadWorkHand.OFF_SERVICE.name().equals(wornToolCode(profile, HomesteadHands.OFF))) {
+            return 0;
+        }
         return HomesteadWorkHand.OFF_SERVICE.perRankBp * workRank(profile, HomesteadWorkHand.OFF_SERVICE);
     }
 
@@ -3611,6 +3651,8 @@ public class HomesteadService {
             view.put("trade", def.trade);
             view.put("rank", rank);
             view.put("bonusBp", rank * def.perRankBp);
+            // 副手工具也是装备:穿在 OFF_HAND 格才算生效
+            view.put("wornSlot", toolWornSlot(profile, def.name()));
             if (rank < HomesteadWorkHand.LEVELS.size()) {
                 view.put("nextBonusBp", (rank + 1) * def.perRankBp);
                 int level = HomesteadWorkHand.LEVELS.get(rank);
@@ -5010,7 +5052,7 @@ public class HomesteadService {
         int add = (int) Math.min(Integer.MAX_VALUE, completions);
         java.util.Set<String> crownedSets = crownedSets(profile);
         ToolDef toolDef = content.toolForAction(action);
-        if (toolDef != null && !mainHandOccupied(profile)) {
+        if (toolDef != null && mainToolWorn(profile, toolDef)) {
             HomesteadTool tool = toolRow(profile, toolDef.code());
             if (tool != null) {
                 // 加冕工具的磨损阈值 ×2(掉级速度减半)
@@ -5894,6 +5936,8 @@ public class HomesteadService {
             view.put("enhanceRate", content.enhance() == null || tier <= 0
                     ? 0
                     : enhanceRate(profile, enhance, tier, def.skill()));
+            // 工具也是装备:穿在哪格(WEAPON / OFF_HAND),没穿为 null
+            view.put("wornSlot", toolWornSlot(profile, def.code()));
             tools.add(view);
         }
 
@@ -5914,6 +5958,7 @@ public class HomesteadService {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("slot", slot);
             view.put("gearId", row == null ? null : row.getGearId());
+            view.put("toolCode", row == null ? null : row.getToolCode());
             wear.add(view);
         }
 
@@ -6233,11 +6278,12 @@ public class HomesteadService {
     }
 
     private HomesteadBonus.Bonus bonusOf(Profile profile, ActionDef action) {
-        // 工具装在工作主手才生效:主手被武器占住时纸娃娃视为已卸下,这里也按徒手算
-        boolean toolOff = action == null || mainHandOccupied(profile);
-        int toolTier = toolOff ? 0 : toolTier(profile, action);
-        HomesteadBonus.Bonus base = HomesteadBonus.resolve(content, action, toolTier,
-                toolOff ? 0 : toolEnhance(profile, action),
+        // 工具也是装备:穿在工作主手上才生效;主手拿着武器就没格放工具,自然没有工具加成
+        ToolDef def = action == null ? null : content.toolForAction(action);
+        boolean toolOn = mainToolWorn(profile, def);
+        HomesteadBonus.Bonus base = HomesteadBonus.resolve(content, action,
+                toolOn ? toolTier(profile, def.code()) : 0,
+                toolOn ? toolEnhance(profile, def.code()) : 0,
                 wornList(profile), buildingLevels(profile), crownedSets(profile));
         return base.plus(offhandBonus(profile, action)).plus(crownToolBonus(profile, action)).capped();
     }
@@ -6249,19 +6295,24 @@ public class HomesteadService {
     }
 
     private HomesteadBonus.Bonus offhandBonus(Profile profile, ActionDef action) {
-        if (action == null || offHandOccupied(profile)) return HomesteadBonus.NONE;
+        if (action == null) return HomesteadBonus.NONE;
         var hand = HomesteadWorkHand.forSkill(content.skill(action.skill()));
+        if (hand == null) return HomesteadBonus.NONE;
         int rank = workRank(profile, hand);
-        if (rank == 0) return HomesteadBonus.NONE;
+        // 副手工具也是装备:没穿在副手格上、或副手被武器占住,都不生效
+        if (rank == 0 || offHandOccupied(profile) || !hand.name().equals(wornToolCode(profile, HomesteadHands.OFF))) {
+            return HomesteadBonus.NONE;
+        }
         int bp = rank * hand.perRankBp;
         return new HomesteadBonus.Bonus(0, 0, hand == HomesteadWorkHand.OFF_PROCESS ? 0 : bp, 0,
                 hand == HomesteadWorkHand.OFF_PROCESS ? bp : 0, 0L, 0);
     }
 
     private HomesteadBonus.Bonus crownToolBonus(Profile profile, ActionDef action) {
-        if (action == null || mainHandOccupied(profile)) return HomesteadBonus.NONE;
+        if (action == null) return HomesteadBonus.NONE;
         ToolDef def = content.toolForAction(action);
-        HomesteadTool tool = def == null ? null : toolRow(profile, def.code());
+        if (!mainToolWorn(profile, def)) return HomesteadBonus.NONE;
+        HomesteadTool tool = toolRow(profile, def.code());
         if (tool == null || nzInt(tool.getCrowned()) == 0 || !action.skill().equals(def.skill())) return HomesteadBonus.NONE;
         return new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP, 0, 0, 0, 0, 0L, 0);
     }
@@ -6286,9 +6337,11 @@ public class HomesteadService {
         long nowMs = System.currentTimeMillis();
         var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
         sources.put("GEAR", HomesteadBonus.resolve(content, action, 0, wornList(p), Map.of(), crownedSets(p)));
-        boolean toolOff = mainHandOccupied(p);
-        sources.put("TOOL", HomesteadBonus.resolve(content, action, toolOff ? 0 : toolTier(p, action),
-                toolOff ? 0 : toolEnhance(p, action),
+        ToolDef toolDef = content.toolForAction(action);
+        boolean toolOn = mainToolWorn(p, toolDef);
+        sources.put("TOOL", HomesteadBonus.resolve(content, action,
+                toolOn ? toolTier(p, toolDef.code()) : 0,
+                toolOn ? toolEnhance(p, toolDef.code()) : 0,
                 List.of(), Map.of(), Set.of()).plus(crownToolBonus(p, action)));
         sources.put("OFFHAND", offhandBonus(p, action));
         sources.put("BUILDING", HomesteadBonus.resolve(content, action, 0, List.of(), buildingLevels(p)));
@@ -6320,18 +6373,41 @@ public class HomesteadService {
         return out;
     }
 
-    /** 工作主手被武器占住:纸娃娃只在空手位显示工具,占住即视为已卸下 */
-    private boolean mainHandOccupied(Profile profile) {
-        return wornDef(profile, HomesteadHands.MAIN) != null;
+    /** 某格穿着的工具编码:穿在格上才算装备(穿着武器或空着都返回 null) */
+    private String wornToolCode(Profile profile, String slot) {
+        HomesteadWear row = wearRow(profile, slot);
+        if (row == null || row.getGearId() != null) {
+            return null;
+        }
+        String code = row.getToolCode();
+        return code == null || code.isBlank() ? null : code;
     }
 
-    /** 副手被占:副手有单手武器/法器,或主手是双手武器(弓、弩)把副手一起占了 */
+    /** 主手工具:穿在工作主手格上才生效(主手拿着武器时该格放不了工具) */
+    private boolean mainToolWorn(Profile profile, ToolDef def) {
+        return def != null && def.code().equals(wornToolCode(profile, HomesteadHands.MAIN));
+    }
+
+    /** 工具穿在哪格(没穿返回 null) */
+    private String toolWornSlot(Profile profile, String toolCode) {
+        if (toolCode == null) {
+            return null;
+        }
+        for (HomesteadWear row : profile.wear) {
+            if (toolCode.equals(row.getToolCode()) && row.getGearId() == null) {
+                return row.getSlotCode();
+            }
+        }
+        return null;
+    }
+
+    /** 副手被武器占:副手有单手武器/法器,或主手是双手武器(弓、弩)把副手一起占了 */
     private boolean offHandOccupied(Profile profile) {
         return wornDef(profile, HomesteadHands.OFF) != null
                 || HomesteadHands.twoHanded(wornDef(profile, HomesteadHands.MAIN));
     }
 
-    /** 某格实际穿着的蓝本;空格、已删蓝本、行囊件与任务件都不算占位 */
+    /** 某格实际穿着的武器蓝本;空格、已删蓝本、行囊件与任务件都不算占位(工具不算武器) */
     private EquipmentDef wornDef(Profile profile, String slot) {
         for (HomesteadWear row : profile.wear) {
             if (!slot.equals(HomesteadHands.slot(row.getSlotCode())) || row.getGearId() == null) {
@@ -7392,6 +7468,14 @@ public class HomesteadService {
 
     /** 写穿戴格:gearId 为空即脱下(必须用 set 显式写 NULL,MP 默认会跳过 null) */
     private void setWear(Profile profile, Long userId, String slot, Long gearId) {
+        setWear(profile, userId, slot, gearId, null);
+    }
+
+    /**
+     * 写穿戴格:gearId 与 toolCode 互斥(同一格只能放一件武器或一件工具);
+     * 两个都空即脱下(必须用 set 显式写 NULL,MP 默认会跳过 null)。
+     */
+    private void setWear(Profile profile, Long userId, String slot, Long gearId, String toolCode) {
         HomesteadWear row = wearRow(profile, slot);
         if (gearId != null) {
             // 同一件实例只能穿一格:先从别的格子脱下
@@ -7405,20 +7489,24 @@ public class HomesteadService {
                 }
             }
         }
+        String tool = toolCode == null || toolCode.isBlank() ? null : toolCode;
         if (row == null) {
             HomesteadWear fresh = new HomesteadWear();
             fresh.setUserId(userId);
             fresh.setSlotCode(slot);
             fresh.setGearId(gearId);
+            fresh.setToolCode(tool);
             wearMapper.insert(fresh);
             profile.wear.add(fresh);
         } else {
-            if (java.util.Objects.equals(row.getGearId(), gearId)) return;
+            if (java.util.Objects.equals(row.getGearId(), gearId) && java.util.Objects.equals(row.getToolCode(), tool)) return;
             row.setGearId(gearId);
+            row.setToolCode(tool);
             wearMapper.update(null, new LambdaUpdateWrapper<HomesteadWear>()
                     .eq(HomesteadWear::getUserId, userId)
                     .eq(HomesteadWear::getSlotCode, slot)
-                    .set(HomesteadWear::getGearId, gearId));
+                    .set(HomesteadWear::getGearId, gearId)
+                    .set(HomesteadWear::getToolCode, tool));
         }
     }
 
@@ -7733,13 +7821,17 @@ public class HomesteadService {
 
     private int toolEnhance(Profile profile, ActionDef action) {
         ToolDef def = action == null ? null : content.toolForAction(action);
-        HomesteadTool tool = def == null ? null : toolRow(profile, def.code());
-        return tool == null ? 0 : nzInt(tool.getEnhance());
+        return def == null ? 0 : toolEnhance(profile, def.code());
     }
 
     private int toolTier(Profile profile, String toolCode) {
         HomesteadTool row = toolRow(profile, toolCode);
         return row == null ? 0 : nzInt(row.getTier());
+    }
+
+    private int toolEnhance(Profile profile, String toolCode) {
+        HomesteadTool row = toolRow(profile, toolCode);
+        return row == null ? 0 : nzInt(row.getEnhance());
     }
 
     private HomesteadTool toolRow(Profile profile, String toolCode) {

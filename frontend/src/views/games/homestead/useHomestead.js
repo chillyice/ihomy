@@ -61,6 +61,7 @@ import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
 import { statKey, topStats, GEAR_SCHOOLS } from '@/utils/games/homesteadStats.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
+import { offhandIcon } from '@/utils/games/homesteadDoll.js'
 
 export function useHomestead() {
   /** 站在页面里对账的节奏:数字 1 秒重画一次,状态 60 秒拉一次(写操作直接回全量状态) */
@@ -1113,6 +1114,8 @@ export function useHomestead() {
         canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
         repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
         crowned: !!row.crowned,
+        // 工具也是装备:穿在哪格('WEAPON'/'OFF_HAND'),没穿为空
+        wornSlot: row.wornSlot || '',
         // 加冕:升到最高阶之后一次性投入,永久 +2% 速度并把磨损阈值翻倍
         canCrown: gap.maxed && !row.crowned,
         crownOk:
@@ -1128,6 +1131,27 @@ export function useHomestead() {
   const setsState = computed(() => state.value?.sets || [])
   const loadoutsState = computed(() => state.value?.loadouts || [])
 
+  /** 手位穿着的工具(工具也是装备):纸娃娃与手位详情只展示真正穿在手上的那件 */
+  const wornToolBySlot = computed(() => {
+    const out = {}
+    for (const tool of toolRows.value) {
+      if (tool.wornSlot === 'WEAPON' && tool.tier > 0) {
+        out.WEAPON = {
+          code: tool.code,
+          name: tool.name,
+          icon: skillMap.value[tool.skill]?.icon || '🛠️',
+          enhance: Number(tool.enhance) || 0,
+          tier: tool.tier,
+        }
+      }
+    }
+    const off = offhandRows.value.find((row) => row.wornSlot === 'OFF_HAND' && row.rank > 0)
+    if (off) {
+      out.OFF_HAND = { code: off.code, name: off.name, icon: offhandIcon(off.code), bonusText: off.bonusText, rank: off.rank }
+    }
+    return out
+  })
+
   const slotRows = computed(() =>
     (content.value?.gearSlots || []).map((slot) => {
       const gearId = wornBySlot.value[slot]
@@ -1141,6 +1165,8 @@ export function useHomestead() {
         attackType: def?.attackType,
         twoHanded: def?.twoHanded,
         reserved: slot === 'OFF_HAND' && !!gearMap.value[instById.value[wornBySlot.value.WEAPON]?.code]?.twoHanded,
+        // 工具就是装备:同一格只放武器或工具,穿了工具手位就不再显示武器
+        tool: wornToolBySlot.value[slot] || null,
         gear: inst
           ? {
               id: inst.id,
@@ -1174,19 +1200,14 @@ export function useHomestead() {
     })),
   )
   const workHands = computed(() => {
-    const job = serviceJob.value?.kind
-    const serviceSkill = skillMap.value[job]?.group === 'service' ? job : ''
-    const browsingSkill = skillMap.value[pane.value]?.group === 'service' ? pane.value : activeSkill.value
-    const skill = workingSkill.value || serviceSkill || browsingSkill
-    const group = skillMap.value[skill]?.group
-    const code = { gather: 'OFF_GATHER', process: 'OFF_PROCESS', finish: 'OFF_PROCESS', service: 'OFF_SERVICE' }[group]
-    const tool = toolRows.value.find((one) => one.skill === skill)
+    // 工具也是装备:纸娃娃只看穿在手上的那件,不再按当前技能自动挂
+    const main = toolRows.value.find((one) => one.wornSlot === 'WEAPON' && one.tier > 0)
+    const off = offhandRows.value.find((one) => one.wornSlot === 'OFF_HAND' && one.rank > 0)
     return {
-      group,
-      primary: tool?.tier ? tool.name + ' · ' + t('games.homestead.toolTier', { n: tool.tier, max: tool.max }) : '',
-      primaryIcon: skillMap.value[skill]?.icon || '🛠️',
-      primaryEnhance: tool?.tier ? tool.enhance : 0,
-      secondary: offhandRows.value.find((row) => row.code === code),
+      primary: main ? main.name + ' · ' + t('games.homestead.toolTier', { n: main.tier, max: main.max }) : '',
+      primaryIcon: main ? skillMap.value[main.skill]?.icon || '🛠️' : '',
+      primaryEnhance: main ? main.enhance : 0,
+      secondary: off || null,
     }
   })
 
@@ -2413,6 +2434,9 @@ export function useHomestead() {
   const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
   const wearGear = (row, slot = '') => runOp((key) => homesteadApi.wear(slot, row.id, key))
+  /** 穿工具(工具也是装备):主手工具落 WEAPON、副手工具落 OFF_HAND,同格武器自动卸下 */
+  const wearTool = (tool, slot = '') => runOp((key) => homesteadApi.wear(slot || tool.wornSlot || '', null, key, tool.code))
+  const unwearTool = (slot) => runOp((key) => homesteadApi.wear(slot, null, key))
   const selectHand = (slot) => runOp((key) => homesteadApi.selectHand(slot, key))
   const craftWorkHand = async (row) => {
     const res = await runOp((key) => homesteadApi.tool(row.code, key, row.rank, false))
@@ -3083,6 +3107,8 @@ export function useHomestead() {
     enhanceToolRow,
     repairTool,
     wearGear,
+    wearTool,
+    unwearTool,
     unwearSlot,
     unwearInstance,
     toggleLock,

@@ -44,7 +44,7 @@
                 FROM game_homestead_tool WHERE user_id = #{userId}), JSON_ARRAY()),
             'wear', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'slotCode', `slot_code`,
-                    'gearId', `gear_id`))
+                    'gearId', `gear_id`, 'toolCode', `tool_code`))
                 FROM game_homestead_wear WHERE user_id = #{userId}), JSON_ARRAY()),
             'buildings', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'buildingCode', `building_code`,

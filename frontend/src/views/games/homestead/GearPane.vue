@@ -97,11 +97,32 @@
           <p v-else-if="selectedTile?.reserved || !selectedTile?.tool" class="hs-empty">
             {{ $t(selectedTile?.reserved ? 'games.homestead.hands.occupied' : 'games.homestead.slotEmpty') }}
           </p>
-          <p v-if="selectedTile?.tool">
-            {{ $t('games.homestead.category.TOOL') }} · {{ selectedTile.tool.name }}
-            <template v-if="selectedTile.tool.enhance"> +{{ selectedTile.tool.enhance }}</template>
-            <template v-if="selectedTile.tool.bonusText"> · {{ selectedTile.tool.bonusText }}</template>
-          </p>
+          <div v-if="selectedTile?.tool" class="hs-recipe-line">
+            <span>
+              {{ $t('games.homestead.category.TOOL') }} · {{ selectedTile.tool.name }}
+              <template v-if="selectedTile.tool.enhance"> +{{ selectedTile.tool.enhance }}</template>
+              <template v-if="selectedTile.tool.bonusText"> · {{ selectedTile.tool.bonusText }}</template>
+            </span>
+            <button type="button" class="hs-mini is-danger" :disabled="busy" @click="takeOffTool">
+              {{ $t('games.homestead.gear.takeOff') }}
+            </button>
+          </div>
+          <template v-if="isHandSlot && toolCandidates.length">
+            <h4 class="hs-doll-detail-title">{{ $t('games.homestead.gear.toolMine') }}</h4>
+            <div class="hs-filter">
+              <button
+                v-for="tool in toolCandidates"
+                :key="tool.code"
+                type="button"
+                class="hs-filter-chip"
+                :disabled="busy || !(tool.tier || tool.rank)"
+                @click="wearToolCandidate(tool)"
+              >
+                {{ toolIcon(tool) }} {{ tool.name }} ·
+                {{ $t('games.homestead.toolTier', { n: tool.tier || tool.rank, max: tool.tier ? tool.max : 3 }) }}
+              </button>
+            </div>
+          </template>
           <template v-if="candidates.length">
             <h4 class="hs-doll-detail-title">{{ $t('games.homestead.gear.mine') }}</h4>
             <div class="hs-filter">
@@ -148,12 +169,11 @@
             {{ $t('games.homestead.gear.' + key) }}
           </button>
         </nav>
-        <!-- 工具要装在工作主手才生效;这里只做查看入口,升阶去对应技能的制作页 -->
+        <!-- 工具就是装备:穿到手上才生效,主手格同格只能放武器或工具 -->
         <section v-if="panel === 'tools'" class="hs-tools">
           <h2 class="hs-pane-title">
             <em>{{ $t('games.homestead.gear.toolsHint') }}</em>
           </h2>
-          <p v-if="mainHandBusy" class="hs-short">{{ $t('games.homestead.gear.toolHandBusy') }}</p>
           <p v-if="!ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.toolsEmpty') }}</p>
           <div class="hs-stock-groups">
             <section>
@@ -192,7 +212,21 @@
             </p>
             <p v-if="selectedTool.wornText">{{ selectedTool.wornText }}</p>
             <p v-if="!selectedTool.tier" class="hs-short">{{ $t('games.homestead.gear.toolLocked', { name: selectedTool.skillName }) }}</p>
-            <p v-else-if="!mainHandBusy">{{ $t('games.homestead.gear.toolAuto') }}</p>
+            <p v-else-if="selectedTool.wornSlot" class="hs-short">{{ $t('games.homestead.gear.toolWorn') }}</p>
+            <div v-if="selectedTool.tier" class="hs-recipe-line">
+              <button
+                v-if="selectedTool.wornSlot"
+                type="button"
+                class="hs-mini is-danger"
+                :disabled="busy"
+                @click="unwrapTool(selectedTool)"
+              >
+                {{ $t('games.homestead.gear.takeOff') }}
+              </button>
+              <button v-else type="button" class="hs-mini is-main" :disabled="busy" @click="wearToolCandidate(selectedTool)">
+                {{ $t('games.homestead.gear.toolWear') }}
+              </button>
+            </div>
           </article>
         </section>
 
@@ -547,7 +581,7 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import ActionDialog from './ActionDialog.vue'
-import { DOLL_CARRY, DOLL_SLOTS, groupGear, handTool } from '@/utils/games/homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGear, offhandIcon } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
 
 const { t, te } = useI18n()
@@ -618,6 +652,8 @@ const props = defineProps({
   unwearInstance: Function,
   useCarry: Function,
   wearGear: Function,
+  wearTool: Function,
+  unwearTool: Function,
   workHands: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'inspect', 'enhance'])
@@ -635,11 +671,27 @@ const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
 // 工具不分实例:每个技能一把,阶数就是持有状态
 const ownedTools = computed(() => (props.toolRows || []).filter((tool) => Number(tool.tier) > 0))
-// 工作主手被武器占住时纸娃娃只显示武器,工具视为已卸下、加成不生效
-const mainHandBusy = computed(() => !!props.slotRows?.find?.((row) => row.code === 'WEAPON')?.gear)
 const toolCode = ref('')
 const selectedTool = computed(() => (props.toolRows || []).find((tool) => tool.code === toolCode.value) || null)
-const toolIcon = (tool) => props.skills.find((row) => row.code === tool.skill)?.icon || '🛠️'
+const toolIcon = (tool) => (tool.skill ? props.skills.find((row) => row.code === tool.skill)?.icon : offhandIcon(tool.code)) || '🛠️'
+/** 工具也是装备:主手格能穿技能工具(16 把),副手格能穿三门手艺工具(3 把) */
+const toolCandidates = computed(() => {
+  if (selectedSlot.value === 'WEAPON') return (props.toolRows || []).filter((tool) => Number(tool.tier) > 0)
+  if (selectedSlot.value === 'OFF_HAND') return (props.offhandRows || []).filter((row) => Number(row.rank) > 0)
+  return []
+})
+const toolSlotOfTool = (tool) => (String(tool.code || '').startsWith('OFF_') ? 'OFF_HAND' : 'WEAPON')
+function wearToolCandidate(tool) {
+  props.wearTool?.(tool, selectedSlot.value || toolSlotOfTool(tool))
+  selectedSlot.value = ''
+}
+function unwrapTool(tool) {
+  props.unwearTool?.(tool.wornSlot || toolSlotOfTool(tool))
+}
+function takeOffTool() {
+  if (!selectedSlot.value) return
+  props.unwearTool?.(selectedSlot.value)
+}
 watch(
   () => props.ascendPanel,
   (id) => {
@@ -682,7 +734,8 @@ const tiles = computed(() =>
     const { code } = layout
     const slot = byCode.value.get(code)
     const name = slot?.name || (code === 'WEAPON' ? t('games.homestead.hands.main') : props.slotName(code))
-    const tool = handTool(code, props.workHands, !!slot?.gear || !!slot?.reserved)
+    // 工具就是装备:格子里放的是穿在这格上的工具(武器与工具同格互斥)
+    const tool = slot?.tool || null
     const item = slot?.gear?.name
     const enhance = item ? slot.gear.enhance : tool?.enhance
     const icon = weaponIcons[slot?.attackType] || layout.icon

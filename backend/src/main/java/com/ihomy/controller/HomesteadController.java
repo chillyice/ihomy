@@ -358,13 +358,13 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), focus, opId));
     }
 
-    @Operation(summary = "穿上或脱下装备")
+    @Operation(summary = "穿上或脱下装备/工具")
     @PostMapping("/wear")
     public Result<Map<String, Object>> wear(@RequestBody @Valid HomesteadWearDTO dto,
                                             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.wear(
-                user.getUserId(), user.getFamilyId(), dto.getSlotCode(), dto.getGearId(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getSlotCode(), dto.getGearId(), dto.getToolCode(), opId));
     }
 
     @Operation(summary = "选择主攻手")

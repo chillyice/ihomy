@@ -316,7 +316,7 @@ class HomesteadLoadoutTest {
         when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L)));
         when(carry.selectList(any())).thenReturn(List.of(carried(1, "FOOD", 1, "RICE_MEAL", 5),
                 carried(2, "DRINK", 1, "BERRY_WINE", 3)));
-        var state = service.wear(USER, 1L, "BOX", null, null);
+        var state = service.wear(USER, 1L, "BOX", null, null, null);
         assertEquals(List.of(), carryBag(state, "FOOD").get("slots"));
         assertEquals(0, carryBag(state, "FOOD").get("cap"));
         assertEquals(List.of(Map.of("slot", 1, "code", "BERRY_WINE", "qty", 3L)), carryBag(state, "DRINK").get("slots"));

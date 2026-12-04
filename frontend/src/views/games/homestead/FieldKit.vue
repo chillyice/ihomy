@@ -47,7 +47,6 @@
 </template>
 <script setup>
 import { computed, ref } from 'vue'
-import { handTool } from '@/utils/games/homesteadDoll'
 import { useI18n } from 'vue-i18n'
 const props = defineProps({
   busy: Boolean,
@@ -65,7 +64,8 @@ const picked = ref('')
 const hands = computed(() =>
   props.slotRows
     .filter((row) => row.code === 'WEAPON' || row.code === 'OFF_HAND')
-    .map((row) => ({ ...row, tool: handTool(row.code, props.workHands, !!row.gear || !!row.reserved) })),
+    // 工具就是装备:手位显示的是真正穿在格上的那件(武器与工具同格互斥)
+    .map((row) => ({ ...row, tool: row.tool || null })),
 )
 const recipes = computed(() => (!props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
 /** 只能换「有件数」的预设;空预设换上等于全脱,不给这个口子 */
