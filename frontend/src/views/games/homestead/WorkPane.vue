@@ -88,18 +88,21 @@
           </p>
           <small class="work-level">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</small>
           <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
-          <label v-if="!picker" class="work-runs">
-            <span>{{ $t('games.homestead.queue.times') }}</span>
-            <input
-              :value="runTimes"
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              maxlength="4"
-              :placeholder="$t('games.homestead.queue.timesHint')"
-              @input="runTimes = digitsOnly($event.target.value)"
-            />
-          </label>
+          <div class="work-fields">
+            <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
+            <label v-if="!picker" class="work-runs">
+              <span>{{ $t('games.homestead.queue.times') }}</span>
+              <input
+                :value="runTimes"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="4"
+                :placeholder="$t('games.homestead.queue.timesHint')"
+                @input="runTimes = digitsOnly($event.target.value)"
+              />
+            </label>
+          </div>
         </div>
         <div class="work-res">
           <section v-if="row.inputs.length" class="work-res-block">
@@ -188,6 +191,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
+import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
@@ -208,6 +212,7 @@ const props = defineProps({
   /** 每次「前往」自增,保证同一项工作连点两次也能重新打开并按新次数预填 */
   initialSeq: { type: Number, default: 0 },
   snapshotTime: Number,
+  loadouts: Array,
   busy: Boolean,
   startAction: Function,
   stopAction: Function,
@@ -226,6 +231,7 @@ const isOpen = ref(false)
 const chosen = ref('')
 const row = computed(() => props.actionRows.find((r) => r.code === chosen.value))
 const runTimes = ref('')
+const loadoutIndex = ref(null)
 const runTimesValue = computed(() => {
   const count = Math.floor(Number(runTimes.value))
   return Number.isFinite(count) ? Math.min(9999, Math.max(0, count)) : 0
@@ -305,6 +311,7 @@ function openWork(code) {
   if (!props.actionRows.some((r) => r.code === code)) return
   chosen.value = code
   runTimes.value = ''
+  loadoutIndex.value = null
   isOpen.value = true
 }
 async function perform(operation) {
@@ -313,7 +320,7 @@ async function perform(operation) {
   let result
   if (operation === 'STOP') result = await props.stopAction()
   else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value)
-  else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value)
+  else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value, loadoutIndex.value)
   if (result && chosen.value === code) isOpen.value = false
 }
 const preview = ref(null)
@@ -537,6 +544,24 @@ p.work-level {
   color: var(--color-text);
   font-weight: 600;
 }
+.work-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.work-fields :deep(.hs-loadout-select) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.work-fields :deep(select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+}
 .work-runs {
   display: grid;
   gap: 4px;
@@ -693,9 +718,12 @@ p.work-level {
     align-items: center;
     gap: 4px;
   }
-  .work-runs,
+  .work-fields,
   .work-state {
     grid-column: 1/-1;
+  }
+  .work-fields {
+    gap: 6px;
   }
   .work-res {
     gap: 6px;

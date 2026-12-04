@@ -346,6 +346,7 @@
               @prepared="pendingWork = ''"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
+              :loadouts="loadoutRows"
               :snapshot-time="snapshotTime"
               :picker="section === 'recycle'"
               v-bind="{
