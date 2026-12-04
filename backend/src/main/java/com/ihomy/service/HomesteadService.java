@@ -1775,14 +1775,14 @@ public class HomesteadService {
         HomesteadWorkHand hand = def == null ? null : HomesteadWorkHand.forSkill(def);
         Map<String, Object> offhand = null;
         if (hand != null) {
-            int rank = workRank(profile, hand);
+            int rank = offHandOccupied(profile) ? 0 : workRank(profile, hand);
             offhand = new LinkedHashMap<>();
             offhand.put("code", hand.name());
             offhand.put("rank", rank);
             offhand.put("bonusBp", rank * hand.perRankBp);
         }
         boolean crownTool = false;
-        if (action != null) {
+        if (action != null && !mainHandOccupied(profile)) {
             ToolDef toolDef = content.toolForAction(action);
             HomesteadTool toolRow = toolDef == null ? null : toolRow(profile, toolDef.code());
             crownTool = toolRow != null && nzInt(toolRow.getCrowned()) > 0;
@@ -3442,6 +3442,7 @@ public class HomesteadService {
     }
 
     private int serviceHandBonus(Profile profile) {
+        if (offHandOccupied(profile)) return 0;
         return HomesteadWorkHand.OFF_SERVICE.perRankBp * workRank(profile, HomesteadWorkHand.OFF_SERVICE);
     }
 
@@ -5009,7 +5010,7 @@ public class HomesteadService {
         int add = (int) Math.min(Integer.MAX_VALUE, completions);
         java.util.Set<String> crownedSets = crownedSets(profile);
         ToolDef toolDef = content.toolForAction(action);
-        if (toolDef != null) {
+        if (toolDef != null && !mainHandOccupied(profile)) {
             HomesteadTool tool = toolRow(profile, toolDef.code());
             if (tool != null) {
                 // 加冕工具的磨损阈值 ×2(掉级速度减半)
@@ -6232,8 +6233,11 @@ public class HomesteadService {
     }
 
     private HomesteadBonus.Bonus bonusOf(Profile profile, ActionDef action) {
-        int toolTier = action == null ? 0 : toolTier(profile, action);
-        HomesteadBonus.Bonus base = HomesteadBonus.resolve(content, action, toolTier, toolEnhance(profile, action),
+        // 工具装在工作主手才生效:主手被武器占住时纸娃娃视为已卸下,这里也按徒手算
+        boolean toolOff = action == null || mainHandOccupied(profile);
+        int toolTier = toolOff ? 0 : toolTier(profile, action);
+        HomesteadBonus.Bonus base = HomesteadBonus.resolve(content, action, toolTier,
+                toolOff ? 0 : toolEnhance(profile, action),
                 wornList(profile), buildingLevels(profile), crownedSets(profile));
         return base.plus(offhandBonus(profile, action)).plus(crownToolBonus(profile, action)).capped();
     }
@@ -6245,7 +6249,8 @@ public class HomesteadService {
     }
 
     private HomesteadBonus.Bonus offhandBonus(Profile profile, ActionDef action) {
-        var hand = action == null ? null : HomesteadWorkHand.forSkill(content.skill(action.skill()));
+        if (action == null || offHandOccupied(profile)) return HomesteadBonus.NONE;
+        var hand = HomesteadWorkHand.forSkill(content.skill(action.skill()));
         int rank = workRank(profile, hand);
         if (rank == 0) return HomesteadBonus.NONE;
         int bp = rank * hand.perRankBp;
@@ -6254,7 +6259,8 @@ public class HomesteadService {
     }
 
     private HomesteadBonus.Bonus crownToolBonus(Profile profile, ActionDef action) {
-        ToolDef def = action == null ? null : content.toolForAction(action);
+        if (action == null || mainHandOccupied(profile)) return HomesteadBonus.NONE;
+        ToolDef def = content.toolForAction(action);
         HomesteadTool tool = def == null ? null : toolRow(profile, def.code());
         if (tool == null || nzInt(tool.getCrowned()) == 0 || !action.skill().equals(def.skill())) return HomesteadBonus.NONE;
         return new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP, 0, 0, 0, 0, 0L, 0);
@@ -6280,7 +6286,9 @@ public class HomesteadService {
         long nowMs = System.currentTimeMillis();
         var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
         sources.put("GEAR", HomesteadBonus.resolve(content, action, 0, wornList(p), Map.of(), crownedSets(p)));
-        sources.put("TOOL", HomesteadBonus.resolve(content, action, toolTier(p, action), toolEnhance(p, action),
+        boolean toolOff = mainHandOccupied(p);
+        sources.put("TOOL", HomesteadBonus.resolve(content, action, toolOff ? 0 : toolTier(p, action),
+                toolOff ? 0 : toolEnhance(p, action),
                 List.of(), Map.of(), Set.of()).plus(crownToolBonus(p, action)));
         sources.put("OFFHAND", offhandBonus(p, action));
         sources.put("BUILDING", HomesteadBonus.resolve(content, action, 0, List.of(), buildingLevels(p)));
@@ -6310,6 +6318,32 @@ public class HomesteadService {
             }
         }
         return out;
+    }
+
+    /** 工作主手被武器占住:纸娃娃只在空手位显示工具,占住即视为已卸下 */
+    private boolean mainHandOccupied(Profile profile) {
+        return wornDef(profile, HomesteadHands.MAIN) != null;
+    }
+
+    /** 副手被占:副手有单手武器/法器,或主手是双手武器(弓、弩)把副手一起占了 */
+    private boolean offHandOccupied(Profile profile) {
+        return wornDef(profile, HomesteadHands.OFF) != null
+                || HomesteadHands.twoHanded(wornDef(profile, HomesteadHands.MAIN));
+    }
+
+    /** 某格实际穿着的蓝本;空格、已删蓝本、行囊件与任务件都不算占位 */
+    private EquipmentDef wornDef(Profile profile, String slot) {
+        for (HomesteadWear row : profile.wear) {
+            if (!slot.equals(HomesteadHands.slot(row.getSlotCode())) || row.getGearId() == null) {
+                continue;
+            }
+            HomesteadGear gear = gearById(profile, row.getGearId());
+            EquipmentDef def = gear == null ? null : content.gear(gear.getGearCode());
+            if (def != null && !isCarryGear(def) && !HomesteadConst.SOURCE_TASK.equals(def.source())) {
+                return def;
+            }
+        }
+        return null;
     }
 
     /** 穿戴实例 → 引擎口径(自动跳过已不存在的实例与内容表里被删的蓝本) */

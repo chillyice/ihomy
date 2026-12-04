@@ -148,11 +148,12 @@
             {{ $t('games.homestead.gear.' + key) }}
           </button>
         </nav>
-        <!-- 工具按技能自动使用,不用穿上;这里只做查看入口,升阶去对应技能的制作页 -->
+        <!-- 工具要装在工作主手才生效;这里只做查看入口,升阶去对应技能的制作页 -->
         <section v-if="panel === 'tools'" class="hs-tools">
           <h2 class="hs-pane-title">
             <em>{{ $t('games.homestead.gear.toolsHint') }}</em>
           </h2>
+          <p v-if="mainHandBusy" class="hs-short">{{ $t('games.homestead.gear.toolHandBusy') }}</p>
           <p v-if="!ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.toolsEmpty') }}</p>
           <div class="hs-stock-groups">
             <section>
@@ -190,8 +191,8 @@
               {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.enhance, max: selectedTool.maxEnhance }) }}
             </p>
             <p v-if="selectedTool.wornText">{{ selectedTool.wornText }}</p>
-            <p v-if="selectedTool.tier">{{ $t('games.homestead.gear.toolAuto') }}</p>
-            <p v-else class="hs-short">{{ $t('games.homestead.gear.toolLocked', { name: selectedTool.skillName }) }}</p>
+            <p v-if="!selectedTool.tier" class="hs-short">{{ $t('games.homestead.gear.toolLocked', { name: selectedTool.skillName }) }}</p>
+            <p v-else-if="!mainHandBusy">{{ $t('games.homestead.gear.toolAuto') }}</p>
           </article>
         </section>
 
@@ -634,6 +635,8 @@ const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
 // 工具不分实例:每个技能一把,阶数就是持有状态
 const ownedTools = computed(() => (props.toolRows || []).filter((tool) => Number(tool.tier) > 0))
+// 工作主手被武器占住时纸娃娃只显示武器,工具视为已卸下、加成不生效
+const mainHandBusy = computed(() => !!props.slotRows?.find?.((row) => row.code === 'WEAPON')?.gear)
 const toolCode = ref('')
 const selectedTool = computed(() => (props.toolRows || []).find((tool) => tool.code === toolCode.value) || null)
 const toolIcon = (tool) => props.skills.find((row) => row.code === tool.skill)?.icon || '🛠️'

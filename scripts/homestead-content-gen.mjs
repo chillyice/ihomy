@@ -1150,8 +1150,8 @@ function buildTools() {
       action: null,
       skill: skill.code,
       name, name_en: nameEn,
-      desc: '从事对应工作时自动使用，升阶提高工作加成。',
-      desc_en: 'Automatically used for its skill. Higher tiers improve its bonuses.',
+      desc: '装在工作主手、从事对应工作时生效，升阶提高工作加成。',
+      desc_en: 'Works while it is in your work hand for its skill. Higher tiers improve its bonuses.',
       require_level: 1,
       effects: [
         { kind: 'SPEED', bp: 400, min_tier: 1 },

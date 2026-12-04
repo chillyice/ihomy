@@ -30,8 +30,8 @@
         "Blacksteel Great Axe",
         "Godwood Mountain Axe"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -244,8 +244,8 @@
         "Jade-strip Basket",
         "Spirit-herb Basket"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -458,8 +458,8 @@
         "Blacksilk Rod",
         "Dragonsinew Rod"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -672,8 +672,8 @@
         "Blacksteel Pick",
         "Star-marrow Pick"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -886,8 +886,8 @@
         "Blacksteel Crook",
         "Spirit-herd Staff"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1100,8 +1100,8 @@
         "Blacksteel Hoe",
         "Fertile-field Hoe"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1314,8 +1314,8 @@
         "Blacksteel Wok",
         "Nine-dragon Wok"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1528,8 +1528,8 @@
         "Blacksteel Ladle",
         "Jade-nectar Ladle"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1742,8 +1742,8 @@
         "Silver-hoop Pail",
         "Jade-dew Pail"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -1956,8 +1956,8 @@
         "Jade Shuttle",
         "Cloud-brocade Shuttle"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -2170,8 +2170,8 @@
         "Blacksteel Plane",
         "Master's Plane"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -2384,8 +2384,8 @@
         "Blacksteel Cauldron",
         "Nine-turn Cauldron"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -2602,8 +2602,8 @@
         "Blacksteel Anvil",
         "Heavenly Forge Anvil"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
@@ -2816,8 +2816,8 @@
         "Blacksteel Crowbar",
         "World-breaker Bar"
       ],
-      "desc": "从事对应工作时自动使用，升阶提高工作加成。",
-      "desc_en": "Automatically used for its skill. Higher tiers improve its bonuses.",
+      "desc": "装在工作主手、从事对应工作时生效，升阶提高工作加成。",
+      "desc_en": "Works while it is in your work hand for its skill. Higher tiers improve its bonuses.",
       "require_level": 1,
       "effects": [
         {
