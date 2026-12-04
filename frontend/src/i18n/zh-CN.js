@@ -2169,7 +2169,6 @@ export default {
         chooseMap: '选一处地图',
         chooseMode: '打法',
         mapLevel: '{level} 级可进',
-        mapMonsters: '{n} 只对手',
         modes: {
           region: '区域 · 十波一轮',
           one: '单挑一只',
@@ -2202,6 +2201,7 @@ export default {
         roundN: '第 {n} 轮',
         tally: '已打 {rounds} 轮 · 胜 {wins} 轮 · {waves} 波 · 经验 +{xp} · 铜板 +{coins}',
         nextIn: '{s} 秒后进入下一轮',
+        resting: '休养中，{s} 秒后自动接着打',
         stop: '终止并收工',
         again: '再开一轮',
         endStop: '已收工：打满 {rounds} 轮、{waves} 波。',

@@ -2213,7 +2213,6 @@ export default {
         chooseMap: 'Pick a region',
         chooseMode: 'Mode',
         mapLevel: 'Lv{level} to enter',
-        mapMonsters: '{n} foes',
         modes: {
           region: 'Region · 10 waves',
           one: 'Single foe',
@@ -2247,6 +2246,7 @@ export default {
         roundN: 'Round {n}',
         tally: 'Rounds {rounds} · Wins {wins} · {waves} waves · XP +{xp} · Coins +{coins}',
         nextIn: 'Next round in {s}s',
+        resting: 'Recovering — next round in {s}s',
         stop: 'Stop and leave',
         again: 'Start again',
         endStop: 'Stopped: {rounds} rounds, {waves} waves.',

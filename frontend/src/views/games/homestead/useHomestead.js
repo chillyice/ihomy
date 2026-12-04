@@ -2260,6 +2260,8 @@ export function useHomestead() {
   /** 副本是同一批地图的精英版(门槛更高、怪更硬、奖励更好) */
   const deepDungeons = computed(() => (content.value?.deepDungeons || []).map(mapRegion))
   const arenaClock = computed(() => Number(state.value?.serverNow || 0) + elapsedMs.value)
+  /** 休养中:排队战斗这会儿打不起来,快速对账先歇着,复活后自然接上 */
+  const campaignResting = computed(() => Number(campaign.value?.reviveAt || 0) > arenaClock.value)
 
   // ---------- 战斗回放:最近一场的逐回合日志 + 各流派主动技能栏 ----------
   const battle = computed(() => state.value?.battle || null)
@@ -2848,6 +2850,8 @@ export function useHomestead() {
       Date.now() - syncedAt > DUE_SYNC_GAP_MS
     )
       refreshState()
+    // 队头是排队战斗:战斗瞬时结算,队头还在就马上对账,把填的场次连续打完(休养中先不催)
+    else if (queueRows.value[0]?.battle && !campaignResting.value && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()

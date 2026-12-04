@@ -26,8 +26,8 @@ public class HomesteadBattleQueueDTO {
     @Max(50)
     private Integer loadoutIndex;
 
-    /** 要打几场:1..999(区域整轮与副本都算一场,一场十波) */
-    @Min(value = 1, message = "战斗至少要排 1 场")
+    /** 要打几场:空/0 = 不限场次(一直打,收工才清);1..999 = 打满这么多场(区域整轮与副本都算一场,一场十波) */
+    @Min(value = 0, message = "战斗次数不能是负数")
     @Max(value = 999, message = "一次最多排 999 场")
     private Integer times;
 }

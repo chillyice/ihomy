@@ -145,10 +145,12 @@ public final class HomesteadConst {
     public static final long[] QUEUE_EXPAND_COINS = {0L, 2_000L, 12_000L, 60_000L, 300_000L};
     /** 单个任务最多排几次 */
     public static final int QUEUE_TIMES_MAX = 9999;
-    /** 战斗任务单格最多排几场(整区/副本一场十波,别让一次请求打太久) */
+    /** 战斗任务单格最多排几场(整区/副本一场十波,别让一次请求打太久);0 = 不限场次,一直打 */
     public static final int QUEUE_BATTLE_TIMES_MAX = 999;
-    /** 一次请求最多自动结算几场排队战斗,剩下的留给下次读档继续(配合 60s 轮询) */
-    public static final int QUEUE_BATTLE_RUNS_PER_SETTLE = 20;
+    /** 一次请求最多自动结算几场排队战斗(硬上限,只防写错);真正掐断靠下面的时间预算 */
+    public static final int QUEUE_BATTLE_RUNS_PER_SETTLE = QUEUE_BATTLE_TIMES_MAX;
+    /** 一次请求花在排队战斗上的时间预算:填几次就连续打完,不再按 20 场一批切,到点剩下的留给下次读档 */
+    public static final long QUEUE_BATTLE_SETTLE_MS = 4_000L;
     /** 一次请求最多补算几个队列任务的切换(防内容写错导致死循环) */
     public static final int QUEUE_HANDOFF_LIMIT = 64;
 

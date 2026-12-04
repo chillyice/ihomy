@@ -69,10 +69,10 @@ class HomesteadDungeonTest {
         assertEquals(5, window / HomesteadDuel.interval(10000));
     }
 
-    @Test void healingIsBoundedAndRevivalUsesTheOriginalTimestamp() {
+    @Test void healingIsBoundedAndRevivalRestoresFullHp() {
         var recovery = new HomesteadVitals(0,1000,81000);
         assertEquals(recovery,recovery.rest(200,80000));
-        assertEquals(new HomesteadVitals(100,81000,0),recovery.rest(200,81000));
+        assertEquals(new HomesteadVitals(200,81000,0),recovery.rest(200,81000), "复活即回满血");
         assertEquals(recovery.rest(200,201500),recovery.rest(200,120000).rest(200,201500));
         var battle = content.action("FIGHT_WOLF").battle();
         var loadout = HomesteadDuel.Loadout.UNARMED;

@@ -37,7 +37,6 @@
             <span class="hs-place-art" aria-hidden="true"><PlaceArt :code="map.code" :size="32" /></span>
             <span class="hs-place-copy">
               <strong>{{ map.label }}</strong>
-              <small>{{ $t('games.homestead.arena.mapMonsters', { n: (map.monsters || []).length + (map.boss ? 1 : 0) }) }}</small>
             </span>
           </button>
           <button
@@ -231,6 +230,7 @@
             <span>{{ $t('games.homestead.arena.loading') }}</span>
           </template>
           <span v-else-if="phase === 'GAP'">{{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}</span>
+          <span v-else-if="phase === 'REST'">{{ $t('games.homestead.arena.resting', { s: restLeft }) }}</span>
           <span v-else-if="phase === 'END'">{{ endText }}</span>
         </div>
         <div v-if="phase === 'END'" class="arena-results">
@@ -519,11 +519,11 @@ const blocked = computed(
     (runTimes.value !== '' && (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > 9999)),
 )
 
-/** 战斗排队:次数必填 1–999(整区一轮/副本整轮都算一场),队满或铜板不够一场时不能排 */
+/** 战斗排队:次数空 = 不限(一直打),填 1–999 就打满这么多场;队满或铜板不够一场时不能排 */
 const queueMaxTimes = 999
 const queueTimes = computed(() => Number(runTimes.value))
 const queueReady = computed(
-  () => runTimes.value !== '' && Number.isInteger(queueTimes.value) && queueTimes.value >= 1 && queueTimes.value <= queueMaxTimes,
+  () => runTimes.value === '' || (Number.isInteger(queueTimes.value) && queueTimes.value >= 1 && queueTimes.value <= queueMaxTimes),
 )
 const queueBlocked = computed(
   () => props.busy || !targetValid.value || !!props.queueFull || (mode.value !== 'ONE' && props.coins < fee.value) || !queueReady.value,
@@ -531,12 +531,13 @@ const queueBlocked = computed(
 async function queueBattle() {
   if (queueBlocked.value) return
   prepOpen.value = false
+  // 空次数按不限场次交给服务端(0 = 一直打),有次数就原样传
   const res = await props.queueDungeon?.(
     region.value.code,
     mode.value === 'ONE' ? chosen.value : null,
     difficulty.value,
     loadoutIndex.value,
-    queueTimes.value,
+    queueTimes.value > 0 ? queueTimes.value : 0,
   )
   if (!res) return
   const ran = Number(res.queueRan) || 0
@@ -546,6 +547,8 @@ async function queueBattle() {
 // ---------- 整轮:加载 → 逐轮结算与回放 → 每轮间隔 1 秒 ----------
 const LOAD_MS = 2400
 const GAP_MS = 1000
+/** 休养倒计时多等一点点,别在服务端还没清掉复活标记时又发一轮 */
+const REST_PAD_MS = 1200
 const phase = ref('PREP')
 // 战场只留最近一份非空日志:播完 ack 清的是服务端那份,面板里的回放还能重看
 const lastBattle = ref(null)
@@ -563,6 +566,8 @@ let sessionId = 0
 const session = reactive({ rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {}, consumed: {}, professionXp: {} })
 const loadPct = ref(0)
 const gapLeft = ref(1)
+/** 战败后按服务端复活时刻倒计时;到点自动接着打下一轮(不限次数就一直循环) */
+const restLeft = ref(0)
 const endReason = ref('')
 let stopped = false
 let doneFor = ''
@@ -620,6 +625,7 @@ function begin() {
   appliedLoadout.value = null
   sessionId++
   endReason.value = ''
+  restLeft.value = 0
   Object.assign(session, { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {}, consumed: {}, professionXp: {} })
   phase.value = 'LOADING'
   loadPct.value = 0
@@ -682,19 +688,19 @@ function onStageDone(id) {
   props.ackBattle?.(key)
   afterRound()
 }
-/** 一轮播完:被打倒或铜板不够就收工,否则等 1 秒自动下一轮 */
+/** 一轮播完:次数打满 / 铜板不够就收工;被打倒就休养,到点自动接着打(不填次数就一直打下去) */
 function afterRound() {
   if (stopped) return
-  if (!roundWon.value) {
-    finish('DEFEAT')
-    return
-  }
   if (Number(runTimes.value) > 0 && session.rounds >= Number(runTimes.value)) {
     finish('LIMIT')
     return
   }
   if (mode.value !== 'ONE' && props.coins < fee.value) {
     finish('COINS')
+    return
+  }
+  if (!roundWon.value) {
+    restThenContinue()
     return
   }
   phase.value = 'GAP'
@@ -707,6 +713,22 @@ function afterRound() {
     clearTimers()
     playRound()
   }, GAP_MS)
+}
+/** 战败:按服务端的复活时刻休养,到点自动开下一轮;休养期间随时可以终止 */
+function restThenContinue() {
+  phase.value = 'REST'
+  const until = (Number(props.campaign.reviveAt) || 0) + REST_PAD_MS
+  const clockAt = props.arenaClock
+  const startedAt = performance.now()
+  const left = () => Math.ceil((until - (clockAt + (performance.now() - startedAt))) / 1000)
+  restLeft.value = Math.max(0, left())
+  tickTimer = setInterval(() => {
+    restLeft.value = Math.max(0, left())
+    if (restLeft.value <= 0) {
+      clearTimers()
+      playRound()
+    }
+  }, 250)
 }
 function finish(reason) {
   clearTimers()
@@ -722,6 +744,7 @@ function restart() {
   clearTimers()
   stopped = false
   endReason.value = ''
+  restLeft.value = 0
   phase.value = 'PREP'
   if (targetValid.value) {
     prepTab.value = prepViews[0]

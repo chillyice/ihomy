@@ -6,7 +6,8 @@ public record HomesteadVitals(long hp, long at, long reviveAt) {
     public HomesteadVitals rest(long max, long now) {
         if (reviveAt > now) return this;
         long anchor = reviveAt > 0 ? reviveAt : at;
-        long start = reviveAt > 0 ? Math.max(1, max / 2) : Math.min(max, hp);
+        // 休养结束即回满血,不再半血出门
+        long start = reviveAt > 0 ? max : Math.min(max, hp);
         long minutes = Math.max(0, now - anchor) / 60_000;
         long recovered = Math.min(max, start + minutes * Math.max(1, max / 100));
         return new HomesteadVitals(recovered, recovered == max ? Math.max(now,anchor) : anchor + minutes * 60_000, 0);

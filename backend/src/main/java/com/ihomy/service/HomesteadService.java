@@ -398,9 +398,9 @@ public class HomesteadService {
         return Math.min(times, HomesteadConst.QUEUE_TIMES_MAX);
     }
 
-    /** 战斗任务的次数:必须至少 1 场(空/0 按 1 场),最多 QUEUE_BATTLE_TIMES_MAX */
+    /** 战斗任务的次数:空/0 = 不限场次(一直打下去);越界夹在 1..QUEUE_BATTLE_TIMES_MAX */
     private int battleTimes(Integer times) {
-        if (times == null || times <= 0) return 1;
+        if (times == null || times <= 0) return 0;
         return Math.min(times, HomesteadConst.QUEUE_BATTLE_TIMES_MAX);
     }
 
@@ -4046,12 +4046,17 @@ public class HomesteadService {
      * 队伍最前面的战斗任务按场结算(瞬时完成,不占工作位、不吃时间窗口),返回本次打了几场。
      * 服务任务占位 / 休养中 / 铜板不足就停;铜板不足且后面还有活时丢掉这格继续(与材料断掉同口径)。
      * 一场 = 单挑一只或整区十波,完全复用 challenge() 的 resolveRun:门票、战报、任务进度、稀有保底都同一套。
+     * 次数 = 0 表示不限场次:打多少都留在队头,直到收工或打不动;一次请求最多花 QUEUE_BATTLE_SETTLE_MS,
+     * 剩下的由下次读档接着打(前端在战斗队头存在时会快速对账,玩家看到的是连续的场次,不再按固定批数切)。
      */
     private int drainBattleQueue(Profile profile, long nowMs, int budget) {
         int runs = 0;
         Integer applied = null;
         String outfitKey = null;
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(HomesteadConst.QUEUE_BATTLE_SETTLE_MS);
         while (budget > 0 && profile.player.getActionCode() == null && !profile.queue.isEmpty()) {
+            // 至少先打一场(哪怕这场就打满了预算),到点把余下的留给下一次读档
+            if (runs > 0 && System.nanoTime() >= deadline) break;
             QueueJob job = profile.queue.get(0);
             if (!job.battle()) break;
             HomesteadDungeon.Region region = HomesteadDungeon.get(job.region());
@@ -4095,7 +4100,8 @@ public class HomesteadService {
             runs++;
             budget--;
             QueueJob done = job.advanced(1);
-            if (job.remaining() <= 1) {
+            // 次数 0 = 不限场次,打多少都留在队头;有次数的打满就出队
+            if (job.times() > 0 && job.remaining() <= 1) {
                 profile.queue.remove(0);
                 startQueueHead(profile);
             } else {
