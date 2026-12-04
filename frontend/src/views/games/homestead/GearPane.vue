@@ -137,7 +137,7 @@
       <section class="hs-gear-storage">
         <nav class="hs-gear-tabs" :aria-label="$t('games.homestead.category.GEAR')">
           <button
-            v-for="key in ['mine', 'loadouts', 'sets']"
+            v-for="key in ['mine', 'tools', 'loadouts', 'sets']"
             :key="key"
             type="button"
             class="hs-filter-chip"
@@ -148,7 +148,54 @@
             {{ $t('games.homestead.gear.' + key) }}
           </button>
         </nav>
-        <section v-if="panel === 'loadouts'" class="hs-loadouts">
+        <!-- 工具按技能自动使用,不用穿上;这里只做查看入口,升阶去对应技能的制作页 -->
+        <section v-if="panel === 'tools'" class="hs-tools">
+          <h2 class="hs-pane-title">
+            <em>{{ $t('games.homestead.gear.toolsHint') }}</em>
+          </h2>
+          <p v-if="!ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.toolsEmpty') }}</p>
+          <div class="hs-stock-groups">
+            <section>
+              <h4>
+                {{ $t('games.homestead.category.TOOL') }}
+                <small>{{ ownedTools.length }}/{{ toolRows.length }}</small>
+              </h4>
+              <div class="hs-stock-grid">
+                <button
+                  v-for="tool in toolRows"
+                  :key="tool.code"
+                  type="button"
+                  class="hs-doll-slot"
+                  :class="{ 'is-filled': tool.tier > 0 }"
+                  :aria-pressed="toolCode === tool.code"
+                  :title="tool.name + ' · ' + $t('games.homestead.toolTier', { n: tool.tier, max: tool.max })"
+                  @click="toolCode = tool.code"
+                >
+                  <b v-if="tool.tier" class="hs-doll-level">T{{ tool.tier }}</b>
+                  <span class="hs-doll-icon" aria-hidden="true">{{ toolIcon(tool) }}</span>
+                  <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
+                </button>
+              </div>
+            </section>
+          </div>
+          <article v-if="selectedTool" class="hs-tool-card">
+            <header class="hs-inst-head">
+              <b>{{ selectedTool.name }}</b>
+              <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
+            </header>
+            <p v-if="selectedTool.subText">{{ selectedTool.subText }}</p>
+            <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.skillName }) }}</p>
+            <p v-if="selectedTool.tier && selectedTool.effectText">{{ selectedTool.effectText }}</p>
+            <p v-if="selectedTool.enhance > 0">
+              {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.enhance, max: selectedTool.maxEnhance }) }}
+            </p>
+            <p v-if="selectedTool.wornText">{{ selectedTool.wornText }}</p>
+            <p v-if="selectedTool.tier">{{ $t('games.homestead.gear.toolAuto') }}</p>
+            <p v-else class="hs-short">{{ $t('games.homestead.gear.toolLocked', { name: selectedTool.skillName }) }}</p>
+          </article>
+        </section>
+
+        <section v-else-if="panel === 'loadouts'" class="hs-loadouts">
           <h2 class="hs-pane-title">
             <em>
               {{
@@ -565,6 +612,7 @@ const props = defineProps({
   statsLoading: Boolean,
   toggleLock: Function,
   togglePad: Function,
+  toolRows: { type: Array, default: () => [] },
   unpackCarry: Function,
   unwearInstance: Function,
   useCarry: Function,
@@ -584,6 +632,11 @@ const bagTiles = computed(() =>
 )
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
+// 工具不分实例:每个技能一把,阶数就是持有状态
+const ownedTools = computed(() => (props.toolRows || []).filter((tool) => Number(tool.tier) > 0))
+const toolCode = ref('')
+const selectedTool = computed(() => (props.toolRows || []).find((tool) => tool.code === toolCode.value) || null)
+const toolIcon = (tool) => props.skills.find((row) => row.code === tool.skill)?.icon || '🛠️'
 watch(
   () => props.ascendPanel,
   (id) => {

@@ -680,6 +680,19 @@ html .hs-shell .hs-upgrade-card,
 .hs-stock-grid .hs-doll-slot {
   width: 58px;
 }
+/* 工具页:只做查看,升阶入口仍在技能的「制作」段 */
+.hs-tool-card {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  background: var(--color-card);
+  border: 1px solid var(--hs-line-soft);
+  border-radius: 6px;
+}
+.hs-tool-card p {
+  margin: 0;
+  font-size: 12px;
+}
 .hs-gear-tabs {
   border-bottom: 1px solid var(--hs-line-soft);
   padding-bottom: 5px;

@@ -472,6 +472,7 @@
               statsLoading,
               toggleLock,
               togglePad,
+              toolRows,
               unpackCarry,
               unwearInstance,
               useCarry,
