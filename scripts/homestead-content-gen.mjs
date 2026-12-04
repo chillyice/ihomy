@@ -1362,8 +1362,13 @@ const REFINE_BUILDINGS = [
   },
 ];
 
+const SITE_COIN_BASE = [350, 1137, 2266, 3695, 5399, 7361, 9566, 12004, 14665, 17542];
+const SITE_COIN_FACTORS = [1, 2, 3, 8, 10, 15, 25, 35, 45, 80];
+const SITE_TRUSS = [0, 0, 0, 1, 2, 3, 4, 6, 8, 12];
+const SITE_BRACKET = [0, 0, 0, 0, 0, 0, 5, 8, 12, 18];
+
 function constructionCosts(steps, code) {
-  const coinFactors = [1, 2, 3, 8, 10, 15, 25, 35, 45, 80];
+  const coinFactors = SITE_COIN_FACTORS;
   const stockFactors = [1, 2, 3, 4, 5, 6, 8, 10, 12, 20];
   return steps.map((step, index) => {
     const stock = new Map(step.materials.filter(m => m.item !== 'WOODEN_BOX')
@@ -1374,9 +1379,41 @@ function constructionCosts(steps, code) {
       stock.set('SMALL_TIMBER', 4);
     }
     if (index === 1 || index === 2) stock.set('WOOD_PLANK', index * 2);
-    if (index >= 3) stock.set('TIMBER_TRUSS', [1, 2, 3, 4, 6, 8, 12][index - 3]);
-    if (index >= 6) stock.set('IRON_BRACKET', [5, 8, 12, 18][index - 6]);
+    if (SITE_TRUSS[index]) stock.set('TIMBER_TRUSS', SITE_TRUSS[index]);
+    if (SITE_BRACKET[index]) stock.set('IRON_BRACKET', SITE_BRACKET[index]);
     return { coins: step.coins * coinFactors[index], materials: Array.from(stock, ([item, qty]) => ({ item, qty })) };
+  });
+}
+
+/** 11 门生活技能的场地:主料取本门产出,按档位递进;木梁铁件这类通用建材照旧 */
+const TRADE_SITE_SKILLS = new Set(['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM',
+  'COOKING', 'BREWING', 'DAIRY', 'SEWING', 'CRAFT']);
+
+/** 每级主料:[本门第几档产物, 数量];数量沿用旧版施工用料,只换物品 */
+const TRADE_SITE_MIX = [
+  [[0, 4]],
+  [[1, 16]],
+  [[1, 36]],
+  [[2, 16], [0, 8]],
+  [[2, 30], [1, 15]],
+  [[2, 48], [1, 24]],
+  [[3, 24], [2, 40]],
+  [[4, 40], [3, 60]],
+  [[5, 60], [4, 84]],
+  [[6, 120], [5, 160]],
+];
+
+function tradeSiteSteps(skill) {
+  const def = SKILLS.find((row) => row.code === skill);
+  if (!def) {
+    throw new Error(`场地技能没有产物档位:${skill}`);
+  }
+  return TRADE_SITE_MIX.map((mix, index) => {
+    const materials = mix.map(([tier, qty]) => ({ item: def.tier[tier][0], qty }));
+    if (index === 1 || index === 2) materials.push({ item: 'WOOD_PLANK', qty: index * 2 });
+    if (SITE_TRUSS[index]) materials.push({ item: 'TIMBER_TRUSS', qty: SITE_TRUSS[index] });
+    if (SITE_BRACKET[index]) materials.push({ item: 'IRON_BRACKET', qty: SITE_BRACKET[index] });
+    return { coins: SITE_COIN_BASE[index] * SITE_COIN_FACTORS[index], materials };
   });
 }
 
@@ -1419,7 +1456,16 @@ function buildBuildings() {
     });
     added++;
   }
-  return { file, added, removed, changed: needsSchedule || added > 0 || removed > 0 };
+  // 生活技能场地一律吃本门产出(V16.75):原先 11 栋全用同一套木石施工料,与本门工作脱节
+  let retuned = 0;
+  for (const site of file.buildings) {
+    if (!TRADE_SITE_SKILLS.has(site.skill)) {
+      continue;
+    }
+    site.steps = tradeSiteSteps(site.skill);
+    retuned++;
+  }
+  return { file, added, removed, changed: needsSchedule || added > 0 || removed > 0 || retuned > 0 };
 }
 
 // ---------------------------------------------------------------- 积分商店扩容(计划 §7.1/§7.4)

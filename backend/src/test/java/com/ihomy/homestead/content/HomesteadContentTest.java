@@ -499,6 +499,24 @@ class HomesteadContentTest {
     }
 
     @Test
+    void tradeSiteStepsUseTheirOwnSkillOutput() {
+        for (BuildingDef site : CONTENT.buildings()) {
+            if (site.skill() == null || CONTENT.skill(site.skill()) == null) {
+                continue;
+            }
+            Set<String> own = new HashSet<>();
+            for (ActionDef action : CONTENT.actionsOf(site.skill())) {
+                action.yields().forEach(yield -> own.add(yield.item()));
+            }
+            assertFalse(own.isEmpty(), "本门工作没有产出:" + site.code());
+            for (int level = 0; level < site.maxLevel(); level++) {
+                assertTrue(site.nextStep(level).materials().stream().anyMatch(material -> own.contains(material.item())),
+                        "场地升级不吃本门产出:" + site.code() + " L" + (level + 1));
+            }
+        }
+    }
+
+    @Test
     void constructionTakesRealDaysEvenWithAllMaterialsReady() {
         long day = java.time.Duration.ofDays(1).toMillis();
         long start = 123456789L;
@@ -511,7 +529,7 @@ class HomesteadContentTest {
         assertEquals(start + 31 * day, CONTENT.constructionSchedule(9).finishAt(start));
         var step = CONTENT.building("LUMBER_YARD").nextStep(9);
         assertEquals(1403360L, step.coins());
-        assertEquals(Map.of("CAMPHOR_WOOD", 120L, "BLUESTONE", 160L, "TIMBER_TRUSS", 12L, "IRON_BRACKET", 18L),
+        assertEquals(Map.of("AGARWOOD", 120L, "SUNKEN_WOOD", 160L, "TIMBER_TRUSS", 12L, "IRON_BRACKET", 18L),
                 step.materials().stream().collect(java.util.stream.Collectors.toMap(ActionDef.ItemAmount::item, ActionDef.ItemAmount::qty)));
         for (BuildingDef site : CONTENT.buildings()) {
             for (int level = 0; level < site.maxLevel(); level++) {

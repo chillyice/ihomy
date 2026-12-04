@@ -26,7 +26,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "PINE_TWIG",
               "qty": 4
             }
           ]
@@ -65,7 +65,7 @@
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "PINE_TWIG",
               "qty": 8
             },
             {
@@ -82,7 +82,7 @@
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "DRY_WOOD",
               "qty": 15
             },
             {
@@ -99,7 +99,7 @@
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "DRY_WOOD",
               "qty": 24
             },
             {
@@ -116,7 +116,7 @@
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "PINE_LOG",
               "qty": 40
             },
             {
@@ -133,11 +133,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "REDWOOD",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "CAMPHOR_WOOD",
               "qty": 60
             },
             {
@@ -154,11 +154,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "SUNKEN_WOOD",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "REDWOOD",
               "qty": 84
             },
             {
@@ -175,11 +175,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "AGARWOOD",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "SUNKEN_WOOD",
               "qty": 160
             },
             {
@@ -220,7 +220,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "WILD_BERRY",
               "qty": 4
             }
           ]
@@ -229,7 +229,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "MINT",
               "qty": 16
             },
             {
@@ -242,7 +242,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "MINT",
               "qty": 36
             },
             {
@@ -255,11 +255,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "WILD_BERRY",
               "qty": 8
             },
             {
@@ -272,11 +272,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "MINT",
               "qty": 15
             },
             {
@@ -289,11 +289,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "MINT",
               "qty": 24
             },
             {
@@ -306,11 +306,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "WILD_HONEY",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "MUSHROOM",
               "qty": 40
             },
             {
@@ -327,11 +327,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "GINSENG",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "WILD_HONEY",
               "qty": 60
             },
             {
@@ -348,11 +348,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "DENDROBIUM",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "GINSENG",
               "qty": 84
             },
             {
@@ -369,11 +369,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "LINGZHI",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "DENDROBIUM",
               "qty": 160
             },
             {
@@ -414,7 +414,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "STREAM_FISH",
               "qty": 4
             }
           ]
@@ -423,7 +423,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "RIVER_SHRIMP",
               "qty": 16
             },
             {
@@ -436,7 +436,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "RIVER_SHRIMP",
               "qty": 36
             },
             {
@@ -449,11 +449,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "ROCK_FISH",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "STREAM_FISH",
               "qty": 8
             },
             {
@@ -466,11 +466,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "ROCK_FISH",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "RIVER_SHRIMP",
               "qty": 15
             },
             {
@@ -483,11 +483,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "ROCK_FISH",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "RIVER_SHRIMP",
               "qty": 24
             },
             {
@@ -500,11 +500,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "SILVER_FISH",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "ROCK_FISH",
               "qty": 40
             },
             {
@@ -521,11 +521,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "STURGEON",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "SILVER_FISH",
               "qty": 60
             },
             {
@@ -542,11 +542,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "KOI",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "STURGEON",
               "qty": 84
             },
             {
@@ -563,11 +563,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "EEL",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "KOI",
               "qty": 160
             },
             {
@@ -608,7 +608,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "PEBBLE",
               "qty": 4
             }
           ]
@@ -617,7 +617,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "BLUESTONE",
               "qty": 16
             },
             {
@@ -630,7 +630,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "BLUESTONE",
               "qty": 36
             },
             {
@@ -643,11 +643,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WHETSTONE",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "PEBBLE",
               "qty": 8
             },
             {
@@ -660,7 +660,7 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WHETSTONE",
               "qty": 30
             },
             {
@@ -677,7 +677,7 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WHETSTONE",
               "qty": 48
             },
             {
@@ -694,11 +694,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "INKSTONE",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "WHETSTONE",
               "qty": 40
             },
             {
@@ -715,11 +715,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "JADE_ORE",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "INKSTONE",
               "qty": 60
             },
             {
@@ -736,11 +736,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "QUARTZ",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "JADE_ORE",
               "qty": 84
             },
             {
@@ -757,11 +757,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "INK_JADE",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "QUARTZ",
               "qty": 160
             },
             {
@@ -802,7 +802,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "MILK",
               "qty": 4
             }
           ]
@@ -811,7 +811,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "EGG",
               "qty": 16
             },
             {
@@ -824,7 +824,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "EGG",
               "qty": 36
             },
             {
@@ -837,11 +837,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WOOL",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "MILK",
               "qty": 8
             },
             {
@@ -854,11 +854,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WOOL",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "EGG",
               "qty": 15
             },
             {
@@ -871,11 +871,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "WOOL",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "EGG",
               "qty": 24
             },
             {
@@ -888,11 +888,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CREAM",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOOL",
               "qty": 40
             },
             {
@@ -909,11 +909,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CASHMERE",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "CREAM",
               "qty": 60
             },
             {
@@ -930,11 +930,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CAMEL_WOOL",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "CASHMERE",
               "qty": 84
             },
             {
@@ -951,11 +951,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "MUSK",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "CAMEL_WOOL",
               "qty": 160
             },
             {
@@ -996,7 +996,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "BEAN",
               "qty": 4
             }
           ]
@@ -1005,7 +1005,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WHEAT",
               "qty": 16
             },
             {
@@ -1018,7 +1018,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WHEAT",
               "qty": 36
             },
             {
@@ -1031,11 +1031,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MILLET",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "BEAN",
               "qty": 8
             },
             {
@@ -1048,11 +1048,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MILLET",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "WHEAT",
               "qty": 15
             },
             {
@@ -1065,11 +1065,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MILLET",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "WHEAT",
               "qty": 24
             },
             {
@@ -1082,11 +1082,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "BARLEY",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "MILLET",
               "qty": 40
             },
             {
@@ -1103,11 +1103,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "BUCKWHEAT",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "BARLEY",
               "qty": 60
             },
             {
@@ -1124,11 +1124,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "RICE",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "BUCKWHEAT",
               "qty": 84
             },
             {
@@ -1145,11 +1145,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "SESAME",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "RICE",
               "qty": 160
             },
             {
@@ -1190,7 +1190,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "RICE_MEAL",
               "qty": 4
             }
           ]
@@ -1199,7 +1199,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "FISH_SOUP",
               "qty": 16
             },
             {
@@ -1212,7 +1212,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "FISH_SOUP",
               "qty": 36
             },
             {
@@ -1225,11 +1225,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM_STEW",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "RICE_MEAL",
               "qty": 8
             },
             {
@@ -1242,11 +1242,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM_STEW",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "FISH_SOUP",
               "qty": 15
             },
             {
@@ -1259,11 +1259,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "MUSHROOM_STEW",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "FISH_SOUP",
               "qty": 24
             },
             {
@@ -1276,11 +1276,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "HONEY_FRUIT",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "MUSHROOM_STEW",
               "qty": 40
             },
             {
@@ -1297,11 +1297,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "HERBAL_FEAST",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "HONEY_FRUIT",
               "qty": 60
             },
             {
@@ -1318,11 +1318,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "BUDDHA_JUMP",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "HERBAL_FEAST",
               "qty": 84
             },
             {
@@ -1339,11 +1339,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "EIGHT_TREASURE",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "BUDDHA_JUMP",
               "qty": 160
             },
             {
@@ -1384,11 +1384,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "WOODEN_BUCKET",
-              "qty": 1
-            },
-            {
-              "item": "SMALL_TIMBER",
+              "item": "BERRY_WINE",
               "qty": 4
             }
           ]
@@ -1397,7 +1393,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "MINT_DEW",
               "qty": 16
             },
             {
@@ -1410,7 +1406,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "MINT_DEW",
               "qty": 36
             },
             {
@@ -1423,11 +1419,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SPRING_BREW",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "BERRY_WINE",
               "qty": 8
             },
             {
@@ -1440,11 +1436,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SPRING_BREW",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "MINT_DEW",
               "qty": 15
             },
             {
@@ -1457,11 +1453,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SPRING_BREW",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "MINT_DEW",
               "qty": 24
             },
             {
@@ -1474,11 +1470,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "AGED_WINE",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "SPRING_BREW",
               "qty": 40
             },
             {
@@ -1495,11 +1491,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "GINSENG_BREW",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "AGED_WINE",
               "qty": 60
             },
             {
@@ -1516,11 +1512,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "HUA_DIAO",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "GINSENG_BREW",
               "qty": 84
             },
             {
@@ -1537,11 +1533,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "NU_ER_HONG",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "HUA_DIAO",
               "qty": 160
             },
             {
@@ -1582,7 +1578,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "FRESH_CHEESE",
               "qty": 4
             }
           ]
@@ -1591,7 +1587,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "BUTTER",
               "qty": 16
             },
             {
@@ -1604,7 +1600,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "BUTTER",
               "qty": 36
             },
             {
@@ -1617,11 +1613,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "AGED_CHEESE",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "FRESH_CHEESE",
               "qty": 8
             },
             {
@@ -1634,11 +1630,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "AGED_CHEESE",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "BUTTER",
               "qty": 15
             },
             {
@@ -1651,11 +1647,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "AGED_CHEESE",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "BUTTER",
               "qty": 24
             },
             {
@@ -1668,11 +1664,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CREAM_CAKE",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "AGED_CHEESE",
               "qty": 40
             },
             {
@@ -1689,11 +1685,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CASHMERE_CHEESE",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "CREAM_CAKE",
               "qty": 60
             },
             {
@@ -1710,11 +1706,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "GHEE",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "CASHMERE_CHEESE",
               "qty": 84
             },
             {
@@ -1731,11 +1727,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "MILK_TEA",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "GHEE",
               "qty": 160
             },
             {
@@ -1776,7 +1772,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "LINEN_CLOTH",
               "qty": 4
             }
           ]
@@ -1785,7 +1781,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WOOL_CLOTH",
               "qty": 16
             },
             {
@@ -1798,7 +1794,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WOOL_CLOTH",
               "qty": 36
             },
             {
@@ -1811,11 +1807,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SILK_BOLT",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "LINEN_CLOTH",
               "qty": 8
             },
             {
@@ -1828,11 +1824,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SILK_BOLT",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOOL_CLOTH",
               "qty": 15
             },
             {
@@ -1845,11 +1841,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "SILK_BOLT",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOOL_CLOTH",
               "qty": 24
             },
             {
@@ -1862,11 +1858,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "PADDED_COAT",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "SILK_BOLT",
               "qty": 40
             },
             {
@@ -1883,11 +1879,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "BROCADE",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "PADDED_COAT",
               "qty": 60
             },
             {
@@ -1904,11 +1900,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "SHU_BROCADE",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "BROCADE",
               "qty": 84
             },
             {
@@ -1925,11 +1921,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "MERMAID_SILK",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "SHU_BROCADE",
               "qty": 160
             },
             {
@@ -1970,7 +1966,7 @@
           "coins": 350,
           "materials": [
             {
-              "item": "SMALL_TIMBER",
+              "item": "WOODEN_BASIN",
               "qty": 4
             }
           ]
@@ -1979,7 +1975,7 @@
           "coins": 2274,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WOODEN_STOOL",
               "qty": 16
             },
             {
@@ -1992,7 +1988,7 @@
           "coins": 6798,
           "materials": [
             {
-              "item": "DRY_WOOD",
+              "item": "WOODEN_STOOL",
               "qty": 36
             },
             {
@@ -2005,11 +2001,11 @@
           "coins": 29560,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "STONE_MILL",
               "qty": 16
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOODEN_BASIN",
               "qty": 8
             },
             {
@@ -2022,11 +2018,11 @@
           "coins": 53990,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "STONE_MILL",
               "qty": 30
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOODEN_STOOL",
               "qty": 15
             },
             {
@@ -2039,11 +2035,11 @@
           "coins": 110415,
           "materials": [
             {
-              "item": "PINE_LOG",
+              "item": "STONE_MILL",
               "qty": 48
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOODEN_STOOL",
               "qty": 24
             },
             {
@@ -2056,11 +2052,11 @@
           "coins": 239150,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "WOODEN_BOX",
               "qty": 24
             },
             {
-              "item": "BLUESTONE",
+              "item": "STONE_MILL",
               "qty": 40
             },
             {
@@ -2077,11 +2073,11 @@
           "coins": 420140,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "REDWOOD_CABINET",
               "qty": 40
             },
             {
-              "item": "BLUESTONE",
+              "item": "WOODEN_BOX",
               "qty": 60
             },
             {
@@ -2098,11 +2094,11 @@
           "coins": 659925,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "CARVED_SHELF",
               "qty": 60
             },
             {
-              "item": "BLUESTONE",
+              "item": "REDWOOD_CABINET",
               "qty": 84
             },
             {
@@ -2119,11 +2115,11 @@
           "coins": 1403360,
           "materials": [
             {
-              "item": "CAMPHOR_WOOD",
+              "item": "SANDALWOOD_SCREEN",
               "qty": 120
             },
             {
-              "item": "BLUESTONE",
+              "item": "CARVED_SHELF",
               "qty": 160
             },
             {
