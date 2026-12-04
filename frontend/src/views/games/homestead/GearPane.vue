@@ -183,7 +183,7 @@
               </h4>
               <div class="hs-stock-grid">
                 <button
-                  v-for="tool in toolRows"
+                  v-for="tool in ownedTools"
                   :key="tool.code"
                   type="button"
                   class="hs-doll-slot"
@@ -663,10 +663,8 @@ const selectedSlot = ref('')
 const panel = ref('mine')
 const bagCode = ref('')
 const inspectId = ref(0)
-// 食盒/水囊是装备,没穿就不占格;穿上才显示,格子里放随身食水
-const bagTiles = computed(() =>
-  props.carryBags.filter((bag) => bag.cap > 0).map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })),
-)
+// 食盒/水囊槽常驻在纸娃娃上:没穿容器就显示「待制作/待穿戴」,穿上了才显示格数与内容
+const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
 // 工具不分实例:每个技能一把,阶数就是持有状态
