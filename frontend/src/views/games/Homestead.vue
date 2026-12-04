@@ -247,7 +247,7 @@
             </div>
           </details>
           <FieldKit
-            v-if="['WORK', 'DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
+            v-if="['DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
             v-bind="{
               busy,
               workHands,
@@ -346,7 +346,6 @@
               @prepared="pendingWork = ''"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
-              :loadouts="loadoutRows"
               :snapshot-time="snapshotTime"
               :picker="section === 'recycle'"
               v-bind="{

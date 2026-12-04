@@ -4,7 +4,6 @@
       <span class="hs-now-icon" aria-hidden="true">🏪</span>
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.shop.title') }}</b>
-        <span class="hs-now-sub">{{ $t('games.homestead.shop.hint') }}</span>
       </div>
       <span class="hs-exp-points">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
     </div>
@@ -12,7 +11,6 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.shop.upgrades') }}</span>
-    <em>{{ $t('games.homestead.shop.upgradesHint') }}</em>
   </h2>
   <div class="hs-upgrade-grid">
     <article class="hs-upgrade-card">
@@ -20,7 +18,6 @@
         <b>{{ $t('games.homestead.queue.title') }}</b>
         <em>{{ $t('games.homestead.shop.queueNow', { n: queueSlots, max: queueMax }) }}</em>
       </header>
-      <p class="hs-craft-line">{{ $t('games.homestead.shop.queueHint') }}</p>
       <div class="hs-craft-foot">
         <span v-if="queueExpandCost > 0">{{ $t('games.homestead.shop.coinsCost', { n: compact(queueExpandCost) }) }}</span>
         <span v-else>{{ $t('games.homestead.queue.expandMax', { n: queueMax }) }}</span>
@@ -33,7 +30,6 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.shop') }}</span>
-    <em>{{ $t('games.homestead.explore.shopHint') }}</em>
   </h2>
   <div class="hs-shop-grid">
     <article v-for="row in shopRows" :key="row.code" class="hs-shop-item">
@@ -42,7 +38,6 @@
         <em>{{ $t('games.homestead.explore.pointsCost', { n: row.points }) }}</em>
       </header>
       <p class="hs-craft-line">{{ row.info }}</p>
-      <p v-if="row.desc" class="hs-craft-line">{{ row.desc }}</p>
       <div class="hs-craft-foot">
         <span>{{ row.ok ? '' : $t('games.homestead.explore.notEnough') }}</span>
         <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="openShopQty(row)">

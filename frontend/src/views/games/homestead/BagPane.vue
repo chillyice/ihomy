@@ -100,7 +100,6 @@
   </div>
   <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
     <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
-    <p class="hs-bag-hint">{{ $t('games.homestead.owned.toolsHint') }}</p>
     <ItemTiles :rows="ownedToolRows" selected="" :label="$t('games.homestead.category.TOOL')" @select="pickOwned" />
   </section>
   <section v-if="!serviceMode && ownedGearRows.length" class="hs-bag-group">

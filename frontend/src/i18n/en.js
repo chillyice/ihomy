@@ -2078,6 +2078,8 @@ export default {
       preparation: {
         recipe: 'Materials & yields',
         estimate: 'Returns',
+        consume: 'Costs',
+        gain: 'Gains',
         scouting: 'Opponent',
         drops: 'Drops',
         multipliers:

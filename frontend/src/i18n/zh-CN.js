@@ -2035,6 +2035,8 @@ export default {
       preparation: {
         recipe: '材料与产出',
         estimate: '收益',
+        consume: '消耗',
+        gain: '获得',
         scouting: '对手情报',
         drops: '掉落',
         multipliers: '敌方生命 ×{hp} · 攻击 ×{attack}。本档经验 ×{xp}、铜板 ×{coins}、材料 ×{loot}、稀有掉率 ×{rare}。',

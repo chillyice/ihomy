@@ -3,7 +3,7 @@
     <span>{{ $t('games.homestead.codex.title') }}</span>
     <em>{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</em>
   </h2>
-  <p class="hs-codex-hint">{{ $t('games.homestead.codex.hint') }}</p>
+  <p class="hs-codex-hint">{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</p>
   <div class="hs-codex-bar">
     <input
       v-model="keyword"

@@ -1,7 +1,6 @@
 <template>
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.yard.title') }}</span>
-    <em>{{ $t('games.homestead.yard.hint') }}</em>
   </h2>
   <details class="hs-inspector" @toggle="loadRanking">
     <summary>{{ $t('games.homestead.ranking.title') }}</summary>

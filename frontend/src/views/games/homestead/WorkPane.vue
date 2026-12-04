@@ -81,91 +81,83 @@
 
     <ActionDialog v-model="isOpen" :title="row?.name || ''">
       <template v-if="row">
-        <div class="action-tabs work-detail-tabs" role="group" :aria-label="row.name">
-          <button
-            v-for="tab in detailTabs"
-            :key="tab.key"
-            type="button"
-            :class="{ 'is-on': panel === tab.key }"
-            :aria-pressed="panel === tab.key"
-            @click="panel = tab.key"
-          >
-            {{ tab.name }}
-          </button>
-        </div>
-        <div v-if="panel === 'WORK'" class="work-overview">
+        <div class="work-brief">
           <p class="work-metrics">
             <el-icon aria-hidden="true"><Timer /></el-icon>
             {{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
           </p>
           <small class="work-level">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</small>
           <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
-          <div class="action-fields work-fields">
-            <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
-            <label v-if="!picker" class="work-runs">
-              <span>{{ $t('games.homestead.queue.times') }}</span>
-              <input
-                :value="runTimes"
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                maxlength="4"
-                :placeholder="$t('games.homestead.queue.timesHint')"
-                @input="runTimes = digitsOnly($event.target.value)"
-              />
-            </label>
-          </div>
+          <label v-if="!picker" class="work-runs">
+            <span>{{ $t('games.homestead.queue.times') }}</span>
+            <input
+              :value="runTimes"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="4"
+              :placeholder="$t('games.homestead.queue.timesHint')"
+              @input="runTimes = digitsOnly($event.target.value)"
+            />
+          </label>
         </div>
-        <template v-else-if="panel === 'RECIPE'">
-          <div class="work-details">
+        <div class="work-res">
+          <section v-if="row.inputs.length" class="work-res-block">
+            <h3>{{ $t('games.homestead.preparation.consume') }}</h3>
             <button
-              v-for="entry in visibleDetails"
-              :key="entry.key"
+              v-for="need in row.inputs"
+              :key="'in:' + need.item"
               type="button"
-              class="work-detail"
-              :class="{ 'is-short': entry.short }"
-              @click="$emit('inspect', entry.item)"
+              class="work-res-row"
+              :class="{ 'is-short': need.have < need.qty }"
+              @click="$emit('inspect', need.item)"
             >
-              <span
-                ><small>{{ entry.label }}</small
-                >{{ entry.name }}</span
-              ><strong>{{ entry.value }}</strong>
+              <span class="work-res-art" aria-hidden="true">
+                <MaterialIcon v-if="materialArt[need.item]" :code="need.item" />
+                <el-icon v-else><Box /></el-icon>
+              </span>
+              <span class="work-res-name">{{ need.name }}</span>
+              <b>{{ need.have }} / {{ need.qty }}</b>
             </button>
-          </div>
-        </template>
-        <template v-else>
-          <p v-if="preview" class="work-estimate">
-            {{
-              $t('games.homestead.preparation.rates', {
-                xp: preview.xpPerHour,
-                qty: preview.outputPerHour,
-                pct: preview.efficiencyBp / 100,
-              })
-            }}
-          </p>
-          <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
-            {{ $t('games.homestead.preparation.retry') }}
-          </button>
-          <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
-          <div v-if="visibleDetails.length" class="work-details">
-            <div v-for="entry in visibleDetails" :key="entry.key" class="work-detail">
-              <small>{{ entry.label }}</small
-              ><span>{{ entry.value }}</span>
-            </div>
-          </div>
-          <p v-else-if="preview" class="work-level">{{ $t('games.homestead.preparation.noBonuses') }}</p>
-        </template>
-        <el-pagination
-          v-if="panel !== 'WORK' && detailRows.length > detailSize"
-          v-model:current-page="detailPage"
-          size="small"
-          :page-size="detailSize"
-          :total="detailRows.length"
-          layout="prev, slot, next"
-          class="work-pages"
-        >
-          <span>{{ detailPage }} / {{ Math.ceil(detailRows.length / detailSize) }}</span>
-        </el-pagination>
+          </section>
+          <section v-if="gainRows.length" class="work-res-block">
+            <h3>{{ $t('games.homestead.preparation.gain') }}</h3>
+            <button
+              v-for="gain in gainRows"
+              :key="gain.key"
+              type="button"
+              class="work-res-row"
+              :class="{ 'is-rare': gain.rare }"
+              @click="$emit('inspect', gain.item)"
+            >
+              <span class="work-res-art" aria-hidden="true">
+                <MaterialIcon v-if="materialArt[gain.item]" :code="gain.item" />
+                <el-icon v-else><Box /></el-icon>
+              </span>
+              <span class="work-res-name">{{ gain.name }}</span>
+              <b>{{ gain.value }}</b>
+            </button>
+          </section>
+        </div>
+        <p v-if="preview" class="work-estimate">
+          {{
+            $t('games.homestead.preparation.rates', {
+              xp: preview.xpPerHour,
+              qty: preview.outputPerHour,
+              pct: preview.efficiencyBp / 100,
+            })
+          }}
+        </p>
+        <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
+          {{ $t('games.homestead.preparation.retry') }}
+        </button>
+        <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
+        <ul v-if="bonusRows.length" class="work-bonus-list">
+          <li v-for="entry in bonusRows" :key="entry.key">
+            <small>{{ entry.label }}</small>
+            <span>{{ entry.value }}</span>
+          </li>
+        </ul>
       </template>
       <template #footer>
         <div v-if="row" class="action-buttons">
@@ -196,7 +188,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
-import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
@@ -217,7 +208,6 @@ const props = defineProps({
   /** 每次「前往」自增,保证同一项工作连点两次也能重新打开并按新次数预填 */
   initialSeq: { type: Number, default: 0 },
   snapshotTime: Number,
-  loadouts: Array,
   busy: Boolean,
   startAction: Function,
   stopAction: Function,
@@ -235,9 +225,7 @@ const emit = defineEmits(['inspect', 'prepared'])
 const isOpen = ref(false)
 const chosen = ref('')
 const row = computed(() => props.actionRows.find((r) => r.code === chosen.value))
-const panel = ref('WORK')
 const runTimes = ref('')
-const loadoutIndex = ref(null)
 const runTimesValue = computed(() => {
   const count = Math.floor(Number(runTimes.value))
   return Number.isFinite(count) ? Math.min(9999, Math.max(0, count)) : 0
@@ -316,10 +304,7 @@ watch(row, (value) => {
 function openWork(code) {
   if (!props.actionRows.some((r) => r.code === code)) return
   chosen.value = code
-  panel.value = 'WORK'
   runTimes.value = ''
-  loadoutIndex.value = null
-  detailPage.value = 1
   isOpen.value = true
 }
 async function perform(operation) {
@@ -328,7 +313,7 @@ async function perform(operation) {
   let result
   if (operation === 'STOP') result = await props.stopAction()
   else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value)
-  else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value, loadoutIndex.value)
+  else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value)
   if (result && chosen.value === code) isOpen.value = false
 }
 const preview = ref(null)
@@ -368,23 +353,22 @@ const bonusLabels = {
   taskSpeedBp: 'taskSpeed',
   taskDamageBp: 'taskDamage',
 }
-const recipeRows = computed(() => {
+const gainRows = computed(() => {
   const job = row.value
   if (!job) return []
-  const make = (kind, item, name, value, short = false) => ({
-    key: kind + ':' + item,
-    item,
-    name,
-    value,
-    short,
-    label: t('games.homestead.' + kind),
-  })
+  // 地区采集按候选池等概率出件,单件采集按固定产量;稀有产出单列并标百分率
+  const yields = job.zone
+    ? job.poolRows.map((out) => ({ key: 'pool:' + out.item, item: out.item, name: out.name, value: `${out.percent}%` }))
+    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: `×${out.qty}` }))
   return [
-    ...job.inputs.map((need) => make('workshop.inputs', need.item, need.name, `${need.have} / ${need.qty}`, need.have < need.qty)),
-    ...(job.zone
-      ? job.poolRows.map((out) => make('workshop.zonePool', out.item, out.name, `${out.percent}%`))
-      : job.outputs.map((out) => make('workshop.outputs', out.item, out.name, `×${out.qty}`))),
-    ...job.rareRows.map((rare) => make('bonus.rare', rare.item, rare.text, `${rare.percent}%`)),
+    ...yields,
+    ...job.rareRows.map((rare) => ({
+      key: 'rare:' + rare.item,
+      item: rare.item,
+      name: rare.text,
+      value: `${rare.percent}%`,
+      rare: true,
+    })),
   ]
 })
 const bonusRows = computed(() => {
@@ -403,26 +387,6 @@ const bonusRows = computed(() => {
   }
   return entries
 })
-const detailTabs = computed(() => [
-  { key: 'WORK', name: t('games.homestead.tabWork') },
-  ...(recipeRows.value.length ? [{ key: 'RECIPE', name: t('games.homestead.preparation.recipe') }] : []),
-  { key: 'ESTIMATE', name: t('games.homestead.preparation.estimate') },
-])
-const detailPage = ref(1)
-const detailSize = computed(() => (compact.value ? 2 : 3))
-const detailRows = computed(() => (panel.value === 'RECIPE' ? recipeRows.value : bonusRows.value))
-const visibleDetails = computed(() =>
-  detailRows.value.slice((detailPage.value - 1) * detailSize.value, detailPage.value * detailSize.value),
-)
-watch([panel, detailSize], () => {
-  detailPage.value = 1
-})
-watch(
-  () => detailRows.value.length,
-  (length) => {
-    detailPage.value = Math.max(1, Math.min(detailPage.value, Math.ceil(length / detailSize.value)))
-  },
-)
 // 村口推荐与任务「前往」可能属于任意地区或加工阶段；关闭弹窗时应看到刚点的那一项。
 watch(
   () => [props.initialWork, props.initialSeq],
@@ -454,7 +418,6 @@ watch(
   gap: 12px;
   min-width: 0;
 }
-.work-fields select,
 .work-runs input {
   max-width: 100%;
   min-width: 0;
@@ -504,9 +467,6 @@ watch(
 html.ht-mode .work-mark {
   display: none;
 }
-.work-detail-tabs {
-  margin-bottom: 10px;
-}
 .work-stages {
   display: flex;
   flex-wrap: wrap;
@@ -539,8 +499,7 @@ html.ht-mode .work-mark {
   font-weight: 650;
 }
 .work-copy small,
-.work-level,
-.work-detail small {
+.work-level {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
@@ -556,8 +515,7 @@ html.ht-mode .work-mark {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
-.work-overview,
-.work-details {
+.work-brief {
   display: grid;
   gap: 6px;
 }
@@ -569,7 +527,7 @@ p.work-level {
   font-size: 13px;
 }
 .work-state,
-.work-detail.is-short {
+.work-res-row.is-short {
   color: var(--color-danger);
 }
 .work-metrics {
@@ -579,35 +537,43 @@ p.work-level {
   color: var(--color-text);
   font-weight: 600;
 }
-.work-fields {
-  margin-top: 4px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 8px;
-}
-.work-fields :deep(.hs-loadout-select),
 .work-runs {
   display: grid;
   gap: 4px;
   min-width: 0;
   font-size: 12px;
 }
-.work-fields :deep(select),
 .work-runs input {
   min-width: 0;
   width: 100%;
   min-height: 32px;
   box-sizing: border-box;
 }
-.work-detail {
+.work-res {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.work-res-block {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.work-res-block h3 {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--color-text-secondary);
+}
+.work-res-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
   margin: 0;
-  padding: 6px 8px;
+  padding: 4px 7px;
   border: 1px solid var(--color-border);
   border-radius: 7px;
   color: var(--color-text);
@@ -615,19 +581,58 @@ p.work-level {
   font: inherit;
   font-size: 13px;
   text-align: start;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-button.work-detail {
-  cursor: pointer;
+.work-res-row:hover {
+  border-color: var(--gs-accent);
 }
-.work-detail > span {
+.work-res-art {
+  --hs-material-size: 22px;
+  flex: none;
   display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--color-text-secondary);
+}
+.work-res-name {
+  flex: 1 1 auto;
   min-width: 0;
 }
-.work-detail strong {
+.work-res-row b {
   flex: none;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+.work-res-row.is-rare {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--gs-accent) 45%, var(--color-border));
+}
+.work-estimate {
+  margin-top: 10px;
+}
+.work-bonus-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.work-bonus-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.work-bonus-list small {
+  color: var(--color-text-secondary);
+}
+.work-bonus-list span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 .work-queue,
 .work-retry {
@@ -683,25 +688,21 @@ button.work-detail {
   .work-copy small {
     font-size: 11px;
   }
-  .work-overview {
+  .work-brief {
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: 4px;
   }
-  .work-fields,
+  .work-runs,
   .work-state {
     grid-column: 1/-1;
   }
-  .work-fields {
-    margin-top: 0;
+  .work-res {
+    gap: 6px;
+    margin-top: 6px;
   }
-  .work-detail {
-    padding: 3px 7px;
-  }
-  .work-detail > span {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
+  .work-res-row {
+    padding: 2px 6px;
   }
 }
 </style>

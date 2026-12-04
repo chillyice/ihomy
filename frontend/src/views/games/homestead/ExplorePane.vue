@@ -11,11 +11,8 @@
       </div>
       <span class="hs-exp-points">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
     </div>
-    <p class="hs-now-sub">
-      <strong v-if="expedition.combatLevel != null"
-        >{{ $t('games.homestead.professions.combatLevel', { n: expedition.combatLevel }) }} ·
-      </strong>
-      {{ $t('games.homestead.explore.hint', { n: power }) }}
+    <p v-if="expedition.combatLevel != null" class="hs-now-sub">
+      <strong>{{ $t('games.homestead.professions.combatLevel', { n: expedition.combatLevel }) }}</strong>
     </p>
   </header>
 
@@ -33,7 +30,6 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.regions') }}</span>
-    <em>{{ $t('games.homestead.explore.regionsHint') }}</em>
   </h2>
   <div class="hs-region-grid">
     <article v-for="row in regionRows" :key="row.code" class="hs-region" :class="{ 'is-blocked': !row.ok }">
@@ -62,10 +58,8 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.shop') }}</span>
-    <em>{{ $t('games.homestead.explore.shopHint') }}</em>
   </h2>
   <article class="hs-shop-item">
-    <p class="hs-craft-line">{{ $t('games.homestead.explore.shopMoved') }}</p>
     <div class="hs-craft-foot">
       <span>{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
       <button type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('gotoShop')">
@@ -76,7 +70,6 @@
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.history') }}</span>
-    <em>{{ $t('games.homestead.explore.historyHint') }}</em>
   </h2>
   <p v-if="!tripHistory.length" class="hs-empty">{{ $t('games.homestead.explore.historyEmpty') }}</p>
   <div v-else class="hs-history">
