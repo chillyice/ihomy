@@ -388,7 +388,9 @@ const panelStyle = computed(() => ({
     width: `${panelSize.value.w}px`,
     height: `${panelSize.value.h}px`,
   }),
-  zIndex: 'var(--z-float)',
+  // 展开态用 --z-chat:游戏外壳头部(--z-float+1)会压住 --z-float,面板贴到标题附近就点不到;
+  // 收起态浮球仍留 --z-float,让游戏头部(返回键)始终压得住浮球
+  zIndex: 'var(--z-chat)',
 }))
 
 // ---------- 手机端抽屉高度:顶部把手往上拖即放大聊天框 ----------
@@ -974,7 +976,7 @@ html.theme-warm .ball-badge :deep(.el-badge__content.is-fixed) {
   background: var(--color-card);
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
-  z-index: var(--z-float);
+  z-index: var(--z-chat);
   padding: 0 12px 8px;
 }
 /* 顶部把手:一条短横,往上拖放大聊天框(热区撑满抽屉宽,触屏拖拽不吃页面滚动) */
@@ -1028,7 +1030,7 @@ html.theme-warm .ball-badge :deep(.el-badge__content.is-fixed) {
   position: fixed;
   right: 18px;
   top: 84px;
-  z-index: var(--z-float);
+  z-index: var(--z-chat);
   display: flex;
   align-items: center;
   gap: 10px;
