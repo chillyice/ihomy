@@ -2386,6 +2386,23 @@ export function notesOf(mask) {
   return out
 }
 
+/** 落子后被清掉的邻居笔记:返回 [格, 被清掉的位] 列表(同格再点同一个数字取消落子时据此恢复) */
+export function diffClearedNotes(before, after, index) {
+  const out = []
+  for (let i = 0; i < before.length; i++) {
+    if (i === index) continue
+    const removed = before[i] & ~after[i]
+    if (removed) out.push([i, removed])
+  }
+  return out
+}
+
+/** 取消落子:本格恢复落子前的笔记,邻居补回被清掉的位(已经填了数字的格子跳过) */
+export function restoreClearedNotes(notes, board, index, selfMask, cleared) {
+  notes[index] = selfMask
+  for (const [i, mask] of cleared) if (!board[i]) notes[i] |= mask
+}
+
 /** 本地存档结构校验(读回 localStorage 时挡掉脏数据) */
 export function isValidBoard(board, { allowZero = true } = {}) {
   if (!Array.isArray(board) || board.length !== CELLS) return false

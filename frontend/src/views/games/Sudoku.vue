@@ -317,6 +317,7 @@ import {
   buildPeers,
   cageIndexOf,
   clearPeerNotes,
+  diffClearedNotes,
   digitCounts,
   extraGroupsFor,
   findConflicts,
@@ -335,6 +336,7 @@ import {
   isValidThermos,
   notesOf,
   regionIndexOf,
+  restoreClearedNotes,
 } from '@/utils/games/sudoku'
 
 const { t, locale } = useI18n()
@@ -1178,6 +1180,7 @@ const restoreSnapshot = () => {
 /** 把一份校验过的进度铺到棋盘上(自动恢复与手动载入共用) */
 const applySavedState = (saved) => {
   cellPress.reset()
+  fillNotes.clear()
   variant.value = saved.variant
   difficulty.value = saved.difficulty
   puzzle.value = saved.puzzle
@@ -1243,6 +1246,7 @@ const startNew = async () => {
   activeNumber.value = 0
   focusDigit.value = 0
   cellPress.reset()
+  fillNotes.clear()
   history.value = []
   hintsUsed.value = 0
   checksUsed.value = 0
@@ -1288,10 +1292,10 @@ const changeVariant = () => {
 const select = (index) => {
   if (won.value || generating.value) return
   selected.value = index
-  // 快填模式:先点数字再点格子,已有数字可覆盖(给定格不可改);同数字再点不擦除
+  // 快填模式:先点数字再点格子,已有数字可覆盖(给定格不可改);再点填了同一个数字的格子=取消填数并恢复笔记
   if (quickFill.value && activeNumber.value > 0 && !isGiven(index)) {
     focusDigit.value = activeNumber.value
-    if (board.value[index] !== activeNumber.value) input(activeNumber.value)
+    input(activeNumber.value)
     return
   }
   // 点棋盘上的数字:点亮盘面上所有同号格
@@ -1331,6 +1335,9 @@ const snapshot = () => {
 // 落数后按当前变体口径清邻居笔记(不规则区替代九宫,对角线/窗口/杀手笼一并计入)
 const clearNotesAround = (index, value) => clearPeerNotes(notes.value, index, value, currentConstraints.value)
 
+// 落子前记下本格笔记与会被清掉的邻居笔记;同格再点同一个数字=取消落子,按记录原样恢复
+const fillNotes = new Map()
+
 const input = (n, at = selected.value) => {
   if (coopGuest.value) {
     play.send('op', { kind: 'input', index: at, n, notes: notesMode.value })
@@ -1352,12 +1359,18 @@ const applyInput = (n, at, asNotes) => {
   }
   snapshot()
   if (board.value[index] === n) {
+    // 取消落子:本格与邻居被顺手清掉的笔记恢复(合作模式下由房主执行后广播)
     board.value[index] = 0
+    const saved = fillNotes.get(index)
+    fillNotes.delete(index)
+    if (saved) restoreClearedNotes(notes.value, board.value, index, saved.self, saved.cleared)
     return
   }
+  const before = notes.value.slice()
   board.value[index] = n
   notes.value[index] = 0
   clearNotesAround(index, n)
+  fillNotes.set(index, { self: before[index], cleared: diffClearedNotes(before, notes.value, index) })
   if (solvedNow()) finish()
 }
 
@@ -1376,6 +1389,7 @@ const applyErase = (index) => {
   snapshot()
   board.value[index] = 0
   notes.value[index] = 0
+  fillNotes.delete(index)
   // 快填时保持已选数字的落点点亮,否则清掉高亮
   focusDigit.value = quickFill.value ? activeNumber.value : 0
 }
@@ -1428,6 +1442,7 @@ const applyUndo = () => {
   const last = history.value.pop()
   board.value = last.board
   notes.value = last.notes
+  fillNotes.clear()
 }
 
 // Ctrl/⌘+Z = 撤销(与工具区的撤销键同一动作);生成题面时不抢

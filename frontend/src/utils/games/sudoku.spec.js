@@ -8,6 +8,7 @@ import {
   cageIndexOf,
   clearPeerNotes,
   countSolutions,
+  diffClearedNotes,
   digitCounts,
   extraGroupsFor,
   findConflicts,
@@ -30,6 +31,7 @@ import {
   RATING_TIER,
   ratePuzzle,
   regionIndexOf,
+  restoreClearedNotes,
   visibilityCount,
 } from './sudoku'
 
@@ -215,6 +217,27 @@ describe('数独判定', () => {
     expect(clearPeerNotes(notes, 0, 5)).toBe(false)
     expect(clearPeerNotes(notes, 0, 5, { extraGroups: extraGroupsFor('DIAGONAL') })).toBe(true)
     expect(notesOf(notes[40])).toEqual([])
+  })
+
+  it('取消落子按记录恢复本格与邻居笔记', () => {
+    const notes = new Array(CELLS).fill(0)
+    notes[0] = (1 << 4) | (1 << 1) // 本格笔记 2、5
+    notes[1] = 1 << 4 // 同行邻居含 5
+    notes[10] = 1 << 2 // 同宫邻居含 3
+    const before = notes.slice()
+    notes[0] = 0
+    clearPeerNotes(notes, 0, 5)
+    const cleared = diffClearedNotes(before, notes, 0)
+    // 只记被清掉的位,本格自己不在列表里
+    expect(cleared).toEqual([[1, 1 << 4]])
+
+    const board = emptyBoard()
+    board[0] = 5
+    board[1] = 3 // 邻居后来已经填了数字,不该被塞回笔记
+    restoreClearedNotes(notes, board, 0, before[0], cleared)
+    expect(notesOf(notes[0])).toEqual([2, 5])
+    expect(notesOf(notes[1])).toEqual([])
+    expect(notesOf(notes[10])).toEqual([3])
   })
 
   it('存档结构校验挡脏数据', () => {
