@@ -364,13 +364,13 @@ const bubbleStyle = computed(() => {
   const r = bodyRect.value
   // 还没量到游戏区:先贴着视口右上角(和球的兜底位置同源),量到后自动收回游戏区内
   if (!r) {
-    return { right: `${PIN_GAP}px`, top: `${PIN_GAP + BALL_SIZE + 6}px`, zIndex: 'var(--z-float)' }
+    return { right: `${PIN_GAP}px`, top: `${PIN_GAP + BALL_SIZE + 6}px`, zIndex: 'var(--z-chat)' }
   }
   // 右缘与浮球对齐、往上顶到球下面:左边界再兜一层 max-width,窄屏也出不了游戏区
   return {
     right: `${Math.round(window.innerWidth - (r.right - PIN_GAP))}px`,
     top: `${Math.round(r.top + PIN_GAP + BALL_SIZE + 6)}px`,
-    zIndex: 'var(--z-float)',
+    zIndex: 'var(--z-chat)',
   }
 })
 
@@ -379,7 +379,9 @@ const ballStyle = computed(() => ({
     left: `${ball.pos.value.x}px`,
     top: theme.theme === 'window' ? `min(${ball.pos.value.y}px, calc(100dvh - var(--chat-ball-clearance, 48px)))` : `${ball.pos.value.y}px`,
   }),
-  zIndex: 'var(--z-float)',
+  // 收起态浮球也压在游戏外壳头部之上(--z-chat):浮球拖到标题附近不会被按钮盖住;
+  // 返回键若被浮球挡住,把浮球拖开即可(用户明确要求聊天窗一直在游戏按钮之上)
+  zIndex: 'var(--z-chat)',
 }))
 const panelStyle = computed(() => ({
   ...(pinnedPanelStyle.value || {
