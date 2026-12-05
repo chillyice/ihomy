@@ -212,7 +212,7 @@
             :key="n"
             type="button"
             class="sd-num"
-            :class="{ done: remaining[n] <= 0, active: quickFill ? activeNumber === n : focusDigit === n }"
+            :class="{ done: remaining[n] <= 0, active: quickFill && activeNumber === n }"
             :disabled="remaining[n] <= 0"
             @click="pickNumber(n)"
           >
@@ -2268,7 +2268,8 @@ onBeforeUnmount(() => {
 .sd-num:hover:not(:disabled) {
   background: var(--sd-peer);
 }
-/* 当前焦点数字(点数字盘或棋盘上的该数字):与棋盘「同数字」高亮同色 */
+/* 快填模式下当前选中的数字:与棋盘「同数字」高亮同色。常规模式数字键是瞬时落子,
+   点完不能停在选中态(否则看起来像一直按着);棋盘同数字高亮仍由 focusDigit 负责 */
 .sd-num.active {
   background: var(--sd-same);
   border-color: var(--sd-user);
