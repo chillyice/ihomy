@@ -58,6 +58,21 @@ describe('数独格子短按与长按', () => {
     expect(select.mock.calls).toEqual([[index]])
   })
 
+  it('长按转正后指针被系统取消，浏览器补发的 click 也不能再落一次数（快填会误填当前数字）', () => {
+    hold(4, touch)
+    press.cancel(touch)
+    press.click(4, { ...touch, detail: 1 })
+    expect(promote.mock.calls).toEqual([[4]])
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('换题/读档整盘重置后不再拦下一次点击', () => {
+    hold(4, touch)
+    press.reset()
+    tap(4, touch)
+    expect(select.mock.calls).toEqual([[4]])
+  })
+
   it('触控长按被系统取消后，第一次点回原格仍然生效', () => {
     hold(4, touch)
     press.cancel(touch)

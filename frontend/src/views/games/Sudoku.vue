@@ -1177,7 +1177,7 @@ const restoreSnapshot = () => {
 
 /** 把一份校验过的进度铺到棋盘上(自动恢复与手动载入共用) */
 const applySavedState = (saved) => {
-  cellPress.cancel()
+  cellPress.reset()
   variant.value = saved.variant
   difficulty.value = saved.difficulty
   puzzle.value = saved.puzzle
@@ -1242,7 +1242,7 @@ const startNew = async () => {
   notesMode.value = false
   activeNumber.value = 0
   focusDigit.value = 0
-  cellPress.cancel()
+  cellPress.reset()
   history.value = []
   hintsUsed.value = 0
   checksUsed.value = 0
@@ -1597,7 +1597,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopTimer()
-  cellPress.cancel()
+  cellPress.reset()
   panelObserver?.disconnect()
   panelObserver = null
   window.removeEventListener('resize', syncPanelHeight)
