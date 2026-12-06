@@ -40,7 +40,7 @@ class HomesteadGearSellTest {
             mock(HomesteadBuffMapper.class), outfits, mock(HomesteadExpeditionMapper.class),
             rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
-            mock(HomesteadApprenticeMapper.class), mock(StringRedisTemplate.class),
+            mock(HomesteadApprenticeMapper.class), mock(HomesteadWeeklyMapper.class), mock(StringRedisTemplate.class),
             mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
 

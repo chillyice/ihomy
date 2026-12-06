@@ -34,7 +34,7 @@
 
 ## 数据库与后端
 
-- 本库 **132 张表**，`sys_` 35、`report_` 5、`family_` 52、`content_` 22、`game_` 18。独立 `games` 库不计入。新游戏表按 `game_<code>_<module>_<entity>` 命名。
+- 本库 **134 张表**，`sys_` 35、`report_` 5、`family_` 52、`content_` 22、`game_` 20。独立 `games` 库不计入。新游戏表按 `game_<code>_<module>_<entity>` 命名。
 - 全量初始化使用 root，运行时用只有 DML 权限的业务账号（`localhost` 与 `%`）。生产必须替换开发密码，改密顺序见踩坑 §2.7。结构变更同时更新全量 `schema.sql` 与**幂等**的 `migrations.sql`，并在空临时库实测全量导入。**优先用独立 MySQL 实例。复用同实例时，从导入副本剥离建库、选库、建账号与授权段，检查剩余 SQL 的目标库后再导入。**见踩坑 §7.4。
 - 状态/类型用大写英文枚举，字典 `sys_dict_item`、后端 `DictConst`、前端 `utils/dict.js` 同步。新增依赖登记 `sys_oss_component`；升级须 latest 严格高于 current，忽略预发布，Maven 读 repo1 元数据，MySQL 服务与 Connector/J 跟 8.4 LTS（需求 §4.6.10）。
 - 列表 `WHERE + ORDER BY` 对应同一复合索引，等值在前，范围/排序在后，软删条件入索引，混向按需 `DESC`。新增表/查询先 `EXPLAIN`。`ORDER BY RAND()` 限 ≤1000 行并加 `ponytail:` 注释。见踩坑 §8。

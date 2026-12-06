@@ -508,6 +508,8 @@ export const homesteadApi = {
   apprenticeHire: (skill, opId) => request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill } }),
   apprenticeCollect: (skill, opId) => request.post('/game/homestead/apprentice/collect', null, { ...homesteadOp(opId), params: { skill } }),
   apprenticeDismiss: (skill, opId) => request.post('/game/homestead/apprentice/dismiss', null, { ...homesteadOp(opId), params: { skill } }),
+  // 技能周常:每门技能每周一单,做完领本门经验 + 任务水晶(采集/加工还带稀有引子)
+  weeklyClaim: (skill, opId) => request.post('/game/homestead/weekly/claim', null, { ...homesteadOp(opId), params: { skill } }),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),

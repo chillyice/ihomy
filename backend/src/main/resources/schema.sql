@@ -3735,6 +3735,21 @@ CREATE TABLE `game_homestead_apprentice` (
   UNIQUE KEY `uk_user_skill` (`user_id`, `skill_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(离线 40% 产量,12 小时封顶)';
 
+DROP TABLE IF EXISTS `game_homestead_weekly`;
+CREATE TABLE `game_homestead_weekly` (
+  `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`    BIGINT      NOT NULL COMMENT '用户ID',
+  `skill_code` VARCHAR(16) NOT NULL COMMENT '技能编码',
+  `week_key`   VARCHAR(10) NOT NULL COMMENT 'ISO 周键(如 2026-W49),周一零点换周',
+  `target`     INT         NOT NULL COMMENT '本周目标次数',
+  `progress`   INT         NOT NULL DEFAULT 0 COMMENT '本周已完成次数',
+  `claimed`    TINYINT     NOT NULL DEFAULT 0 COMMENT '0未领取 1已领取',
+  `created_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_skill_week` (`user_id`, `skill_code`, `week_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活技能周常委托(每门每周一单)';
+
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (
   `k`          VARCHAR(48) NOT NULL COMMENT '键(存档重置守卫 reset_v16 / reset_v17 / reset_v18)',

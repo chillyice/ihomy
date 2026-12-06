@@ -74,7 +74,7 @@ public enum BackupModule {
             "game_homestead_rare_stat", "game_homestead_building", "game_homestead_buff",
             "game_homestead_enhance_stat", "game_homestead_carry", "game_homestead_meta",
             "game_homestead_quest_state", "game_homestead_quest_meta", "game_homestead_quest_exchange",
-            "game_homestead_apprentice"
+            "game_homestead_apprentice", "game_homestead_weekly"
     )),
 
     /** 统计报表 */

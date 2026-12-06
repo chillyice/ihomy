@@ -613,6 +613,15 @@
             @collect="collectApprentice"
             @dismiss="dismissApprentice"
           />
+          <WeeklyPane
+            v-else-if="pane === 'WEEKLY'"
+            :weekly="weekly"
+            :reset-text="weeklyResetText"
+            :busy="busy"
+            :skill-name="skillName"
+            :item-name="itemName"
+            @claim="claimWeekly"
+          />
         </section>
       </div>
       <TextPrompt
@@ -650,6 +659,7 @@ import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
 import ApprenticePane from './homestead/ApprenticePane.vue'
+import WeeklyPane from './homestead/WeeklyPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -810,6 +820,9 @@ const {
   hireApprentice,
   collectApprentice,
   dismissApprentice,
+  weekly,
+  weeklyResetText,
+  claimWeekly,
   regionRows,
   shopRows,
   tripHistory,

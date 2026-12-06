@@ -1823,6 +1823,32 @@ export function useHomestead() {
     await runOp((key) => homesteadApi.apprenticeDismiss(row.skill, key))
   }
 
+  // ---------- 技能周常 ----------
+  /** 周常页:19 门技能各一行;周一零点换周,换周后进度从零重来 */
+  const weekly = computed(() => state.value?.weekly || { weekKey: '', resetsAt: 0, crystal: 0, rows: [] })
+  /** 换周倒计时:与任务板刷新同一套服务端时间口径 */
+  const weeklyResetText = computed(() => {
+    const resetAt = Number(weekly.value.resetsAt) || 0
+    const serverNow = Number(state.value?.serverNow) || 0
+    if (!resetAt || !serverNow) return '—'
+    const left = Math.max(0, resetAt - serverNow - elapsedMs.value)
+    const hours = Math.floor(left / 3600000)
+    if (hours >= 48)
+      return `${Math.floor(hours / 24)}${t('games.homestead.weekly.dayUnit')}${pad2(hours % 24)}:${pad2(Math.floor((left % 3600000) / 60000))}`
+    return `${pad2(hours)}:${pad2(Math.floor((left % 3600000) / 60000))}`
+  })
+  const claimWeekly = async (row) => {
+    const res = await runOp((key) => homesteadApi.weeklyClaim(row.skill, key))
+    const receipt = res?.weeklyClaim
+    if (!receipt) return
+    const parts = [t('games.homestead.weekly.xpGain', { xp: receipt.xp })]
+    if (Number(receipt.crystal) > 0) parts.push(t('games.homestead.weekly.crystalGain', { n: receipt.crystal }))
+    if (receipt.item) parts.push(`${itemName(receipt.item)} ×1`)
+    const text = t('games.homestead.weekly.claimedMsg', { name: skillName(receipt.skill), list: parts.join(' · ') })
+    if (textMode.value) pushTextLog({ text })
+    else ElMessage.success(text)
+  }
+
   /** 区域的派遣条件:余次 → 在途 → 技能 → 战力 → 路费,顺序与后端校验一致 */
   const regionRows = computed(() =>
     (content.value?.regions || []).map((def) => {
@@ -3137,6 +3163,9 @@ export function useHomestead() {
     hireApprentice,
     collectApprentice,
     dismissApprentice,
+    weekly,
+    weeklyResetText,
+    claimWeekly,
     regionRows,
     shopRows,
     tripHistory,

@@ -19,6 +19,7 @@ import com.ihomy.mapper.HomesteadRareStatMapper;
 import com.ihomy.mapper.HomesteadSkillMapper;
 import com.ihomy.mapper.HomesteadToolMapper;
 import com.ihomy.mapper.HomesteadWearMapper;
+import com.ihomy.mapper.HomesteadWeeklyMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -61,10 +62,11 @@ class HomesteadDevServiceTest {
     private final HomesteadQuestMetaMapper questMeta = mock(HomesteadQuestMetaMapper.class);
     private final HomesteadQuestExchangeMapper exchanges = mock(HomesteadQuestExchangeMapper.class);
     private final HomesteadApprenticeMapper apprentices = mock(HomesteadApprenticeMapper.class);
+    private final HomesteadWeeklyMapper weekly = mock(HomesteadWeeklyMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadDevService service = new HomesteadDevService(homestead, content,
             players, items, skills, tools, gears, wear, buildings, buffs, loadouts, trips, rares, enhances,
-            carries, quests, questMeta, exchanges, apprentices, redis);
+            carries, quests, questMeta, exchanges, apprentices, weekly, redis);
 
     @Test
     void resetIsHiddenWhenDevToolsAreOff() {

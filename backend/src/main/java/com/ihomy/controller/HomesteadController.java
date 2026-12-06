@@ -203,6 +203,15 @@ public class HomesteadController {
         return Result.success(homesteadService.collectApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
     }
 
+    @Operation(summary = "领取本周某门技能的周常奖励(经验 + 任务水晶 + 稀有引子)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "领取技能周常")
+    @PostMapping("/weekly/claim")
+    public Result<Map<String, Object>> claimWeekly(@RequestParam String skill,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.claimWeekly(user.getUserId(), user.getFamilyId(), skill, opId));
+    }
+
     @Operation(summary = "保存主动技能栏顺序与触发条件")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "调整战斗技能栏")
     @PostMapping("/combat/skills")

@@ -47,7 +47,8 @@
             <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
               <component :is="placeIcons[entry.code]" />
             </el-icon>
-            <span>{{ entry.name }}</span><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
+            <span>{{ entry.name }}</span
+            ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
             <small v-if="entry.level != null">{{ entry.level }}</small>
             <i v-if="entry.level != null" class="hs-skill-bar" aria-hidden="true"><span :style="{ width: xpPercent(entry) + '%' }" /></i>
           </button>
@@ -59,7 +60,20 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, Compass, Flag, House, MagicStick, OfficeBuilding, Reading, SetUp, Shop, Suitcase, User } from '@element-plus/icons-vue'
+import {
+  ArrowDown,
+  Calendar,
+  Compass,
+  Flag,
+  House,
+  MagicStick,
+  OfficeBuilding,
+  Reading,
+  SetUp,
+  Shop,
+  Suitcase,
+  User,
+} from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 import PlaceArt from './PlaceArt.vue'
@@ -80,6 +94,7 @@ const placeIcons = {
   SKILLS: MagicStick,
   SHOP: Shop,
   QUEST: Flag,
+  WEEKLY: Calendar,
   APPRENTICE: User,
   EXPLORE: Compass,
 }

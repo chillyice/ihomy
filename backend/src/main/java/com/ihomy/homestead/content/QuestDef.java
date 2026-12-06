@@ -142,12 +142,42 @@ public final class QuestDef {
         }
     }
 
+    /**
+     * 技能周常(第四轮 §8 E):每门技能每周一单,目标次数与奖励配在内容里,
+     * 进度由动作/服务结算累加,周一零点按 ISO 周键换周。
+     * item 是本门技能的稀有引子(11 门采集/加工有,其余为 null),crystal 是固定奖励的任务水晶数。
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Weekly(
+            @JsonProperty("crystal") Integer crystal,
+            @JsonProperty("skills") List<WeeklyTarget> skills) {
+
+        public Weekly {
+            crystal = crystal == null || crystal < 0 ? 0 : crystal;
+            skills = skills == null ? List.of() : List.copyOf(skills);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record WeeklyTarget(
+            @JsonProperty("skill") String skill,
+            @JsonProperty("target") Integer target,
+            @JsonProperty("xp") Integer xp,
+            @JsonProperty("item") String item) {
+
+        public WeeklyTarget {
+            target = target == null || target < 1 ? 1 : target;
+            xp = xp == null || xp < 0 ? 0 : xp;
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record QuestsFile(
             @JsonProperty("board") Board board,
             @JsonProperty("templates") List<Template> templates,
             @JsonProperty("exchange") List<Exchange> exchange,
             @JsonProperty("visitor") Visitor visitor,
+            @JsonProperty("weekly") Weekly weekly,
             @JsonProperty("gift_pool") List<String> giftPool) {
 
         public QuestsFile {

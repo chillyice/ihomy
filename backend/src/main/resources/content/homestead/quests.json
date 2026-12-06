@@ -238,6 +238,31 @@
       "week": 0
     }
   ],
+  "weekly_comment": "技能周常(第四轮 §8 E):每门技能每周一单,本周完成 target 次该技能动作/服务即完成;奖励 = 本门技能经验 xp + 任务水晶 crystal 枚,采集/加工 12 门额外给一件本门稀有引子(item)。周一零点按 ISO 周键换周,进度由动作与服务结算累加。",
+  "weekly": {
+    "crystal": 2,
+    "skills": [
+      { "skill": "WOOD", "target": 60, "xp": 320 },
+      { "skill": "FORAGE", "target": 60, "xp": 320 },
+      { "skill": "FISHING", "target": 60, "xp": 320 },
+      { "skill": "STONE", "target": 60, "xp": 320 },
+      { "skill": "RANCH", "target": 60, "xp": 320 },
+      { "skill": "FARM", "target": 60, "xp": 320 },
+      { "skill": "COOKING", "target": 40, "xp": 420 },
+      { "skill": "BREWING", "target": 40, "xp": 420 },
+      { "skill": "DAIRY", "target": 40, "xp": 420 },
+      { "skill": "FISHERY", "target": 40, "xp": 420 },
+      { "skill": "MILL", "target": 40, "xp": 420 },
+      { "skill": "SEWING", "target": 40, "xp": 420 },
+      { "skill": "CRAFT", "target": 35, "xp": 460 },
+      { "skill": "ALCHEMY", "target": 25, "xp": 520 },
+      { "skill": "SMITH", "target": 25, "xp": 520 },
+      { "skill": "SALVAGE", "target": 30, "xp": 380 },
+      { "skill": "CONVERT", "target": 30, "xp": 380 },
+      { "skill": "TRADE", "target": 30, "xp": 380 },
+      { "skill": "ENHANCE", "target": 20, "xp": 420 }
+    ]
+  },
   "gift_pool": ["PINE_LOG", "PEBBLE", "WHETSTONE"],
   "visitor": {
     "min": 1,

@@ -26,6 +26,7 @@ import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadTool;
 import com.ihomy.entity.HomesteadWear;
+import com.ihomy.entity.HomesteadWeekly;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.AttackType;
@@ -86,6 +87,7 @@ import com.ihomy.mapper.HomesteadRareStatMapper;
 import com.ihomy.mapper.HomesteadSkillMapper;
 import com.ihomy.mapper.HomesteadToolMapper;
 import com.ihomy.mapper.HomesteadWearMapper;
+import com.ihomy.mapper.HomesteadWeeklyMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -190,6 +192,7 @@ public class HomesteadService {
     private final HomesteadQuestMetaMapper questMetaMapper;
     private final HomesteadQuestExchangeMapper questExchangeMapper;
     private final HomesteadApprenticeMapper apprenticeMapper;
+    private final HomesteadWeeklyMapper weeklyMapper;
     private final StringRedisTemplate redis;
     private final PointsService pointsService;
     private final ObjectMapper objectMapper;
@@ -3874,6 +3877,8 @@ public class HomesteadService {
         List<HomesteadExpedition> trips;
         /** 已雇佣的学徒(一门技能最多一行) */
         List<HomesteadApprentice> apprentices;
+        /** 本周技能周常(19 门各一行;只装当前 ISO 周) */
+        List<HomesteadWeekly> weekly;
         /** 稀有硬保底计数(物品编码 → 行;没有行等价于 0 次) */
         final Map<String, HomesteadRareStat> rareStats = new LinkedHashMap<>();
         /** 强化掷点序号(ownerType:ownerId → 行;没有行等价于 0 次) */
@@ -3962,6 +3967,9 @@ public class HomesteadService {
                         .last("LIMIT 30")));
         profile.apprentices = new ArrayList<>(apprenticeMapper.selectList(
                 new LambdaQueryWrapper<HomesteadApprentice>().eq(HomesteadApprentice::getUserId, userId)));
+        profile.weekly = new ArrayList<>(weeklyMapper.selectList(
+                new LambdaQueryWrapper<HomesteadWeekly>().eq(HomesteadWeekly::getUserId, userId)));
+        ensureWeekly(profile);
         if (player.getGearCraftTier() == null) {
             int established = 1;
             for (HomesteadWear equipped : profile.wear) {
@@ -4370,6 +4378,8 @@ public class HomesteadService {
             applyWear(profile, action, settle.completions());
             // 任务进度:领取/精炼按完成次数(受累加任务速度),讨伐按胜场伤害(受累加任务伤害)
             advanceQuests(profile, action, settle);
+            // 技能周常:本门技能完成几次就给周常记几次(与任务口径分开,不受任务加成影响)
+            advanceWeekly(profile, action.skill(), settle.completions());
             // 自动续用:只扣结算真正走到的续用段(做满次数停下时剩下的时间交给下一件,不算已用)
             applyAutoCarry(profile, refills, until - settle.progressMs() - settle.leftoverMs());
         }
@@ -4422,6 +4432,11 @@ public class HomesteadService {
             reason = outcome.reason();
             mergeServiceSummary(summary, outcome.summary());
             runs = keepRuns(runs, outcome.runs());
+            // 技能周常:换物/换钱/强化/拆解每做一件记一次(含失败的那件,都是「做了这个服务」)
+            String weeklySkill = serviceSkill(job.kind());
+            if (weeklySkill != null && outcome.applied() > 0) {
+                advanceWeekly(profile, weeklySkill, outcome.applied());
+            }
         }
         if (done >= job.qty() || stopped) {
             ServiceReceipt receipt = new ServiceReceipt(job.id(), job.kind(), job.target(), job.qty(), done,
@@ -4663,6 +4678,159 @@ public class HomesteadService {
         receipt.put("items", items);
         out.put("apprenticeCollect", receipt);
         return out;
+    }
+
+    // ---------------------------------------------------------------- 技能周常
+
+    /**
+     * 周常行按需建:读档时只留当前 ISO 周,上周的行整批删掉(不保留历史);
+     * 本周缺哪门补哪门,目标次数取 quests.json 的 weekly 段。周一零点换周。
+     */
+    private void ensureWeekly(Profile profile) {
+        QuestDef.Weekly config = content.weeklyContent();
+        if (config == null || config.skills().isEmpty()) {
+            profile.weekly.clear();
+            return;
+        }
+        String week = QuestBoard.weekKey(LocalDate.now(ZONE));
+        List<HomesteadWeekly> stale = new ArrayList<>();
+        for (HomesteadWeekly row : profile.weekly) {
+            if (!week.equals(row.getWeekKey())) stale.add(row);
+        }
+        if (!stale.isEmpty()) {
+            weeklyMapper.delete(new LambdaQueryWrapper<HomesteadWeekly>()
+                    .eq(HomesteadWeekly::getUserId, profile.player.getUserId())
+                    .ne(HomesteadWeekly::getWeekKey, week));
+            profile.weekly.removeAll(stale);
+        }
+        Set<String> present = new HashSet<>();
+        for (HomesteadWeekly row : profile.weekly) present.add(row.getSkillCode());
+        for (QuestDef.WeeklyTarget target : config.skills()) {
+            if (!present.add(target.skill())) continue;
+            HomesteadWeekly row = new HomesteadWeekly();
+            row.setUserId(profile.player.getUserId());
+            row.setSkillCode(target.skill());
+            row.setWeekKey(week);
+            row.setTarget(target.target());
+            row.setProgress(0);
+            row.setClaimed(0);
+            weeklyMapper.insert(row);
+            profile.weekly.add(row);
+        }
+    }
+
+    /** 动作/服务完成若干次就累加一门技能的周常进度;到目标封顶,已领取就不再累加 */
+    private void advanceWeekly(Profile profile, String skillCode, long completions) {
+        if (skillCode == null || completions <= 0) return;
+        HomesteadWeekly row = weeklyRow(profile, skillCode);
+        if (row == null || nzInt(row.getClaimed()) != 0) return;
+        int target = Math.max(1, nzInt(row.getTarget()));
+        int progress = nzInt(row.getProgress());
+        if (progress >= target) return;
+        row.setProgress((int) Math.min(target, progress + completions));
+        weeklyMapper.updateById(row);
+    }
+
+    /** 本周某门技能的周常行(跨周后旧行已被清掉,取不到就是本周还没有) */
+    private HomesteadWeekly weeklyRow(Profile profile, String skillCode) {
+        String week = QuestBoard.weekKey(LocalDate.now(ZONE));
+        for (HomesteadWeekly row : profile.weekly) {
+            if (skillCode != null && skillCode.equals(row.getSkillCode()) && week.equals(row.getWeekKey())) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    private QuestDef.WeeklyTarget weeklyTarget(String skillCode) {
+        QuestDef.Weekly weekly = content.weeklyContent();
+        if (weekly == null) return null;
+        for (QuestDef.WeeklyTarget target : weekly.skills()) {
+            if (target.skill().equals(skillCode)) return target;
+        }
+        return null;
+    }
+
+    /**
+     * 领取本周某门技能的周常奖励:本门经验 + 任务水晶,采集/加工再给一件本门稀有引子。
+     * 未完成、本周已领、配置里没有这门技能都直接拒;opId 幂等。
+     */
+    @Transactional
+    public Map<String, Object> claimWeekly(Long userId, Long familyId, String skillCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(Locale.ROOT);
+        QuestDef.WeeklyTarget config = weeklyTarget(skill);
+        if (config == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门技能没有周常委托");
+        }
+        HomesteadWeekly row = weeklyRow(profile, skill);
+        if (row == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "本周这门技能的委托还没建立");
+        }
+        if (nzInt(row.getClaimed()) != 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "本周这门技能的委托已经领过了");
+        }
+        if (nzInt(row.getProgress()) < Math.max(1, nzInt(row.getTarget()))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "本周这门技能的委托还没完成");
+        }
+        QuestDef.Weekly weekly = content.weeklyContent();
+        int crystal = weekly == null ? 0 : weekly.crystal();
+        if (allowOp(userId, opId)) {
+            Map<String, Long> gained = new LinkedHashMap<>();
+            if (config.item() != null && !config.item().isBlank()) {
+                gained.merge(config.item(), 1L, Long::sum);
+            }
+            if (crystal > 0) {
+                gained.merge(QuestDef.TASK_CRYSTAL, (long) crystal, Long::sum);
+            }
+            if (!gained.isEmpty()) {
+                applyItems(profile, gained, Map.of());
+            }
+            grantServiceExperience(profile, skillOf(profile, skill), nzInt(config.xp()));
+            row.setClaimed(1);
+            weeklyMapper.updateById(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("skill", skill);
+        receipt.put("xp", nzInt(config.xp()));
+        receipt.put("crystal", crystal);
+        receipt.put("item", config.item());
+        out.put("weeklyClaim", receipt);
+        return out;
+    }
+
+    /** 周常页:19 门一行,进度/目标/奖励与领取状态;下一轮换周时刻也下发 */
+    private Map<String, Object> weeklyView(Profile profile) {
+        QuestDef.Weekly config = content.weeklyContent();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("weekKey", QuestBoard.weekKey(LocalDate.now(ZONE)));
+        out.put("resetsAt", nextWeekStartMs());
+        out.put("crystal", config == null ? 0 : config.crystal());
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (config != null) {
+            for (QuestDef.WeeklyTarget target : config.skills()) {
+                HomesteadWeekly row = weeklyRow(profile, target.skill());
+                Map<String, Object> one = new LinkedHashMap<>();
+                one.put("skill", target.skill());
+                one.put("target", row == null ? target.target() : nzInt(row.getTarget()));
+                one.put("progress", row == null ? 0 : nzInt(row.getProgress()));
+                one.put("claimed", row != null && nzInt(row.getClaimed()) != 0);
+                one.put("xp", nzInt(target.xp()));
+                one.put("item", target.item());
+                rows.add(one);
+            }
+        }
+        out.put("rows", rows);
+        return out;
+    }
+
+    /** 下一个周一零点(周常换周时刻) */
+    private static long nextWeekStartMs() {
+        LocalDate today = LocalDate.now(ZONE);
+        return today.plusDays(8 - today.getDayOfWeek().getValue())
+                .atStartOfDay(ZONE).toInstant().toEpochMilli();
     }
 
     /** 领取对局日志(前端播放完调用一次;id 不匹配时不动,防把新开的一局清掉) */
@@ -6498,6 +6666,7 @@ public class HomesteadService {
         out.put("quest", questView(profile, nowMs));
         out.put("questClaim", profile.lastQuestClaim);
         out.put("apprentice", apprenticeView(profile, nowMs));
+        out.put("weekly", weeklyView(profile));
         out.put("bonus", bonusView);
         out.put("campaign", campaignView(profile));
         out.put("battle", battleView(profile));

@@ -1,0 +1,207 @@
+package com.ihomy.service;
+
+import com.ihomy.common.BizException;
+import com.ihomy.entity.HomesteadItem;
+import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadWeekly;
+import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.QuestBoard;
+import com.ihomy.mapper.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+/**
+ * 技能周常(第四轮 §8 E):每门技能每周一单,动作与服务都推进度,周一换周,领取后不可再领。
+ * 只走 mock 装配,不依赖 Spring 上下文。
+ */
+class HomesteadWeeklyTest {
+    private static final long USER = 7L;
+    private final HomesteadContent content = new HomesteadContent();
+    private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
+    private final HomesteadItemMapper items = mock(HomesteadItemMapper.class);
+    private final HomesteadSkillMapper skills = mock(HomesteadSkillMapper.class);
+    private final HomesteadToolMapper tools = mock(HomesteadToolMapper.class);
+    private final HomesteadGearMapper gears = mock(HomesteadGearMapper.class);
+    private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
+    private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
+    private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
+    private final HomesteadBuffMapper buffs = mock(HomesteadBuffMapper.class);
+    private final HomesteadApprenticeMapper apprentices = mock(HomesteadApprenticeMapper.class);
+    private final HomesteadWeeklyMapper weeks = mock(HomesteadWeeklyMapper.class);
+    private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HomesteadService service = new HomesteadService(content, players, skills, items,
+            tools, gears, wear, mock(HomesteadBuildingMapper.class),
+            buffs, outfits, mock(HomesteadExpeditionMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
+            apprentices, weeks, redis, mock(PointsService.class), new ObjectMapper());
+    private final HomesteadPlayer player = new HomesteadPlayer();
+
+    @BeforeEach
+    void loadPlayer() {
+        player.setUserId(USER);
+        player.setLastSettleAt(LocalDateTime.now());
+        player.setCoins(100_000L);
+        when(players.selectByUserForUpdate(USER)).thenReturn(player);
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
+                skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
+                List.of(), List.of(), outfits.selectList(null), List.of(), List.of(),
+                List.of(), List.of(), rareStats.selectList(null)));
+    }
+
+    @Test
+    void firstVisitCreatesOneRowPerSkillForTheCurrentWeek() {
+        var view = weeklyView(service.state(USER, 1L));
+
+        assertEquals(QuestBoard.weekKey(LocalDate.now()), view.get("weekKey"));
+        assertEquals(2, view.get("crystal"));
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        assertEquals(19, rows.size());
+        verify(weeks, times(19)).insert(any(HomesteadWeekly.class));
+        var wood = row(rows, "WOOD");
+        assertEquals(60, wood.get("target"));
+        assertEquals(0, wood.get("progress"));
+        assertEquals(false, wood.get("claimed"));
+        assertEquals(320, wood.get("xp"));
+        var enhance = row(rows, "ENHANCE");
+        assertEquals(20, enhance.get("target"));
+    }
+
+    @Test
+    void settledActionsAdvanceTheirOwnSkillOnly() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        player.setLastSettleAt(LocalDateTime.now().minusSeconds(30));
+
+        var view = weeklyView(service.state(USER, 1L));
+
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        int progress = (Integer) row(rows, "WOOD").get("progress");
+        assertTrue(progress >= 5 && progress <= 12, "30 秒捡松枝(3 秒一次)应记 5–12 次,实际 " + progress);
+        assertEquals(0, row(rows, "FORAGE").get("progress"), "别的技能不跟着涨");
+    }
+
+    @Test
+    void serviceUnitsAlsoAdvanceTheServiceSkill() {
+        var twig = new HomesteadItem();
+        twig.setItemCode("PINE_TWIG");
+        twig.setQty(10L);
+        when(items.selectList(any())).thenReturn(List.of(twig));
+        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", null);
+        var slot = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        long per = slot.job().perMs();
+        var shifted = new HomesteadService.ServiceJob(slot.job().id(), slot.job().kind(), slot.job().target(),
+                slot.job().qty(), slot.job().done(), per, slot.job().startedAt() - per * 3,
+                slot.job().finishAt() - per * 3, slot.job().extra(), slot.job().summary(), slot.job().runs());
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, slot.last())));
+
+        var view = weeklyView(service.state(USER, 1L));
+
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        assertEquals(3, row(rows, "TRADE").get("progress"), "换钱做了 3 件就记 3 次");
+    }
+
+    @Test
+    void claimingPaysExperienceCrystalAndMarksTheWeek() {
+        stubSeed("WOOD", 60, 60, 0);
+
+        var out = service.claimWeekly(USER, 1L, "WOOD", null);
+
+        verify(items).insert(org.mockito.ArgumentMatchers.argThat(
+                (HomesteadItem item) -> "TASK_CRYSTAL".equals(item.getItemCode()) && item.getQty() == 2L));
+        HomesteadWeekly claimed = captorRow();
+        assertEquals(1, claimed.getClaimed());
+        @SuppressWarnings("unchecked")
+        var receipt = (Map<String, Object>) out.get("weeklyClaim");
+        assertEquals("WOOD", receipt.get("skill"));
+        assertEquals(320, receipt.get("xp"));
+        assertEquals(2, receipt.get("crystal"));
+        assertNull(receipt.get("item"), "P7 周常还不带引子(引子随 P8 补齐)");
+    }
+
+    @Test
+    void unfinishedOrAlreadyClaimedWeeksAreRejected() {
+        stubSeed("WOOD", 60, 10, 0);
+        assertThrows(BizException.class, () -> service.claimWeekly(USER, 1L, "WOOD", null),
+                "没完成目标不能领");
+
+        HomesteadWeekly claimed = new HomesteadWeekly();
+        claimed.setId(5L);
+        claimed.setUserId(USER);
+        claimed.setSkillCode("WOOD");
+        claimed.setWeekKey(QuestBoard.weekKey(LocalDate.now()));
+        claimed.setTarget(60);
+        claimed.setProgress(60);
+        claimed.setClaimed(1);
+        when(weeks.selectList(any())).thenReturn(List.of(claimed));
+        assertThrows(BizException.class, () -> service.claimWeekly(USER, 1L, "WOOD", null),
+                "同一周同一门只能领一次");
+    }
+
+    @Test
+    void aNewWeekDropsLastWeeksRowsAndRestartsAtZero() {
+        HomesteadWeekly stale = new HomesteadWeekly();
+        stale.setId(1L);
+        stale.setUserId(USER);
+        stale.setSkillCode("WOOD");
+        stale.setWeekKey("2020-W01");
+        stale.setTarget(60);
+        stale.setProgress(60);
+        stale.setClaimed(0);
+        when(weeks.selectList(any())).thenReturn(List.of(stale));
+
+        var view = weeklyView(service.state(USER, 1L));
+
+        verify(weeks).delete(any());
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        assertEquals(0, row(rows, "WOOD").get("progress"), "上周进度不带进新的一周");
+        assertEquals(QuestBoard.weekKey(LocalDate.now()), view.get("weekKey"));
+    }
+
+    private void stubSeed(String skill, int target, int progress, int claimed) {
+        HomesteadWeekly row = new HomesteadWeekly();
+        row.setId(4L);
+        row.setUserId(USER);
+        row.setSkillCode(skill);
+        row.setWeekKey(QuestBoard.weekKey(LocalDate.now()));
+        row.setTarget(target);
+        row.setProgress(progress);
+        row.setClaimed(claimed);
+        when(weeks.selectList(any())).thenReturn(List.of(row));
+    }
+
+    private HomesteadWeekly captorRow() {
+        var captor = org.mockito.ArgumentCaptor.forClass(HomesteadWeekly.class);
+        verify(weeks, atLeastOnce()).updateById(captor.capture());
+        return captor.getAllValues().stream()
+                .filter(row -> row.getId() != null && row.getId() == 4L)
+                .findFirst().orElseThrow();
+    }
+
+    private static Map<String, Object> weeklyView(Map<String, Object> state) {
+        assertNotNull(state.get("weekly"), "存档里应带周常视图");
+        @SuppressWarnings("unchecked")
+        var view = (Map<String, Object>) state.get("weekly");
+        return view;
+    }
+
+    private static Map<String, Object> row(List<Map<String, Object>> rows, String skill) {
+        return rows.stream().filter(one -> skill.equals(one.get("skill"))).findFirst().orElseThrow();
+    }
+}

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.ResultCode;
 import com.ihomy.entity.HomesteadApprentice;
+import com.ihomy.entity.HomesteadWeekly;
 import com.ihomy.entity.HomesteadBuff;
 import com.ihomy.entity.HomesteadBuilding;
 import com.ihomy.entity.HomesteadCarry;
@@ -29,6 +30,7 @@ import com.ihomy.homestead.content.ToolDef;
 import com.ihomy.homestead.core.HomesteadLoot;
 import com.ihomy.homestead.core.HomesteadWorkHand;
 import com.ihomy.mapper.HomesteadApprenticeMapper;
+import com.ihomy.mapper.HomesteadWeeklyMapper;
 import com.ihomy.mapper.HomesteadBuffMapper;
 import com.ihomy.mapper.HomesteadBuildingMapper;
 import com.ihomy.mapper.HomesteadCarryMapper;
@@ -92,6 +94,7 @@ public class HomesteadDevService {
     private final HomesteadQuestMetaMapper questMetaMapper;
     private final HomesteadQuestExchangeMapper questExchangeMapper;
     private final HomesteadApprenticeMapper apprenticeMapper;
+    private final HomesteadWeeklyMapper weeklyMapper;
     private final StringRedisTemplate redis;
 
     @Value("${app.dev-tools-enabled:false}")
@@ -264,6 +267,7 @@ public class HomesteadDevService {
         questMetaMapper.delete(new LambdaQueryWrapper<HomesteadQuestMeta>().eq(HomesteadQuestMeta::getUserId, userId));
         questExchangeMapper.delete(new LambdaQueryWrapper<HomesteadQuestExchange>().eq(HomesteadQuestExchange::getUserId, userId));
         apprenticeMapper.delete(new LambdaQueryWrapper<HomesteadApprentice>().eq(HomesteadApprentice::getUserId, userId));
+        weeklyMapper.delete(new LambdaQueryWrapper<HomesteadWeekly>().eq(HomesteadWeekly::getUserId, userId));
         playerMapper.delete(new LambdaQueryWrapper<HomesteadPlayer>().eq(HomesteadPlayer::getUserId, userId));
         // 读一次状态即重新建号并补齐技能/工具/穿戴/场地行,回全量存档给前端
         Map<String, Object> out = homesteadService.state(userId, familyId);

@@ -4929,3 +4929,19 @@ CREATE TABLE IF NOT EXISTS `game_homestead_apprentice` (
   UNIQUE KEY `uk_user_skill` (`user_id`, `skill_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(离线 40% 产量,12 小时封顶)';
 
+-- 2026-12-06: 小院慢生活技能周常委托(第四轮 §8 E)。每门技能每周一单,目标次数与奖励配在
+-- quests.json 的 weekly 段;周一零点换周(ISO 周键),跨周不改历史行,读档时清掉上周的行。
+CREATE TABLE IF NOT EXISTS `game_homestead_weekly` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT NOT NULL,
+  `skill_code` VARCHAR(16) NOT NULL,
+  `week_key` VARCHAR(10) NOT NULL,
+  `target` INT NOT NULL,
+  `progress` INT NOT NULL DEFAULT 0,
+  `claimed` TINYINT NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_skill_week` (`user_id`, `skill_code`, `week_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活技能周常委托(每门每周一单)';
+

@@ -1941,6 +1941,7 @@ export default {
       tabDungeon: '战斗',
       tabExplore: '探险',
       tabQuest: '任务',
+      tabWeekly: '周常',
       tabYard: '场地',
       tabApprentice: '学徒',
       apprentice: {
@@ -1958,6 +1959,19 @@ export default {
         notYet: '还没有攒下产出',
         collected: '收进背包：{list}',
         dismissAsk: '解雇{name}的学徒？已经攒下还没收的产出会一起作废。',
+      },
+      weekly: {
+        title: '技能周常',
+        intro: '第 {week} 周 · {time} 后换周；每门技艺做满目标可领本门经验与 {crystal} 枚任务水晶，采集与加工还附一件稀有引子。',
+        reward: '经验 +{xp} · 水晶 ×{crystal}',
+        claim: '领取',
+        claimed: '已领取',
+        left: '还差 {n} 次',
+        ready: '可领取',
+        dayUnit: '天',
+        xpGain: '经验 +{xp}',
+        crystalGain: '任务水晶 ×{n}',
+        claimedMsg: '{name}周常到手：{list}',
       },
       quest: {
         upgrade: '永久升级',

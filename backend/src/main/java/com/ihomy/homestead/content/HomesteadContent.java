@@ -1869,6 +1869,39 @@ public class HomesteadContent {
                 }
             }
         }
+        QuestDef.Weekly weekly = quests.weekly();
+        if (weekly != null) {
+            if (weekly.crystal() > 20) {
+                throw new IllegalStateException("homestead content 非法:周常任务水晶奖励越界");
+            }
+            Set<String> weeklySkills = new HashSet<>();
+            for (QuestDef.WeeklyTarget target : weekly.skills()) {
+                if (skillByCode.get(target.skill()) == null) {
+                    throw new IllegalStateException("homestead content 非法:周常引用未知技能 " + target.skill());
+                }
+                if (!weeklySkills.add(target.skill())) {
+                    throw new IllegalStateException("homestead content 非法:周常技能重复 " + target.skill());
+                }
+                if (target.target() > 500) {
+                    throw new IllegalStateException("homestead content 非法:周常目标次数越界 " + target.skill());
+                }
+                if (target.xp() > 100_000) {
+                    throw new IllegalStateException("homestead content 非法:周常经验越界 " + target.skill());
+                }
+                if (target.item() != null) {
+                    ItemDef reward = itemByCode.get(target.item());
+                    if (reward == null) {
+                        throw new IllegalStateException("homestead content 非法:周常奖励引用未知物品 " + target.item());
+                    }
+                    if (!ItemDef.CAT_BOOSTER.equals(reward.category()) || reward.buff() == null
+                            || !EffectKind.RARE.equals(reward.buff().kind())
+                            || !target.skill().equals(reward.buff().target())) {
+                        throw new IllegalStateException("homestead content 非法:周常奖励应是本技能的稀有引子 "
+                                + target.item());
+                    }
+                }
+            }
+        }
     }
 
     private void validateLoot(ExpeditionDef.Loot loot, String where) {
@@ -2230,6 +2263,11 @@ public class HomesteadContent {
     /** 任务模式内容(quests.json;缺失时为 null,任务接口整体关闭) */
     public QuestDef.QuestsFile questContent() {
         return quests;
+    }
+
+    /** 技能周常配置(quests.json 的 weekly 段;缺失时为 null,周常整体关闭) */
+    public QuestDef.Weekly weeklyContent() {
+        return quests == null ? null : quests.weekly();
     }
 
     /** 强化上限(表驱动;未提供表时退回老常量) */

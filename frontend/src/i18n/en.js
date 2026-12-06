@@ -1984,6 +1984,7 @@ export default {
       tabDungeon: 'Battle',
       tabExplore: 'Explore',
       tabQuest: 'Quests',
+      tabWeekly: 'Weekly',
       tabYard: 'Yard',
       tabApprentice: 'Apprentices',
       apprentice: {
@@ -2002,6 +2003,20 @@ export default {
         notYet: 'Nothing banked yet',
         collected: 'Added to your bag: {list}',
         dismissAsk: 'Dismiss the {name} apprentice? Anything banked but uncollected is lost.',
+      },
+      weekly: {
+        title: 'Weekly Errands',
+        intro:
+          'Week {week} · resets in {time}. Finish a trade’s target to claim its experience and {crystal} task crystals; gathering and processing also bring one rare primer.',
+        reward: 'XP +{xp} · crystals ×{crystal}',
+        claim: 'Claim',
+        claimed: 'Claimed',
+        left: '{n} to go',
+        ready: 'Ready',
+        dayUnit: 'd ',
+        xpGain: 'XP +{xp}',
+        crystalGain: 'task crystals ×{n}',
+        claimedMsg: '{name} weekly claimed: {list}',
       },
       quest: {
         upgrade: 'Permanent upgrade',

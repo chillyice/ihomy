@@ -44,7 +44,7 @@ class HomesteadApprenticeTest {
             buffs, outfits, mock(HomesteadExpeditionMapper.class),
             rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
-            apprentices, redis, mock(PointsService.class), new ObjectMapper());
+            apprentices, mock(HomesteadWeeklyMapper.class), redis, mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
 
     @BeforeEach
