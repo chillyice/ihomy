@@ -325,6 +325,221 @@ function weaponRow(slots, entry, tier, level, pool) {
   });
 }
 
+// ---------------------------------------------------------------- 第四轮工作线(8 条新线 + 3 组补薄)
+// 每条线 4 件打造(1/37/75/100)+ 1 件 T9 掉落;效果 target 一律写本技能码。
+// 八维口径:采集 T7 用 YIELD,加工/再加工 T7 用 SAVE;换物=效率+卖价、换钱=节约+卖价、
+// 强化/拆解=效率+节约(计划 §1.1,P1 起不再照抄模板表的 YIELD)。
+
+const WORK_EFFECT_PLANS = {
+  gather: {
+    1: [['SPEED', 300]],
+    37: [['XP', 400]],
+    75: [['YIELD', 400]],
+    100: [['RARE', 250], ['XP', 400]],
+    drop: [['YIELD', 500], ['XP', 500]],
+  },
+  process: {
+    1: [['SPEED', 300]],
+    37: [['XP', 400]],
+    75: [['SAVE', 400]],
+    100: [['RARE', 250], ['XP', 400]],
+    drop: [['SAVE', 500], ['XP', 500]],
+  },
+  convert: {
+    1: [['SPEED', 300]],
+    37: [['XP', 400]],
+    75: [['EFFICIENCY', 400]],
+    100: [['SELL_BONUS', 400], ['EFFICIENCY', 300]],
+    drop: [['EFFICIENCY', 500], ['SELL_BONUS', 400]],
+  },
+  trade: {
+    1: [['SPEED', 300]],
+    37: [['XP', 400]],
+    75: [['SAVE', 400]],
+    100: [['SELL_BONUS', 400], ['SAVE', 300]],
+    drop: [['SELL_BONUS', 500], ['SAVE', 400]],
+  },
+  service: {
+    1: [['SPEED', 300]],
+    37: [['XP', 400]],
+    75: [['EFFICIENCY', 400]],
+    100: [['EFFICIENCY', 300], ['SAVE', 300]],
+    drop: [['EFFICIENCY', 500], ['SAVE', 400]],
+  },
+};
+
+const WORK_LINES = [
+  {
+    skill: 'FISHERY', slot: 'FEET', craft: 'SEWING', plan: 'process',
+    desc: '鱼作行头:油布防水、鳞片护腿,蹲在案板前也不怕溅水。',
+    desc_en: 'Fishmonger gear: oiled cloth and scale legguards for long hours at the cleaning table.',
+    codes: [
+      ['OILED_RAIN_BOOTS', '桐油雨靴', 'Oiled Rain Boots'],
+      ['SCALE_LEGGUARDS', '鱼鳞护腿', 'Scale Legguards'],
+      ['DIVING_BOOTS', '水靠长靴', 'Diving Boots'],
+      ['MERFOLK_TREADS', '鲛绡踏浪靴', 'Merfolk Silk Treads'],
+    ],
+    drop: ['TIDAL_WADERS', '潮汐涉水靴', 'Tidal Waders'],
+  },
+  {
+    skill: 'MILL', slot: 'WAIST', craft: 'CRAFT', plan: 'process',
+    desc: '磨坊腰装:粗麻与皮带束住腰力,推动石磨时更稳。',
+    desc_en: 'Mill gear: hemp and leather that brace the waist against the grindstone.',
+    codes: [
+      ['HEMP_WAIST_WRAP', '麻绳围腰', 'Hemp Waist Wrap'],
+      ['BRAN_APRON', '麸皮围裙', 'Bran Apron'],
+      ['MILLSTONE_BELT', '石磨腰带', 'Millstone Belt'],
+      ['WINDWHEEL_SASH', '风轮束带', 'Windwheel Sash'],
+    ],
+    drop: ['THOUSAND_TURN_GIRDLE', '千转腰封', 'Thousand-Turn Girdle'],
+  },
+  {
+    skill: 'SMITH', slot: 'SHOULDER', craft: 'SMITH', plan: 'process',
+    desc: '精工肩装:厚垫扛得住锤柄回震,淬火时肩头也不塌。',
+    desc_en: 'Smithing pauldrons: padding that absorbs the recoil of every hammer blow.',
+    codes: [
+      ['TANNER_PAULDRONS', '皮匠垫肩', 'Tanner Pauldrons'],
+      ['IRONFILING_PAULDRONS', '铁屑护肩', 'Iron-filing Pauldrons'],
+      ['QUENCH_PAULDRONS', '淬火肩甲', 'Quench Pauldrons'],
+      ['HUNDRED_FORGE_PAULDRONS', '百炼肩铠', 'Hundred-Fold Pauldrons'],
+    ],
+    drop: ['FORGEHEARTH_MANTLE', '炉火重肩', 'Forgehearth Mantle'],
+  },
+  {
+    skill: 'ALCHEMY', slot: 'HEAD', craft: 'ALCHEMY', plan: 'process',
+    desc: '丹房头饰:药气熏久了也不昏,丹砂与云纹压住鬓角。',
+    desc_en: 'Alchemy headwear: warded cloth that keeps the fumes off your brow.',
+    codes: [
+      ['HERB_CLOTH', '药巾', 'Herb Cloth'],
+      ['CINNABAR_HEADSCARF', '丹砂头巾', 'Cinnabar Headscarf'],
+      ['CLOUD_PATTERN_CROWN', '云纹道冠', 'Cloud-Pattern Crown'],
+      ['NINE_TURN_LOTUS_CROWN', '九转莲冠', 'Nine-Turn Lotus Crown'],
+    ],
+    drop: ['PURPLE_GOLD_CROWN', '紫金丹冠', 'Purple Gold Crown'],
+  },
+  {
+    skill: 'SALVAGE', slot: 'HANDS', craft: 'SMITH', plan: 'service',
+    desc: '拆解手装:十指灵活、掌心耐磨,拆一件是一件。',
+    desc_en: 'Salvage gloves: nimble fingers and hard-wearing palms for taking things apart.',
+    codes: [
+      ['ROUGH_CLOTH_GLOVES', '粗布手套', 'Rough Cloth Gloves'],
+      ['COPPER_FINGER_GUARDS', '铜指护手', 'Copper Finger Guards'],
+      ['DECONSTRUCT_GAUNTLETS', '解构手甲', 'Deconstruct Gauntlets'],
+      ['MYRIAD_SALVAGE_GLOVES', '万象拆解手套', 'Myriad Salvage Gloves'],
+    ],
+    drop: ['PICKED_RELIC_GAUNTLETS', '拾遗手甲', 'Relic-Picker Gauntlets'],
+  },
+  {
+    skill: 'CONVERT', slot: 'CHARM', craft: 'CRAFT', plan: 'convert',
+    desc: '换物挂饰:筹码与玉牌挂在胸前,开口报价更有底气。',
+    desc_en: 'Barter charms: chips and jade tokens that lend weight to every offer.',
+    codes: [
+      ['WOODEN_CHIPS', '木筹码', 'Wooden Chips'],
+      ['COPPER_COIN_STRING', '铜钱串', 'Copper Coin String'],
+      ['SWAP_JADE_TABLET', '换物玉牌', 'Barter Jade Tablet'],
+      ['COSMOS_SWAP_PENDANT', '乾坤换物佩', 'Cosmos Barter Pendant'],
+    ],
+    drop: ['ALL_THINGS_FLOW_PENDANT', '万物流转佩', 'All-Things-Flow Pendant'],
+  },
+  {
+    skill: 'TRADE', slot: 'RING', craft: 'CRAFT', plan: 'trade',
+    desc: '议价指环:算珠与秤星刻在指上,价钱一摸便知。',
+    desc_en: 'Haggling rings: abacus beads and scale stars that keep the price at your fingertips.',
+    codes: [
+      ['COPPER_BEAD_RING', '铜算珠戒', 'Copper Bead Ring'],
+      ['SILVER_SCALE_RING', '银秤星戒', 'Silver Scale Ring'],
+      ['GOLD_ABACUS_RING', '金算盘戒', 'Gold Abacus Ring'],
+      ['TREASURE_RUYI_RING', '聚宝如意戒', 'Treasure Ruyi Ring'],
+    ],
+    drop: ['MIDAS_RING', '点金指环', 'Midas Ring'],
+  },
+  {
+    skill: 'ENHANCE', slot: 'WRIST', craft: 'SMITH', plan: 'service',
+    desc: '强化腕装:护腕束住手腕,锤下不抖、火里不缩。',
+    desc_en: 'Enhancement wristwear: bracing bands that keep the hammer steady in the fire.',
+    codes: [
+      ['LEATHER_BRACER', '皮革护腕', 'Leather Bracer'],
+      ['FLAME_PATTERN_BAND', '火纹腕带', 'Flame-Pattern Band'],
+      ['QUENCH_BRACERS', '淬火护腕', 'Quench Bracers'],
+      ['UNDYING_HEARTH_BRACERS', '不灭炉心腕', 'Undying Hearth Bracers'],
+    ],
+    drop: ['HEAVEN_CRAFT_ARMGUARD', '天工腕甲', 'Heaven-Craft Armguard'],
+  },
+];
+
+/** 补薄:缝纫/采撷改 target 见 WORK_TARGET_RETUNE,这里只补新增 6 件 */
+const THIN_LINES = [
+  { skill: 'WOOD', slot: 'BODY', craft: 'SEWING', level: 37, kind: 'XP', code: 'WOODCUTTER_VEST', name: '樵夫坎肩', nameEn: 'Woodcutter Vest', desc: '肩头加了一层厚布,扛柴不磨皮。', descEn: 'Padded shoulders for hauling timber.' },
+  { skill: 'WOOD', slot: 'BODY', craft: 'SEWING', level: 75, kind: 'YIELD', code: 'TRAIL_TUNIC', name: '山行束衣', nameEn: 'Trail Tunic', desc: '束袖收腰,钻林搬柴都不挂枝。', descEn: 'A close-cut tunic that slips through brush.' },
+  { skill: 'COOKING', slot: 'HEAD', craft: 'SEWING', level: 37, kind: 'XP', code: 'KITCHEN_CLOTH', name: '灶房布巾', nameEn: 'Kitchen Cloth', desc: '吸汗的粗布头巾,烟火气里也清爽。', descEn: 'A sweat-wicking cloth for long hours at the hearth.' },
+  { skill: 'COOKING', slot: 'HEAD', craft: 'SEWING', level: 75, kind: 'SAVE', code: 'CHEF_TOQUE', name: '厨长高帽', nameEn: 'Head Chef Toque', desc: '高帽压得住灶前热气,下料也更准。', descEn: 'A tall toque that keeps the steam out of your eyes.' },
+  { skill: 'FARM', slot: 'RING', craft: 'SMITH', level: 37, kind: 'XP', code: 'GRAIN_RING', name: '谷穗戒指', nameEn: 'Grain Ring', desc: '指环上刻着一束谷穗,下田时戴着顺手。', descEn: 'A ring engraved with an ear of grain.' },
+  { skill: 'FARM', slot: 'RING', craft: 'SMITH', level: 75, kind: 'YIELD', code: 'HARVEST_RING', name: '丰年指环', nameEn: 'Harvest Ring', desc: '丰年打的老银指环,握锄时格外踏实。', descEn: 'Old silver from a good harvest year.' },
+];
+
+/** 5.4 的 target 收窄:老件主效果从 ALL/类别改到本技能,副效果保留。
+ *  加工/再加工不能用 YIELD(八维里数量只给采集),原 YIELD 主效果同步改 SAVE。 */
+const WORK_TARGET_RETUNE = {
+  STRAW_HAT: { target: 'FORAGE' },
+  HERB_HAT: { target: 'FORAGE' },
+  CLOTH_APRON: { target: 'COOKING' },
+  EMBROIDERED_HOOD: { target: 'SEWING' },
+  LOTUS_SILK_HOOD: { target: 'SEWING' },
+  BROCADE_ROBE: { target: 'SEWING' },
+  SILVER_BRACERS: { target: 'SEWING', kind: 'SAVE' },
+  STAR_THREAD_GLOVES: { target: 'SEWING', kind: 'SAVE' },
+  MERMAID_SILK_COAT: { target: 'SEWING' },
+};
+
+function workRow(slots, entry, pool) {
+  const { skill, slot, craft, level, name, nameEn, desc, descEn, effects, code, drop } = entry;
+  if (slots.some((row) => row.code === code)) return;
+  const tier = maxTier(level);
+  const salt = skill.length * 53 + level + slot.length + code.length;
+  const trophy = pickTrophy(pool, level, salt);
+  const rows = effects.map(([kind, bp]) => ({ kind, target: skill, bp }));
+  // 炼丹不在这 6 条工坊线里,配方要自己带一件工坊部件(药囊布),否则「打造配方缺少工坊部件」
+  const craftRecipe = drop ? null : recipe(craft, level, tier, pool, salt);
+  if (craftRecipe && craft === 'ALCHEMY') {
+    craftRecipe.materials.push({ item: 'LINEN_CLOTH', qty: 1 + Math.floor(tier / 2) });
+  }
+  slots.push({
+    code,
+    slot,
+    skill,
+    craft_skill: craft,
+    require_level: level,
+    source: drop ? 'DROP' : 'CRAFT',
+    school: 'COMMON',
+    line: skill,
+    stats: armorStats(slot, 'COMMON', tier),
+    effects: rows,
+    name,
+    name_en: nameEn,
+    desc,
+    desc_en: descEn,
+    craft: craftRecipe,
+    dismantle: [{ item: trophy || COMPONENT[craft] || 'WOOD_PLANK', qty: drop ? 3 : 1 }],
+    steps: steps(craft, level, tier, pool, salt),
+  });
+}
+
+/** 第四轮工作线落地:8 条新线 + 补薄 6 件;新线掉落件不进打造配方 */
+function buildWorkLines(slots, pool) {
+  for (const line of WORK_LINES) {
+    const plan = WORK_EFFECT_PLANS[line.plan];
+    line.codes.forEach(([code, name, nameEn], index) => {
+      const level = [1, 37, 75, 100][index];
+      workRow(slots, { ...line, code, name, nameEn, level, effects: plan[level], drop: false }, pool);
+    });
+    const [code, name, nameEn] = line.drop;
+    workRow(slots, { ...line, code, name, nameEn, level: 100, effects: plan.drop, drop: true }, pool);
+  }
+  for (const thin of THIN_LINES) {
+    workRow(slots, { ...thin, effects: [[thin.kind, 400]], drop: false }, pool);
+  }
+}
+
 /** 五个新套装:三套按流派、两套按槽位(旧家族套下线) */
 function buildSets() {
   const setStat = (stat, value) => [stat, value];
@@ -389,9 +604,15 @@ const COMBAT_AFFIXES = [
 export function rebuildGear(slots, actions, items) {
   const known = new Set((items || []).map((item) => item.code));
   const pool = trophyPool(actions);
-  // 生成件(G_*)全部由本脚本推导,先清掉旧输出,规则变化时才会真正重算
+  // 生成件(G_* 与工作线 46 件)全部由本脚本推导,先清掉旧输出,规则变化时才会真正重算
+  // (否则 workRow 见到同 code 的老行会直接 return,配方修正不会生效)
+  const genCodes = new Set(THIN_LINES.map((row) => row.code));
+  for (const line of WORK_LINES) {
+    for (const [code] of line.codes) genCodes.add(code);
+    genCodes.add(line.drop[0]);
+  }
   for (let i = slots.length - 1; i >= 0; i--) {
-    if (String(slots[i].code).startsWith('G_')) slots.splice(i, 1);
+    if (String(slots[i].code).startsWith('G_') || genCodes.has(slots[i].code)) slots.splice(i, 1);
   }
   // 材料首次可得等级:旧配方里超出本档可得范围的条目要在重定义时剔掉
   const reach = new Map();
@@ -410,6 +631,19 @@ export function rebuildGear(slots, actions, items) {
     delete gear.power;
     gear.set = null;
     gear.effects = cleanEffects(gear.effects);
+    // 工作装备补显式工作线:同一部位允许并存多条线,装备页据此分组。
+    // 只有效果全部指向本技能(或 ALL)的老件才登记,带 PROCESS 这类类别目标的混装件留在槽位组。
+    const retune = WORK_TARGET_RETUNE[gear.code];
+    if (retune && gear.effects.length) {
+      // 只收窄主效果,副效果(多为 ALL 的通用加成)保持不变
+      gear.effects = gear.effects.map((effect, index) => (index === 0
+        ? { ...effect, target: retune.target, ...(retune.kind ? { kind: retune.kind } : {}) }
+        : effect));
+    }
+    if (!isWeapon && !isTask && !isCarry) {
+      const pure = gear.effects.every((effect) => effect.target === gear.skill || effect.target === 'ALL');
+      gear.line = gear.skill && pure ? gear.skill : null;
+    }
     if (isTask || isCarry) continue;
     const tier = maxTier(gear.require_level);
     if (isWeapon) {
@@ -446,7 +680,9 @@ export function rebuildGear(slots, actions, items) {
   for (const entry of WEAPONS) {
     LEVELS.forEach((level, tier) => weaponRow(slots, entry, tier, level, pool));
   }
-  // 4) 词缀池补全战斗属性(装备/词缀/面板同一套 id)
+  // 4) 第四轮 8 条工作线 + 补薄 6 件(必须在网格之后:G_ 均衡件已占位,新线是净增)
+  buildWorkLines(slots, pool);
+  // 5) 词缀池补全战斗属性(装备/词缀/面板同一套 id)
   return { sets: buildSets(), affixes: COMBAT_AFFIXES };
 }
 

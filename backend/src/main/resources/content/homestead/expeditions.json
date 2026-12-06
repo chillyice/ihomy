@@ -19,7 +19,8 @@
       "gear_quality_floor": "FINE",
       "gear_pool": [
         "FOREST_CROWN",
-        "MOSS_SANDALS"
+        "MOSS_SANDALS",
+        "PICKED_RELIC_GAUNTLETS"
       ],
       "events": [
         {
@@ -128,7 +129,8 @@
       "gear_quality_floor": "FINE",
       "gear_pool": [
         "TIDE_AMULET",
-        "HERD_RING"
+        "HERD_RING",
+        "TIDAL_WADERS"
       ],
       "events": [
         {
@@ -237,7 +239,8 @@
       "gear_quality_floor": "RARE",
       "gear_pool": [
         "QUARRY_GUARD",
-        "GRAIN_WRISTBAND"
+        "GRAIN_WRISTBAND",
+        "ALL_THINGS_FLOW_PENDANT"
       ],
       "events": [
         {
@@ -365,7 +368,8 @@
       "gear_quality_floor": "RARE",
       "gear_pool": [
         "SHEPHERD_CLOAK",
-        "BREWER_BELT"
+        "BREWER_BELT",
+        "MIDAS_RING"
       ],
       "events": [
         {
@@ -498,7 +502,9 @@
       "gear_quality_floor": "EPIC",
       "gear_pool": [
         "THORN_GLOVES",
-        "SPIRIT_BELL"
+        "SPIRIT_BELL",
+        "FORGEHEARTH_MANTLE",
+        "MIDAS_RING"
       ],
       "events": [
         {
@@ -663,7 +669,8 @@
       "minutes": 90,
       "gear_quality_floor": "EPIC",
       "gear_pool": [
-        "HUNTER_VEST"
+        "HUNTER_VEST",
+        "THOUSAND_TURN_GIRDLE"
       ],
       "events": [
         {
@@ -829,7 +836,8 @@
       "gear_quality_floor": "EPIC",
       "gear_pool": [
         "HUNTER_VEST",
-        "SPIRIT_BELL"
+        "SPIRIT_BELL",
+        "ALL_THINGS_FLOW_PENDANT"
       ],
       "events": [
         {
@@ -957,7 +965,9 @@
       "gear_pool": [
         "BREWER_BELT",
         "GRAIN_WRISTBAND",
-        "MOSS_SANDALS"
+        "MOSS_SANDALS",
+        "PURPLE_GOLD_CROWN",
+        "HEAVEN_CRAFT_ARMGUARD"
       ],
       "events": [
         {
@@ -1080,7 +1090,8 @@
       "gear_quality_floor": "EPIC",
       "gear_pool": [
         "FOREST_CROWN",
-        "THORN_GLOVES"
+        "THORN_GLOVES",
+        "PICKED_RELIC_GAUNTLETS"
       ],
       "events": [
         {
@@ -1207,7 +1218,8 @@
       "gear_quality_floor": "LEGENDARY",
       "gear_pool": [
         "HUNTER_VEST",
-        "TIDE_AMULET"
+        "TIDE_AMULET",
+        "THOUSAND_TURN_GIRDLE"
       ],
       "events": [
         {

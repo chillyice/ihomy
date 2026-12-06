@@ -46,15 +46,36 @@ const gearGroupOrder = [
 const groupOfFamily = (family) =>
   family === 'BOX' || family === 'SKIN' ? 'CARRY' : String(family || '').startsWith('TASK_') ? 'TASK' : family
 
+// 工作装备带蓝本工作线(line=技能码):同槽内按线再分组,键形如 HEAD:ALCHEMY;行囊/任务合并组不拆线。
+const groupKeyOf = (piece) => {
+  const family = groupOfFamily(piece.family)
+  return piece.line && family !== 'CARRY' && family !== 'TASK' ? `${family}:${piece.line}` : family
+}
+
 export function groupGearBySlot(rows) {
-  const groups = new Map(gearGroupOrder.map((key) => [key, []]))
+  const order = new Map(gearGroupOrder.map((key, index) => [key, index]))
+  const buckets = new Map()
   const other = []
   for (const piece of rows) {
-    const bucket = groups.get(groupOfFamily(piece.family))
-    if (bucket) bucket.push(piece)
-    else other.push(piece)
+    const key = groupKeyOf(piece)
+    if (!order.has(key.split(':')[0])) {
+      other.push(piece)
+      continue
+    }
+    const bucket = buckets.get(key) || []
+    bucket.push(piece)
+    buckets.set(key, bucket)
   }
-  const out = [...groups].filter(([, pieces]) => pieces.length)
+  // 同槽内先放没登记工作线的混装件,再按工作线码排;槽位顺序仍按 gearGroupOrder
+  const rank = (key) => {
+    const [family, line] = key.split(':')
+    return [order.get(family), line ? 1 : 0, line || '']
+  }
+  const out = [...buckets].sort((a, b) => {
+    const [fa, la, sa] = rank(a[0])
+    const [fb, lb, sb] = rank(b[0])
+    return fa - fb || la - lb || sa.localeCompare(sb)
+  })
   if (other.length) out.push(['OTHER', other])
   return out
 }

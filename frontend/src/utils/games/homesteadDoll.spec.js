@@ -43,6 +43,23 @@ describe('homesteadDoll 纸娃娃布局', () => {
     expect(groupGearBySlot([])).toEqual([])
   })
 
+  it('同槽位按工作线再分组:混装件在前,线按技能码排序,行囊/任务不拆线', () => {
+    const rows = [
+      { family: 'HEAD', line: 'COOKING' },
+      { family: 'HEAD' },
+      { family: 'HEAD', line: 'ALCHEMY' },
+      { family: 'BODY', line: 'SEWING' },
+      { family: 'BOX', line: 'CRAFT' },
+    ]
+    expect(groupGearBySlot(rows)).toEqual([
+      ['HEAD', [rows[1]]],
+      ['HEAD:ALCHEMY', [rows[2]]],
+      ['HEAD:COOKING', [rows[0]]],
+      ['BODY:SEWING', [rows[3]]],
+      ['CARRY', [rows[4]]],
+    ])
+  })
+
   it('14 格与后端 GEAR_SLOTS 一一对应且不重复', () => {
     const codes = DOLL_SLOTS.map((slot) => slot.code)
     expect(new Set(codes).size).toBe(codes.length)

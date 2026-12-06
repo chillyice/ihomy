@@ -36,11 +36,11 @@ class HomesteadContentTest {
         assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
-        assertEquals(513, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件");
+        assertEquals(559, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件 + 第四轮 8 条工作线 40 件与补薄 6 件");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
-        assertEquals(12, CONTENT.dropGear().size(), "每个普通装备家族一件掉落专属");
+        assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
         assertEquals(30, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台 + 5 座第四轮专属场地");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(40, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅");
@@ -141,11 +141,26 @@ class HomesteadContentTest {
             gear.dismantle().forEach(material -> assertNotNull(CONTENT.item(material.item())));
         });
         assertEquals(HomesteadConst.GEAR_FAMILIES.size(), perFamily.size());
+        // 11 个穿戴家族:基础 36 可打造 + 1 件掉落;第四轮新增 8 条工作线各 +4 可打造 +1 掉落,
+        // 补薄 6 件落在 HEAD/BODY/RING。武器 100 可打造 + 1 件旧掉落。
+        Map<String, int[]> expected = Map.ofEntries(
+                Map.entry("WEAPON", new int[]{101, 100}),
+                Map.entry("HEAD", new int[]{44, 42}),
+                Map.entry("BODY", new int[]{39, 38}),
+                Map.entry("WAIST", new int[]{42, 40}),
+                Map.entry("SHOULDER", new int[]{42, 40}),
+                Map.entry("HANDS", new int[]{42, 40}),
+                Map.entry("FEET", new int[]{42, 40}),
+                Map.entry("WRIST", new int[]{42, 40}),
+                Map.entry("RING", new int[]{44, 42}),
+                Map.entry("CHARM", new int[]{42, 40}),
+                Map.entry("NECK", new int[]{37, 36}),
+                Map.entry("CLOAK", new int[]{37, 36}));
         perFamily.forEach((family, count) -> {
-            // 11 个穿戴家族:护具/首饰每族 37 件(36 可打造 + 1 件同档掉落),武器 101 件(100 可打造)
-            boolean weapon = "WEAPON".equals(family);
-            assertEquals(weapon ? 101 : 37, count, "家族件数不符:" + family);
-            assertEquals(weapon ? 100 : 36, craftedPerFamily.getOrDefault(family, 0),
+            int[] want = expected.get(family);
+            assertNotNull(want, "未登记的装备家族:" + family);
+            assertEquals(want[0], count, "家族件数不符:" + family);
+            assertEquals(want[1], craftedPerFamily.getOrDefault(family, 0),
                     "制造蓝本数量不符:" + family);
         });
         // 每个家族九档齐全;护具三流派各 9 件,武器每型每档至少一件

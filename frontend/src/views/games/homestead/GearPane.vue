@@ -308,7 +308,7 @@
             </section>
             <section v-for="[group, pieces] in inventoryGroups" :key="group">
               <h4>
-                {{ groupTitle(group) }} <small>{{ pieces.length }}</small>
+                {{ groupTitle(group, pieces) }} <small>{{ pieces.length }}</small>
               </h4>
               <div class="hs-stock-grid">
                 <button
@@ -727,15 +727,18 @@ const toolTitle = (tool) =>
   ]
     .filter(Boolean)
     .join(' · ')
-/** 库存分组标题:行囊两袋并组、任务三格并组,其余直接用穿戴槽名 */
-const groupTitle = (group) =>
-  group === 'CARRY'
+/** 库存分组标题:工作线组显示「槽位 · 技能」,行囊两袋并组、任务三格并组,其余直接用穿戴槽名 */
+const groupTitle = (group, pieces = []) => {
+  const [family, line] = String(group).split(':')
+  if (line) return [props.slotName(family), pieces.find((piece) => piece.lineName)?.lineName].filter(Boolean).join(' · ')
+  return family === 'CARRY'
     ? t('games.homestead.gear.groups.bag')
-    : group === 'TASK'
+    : family === 'TASK'
       ? t('games.homestead.gear.groups.quest')
-      : group === 'OTHER'
+      : family === 'OTHER'
         ? t('games.homestead.gear.groups.other')
-        : props.slotName(group)
+        : props.slotName(family)
+}
 /** 一件装备只能进自己的槽:武器占主手/副手,行囊占食盒/水囊,其余按蓝本槽位 */
 const itemSlotName = (piece) => {
   if (piece.family === 'WEAPON') return t('games.homestead.gear.slotWeapon')

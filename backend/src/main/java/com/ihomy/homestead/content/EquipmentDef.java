@@ -28,6 +28,7 @@ public record EquipmentDef(
         @JsonProperty("source") String source,
         @JsonProperty("attack_type") AttackType attackType,
         @JsonProperty("school") String school,
+        @JsonProperty("line") String line,
         @JsonProperty("stats") Map<String, Integer> stats,
         @JsonProperty("set") String set,
         @JsonProperty("name") String name,

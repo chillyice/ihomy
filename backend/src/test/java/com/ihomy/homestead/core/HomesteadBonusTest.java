@@ -52,15 +52,16 @@ class HomesteadBonusTest {
 
     @Test
     void gearEnhanceScalesByStep() {
-        HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
+        // 第四轮工作线收窄后草帽只给采集(FORAGE),换用采莓动作验证强化倍率
+        HomesteadBonus.Bonus plain = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 0)), Map.of());
         assertEquals(150, plain.speedBp());
         // 普通装备 +5 为 1.36 倍
-        HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
+        HomesteadBonus.Bonus strong = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 5)), Map.of());
         assertEquals(204, strong.speedBp());
         // 超过上限按上限算(enhance.json 10 级 → (10+3×10)/10 = 4.0×)
-        HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_TWIG"), 0,
+        HomesteadBonus.Bonus clamped = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0,
                 List.of(HomesteadBonus.WornGear.plain("STRAW_HAT", 99)), Map.of());
         assertEquals(600, clamped.speedBp());
     }
@@ -117,11 +118,11 @@ class HomesteadBonusTest {
         // 两件都是 COMMON:按穿戴家族计入磐石套,3 件才触发档位
         assertEquals(Map.of("BASTION", 2), HomesteadBonus.setCounts(CONTENT, two));
         assertEquals(0, HomesteadBonus.setSteps(CONTENT, two).size(), "护具套 3 件才触发");
-        // 套装效果已下线,生活速度只来自蓝本自身:草帽 ALL +150,围裙只给加工 +250
+        // 套装效果已下线,生活速度只来自蓝本自身:草帽已收窄到采集 +150,围裙只给加工 +250
         assertEquals(150, HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, two, Map.of())
                 .speedBp(), "采集动作只吃草帽的 +150");
-        assertEquals(400, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
-                .speedBp(), "加工动作吃草帽 +150 与围裙 +250");
+        assertEquals(250, HomesteadBonus.resolve(CONTENT, CONTENT.action("COOK_RICE"), 0, two, Map.of())
+                .speedBp(), "加工动作只吃围裙 +250(草帽不再跨技能)");
 
         // 9 件近战流派件(武器也算)按 school 计入破军
         List<HomesteadBonus.WornGear> melee = CONTENT.equipment().stream()

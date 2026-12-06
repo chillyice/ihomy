@@ -7220,6 +7220,7 @@ public class HomesteadService {
             view.put("power", def.statPower());
             view.put("attackType", def.attackType());
             view.put("school", def.school());
+            view.put("line", def.line());
             view.put("stats", def.stats());
             view.put("twoHanded", HomesteadHands.twoHanded(def));
             view.put("set", def.set());

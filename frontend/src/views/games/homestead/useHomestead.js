@@ -1338,6 +1338,9 @@ export function useHomestead() {
         name: pickName(def, locale.value),
         family: def.slot,
         school: row.school || def.school || 'COMMON',
+        // 工作线(技能码):同槽位的专属装备按线分组,行囊/任务蓝本没有 line
+        line: def.line || null,
+        lineName: def.line ? skillName(def.line) : '',
         bagTiers,
         carryTier: row.carryTier,
         carryBonusBp: row.carryBonusBp,

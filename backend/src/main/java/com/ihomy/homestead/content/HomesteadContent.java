@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1339,6 +1340,10 @@ public class HomesteadContent {
         Map<String, Map<String, Integer>> schoolPerFamily = new LinkedHashMap<>();
         Map<String, Map<String, Integer>> tierPerFamily = new LinkedHashMap<>();
         Map<String, Integer> attackTypeCount = new LinkedHashMap<>();
+        // 第四轮 §5.3:每件工作装备带显式 line(线编码=技能码),同部位允许多条线并存
+        Map<String, Set<String>> familyLines = new LinkedHashMap<>();
+        Map<String, Set<String>> lineSlots = new LinkedHashMap<>();
+        Map<String, Integer> lineDrops = new LinkedHashMap<>();
         for (EquipmentDef gear : equipment) {
             String family = HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())
                     ? HomesteadConst.CARRY_FAMILY : gear.slot();
@@ -1442,6 +1447,44 @@ public class HomesteadContent {
                     validateEffect("装备 " + gear.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
                 }
             }
+            if (gear.line() != null) {
+                // 工作线:同部位可并存多条线,但每条线只能纯 COMMON、指向本技能,打造档落在 1/37/75/100
+                if (!gear.line().equals(gear.skill())) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                            + " 工作线 " + gear.line() + " 与技能 " + gear.skill() + " 不一致");
+                }
+                if (!EquipmentDef.SCHOOL_COMMON.equals(gear.school())) {
+                    throw new IllegalStateException("homestead content 非法:工作装备 " + gear.code() + " 流派只能是 COMMON");
+                }
+                if (task || carry || "WEAPON".equals(family)) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 不能登记工作线");
+                }
+                String lineKey = gear.line() + "@" + gear.source() + gear.requireLevel();
+                if (!lineSlots.computeIfAbsent(family + "/" + gear.line(), key -> new LinkedHashSet<>()).add(lineKey)) {
+                    throw new IllegalStateException("homestead content 非法:工作线 " + family + "/" + gear.line()
+                            + " 重复的 " + gear.source() + " 档位 " + gear.requireLevel());
+                }
+                if (HomesteadConst.SOURCE_DROP.equals(gear.source())) {
+                    // 掉落件是本门高阶件(新线 100、旧件 75),不进 1/37/75/100 打造档校验
+                    if (gear.requireLevel() < 75) {
+                        throw new IllegalStateException("homestead content 非法:工作线掉落件 " + gear.code() + " 必须是 75 级以上的高阶件");
+                    }
+                    if (lineDrops.merge(family + "/" + gear.line(), 1, Integer::sum) > 1) {
+                        throw new IllegalStateException("homestead content 非法:工作线 " + family + "/" + gear.line()
+                                + " 掉落件超过 1 件");
+                    }
+                } else if (!List.of(1, 37, 75, 100).contains(gear.requireLevel())) {
+                    throw new IllegalStateException("homestead content 非法:工作装备 " + gear.code()
+                            + " 打造档只能是 1/37/75/100");
+                }
+                for (EquipmentDef.EffectDef effect : gear.effects()) {
+                    if (!gear.line().equals(effect.target()) && !EffectKind.TARGET_ALL.equals(effect.target())) {
+                        throw new IllegalStateException("homestead content 非法:工作装备 " + gear.code()
+                                + " 效果目标只能是本技能码或 ALL,实际 " + effect.target());
+                    }
+                }
+                familyLines.computeIfAbsent(family, key -> new LinkedHashSet<>()).add(gear.line());
+            }
             if (gear.requireLevel() < 1 || gear.requireLevel() > maxLevel) {
                 throw new IllegalStateException("homestead content 非法:装备 " + gear.code() + " 等级门槛越界");
             }
@@ -1511,9 +1554,11 @@ public class HomesteadContent {
                 continue;
             }
             int wantCrafted = tiers * EquipmentDef.SCHOOLS.size();
-            if (crafted < wantCrafted || crafted > wantCrafted + 2) {
+            // 每条登记的工作线在网格之外净增最多 4 件打造(旧线占用 COMMON 档位,数量不涨)
+            int workLines = familyLines.getOrDefault(family, Set.of()).size();
+            if (crafted < wantCrafted || crafted > wantCrafted + 2 + 4 * workLines) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 打造档数量应为 "
-                        + wantCrafted + "(+旧版备选)");
+                        + wantCrafted + "(+旧版备选,+" + workLines + " 条工作线)");
             }
             for (String school : EquipmentDef.SCHOOLS) {
                 int n = schools.getOrDefault(school, 0);

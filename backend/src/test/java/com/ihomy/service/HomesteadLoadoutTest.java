@@ -278,7 +278,7 @@ class HomesteadLoadoutTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> stateBonus = (Map<String, Object>) state.get("bonus");
         assertEquals(stateBonus.get("speedBp"), sheetBonus.get("speedBp"), "全局加成与状态快照同口径");
-        assertTrue(((Number) sheetBonus.get("speedBp")).intValue() >= 1_150, "草帽 1.5% + 料理 10%");
+        assertTrue(((Number) sheetBonus.get("speedBp")).intValue() >= 1_000, "料理 10%(草帽已收窄到采集,只计全局加成)");
         assertEquals(state.get("power"), sheet.get("power"));
 
         Map<String, Object> hunt = service.statSheet(USER, 1L, "");
