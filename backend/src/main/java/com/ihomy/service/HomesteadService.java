@@ -151,7 +151,8 @@ public class HomesteadService {
     private static final int AUTO_CARRY_MAX_SEGMENTS = 64;
     /** 自动续用只续「结算里真会用到」的 buff 种类 */
     private static final Set<String> AUTO_CARRY_KINDS = Set.of(
-            EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE, EffectKind.POWER);
+            EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE, EffectKind.RARE_GUARANTEE,
+            EffectKind.POWER);
     /** 单条 buff 的时长上限:多份合成一条,塞不下的份数不消耗 */
     private static final long BUFF_CAP_MS = 24L * 3600_000L;
     /** 一次最多兑换几份(整数点数,无取整套利空间) */

@@ -910,6 +910,26 @@ const BOOSTERS = [
   ['GALE_PILL', '疾风丸', 'Gale Pill', 'BOOSTER', 0, ['SPEED', 'ALL', 1200, 20]],
 ];
 
+/**
+ * 稀有引子(第四轮 §8 F):12 件,采集 6 + 加工 6。
+ * 10 分钟内该技能的稀有掉落必定出现(RARE_GUARANTEE;八维 RARE 仍是概率乘数,封顶 +50%)。
+ * 只从探险商店与技能周常来,不进动作掉落。
+ */
+const PRIMERS = [
+  ['WOOD_RARE_PRIMER', '松烟引子', 'Pine-Smoke Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'WOOD', 10_000, 10]],
+  ['FORAGE_RARE_PRIMER', '百草引子', 'Herb Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'FORAGE', 10_000, 10]],
+  ['FISHING_RARE_PRIMER', '鱼汛引子', 'Shoal Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'FISHING', 10_000, 10]],
+  ['STONE_RARE_PRIMER', '矿脉引子', 'Vein Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'STONE', 10_000, 10]],
+  ['RANCH_RARE_PRIMER', '牧群引子', 'Herd Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'RANCH', 10_000, 10]],
+  ['FARM_RARE_PRIMER', '谷雨引子', 'Grain-Rain Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'FARM', 10_000, 10]],
+  ['COOKING_RARE_PRIMER', '灶火引子', 'Hearth Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'COOKING', 10_000, 10]],
+  ['BREWING_RARE_PRIMER', '酒曲引子', 'Wort Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'BREWING', 10_000, 10]],
+  ['DAIRY_RARE_PRIMER', '乳香引子', 'Cream Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'DAIRY', 10_000, 10]],
+  ['FISHERY_RARE_PRIMER', '盐卤引子', 'Brine Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'FISHERY', 10_000, 10]],
+  ['MILL_RARE_PRIMER', '麦风引子', 'Mill Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'MILL', 10_000, 10]],
+  ['SEWING_RARE_PRIMER', '针脚引子', 'Stitch Primer', 'BOOSTER', 0, ['RARE_GUARANTEE', 'SEWING', 10_000, 10]],
+];
+
 function buildItems() {
   const items = [];
   for (const skill of SKILLS) {
@@ -968,6 +988,10 @@ function buildItems() {
   }
   // 增幅道具(计划 §7.4):消耗 → 限时加成,只从探险商店换
   for (const row of BOOSTERS) {
+    items.push(itemDef(row));
+  }
+  // 稀有引子(第四轮 §8 F):10 分钟内该技能稀有必出,商店与周常获取
+  for (const row of PRIMERS) {
     items.push(itemDef(row));
   }
   return {
@@ -1664,10 +1688,11 @@ function buildBuildings() {
     });
     added++;
   }
-  // 生活技能场地一律吃本门产出(V16.75):原先 11 栋全用同一套木石施工料,与本门工作脱节
+  // 生活技能场地一律吃本门产出(V16.75):原先 11 栋全用同一套木石施工料,与本门工作脱节。
+  // group 场地(1 级摆件等)只有一条建造步,不能被主场地那 10 档配方覆盖。
   let retuned = 0;
   for (const site of file.buildings) {
-    if (!TRADE_SITE_SKILLS.has(site.skill)) {
+    if (!TRADE_SITE_SKILLS.has(site.skill) || site.group) {
       continue;
     }
     site.steps = tradeSiteSteps(site.skill);
@@ -1762,6 +1787,34 @@ const SHOP_RUSH = [
     'Salvage rush: finish the salvage in progress at once.'],
 ];
 
+/** 稀有引子的商店文案(第四轮 §8 F);价格统一 160 点,比同门增幅贵在「必出」 */
+const SHOP_PRIMERS = [
+  ['WOOD_RARE_PRIMER', 160, '点燃松烟引子，10 分钟内拾柴的稀有产出必定掉落。',
+    'Light a pine-smoke primer: woodcutting rares are guaranteed for 10 minutes.'],
+  ['FORAGE_RARE_PRIMER', 160, '百草引子焚起，10 分钟内采撷的稀有产出必定掉落。',
+    'Burn a herb primer: foraging rares are guaranteed for 10 minutes.'],
+  ['FISHING_RARE_PRIMER', 160, '鱼汛引子入水，10 分钟内垂钓的稀有产出必定掉落。',
+    'Cast a shoal primer: fishing rares are guaranteed for 10 minutes.'],
+  ['STONE_RARE_PRIMER', 160, '矿脉引子熏过岩壁，10 分钟内挖矿的稀有产出必定掉落。',
+    'Smoke a vein primer: mining rares are guaranteed for 10 minutes.'],
+  ['RANCH_RARE_PRIMER', 160, '牧群引子引动草场，10 分钟内牧养的稀有产出必定掉落。',
+    'Set a herd primer: ranching rares are guaranteed for 10 minutes.'],
+  ['FARM_RARE_PRIMER', 160, '谷雨引子撒进田垄，10 分钟内田作的稀有产出必定掉落。',
+    'Scatter a grain-rain primer: farming rares are guaranteed for 10 minutes.'],
+  ['COOKING_RARE_PRIMER', 160, '灶火引子送进炉膛，10 分钟内灶台的稀有产出必定掉落。',
+    'Feed a hearth primer: cooking rares are guaranteed for 10 minutes.'],
+  ['BREWING_RARE_PRIMER', 160, '酒曲引子拌入粮醅，10 分钟内酿坊的稀有产出必定掉落。',
+    'Stir in a wort primer: brewing rares are guaranteed for 10 minutes.'],
+  ['DAIRY_RARE_PRIMER', 160, '乳香引子悬在乳坊，10 分钟内乳坊的稀有产出必定掉落。',
+    'Hang a cream primer: dairy rares are guaranteed for 10 minutes.'],
+  ['FISHERY_RARE_PRIMER', 160, '盐卤引子下缸，10 分钟内鱼作的稀有产出必定掉落。',
+    'Drop a brine primer: fish-curing rares are guaranteed for 10 minutes.'],
+  ['MILL_RARE_PRIMER', 160, '麦风引子催动风车，10 分钟内磨坊的稀有产出必定掉落。',
+    'Spin a mill primer: milling rares are guaranteed for 10 minutes.'],
+  ['SEWING_RARE_PRIMER', 160, '针脚引子穿上线脚，10 分钟内缝纫的稀有产出必定掉落。',
+    'Thread a stitch primer: sewing rares are guaranteed for 10 minutes.'],
+];
+
 /** 商店是手写档:只补缺失条目,不动已有宝箱与兑换(计划 §7.4 只从探险商店换) */
 function buildShops(items) {
   const byCode = new Map(items.items.map((i) => [i.code, i]));
@@ -1794,7 +1847,7 @@ function buildShops(items) {
     known.add(code);
     added++;
   }
-  for (const [item, points, desc, descEn] of [...SHOP_MAINTENANCE, ...SHOP_RUSH]) {
+  for (const [item, points, desc, descEn] of [...SHOP_MAINTENANCE, ...SHOP_RUSH, ...SHOP_PRIMERS]) {
     const code = `ITEM_${item}`;
     if (known.has(code)) {
       continue;
@@ -1937,8 +1990,8 @@ function main() {
       throw new Error(`商店 ${row.code} 指向未知物品 ${row.item}`);
     }
   }
-  // 增幅道具都要能换到,否则内容里就是死物
-  for (const [item] of BOOSTERS) {
+  // 增幅道具与稀有引子都要能换到,否则内容里就是死物
+  for (const [item] of [...BOOSTERS, ...PRIMERS]) {
     if (!shops.file.shop.some((s) => s.item === item)) {
       throw new Error(`增幅道具 ${item} 没有获取途径`);
     }

@@ -82,5 +82,7 @@ public record ItemDef(
         public static final String KIND_SELL_BONUS = "SELL_BONUS";
         /** 保养件专用:修具时给的磨损减速,不参与料理加成结算(第四轮 §8 A) */
         public static final String KIND_WEAR_GUARD = "WEAR_GUARD";
+        /** 稀有引子专用:生效期间该技能稀有必出(第四轮 §8 F),不是八维 RARE 的概率加成 */
+        public static final String KIND_RARE_GUARANTEE = "RARE_GUARANTEE";
     }
 }

@@ -821,11 +821,16 @@ export function useHomestead() {
     const stats = []
     if (def.buff)
       stats.push(
-        t('games.homestead.buffText', {
-          kind: targetLabel(def.buff.target) + ' · ' + t('games.homestead.buffKind.' + def.buff.kind),
-          p: bpToPercent(def.buff.bp),
-          m: def.buff.minutes,
-        }),
+        def.buff.kind === 'RARE_GUARANTEE'
+          ? t('games.homestead.rareGuaranteeText', {
+              target: targetLabel(def.buff.target),
+              m: def.buff.minutes,
+            })
+          : t('games.homestead.buffText', {
+              kind: targetLabel(def.buff.target) + ' · ' + t('games.homestead.buffKind.' + def.buff.kind),
+              p: bpToPercent(def.buff.bp),
+              m: def.buff.minutes,
+            }),
       )
     if (Number(def.expectedHours) > 0) stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
     if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
@@ -928,11 +933,16 @@ export function useHomestead() {
             buffText: buff
               ? buff.kind === 'WEAR_GUARD'
                 ? t('games.homestead.wearGuardText', { p: bpToPercent(buff.bp), m: buff.minutes })
-                : t('games.homestead.buffText', {
-                    kind: t('games.homestead.buffKind.' + buff.kind),
-                    p: bpToPercent(buff.bp),
-                    m: buff.minutes,
-                  })
+                : buff.kind === 'RARE_GUARANTEE'
+                  ? t('games.homestead.rareGuaranteeText', {
+                      target: targetLabel(buff.target),
+                      m: buff.minutes,
+                    })
+                  : t('games.homestead.buffText', {
+                      kind: t('games.homestead.buffKind.' + buff.kind),
+                      p: bpToPercent(buff.bp),
+                      m: buff.minutes,
+                    })
               : '',
           }
         }),

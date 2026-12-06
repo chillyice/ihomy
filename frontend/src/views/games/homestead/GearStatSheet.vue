@@ -137,7 +137,10 @@ const sourceRows = computed(() => {
   for (const buff of props.buffRows) {
     rows.push({
       label: buff.name,
-      value: t('games.homestead.effect.' + buff.kind, { p: percent(buff.bp) }) + ' · ' + buff.leftText,
+      value:
+        buff.kind === 'RARE_GUARANTEE'
+          ? t('games.homestead.buffKind.RARE_GUARANTEE') + ' · ' + buff.leftText
+          : t('games.homestead.effect.' + buff.kind, { p: percent(buff.bp) }) + ' · ' + buff.leftText,
     })
   }
   for (const set of props.setRows) {

@@ -1894,7 +1894,7 @@ public class HomesteadContent {
                         throw new IllegalStateException("homestead content 非法:周常奖励引用未知物品 " + target.item());
                     }
                     if (!ItemDef.CAT_BOOSTER.equals(reward.category()) || reward.buff() == null
-                            || !EffectKind.RARE.equals(reward.buff().kind())
+                            || !EffectKind.RARE_GUARANTEE.equals(reward.buff().kind())
                             || !target.skill().equals(reward.buff().target())) {
                         throw new IllegalStateException("homestead content 非法:周常奖励应是本技能的稀有引子 "
                                 + target.item());
@@ -1925,7 +1925,7 @@ public class HomesteadContent {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
                 EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
                 EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE,
-                EffectKind.WEAR_GUARD);
+                EffectKind.WEAR_GUARD, EffectKind.RARE_GUARANTEE);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }
@@ -1940,6 +1940,11 @@ public class HomesteadContent {
         }
         if (EffectKind.HEAL.equals(kind) && !EffectKind.TARGET_COMBAT.equals(target)) {
             throw new IllegalStateException("homestead content 非法:" + where + " HEAL 只能配战斗");
+        }
+        // 稀有引子必须点名一门具体技能,且 bp 固定 10000(语义是「必出」,不是概率加成)
+        if (EffectKind.RARE_GUARANTEE.equals(kind)
+                && (target == null || !skillByCode.containsKey(target) || bp != HomesteadConst.BP_BASE)) {
+            throw new IllegalStateException("homestead content 非法:" + where + " RARE_GUARANTEE 需点名技能且 bp=10000");
         }
         switch (kind) {
             case EffectKind.OFFLINE_CAP -> {

@@ -333,7 +333,9 @@ public final class HomesteadEngine {
                         }
                     }
 
-                    // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
+                    // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底。
+                    // 八维 RARE 是概率乘数(+50% 封顶);稀有引子(RARE_GUARANTEE)生效时仍按 100% 掷。
+                    boolean rareGuaranteed = HomesteadBonus.guaranteesRare(in.buffs(), action.skill(), skillKind, cursor);
                     for (ActionDef.RareDrop rare : action.rares()) {
                         if (rare == null || rare.item() == null || rare.item().isBlank()) {
                             continue;
@@ -341,6 +343,12 @@ public final class HomesteadEngine {
                         int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
                         if (ppm <= 0) {
                             continue;
+                        }
+                        if (rareGuaranteed) {
+                            ppm = 1_000_000;
+                        } else if (eff.rareBp() > 0) {
+                            ppm = (int) Math.min(1_000_000L,
+                                    (long) ppm * (HomesteadConst.BP_BASE + eff.rareBp()) / HomesteadConst.BP_BASE);
                         }
                         String code = rare.item();
                         long draw = derived(repRoll, SALT_RARE, rareIndex);

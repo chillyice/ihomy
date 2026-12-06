@@ -29,6 +29,11 @@ public final class EffectKind {
     public static final String TASK_DAMAGE = "TASK_DAMAGE";
     /** 磨损守卫:保养件修具后给对应技能一段磨损减速(5000=磨损 −50%,第四轮 §8 A) */
     public static final String WEAR_GUARD = "WEAR_GUARD";
+    /**
+     * 稀有必出:引子生效期间该技能的稀有掉率按 100% 算(第四轮 §8 F)。
+     * 不走 RARE —— 八维的 RARE 是概率乘数(封顶 +50%),保证语义单独一类,便于前端文案区分。
+     */
+    public static final String RARE_GUARANTEE = "RARE_GUARANTEE";
 
     public static final String TARGET_GATHER = "GATHER";
     public static final String TARGET_PROCESS = "PROCESS";

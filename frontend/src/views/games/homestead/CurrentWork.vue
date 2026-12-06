@@ -133,7 +133,9 @@
           {{
             buff.kind === 'WEAR_GUARD'
               ? $t('games.homestead.buffKind.WEAR_GUARD') + ' −' + bpToPercent(buff.bp) + '%'
-              : $t('games.homestead.buffKind.' + buff.kind) + ' +' + bpToPercent(buff.bp) + '%'
+              : buff.kind === 'RARE_GUARANTEE'
+                ? $t('games.homestead.buffKind.RARE_GUARANTEE')
+                : $t('games.homestead.buffKind.' + buff.kind) + ' +' + bpToPercent(buff.bp) + '%'
           }}
           <em>{{ buff.leftText }}</em>
         </span>

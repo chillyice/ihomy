@@ -1915,6 +1915,138 @@
       "points": 50,
       "item": "SALVAGE_RUSH",
       "qty": 1
+    },
+    {
+      "code": "ITEM_WOOD_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "松烟引子",
+      "name_en": "Pine-Smoke Primer",
+      "desc": "点燃松烟引子，10 分钟内拾柴的稀有产出必定掉落。",
+      "desc_en": "Light a pine-smoke primer: woodcutting rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "WOOD_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_FORAGE_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "百草引子",
+      "name_en": "Herb Primer",
+      "desc": "百草引子焚起，10 分钟内采撷的稀有产出必定掉落。",
+      "desc_en": "Burn a herb primer: foraging rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "FORAGE_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_FISHING_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "鱼汛引子",
+      "name_en": "Shoal Primer",
+      "desc": "鱼汛引子入水，10 分钟内垂钓的稀有产出必定掉落。",
+      "desc_en": "Cast a shoal primer: fishing rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "FISHING_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_STONE_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "矿脉引子",
+      "name_en": "Vein Primer",
+      "desc": "矿脉引子熏过岩壁，10 分钟内挖矿的稀有产出必定掉落。",
+      "desc_en": "Smoke a vein primer: mining rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "STONE_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_RANCH_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "牧群引子",
+      "name_en": "Herd Primer",
+      "desc": "牧群引子引动草场，10 分钟内牧养的稀有产出必定掉落。",
+      "desc_en": "Set a herd primer: ranching rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "RANCH_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_FARM_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "谷雨引子",
+      "name_en": "Grain-Rain Primer",
+      "desc": "谷雨引子撒进田垄，10 分钟内田作的稀有产出必定掉落。",
+      "desc_en": "Scatter a grain-rain primer: farming rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "FARM_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_COOKING_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "灶火引子",
+      "name_en": "Hearth Primer",
+      "desc": "灶火引子送进炉膛，10 分钟内灶台的稀有产出必定掉落。",
+      "desc_en": "Feed a hearth primer: cooking rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "COOKING_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_BREWING_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "酒曲引子",
+      "name_en": "Wort Primer",
+      "desc": "酒曲引子拌入粮醅，10 分钟内酿坊的稀有产出必定掉落。",
+      "desc_en": "Stir in a wort primer: brewing rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "BREWING_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_DAIRY_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "乳香引子",
+      "name_en": "Cream Primer",
+      "desc": "乳香引子悬在乳坊，10 分钟内乳坊的稀有产出必定掉落。",
+      "desc_en": "Hang a cream primer: dairy rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "DAIRY_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_FISHERY_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "盐卤引子",
+      "name_en": "Brine Primer",
+      "desc": "盐卤引子下缸，10 分钟内鱼作的稀有产出必定掉落。",
+      "desc_en": "Drop a brine primer: fish-curing rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "FISHERY_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_MILL_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "麦风引子",
+      "name_en": "Mill Primer",
+      "desc": "麦风引子催动风车，10 分钟内磨坊的稀有产出必定掉落。",
+      "desc_en": "Spin a mill primer: milling rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "MILL_RARE_PRIMER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_SEWING_RARE_PRIMER",
+      "kind": "ITEM",
+      "name": "针脚引子",
+      "name_en": "Stitch Primer",
+      "desc": "针脚引子穿上线脚，10 分钟内缝纫的稀有产出必定掉落。",
+      "desc_en": "Thread a stitch primer: sewing rares are guaranteed for 10 minutes.",
+      "points": 160,
+      "item": "SEWING_RARE_PRIMER",
+      "qty": 1
     }
   ]
 }

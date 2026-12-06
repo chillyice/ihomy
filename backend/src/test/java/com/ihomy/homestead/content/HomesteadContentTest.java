@@ -32,7 +32,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(544, CONTENT.items().size(), "443 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
+        assertEquals(556, CONTENT.items().size(), "443 主表 + 46 技能书 + 54 地区特产 + 任务水晶 + 12 稀有引子");
         assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
@@ -43,7 +43,7 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
         assertEquals(49, CONTENT.buildings().size(), "30 座可升级场地 + 19 座 1 级工坊摆件");
         assertEquals(10, CONTENT.regions().size());
-        assertEquals(47, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急");
+        assertEquals(59, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急 + 12 引子");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
@@ -736,7 +736,8 @@ class HomesteadContentTest {
                             ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
                             ItemDef.BuffDef.KIND_EFFICIENCY, ItemDef.BuffDef.KIND_SAVE,
                             ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL,
-                            ItemDef.BuffDef.KIND_SELL_BONUS, ItemDef.BuffDef.KIND_WEAR_GUARD).contains(buff.kind()),
+                            ItemDef.BuffDef.KIND_SELL_BONUS, ItemDef.BuffDef.KIND_WEAR_GUARD,
+                            ItemDef.BuffDef.KIND_RARE_GUARANTEE).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
                             EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE,

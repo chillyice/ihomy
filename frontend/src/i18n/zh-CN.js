@@ -2199,6 +2199,7 @@ export default {
       buffNone: '没有生效中的加成',
       buffText: '{kind} +{p}% · 每份 {m} 分钟',
       wearGuardText: '磨损 −{p}% · {m} 分钟',
+      rareGuaranteeText: '{target} · 稀有必出 · {m} 分钟',
       buffLeft: '剩 {m}:{s}',
       buffKind: {
         SPEED: '速度',
@@ -2210,6 +2211,7 @@ export default {
         POWER: '战力',
         HEAL: '回血',
         WEAR_GUARD: '磨损守卫',
+        RARE_GUARANTEE: '稀有必出',
       },
       effectTarget: { ALL: '全部', GATHER: '采集', PROCESS: '加工', COMBAT: '战斗', REFINE: '精炼', SERVICE: '服务' },
       battleKind: { NORMAL: '寻常', ELITE: '强敌', BOSS: '首领' },

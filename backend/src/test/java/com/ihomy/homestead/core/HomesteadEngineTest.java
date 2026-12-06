@@ -2,6 +2,7 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
+import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.HomesteadContent;
 import org.junit.jupiter.api.Test;
 
@@ -134,6 +135,46 @@ class HomesteadEngineTest {
         assertTrue(pity > n, "这个窗口不该触发保底,考的是逐次掷点");
         assertEquals(rareHits("FELL_PINE", 0, n, rare.chancePpm(), 0),
                 r.gained().getOrDefault(rare.item(), 0L));
+    }
+
+    @Test
+    void rareGuaranteeDropsOnePerCompletion() {
+        // 稀有引子生效:该技能每次完成都带稀有(不再看 ppm)
+        ActionDef action = CONTENT.action("PICK_TWIG");
+        ActionDef.RareDrop rare = action.rares().get(0);
+        HomesteadBonus.BuffSpan buff = new HomesteadBonus.BuffSpan(
+                EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 600_000);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                HomesteadBonus.NONE, List.of(buff), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
+        assertTrue(r.completions() > 0);
+        assertEquals(r.completions(), r.gained().getOrDefault(rare.item(), 0L));
+    }
+
+    @Test
+    void rareGuaranteeIsPerSkillAndHonoursExpiry() {
+        ActionDef action = CONTENT.action("PICK_TWIG");
+        ActionDef.RareDrop rare = action.rares().get(0);
+        // 别的技能的引子对本门无效:仍按普通 ppm 掷点
+        HomesteadBonus.BuffSpan otherSkill = new HomesteadBonus.BuffSpan(
+                EffectKind.RARE_GUARANTEE, "STONE", 10_000, T0 + 600_000);
+        HomesteadEngine.SettleResult plain = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                HomesteadBonus.NONE, List.of(otherSkill), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
+        assertEquals(rareHits("PICK_TWIG", 0, plain.completions(), rare.chancePpm(), 0),
+                plain.gained().getOrDefault(rare.item(), 0L));
+
+        // 引子 6 秒后到期:前 2 次必出,之后回到正常掷点
+        HomesteadBonus.BuffSpan expiring = new HomesteadBonus.BuffSpan(
+                EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 6_000);
+        HomesteadEngine.SettleResult split = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                HomesteadBonus.NONE, List.of(expiring), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
+        long guaranteed = 2;
+        assertTrue(split.completions() > guaranteed);
+        long naturalAfter = rareHits("PICK_TWIG", 0, split.completions(), rare.chancePpm(), 0)
+                - rareHits("PICK_TWIG", 0, guaranteed, rare.chancePpm(), 0);
+        assertEquals(guaranteed + naturalAfter, split.gained().getOrDefault(rare.item(), 0L));
     }
 
     @Test

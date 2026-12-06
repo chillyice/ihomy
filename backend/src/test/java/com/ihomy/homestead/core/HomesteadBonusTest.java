@@ -2,6 +2,7 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.CombatStat;
+import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.GearSetDef;
 import com.ihomy.homestead.content.HomesteadContent;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -242,6 +244,20 @@ class HomesteadBonusTest {
                 new HomesteadBonus.BuffSpan("SPEED", "ALCHEMY", 1200, NOW + 60_000));
         assertEquals(1200, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "ALCHEMY", "REFINE", perSkill, NOW).speedBp());
         assertEquals(0, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "SMITH", "REFINE", perSkill, NOW).speedBp());
+    }
+
+    @Test
+    void rareGuaranteeOnlyCoversItsOwnSkillWhileActive() {
+        List<HomesteadBonus.BuffSpan> buffs = List.of(
+                new HomesteadBonus.BuffSpan(EffectKind.RARE_GUARANTEE, "WOOD", 10_000, NOW + 60_000));
+        assertTrue(HomesteadBonus.guaranteesRare(buffs, "WOOD", "GATHER", NOW));
+        assertFalse(HomesteadBonus.guaranteesRare(buffs, "FORAGE", "GATHER", NOW), "引子按技能码定向");
+        assertFalse(HomesteadBonus.guaranteesRare(buffs, "WOOD", "GATHER", NOW + 60_000), "到期即失效");
+        assertFalse(HomesteadBonus.guaranteesRare(List.of(), "WOOD", "GATHER", NOW));
+        // 八维 RARE 只是概率加成(封顶 +50%),不算「必出」
+        assertFalse(HomesteadBonus.guaranteesRare(List.of(
+                new HomesteadBonus.BuffSpan(EffectKind.RARE, "WOOD", 10_000, NOW + 60_000)),
+                "WOOD", "GATHER", NOW));
     }
 
     @Test

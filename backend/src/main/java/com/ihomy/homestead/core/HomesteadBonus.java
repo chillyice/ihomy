@@ -808,6 +808,25 @@ public final class HomesteadBonus {
         return out.plus(new Bonus(speed, xp, yield, rare, efficiency, save, sell, 0, power, 0, 0)).capped();
     }
 
+    /**
+     * 稀有引子是否覆盖这一步(第四轮 §8 F)。
+     * 引子 buff 是 {@link EffectKind#RARE_GUARANTEE} + 技能码 target,生效/起始判断与 {@link #withBuffs} 同一套口径。
+     */
+    public static boolean guaranteesRare(List<BuffSpan> buffs, String skillCode, String skillKind, long at) {
+        if (buffs == null || buffs.isEmpty()) {
+            return false;
+        }
+        for (BuffSpan buff : buffs) {
+            if (buff == null || buff.expireAt() <= at || buff.startAt() > at) {
+                continue;
+            }
+            if (EffectKind.RARE_GUARANTEE.equals(buff.kind()) && matches(buff.target(), skillCode, skillKind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 品质倍率(未知/空按 100%) */
     public static int qualityBp(HomesteadContent content, String quality) {
         RarityDef rarity = content == null || quality == null ? null : content.rarity(quality);

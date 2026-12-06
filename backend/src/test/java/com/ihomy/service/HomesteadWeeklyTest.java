@@ -124,6 +124,8 @@ class HomesteadWeeklyTest {
 
         verify(items).insert(org.mockito.ArgumentMatchers.argThat(
                 (HomesteadItem item) -> "TASK_CRYSTAL".equals(item.getItemCode()) && item.getQty() == 2L));
+        verify(items).insert(org.mockito.ArgumentMatchers.argThat(
+                (HomesteadItem item) -> "WOOD_RARE_PRIMER".equals(item.getItemCode()) && item.getQty() == 1L));
         HomesteadWeekly claimed = captorRow();
         assertEquals(1, claimed.getClaimed());
         @SuppressWarnings("unchecked")
@@ -131,7 +133,7 @@ class HomesteadWeeklyTest {
         assertEquals("WOOD", receipt.get("skill"));
         assertEquals(320, receipt.get("xp"));
         assertEquals(2, receipt.get("crystal"));
-        assertNull(receipt.get("item"), "P7 周常还不带引子(引子随 P8 补齐)");
+        assertEquals("WOOD_RARE_PRIMER", receipt.get("item"), "P8 起周常带回本门稀有引子");
     }
 
     @Test

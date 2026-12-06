@@ -2245,6 +2245,7 @@ export default {
       buffNone: 'No buffs active',
       buffText: '{kind} +{p}% · {m} min per serving',
       wearGuardText: 'Wear −{p}% · {m} min',
+      rareGuaranteeText: '{target} · rares guaranteed · {m} min',
       buffLeft: '{m}:{s} left',
       buffKind: {
         SPEED: 'Speed',
@@ -2256,6 +2257,7 @@ export default {
         POWER: 'Power',
         HEAL: 'Healing',
         WEAR_GUARD: 'Wear guard',
+        RARE_GUARANTEE: 'Rares guaranteed',
       },
       effectTarget: { ALL: 'All', GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining', SERVICE: 'Services' },
       battleKind: { NORMAL: 'Common', ELITE: 'Elite', BOSS: 'Boss' },
