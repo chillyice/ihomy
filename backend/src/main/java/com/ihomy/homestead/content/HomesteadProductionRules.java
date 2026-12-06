@@ -32,6 +32,9 @@ final class HomesteadProductionRules {
         Set<String> crafted = new HashSet<>();
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM", QuestDef.TASK_CRYSTAL));
+        // 保养件/加急券的用途在服务端(修具入口与服务加急),不进任何动作配方
+        used.addAll(HomesteadConst.MAINTENANCE_CODES);
+        used.addAll(HomesteadConst.RUSH_CODES);
 
         for (ActionDef action : content.actions()) {
             if (action.inputs().isEmpty()) collect(raw, action.yields());

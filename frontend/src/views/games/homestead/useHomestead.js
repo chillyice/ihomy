@@ -922,15 +922,17 @@ export function useHomestead() {
             swapNames: (def.swapPool || []).map(itemName),
             conversionRateBp: row.conversionRateBp,
             bargainRateBp: row.bargainRateBp,
-            consumable: !!buff,
+            consumable: !!buff && def.category !== 'REPAIR',
             serviceSkill: def.serviceSkill,
             redeemTargets: (def.redeemTargets || []).map((code) => ({ code, name: itemName(code) })),
             buffText: buff
-              ? t('games.homestead.buffText', {
-                  kind: t('games.homestead.buffKind.' + buff.kind),
-                  p: bpToPercent(buff.bp),
-                  m: buff.minutes,
-                })
+              ? buff.kind === 'WEAR_GUARD'
+                ? t('games.homestead.wearGuardText', { p: bpToPercent(buff.bp), m: buff.minutes })
+                : t('games.homestead.buffText', {
+                    kind: t('games.homestead.buffKind.' + buff.kind),
+                    p: bpToPercent(buff.bp),
+                    m: buff.minutes,
+                  })
               : '',
           }
         }),
@@ -1067,6 +1069,9 @@ export function useHomestead() {
       const rate = Number(row.enhanceRate) || 0
       const maxEnhance = (enhanceMeta.value.levels || []).length
       const repairCost = wornDown > 0 ? repairCostOf(enhance) : 0
+      // 保养件(磨刀石/护具油/炉膛灰):有库存时修具优先消耗它,修掉 1 级并挂 30 分钟磨损守卫
+      const maintainItem = row.maintainItem || ''
+      const maintainQty = Number(row.maintainQty) || 0
       return {
         code: tool.code,
         skill: tool.skill,
@@ -1111,8 +1116,15 @@ export function useHomestead() {
         enhanceCost: enhanceMeta.value.levels[enhance],
         enhanceLackText: lackTextOf(costGap(enhanceMeta.value.levels[enhance], coins.value, inventory.value)),
         repairCost,
-        canRepair: wornDown > 0 && repairCost > 0 && repairStoneQty.value >= repairCost,
-        repairHint: wornDown > 0 ? t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value }) : '',
+        maintainItem,
+        maintainQty,
+        canRepair: wornDown > 0 && repairCost > 0 && (maintainQty > 0 || repairStoneQty.value >= repairCost),
+        repairHint:
+          wornDown > 0
+            ? maintainQty > 0
+              ? t('games.homestead.enhance.repairMaintainHint', { name: itemName(maintainItem), n: maintainQty })
+              : t('games.homestead.enhance.repairHint', { n: repairCost, have: repairStoneQty.value })
+            : '',
         crowned: !!row.crowned,
         // 工具也是装备:穿在哪格('WEAPON'/'OFF_HAND'),没穿为空
         wornSlot: row.wornSlot || '',
@@ -1665,7 +1677,8 @@ export function useHomestead() {
       row.claimable = !!quest.claimable
       row.remaining = Number(slot.remaining) || 0
       row.runs = Number(slot.runs) || 0
-      row.goable = row.state === 'ACTIVE' && !row.claimable && row.runs > 0 && !!row.action
+      // 前往按钮常驻:材料不够等条件不满足(runs=0)时也要能过去看缺口,预填次数才按 runs 收窄
+      row.goable = row.state === 'ACTIVE' && !row.claimable && !!row.action
       row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
       row.targetText = questTargetText(quest)
       row.rewardText = t('games.homestead.quest.rewardLine', {
@@ -2434,7 +2447,25 @@ export function useHomestead() {
     const res = await runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials, minProtectLevel))
     if (res) noticeStarted('ENHANCE', tool.name, serviceEtaMs('ENHANCE', tool.tier, 1))
   }
-  const repairTool = (tool) => runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
+  const repairTool = async (tool) => {
+    const res = await runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
+    // 保养件修具:回执带 maintain,提示用的是哪一件并说清磨损守卫已挂上
+    const maintain = res?.enhance?.maintain
+    if (maintain) ElMessage.info(t('games.homestead.enhance.repairMaintainDone', { name: itemName(maintain) }))
+    return res
+  }
+  /** 服务加急券:按在途服务的门类自动挑券,一张立刻完成当前这一件 */
+  const RUSH_TICKETS = { CONVERT: 'CONVERT_RUSH', TRADE: 'TRADE_RUSH', ENHANCE: 'ENHANCE_RUSH', SALVAGE: 'SALVAGE_RUSH' }
+  const rushTicket = computed(() => {
+    const code = RUSH_TICKETS[serviceJob.value?.kind]
+    if (!code) return null
+    return { code, qty: inventory.value[code] || 0, name: itemName(code) }
+  })
+  const rushService = async () => {
+    const kind = serviceJob.value?.kind
+    if (!kind || !RUSH_TICKETS[kind]) return null
+    return runOp((key) => homesteadApi.rushService(kind, key))
+  }
   /** 穿上:按蓝本家族自动落到空格(戒指先左手再右手),不需要先选槽 */
   const wearGear = (row, slot = '') => runOp((key) => homesteadApi.wear(slot, row.id, key))
   /** 穿工具(工具也是装备):主手工具落 WEAPON、副手工具落 OFF_HAND,同格武器自动卸下 */
@@ -3109,6 +3140,8 @@ export function useHomestead() {
     repairGear,
     enhanceToolRow,
     repairTool,
+    rushTicket,
+    rushService,
     wearGear,
     wearTool,
     unwearTool,

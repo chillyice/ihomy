@@ -31,10 +31,11 @@ class HomesteadServiceJobTest {
     private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
     private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
     private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
+    private final HomesteadBuffMapper buffs = mock(HomesteadBuffMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
             tools, gears, wear, mock(HomesteadBuildingMapper.class),
-            mock(HomesteadBuffMapper.class), outfits, mock(HomesteadExpeditionMapper.class),
+            buffs, outfits, mock(HomesteadExpeditionMapper.class),
             rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
             redis, mock(PointsService.class), new ObjectMapper());
@@ -182,6 +183,59 @@ class HomesteadServiceJobTest {
         @SuppressWarnings("unchecked")
         var gearView = ((List<Map<String, Object>>) state.get("gear")).get(0);
         assertEquals(0, gearView.get("ascendMaterials"), "任务装备升阶不用垫子");
+    }
+
+    @Test
+    void maintenanceItemRepairsToolWithoutStonesAndGrantsWearGuard() {
+        var toolRow = new com.ihomy.entity.HomesteadTool();
+        toolRow.setToolCode("T_CRAFT");
+        toolRow.setTier(1);
+        toolRow.setEnhance(1);
+        toolRow.setWornLevel(3);
+        toolRow.setWear(0);
+        when(tools.selectList(any())).thenReturn(List.of(toolRow));
+        var grindstone = new HomesteadItem();
+        grindstone.setItemCode("GRINDSTONE");
+        grindstone.setQty(2L);
+        when(items.selectList(any())).thenReturn(List.of(grindstone));
+
+        var out = service.repairEnhance(USER, 1L, "TOOL", "T_CRAFT", null);
+
+        @SuppressWarnings("unchecked")
+        var attempt = (Map<String, Object>) out.get("enhance");
+        assertEquals(0, ((Number) attempt.get("stones")).intValue(), "有保养件就不再收修具石");
+        assertEquals("GRINDSTONE", attempt.get("maintain"));
+        assertEquals(2, toolRow.getEnhance());
+        assertEquals(1L, grindstone.getQty());
+        var captured = org.mockito.ArgumentCaptor.forClass(com.ihomy.entity.HomesteadBuff.class);
+        verify(buffs).insert(captured.capture());
+        assertEquals("WEAR_GUARD", captured.getValue().getKind());
+        assertEquals("PROCESS", captured.getValue().getTarget());
+        assertEquals(5000, captured.getValue().getBp());
+        assertNotNull(captured.getValue().getExpireAt());
+    }
+
+    @Test
+    void rushTicketFinishesOnePieceAndKeepsTheQueue() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(10L);
+        var ticket = new HomesteadItem();
+        ticket.setItemCode("TRADE_RUSH");
+        ticket.setQty(2L);
+        when(items.selectList(any())).thenReturn(List.of(wood, ticket));
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.rushService(USER, 1L, "SALVAGE", null), "券只能用在同一门服务上");
+
+        var out = service.rushService(USER, 1L, "TRADE", null);
+
+        assertEquals(1, slot().job().done(), "只做完当前这一件");
+        assertEquals(1L, ticket.getQty());
+        assertEquals(9L, wood.getQty());
+        @SuppressWarnings("unchecked")
+        var rush = (Map<String, Object>) out.get("rush");
+        assertEquals("TRADE_RUSH", rush.get("ticket"));
     }
 
     private HomesteadService.ServiceSlot slot() {

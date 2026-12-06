@@ -846,6 +846,22 @@ const SUPPLIES = [
   ['LAMP_OIL', '灯油', 'Lamp Oil', 'SUPPLY', 3],
   ['TALISMAN_PAPER', '符纸', 'Talisman Paper', 'SUPPLY', 28],
   ['POTION', '药剂', 'Elixir', 'SUPPLY', 12],
+  // 第四轮 §8 B:服务加急券,一张顶当前在做的 1 件(不是整批)
+  ['CONVERT_RUSH', '换物加急签', 'Swap Rush Slip', 'SUPPLY', 0],
+  ['TRADE_RUSH', '商号加急帖', 'Guild Rush Notice', 'SUPPLY', 0],
+  ['ENHANCE_RUSH', '淬火加急符', 'Quench Rush Talisman', 'SUPPLY', 0],
+  ['SALVAGE_RUSH', '拆解加急单', 'Salvage Rush Order', 'SUPPLY', 0],
+];
+
+/**
+ * 工具保养件(第四轮 §8 A):REPAIR 类,修具时优先于修具石消耗一件,
+ * 修掉 1 级磨损并给该工具所属技能 30 分钟「磨损 −50%」(WEAR_GUARD)。
+ * 磨刀石对木作/精工通用,配对表在 HomesteadConst.MAINTENANCE_SKILLS。
+ */
+const MAINTENANCE_ITEMS = [
+  ['GRINDSTONE', '磨刀石', 'Grindstone', 'REPAIR', 0, ['WEAR_GUARD', 'PROCESS', 5_000, 30]],
+  ['GEAR_OIL', '护具油', 'Gear Oil', 'REPAIR', 0, ['WEAR_GUARD', 'SEWING', 5_000, 30]],
+  ['HEARTH_ASH', '炉膛灰', 'Hearth Ash', 'REPAIR', 0, ['WEAR_GUARD', 'ALCHEMY', 5_000, 30]],
 ];
 
 /** 强化配套(计划 §9.7):淬石洗练、护符保级;只从精工淬火与兑换所来,不上架 */
@@ -940,6 +956,10 @@ function buildItems() {
   });
   // 弹药耗材(计划 §7.1):只作战斗动作的 inputs,不卖钱、不能吃
   for (const row of SUPPLIES) {
+    items.push(itemDef(row));
+  }
+  // 工具保养件(第四轮 §8 A):REPAIR 类 + WEAR_GUARD buff,修具时优先消耗
+  for (const row of MAINTENANCE_ITEMS) {
     items.push(itemDef(row));
   }
   // 强化配套(计划 §9.7):淬石洗练、护符保级,都不上架商店
@@ -1677,6 +1697,26 @@ const SHOP_SUPPLIES = [
   ['ITEM_POTION', 'POTION', 3, 30, '现成的药剂，打硬仗前先备着。', 'Ready-made elixirs for a hard fight.'],
 ];
 
+/** 保养件与加急券也走探险商店兜底(第四轮 §8 A/B) */
+const SHOP_MAINTENANCE = [
+  ['GRINDSTONE', 45, '修木作/精工工具时优先消耗，修掉一级磨损并护住半小时。',
+    'Spent first when repairing woodwork or craft tools: mends one wear level and guards for half an hour.'],
+  ['GEAR_OIL', 45, '缝纫工具保养，修一级磨损并护住半小时。',
+    'Sewing tool care: mends one wear level and guards for half an hour.'],
+  ['HEARTH_ASH', 45, '炼丹工具保养，修一级磨损并护住半小时。',
+    'Alchemy tool care: mends one wear level and guards for half an hour.'],
+];
+const SHOP_RUSH = [
+  ['CONVERT_RUSH', 50, '换物加急：立刻完成当前正在换的那一件。',
+    'Swap rush: finish the swap in progress at once.'],
+  ['TRADE_RUSH', 50, '换钱加急：立刻完成当前正在换钱的那一件。',
+    'Trade rush: finish the trade in progress at once.'],
+  ['ENHANCE_RUSH', 50, '强化加急：立刻完成当前正在强化的那一件。',
+    'Enhance rush: finish the enhancement in progress at once.'],
+  ['SALVAGE_RUSH', 50, '拆解加急：立刻完成当前正在拆解的那一件。',
+    'Salvage rush: finish the salvage in progress at once.'],
+];
+
 /** 商店是手写档:只补缺失条目,不动已有宝箱与兑换(计划 §7.4 只从探险商店换) */
 function buildShops(items) {
   const byCode = new Map(items.items.map((i) => [i.code, i]));
@@ -1705,6 +1745,19 @@ function buildShops(items) {
       desc: `${name}，用后 ${buff[3]} 分钟内见效。`,
       desc_en: `${nameEn}; effective for ${buff[3]} minutes after use.`,
       points: boosterPoints(buff), item, qty: 1,
+    });
+    known.add(code);
+    added++;
+  }
+  for (const [item, points, desc, descEn] of [...SHOP_MAINTENANCE, ...SHOP_RUSH]) {
+    const code = `ITEM_${item}`;
+    if (known.has(code)) {
+      continue;
+    }
+    const def = byCode.get(item);
+    file.shop.push({
+      code, kind: 'ITEM', name: def.name, name_en: def.name_en, desc, desc_en: descEn,
+      points, item, qty: 1,
     });
     known.add(code);
     added++;

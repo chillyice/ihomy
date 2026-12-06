@@ -80,5 +80,7 @@ public record ItemDef(
         public static final String KIND_POWER = "POWER";
         public static final String KIND_HEAL = "HEAL";
         public static final String KIND_SELL_BONUS = "SELL_BONUS";
+        /** 保养件专用:修具时给的磨损减速,不参与料理加成结算(第四轮 §8 A) */
+        public static final String KIND_WEAR_GUARD = "WEAR_GUARD";
     }
 }

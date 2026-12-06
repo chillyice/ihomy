@@ -1923,6 +1923,7 @@ export default {
         protectionMissed: 'Protection materials were consumed, but did not protect the item.',
       },
       serviceJob: {
+        rush: 'Rush · {name} ×{n}',
         kinds: {
           CONVERT: 'Bartering',
           TRADE: 'Bargaining',
@@ -2210,6 +2211,7 @@ export default {
       buffs: 'Food buffs',
       buffNone: 'No buffs active',
       buffText: '{kind} +{p}% · {m} min per serving',
+      wearGuardText: 'Wear −{p}% · {m} min',
       buffLeft: '{m}:{s} left',
       buffKind: {
         SPEED: 'Speed',
@@ -2220,6 +2222,7 @@ export default {
         SAVE: 'Savings',
         POWER: 'Power',
         HEAL: 'Healing',
+        WEAR_GUARD: 'Wear guard',
       },
       effectTarget: { ALL: 'All', GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining', SERVICE: 'Services' },
       battleKind: { NORMAL: 'Common', ELITE: 'Elite', BOSS: 'Boss' },
@@ -2526,6 +2529,8 @@ export default {
         worn: 'Worn to +{n} (was +{was})',
         repair: 'Repair +1',
         repairHint: 'Costs repair stone ×{n} (have {have})',
+        repairMaintainHint: 'Repair with {name} (have {n})',
+        repairMaintainDone: 'Repaired with {name}; that skill takes half wear for 30 min',
         charm: 'Charm ×{n}',
         charmHint: 'On failure drops 1 level instead of resetting; uses 1 charm (have {n})',
         protectFrom: 'Minimum level before an attempt uses a charm',

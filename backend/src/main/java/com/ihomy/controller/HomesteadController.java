@@ -161,6 +161,15 @@ public class HomesteadController {
         return Result.success(homesteadService.ackService(user.getUserId(), user.getFamilyId(), id));
     }
 
+    @Operation(summary = "用加急券立刻完成服务中正在做的那一件")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "服务加急")
+    @PostMapping("/service/rush")
+    public Result<Map<String, Object>> rushService(@RequestParam String kind,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.rushService(user.getUserId(), user.getFamilyId(), kind, opId));
+    }
+
     @Operation(summary = "领取对局回放日志(播放完清空)")
     @PostMapping("/battle/ack")
     public Result<Map<String, Object>> ackBattle(@RequestParam(required = false) String id) {

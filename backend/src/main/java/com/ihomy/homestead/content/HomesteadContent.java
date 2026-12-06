@@ -515,8 +515,15 @@ public class HomesteadContent {
             if (ItemDef.CAT_SUPPLY.equals(item.category()) && (item.buff() != null || item.carryable())) {
                 throw new IllegalStateException("homestead content 非法:弹药耗材 " + item.code() + " 不应带 buff/carry");
             }
-            if (ItemDef.CAT_REPAIR.equals(item.category()) && (item.buff() != null || item.rareDrop())) {
-                throw new IllegalStateException("homestead content 非法:修具石 " + item.code() + " 不应带 buff/稀有标记");
+            if (ItemDef.CAT_REPAIR.equals(item.category())) {
+                if (item.rareDrop()) {
+                    throw new IllegalStateException("homestead content 非法:修具石 " + item.code() + " 不应带稀有标记");
+                }
+                // 保养件(磨刀石/护具油/炉膛灰)是 REPAIR 类里唯一允许带 buff 的:只在修具时给磨损守卫
+                if (item.buff() != null && !ItemDef.BuffDef.KIND_WEAR_GUARD.equals(item.buff().kind())) {
+                    throw new IllegalStateException("homestead content 非法:修具石 " + item.code()
+                            + " 的 buff 只能是 WEAR_GUARD");
+                }
             }
             if (ItemDef.CAT_BOOK.equals(item.category()) && (item.buff() != null || item.carryable() || item.rareDrop())) {
                 throw new IllegalStateException("homestead content 非法:技能书 " + item.code() + " 不应带 buff/carry/稀有标记");
@@ -999,7 +1006,8 @@ public class HomesteadContent {
                 supplyCodes.add(item.code());
             }
         }
-        Set<String> consumed = new HashSet<>();
+        // 加急券由服务加急端点直接吃掉,不挂在任何工作动作的 inputs 上
+        Set<String> consumed = new HashSet<>(HomesteadConst.RUSH_CODES);
         for (ActionDef action : actions) {
             for (ActionDef.ItemAmount yield : action.yields()) {
                 yieldOwners.computeIfAbsent(yield.item(), k -> new HashSet<>()).add(action.skill());
@@ -1875,7 +1883,8 @@ public class HomesteadContent {
     private void validateEffect(String where, String kind, String target, int bp, int hours) {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
                 EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
-                EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE);
+                EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE,
+                EffectKind.WEAR_GUARD);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }

@@ -27,6 +27,8 @@ public final class EffectKind {
     /** 任务进度速率 / 战斗任务伤害(只对任务生效,计划 §11.5.2) */
     public static final String TASK_SPEED = "TASK_SPEED";
     public static final String TASK_DAMAGE = "TASK_DAMAGE";
+    /** 磨损守卫:保养件修具后给对应技能一段磨损减速(5000=磨损 −50%,第四轮 §8 A) */
+    public static final String WEAR_GUARD = "WEAR_GUARD";
 
     public static final String TARGET_GATHER = "GATHER";
     public static final String TARGET_PROCESS = "PROCESS";

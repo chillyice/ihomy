@@ -2509,6 +2509,73 @@
       "sell_price": 877
     },
     {
+      "code": "CONVERT_RUSH",
+      "name": "换物加急签",
+      "name_en": "Swap Rush Slip",
+      "category": "SUPPLY",
+      "sell_price": 0
+    },
+    {
+      "code": "TRADE_RUSH",
+      "name": "商号加急帖",
+      "name_en": "Guild Rush Notice",
+      "category": "SUPPLY",
+      "sell_price": 0
+    },
+    {
+      "code": "ENHANCE_RUSH",
+      "name": "淬火加急符",
+      "name_en": "Quench Rush Talisman",
+      "category": "SUPPLY",
+      "sell_price": 0
+    },
+    {
+      "code": "SALVAGE_RUSH",
+      "name": "拆解加急单",
+      "name_en": "Salvage Rush Order",
+      "category": "SUPPLY",
+      "sell_price": 0
+    },
+    {
+      "code": "GRINDSTONE",
+      "name": "磨刀石",
+      "name_en": "Grindstone",
+      "category": "REPAIR",
+      "sell_price": 0,
+      "buff": {
+        "kind": "WEAR_GUARD",
+        "target": "PROCESS",
+        "bp": 5000,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "GEAR_OIL",
+      "name": "护具油",
+      "name_en": "Gear Oil",
+      "category": "REPAIR",
+      "sell_price": 0,
+      "buff": {
+        "kind": "WEAR_GUARD",
+        "target": "SEWING",
+        "bp": 5000,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "HEARTH_ASH",
+      "name": "炉膛灰",
+      "name_en": "Hearth Ash",
+      "category": "REPAIR",
+      "sell_price": 0,
+      "buff": {
+        "kind": "WEAR_GUARD",
+        "target": "ALCHEMY",
+        "bp": 5000,
+        "minutes": 30
+      }
+    },
+    {
       "code": "QUENCH_STONE",
       "name": "淬石",
       "name_en": "Quench Stone",

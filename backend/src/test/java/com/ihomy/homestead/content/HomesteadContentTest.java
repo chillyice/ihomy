@@ -32,7 +32,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(537, CONTENT.items().size(), "436 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
+        assertEquals(544, CONTENT.items().size(), "443 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
         assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
@@ -43,7 +43,7 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
         assertEquals(30, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台 + 5 座第四轮专属场地");
         assertEquals(10, CONTENT.regions().size());
-        assertEquals(40, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅");
+        assertEquals(47, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
@@ -622,6 +622,9 @@ class HomesteadContentTest {
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, QuestDef.TASK_CRYSTAL, "FORGE_CHARM"));
         used.addAll(serviceFinds);
+        // 保养件在修复工具时吃、加急券在服务加急端点吃,都不挂在工作动作 inputs 上
+        used.addAll(HomesteadConst.MAINTENANCE_CODES);
+        used.addAll(HomesteadConst.RUSH_CODES);
         CONTENT.actions().forEach(action -> action.inputs().forEach(material -> used.add(material.item())));
         // 怪物出战也要吃补给/箭矢等消耗
         CONTENT.monsters().forEach(monster -> monster.inputs().forEach(material -> used.add(material.item())));
@@ -709,7 +712,7 @@ class HomesteadContentTest {
                             ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
                             ItemDef.BuffDef.KIND_EFFICIENCY, ItemDef.BuffDef.KIND_SAVE,
                             ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL,
-                            ItemDef.BuffDef.KIND_SELL_BONUS).contains(buff.kind()),
+                            ItemDef.BuffDef.KIND_SELL_BONUS, ItemDef.BuffDef.KIND_WEAR_GUARD).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
                             EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE,

@@ -160,6 +160,25 @@ public final class HomesteadConst {
 
     /** 修具石:只由战斗掉落 / 探险 / 任务兑换产出,任何动作的 inputs/yields 都不许引用 */
     public static final String ITEM_REPAIR_STONE = "REPAIR_STONE";
+    /**
+     * 工具保养件(第四轮 §8 A):修对应工坊主手工具时优先于修具石消耗 1 件,
+     * 修掉 1 级磨损并给该技能 30 分钟磨损减速(WEAR_GUARD)。
+     * 磨刀石对木作/精工通用,护具油只给缝纫,炉膛灰只给炼丹。
+     */
+    public static final Map<String, String> MAINTENANCE_BY_SKILL = Map.ofEntries(
+            Map.entry("CRAFT", "GRINDSTONE"),
+            Map.entry("SMITH", "GRINDSTONE"),
+            Map.entry("SEWING", "GEAR_OIL"),
+            Map.entry("ALCHEMY", "HEARTH_ASH"));
+    public static final java.util.Set<String> MAINTENANCE_CODES = java.util.Set.of("GRINDSTONE", "GEAR_OIL", "HEARTH_ASH");
+    /** 服务加急券(第四轮 §8 B):每种券只对应一门服务,一张立刻完成当前在做的那 1 件 */
+    public static final Map<String, String> RUSH_TICKETS = Map.ofEntries(
+            Map.entry("CONVERT", "CONVERT_RUSH"),
+            Map.entry("TRADE", "TRADE_RUSH"),
+            Map.entry("ENHANCE", "ENHANCE_RUSH"),
+            Map.entry("SALVAGE", "SALVAGE_RUSH"));
+    public static final java.util.Set<String> RUSH_CODES = java.util.Set.of(
+            "CONVERT_RUSH", "TRADE_RUSH", "ENHANCE_RUSH", "SALVAGE_RUSH");
     /** 战败的经验折扣(30%,不卡进度只亏补给) */
     public static final int BATTLE_LOSS_XP_BP = 3000;
     /** 修具石掉落(万分比):普通 35% ×1、精英 50% ×2、首领必掉 3 */

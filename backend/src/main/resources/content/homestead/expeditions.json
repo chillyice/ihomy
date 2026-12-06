@@ -1838,6 +1838,83 @@
       "points": 50,
       "item": "ENHANCE_QUENCH_POWDER",
       "qty": 1
+    },
+    {
+      "code": "ITEM_GRINDSTONE",
+      "kind": "ITEM",
+      "name": "磨刀石",
+      "name_en": "Grindstone",
+      "desc": "修木作/精工工具时优先消耗，修掉一级磨损并护住半小时。",
+      "desc_en": "Spent first when repairing woodwork or craft tools: mends one wear level and guards for half an hour.",
+      "points": 45,
+      "item": "GRINDSTONE",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_GEAR_OIL",
+      "kind": "ITEM",
+      "name": "护具油",
+      "name_en": "Gear Oil",
+      "desc": "缝纫工具保养，修一级磨损并护住半小时。",
+      "desc_en": "Sewing tool care: mends one wear level and guards for half an hour.",
+      "points": 45,
+      "item": "GEAR_OIL",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_HEARTH_ASH",
+      "kind": "ITEM",
+      "name": "炉膛灰",
+      "name_en": "Hearth Ash",
+      "desc": "炼丹工具保养，修一级磨损并护住半小时。",
+      "desc_en": "Alchemy tool care: mends one wear level and guards for half an hour.",
+      "points": 45,
+      "item": "HEARTH_ASH",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_CONVERT_RUSH",
+      "kind": "ITEM",
+      "name": "换物加急签",
+      "name_en": "Swap Rush Slip",
+      "desc": "换物加急：立刻完成当前正在换的那一件。",
+      "desc_en": "Swap rush: finish the swap in progress at once.",
+      "points": 50,
+      "item": "CONVERT_RUSH",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_TRADE_RUSH",
+      "kind": "ITEM",
+      "name": "商号加急帖",
+      "name_en": "Guild Rush Notice",
+      "desc": "换钱加急：立刻完成当前正在换钱的那一件。",
+      "desc_en": "Trade rush: finish the trade in progress at once.",
+      "points": 50,
+      "item": "TRADE_RUSH",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_ENHANCE_RUSH",
+      "kind": "ITEM",
+      "name": "淬火加急符",
+      "name_en": "Quench Rush Talisman",
+      "desc": "强化加急：立刻完成当前正在强化的那一件。",
+      "desc_en": "Enhance rush: finish the enhancement in progress at once.",
+      "points": 50,
+      "item": "ENHANCE_RUSH",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_SALVAGE_RUSH",
+      "kind": "ITEM",
+      "name": "拆解加急单",
+      "name_en": "Salvage Rush Order",
+      "desc": "拆解加急：立刻完成当前正在拆解的那一件。",
+      "desc_en": "Salvage rush: finish the salvage in progress at once.",
+      "points": 50,
+      "item": "SALVAGE_RUSH",
+      "qty": 1
     }
   ]
 }

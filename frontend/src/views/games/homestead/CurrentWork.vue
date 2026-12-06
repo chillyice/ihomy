@@ -23,6 +23,9 @@
         }}</span>
       </div>
       <el-button size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
+      <el-button v-if="serviceJob && rushTicket && rushTicket.qty > 0" size="small" round :disabled="busy" @click="rushService()">
+        {{ $t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty }) }}
+      </el-button>
       <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
         {{ $t('games.homestead.stop') }}
       </el-button>
@@ -126,7 +129,12 @@
       </div>
       <div v-else class="hs-buffs">
         <span v-for="buff in buffRows" :key="buff.item" class="hs-buff" :class="'is-' + buff.kind.toLowerCase()">
-          {{ buff.name }} · {{ $t('games.homestead.buffKind.' + buff.kind) }} +{{ bpToPercent(buff.bp) }}%
+          {{ buff.name }} ·
+          {{
+            buff.kind === 'WEAR_GUARD'
+              ? $t('games.homestead.buffKind.WEAR_GUARD') + ' −' + bpToPercent(buff.bp) + '%'
+              : $t('games.homestead.buffKind.' + buff.kind) + ' +' + bpToPercent(buff.bp) + '%'
+          }}
           <em>{{ buff.leftText }}</em>
         </span>
       </div>
@@ -162,6 +170,9 @@ const props = defineProps({
   /** 队列换位(挪到第 0 格 = 立即执行) */
   moveQueueRow: null,
   remainingSec: null,
+  /** 服务加急券:当前在途服务可用的那张券(没有对应门类/没存货时为 null) */
+  rushTicket: null,
+  rushService: null,
   serviceJob: null,
   serviceTargetName: null,
   serviceKindText: null,

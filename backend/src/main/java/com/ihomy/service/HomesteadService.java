@@ -857,9 +857,16 @@ public class HomesteadService {
         if (cost <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件不用修");
         }
-        Map<String, Long> need = checkCost(profile, 0L, List.of(new ActionDef.ItemAmount(REPAIR_ITEM, cost)));
+        // 保养件(磨刀石/护具油/炉膛灰):对应技能的工具有存货时优先用它,不再收修具石
+        ItemDef maintain = tool == null ? null : maintenanceItem(profile, content.tool(tool.getToolCode()));
+        Map<String, Long> need = checkCost(profile, 0L, List.of(maintain != null
+                ? new ActionDef.ItemAmount(maintain.code(), 1)
+                : new ActionDef.ItemAmount(REPAIR_ITEM, cost)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
+            if (maintain != null) {
+                grantWearGuard(profile, userId, maintain);
+            }
             int after = Math.min(worn, enhance + 1);
             if (gearRow != null) {
                 gearRow.setEnhance(after);
@@ -877,9 +884,51 @@ public class HomesteadService {
         out.put("ownerId", ownerId);
         out.put("from", enhance);
         out.put("to", Math.min(worn, enhance + 1));
-        out.put("stones", cost);
+        out.put("stones", maintain == null ? cost : 0);
+        if (maintain != null) {
+            out.put("maintain", maintain.code());
+        }
         out.put("result", HomesteadEnhance.SUCCESS);
         return withEnhanceResult(snapshot(profile, settle), out);
+    }
+
+    /** 工具有对应技能的保养件且背包里有货时返回它,否则 null(没有就退回修具石) */
+    private ItemDef maintenanceItem(Profile profile, ToolDef toolDef) {
+        if (toolDef == null) {
+            return null;
+        }
+        String code = HomesteadConst.MAINTENANCE_BY_SKILL.get(toolDef.skill());
+        if (code == null) {
+            return null;
+        }
+        ItemDef item = content.item(code);
+        return item != null && itemQty(profile, code) > 0 ? item : null;
+    }
+
+    /** 修具时给对应技能挂一条磨损守卫(同件再修只延长到期时刻,不占料理的 3 条上限) */
+    private void grantWearGuard(Profile profile, Long userId, ItemDef item) {
+        ItemDef.BuffDef buff = item.buff();
+        if (buff == null) {
+            return;
+        }
+        long nowMs = Instant.now().toEpochMilli();
+        long expire = nowMs + buff.minutes() * 60_000L;
+        HomesteadBuff existing = activeBuffOf(profile, item.code(), nowMs);
+        if (existing == null) {
+            HomesteadBuff fresh = new HomesteadBuff();
+            fresh.setUserId(userId);
+            fresh.setItemCode(item.code());
+            fresh.setKind(buff.kind());
+            fresh.setTarget(buff.target());
+            fresh.setBp(buff.bp());
+            fresh.setExpireAt(fromMillis(expire));
+            buffMapper.insert(fresh);
+            profile.buffs.add(fresh);
+        } else {
+            existing.setBp(buff.bp());
+            existing.setExpireAt(fromMillis(Math.max(expire, toMillis(existing.getExpireAt()))));
+            buffMapper.updateById(existing);
+        }
     }
 
     /** 一手强化:算成功率、掷点、扣费与序号(失败也 +1),返回结果明细(未落等级) */
@@ -2008,6 +2057,9 @@ public class HomesteadService {
         if (buff == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这个物品不能吃");
         }
+        if (ItemDef.CAT_REPAIR.equals(item.category())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "保养件要在修复工具时用");
+        }
         if (qty <= 0 || qty > MAX_CONSUME_QTY) {
             throw new BizException(ResultCode.BAD_REQUEST, "一次最多吃 " + MAX_CONSUME_QTY + " 份");
         }
@@ -2026,8 +2078,10 @@ public class HomesteadService {
         long unitMs = buff.minutes() * 60_000L;
         HomesteadBuff existing = activeBuffOf(profile, itemCode, nowMs);
         if (existing == null) {
+            // 保养件的磨损守卫不占料理的 3 条上限
             long activeKinds = profile.buffs.stream()
                     .filter(b -> b.getExpireAt() != null && toMillis(b.getExpireAt()) > nowMs)
+                    .filter(b -> !ItemDef.BuffDef.KIND_WEAR_GUARD.equals(b.getKind()))
                     .count();
             if (activeKinds >= HomesteadConst.MAX_ACTIVE_BUFFS) {
                 throw new BizException(ResultCode.BAD_REQUEST,
@@ -4460,6 +4514,51 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
+    /**
+     * 服务加急券:消耗 1 张对应券,立刻完成当前正在做的那 1 件(不是整批)。
+     * 做法是把本件的读条补到此刻(startedAt 往前挪一档),再走同一个结算入口,
+     * 这样效率掷点、逐件扣费与回执口径都与自然到点一致;opId 幂等靠 allowOp。
+     */
+    @Transactional
+    public Map<String, Object> rushService(Long userId, Long familyId, String kind, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String serviceKind = kind == null ? "" : kind.trim().toUpperCase(java.util.Locale.ROOT);
+        String ticketCode = HomesteadConst.RUSH_TICKETS.get(serviceKind);
+        if (ticketCode == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门服务没有加急券");
+        }
+        ServiceJob job = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+        if (job == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "现在没有正在做的服务");
+        }
+        if (!serviceKind.equals(job.kind())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "加急券只能用在正在做的那门服务上");
+        }
+        if (itemQty(profile, ticketCode) <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "背包里没有这种加急券");
+        }
+        long nowMs = Instant.now().toEpochMilli();
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), Map.of(ticketCode, 1L));
+            int done = Math.min(job.qty(), Math.max(job.done(), serviceDoneEff(profile, job, nowMs)));
+            long unit = Math.max(1L, job.perMs());
+            long startedAt = nowMs - unit * (done + 1L);
+            profile.serviceSlot = new ServiceSlot(new ServiceJob(job.id(), job.kind(), job.target(), job.qty(), done,
+                    unit, startedAt, startedAt + unit * job.qty(), job.extra(), job.summary(), job.runs()),
+                    profile.serviceSlot.last());
+            saveServiceSlot(profile);
+            settleServiceJob(profile, nowMs);
+            playerMapper.updateProgress(profile.player);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        Map<String, Object> rush = new LinkedHashMap<>();
+        rush.put("kind", serviceKind);
+        rush.put("ticket", ticketCode);
+        out.put("rush", rush);
+        return out;
+    }
+
     /** 领取对局日志(前端播放完调用一次;id 不匹配时不动,防把新开的一局清掉) */
     @Transactional
     public Map<String, Object> ackBattle(Long userId, Long familyId, String id) {
@@ -5148,6 +5247,14 @@ public class HomesteadService {
             return;
         }
         int add = (int) Math.min(Integer.MAX_VALUE, completions);
+        String skillCode = action.skill();
+        String kind = skillKind(skillCode);
+        // 保养件的磨损守卫:对应技能在读条期间把磨损计数按比例折掉
+        int guardBp = wearGuardBp(profile, skillCode, kind);
+        if (guardBp > 0) {
+            add = (int) Math.max(0L, (long) add * (HomesteadConst.BP_BASE - Math.min(guardBp, HomesteadConst.BP_BASE))
+                    / HomesteadConst.BP_BASE);
+        }
         java.util.Set<String> crownedSets = crownedSets(profile);
         ToolDef toolDef = content.toolForAction(action);
         if (toolDef != null && mainToolWorn(profile, toolDef)) {
@@ -5166,8 +5273,6 @@ public class HomesteadService {
                 }
             }
         }
-        String skillCode = action.skill();
-        String kind = skillKind(skillCode);
         for (String slot : HomesteadConst.GEAR_SLOTS) {
             HomesteadWear wear = wearRow(profile, slot);
             if (wear == null || wear.getGearId() == null) {
@@ -5197,6 +5302,25 @@ public class HomesteadService {
 
     private static boolean changed(HomesteadEnhance.WearStep step, Integer wear, Integer enhance, Integer worn) {
         return step.wear() != nzInt(wear) || step.enhance() != nzInt(enhance) || step.wornLevel() != nzInt(worn);
+    }
+
+    /** 当前生效的磨损守卫基点(同技能多份取最大;保养件 buff 不参与料理加成结算) */
+    private int wearGuardBp(Profile profile, String skillCode, String kind) {
+        long nowMs = Instant.now().toEpochMilli();
+        int bp = 0;
+        for (HomesteadBuff buff : profile.buffs) {
+            if (buff.getExpireAt() == null || toMillis(buff.getExpireAt()) <= nowMs) {
+                continue;
+            }
+            if (!ItemDef.BuffDef.KIND_WEAR_GUARD.equals(buff.getKind())) {
+                continue;
+            }
+            if (!HomesteadBonus.matches(buff.getTarget(), skillCode, kind)) {
+                continue;
+            }
+            bp = Math.max(bp, nzInt(buff.getBp()));
+        }
+        return bp;
     }
 
     /** 这件装备是否参与本技能的动作(效果 target 命中技能码/门类/ALL,或属于全局效果) */
@@ -6036,6 +6160,12 @@ public class HomesteadService {
                     : enhanceRate(profile, enhance, tier, def.skill()));
             // 工具也是装备:穿在哪格(WEAPON / OFF_HAND),没穿为 null
             view.put("wornSlot", toolWornSlot(profile, def.code()));
+            // 保养件:这件工具的修具优先件与库存(没库存时前端退回修具石口径)
+            String maintainCode = HomesteadConst.MAINTENANCE_BY_SKILL.get(def.skill());
+            if (maintainCode != null) {
+                view.put("maintainItem", maintainCode);
+                view.put("maintainQty", itemQty(profile, maintainCode));
+            }
             tools.add(view);
         }
 
@@ -6748,6 +6878,7 @@ public class HomesteadService {
         if (existing == null) {
             long activeKinds = profile.buffs.stream()
                     .filter(buff -> buff.getExpireAt() != null && toMillis(buff.getExpireAt()) > nowMs)
+                    .filter(buff -> !ItemDef.BuffDef.KIND_WEAR_GUARD.equals(buff.getKind()))
                     .count();
             if (activeKinds >= HomesteadConst.MAX_ACTIVE_BUFFS) {
                 return;
