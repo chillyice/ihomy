@@ -16,7 +16,8 @@
   <div class="hs-yard-grid">
     <article v-for="row in buildingRows" :key="row.code" class="hs-tool hs-building" :class="{ 'is-maxed': row.maxed }">
       <div class="hs-tool-head">
-        <PlaceArt :code="row.code" :size="30" />
+        <PlaceArt v-if="placeArt[row.code]" :code="row.code" :size="30" />
+        <span v-else class="hs-place-fallback" aria-hidden="true">{{ row.icon }}</span>
         <span class="hs-tool-name">{{ row.name }}</span>
         <b class="hs-tool-tier">{{ $t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) }}</b>
       </div>
@@ -57,10 +58,11 @@
 </template>
 
 <script setup>
-// 场地页:21 栋建筑的建造与升级。
+// 场地页:各栋建筑(含第四轮专属场地)的建造与升级。
 import { ref } from 'vue'
 import { homesteadApi } from '@/api/index.js'
 import PlaceArt from './PlaceArt.vue'
+import { placeArt } from './placeArt'
 
 defineEmits(['inspect'])
 defineProps({
@@ -88,3 +90,15 @@ async function loadRanking(event) {
   }
 }
 </script>
+
+<style scoped>
+/* 新场地还没有绘制图鉴位时退到 emoji 图标,避免卡片头空一块 */
+.hs-place-fallback {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  font-size: 20px;
+  line-height: 30px;
+  text-align: center;
+}
+</style>

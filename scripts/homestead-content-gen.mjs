@@ -1139,39 +1139,56 @@ function toolEffects(skillCode, kind) {
  * 服务没有产物档位,材料一律用通用构件,不用本门服务特产,避免回收闭环。
  */
 const SERVICE_TOOLS = [
-  { code: 'CONVERT', craft: 'CRAFT', name: '换物秤', nameEn: 'Swap Scale', effect: 'EFFICIENCY', bp: 100 },
-  { code: 'TRADE', craft: 'CRAFT', name: '算盘', nameEn: 'Abacus', effect: 'EFFICIENCY', bp: 100 },
-  { code: 'ENHANCE', craft: 'SMITH', name: '淬火钳', nameEn: 'Quench Tongs', effect: 'EFFICIENCY', bp: 100 },
+  {
+    code: 'CONVERT', craft: 'CRAFT', name: '换物秤', nameEn: 'Swap Scale',
+    names: ['换物秤', '铜盘秤', '铁杆秤', '精铁秤', '玉衡秤', '万象秤', '天平衡', '乾坤秤', '无市不换'],
+    namesEn: ['Swap Scale', 'Bronze-dish Scale', 'Iron-beam Scale', 'Fine Iron Scale', 'Jade Balance',
+      'Myriad Scale', 'Heavenly Balance', 'Cosmos Scale', 'Unerring Scale'],
+  },
+  {
+    code: 'TRADE', craft: 'CRAFT', name: '算盘', nameEn: 'Abacus',
+    names: ['算盘', '木珠算盘', '铜梁算盘', '铁框算盘', '精铁算盘', '玉珠算盘', '紫檀算盘', '金丝算盘', '神机算盘'],
+    namesEn: ['Abacus', 'Wooden-bead Abacus', 'Bronze-beam Abacus', 'Iron-frame Abacus', 'Fine Iron Abacus',
+      'Jade-bead Abacus', 'Rosewood Abacus', 'Goldwire Abacus', 'Divine Abacus'],
+  },
+  {
+    code: 'ENHANCE', craft: 'SMITH', name: '淬火钳', nameEn: 'Quench Tongs',
+    names: ['淬火钳', '铁口钳', '铜口钳', '精铁钳', '寒铁钳', '玄铁钳', '百炼钳', '星陨钳', '天工钳'],
+    namesEn: ['Quench Tongs', 'Iron-mouth Tongs', 'Bronze-mouth Tongs', 'Fine Iron Tongs', 'Cold Iron Tongs',
+      'Blacksteel Tongs', 'Hundredfold Tongs', 'Starfall Tongs', 'Heaven-forged Tongs'],
+  },
 ];
 
 function buildServiceTools() {
   const coins = [200, 1000, 2100, 12000, 24000, 40000, 150000, 300000, 800000];
-  return SERVICE_TOOLS.map(({ code, craft, name, nameEn, effect, bp }) => {
+  return SERVICE_TOOLS.map(({ code, craft, name, nameEn, names, namesEn }) => {
     const main = craft === 'SMITH' ? 'IRON_INGOT' : 'WOOD_PLANK';
     const frame = craft === 'SMITH' ? 'IRON_BRACKET' : 'TIMBER_TRUSS';
-    // 首阶必须纯原料(加工件只能从第二阶起),和普通工具同一口径
+    // 七阶起的稀有走本工坊自己的稀有物,九阶再补一枚天外陨晶(星尘)
+    const rare = craft === 'SMITH' ? 'STAR_VEIN_IRON' : 'LU_BAN_RULER';
+    // 首阶必须纯原料,且只两件(和普通工具同一口径)
     const starter = craft === 'SMITH' ? [{ item: 'PEBBLE', qty: 2 }, { item: 'SMALL_TIMBER', qty: 1 }]
-      : [{ item: 'SMALL_TIMBER', qty: 3 }, { item: 'PINE_TWIG', qty: 2 }];
+      : [{ item: 'SMALL_TIMBER', qty: 2 }, { item: 'PINE_TWIG', qty: 1 }];
     const steps = coins.map((price, i) => {
       const materials = i === 0
         ? starter.map(row => ({ ...row }))
         : [{ item: main, qty: 2 * i + 3 }];
-      // 加工部件是四阶物、玛瑙八阶、星尘九阶:只能出现在够得着的阶位
+      // 加工部件是四阶物:只能从 T4 起出现
       if (i >= 3) materials.push({ item: frame, qty: i });
-      if (i >= 7) materials.push({ item: 'AGATE', qty: 1 });
+      if (i >= 6) materials.push({ item: rare, qty: i === 6 ? 1 : 2 });
       if (i === 8) materials.push({ item: 'STAR_DUST', qty: 1 });
       return { coins: price, materials };
     });
     return {
       code: `T_${code}`, craft_skill: craft, action: null, skill: code,
-      name, name_en: nameEn,
+      name, names, name_en: nameEn, names_en: namesEn,
       desc: '服务于高阶服务，装在工作主手时生效，不影响干活门槛。',
       desc_en: 'Serves a high-tier service while in your work hand; does not gate ordinary work.',
       require_level: 1,
       effects: [
         { kind: 'SPEED', bp: 400, min_tier: 1 },
         { kind: 'XP', bp: 150, min_tier: 1 },
-        { kind: effect, bp, min_tier: 5 },
+        { kind: 'EFFICIENCY', bp: 100, min_tier: 5 },
         { kind: 'RARE', bp: 50, min_tier: 7 },
       ],
       steps,
@@ -1427,6 +1444,73 @@ const REFINE_BUILDINGS = [
 
 const SITE_COIN_BASE = [350, 1137, 2266, 3695, 5399, 7361, 9566, 12004, 14665, 17542];
 const SITE_COIN_FACTORS = [1, 2, 3, 8, 10, 15, 25, 35, 45, 80];
+
+/**
+ * 第四轮补齐的专属场地:鱼作/磨坊两条加工分线 + 换物/换钱/强化三门服务。
+ * SPEED/XP 按类目给(PROCESS/SERVICE),第三条才用技能码做区分;
+ * 服务场地刻意不用本门服务特产施工,避免「先有产出才能建场地、场地又加成产出」。
+ */
+const PRODUCE_SITE_STOCK = [4, 16, 36, 28, 45, 60, 80, 100, 144, 280];
+const SERVICE_SITES = [
+  {
+    code: 'MILL_HOUSE', name: '磨坊', name_en: 'Mill House', icon: '🌾', skill: 'MILL',
+    desc: '石碾吱呀转个不停的磨坊，麦豆进来、粉面出去。',
+    desc_en: 'A mill whose stone roller never stops, turning grain into flour.',
+    effects: [['SPEED', 'PROCESS', 250], ['XP', 'PROCESS', 180], ['SAVE', 'MILL', 150]],
+    stock: ['BEAN_MEAL', 'WHEAT_FLOUR', 'MILLET_FLOUR', 'BARLEY_GRITS', 'BUCKWHEAT_FLOUR',
+      'RICE_FLOUR', 'SESAME_OIL', 'SESAME_PASTE', 'FINE_RICE_FLOUR', 'PEACH_RICE_CAKE'],
+  },
+  {
+    code: 'FISHERY_SHED', name: '鱼作棚', name_en: 'Fishery Shed', icon: '🐟', skill: 'FISHERY',
+    desc: '晒架挂满鱼干的鱼作棚，剖洗腌熏一站做完。',
+    desc_en: 'A shed lined with drying racks, where fish are cleaned, cured and smoked.',
+    effects: [['SPEED', 'PROCESS', 250], ['XP', 'PROCESS', 180], ['SAVE', 'FISHERY', 150]],
+    stock: ['SALTED_MINNOW', 'SHRIMP_PASTE', 'ROCKFISH_FILLET', 'SILVER_FISH_SAUCE', 'CURED_STURGEON',
+      'KOI_BROTH', 'BUTTERFLIED_EEL', 'SHARK_FLAKES', 'CURED_DRAGON_ROE', 'CURED_DRAGON_ROE'],
+  },
+  {
+    code: 'CONVERT_STAND', name: '换物台', name_en: 'Swap Stand', icon: '⚖️', skill: 'CONVERT',
+    desc: '一杆秤、两排货的换物台，同阶之间以物易物。',
+    desc_en: 'A scale and two shelves of goods for swapping items of the same tier.',
+    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['EFFICIENCY', 'CONVERT', 150]],
+    main: 'WOOD_PLANK',
+  },
+  {
+    code: 'TRADE_OFFICE', name: '商号', name_en: 'Trade Office', icon: '🧾', skill: 'TRADE',
+    desc: '算盘声不断的商号，收货议价都在这一间。',
+    desc_en: 'An office of clicking abacuses where goods are bought and bargained.',
+    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['SELL_BONUS', 'TRADE', 100]],
+    main: 'WOOD_PLANK',
+  },
+  {
+    code: 'QUENCH_ROOM', name: '淬火间', name_en: 'Quench Room', icon: '🔥', skill: 'ENHANCE',
+    desc: '炉火与油槽并排的淬火间，成败就在一瞬。',
+    desc_en: 'A room of furnace and oil bath, where an upgrade succeeds or fails in a flash.',
+    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['EFFICIENCY', 'ENHANCE', 200]],
+    main: 'IRON_INGOT',
+  },
+];
+
+/** 加工分线场地:每级主料取本门产物,通用建材照旧 */
+function produceSiteSteps(stock) {
+  return PRODUCE_SITE_STOCK.map((qty, index) => {
+    const materials = [{ item: stock[Math.min(index, stock.length - 1)], qty }];
+    if (index === 1 || index === 2) materials.push({ item: 'WOOD_PLANK', qty: index * 2 });
+    if (SITE_TRUSS[index]) materials.push({ item: 'TIMBER_TRUSS', qty: SITE_TRUSS[index] });
+    if (SITE_BRACKET[index]) materials.push({ item: 'IRON_BRACKET', qty: SITE_BRACKET[index] });
+    return { coins: SITE_COIN_BASE[index] * SITE_COIN_FACTORS[index], materials };
+  });
+}
+
+/** 服务场地:木板/铁锭 + 木桁铁件,不用本门特产 */
+function serviceSiteSteps(main) {
+  return SITE_COIN_BASE.map((base, index) => {
+    const materials = [{ item: main, qty: 2 + index * 2 }];
+    if (SITE_TRUSS[index]) materials.push({ item: 'TIMBER_TRUSS', qty: SITE_TRUSS[index] });
+    if (SITE_BRACKET[index]) materials.push({ item: 'IRON_BRACKET', qty: SITE_BRACKET[index] });
+    return { coins: base * SITE_COIN_FACTORS[index], materials };
+  });
+}
 const SITE_TRUSS = [0, 0, 0, 1, 2, 3, 4, 6, 8, 12];
 const SITE_BRACKET = [0, 0, 0, 0, 0, 0, 5, 8, 12, 18];
 
@@ -1519,6 +1603,21 @@ function buildBuildings() {
     });
     added++;
   }
+  // 第四轮:鱼作/磨坊分线场地 + 换物/换钱/强化服务场地
+  for (const site of SERVICE_SITES) {
+    if (known.has(site.code)) {
+      continue;
+    }
+    file.buildings.push({
+      code: site.code, name: site.name, name_en: site.name_en, icon: site.icon,
+      desc: site.desc, desc_en: site.desc_en,
+      max_level: 10,
+      effects: site.effects.map(([kind, target, bp]) => ({ kind, target, bp })),
+      steps: site.main ? serviceSiteSteps(site.main) : produceSiteSteps(site.stock),
+      skill: site.skill,
+    });
+    added++;
+  }
   // 生活技能场地一律吃本门产出(V16.75):原先 11 栋全用同一套木石施工料,与本门工作脱节
   let retuned = 0;
   for (const site of file.buildings) {
@@ -1526,6 +1625,18 @@ function buildBuildings() {
       continue;
     }
     site.steps = tradeSiteSteps(site.skill);
+    retuned++;
+  }
+  // 第四轮的两条加工分线场地也按本门产出重排(它在 TRADE_SITE_SKILLS 之外)
+  for (const site of SERVICE_SITES) {
+    if (!site.stock) {
+      continue;
+    }
+    const row = file.buildings.find((b) => b.code === site.code);
+    if (!row) {
+      continue;
+    }
+    row.steps = produceSiteSteps(site.stock);
     retuned++;
   }
   return { file, added, removed, changed: needsSchedule || added > 0 || removed > 0 || retuned > 0 };

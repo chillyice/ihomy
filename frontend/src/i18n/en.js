@@ -2221,7 +2221,7 @@ export default {
         POWER: 'Power',
         HEAL: 'Healing',
       },
-      effectTarget: { ALL: 'All', GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining' },
+      effectTarget: { ALL: 'All', GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining', SERVICE: 'Services' },
       battleKind: { NORMAL: 'Common', ELITE: 'Elite', BOSS: 'Boss' },
       battleEnemy: 'Enemy power {p}',
       arena: {

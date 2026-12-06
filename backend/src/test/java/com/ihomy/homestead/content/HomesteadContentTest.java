@@ -32,18 +32,18 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(532, CONTENT.items().size(), "431 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
+        assertEquals(537, CONTENT.items().size(), "436 主表 + 46 技能书 + 54 地区特产 + 任务水晶");
         assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
-        assertEquals(16, CONTENT.tools().size(), "每门有工作的技能一件工具");
+        assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
         assertEquals(513, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
         assertEquals(12, CONTENT.dropGear().size(), "每个普通装备家族一件掉落专属");
-        assertEquals(25, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台");
+        assertEquals(30, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台 + 5 座第四轮专属场地");
         assertEquals(10, CONTENT.regions().size());
-        assertEquals(35, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 24 增幅");
+        assertEquals(40, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅");
         assertEquals(150, CONTENT.maxLevel());
         assertEquals(64, CONTENT.contentVersion().length());
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
@@ -332,7 +332,7 @@ class HomesteadContentTest {
                 .forEach(a -> a.yields().forEach(m -> starters.add(m.item())));
         Map<String, Long> shops = CONTENT.tools().stream().collect(java.util.stream.Collectors.groupingBy(
                 ToolDef::craftSkill, java.util.stream.Collectors.counting()));
-        assertEquals(Map.of("CRAFT", 5L, "SMITH", 6L, "SEWING", 3L, "ALCHEMY", 2L), shops);
+        assertEquals(Map.of("CRAFT", 7L, "SMITH", 7L, "SEWING", 3L, "ALCHEMY", 2L), shops);
         for (ToolDef tool : CONTENT.tools()) {
             var first = tool.nextStep(0).materials();
             assertEquals(2, first.size());
@@ -372,8 +372,9 @@ class HomesteadContentTest {
         });
         for (SkillDef skill : CONTENT.skills()) {
             if (CONTENT.actionsOf(skill.code()).isEmpty()) {
+                // 服务技能没有动作网格,但按「每门技能一件助手工具」也要有自己的工具
                 assertEquals(SkillDef.KIND_SERVICE, skill.kind());
-                assertTrue(CONTENT.toolsOfSkill(skill.code()).isEmpty());
+                assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "服务技能应有 1 件工具:" + skill.code());
                 continue;
             }
             assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
@@ -501,7 +502,12 @@ class HomesteadContentTest {
     @Test
     void tradeSiteStepsUseTheirOwnSkillOutput() {
         for (BuildingDef site : CONTENT.buildings()) {
-            if (site.skill() == null || CONTENT.skill(site.skill()) == null) {
+            SkillDef owner = site.skill() == null ? null : CONTENT.skill(site.skill());
+            if (owner == null) {
+                continue;
+            }
+            // 服务技能没有动作产出,服务场地刻意不吃本门特产(否则先有产出才能建场地)
+            if (SkillDef.KIND_SERVICE.equals(owner.kind())) {
                 continue;
             }
             Set<String> own = new HashSet<>();
@@ -687,10 +693,12 @@ class HomesteadContentTest {
             assertTrue(Set.of(ItemDef.BuffDef.KIND_SPEED, ItemDef.BuffDef.KIND_XP,
                             ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
                             ItemDef.BuffDef.KIND_EFFICIENCY, ItemDef.BuffDef.KIND_SAVE,
-                            ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL).contains(buff.kind()),
+                            ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL,
+                            ItemDef.BuffDef.KIND_SELL_BONUS).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
-                            EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE).contains(buff.target())
+                            EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE,
+                            EffectKind.TARGET_SERVICE).contains(buff.target())
                             || CONTENT.skill(buff.target()) != null,
                     "buff 目标非法:" + item.code());
         }

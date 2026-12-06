@@ -839,7 +839,8 @@ public final class HomesteadBonus {
             return true;
         }
         if (EffectKind.TARGET_GATHER.equals(target) || EffectKind.TARGET_PROCESS.equals(target)
-                || EffectKind.TARGET_COMBAT.equals(target) || EffectKind.TARGET_REFINE.equals(target)) {
+                || EffectKind.TARGET_COMBAT.equals(target) || EffectKind.TARGET_REFINE.equals(target)
+                || EffectKind.TARGET_SERVICE.equals(target)) {
             return target.equals(skillKind);
         }
         return target.equals(skillCode);

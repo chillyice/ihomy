@@ -32,5 +32,7 @@ public final class EffectKind {
     public static final String TARGET_PROCESS = "PROCESS";
     public static final String TARGET_COMBAT = "COMBAT";
     public static final String TARGET_REFINE = "REFINE";
+    /** 高阶服务类目(换物/换钱/强化/拆解):服务场所的 SPEED/XP 按这个类别给 */
+    public static final String TARGET_SERVICE = "SERVICE";
     public static final String TARGET_ALL = "ALL";
 }

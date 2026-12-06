@@ -1161,7 +1161,7 @@ public class HomesteadContent {
     /** 目标是否明确属于非采集(ALL 不算:它同时覆盖采集) */
     private boolean targetsNonGather(String target) {
         if (EffectKind.TARGET_PROCESS.equals(target) || EffectKind.TARGET_REFINE.equals(target)
-                || EffectKind.TARGET_COMBAT.equals(target)) {
+                || EffectKind.TARGET_COMBAT.equals(target) || EffectKind.TARGET_SERVICE.equals(target)) {
             return true;
         }
         SkillDef skill = target == null ? null : skillByCode.get(target);
@@ -1837,7 +1837,8 @@ public class HomesteadContent {
         // 场地/探险的目标除了生活技能家族,还接受七维战斗职业(场地升级直接抬对应维度)
         boolean knownTarget = EffectKind.TARGET_ALL.equals(target) || EffectKind.TARGET_GATHER.equals(target)
                 || EffectKind.TARGET_PROCESS.equals(target) || EffectKind.TARGET_COMBAT.equals(target)
-                || EffectKind.TARGET_REFINE.equals(target) || HomesteadProfessions.CODES.contains(target)
+                || EffectKind.TARGET_REFINE.equals(target) || EffectKind.TARGET_SERVICE.equals(target)
+                || HomesteadProfessions.CODES.contains(target)
                 || (target != null && skillByCode.containsKey(target));
         if (!knownTarget) {
             throw new IllegalStateException("homestead content 非法:" + where + " target 未知 " + target);

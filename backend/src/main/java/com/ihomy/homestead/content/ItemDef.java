@@ -79,5 +79,6 @@ public record ItemDef(
         public static final String KIND_SAVE = "SAVE";
         public static final String KIND_POWER = "POWER";
         public static final String KIND_HEAL = "HEAL";
+        public static final String KIND_SELL_BONUS = "SELL_BONUS";
     }
 }

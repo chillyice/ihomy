@@ -2168,7 +2168,7 @@ export default {
       buffText: '{kind} +{p}% · 每份 {m} 分钟',
       buffLeft: '剩 {m}:{s}',
       buffKind: { SPEED: '速度', XP: '经验', YIELD: '多收', RARE: '稀有', EFFICIENCY: '效率', SAVE: '节约', POWER: '战力', HEAL: '回血' },
-      effectTarget: { ALL: '全部', GATHER: '采集', PROCESS: '加工', COMBAT: '战斗', REFINE: '精炼' },
+      effectTarget: { ALL: '全部', GATHER: '采集', PROCESS: '加工', COMBAT: '战斗', REFINE: '精炼', SERVICE: '服务' },
       battleKind: { NORMAL: '寻常', ELITE: '强敌', BOSS: '首领' },
       battleEnemy: '对手战力 {p}',
       arena: {

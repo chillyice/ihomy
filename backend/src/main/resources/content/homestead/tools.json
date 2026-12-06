@@ -3011,7 +3011,29 @@
       "action": null,
       "skill": "CONVERT",
       "name": "换物秤",
+      "names": [
+        "换物秤",
+        "铜盘秤",
+        "铁杆秤",
+        "精铁秤",
+        "玉衡秤",
+        "万象秤",
+        "天平衡",
+        "乾坤秤",
+        "无市不换"
+      ],
       "name_en": "Swap Scale",
+      "names_en": [
+        "Swap Scale",
+        "Bronze-dish Scale",
+        "Iron-beam Scale",
+        "Fine Iron Scale",
+        "Jade Balance",
+        "Myriad Scale",
+        "Heavenly Balance",
+        "Cosmos Scale",
+        "Unerring Scale"
+      ],
       "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
       "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
       "require_level": 1,
@@ -3043,11 +3065,11 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 3
+              "qty": 2
             },
             {
               "item": "PINE_TWIG",
-              "qty": 2
+              "qty": 1
             }
           ]
         },
@@ -3118,6 +3140,10 @@
             {
               "item": "TIMBER_TRUSS",
               "qty": 6
+            },
+            {
+              "item": "LU_BAN_RULER",
+              "qty": 1
             }
           ]
         },
@@ -3133,8 +3159,8 @@
               "qty": 7
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "LU_BAN_RULER",
+              "qty": 2
             }
           ]
         },
@@ -3150,8 +3176,8 @@
               "qty": 8
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "LU_BAN_RULER",
+              "qty": 2
             },
             {
               "item": "STAR_DUST",
@@ -3167,7 +3193,29 @@
       "action": null,
       "skill": "TRADE",
       "name": "算盘",
+      "names": [
+        "算盘",
+        "木珠算盘",
+        "铜梁算盘",
+        "铁框算盘",
+        "精铁算盘",
+        "玉珠算盘",
+        "紫檀算盘",
+        "金丝算盘",
+        "神机算盘"
+      ],
       "name_en": "Abacus",
+      "names_en": [
+        "Abacus",
+        "Wooden-bead Abacus",
+        "Bronze-beam Abacus",
+        "Iron-frame Abacus",
+        "Fine Iron Abacus",
+        "Jade-bead Abacus",
+        "Rosewood Abacus",
+        "Goldwire Abacus",
+        "Divine Abacus"
+      ],
       "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
       "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
       "require_level": 1,
@@ -3199,11 +3247,11 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 3
+              "qty": 2
             },
             {
               "item": "PINE_TWIG",
-              "qty": 2
+              "qty": 1
             }
           ]
         },
@@ -3274,6 +3322,10 @@
             {
               "item": "TIMBER_TRUSS",
               "qty": 6
+            },
+            {
+              "item": "LU_BAN_RULER",
+              "qty": 1
             }
           ]
         },
@@ -3289,8 +3341,8 @@
               "qty": 7
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "LU_BAN_RULER",
+              "qty": 2
             }
           ]
         },
@@ -3306,8 +3358,8 @@
               "qty": 8
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "LU_BAN_RULER",
+              "qty": 2
             },
             {
               "item": "STAR_DUST",
@@ -3323,7 +3375,29 @@
       "action": null,
       "skill": "ENHANCE",
       "name": "淬火钳",
+      "names": [
+        "淬火钳",
+        "铁口钳",
+        "铜口钳",
+        "精铁钳",
+        "寒铁钳",
+        "玄铁钳",
+        "百炼钳",
+        "星陨钳",
+        "天工钳"
+      ],
       "name_en": "Quench Tongs",
+      "names_en": [
+        "Quench Tongs",
+        "Iron-mouth Tongs",
+        "Bronze-mouth Tongs",
+        "Fine Iron Tongs",
+        "Cold Iron Tongs",
+        "Blacksteel Tongs",
+        "Hundredfold Tongs",
+        "Starfall Tongs",
+        "Heaven-forged Tongs"
+      ],
       "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
       "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
       "require_level": 1,
@@ -3430,6 +3504,10 @@
             {
               "item": "IRON_BRACKET",
               "qty": 6
+            },
+            {
+              "item": "STAR_VEIN_IRON",
+              "qty": 1
             }
           ]
         },
@@ -3445,8 +3523,8 @@
               "qty": 7
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "STAR_VEIN_IRON",
+              "qty": 2
             }
           ]
         },
@@ -3462,8 +3540,8 @@
               "qty": 8
             },
             {
-              "item": "AGATE",
-              "qty": 1
+              "item": "STAR_VEIN_IRON",
+              "qty": 2
             },
             {
               "item": "STAR_DUST",

@@ -4717,6 +4717,837 @@
         }
       ],
       "skill": "MAGIC"
+    },
+    {
+      "code": "MILL_HOUSE",
+      "name": "磨坊",
+      "name_en": "Mill House",
+      "icon": "🌾",
+      "desc": "石碾吱呀转个不停的磨坊，麦豆进来、粉面出去。",
+      "desc_en": "A mill whose stone roller never stops, turning grain into flour.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "PROCESS",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "PROCESS",
+          "bp": 180
+        },
+        {
+          "kind": "SAVE",
+          "target": "MILL",
+          "bp": 150
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "BEAN_MEAL",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "WHEAT_FLOUR",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "MILLET_FLOUR",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "BARLEY_GRITS",
+              "qty": 28
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "BUCKWHEAT_FLOUR",
+              "qty": 45
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "RICE_FLOUR",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "SESAME_OIL",
+              "qty": 80
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "SESAME_PASTE",
+              "qty": 100
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "FINE_RICE_FLOUR",
+              "qty": 144
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "PEACH_RICE_CAKE",
+              "qty": 280
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "MILL"
+    },
+    {
+      "code": "FISHERY_SHED",
+      "name": "鱼作棚",
+      "name_en": "Fishery Shed",
+      "icon": "🐟",
+      "desc": "晒架挂满鱼干的鱼作棚，剖洗腌熏一站做完。",
+      "desc_en": "A shed lined with drying racks, where fish are cleaned, cured and smoked.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "PROCESS",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "PROCESS",
+          "bp": 180
+        },
+        {
+          "kind": "SAVE",
+          "target": "FISHERY",
+          "bp": 150
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "SALTED_MINNOW",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "SHRIMP_PASTE",
+              "qty": 16
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "ROCKFISH_FILLET",
+              "qty": 36
+            },
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "SILVER_FISH_SAUCE",
+              "qty": 28
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "CURED_STURGEON",
+              "qty": 45
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "KOI_BROTH",
+              "qty": 60
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "BUTTERFLIED_EEL",
+              "qty": 80
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "SHARK_FLAKES",
+              "qty": 100
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "CURED_DRAGON_ROE",
+              "qty": 144
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "CURED_DRAGON_ROE",
+              "qty": 280
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "FISHERY"
+    },
+    {
+      "code": "CONVERT_STAND",
+      "name": "换物台",
+      "name_en": "Swap Stand",
+      "icon": "⚖️",
+      "desc": "一杆秤、两排货的换物台，同阶之间以物易物。",
+      "desc_en": "A scale and two shelves of goods for swapping items of the same tier.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SERVICE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "SERVICE",
+          "bp": 180
+        },
+        {
+          "kind": "EFFICIENCY",
+          "target": "CONVERT",
+          "bp": 150
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 18
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 20
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "CONVERT"
+    },
+    {
+      "code": "TRADE_OFFICE",
+      "name": "商号",
+      "name_en": "Trade Office",
+      "icon": "🧾",
+      "desc": "算盘声不断的商号，收货议价都在这一间。",
+      "desc_en": "An office of clicking abacuses where goods are bought and bargained.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SERVICE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "SERVICE",
+          "bp": 180
+        },
+        {
+          "kind": "SELL_BONUS",
+          "target": "TRADE",
+          "bp": 100
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 18
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 20
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "TRADE"
+    },
+    {
+      "code": "QUENCH_ROOM",
+      "name": "淬火间",
+      "name_en": "Quench Room",
+      "icon": "🔥",
+      "desc": "炉火与油槽并排的淬火间，成败就在一瞬。",
+      "desc_en": "A room of furnace and oil bath, where an upgrade succeeds or fails in a flash.",
+      "max_level": 10,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SERVICE",
+          "bp": 250
+        },
+        {
+          "kind": "XP",
+          "target": "SERVICE",
+          "bp": 180
+        },
+        {
+          "kind": "EFFICIENCY",
+          "target": "ENHANCE",
+          "bp": 200
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 2274,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 6798,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 29560,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 8
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 53990,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 10
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 110415,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 12
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 239150,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 14
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 420140,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 16
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            }
+          ]
+        },
+        {
+          "coins": 659925,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 18
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 12
+            }
+          ]
+        },
+        {
+          "coins": 1403360,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 20
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 12
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 18
+            }
+          ]
+        }
+      ],
+      "skill": "ENHANCE"
     }
   ],
   "schedule": [
