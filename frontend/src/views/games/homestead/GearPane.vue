@@ -27,18 +27,24 @@
             <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
           </button>
 
+          <!-- 食盒/水囊是装备:没穿上时纸娃娃只留虚线空槽,穿上了才显示袋子的图标与格数 -->
           <button
             v-for="bag in bagTiles"
             :key="bag.bag"
             type="button"
             class="hs-doll-slot hs-bag-tile"
+            :class="{ 'is-filled': bag.cap > 0 }"
             :style="{ gridRow: bag.row, gridColumn: bag.col }"
-            :aria-label="bag.label + ' · ' + (bag.status || $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }))"
+            :aria-label="
+              bag.label +
+              ' · ' +
+              (bag.cap ? $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) : $t('games.homestead.slotEmpty'))
+            "
             aria-haspopup="dialog"
             @click="bagCode = bag.bag"
           >
-            <small class="hs-bag-count">{{ bag.status || bag.slots.length + '/' + bag.cap }}</small>
-            <span class="hs-doll-icon" aria-hidden="true">{{ bag.icon }}</span>
+            <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
+            <span v-if="bag.cap" class="hs-doll-icon" aria-hidden="true">{{ bag.icon }}</span>
             <span class="hs-doll-name">{{ bag.label }}</span>
           </button>
         </div>
@@ -158,7 +164,7 @@
       <section class="hs-gear-storage">
         <nav class="hs-gear-tabs" :aria-label="$t('games.homestead.category.GEAR')">
           <button
-            v-for="key in ['mine', 'tools', 'loadouts', 'sets']"
+            v-for="key in ['mine', 'loadouts', 'sets']"
             :key="key"
             type="button"
             class="hs-filter-chip"
@@ -169,68 +175,7 @@
             {{ $t('games.homestead.gear.' + key) }}
           </button>
         </nav>
-        <!-- 工具就是装备:穿到手上才生效,主手格同格只能放武器或工具 -->
-        <section v-if="panel === 'tools'" class="hs-tools">
-          <h2 class="hs-pane-title">
-            <em>{{ $t('games.homestead.gear.toolsHint') }}</em>
-          </h2>
-          <p v-if="!ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.toolsEmpty') }}</p>
-          <div class="hs-stock-groups">
-            <section>
-              <h4>
-                {{ $t('games.homestead.category.TOOL') }}
-                <small>{{ ownedTools.length }}/{{ toolRows.length }}</small>
-              </h4>
-              <div class="hs-stock-grid">
-                <button
-                  v-for="tool in ownedTools"
-                  :key="tool.code"
-                  type="button"
-                  class="hs-doll-slot"
-                  :class="{ 'is-filled': tool.tier > 0 }"
-                  :aria-pressed="toolCode === tool.code"
-                  :title="tool.name + ' · ' + $t('games.homestead.toolTier', { n: tool.tier, max: tool.max })"
-                  @click="toolCode = tool.code"
-                >
-                  <b v-if="tool.tier" class="hs-doll-level">T{{ tool.tier }}</b>
-                  <span class="hs-doll-icon" aria-hidden="true">{{ toolIcon(tool) }}</span>
-                  <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
-                </button>
-              </div>
-            </section>
-          </div>
-          <article v-if="selectedTool" class="hs-tool-card">
-            <header class="hs-inst-head">
-              <b>{{ selectedTool.name }}</b>
-              <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
-            </header>
-            <p v-if="selectedTool.subText">{{ selectedTool.subText }}</p>
-            <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.skillName }) }}</p>
-            <p v-if="selectedTool.tier && selectedTool.effectText">{{ selectedTool.effectText }}</p>
-            <p v-if="selectedTool.enhance > 0">
-              {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.enhance, max: selectedTool.maxEnhance }) }}
-            </p>
-            <p v-if="selectedTool.wornText">{{ selectedTool.wornText }}</p>
-            <p v-if="!selectedTool.tier" class="hs-short">{{ $t('games.homestead.gear.toolLocked', { name: selectedTool.skillName }) }}</p>
-            <p v-else-if="selectedTool.wornSlot" class="hs-short">{{ $t('games.homestead.gear.toolWorn') }}</p>
-            <div v-if="selectedTool.tier" class="hs-recipe-line">
-              <button
-                v-if="selectedTool.wornSlot"
-                type="button"
-                class="hs-mini is-danger"
-                :disabled="busy"
-                @click="unwrapTool(selectedTool)"
-              >
-                {{ $t('games.homestead.gear.takeOff') }}
-              </button>
-              <button v-else type="button" class="hs-mini is-main" :disabled="busy" @click="wearToolCandidate(selectedTool)">
-                {{ $t('games.homestead.gear.toolWear') }}
-              </button>
-            </div>
-          </article>
-        </section>
-
-        <section v-else-if="panel === 'loadouts'" class="hs-loadouts">
+        <section v-if="panel === 'loadouts'" class="hs-loadouts">
           <h2 class="hs-pane-title">
             <em>
               {{
@@ -308,7 +253,7 @@
 
         <section v-else class="hs-gear-stock">
           <header class="hs-gear-bar">
-            <small>{{ $t('games.homestead.gear.mineHint', { n: gearRows.length }) }}</small>
+            <small>{{ $t('games.homestead.gear.mineHint', { n: gearRows.length + ownedTools.length }) }}</small>
             <select
               :value="filterFamily"
               :aria-label="$t('games.homestead.gear.all')"
@@ -331,11 +276,39 @@
           <p v-if="sellTotal?.count" class="hs-stock-value" :title="$t('games.homestead.gear.sellTotalHint')">
             {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
           </p>
-          <p v-if="!gearRows.length" class="hs-empty">{{ $t('games.homestead.gear.mineEmpty') }}</p>
+          <!-- 工具也是装备:和武器、各部位装备同在一张清单里,按穿戴槽分组 -->
+          <p v-if="!gearRows.length && !ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.mineEmpty') }}</p>
           <div v-else class="hs-stock-groups">
-            <section v-for="[category, pieces] in inventoryGroups" :key="category">
+            <section v-if="ownedTools.length">
               <h4>
-                {{ $t('games.homestead.gear.groups.' + category) }} <small>{{ pieces.length }}</small>
+                {{ $t('games.homestead.gear.tools') }}
+                <small>{{ ownedTools.length }}/{{ toolRows.length + offhandRows.length }}</small>
+              </h4>
+              <div class="hs-stock-grid">
+                <button
+                  v-for="tool in ownedTools"
+                  :key="tool.code"
+                  type="button"
+                  class="hs-doll-slot is-filled"
+                  :aria-pressed="toolCode === tool.code"
+                  :title="toolTitle(tool)"
+                  @click="toolCode = tool.code"
+                >
+                  <b class="hs-doll-level">{{ tool.tierText }}</b>
+                  <span
+                    v-if="tool.wornSlot"
+                    class="hs-doll-active"
+                    :aria-label="$t('games.homestead.gear.wornIn', { slot: toolSlotName(tool) })"
+                    >✓</span
+                  >
+                  <span class="hs-doll-icon" aria-hidden="true">{{ tool.icon }}</span>
+                  <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
+                </button>
+              </div>
+            </section>
+            <section v-for="[group, pieces] in inventoryGroups" :key="group">
+              <h4>
+                {{ groupTitle(group) }} <small>{{ pieces.length }}</small>
               </h4>
               <div class="hs-stock-grid">
                 <button
@@ -344,13 +317,7 @@
                   type="button"
                   class="hs-doll-slot is-filled"
                   aria-haspopup="dialog"
-                  :title="
-                    piece.name +
-                    ' · ' +
-                    piece.qualityText +
-                    ' · ' +
-                    (piece.carryTier ? 'T' + piece.carryTier : $t('games.homestead.gear.powerShort', { n: piece.power }))
-                  "
+                  :title="pieceTitle(piece)"
                   @click="inspectId = piece.id"
                 >
                   <b v-if="piece.carryTier" class="hs-doll-level">T{{ piece.carryTier }}</b>
@@ -387,6 +354,45 @@
     </button>
   </ActionDialog>
   <ActionDialog
+    :model-value="!!selectedTool"
+    :title="selectedTool?.name || $t('games.homestead.gear.tools')"
+    @update:model-value="toolCode = ''"
+  >
+    <article v-if="selectedTool" class="hs-tool-card">
+      <header class="hs-inst-head">
+        <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
+      </header>
+      <p class="hs-inst-meta">
+        {{ $t('games.homestead.gear.slotOnly', { slot: toolSlotName(selectedTool) }) }}
+      </p>
+      <template v-if="selectedTool.tool">
+        <p v-if="selectedTool.tool.subText">{{ selectedTool.tool.subText }}</p>
+        <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.tool.skillName }) }}</p>
+        <p v-if="selectedTool.tool.effectText">{{ selectedTool.tool.effectText }}</p>
+        <p v-if="selectedTool.tool.enhance > 0">
+          {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.tool.enhance, max: selectedTool.tool.maxEnhance }) }}
+        </p>
+        <p v-if="selectedTool.tool.wornText">{{ selectedTool.tool.wornText }}</p>
+      </template>
+      <p v-else-if="selectedTool.offhand?.bonusText">{{ selectedTool.offhand.bonusText }}</p>
+      <p v-if="selectedTool.wornSlot" class="hs-short">{{ $t('games.homestead.gear.toolWorn') }}</p>
+      <div class="hs-recipe-line">
+        <button v-if="selectedTool.wornSlot" type="button" class="hs-mini is-danger" :disabled="busy" @click="unwrapTool(selectedTool)">
+          {{ $t('games.homestead.gear.takeOff') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="hs-mini is-main"
+          :disabled="busy"
+          @click="wearToolCandidate(selectedTool.tool || selectedTool.offhand, selectedTool.slot)"
+        >
+          {{ $t('games.homestead.gear.toolWear') }}
+        </button>
+      </div>
+    </article>
+  </ActionDialog>
+  <ActionDialog
     :model-value="!!inspected"
     :title="inspected?.name || $t('games.homestead.gear.mine')"
     @update:model-value="closeInspection"
@@ -398,7 +404,8 @@
         <b v-if="!inspected.bagTiers" class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
       </header>
       <p class="hs-inst-meta">
-        {{ inspected.slotName }}
+        {{ inspected.slotName
+        }}<template v-if="inspected.family !== 'BOX' && inspected.family !== 'SKIN'"> · {{ slotRule(inspected) }}</template>
         <template v-if="!inspected.bagTiers">
           ·
           {{
@@ -581,7 +588,7 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import ActionDialog from './ActionDialog.vue'
-import { DOLL_CARRY, DOLL_SLOTS, groupGear, offhandIcon } from '@/utils/games/homesteadDoll'
+import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
 
 const { t, te } = useI18n()
@@ -658,20 +665,49 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'inspect', 'enhance'])
 
-const inventoryGroups = computed(() => groupGear(props.gearRows))
+const inventoryGroups = computed(() => groupGearBySlot(props.gearRows))
 const selectedSlot = ref('')
 const panel = ref('mine')
 const bagCode = ref('')
 const inspectId = ref(0)
-// 食盒/水囊槽常驻在纸娃娃上:没穿容器就显示「待制作/待穿戴」,穿上了才显示格数与内容
+// 食盒/水囊槽常驻在纸娃娃上:没穿容器就只留虚线空槽,穿上了才显示格数与内容
 const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
-// 工具不分实例:每个技能一把,阶数就是持有状态
-const ownedTools = computed(() => (props.toolRows || []).filter((tool) => Number(tool.tier) > 0))
-const toolCode = ref('')
-const selectedTool = computed(() => (props.toolRows || []).find((tool) => tool.code === toolCode.value) || null)
+// 工具不分实例:每个技能一把/每门手艺一件,阶数就是持有状态。主手工具与副手工具同在「工具」一组
 const toolIcon = (tool) => (tool.skill ? props.skills.find((row) => row.code === tool.skill)?.icon : offhandIcon(tool.code)) || '🛠️'
+const ownedTools = computed(() => [
+  ...(props.toolRows || [])
+    .filter((tool) => Number(tool.tier) > 0)
+    .map((tool) => ({
+      code: tool.code,
+      name: tool.name,
+      icon: toolIcon(tool),
+      slot: 'WEAPON',
+      tier: tool.tier,
+      max: tool.max,
+      tierText: 'T' + tool.tier,
+      wornSlot: tool.wornSlot || '',
+      tool,
+      offhand: null,
+    })),
+  ...(props.offhandRows || [])
+    .filter((row) => Number(row.rank) > 0)
+    .map((row) => ({
+      code: row.code,
+      name: row.name,
+      icon: offhandIcon(row.code),
+      slot: 'OFF_HAND',
+      tier: row.rank,
+      max: 3,
+      tierText: 'T' + row.rank,
+      wornSlot: row.wornSlot || '',
+      tool: null,
+      offhand: row,
+    })),
+])
+const toolCode = ref('')
+const selectedTool = computed(() => ownedTools.value.find((tool) => tool.code === toolCode.value) || null)
 /** 工具也是装备:主手格能穿技能工具(16 把),副手格能穿三门手艺工具(3 把) */
 const toolCandidates = computed(() => {
   if (selectedSlot.value === 'WEAPON') return (props.toolRows || []).filter((tool) => Number(tool.tier) > 0)
@@ -679,8 +715,39 @@ const toolCandidates = computed(() => {
   return []
 })
 const toolSlotOfTool = (tool) => (String(tool.code || '').startsWith('OFF_') ? 'OFF_HAND' : 'WEAPON')
-function wearToolCandidate(tool) {
-  props.wearTool?.(tool, selectedSlot.value || toolSlotOfTool(tool))
+/** 工具也是装备,只能穿主手或副手 */
+const toolSlotName = (tool) => t(tool.slot === 'OFF_HAND' ? 'games.homestead.slot.OFF_HAND' : 'games.homestead.hands.main')
+const toolTitle = (tool) => [tool.name, tool.tierText, t('games.homestead.gear.slotOnly', { slot: toolSlotName(tool) })].join(' · ')
+/** 库存分组标题:行囊两袋并组、任务三格并组,其余直接用穿戴槽名 */
+const groupTitle = (group) =>
+  group === 'CARRY'
+    ? t('games.homestead.gear.groups.bag')
+    : group === 'TASK'
+      ? t('games.homestead.gear.groups.quest')
+      : group === 'OTHER'
+        ? t('games.homestead.gear.groups.other')
+        : props.slotName(group)
+/** 一件装备只能进自己的槽:武器占主手/副手,行囊占食盒/水囊,其余按蓝本槽位 */
+const itemSlotName = (piece) => {
+  if (piece.family === 'WEAPON') return t('games.homestead.gear.slotWeapon')
+  if (piece.family === 'BOX') return t('games.homestead.carry.box')
+  if (piece.family === 'SKIN') return t('games.homestead.carry.skin')
+  return props.slotName(piece.family)
+}
+// 食盒/水囊本身就是那个袋位,说"占位"比"装备到食盒"顺
+const slotRule = (piece) =>
+  t(piece.family === 'BOX' || piece.family === 'SKIN' ? 'games.homestead.gear.carryOnly' : 'games.homestead.gear.slotOnly', {
+    slot: itemSlotName(piece),
+  })
+const pieceTitle = (piece) =>
+  [
+    piece.name,
+    piece.qualityText,
+    slotRule(piece),
+    piece.carryTier ? 'T' + piece.carryTier : t('games.homestead.gear.powerShort', { n: piece.power }),
+  ].join(' · ')
+function wearToolCandidate(tool, slot = '') {
+  props.wearTool?.(tool, slot || selectedSlot.value || toolSlotOfTool(tool))
   selectedSlot.value = ''
 }
 function unwrapTool(tool) {
@@ -709,7 +776,9 @@ function inspectBag(id) {
   inspectId.value = id
 }
 const familyIcons = Object.fromEntries(DOLL_SLOTS.map((slot) => [slotFamily(slot.code), slot.icon]))
-const inventoryIcon = (piece) => weaponIcons[piece.attackType] || familyIcons[piece.family] || '🏅'
+// 食盒/水囊本身没有穿戴格图标,从行囊两槽借
+const carryIcons = Object.fromEntries(DOLL_CARRY.map((bag) => [bag.bag === 'FOOD' ? 'BOX' : 'SKIN', bag.icon]))
+const inventoryIcon = (piece) => carryIcons[piece.family] || weaponIcons[piece.attackType] || familyIcons[piece.family] || '🏅'
 const statsOpen = ref(false)
 const statsSkill = ref('')
 

@@ -713,10 +713,7 @@ html .hs-shell .hs-upgrade-card,
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
-.hs-doll-slot.hs-bag-tile {
-  border-style: solid;
-  background: var(--color-card);
-}
+/* 食盒/水囊没穿上时与其它空槽一样是虚线格,穿上了才由 .is-filled 变成实框 */
 @container (min-width: 500px) {
   .hs-gear-layout {
     grid-template-columns: 236px minmax(0, 1fr);

@@ -1780,16 +1780,10 @@ watch([activeSkill, pane, textMode], () => {
 }
 
 /* --- 工具 / 场地(同一张紧凑卡) --- */
-.hs-tools,
 .hs-gear,
 .hs-craft {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-}
-.hs-tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 5px;
 }
 .hs-yard-grid {

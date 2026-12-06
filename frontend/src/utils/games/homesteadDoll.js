@@ -25,17 +25,36 @@ export const DOLL_CARRY = Object.freeze([
 export const OFFHAND_ICONS = Object.freeze({ OFF_GATHER: '🧺', OFF_PROCESS: '🥣', OFF_SERVICE: '🛠️' })
 export const offhandIcon = (code) => OFFHAND_ICONS[code] || '🛠️'
 
-const gearCategories = {
-  weapon: ['WEAPON'],
-  armor: ['HEAD', 'SHOULDER', 'BODY', 'CLOAK', 'HANDS', 'WRIST', 'WAIST', 'FEET'],
-  accessory: ['NECK', 'RING', 'CHARM'],
-  bag: ['BOX', 'SKIN'],
-  quest: ['TASK_BADGE', 'TASK_BANNER', 'TASK_BRACER'],
-}
-const categoryByFamily = new Map(Object.entries(gearCategories).flatMap(([key, families]) => families.map((family) => [family, key])))
+// 库存按穿戴槽分组:武器在前,身体各槽各一组;行囊两袋并成一组,任务三格并成一组。
+// 工具不是掉落实例,由 GearPane 单独拼一组(工具也是装备,只占主手/副手)。
+const gearGroupOrder = [
+  'WEAPON',
+  'HEAD',
+  'NECK',
+  'SHOULDER',
+  'BODY',
+  'CLOAK',
+  'WRIST',
+  'HANDS',
+  'WAIST',
+  'FEET',
+  'RING',
+  'CHARM',
+  'CARRY',
+  'TASK',
+]
+const groupOfFamily = (family) =>
+  family === 'BOX' || family === 'SKIN' ? 'CARRY' : String(family || '').startsWith('TASK_') ? 'TASK' : family
 
-export function groupGear(rows) {
-  const groups = new Map([...Object.keys(gearCategories), 'other'].map((key) => [key, []]))
-  for (const piece of rows) groups.get(categoryByFamily.get(piece.family) || 'other').push(piece)
-  return [...groups].filter(([, pieces]) => pieces.length)
+export function groupGearBySlot(rows) {
+  const groups = new Map(gearGroupOrder.map((key) => [key, []]))
+  const other = []
+  for (const piece of rows) {
+    const bucket = groups.get(groupOfFamily(piece.family))
+    if (bucket) bucket.push(piece)
+    else other.push(piece)
+  }
+  const out = [...groups].filter(([, pieces]) => pieces.length)
+  if (other.length) out.push(['OTHER', other])
+  return out
 }
