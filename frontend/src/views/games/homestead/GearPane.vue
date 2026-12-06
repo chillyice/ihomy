@@ -717,7 +717,16 @@ const toolCandidates = computed(() => {
 const toolSlotOfTool = (tool) => (String(tool.code || '').startsWith('OFF_') ? 'OFF_HAND' : 'WEAPON')
 /** 工具也是装备,只能穿主手或副手 */
 const toolSlotName = (tool) => t(tool.slot === 'OFF_HAND' ? 'games.homestead.slot.OFF_HAND' : 'games.homestead.hands.main')
-const toolTitle = (tool) => [tool.name, tool.tierText, t('games.homestead.gear.slotOnly', { slot: toolSlotName(tool) })].join(' · ')
+const toolTitle = (tool) =>
+  [
+    tool.name,
+    tool.tierText,
+    t('games.homestead.gear.slotOnly', { slot: toolSlotName(tool) }),
+    // 工具的具体属性就是工作加成(速度/经验/多收/稀有),副手是它自己的加成
+    tool.tool?.effectText || tool.offhand?.bonusText,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 /** 库存分组标题:行囊两袋并组、任务三格并组,其余直接用穿戴槽名 */
 const groupTitle = (group) =>
   group === 'CARRY'
@@ -745,7 +754,12 @@ const pieceTitle = (piece) =>
     piece.qualityText,
     slotRule(piece),
     piece.carryTier ? 'T' + piece.carryTier : t('games.homestead.gear.powerShort', { n: piece.power }),
-  ].join(' · ')
+    // 说明里带具体属性与词缀,不用先点开详情才能判断这件装备值不值得用
+    piece.attrsText,
+    piece.affixText,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 function wearToolCandidate(tool, slot = '') {
   props.wearTool?.(tool, slot || selectedSlot.value || toolSlotOfTool(tool))
   selectedSlot.value = ''
@@ -796,6 +810,12 @@ const weaponIcons = {
   FIRE: '🪄',
   EARTH: '🪄',
 }
+/** 手位穿着的工具的具体加成(主手读效果行,副手读自己的 bonusText) */
+const toolEffectOf = (code) => {
+  const main = (props.toolRows || []).find((row) => row.code === code)
+  if (main) return main.effectText || ''
+  return (props.offhandRows || []).find((row) => row.code === code)?.bonusText || ''
+}
 const tiles = computed(() =>
   DOLL_SLOTS.map((layout) => {
     const { code } = layout
@@ -810,12 +830,17 @@ const tiles = computed(() =>
     const reserved = slot?.reserved
     const attackType = slot?.attackType
     const quality = slot?.gear?.quality
+    // 纸娃娃的说明也要带具体属性:实例行里有 attrsText/affixText
+    const inst = slot?.gear ? props.gearInstRows.find((row) => row.id === slot.gear.id) : null
     const description = [
       name,
       item || (reserved && t('games.homestead.hands.occupied')) || (!tool && t('games.homestead.slotEmpty')),
       slot?.gear?.enhance > 0 && '+' + slot.gear.enhance,
+      inst?.attrsText,
+      inst?.affixText,
       tool?.name,
       tool?.enhance > 0 && '+' + tool.enhance,
+      toolEffectOf(tool?.code),
       attackType && t('games.homestead.attackTypes.' + attackType),
       active && t('games.homestead.hands.selected'),
     ]
