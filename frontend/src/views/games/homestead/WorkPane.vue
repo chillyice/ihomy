@@ -1,14 +1,93 @@
 <template>
   <div class="work-directory">
     <template v-if="picker">
-      <ItemPicker
-        v-if="pickerRows.length"
-        :model-value="isOpen ? chosen : ''"
-        :label="$t('games.homestead.picker.recycleItem')"
-        :placeholder="$t('games.homestead.picker.choose', { n: pickerRows.length })"
-        :groups="pickerGroups"
-        @update:model-value="openWork"
-      />
+      <!-- 拆解:左边虚线方框挑稀有物,右边操作卡常驻,点完直接开工,不再弹窗 -->
+      <div v-if="pickerRows.length" class="hs-service">
+        <ItemPicker
+          :model-value="chosen"
+          :label="$t('games.homestead.picker.recycleItem')"
+          :placeholder="$t('games.homestead.picker.choose', { n: pickerRows.length })"
+          :groups="pickerGroups"
+          @update:model-value="openWork"
+        />
+        <div v-if="row" class="hs-inspector">
+          <h3>{{ row.name }}</h3>
+          <p class="work-metrics">
+            <el-icon aria-hidden="true"><Timer /></el-icon>
+            {{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
+          </p>
+          <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
+          <div class="work-res">
+            <section v-if="row.inputs.length" class="work-res-block">
+              <h3>{{ $t('games.homestead.preparation.consume') }}</h3>
+              <button
+                v-for="need in row.inputs"
+                :key="'in:' + need.item"
+                type="button"
+                class="work-res-row"
+                :class="{ 'is-short': need.have < need.qty }"
+                @click="$emit('inspect', need.item)"
+              >
+                <span class="work-res-art" aria-hidden="true">
+                  <MaterialIcon v-if="materialArt[need.item]" :code="need.item" />
+                  <el-icon v-else><Box /></el-icon>
+                </span>
+                <span class="work-res-name">{{ need.name }}</span>
+                <b>{{ need.have }} / {{ need.qty }}</b>
+              </button>
+            </section>
+            <section v-if="gainRows.length" class="work-res-block">
+              <h3>{{ $t('games.homestead.preparation.gain') }}</h3>
+              <button
+                v-for="gain in gainRows"
+                :key="gain.key"
+                type="button"
+                class="work-res-row"
+                :class="{ 'is-rare': gain.rare }"
+                @click="$emit('inspect', gain.item)"
+              >
+                <span class="work-res-art" aria-hidden="true">
+                  <MaterialIcon v-if="materialArt[gain.item]" :code="gain.item" />
+                  <el-icon v-else><Box /></el-icon>
+                </span>
+                <span class="work-res-name">{{ gain.name }}</span>
+                <b>{{ gain.value }}</b>
+              </button>
+            </section>
+          </div>
+          <p v-if="preview" class="work-estimate">
+            {{
+              $t('games.homestead.preparation.rates', {
+                xp: preview.xpPerHour,
+                qty: preview.outputPerHour,
+                pct: (preview.saveBp || 0) / 100,
+              })
+            }}
+          </p>
+          <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
+            {{ $t('games.homestead.preparation.retry') }}
+          </button>
+          <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
+          <div class="action-buttons">
+            <button
+              type="button"
+              class="hs-card-go"
+              :class="{ 'is-stop': row.current }"
+              :disabled="busy || (!row.current && row.state !== 'READY')"
+              @click="perform(row.current ? 'STOP' : 'START')"
+            >
+              {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
+            </button>
+          </div>
+        </div>
+        <div v-else class="hs-inspector is-idle">
+          <h3>{{ $t('games.homestead.picker.idleTitle') }}</h3>
+          <p class="hs-empty">{{ $t('games.homestead.picker.recycleHint') }}</p>
+          <div class="action-buttons">
+            <button type="button" class="hs-card-go" disabled>{{ $t('games.homestead.start') }}</button>
+          </div>
+        </div>
+      </div>
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
     <div v-else class="work-layout" :class="{ 'hs-place-dir': !!region }">
@@ -79,7 +158,7 @@
       </div>
     </div>
 
-    <ActionDialog v-model="isOpen" :title="row?.name || ''">
+    <ActionDialog v-if="!picker" v-model="isOpen" :title="row?.name || ''">
       <template v-if="row">
         <div class="work-brief">
           <p class="work-metrics">
@@ -241,7 +320,7 @@ const pickerGroups = computed(() => [
   {
     key: 'RECYCLE',
     name: t('games.homestead.workshop.recycle'),
-    rows: pickerRows.value.map((r) => ({ key: r.code, label: `${r.name} ×${Number(r.inputs[0]?.have) || 0}` })),
+    rows: pickerRows.value.map((r) => ({ key: r.code, name: r.name, badge: '×' + (Number(r.inputs[0]?.have) || 0) })),
   },
 ])
 const regions = computed(() => (props.zoneSplit ? buildRegions(props.actionRows) : []))
@@ -312,7 +391,8 @@ function openWork(code) {
   chosen.value = code
   runTimes.value = ''
   loadoutIndex.value = null
-  isOpen.value = true
+  // 拆解页是内联操作卡,选中即展开,不再弹对话框
+  isOpen.value = !props.picker
 }
 async function perform(operation) {
   const code = row.value?.code
@@ -327,7 +407,7 @@ const preview = ref(null)
 const previewFailed = ref(false)
 const retry = ref(0)
 watch(
-  [() => (isOpen.value ? row.value?.code : null), () => props.snapshotTime, retry],
+  [() => (isOpen.value || props.picker ? row.value?.code : null), () => props.snapshotTime, retry],
   async ([code], _, onCleanup) => {
     let active = true
     onCleanup(() => {
@@ -670,6 +750,16 @@ p.work-level {
   color: var(--color-text);
   background: var(--color-card);
   cursor: pointer;
+}
+/* 拆解卡里的开工按钮和弹窗底部同宽 */
+.action-buttons {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+.action-buttons > button {
+  flex: 1;
+  min-height: 38px;
 }
 .work-queue:disabled {
   opacity: 0.5;

@@ -95,17 +95,39 @@
               <option v-for="n in (entry.tool ? entry.row.maxEnhance : entry.row.max) + 1" :key="n" :value="n - 1">+{{ n - 1 }}</option>
             </select>
           </label>
-          <div v-if="showProtection" class="hs-qty-panel">
+          <div v-if="showProtection" class="hs-qty-panel hs-protect">
             <p>{{ t('games.homestead.services.protectionHint') }}</p>
-            <label v-for="slot in choices.length" :key="slot">
-              {{ t('games.homestead.services.protectionSlot', { n: slot }) }}
-              <select v-model="choices[slot - 1]" :disabled="busy">
-                <option value="">{{ t('games.homestead.services.noProtection') }}</option>
-                <option v-for="row in protectionOptions" :key="row.code" :value="row.code">
-                  {{ t('games.homestead.services.protectionItem', { name: row.name, tier: row.tier, qty: row.qty }) }}
-                </option>
-              </select>
-            </label>
+            <!-- 附加消耗也做成虚线槽:点下面材料放进来,再点槽位取消 -->
+            <div class="hs-protect-slots" role="group" :aria-label="t('games.homestead.services.protectionPool')">
+              <button
+                v-for="(slot, index) in choices"
+                :key="index"
+                type="button"
+                class="hs-protect-slot"
+                :class="{ 'is-filled': slot }"
+                :disabled="busy || !slot"
+                @click="clearProtect(index)"
+              >
+                <template v-if="slot">
+                  <MaterialIcon :code="slot" />
+                  <span class="hs-protect-name">{{ itemName(slot) }}</span>
+                </template>
+                <template v-else>
+                  <span class="hs-protect-plus" aria-hidden="true">+</span>
+                  <span class="hs-protect-name">{{ t('games.homestead.services.protectionSlot', { n: index + 1 }) }}</span>
+                </template>
+              </button>
+            </div>
+            <p v-if="protectionOptions.length" class="hs-protect-pool-label">
+              {{ t('games.homestead.services.protectionPool') }}
+            </p>
+            <ItemTiles
+              v-if="protectionOptions.length"
+              dashed
+              :rows="protectRows"
+              :label="t('games.homestead.services.protectionPool')"
+              @select="fillProtect($event.code)"
+            />
             <p v-if="!protectionReady" class="hs-short">{{ t('games.homestead.services.protectionShort') }}</p>
             <p v-else-if="protectionRate > 0">{{ t('games.homestead.services.protectionRate', { rate: protectionRate / 100 }) }}</p>
           </div>
@@ -159,6 +181,12 @@
           </template>
         </template>
       </article>
+      <!-- 强化页同样留一张常驻卡:没选东西时按钮也在原位,只是点不动 -->
+      <article v-else class="hs-inspector is-idle">
+        <h3>{{ $t('games.homestead.picker.enhanceIdle') }}</h3>
+        <p class="hs-empty">{{ $t('games.homestead.picker.enhanceHint') }}</p>
+        <button class="hs-card-go" disabled>{{ $t('games.homestead.picker.enhanceStart') }}</button>
+      </article>
     </div>
   </template>
 </template>
@@ -168,6 +196,9 @@ import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
 import CarryTiers from './CarryTiers.vue'
+import MaterialIcon from './MaterialIcon.vue'
+import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
+import { slotFamily } from '@/utils/games/homestead'
 const props = defineProps({
   itemName: Function,
   enhancing: Boolean,
@@ -202,12 +233,15 @@ const bandName = (tier) => {
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
 // 强化页只给「还能动手」的:没到顶或磨损失修
 const canEnhance = (row, tool) => (tool ? row.enhance < row.maxEnhance : row.enhance < row.max) || row.wornDown > 0
+/** 装备没有图片素材,沿用纸娃娃的部位符号;工具用所属手艺的图标 */
+const familyIcons = Object.fromEntries(DOLL_SLOTS.map((slot) => [slotFamily(slot.code), slot.icon]))
 const toolEntries = computed(() =>
   props.tools
     .filter((row) => !props.enhancing || canEnhance(row, true))
     .map((row) => ({
       key: row.code,
       name: row.name,
+      icon: row.icon,
       badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
       row,
       tool: true,
@@ -219,6 +253,7 @@ const gearEntries = computed(() =>
     .map((row) => ({
       key: row.id ?? row.code,
       name: row.name,
+      icon: familyIcons[row.family] || '🏅',
       badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
       row,
       tool: false,
@@ -255,12 +290,22 @@ const pickerGroups = computed(() =>
     {
       key: 'TOOL',
       name: t('games.homestead.category.TOOL'),
-      rows: toolEntries.value.map((row) => ({ key: String(row.key), label: `${row.name} · +${row.row.enhance}` })),
+      rows: toolEntries.value.map((row) => ({
+        key: String(row.key),
+        name: row.name,
+        icon: row.icon,
+        badge: '+' + row.row.enhance,
+      })),
     },
     {
       key: 'GEAR',
       name: t('games.homestead.category.GEAR'),
-      rows: gearEntries.value.map((row) => ({ key: String(row.key), label: `${row.name} · +${row.row.enhance}` })),
+      rows: gearEntries.value.map((row) => ({
+        key: String(row.key),
+        name: row.name,
+        icon: row.icon,
+        badge: '+' + row.row.enhance,
+      })),
     },
   ].filter((group) => group.rows.length),
 )
@@ -284,6 +329,36 @@ const materials = computed(() => {
   return Array.from(selected, ([code, qty]) => ({ code, qty }))
 })
 const materialByCode = computed(() => new Map(props.protectionOptions.map((row) => [row.code, row])))
+/** 可选保护料:点一下进下一个空槽;库存/槽位满了置灰 */
+const protectRows = computed(() => {
+  const used = new Map()
+  for (const code of choices.value.filter(Boolean)) used.set(code, (used.get(code) || 0) + 1)
+  const full = choices.value.filter(Boolean).length >= choices.value.length
+  return props.protectionOptions.map((row) => ({
+    key: row.code,
+    code: row.code,
+    name: row.name,
+    tier: row.tier,
+    badge: '×' + row.qty,
+    muted: full || (used.get(row.code) || 0) >= row.qty,
+  }))
+})
+function fillProtect(code) {
+  if (props.busy) return
+  const row = materialByCode.value.get(code)
+  const index = choices.value.findIndex((slot) => !slot)
+  if (!row || index < 0) return
+  const used = choices.value.filter((slot) => slot === code).length
+  if (used >= row.qty) return
+  const next = choices.value.slice()
+  next[index] = code
+  choices.value = next
+}
+function clearProtect(index) {
+  const next = choices.value.slice()
+  next[index] = ''
+  choices.value = next
+}
 const protectionReady = computed(() =>
   materials.value.every(({ code, qty }) => {
     const base = (cost.value?.materials || []).filter((row) => row.item === code).reduce((sum, row) => sum + row.qty, 0)
@@ -305,3 +380,47 @@ async function attempt() {
   choices.value = ['', '', '']
 }
 </script>
+<style scoped>
+.hs-protect-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.hs-protect-slot {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-height: 54px;
+  padding: 6px 4px;
+  border: 1px dashed var(--hs-line, var(--color-border));
+  border-radius: 8px;
+  background: rgba(var(--color-card-rgb), 0.45);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.hs-protect-slot.is-filled {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--gs-accent) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
+  color: var(--color-text);
+}
+.hs-protect-slot:where(:enabled):hover {
+  border-color: var(--gs-accent);
+}
+.hs-protect-plus {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+.hs-protect-name {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.hs-protect-pool-label {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+</style>

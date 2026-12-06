@@ -97,6 +97,14 @@
         </button>
       </div>
     </div>
+    <!-- 还没挑物品时也留一张常驻操作卡:虚线框是选物品的地方,开工按钮不跟着选择消失 -->
+    <div v-else class="hs-inspector is-idle">
+      <h3>{{ $t('games.homestead.picker.idleTitle') }}</h3>
+      <p class="hs-empty">{{ $t('games.homestead.picker.itemHint') }}</p>
+      <div class="hs-item-acts">
+        <button type="button" class="hs-mini is-main" disabled>{{ $t(modeLabel(serviceMode)) }}</button>
+      </div>
+    </div>
   </div>
   <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
     <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
@@ -175,7 +183,7 @@ const pickerGroups = computed(() =>
   visibleGroups.value.map((group) => ({
     key: group.category,
     name: t('games.homestead.category.' + group.category),
-    rows: group.rows.map((row) => ({ key: row.code, label: `${row.name} ×${row.qty}` })),
+    rows: group.rows.map((row) => ({ key: row.code, name: row.name, badge: '×' + row.qty, tier: row.tier })),
   })),
 )
 // 换物台与议价出售各是一份可选清单,切过去要重新挑

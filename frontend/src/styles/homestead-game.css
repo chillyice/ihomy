@@ -469,6 +469,23 @@ html .hs-shell .hs-tile.is-muted {
   background: transparent;
   opacity: 0.55;
 }
+/* 服务选择格:虚线圈出候选,选中后转实线,一眼看出这里要点 */
+html .hs-shell .hs-tile.is-dashed {
+  border: 1px dashed color-mix(in srgb, var(--gs-accent) 34%, var(--hs-line));
+  background: color-mix(in srgb, var(--gs-accent) 4%, var(--color-card));
+}
+html .hs-shell .hs-tile.is-dashed:hover {
+  border-color: color-mix(in srgb, var(--gs-accent) 60%, var(--hs-line));
+}
+html .hs-shell .hs-tile.is-dashed.is-chosen {
+  border-style: solid;
+  border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 14%, var(--color-card));
+}
+/* 有阶位的只保留一条淡淡的底边,别把虚线框盖成实线 */
+html .hs-shell .hs-tile.is-dashed[class*='is-tier-'] {
+  border-bottom: 1px dashed color-mix(in srgb, var(--tile-border) 55%, var(--hs-line));
+}
 
 /* ===== 检视面板(物品/动作详情):贴在纸上的说明卡 ===== */
 .hs-shell .hs-inspector {
@@ -498,6 +515,36 @@ html .hs-shell .hs-tile.is-muted {
 .hs-shell .hs-inspector .hs-mini {
   min-height: 30px;
   font-size: 12px;
+}
+
+/* ===== 服务类操作(换物/换钱/强化/拆解):左边虚线方框挑物品,右边操作卡常驻 ===== */
+.hs-shell .hs-service {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+  align-items: start;
+  align-content: start;
+  gap: clamp(10px, 1.5cqw, 18px);
+  max-width: 980px;
+}
+.hs-shell .hs-service > .hs-inspector {
+  position: sticky;
+  top: 0;
+}
+@container (max-width: 840px) {
+  .hs-shell .hs-service {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hs-shell .hs-service > .hs-inspector {
+    position: static;
+  }
+}
+/* 还没选物品时的常驻卡:压低存在感,但开工按钮留在原位 */
+.hs-shell .hs-inspector.is-idle {
+  border-inline-start-color: var(--hs-line);
+  background: rgba(var(--color-card-rgb), 0.4);
+}
+.hs-shell .hs-inspector.is-idle h3 {
+  color: var(--color-text-secondary);
 }
 
 /* 资源条(输入/产出)里的小按钮:做成贴纸 */

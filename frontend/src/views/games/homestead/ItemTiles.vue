@@ -9,13 +9,15 @@
         'is-chosen': (row.key ?? row.code) === selected,
         'is-muted': row.muted,
         'is-region': row.accent,
+        'is-dashed': dashed,
         ['is-tier-' + row.tier]: row.tier >= 1 && row.tier <= 9,
       }"
       :aria-pressed="(row.key ?? row.code) === selected"
       @click="select(row, $event)"
     >
       <slot :row="row">
-        <MaterialIcon v-if="materialArt[row.code]" :code="row.code" />
+        <span v-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
+        <MaterialIcon v-else-if="materialArt[row.code || row.key]" :code="row.code || row.key" />
         <span class="hs-tile-name">{{ row.name }}</span>
         <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
       </slot>
@@ -26,7 +28,7 @@
 import { nextTick } from 'vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { materialArt } from './materialArt'
-defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String })
+defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })
 const emit = defineEmits(['select'])
 async function select(row, event) {
   const bench = event.currentTarget.closest('.hs-bench')
@@ -104,6 +106,11 @@ async function select(row, event) {
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* 装备/工具的图标是文字符号,和材料图标一样占一行 */
+.hs-tile-icon {
+  font-size: 22px;
+  line-height: 1;
 }
 html:not(.ht-mode) .hs-tile:has(> .hs-material-icon) {
   align-content: center;

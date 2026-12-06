@@ -1111,13 +1111,7 @@ watch([activeSkill, pane, textMode], () => {
   gap: 10px;
   align-content: start;
 }
-/* 服务类操作:上面一个物品选择框,选中后下面展开该物品的面板 */
-.hs-service {
-  display: grid;
-  gap: clamp(10px, 1.5cqw, 18px);
-  align-content: start;
-  max-width: 760px;
-}
+/* 服务类操作的布局与常驻卡在 homestead-game.css(.hs-service 由子组件渲染,scoped 选不中内部节点) */
 .hs-bench-group {
   display: grid;
   gap: 4px;
