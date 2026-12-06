@@ -41,7 +41,7 @@ class HomesteadContentTest {
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
         assertEquals(20, CONTENT.dropGear().size(), "12 个普通装备家族各一件掉落专属 + 8 条工作线各一件");
-        assertEquals(30, CONTENT.buildings().size(), "11 门 + 7 七维场地 + 3 精炼场地 + 3 工坊/精炼 + 任务台 + 5 座第四轮专属场地");
+        assertEquals(49, CONTENT.buildings().size(), "30 座可升级场地 + 19 座 1 级工坊摆件");
         assertEquals(10, CONTENT.regions().size());
         assertEquals(47, CONTENT.shops().size(), "3 宝箱 + 4 兑换 + 4 弹药 + 29 增幅 + 3 保养 + 4 加急");
         assertEquals(150, CONTENT.maxLevel());
@@ -493,9 +493,16 @@ class HomesteadContentTest {
         Set<String> codes = new HashSet<>();
         for (BuildingDef building : CONTENT.buildings()) {
             assertTrue(codes.add(building.code()), "场地编码重复:" + building.code());
-            assertEquals(10, building.maxLevel(), "场地上限应为 10:" + building.code());
-            assertEquals(building.maxLevel(), building.steps().size(), "场地档数应等于上限:" + building.code());
-            assertNull(building.nextStep(building.maxLevel()));
+            if (BuildingDef.GROUP_DECOR.equals(building.group())) {
+                assertEquals(1, building.maxLevel(), "摆件只建 1 级:" + building.code());
+                assertEquals(1, building.steps().size(), "摆件只有 1 条施工步骤:" + building.code());
+                assertNull(building.unlockAction(), "摆件不解锁动作:" + building.code());
+            } else {
+                assertEquals(BuildingDef.GROUP_YARD, building.group(), "场地的分组只能是 YARD:" + building.code());
+                assertEquals(10, building.maxLevel(), "场地上限应为 10:" + building.code());
+                assertEquals(building.maxLevel(), building.steps().size(), "场地档数应等于上限:" + building.code());
+                assertNull(building.nextStep(building.maxLevel()));
+            }
             if (HomesteadConst.TASK_DESK.equals(building.code())) {
                 // 任务台只降冷却/加并行,不加属性也不解锁动作
                 assertTrue(building.effects().isEmpty(), "任务台不加属性:" + building.code());
@@ -511,6 +518,23 @@ class HomesteadContentTest {
                 assertNotNull(action, "场地解锁的动作不存在:" + building.code());
                 assertEquals(building.code(), action.requireBuilding(), "动作与场地门槛不一致:" + action.code());
             }
+        }
+    }
+
+    @Test
+    void everySkillHasOneLevelDecorThatOnlyBoostsItsOwnSpeed() {
+        var decor = CONTENT.buildings().stream()
+                .filter(building -> BuildingDef.GROUP_DECOR.equals(building.group()))
+                .toList();
+        assertEquals(19, decor.size(), "19 门技能各一座摆件");
+        assertEquals(19, decor.stream().map(BuildingDef::skill).distinct().count(), "摆件不重复覆盖技能");
+        for (BuildingDef building : decor) {
+            assertEquals(building.skill(), building.effects().get(0).target(), "摆件只指本技能:" + building.code());
+            assertEquals(EffectKind.SPEED, building.effects().get(0).kind(), "摆件只给速度:" + building.code());
+            assertEquals(50, building.effects().get(0).bp(), "1 级 +50bp:" + building.code());
+            assertEquals(1, building.effects().size(), "摆件只有一条效果:" + building.code());
+            assertEquals(1, building.nextStep(0).materials().size(), "摆件只吃一件本门材料:" + building.code());
+            assertNotNull(CONTENT.skill(building.skill()));
         }
     }
 

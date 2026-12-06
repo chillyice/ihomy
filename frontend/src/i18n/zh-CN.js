@@ -2858,6 +2858,8 @@ export default {
       },
       yard: {
         title: '场地',
+        sites: '技能场地',
+        decor: '工坊摆件',
         hint: '开工时交付铜板和材料，竣工后启用新等级。不同场地可同时施工。',
         schedule: '筹建 {plan} 天，施工 {build} 天',
         planning: '正在筹建 Lv.{n}',

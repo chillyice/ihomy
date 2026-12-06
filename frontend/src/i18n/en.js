@@ -2904,6 +2904,8 @@ export default {
       },
       yard: {
         title: 'Yard',
+        sites: 'Skill Sites',
+        decor: 'Workshop Trinkets',
         hint: 'Pay when you start. The new level takes effect on completion. Different sites can be built together.',
         schedule: 'Planning {plan} d, construction {build} d',
         planning: 'Planning Lv.{n}',

@@ -1511,6 +1511,32 @@ const SERVICE_SITES = [
   },
 ];
 
+/**
+ * 第四轮 C:19 门技能各一座 1 级工坊摆件(group: DECOR)。
+ * 只给本技能 +50bp 速度、不再升级;建造价按该技能主场地 1 级材料的半量。
+ */
+const DECOR_SITES = [
+  ['WOOD', 'DECOR_WOOD', '柴斧木架', 'Axe Rack', '🪓'],
+  ['FORAGE', 'DECOR_FORAGE', '竹编药匾', 'Herb Tray', '🌿'],
+  ['FISHING', 'DECOR_FISHING', '鱼篓挂架', 'Creel Stand', '🎣'],
+  ['STONE', 'DECOR_STONE', '矿石样匣', 'Sample Case', '🪨'],
+  ['RANCH', 'DECOR_RANCH', '草料木槽', 'Feed Trough', '🐐'],
+  ['FARM', 'DECOR_FARM', '谷种陶罐', 'Seed Jars', '🌱'],
+  ['COOKING', 'DECOR_COOKING', '灶君木牌', 'Stove Tablet', '🍲'],
+  ['BREWING', 'DECOR_BREWING', '酒曲陶瓮', 'Yeast Crock', '🍶'],
+  ['DAIRY', 'DECOR_DAIRY', '奶桶木墩', 'Milk Stool', '🥛'],
+  ['FISHERY', 'DECOR_FISHERY', '鱼干晾架', 'Drying Rack', '🐟'],
+  ['MILL', 'DECOR_MILL', '石磨风铃', 'Mill Chime', '🌬️'],
+  ['SEWING', 'DECOR_SEWING', '织机梭盒', 'Shuttle Box', '🧵'],
+  ['CRAFT', 'DECOR_CRAFT', '木工墨斗', 'Ink Line Box', '📏'],
+  ['ALCHEMY', 'DECOR_ALCHEMY', '丹炉蒲团', 'Elixir Cushion', '⚗️'],
+  ['SMITH', 'DECOR_SMITH', '铁砧垫木', 'Anvil Block', '⚒️'],
+  ['SALVAGE', 'DECOR_SALVAGE', '拆件木盘', 'Salvage Tray', '🧰'],
+  ['CONVERT', 'DECOR_CONVERT', '易物木牌', 'Barter Sign', '🔁'],
+  ['TRADE', 'DECOR_TRADE', '钱串木架', 'Coin Rack', '🪙'],
+  ['ENHANCE', 'DECOR_ENHANCE', '淬火水盆', 'Quenching Basin', '🔥'],
+];
+
 /** 加工分线场地:每级主料取本门产物,通用建材照旧 */
 function produceSiteSteps(stock) {
   return PRODUCE_SITE_STOCK.map((qty, index) => {
@@ -1658,6 +1684,25 @@ function buildBuildings() {
     }
     row.steps = produceSiteSteps(site.stock);
     retuned++;
+  }
+  // 第四轮 C:1 级工坊摆件(19 门各一座),只给本技能 +50bp 速度,建造价按主场地 1 级材料半量
+  for (const [skill, code, name, nameEn, icon] of DECOR_SITES) {
+    if (known.has(code)) {
+      continue;
+    }
+    const main = file.buildings.find((site) => site.skill === skill && !site.group && site.max_level > 1);
+    const base = main && main.steps?.[0]?.materials?.[0];
+    file.buildings.push({
+      code, name, name_en: nameEn, icon,
+      group: 'DECOR',
+      desc: `${name}摆在院里，做本门活计时更顺手。`,
+      desc_en: `A small ${nameEn.toLowerCase()} in the yard, smoothing this skill’s work.`,
+      max_level: 1,
+      effects: [{ kind: 'SPEED', target: skill, bp: 50 }],
+      steps: [{ coins: 350, materials: base ? [{ item: base.item, qty: Math.max(1, Math.ceil(base.qty / 2)) }] : [] }],
+      skill,
+    });
+    added++;
   }
   return { file, added, removed, changed: needsSchedule || added > 0 || removed > 0 || retuned > 0 };
 }

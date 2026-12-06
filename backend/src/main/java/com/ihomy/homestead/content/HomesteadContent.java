@@ -1580,8 +1580,16 @@ public class HomesteadContent {
     private void validateBuildings() {
         for (BuildingDef building : buildings) {
             if (building.maxLevel() < 1 || building.steps().size() != building.maxLevel()
-                    || constructionSchedule.size() != building.maxLevel()) {
+                    || constructionSchedule.size() < building.maxLevel()) {
                 throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " max_level/steps 不一致");
+            }
+            if (!BuildingDef.GROUP_YARD.equals(building.group()) && !BuildingDef.GROUP_DECOR.equals(building.group())) {
+                throw new IllegalStateException("homestead content 非法:场地 " + building.code() + " 分组未知");
+            }
+            // 摆件只建一次:1 级 1 条施工步骤,不再升级
+            if (BuildingDef.GROUP_DECOR.equals(building.group())
+                    && (building.maxLevel() != 1 || building.steps().size() != 1)) {
+                throw new IllegalStateException("homestead content 非法:摆件 " + building.code() + " 只能是 1 级 1 步");
             }
             // 任务台这类「只开放规则、不挂加成」的场地没有效果,其余场地必须有
             if (building.effects().isEmpty() && building.skill() != null) {

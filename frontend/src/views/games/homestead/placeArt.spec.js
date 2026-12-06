@@ -9,6 +9,8 @@ const codes = (rows) => rows.map((row) => row.code)
 const KEPT_ASSETS = ['HUNTING_LODGE', 'WATCHTOWER', 'ALTAR']
 /** 第四轮新增场地暂未绘图,场地页退到 emoji 图标;画好后从这里移除并补进 courtyards 表 */
 const NO_ART = ['MILL_HOUSE', 'FISHERY_SHED', 'CONVERT_STAND', 'TRADE_OFFICE', 'QUENCH_ROOM']
+/** 1 级工坊摆件(group=DECOR)按设计只走 emoji 占位,不占图集 */
+const isDecor = (row) => row.group === 'DECOR'
 
 describe('homestead place and combat attribute illustrations', () => {
   it('covers the gathering, expedition, battle, yard and attribute catalogs', () => {
@@ -20,7 +22,10 @@ describe('homestead place and combat attribute illustrations', () => {
       ...codes(load('expeditions.json').regions),
       ...regions,
       ...regions.map((code) => code + '_DEEP'),
-      ...codes(load('buildings.json').buildings).filter((code) => !NO_ART.includes(code)),
+      ...load('buildings.json')
+        .buildings.filter((row) => !isDecor(row))
+        .map((row) => row.code)
+        .filter((code) => !NO_ART.includes(code)),
       ...codes(load('professions.json')),
       ...KEPT_ASSETS,
     ]

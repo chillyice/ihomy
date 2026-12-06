@@ -1531,6 +1531,8 @@ export function useHomestead() {
         code: def.code,
         name: pickName(def, locale.value),
         icon: def.icon || '🏠',
+        /** YARD=可升级场地,DECOR=1 级工坊摆件 */
+        group: def.group || 'YARD',
         level,
         maxLevel,
         maxed,

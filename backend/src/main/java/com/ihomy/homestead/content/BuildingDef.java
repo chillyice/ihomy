@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * 场地条目(content/homestead/buildings.json)。
- * 11 座技能工坊 + 仓房/晒场/井台,共 14 栋;每栋 0→10 级,effects 按级线性累加。
+ * 技能工坊/仓房/晒场/井台与第四轮服务场地均为 0→10 级,effects 按级线性累加;
+ * group=DECOR 的工坊摆件只有 1 级,只给本技能 +50bp 速度。
  * 工坊的 unlock_action 指向本技能第 6 个动作(门槛 70 级 + 本级 5 级)。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -20,11 +21,17 @@ public record BuildingDef(
         @JsonProperty("icon") String icon,
         @JsonProperty("desc") String desc,
         @JsonProperty("desc_en") String descEn,
+        @JsonProperty("group") String group,
         @JsonProperty("max_level") int maxLevel,
         @JsonProperty("effects") List<EffectDef> effects,
         @JsonProperty("steps") List<BuildingStep> steps) {
 
+    /** 场地分组:普通建筑(可升 10 级)与 1 级工坊摆件 */
+    public static final String GROUP_YARD = "YARD";
+    public static final String GROUP_DECOR = "DECOR";
+
     public BuildingDef {
+        group = group == null || group.isBlank() ? GROUP_YARD : group.trim().toUpperCase(java.util.Locale.ROOT);
         effects = effects == null ? List.of() : List.copyOf(effects);
         steps = steps == null ? List.of() : List.copyOf(steps);
     }

@@ -7504,6 +7504,7 @@ public class HomesteadService {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("code", def.code());
             view.put("skill", def.skill());
+            view.put("group", def.group());
             view.put("unlockAction", def.unlockAction());
             view.put("name", def.name());
             view.put("nameEn", def.nameEn());

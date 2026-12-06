@@ -5548,6 +5548,557 @@
         }
       ],
       "skill": "ENHANCE"
+    },
+    {
+      "code": "DECOR_WOOD",
+      "name": "柴斧木架",
+      "name_en": "Axe Rack",
+      "icon": "🪓",
+      "group": "DECOR",
+      "desc": "柴斧木架摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small axe rack in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "WOOD",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "PINE_TWIG",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "WOOD"
+    },
+    {
+      "code": "DECOR_FORAGE",
+      "name": "竹编药匾",
+      "name_en": "Herb Tray",
+      "icon": "🌿",
+      "group": "DECOR",
+      "desc": "竹编药匾摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small herb tray in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "FORAGE",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WILD_BERRY",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "FORAGE"
+    },
+    {
+      "code": "DECOR_FISHING",
+      "name": "鱼篓挂架",
+      "name_en": "Creel Stand",
+      "icon": "🎣",
+      "group": "DECOR",
+      "desc": "鱼篓挂架摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small creel stand in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "FISHING",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "STREAM_FISH",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "FISHING"
+    },
+    {
+      "code": "DECOR_STONE",
+      "name": "矿石样匣",
+      "name_en": "Sample Case",
+      "icon": "🪨",
+      "group": "DECOR",
+      "desc": "矿石样匣摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small sample case in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "STONE",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "STONE"
+    },
+    {
+      "code": "DECOR_RANCH",
+      "name": "草料木槽",
+      "name_en": "Feed Trough",
+      "icon": "🐐",
+      "group": "DECOR",
+      "desc": "草料木槽摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small feed trough in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "RANCH",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "MILK",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "RANCH"
+    },
+    {
+      "code": "DECOR_FARM",
+      "name": "谷种陶罐",
+      "name_en": "Seed Jars",
+      "icon": "🌱",
+      "group": "DECOR",
+      "desc": "谷种陶罐摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small seed jars in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "FARM",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "BEAN",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "FARM"
+    },
+    {
+      "code": "DECOR_COOKING",
+      "name": "灶君木牌",
+      "name_en": "Stove Tablet",
+      "icon": "🍲",
+      "group": "DECOR",
+      "desc": "灶君木牌摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small stove tablet in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "COOKING",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "RICE_MEAL",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "COOKING"
+    },
+    {
+      "code": "DECOR_BREWING",
+      "name": "酒曲陶瓮",
+      "name_en": "Yeast Crock",
+      "icon": "🍶",
+      "group": "DECOR",
+      "desc": "酒曲陶瓮摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small yeast crock in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "BREWING",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "BERRY_WINE",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "BREWING"
+    },
+    {
+      "code": "DECOR_DAIRY",
+      "name": "奶桶木墩",
+      "name_en": "Milk Stool",
+      "icon": "🥛",
+      "group": "DECOR",
+      "desc": "奶桶木墩摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small milk stool in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "DAIRY",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "FRESH_CHEESE",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "DAIRY"
+    },
+    {
+      "code": "DECOR_FISHERY",
+      "name": "鱼干晾架",
+      "name_en": "Drying Rack",
+      "icon": "🐟",
+      "group": "DECOR",
+      "desc": "鱼干晾架摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small drying rack in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "FISHERY",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "SALTED_MINNOW",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "FISHERY"
+    },
+    {
+      "code": "DECOR_MILL",
+      "name": "石磨风铃",
+      "name_en": "Mill Chime",
+      "icon": "🌬️",
+      "group": "DECOR",
+      "desc": "石磨风铃摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small mill chime in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "MILL",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "BEAN_MEAL",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "MILL"
+    },
+    {
+      "code": "DECOR_SEWING",
+      "name": "织机梭盒",
+      "name_en": "Shuttle Box",
+      "icon": "🧵",
+      "group": "DECOR",
+      "desc": "织机梭盒摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small shuttle box in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SEWING",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "LINEN_CLOTH",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "SEWING"
+    },
+    {
+      "code": "DECOR_CRAFT",
+      "name": "木工墨斗",
+      "name_en": "Ink Line Box",
+      "icon": "📏",
+      "group": "DECOR",
+      "desc": "木工墨斗摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small ink line box in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "CRAFT",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOODEN_BASIN",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "CRAFT"
+    },
+    {
+      "code": "DECOR_ALCHEMY",
+      "name": "丹炉蒲团",
+      "name_en": "Elixir Cushion",
+      "icon": "⚗️",
+      "group": "DECOR",
+      "desc": "丹炉蒲团摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small elixir cushion in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ALCHEMY",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "STOP_BLEED",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "ALCHEMY"
+    },
+    {
+      "code": "DECOR_SMITH",
+      "name": "铁砧垫木",
+      "name_en": "Anvil Block",
+      "icon": "⚒️",
+      "group": "DECOR",
+      "desc": "铁砧垫木摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small anvil block in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SMITH",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "ROUGH_GRIND",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "SMITH"
+    },
+    {
+      "code": "DECOR_SALVAGE",
+      "name": "拆件木盘",
+      "name_en": "Salvage Tray",
+      "icon": "🧰",
+      "group": "DECOR",
+      "desc": "拆件木盘摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small salvage tray in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "SALVAGE",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_SCRAP",
+              "qty": 2
+            }
+          ]
+        }
+      ],
+      "skill": "SALVAGE"
+    },
+    {
+      "code": "DECOR_CONVERT",
+      "name": "易物木牌",
+      "name_en": "Barter Sign",
+      "icon": "🔁",
+      "group": "DECOR",
+      "desc": "易物木牌摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small barter sign in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "CONVERT",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
+            }
+          ]
+        }
+      ],
+      "skill": "CONVERT"
+    },
+    {
+      "code": "DECOR_TRADE",
+      "name": "钱串木架",
+      "name_en": "Coin Rack",
+      "icon": "🪙",
+      "group": "DECOR",
+      "desc": "钱串木架摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small coin rack in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "TRADE",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 1
+            }
+          ]
+        }
+      ],
+      "skill": "TRADE"
+    },
+    {
+      "code": "DECOR_ENHANCE",
+      "name": "淬火水盆",
+      "name_en": "Quenching Basin",
+      "icon": "🔥",
+      "group": "DECOR",
+      "desc": "淬火水盆摆在院里，做本门活计时更顺手。",
+      "desc_en": "A small quenching basin in the yard, smoothing this skill’s work.",
+      "max_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ENHANCE",
+          "bp": 50
+        }
+      ],
+      "steps": [
+        {
+          "coins": 350,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 1
+            }
+          ]
+        }
+      ],
+      "skill": "ENHANCE"
     }
   ],
   "schedule": [
