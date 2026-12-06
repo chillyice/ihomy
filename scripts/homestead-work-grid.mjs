@@ -422,9 +422,14 @@ export function buildWorkGrid(items, actions, buildings, bands) {
       ["FISHERY", "MILL"].includes(a.skill) ||
       a.level > 100,
   );
-  const rareOf = new Map(
-    actions.filter((a) => a.level === 1).map((a) => [a.skill, a.rares]),
-  );
+  // 稀有按界段挂:取同技能同等级的挂点(低阶动作没有稀有,不能拿 1 级动作当模板)
+  const raresAt = new Map();
+  for (const action of actions) {
+    const key = action.skill + ":" + action.level;
+    if (!raresAt.has(key) || (!raresAt.get(key)?.length && action.rares?.length)) {
+      raresAt.set(key, action.rares);
+    }
+  }
   function ensure(code, name, i, category = "MATERIAL", target) {
     if (byItem.has(code)) return;
     const item = {
@@ -457,7 +462,8 @@ export function buildWorkGrid(items, actions, buildings, bands) {
       xp,
       inputs: inputs.map((item) => amt(item)),
       yields: [amt(output)],
-      rares: existing?.rares ?? rareOf.get(skill),
+      // 稀有必须按重建后的等级重挂,不能沿用旧动作(原等级)带过来的稀有
+      rares: raresAt.get(skill + ":" + levels[i]),
       ...override,
     };
     out.push(action);

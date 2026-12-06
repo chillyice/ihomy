@@ -26,11 +26,15 @@ const mill = [
 
 const workshopSpecs = [
   { skill: 'FISHERY', craft: 'SEWING', tool: ['渔网', 'Fishing net'], rare: ['FISH_MAW', '花胶', 'Fish maw'],
-    rows: fishery, rawFrame: ['FLAX', 'PINE_TWIG'], component: 'LINEN_CLOTH', epic: 'NIGHT_PEARL',
+    rows: fishery, rawFrame: ['FLAX', 'PINE_TWIG'], component: 'LINEN_CLOTH',
+    epic: ['STURGEON_ROE_CRYSTAL', '鲟籽晶', 'Sturgeon Roe Crystal', 'EPIC', 75, 12, 450],
+    legend: ['MERMAID_TEAR', '鲛人泪', "Mermaid's Tear", 'LEGEND', 120, 300, 3300],
     frameStock: ['DRY_WOOD', 'SILK_LEAF', 'PINE_LOG', 'CAMPHOR_WOOD', 'REDWOOD', 'AGARWOOD', 'COTTON', 'IRON_BIRCH'],
     mastery: [['SMOKE_EEL_BATCH', '慢熏整笼鳗脯', 'Smoke a rack of eels', 6], ['CURE_ROE_BATCH', '封坛龙鱼籽', 'Barrel-cure dragonfish roe', 8]] },
   { skill: 'MILL', craft: 'ALCHEMY', tool: ['石碾', 'Stone roller'], rare: ['WHEAT_GERM_OIL', '麦胚精油', 'Wheat germ oil'],
-    rows: mill, rawFrame: ['PEBBLE', 'SMALL_TIMBER'], component: 'ROUGH_GRIND', epic: 'FIVE_COLOR_COTTON',
+    rows: mill, rawFrame: ['PEBBLE', 'SMALL_TIMBER'], component: 'ROUGH_GRIND',
+    epic: ['GOLDEN_WHEAT_EAR', '金麦穗', 'Golden Wheat Ear', 'EPIC', 75, 12, 440],
+    legend: ['NINE_TURN_WHEAT', '九转麦精', 'Nine-Turn Wheat Essence', 'LEGEND', 120, 300, 3300],
     frameStock: ['WHETSTONE', 'BLUESTONE', 'JADE_ORE', 'QUARTZ', 'INK_JADE', 'METEOR_IRON', 'STAR_CORE_STONE', 'TUNGSTEN_ORE'],
     mastery: [['GRIND_SESAME_BATCH', '细磨一瓮芝麻糊', 'Stone-grind a crock of sesame soup', 7], ['STEAM_PEACH_BATCH', '蒸整屉仙桃米糕', 'Steam a tray of peach rice cakes', 8]] },
 ];
@@ -49,12 +53,23 @@ export function buildFoodWorkshops(items, actions, tools, bands) {
   for (const spec of workshopSpecs) {
     const { skill, rows, rare: [rareCode, rareName, rareEn] } = spec;
     addItem({ code: rareCode, name: rareName, name_en: rareEn, category: 'RARE', sell_price: 80,
-      rarity: 'RARE', min_level: 1, expected_hours: 2,
+      rarity: 'RARE', min_level: 37, expected_hours: 2,
       buff: { kind: 'XP', target: skill, bp: 1500, minutes: 30 } });
+    for (const [code, name, name_en, rarity, minLevel, expectedHours, sell] of [spec.epic, spec.legend]) {
+      addItem({ code, name, name_en, category: 'RARE', sell_price: sell,
+        rarity, min_level: minLevel, expected_hours: expectedHours });
+    }
     function addWork(code, name, name_en, band, inputs, output, qty = 1) {
       const { lv: level, process: [seconds, xp] } = bands[band];
-      actions.push({ code, skill, name, name_en, level, seconds, xp, inputs, yields: [amount(output, qty)],
-        rares: [amount(rareCode)] });
+      // 界段口径与主表一致:低阶不出,中阶只出普通稀有,高阶加 EPIC,顶阶加 LEGEND
+      const rares = [];
+      if (level >= 37) rares.push(amount(rareCode));
+      if (level >= 75) rares.push(amount(spec.epic[0]));
+      if (level >= 120) rares.push(amount(spec.legend[0]));
+      actions.push({
+        code, skill, name, name_en, level, seconds, xp, inputs, yields: [amount(output, qty)],
+        ...(rares.length ? { rares } : {}),
+      });
     }
     for (const [index, [raw, base, baseName, baseEn, food, foodName, foodEn]] of rows.entries()) {
       const inputs = [amount(raw, 2)];
@@ -86,7 +101,7 @@ export function buildFoodWorkshops(items, actions, tools, bands) {
         : [amount(spec.frameStock[index - 1], [0, 9, 12, 25, 30, 48, 80, 120, 225][index]), amount(spec.component, index * 3)];
       if (index >= 3) materials.push(amount(skill === 'FISHERY' ? 'TIMBER_TRUSS' : 'IRON_BRACKET', index));
       if (index >= 6) materials.push(amount(rareCode, index === 6 ? 1 : 2));
-      if (index === 8) materials.push(amount(spec.epic));
+      if (index === 8) materials.push(amount(spec.epic[0]));
       return { coins, materials };
     });
     tools.push({ code: 'T_' + skill, craft_skill: spec.craft, skill, name: spec.tool[0], name_en: spec.tool[1],

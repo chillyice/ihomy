@@ -32,8 +32,8 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(556, CONTENT.items().size(), "443 主表 + 46 技能书 + 54 地区特产 + 任务水晶 + 12 稀有引子");
-        assertEquals(349 + 108, CONTENT.actions().size(), "工作动作 349 + 采集地区 108");
+        assertEquals(571, CONTENT.items().size(), "458 主表 + 46 技能书 + 54 地区特产 + 任务水晶 + 12 稀有引子");
+        assertEquals(366 + 108, CONTENT.actions().size(), "工作动作 366 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
         assertEquals(559, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件 + 第四轮 8 条工作线 40 件与补薄 6 件");
@@ -702,7 +702,10 @@ class HomesteadContentTest {
             for (int level : List.of(120, 140)) assertEquals(1, work.stream().filter(a -> a.level() == level).count());
             for (ActionDef action : work) {
                 action.inputs().forEach(m -> assertTrue(materials.contains(m.item()), action.code()));
-                assertTrue(action.rares().stream().anyMatch(r -> CONTENT.item(r.item()).consumable()), action.code());
+                // 低阶(1/13/25)不出稀有,只有 37 级起的动作才有稀有产物
+                if (!action.rares().isEmpty()) {
+                    assertTrue(action.rares().stream().anyMatch(r -> CONTENT.item(r.item()).consumable()), action.code());
+                }
             }
         }
     }

@@ -61,7 +61,9 @@ describe('homestead gathering zones', () => {
       const tier = tierOf(making.level)
       expect(tier).toBeGreaterThanOrEqual(1)
       expect(zones.zones.some((zone) => zone.skill === making.skill && zone.tier === tier)).toBe(true)
-      expect(making.rares.length).toBeGreaterThanOrEqual(1)
+      // 稀有按界段挂:1/13/25 不出,37 起一份稀有,75 起再加 EPIC(与工作动作同一张稀有表)
+      const expectedRares = tier <= 3 ? 0 : tier <= 6 ? 1 : 2
+      expect(making.rares ?? []).toHaveLength(expectedRares)
       const used = zones.processing.filter((action) => (action.inputs ?? []).some((need) => need.item === item.code))
       expect(used).toHaveLength(1)
       expect(PROCESS).toContain(used[0].skill)

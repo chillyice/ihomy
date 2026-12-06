@@ -654,14 +654,24 @@ export function rebuildGear(slots, actions, items) {
       gear.school = 'COMMON';
       gear.stats = armorStats(gear.slot, 'COMMON', tier);
     }
-    // 旧配方/分解/强化档里的材料必须存在且本档可得,否则内容加载/平衡检查会报错
-    for (const row of [gear.craft, ...(gear.steps || [])]) {
-      if (!row) continue;
-      row.materials = (row.materials || []).filter((mat) => reachable(mat, gear.require_level));
-      if (row === gear.craft && !row.materials.length) {
-        row.materials = [{ item: COMPONENT[gear.craft_skill] || 'WOOD_PLANK', qty: 2 }];
+    // 旧配方/分解/强化档里的材料必须存在且本档可得,否则内容加载/平衡检查会报错。
+    // 打造按装备本档判定;强化第 i 阶按 T(i+2) 判定(后端 HomesteadProductionRules 同口径),
+    // 稀有类材料从 37 级才可得,因此低阶强化档里不能继续沿用。
+    if (gear.craft) {
+      gear.craft.materials = (gear.craft.materials || []).filter((mat) => reachable(mat, gear.require_level));
+      if (!gear.craft.materials.length) {
+        gear.craft.materials = [{ item: COMPONENT[gear.craft_skill] || 'WOOD_PLANK', qty: 2 }];
       }
     }
+    (gear.steps || []).forEach((row, index) => {
+      if (!row) return;
+      const hadMaterials = (row.materials || []).length > 0;
+      const cap = LEVELS[Math.min(LEVELS.length - 1, index + 1)];
+      row.materials = (row.materials || []).filter((mat) => reachable(mat, cap));
+      if (hadMaterials && !row.materials.length) {
+        row.materials = [{ item: BINDING[gear.craft_skill] || 'PINE_TWIG', qty: 2 }];
+      }
+    });
     gear.dismantle = (gear.dismantle || []).filter((mat) => reachable(mat, gear.require_level));
     if (!gear.dismantle.length) {
       gear.dismantle = [{ item: COMPONENT[gear.craft_skill] || 'WOOD_PLANK', qty: 1 }];

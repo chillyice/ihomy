@@ -3962,7 +3962,7 @@
         "coins": 300,
         "materials": [
           {
-            "item": "PINE_RESIN",
+            "item": "PINE_TWIG",
             "qty": 3
           },
           {
@@ -3981,7 +3981,7 @@
       },
       "dismantle": [
         {
-          "item": "PINE_RESIN",
+          "item": "PINE_TWIG",
           "qty": 2
         },
         {
@@ -3994,7 +3994,7 @@
           "coins": 540,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 3
             },
             {
@@ -4007,7 +4007,7 @@
           "coins": 1080,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 5
             },
             {
@@ -4020,7 +4020,7 @@
           "coins": 1620,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 6
             },
             {
@@ -4033,7 +4033,7 @@
           "coins": 2160,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 7
             },
             {
@@ -4046,7 +4046,7 @@
           "coins": 2700,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 8
             },
             {
@@ -4059,7 +4059,7 @@
           "coins": 4320,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 10
             },
             {
@@ -4072,7 +4072,7 @@
           "coins": 6912,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 12
             },
             {
@@ -4085,7 +4085,7 @@
           "coins": 11059,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 14
             },
             {
@@ -4098,7 +4098,7 @@
           "coins": 17694,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 16
             },
             {
@@ -4111,7 +4111,7 @@
           "coins": 28310,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 18
             },
             {
@@ -4124,7 +4124,7 @@
           "coins": 45296,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 20
             },
             {
@@ -4137,7 +4137,7 @@
           "coins": 72474,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 22
             },
             {
@@ -4150,7 +4150,7 @@
           "coins": 115958,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 24
             },
             {
@@ -4163,7 +4163,7 @@
           "coins": 185533,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 26
             },
             {
@@ -4176,7 +4176,7 @@
           "coins": 296853,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 28
             },
             {
@@ -4189,7 +4189,7 @@
           "coins": 474965,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 30
             },
             {
@@ -4202,7 +4202,7 @@
           "coins": 759944,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 32
             },
             {
@@ -4215,7 +4215,7 @@
           "coins": 1215910,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 34
             },
             {
@@ -4228,7 +4228,7 @@
           "coins": 1945456,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 36
             },
             {
@@ -4241,7 +4241,7 @@
           "coins": 3112730,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 38
             },
             {
@@ -4320,10 +4320,6 @@
           "coins": 4680,
           "materials": [
             {
-              "item": "AMBER",
-              "qty": 3
-            },
-            {
               "item": "WOOD_PLANK",
               "qty": 4
             }
@@ -4332,10 +4328,6 @@
         {
           "coins": 9360,
           "materials": [
-            {
-              "item": "AMBER",
-              "qty": 5
-            },
             {
               "item": "WOOD_PLANK",
               "qty": 6
@@ -4670,10 +4662,6 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "STAR_SHARD",
-              "qty": 2
-            },
-            {
               "item": "WOOD_PLANK",
               "qty": 2
             }
@@ -4682,10 +4670,6 @@
         {
           "coins": 32400,
           "materials": [
-            {
-              "item": "STAR_SHARD",
-              "qty": 3
-            },
             {
               "item": "WOOD_PLANK",
               "qty": 3
@@ -5040,10 +5024,6 @@
             "qty": 8
           },
           {
-            "item": "PINE_RESIN",
-            "qty": 2
-          },
-          {
             "item": "ROUGH_GRIND",
             "qty": 1
           },
@@ -5061,10 +5041,6 @@
         {
           "item": "STREAM_FISH",
           "qty": 4
-        },
-        {
-          "item": "PINE_RESIN",
-          "qty": 1
         }
       ],
       "steps": [
@@ -5074,10 +5050,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 8
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 2
             }
           ]
         },
@@ -5087,10 +5059,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 11
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 3
             }
           ]
         },
@@ -5100,10 +5068,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 14
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 4
             }
           ]
         },
@@ -5113,10 +5077,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 18
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 4
             }
           ]
         },
@@ -5126,10 +5086,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 21
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 5
             }
           ]
         },
@@ -5139,10 +5095,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 23
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 7
             }
           ]
         },
@@ -5152,10 +5104,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 25
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 9
             }
           ]
         },
@@ -5165,10 +5113,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 27
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 11
             }
           ]
         },
@@ -5178,10 +5122,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 29
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 13
             }
           ]
         },
@@ -5191,10 +5131,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 31
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 15
             }
           ]
         },
@@ -5204,10 +5140,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 33
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 17
             }
           ]
         },
@@ -5217,10 +5149,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 35
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 19
             }
           ]
         },
@@ -5230,10 +5158,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 37
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 21
             }
           ]
         },
@@ -5243,10 +5167,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 39
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 23
             }
           ]
         },
@@ -5256,10 +5176,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 41
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 25
             }
           ]
         },
@@ -5269,10 +5185,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 43
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 27
             }
           ]
         },
@@ -5282,10 +5194,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 45
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 29
             }
           ]
         },
@@ -5295,10 +5203,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 47
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 31
             }
           ]
         },
@@ -5308,10 +5212,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 49
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 33
             }
           ]
         },
@@ -5321,10 +5221,6 @@
             {
               "item": "STREAM_FISH",
               "qty": 51
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 35
             }
           ]
         }
@@ -5402,10 +5298,6 @@
           "coins": 4860,
           "materials": [
             {
-              "item": "PEARL",
-              "qty": 3
-            },
-            {
               "item": "IRON_INGOT",
               "qty": 4
             }
@@ -5414,10 +5306,6 @@
         {
           "coins": 9720,
           "materials": [
-            {
-              "item": "PEARL",
-              "qty": 4
-            },
             {
               "item": "SILK_BOLT",
               "qty": 6
@@ -7817,7 +7705,7 @@
         "coins": 320,
         "materials": [
           {
-            "item": "PINE_RESIN",
+            "item": "PINE_TWIG",
             "qty": 2
           },
           {
@@ -7832,7 +7720,11 @@
       },
       "dismantle": [
         {
-          "item": "PINE_RESIN",
+          "item": "PINE_TWIG",
+          "qty": 1
+        },
+        {
+          "item": "WOOD_PLANK",
           "qty": 1
         }
       ],
@@ -7841,12 +7733,12 @@
           "coins": 576,
           "materials": [
             {
-              "item": "WOOD_PLANK",
-              "qty": 4
+              "item": "PINE_TWIG",
+              "qty": 2
             },
             {
-              "item": "PINE_RESIN",
-              "qty": 2
+              "item": "WOOD_PLANK",
+              "qty": 4
             }
           ]
         },
@@ -7854,7 +7746,7 @@
           "coins": 1152,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 3
             }
           ]
@@ -7863,7 +7755,7 @@
           "coins": 1728,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 4
             }
           ]
@@ -7872,7 +7764,7 @@
           "coins": 2304,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 4
             }
           ]
@@ -7881,7 +7773,7 @@
           "coins": 2880,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 5
             }
           ]
@@ -7890,7 +7782,7 @@
           "coins": 4608,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 7
             }
           ]
@@ -7899,7 +7791,7 @@
           "coins": 7373,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 9
             }
           ]
@@ -7908,7 +7800,7 @@
           "coins": 11797,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 11
             }
           ]
@@ -7917,7 +7809,7 @@
           "coins": 18875,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 13
             }
           ]
@@ -7926,7 +7818,7 @@
           "coins": 30200,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 15
             }
           ]
@@ -7935,7 +7827,7 @@
           "coins": 48320,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 17
             }
           ]
@@ -7944,7 +7836,7 @@
           "coins": 77312,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 19
             }
           ]
@@ -7953,7 +7845,7 @@
           "coins": 123699,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 21
             }
           ]
@@ -7962,7 +7854,7 @@
           "coins": 197918,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 23
             }
           ]
@@ -7971,7 +7863,7 @@
           "coins": 316669,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 25
             }
           ]
@@ -7980,7 +7872,7 @@
           "coins": 506670,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 27
             }
           ]
@@ -7989,7 +7881,7 @@
           "coins": 810672,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 29
             }
           ]
@@ -7998,7 +7890,7 @@
           "coins": 1297075,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 31
             }
           ]
@@ -8007,7 +7899,7 @@
           "coins": 2075320,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 33
             }
           ]
@@ -8016,7 +7908,7 @@
           "coins": 3320512,
           "materials": [
             {
-              "item": "PINE_RESIN",
+              "item": "PINE_TWIG",
               "qty": 35
             }
           ]
@@ -9601,10 +9493,6 @@
             "qty": 4
           },
           {
-            "item": "PINE_RESIN",
-            "qty": 2
-          },
-          {
             "item": "ROUGH_GRIND",
             "qty": 1
           },
@@ -9622,10 +9510,6 @@
         {
           "item": "FRESH_CHEESE",
           "qty": 2
-        },
-        {
-          "item": "PINE_RESIN",
-          "qty": 1
         }
       ],
       "steps": [
@@ -9635,10 +9519,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 4
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 2
             }
           ]
         },
@@ -9648,10 +9528,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 6
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 3
             }
           ]
         },
@@ -9661,10 +9537,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 7
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 4
             }
           ]
         },
@@ -9674,10 +9546,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 9
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 4
             }
           ]
         },
@@ -9687,10 +9555,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 10
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 5
             }
           ]
         },
@@ -9700,10 +9564,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 12
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 7
             }
           ]
         },
@@ -9713,10 +9573,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 14
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 9
             }
           ]
         },
@@ -9726,10 +9582,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 16
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 11
             }
           ]
         },
@@ -9739,10 +9591,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 18
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 13
             }
           ]
         },
@@ -9752,10 +9600,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 20
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 15
             }
           ]
         },
@@ -9765,10 +9609,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 22
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 17
             }
           ]
         },
@@ -9778,10 +9618,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 24
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 19
             }
           ]
         },
@@ -9791,10 +9627,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 26
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 21
             }
           ]
         },
@@ -9804,10 +9636,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 28
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 23
             }
           ]
         },
@@ -9817,10 +9645,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 30
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 25
             }
           ]
         },
@@ -9830,10 +9654,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 32
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 27
             }
           ]
         },
@@ -9843,10 +9663,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 34
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 29
             }
           ]
         },
@@ -9856,10 +9672,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 36
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 31
             }
           ]
         },
@@ -9869,10 +9681,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 38
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 33
             }
           ]
         },
@@ -9882,10 +9690,6 @@
             {
               "item": "FRESH_CHEESE",
               "qty": 40
-            },
-            {
-              "item": "PINE_RESIN",
-              "qty": 35
             }
           ]
         }
@@ -9965,10 +9769,6 @@
             {
               "item": "IRON_INGOT",
               "qty": 3
-            },
-            {
-              "item": "PEARL",
-              "qty": 2
             }
           ]
         },
@@ -9978,10 +9778,6 @@
             {
               "item": "AGED_CHEESE",
               "qty": 4
-            },
-            {
-              "item": "PEARL",
-              "qty": 3
             }
           ]
         },
@@ -10303,10 +10099,6 @@
             {
               "item": "IRON_INGOT",
               "qty": 2
-            },
-            {
-              "item": "AMBER",
-              "qty": 2
             }
           ]
         },
@@ -10315,10 +10107,6 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 3
-            },
-            {
-              "item": "AMBER",
               "qty": 3
             }
           ]
@@ -10607,10 +10395,6 @@
           "coins": 10800,
           "materials": [
             {
-              "item": "PEARL",
-              "qty": 1
-            },
-            {
               "item": "STREAM_FISH",
               "qty": 4
             }
@@ -10619,10 +10403,6 @@
         {
           "coins": 21600,
           "materials": [
-            {
-              "item": "PEARL",
-              "qty": 1
-            },
             {
               "item": "STREAM_FISH",
               "qty": 6
@@ -12123,10 +11903,6 @@
             {
               "item": "MILK",
               "qty": 4
-            },
-            {
-              "item": "PEARL",
-              "qty": 1
             }
           ]
         },
@@ -12136,10 +11912,6 @@
             {
               "item": "MILK",
               "qty": 6
-            },
-            {
-              "item": "PEARL",
-              "qty": 1
             }
           ]
         },
@@ -12428,10 +12200,6 @@
             {
               "item": "WILD_BERRY",
               "qty": 6
-            },
-            {
-              "item": "FOUR_LEAF",
-              "qty": 1
             }
           ]
         },
@@ -12441,10 +12209,6 @@
             {
               "item": "WILD_BERRY",
               "qty": 8
-            },
-            {
-              "item": "FOUR_LEAF",
-              "qty": 1
             }
           ]
         },
@@ -12733,10 +12497,6 @@
             {
               "item": "WOOL_CLOTH",
               "qty": 2
-            },
-            {
-              "item": "PEARL",
-              "qty": 1
             }
           ]
         },
@@ -12746,10 +12506,6 @@
             {
               "item": "WOOL_CLOTH",
               "qty": 3
-            },
-            {
-              "item": "PEARL",
-              "qty": 1
             }
           ]
         },
@@ -13038,10 +12794,6 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 3
-            },
-            {
-              "item": "FOUR_LEAF",
-              "qty": 1
             }
           ]
         },
@@ -13051,10 +12803,6 @@
             {
               "item": "LINEN_CLOTH",
               "qty": 4
-            },
-            {
-              "item": "FOUR_LEAF",
-              "qty": 1
             }
           ]
         },
@@ -13647,12 +13395,8 @@
           "coins": 10800,
           "materials": [
             {
-              "item": "PINE_RESIN",
-              "qty": 3
-            },
-            {
-              "item": "STAR_SHARD",
-              "qty": 1
+              "item": "PINE_TWIG",
+              "qty": 2
             }
           ]
         },
@@ -13660,12 +13404,8 @@
           "coins": 21600,
           "materials": [
             {
-              "item": "PINE_RESIN",
-              "qty": 4
-            },
-            {
-              "item": "STAR_SHARD",
-              "qty": 1
+              "item": "PINE_TWIG",
+              "qty": 2
             }
           ]
         },
@@ -27162,10 +26902,6 @@
           "coins": 16200,
           "materials": [
             {
-              "item": "STAR_SHARD",
-              "qty": 2
-            },
-            {
               "item": "WOOD_PLANK",
               "qty": 2
             }
@@ -27174,10 +26910,6 @@
         {
           "coins": 32400,
           "materials": [
-            {
-              "item": "STAR_SHARD",
-              "qty": 3
-            },
             {
               "item": "WOOD_PLANK",
               "qty": 3
@@ -29165,10 +28897,6 @@
             {
               "item": "IRON_INGOT",
               "qty": 2
-            },
-            {
-              "item": "AMBER",
-              "qty": 2
             }
           ]
         },
@@ -29177,10 +28905,6 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 3
-            },
-            {
-              "item": "AMBER",
               "qty": 3
             }
           ]

@@ -124,28 +124,30 @@ class HomesteadEngineTest {
     @Test
     void rareDropsFollowDeterministicRolls() {
         // 稀有次数必须精确等于「21 位切片掷点落在 ppm 内」的次数(离线重算可复现)
-        ActionDef action = CONTENT.action("FELL_PINE");
+        // 低阶(1/13/25)不出稀有,取 37 级的伐香樟起步
+        ActionDef action = CONTENT.action("FELL_CAMPHOR");
         ActionDef.RareDrop rare = action.rares().get(0);
         assertEquals("PINE_RESIN", rare.item());
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("FELL_PINE", 25, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+                in("FELL_CAMPHOR", 37, 0, 0, 0, 0, 900_000, Map.of()), CONTENT);
         long n = r.completions();
         assertTrue(n >= 60);
         long pity = HomesteadEngine.hardPity(rare, action.baseMs());
         assertTrue(pity > n, "这个窗口不该触发保底,考的是逐次掷点");
-        assertEquals(rareHits("FELL_PINE", 0, n, rare.chancePpm(), 0),
+        assertEquals(rareHits("FELL_CAMPHOR", 0, n, rare.chancePpm(), 0),
                 r.gained().getOrDefault(rare.item(), 0L));
     }
 
     @Test
     void rareGuaranteeDropsOnePerCompletion() {
         // 稀有引子生效:该技能每次完成都带稀有(不再看 ppm)
-        ActionDef action = CONTENT.action("PICK_TWIG");
+        // 低阶动作已经没有稀有,用同形状的 37 级假动作考引子本身
+        ActionDef action = syntheticRareAction();
         ActionDef.RareDrop rare = action.rares().get(0);
         HomesteadBonus.BuffSpan buff = new HomesteadBonus.BuffSpan(
                 EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 600_000);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(buff), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
         assertTrue(r.completions() > 0);
         assertEquals(r.completions(), r.gained().getOrDefault(rare.item(), 0L));
@@ -153,28 +155,37 @@ class HomesteadEngineTest {
 
     @Test
     void rareGuaranteeIsPerSkillAndHonoursExpiry() {
-        ActionDef action = CONTENT.action("PICK_TWIG");
+        ActionDef action = syntheticRareAction();
         ActionDef.RareDrop rare = action.rares().get(0);
         // 别的技能的引子对本门无效:仍按普通 ppm 掷点
         HomesteadBonus.BuffSpan otherSkill = new HomesteadBonus.BuffSpan(
                 EffectKind.RARE_GUARANTEE, "STONE", 10_000, T0 + 600_000);
         HomesteadEngine.SettleResult plain = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(otherSkill), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
-        assertEquals(rareHits("PICK_TWIG", 0, plain.completions(), rare.chancePpm(), 0),
+        assertEquals(rareHits(action.code(), 0, plain.completions(), rare.chancePpm(), 0),
                 plain.gained().getOrDefault(rare.item(), 0L));
 
-        // 引子 6 秒后到期:前 2 次必出,之后回到正常掷点
+        // 引子 4 秒后到期:前 2 次必出(37 级熟练后单次约 2.2 秒),之后回到正常掷点
         HomesteadBonus.BuffSpan expiring = new HomesteadBonus.BuffSpan(
-                EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 6_000);
+                EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 4_000);
         HomesteadEngine.SettleResult split = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(expiring), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
         long guaranteed = 2;
         assertTrue(split.completions() > guaranteed);
-        long naturalAfter = rareHits("PICK_TWIG", 0, split.completions(), rare.chancePpm(), 0)
-                - rareHits("PICK_TWIG", 0, guaranteed, rare.chancePpm(), 0);
+        long naturalAfter = rareHits(action.code(), 0, split.completions(), rare.chancePpm(), 0)
+                - rareHits(action.code(), 0, guaranteed, rare.chancePpm(), 0);
         assertEquals(guaranteed + naturalAfter, split.gained().getOrDefault(rare.item(), 0L));
+    }
+
+    /** 3 秒一件、不掉品阶门槛的测试动作:稀有 ppm 固定,便于逐次复算 */
+    private static ActionDef syntheticRareAction() {
+        return new ActionDef(
+                "TEST_RARE_GUARANTEE", "WOOD", "试掷", "Rare Guarantee Test", 37, 3, 0,
+                List.of(), List.of(new ActionDef.ItemAmount("PINE_TWIG", 1)),
+                null, List.of(new ActionDef.RareDrop("PINE_RESIN", 1, 0, 1000, 0.0)),
+                null, null, null, 0);
     }
 
     @Test

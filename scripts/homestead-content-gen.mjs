@@ -42,7 +42,7 @@ const WORKSHOP = { lv: 70, gather: [20, 150], process: [30, 180], combat: [60, 7
 
 /**
  * tier: 9 档主产物(category / sell / buff / carry)
- * rares: [RARE, EPIC|LEGEND];min_level 与来源动作对齐(25 / 75 / 120)
+ * rares: [RARE, EPIC, LEGEND];按界段挂:低阶(1/13/25)不出,中阶(37/50/62)只出普通稀有,高阶(75/88/100)再加 EPIC,顶阶(120/140)再加 LEGEND
  * actions: 12 个动作(code, name, name_en),顺序 B1..B9 / M1 / M2 / W
  * inputs: 加工动作的投入(按档位,数组下标 0..11 对应 12 个动作)
  * workshopInputs / workshopYields: W 动作自己一套(采集是转换,加工是战斗向分支)
@@ -61,8 +61,9 @@ const SKILLS = [
       ['IRON_BIRCH', '铁桦木', 'Iron Birch', 'MATERIAL', 3600],
     ],
     rares: [
-      ['PINE_RESIN', '松脂', 'Pine Resin', 'RARE', 25, 2, 60],
+      ['PINE_RESIN', '松脂', 'Pine Resin', 'RARE', 37, 2, 60],
       ['DRAGON_AMBER', '龙涎香', 'Ambergris', 'EPIC', 75, 12, 420],
+      ['MILLENNIUM_EBONY', '阴沉木心', 'Millennium Ebony Heart', 'LEGEND', 120, 300, 3200],
     ],
     actions: [
       ['PICK_TWIG', '捡松枝', 'Pick Pine Twigs'],
@@ -96,7 +97,8 @@ const SKILLS = [
       ['DRAGON_GRASS', '龙涎草', 'Dragon Grass', 'MATERIAL', 3100],
     ],
     rares: [
-      ['FOUR_LEAF', '四叶草', 'Four-leaf Clover', 'RARE', 25, 2, 70],
+      ['FOUR_LEAF', '四叶草', 'Four-leaf Clover', 'RARE', 37, 2, 70],
+      ['JADE_LOTUS', '玉莲', 'Jade Lotus', 'EPIC', 75, 12, 460],
       ['NINE_LEAF_GANODERMA', '九叶灵芝', 'Nine-leaf Ganoderma', 'LEGEND', 120, 300, 3200],
     ],
     actions: [
@@ -131,8 +133,9 @@ const SKILLS = [
       ['DRAGON_FISH', '龙鱼', 'Dragon Fish', 'MATERIAL', 3900],
     ],
     rares: [
-      ['PEARL', '珍珠', 'Pearl', 'RARE', 25, 2, 90],
+      ['PEARL', '珍珠', 'Pearl', 'RARE', 37, 2, 90],
       ['NIGHT_PEARL', '夜明珠', 'Night Pearl', 'EPIC', 75, 12, 500],
+      ['DRAGON_SINEW', '蛟龙筋', 'Dragon Sinew', 'LEGEND', 120, 300, 3250],
     ],
     actions: [
       ['CATCH_MINNOW', '钓溪鱼', 'Catch Stream Fish'],
@@ -166,8 +169,9 @@ const SKILLS = [
       ['STAR_CORE_STONE', '星髓石', 'Star Core Stone', 'MATERIAL', 4500],
     ],
     rares: [
-      ['AGATE', '雨花石', 'Agate', 'RARE', 25, 2, 80],
+      ['AGATE', '雨花石', 'Agate', 'RARE', 37, 2, 80],
       ['STAR_DUST', '星屑', 'Star Dust', 'EPIC', 75, 12, 460],
+      ['SKY_PATCH_STONE', '补天石', 'Sky-Patching Stone', 'LEGEND', 120, 300, 3300],
     ],
     actions: [
       ['PICK_PEBBLE', '拾卵石', 'Pick Pebbles'],
@@ -201,8 +205,9 @@ const SKILLS = [
       ['QILIN_HORN', '麒麟角', 'Qilin Horn', 'MATERIAL', 3450],
     ],
     rares: [
-      ['AMBER', '琥珀', 'Amber', 'RARE', 25, 2, 75],
+      ['AMBER', '琥珀', 'Amber', 'RARE', 37, 2, 75],
       ['GOLDEN_EGG', '金蛋', 'Golden Egg', 'EPIC', 75, 12, 480],
+      ['QILIN_HORN_HEART', '麒麟角髓', 'Qilin Horn Marrow', 'LEGEND', 120, 300, 3300],
     ],
     actions: [
       ['MILK_GOAT', '挤羊奶', 'Milk the Goat'],
@@ -236,8 +241,9 @@ const SKILLS = [
       ['IMMORTAL_PEACH', '仙桃', 'Immortal Peach', 'MATERIAL', 2700],
     ],
     rares: [
-      ['OLD_COIN', '古铜钱', 'Old Coin', 'RARE', 25, 2, 65],
+      ['OLD_COIN', '古铜钱', 'Old Coin', 'RARE', 37, 2, 65],
       ['FIVE_COLOR_COTTON', '五彩棉', 'Five-color Cotton', 'EPIC', 75, 12, 440],
+      ['AUSPICIOUS_GRAIN', '嘉禾穗', 'Auspicious Grain Ear', 'LEGEND', 120, 300, 3200],
     ],
     actions: [
       ['SOW_BEAN', '种豆', 'Sow Beans'],
@@ -278,7 +284,8 @@ const SKILLS = [
       ['FEAST_OF_VALOR', '壮行宴', 'Feast of Valor', 'FOOD', 75924, ['HEAL', 'COMBAT', 2500, 45]],
     ],
     rares: [
-      ['STAR_SHARD', '星辉碎屑', 'Star Shard', 'RARE', 25, 2, 100],
+      ['STAR_SHARD', '星辉碎屑', 'Star Shard', 'RARE', 37, 2, 100],
+      ['FLAVOR_CRYSTAL', '百味晶', 'Flavor Crystal', 'EPIC', 75, 12, 470],
       ['CHEF_SCROLL', '食神谱', 'Chef God Scroll', 'LEGEND', 120, 300, 3200],
     ],
     actions: [
@@ -333,7 +340,8 @@ const SKILLS = [
       ['FIRE_BREW', '烈火酿', 'Fire Brew', 'DRINK', 1889, ['POWER', 'COMBAT', 1200, 30]],
     ],
     rares: [
-      ['WINE_YEAST_CRYSTAL', '酒曲晶', 'Wine Yeast Crystal', 'RARE', 25, 2, 95],
+      ['WINE_YEAST_CRYSTAL', '酒曲晶', 'Wine Yeast Crystal', 'RARE', 37, 2, 95],
+      ['CENTURY_WINE_HEART', '百年酒心', 'Century Wine Heart', 'EPIC', 75, 12, 480],
       ['IMMORTAL_DEW', '醉仙露', 'Immortal Dew', 'LEGEND', 120, 300, 3100],
     ],
     actions: [
@@ -388,8 +396,9 @@ const SKILLS = [
       ['BUTTER_TEA', '酥油茶', 'Butter Tea', 'DRINK', 492, ['SPEED', 'ALL', 800, 30]],
     ],
     rares: [
-      ['MILK_GOLD', '奶酥金', 'Milk Gold', 'RARE', 25, 2, 85],
+      ['MILK_GOLD', '奶酥金', 'Milk Gold', 'RARE', 37, 2, 85],
       ['SNOW_MILK_CRYSTAL', '雪域乳晶', 'Snow Milk Crystal', 'EPIC', 75, 12, 470],
+      ['JADE_MILK_DEW', '玉乳琼浆', 'Jade Milk Dew', 'LEGEND', 120, 300, 3250],
     ],
     actions: [
       ['SET_CHEESE', '点鲜酪', 'Set Fresh Cheese'],
@@ -439,7 +448,8 @@ const SKILLS = [
       ['SILKWORM_ROBE', '天蚕衣', 'Silkworm Robe', 'PRODUCT', 21199],
     ],
     rares: [
-      ['GOLD_SILK', '金蚕丝', 'Golden Silk', 'RARE', 25, 2, 105],
+      ['GOLD_SILK', '金蚕丝', 'Golden Silk', 'RARE', 37, 2, 105],
+      ['PEACOCK_THREAD', '孔雀羽线', 'Peacock Feather Thread', 'EPIC', 75, 12, 490],
       ['TENCEL_COCOON', '天蚕茧', 'Tencel Cocoon', 'LEGEND', 120, 300, 3300],
     ],
     actions: [
@@ -491,7 +501,8 @@ const SKILLS = [
       ['LU_BAN_LOCK', '鲁班锁', 'Lu Ban Lock', 'PRODUCT', 8208],
     ],
     rares: [
-      ['LU_BAN_RULER', '鲁班尺', 'Lu Ban Ruler', 'RARE', 25, 2, 110],
+      ['LU_BAN_RULER', '鲁班尺', 'Lu Ban Ruler', 'RARE', 37, 2, 110],
+      ['MASTER_WORK_BOX', '公输机匣', "Master's Mechanism Box", 'EPIC', 75, 12, 470],
       ['HEAVEN_CRAFT_SCROLL', '天工图谱', 'Heaven Craft Scroll', 'LEGEND', 120, 300, 3400],
     ],
     actions: [
@@ -544,7 +555,7 @@ const SKILLS = [
       ['DRAGON_SCALE', '龙鳞', 'Dragon Scale', 'MATERIAL', 4320],
     ],
     rares: [
-      ['BEAST_KING_TOOTH', '兽王牙', 'Beast King Tooth', 'RARE', 25, 2, 120],
+      ['BEAST_KING_TOOTH', '兽王牙', 'Beast King Tooth', 'RARE', 1, 2, 120],
       ['DRAGON_SCALE_SHARD', '龙鳞片', 'Dragon Scale Shard', 'LEGEND', 120, 300, 3300],
     ],
     actions: [
@@ -577,7 +588,7 @@ const SKILLS = [
       ['ETERNAL_WICK', '不灭灯心', 'Eternal Wick', 'MATERIAL', 4320],
     ],
     rares: [
-      ['ETERNAL_WICK_CORE', '长明灯芯', 'Eternal Lamp Core', 'RARE', 25, 2, 130],
+      ['ETERNAL_WICK_CORE', '长明灯芯', 'Eternal Lamp Core', 'RARE', 1, 2, 130],
       ['HOUSE_GUARD_BELL', '镇宅铃', 'House Guard Bell', 'EPIC', 75, 12, 430],
     ],
     actions: [
@@ -610,7 +621,7 @@ const SKILLS = [
       ['NINE_NETHER_PEARL', '九幽珠', 'Nine Nether Pearl', 'MATERIAL', 4320],
     ],
     rares: [
-      ['SOUL_CALM_JADE', '镇魂玉', 'Soul Calming Jade', 'RARE', 25, 2, 135],
+      ['SOUL_CALM_JADE', '镇魂玉', 'Soul Calming Jade', 'RARE', 1, 2, 135],
       ['NINE_NETHER_HEART', '九幽心', 'Nine Nether Heart', 'EPIC', 75, 12, 445],
     ],
     actions: [
@@ -644,7 +655,7 @@ const SKILLS = [
       ['TAIYI_PILL', '太一丹', 'Taiyi Pill', 'PRODUCT', 12500],
     ],
     rares: [
-      ['HERB_ESSENCE', '灵草精华', 'Herb Essence', 'RARE', 25, 2, 140],
+      ['HERB_ESSENCE', '灵草精华', 'Herb Essence', 'RARE', 37, 2, 140],
       ['NINE_TURN_CINNABAR', '九转丹砂', 'Nine-Turn Cinnabar', 'EPIC', 75, 12, 470],
       ['TAIYI_TRUE_WATER', '太一真水', 'Taiyi True Water', 'LEGEND', 120, 300, 3500],
     ],
@@ -704,7 +715,7 @@ const SKILLS = [
       ['HEAVEN_STONE', '天工石', 'Heavenwork Stone', 'MATERIAL', 35000],
     ],
     rares: [
-      ['STAR_VEIN_IRON', '星纹铁', 'Star-Vein Iron', 'RARE', 25, 2, 150],
+      ['STAR_VEIN_IRON', '星纹铁', 'Star-Vein Iron', 'RARE', 37, 2, 150],
       ['METEOR_CRYSTAL', '天外陨晶', 'Meteoric Crystal', 'EPIC', 75, 12, 500],
       ['HEAVEN_ESSENCE', '天工精髓', 'Heavenwork Essence', 'LEGEND', 120, 300, 3700],
     ],
@@ -762,7 +773,7 @@ const SKILLS = [
       ['MITHRIL_INGOT', '秘银锭', 'Mithril Ingot', 'MATERIAL', 1000],
     ],
     rares: [
-      ['MITHRIL_DUST', '秘银屑', 'Mithril Dust', 'RARE', 25, 2, 160],
+      ['MITHRIL_DUST', '秘银屑', 'Mithril Dust', 'RARE', 37, 2, 160],
       ['SPIRIT_IRON_INGOT', '灵铁锭', 'Spirit Iron Ingot', 'EPIC', 75, 12, 520],
       ['ANCIENT_CORE', '古机芯', 'Ancient Mechanism Core', 'LEGEND', 120, 300, 3800],
     ],
@@ -804,8 +815,8 @@ const SKILLS = [
   },
 ];
 
-// 稀有挂点:每技能最多 3 件,B3 挂 RARE,B7 挂 EPIC,M1 挂 LEGEND
-function rareFor(skill, bandIndex) {
+// 战斗技能沿用怪物分阶稀有表:B3 挂 RARE,B7 挂 EPIC,M1 挂 LEGEND
+function combatRareFor(skill, bandIndex) {
   const [rare, second, third] = skill.rares;
   if (bandIndex === 2) {
     return rare;
@@ -822,6 +833,24 @@ function rareFor(skill, bandIndex) {
     }
   }
   return null;
+}
+
+// 生活技能按界段挂稀有:低阶(1/13/25)不出;中阶(37/50/62)只出普通稀有;
+// 高阶(75/88/100)普通稀有 + EPIC;顶阶(120/140)普通稀有 + LEGEND。
+function tierRares(skill, level) {
+  if (level < 37) {
+    return [];
+  }
+  const epic = skill.rares.find(row => row[3] === 'EPIC');
+  const legend = skill.rares.find(row => row[3] === 'LEGEND');
+  const rows = [skill.rares[0]];
+  if (level >= 75 && epic) {
+    rows.push(epic);
+  }
+  if (level >= 120 && legend) {
+    rows.push(legend);
+  }
+  return rows;
 }
 
 const itemDef = (row) => {
@@ -950,7 +979,7 @@ function buildItems() {
     for (const [code, name, nameEn, rarity, minLevel, expectedHours, sell] of skill.rares) {
       items.push({
         code, name, name_en: nameEn, category: 'RARE', sell_price: sell,
-        rarity, min_level: rarity === 'RARE' ? 1 : minLevel, expected_hours: expectedHours,
+        rarity, min_level: minLevel, expected_hours: expectedHours,
       });
     }
   }
@@ -1025,6 +1054,14 @@ const WORKSHOP_RECIPES = [
   ['BREWING', 'PRESS_BERRIES', '压果浆', 'Press berries', 1, 'BERRY_MASH', '果浆', 'Fruit pulp', 11, [['WILD_BERRY', 2]]],
 ];
 
+// 稀有物品的回收动作:拆一件换稀有碎片,不占正常产出
+function recycleAction(rare) {
+  return {
+    code: 'RECYCLE_' + rare.code, skill: 'SALVAGE', name: '拆解' + rare.name, name_en: 'Salvage ' + rare.name_en,
+    level: 1, seconds: BANDS[0].refine[0], xp: BANDS[0].refine[1], inputs: [{ item: rare.code, qty: 1 }], yields: [{ item: 'RARE_SHARD', qty: { RARE: 1, EPIC: 2, LEGEND: 3 }[rare.rarity] }],
+  };
+}
+
 function workshopActions(items) {
   const recipes = WORKSHOP_RECIPES.map(([skill, code, name, name_en, level, item, , , , inputs]) => {
     const kind = SKILLS.find((row) => row.code === skill).kind.toLowerCase();
@@ -1036,10 +1073,7 @@ function workshopActions(items) {
   });
   // Optional recycling returns exchange shards without gating ordinary progression on a rare roll.
   for (const rare of items.filter((item) => item.expected_hours > 0)) {
-    recipes.push({
-      code: 'RECYCLE_' + rare.code, skill: 'SALVAGE', name: '拆解' + rare.name, name_en: 'Salvage ' + rare.name_en,
-      level: 1, seconds: BANDS[0].refine[0], xp: BANDS[0].refine[1], inputs: [{ item: rare.code, qty: 1 }], yields: [{ item: 'RARE_SHARD', qty: { RARE: 1, EPIC: 2, LEGEND: 3 }[rare.rarity] }],
-    });
+    recipes.push(recycleAction(rare));
   }
   return recipes;
 }
@@ -1079,9 +1113,12 @@ function buildActions(items) {
           action.inputs = COMBAT_SUPPLY[skill.code].map(([item, qty]) => ({ item, qty }));
         }
       }
-      const rare = rareFor(skill, i);
-      if (rare) {
-        action.rares = [{ item: rare[0], qty: 1 }];
+      // 战斗技能沿用怪物分阶稀有表;B1..B6 普通、B7 精英、M1 首领
+      if (skill.kind === 'COMBAT') {
+        const rare = combatRareFor(skill, i);
+        if (rare) {
+          action.rares = [{ item: rare[0], qty: 1 }];
+        }
       }
       actions.push(action);
     }
@@ -1128,8 +1165,20 @@ function buildActions(items) {
     if (!level) continue;
     action.level = level;
     [action.seconds, action.xp] = BANDS.find(band => band.lv === level).gather;
-    if (action.code === 'TAKE_INK_JADE') delete action.rares;
-    if (action.code === 'DIG_METEOR') action.rares = [{ item: 'STAR_DUST', qty: 1 }];
+  }
+  // 生活技能稀有按界段挂:低阶(1/13/25)不出,中阶(37/50/62)只出普通稀有,
+  // 高阶(75/88/100)普通稀有 + EPIC,顶阶(120/140)普通稀有 + LEGEND。
+  const lifeSkills = new Map(SKILLS.filter(skill => skill.kind !== 'COMBAT').map(skill => [skill.code, skill]));
+  for (const action of actions) {
+    const skill = lifeSkills.get(action.skill);
+    if (!skill) continue;
+    // 生活技能的稀有完全由等级决定,旧动作自带的挂点(如早期手填)一律以界段规则为准
+    const rows = tierRares(skill, action.level);
+    if (rows.length) {
+      action.rares = rows.map(row => ({ item: row[0], qty: 1 }));
+    } else {
+      delete action.rares;
+    }
   }
   actions.sort((a, b) => SKILLS.findIndex((s) => s.code === a.skill) - SKILLS.findIndex((s) => s.code === b.skill)
     || a.level - b.level);
@@ -1870,6 +1919,14 @@ function main() {
   const actions = buildActions(items.items);
   const tools = buildTools();
   buildFoodWorkshops(items.items, actions.actions, tools.tools, BANDS);
+  // 鱼作/磨坊的稀有在 buildActions 之后才进目录,这里补齐它们的拆解动作
+  const recycled = new Set(actions.actions.map(action => action.code));
+  for (const rare of items.items) {
+    if (rare.expected_hours > 0 && !recycled.has('RECYCLE_' + rare.code)) {
+      actions.actions.push(recycleAction(rare));
+      recycled.add('RECYCLE_' + rare.code);
+    }
+  }
   const toolNames = new Map(read('tools.json').tools.map(row => [row.code, row]));
   for (let i = 0; i < tools.tools.length; i++) {
     const tool = tools.tools[i];
@@ -1883,9 +1940,13 @@ function main() {
     for (const [key, value] of Object.entries(tool)) if (!(key in merged)) merged[key] = value;
     tools.tools[i] = merged;
   }
-  const firstRare = new Map(SKILLS.map(skill => [skill.code, skill.rares[0][0]]));
+  // 生活技能的界段稀有已在 buildActions 里挂好;战斗技能的低阶动作仍补基础稀有
+  const firstRare = new Map(SKILLS.filter(skill => skill.kind === 'COMBAT')
+    .map(skill => [skill.code, skill.rares[0][0]]));
   for (const action of actions.actions) {
-    if (!action.rares?.length) action.rares = [{ item: firstRare.get(action.skill), qty: 1 }];
+    if (!action.rares?.length && firstRare.has(action.skill)) {
+      action.rares = [{ item: firstRare.get(action.skill), qty: 1 }];
+    }
   }
   const enhance = buildEnhance();
   const buildings = buildBuildings();

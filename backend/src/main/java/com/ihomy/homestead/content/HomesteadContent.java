@@ -541,6 +541,8 @@ public class HomesteadContent {
             }
         }
 
+        // 稀有按界段挂:同一技能同等级的动作必须共用一张稀有表(低阶为空表也算一张)
+        Map<String, String> rareSignatureByBand = new HashMap<>();
         for (ActionDef action : actions) {
             SkillDef skill = skillByCode.get(action.skill());
             if (skill == null) {
@@ -582,11 +584,17 @@ public class HomesteadContent {
             }
             requireItems(action.inputs(), "动作 " + action.code() + " 输入");
             requireItems(action.yields(), "动作 " + action.code() + " 产出");
-            if (action.rares().isEmpty()) {
-                throw new IllegalStateException("工作缺少稀有产物: " + action.code());
-            }
             if (action.rares().size() > 3) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 稀有槽超过 3 条");
+            }
+            // 低阶动作不出稀有是正常的,但同技能同等级不能一半带一半不带
+            String bandKey = action.skill() + "@" + action.level();
+            String signature = String.join(",", action.rares().stream()
+                    .map(ActionDef.RareDrop::item).sorted().toList());
+            String knownSignature = rareSignatureByBand.putIfAbsent(bandKey, signature);
+            if (knownSignature != null && !knownSignature.equals(signature)) {
+                throw new IllegalStateException("homestead content 非法:动作 " + action.code()
+                        + " 与同技能同等级动作的稀有表不一致: " + bandKey);
             }
             for (ActionDef.RareDrop rare : action.rares()) {
                 if (rare == null) {
@@ -1147,12 +1155,12 @@ public class HomesteadContent {
                 rareBudget.merge(item.rarity(), 1, Integer::sum);
             }
         }
-        // 稀有预算:每门工作技能一份,另外九张地图各算一份(怪物稀有来自地图,不再绑战斗技能)
+        // 稀有预算:每门工作技能三档各一份(低阶不出、高阶出稀有),另外九张地图各算一份
         long workingSkills = skills.stream().filter(skill -> !actionsOf(skill.code()).isEmpty()).count()
                 + com.ihomy.homestead.core.HomesteadDungeon.all().size();
         if (rareBudget.getOrDefault("RARE", 0) > workingSkills
-                || rareBudget.getOrDefault("EPIC", 0) > 12
-                || rareBudget.getOrDefault("LEGEND", 0) > 9) {
+                || rareBudget.getOrDefault("EPIC", 0) > workingSkills
+                || rareBudget.getOrDefault("LEGEND", 0) > workingSkills) {
             throw new IllegalStateException("homestead content 非法:稀有总量超预算 " + rareBudget);
         }
         validateEnhance();
