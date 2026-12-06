@@ -261,6 +261,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { vaultApi } from '@/api'
 import { dictText } from '@/utils/dict'
 import { generatePassword, passwordStrength } from '@/utils/password'
+import { copyText } from '@/utils/clipboard'
 import { isNativeApp } from '@/utils/platform'
 import { useUserStore } from '@/stores/user'
 import Breadcrumb from '@/components/Breadcrumb.vue'
@@ -330,20 +331,6 @@ const load = async () => {
 /* ---------- 剪贴板:复制 + 定时清空(只在剪贴板仍是本次内容时清,避免误清用户其他内容) ---------- */
 const clearTimers = new Map()
 
-const copyText = async (text) => {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text)
-    return true
-  }
-  const ta = document.createElement('textarea')
-  ta.value = text
-  document.body.appendChild(ta)
-  ta.select()
-  const ok = document.execCommand('copy')
-  document.body.removeChild(ta)
-  return ok
-}
-
 /** 取密码明文(唯一入口):先校验当前账号的登录密码,后端每次返回都落一条操作日志 */
 const fetchPlain = async (id, password) => {
   const res = await vaultApi.password(id, password)
@@ -375,23 +362,27 @@ const clearIfUnchanged = async (value) => {
 }
 
 const copyUsername = async (item) => {
-  try {
-    await copyText(item.username)
-    ElMessage.success(t('vault.copied'))
-  } catch (e) {
-    ElMessage.error(t('vault.copyFailed'))
-  }
+  // 手机内嵌壳里 clipboard.writeText 会被拒,统一入口自带 execCommand 兜底
+  const ok = await copyText(item.username)
+  if (ok) ElMessage.success(t('vault.copied'))
+  else ElMessage.error(t('vault.copyFailed'))
 }
 
 const copyPlain = async (item, plain) => {
-  try {
-    if (!plain) return ElMessage.warning(t('vault.noPassword'))
-    await copyText(plain)
-    scheduleClear(`pw-${item.id}`, plain)
-    ElMessage.success(t('vault.clipboardHint', { sec: CLIPBOARD_CLEAR_MS / 1000 }))
-  } catch (e) {
-    ElMessage.error(t('vault.copyFailed'))
+  if (!plain) {
+    ElMessage.warning(t('vault.noPassword'))
+    return false
   }
+  const ok = await copyText(plain)
+  if (!ok) {
+    // 复制被环境拒绝(如验证请求耗时过久、用户手势失效):把明文留在卡片上按原规则自动隐藏,方便长按手动复制
+    showReveal(item, plain)
+    ElMessage.warning(t('vault.copyFallback'))
+    return false
+  }
+  scheduleClear(`pw-${item.id}`, plain)
+  ElMessage.success(t('vault.clipboardHint', { sec: CLIPBOARD_CLEAR_MS / 1000 }))
+  return true
 }
 
 const copyPassword = async (item) => {

@@ -1072,6 +1072,7 @@ export default {
     copyUsername: 'Copy account',
     copied: 'Copied',
     copyFailed: 'Copy failed, please select manually',
+    copyFallback: 'Copy failed. The password is now shown on the card — tap copy again or long-press to copy',
     clipboardHint: 'Password copied, clipboard clears in {sec} seconds',
     cleared: 'Clipboard cleared',
     noUsername: 'No account yet',

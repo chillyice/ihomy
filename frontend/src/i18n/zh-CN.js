@@ -1040,6 +1040,7 @@ export default {
     copyUsername: '复制账号',
     copied: '已复制',
     copyFailed: '复制失败，请手动选择',
+    copyFallback: '复制失败，密码已显示在卡片上，可再点一次复制或长按复制',
     clipboardHint: '密码已复制，将在 {sec} 秒后自动清空剪贴板',
     cleared: '剪贴板已清空',
     noUsername: '未填账号',
