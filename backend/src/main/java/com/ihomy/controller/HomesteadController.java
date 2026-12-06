@@ -177,6 +177,32 @@ public class HomesteadController {
         return Result.success(homesteadService.ackBattle(user.getUserId(), user.getFamilyId(), id));
     }
 
+    @Operation(summary = "雇佣一门技能的学徒(离线按该技能基础动作 40% 产量)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "雇佣学徒")
+    @PostMapping("/apprentice/hire")
+    public Result<Map<String, Object>> hireApprentice(@RequestParam String skill,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.hireApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
+    }
+
+    @Operation(summary = "解雇学徒(待领取产出作废)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "解雇学徒")
+    @PostMapping("/apprentice/dismiss")
+    public Result<Map<String, Object>> dismissApprentice(@RequestParam String skill,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.dismissApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
+    }
+
+    @Operation(summary = "收取学徒攒下的产出")
+    @PostMapping("/apprentice/collect")
+    public Result<Map<String, Object>> collectApprentice(@RequestParam String skill,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.collectApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
+    }
+
     @Operation(summary = "保存主动技能栏顺序与触发条件")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "调整战斗技能栏")
     @PostMapping("/combat/skills")

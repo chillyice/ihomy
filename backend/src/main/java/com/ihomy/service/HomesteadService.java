@@ -9,6 +9,7 @@ import com.ihomy.common.PointsRuleConst;
 import com.ihomy.common.ResultCode;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import com.ihomy.entity.HomesteadApprentice;
 import com.ihomy.entity.HomesteadBuff;
 import com.ihomy.entity.HomesteadBuilding;
 import com.ihomy.entity.HomesteadCarry;
@@ -68,6 +69,7 @@ import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.HomesteadServiceFind;
 import com.ihomy.homestead.core.QuestBoard;
 import com.ihomy.homestead.core.QuestAccess;
+import com.ihomy.mapper.HomesteadApprenticeMapper;
 import com.ihomy.mapper.HomesteadBuffMapper;
 import com.ihomy.mapper.HomesteadBuildingMapper;
 import com.ihomy.mapper.HomesteadCarryMapper;
@@ -187,6 +189,7 @@ public class HomesteadService {
     private final HomesteadQuestStateMapper questStateMapper;
     private final HomesteadQuestMetaMapper questMetaMapper;
     private final HomesteadQuestExchangeMapper questExchangeMapper;
+    private final HomesteadApprenticeMapper apprenticeMapper;
     private final StringRedisTemplate redis;
     private final PointsService pointsService;
     private final ObjectMapper objectMapper;
@@ -3869,6 +3872,8 @@ public class HomesteadService {
         final Map<String, Object> battleCarry = new LinkedHashMap<>();
         /** 最近若干趟探险(含在途那一趟) */
         List<HomesteadExpedition> trips;
+        /** 已雇佣的学徒(一门技能最多一行) */
+        List<HomesteadApprentice> apprentices;
         /** 稀有硬保底计数(物品编码 → 行;没有行等价于 0 次) */
         final Map<String, HomesteadRareStat> rareStats = new LinkedHashMap<>();
         /** 强化掷点序号(ownerType:ownerId → 行;没有行等价于 0 次) */
@@ -3955,6 +3960,8 @@ public class HomesteadService {
                         .eq(HomesteadExpedition::getUserId, userId)
                         .orderByDesc(HomesteadExpedition::getId)
                         .last("LIMIT 30")));
+        profile.apprentices = new ArrayList<>(apprenticeMapper.selectList(
+                new LambdaQueryWrapper<HomesteadApprentice>().eq(HomesteadApprentice::getUserId, userId)));
         if (player.getGearCraftTier() == null) {
             int established = 1;
             for (HomesteadWear equipped : profile.wear) {
@@ -4138,6 +4145,7 @@ public class HomesteadService {
         }
         settleServiceJob(profile, nowMs);
         settleExpeditions(profile, nowMs);
+        settleApprentices(profile, nowMs);
         profile.campaign.rest(maxCombatHp(profile), nowMs);
         purgeExpiredBuffs(profile, nowMs);
         profile.player.setFamilyId(familyId);
@@ -4556,6 +4564,104 @@ public class HomesteadService {
         rush.put("kind", serviceKind);
         rush.put("ticket", ticketCode);
         out.put("rush", rush);
+        return out;
+    }
+
+    /**
+     * 雇佣学徒:一门技能一名,一次性收铜板;只有带挂机动作的技能可雇。
+     * 初始锚点取此刻,先干活后产出。
+     */
+    @Transactional
+    public Map<String, Object> hireApprentice(Long userId, Long familyId, String skillCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
+        SkillDef def = content.skill(skill);
+        if (def == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这门技能");
+        }
+        if (apprenticeBaseAction(skill) == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门服务没有可挂机的活计,雇不了学徒");
+        }
+        if (apprenticeRow(profile, skill) != null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门技能的学徒已经在院里了");
+        }
+        if (nz(profile.player.getCoins()) < HomesteadConst.APPRENTICE_HIRE_COINS) {
+            throw new BizException(ResultCode.BAD_REQUEST, "铜板不够雇佣学徒");
+        }
+        if (allowOp(userId, opId)) {
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.APPRENTICE_HIRE_COINS));
+            HomesteadApprentice row = new HomesteadApprentice();
+            row.setUserId(userId);
+            row.setSkillCode(skill);
+            row.setLevel(skillOf(profile, skill).getLevel());
+            row.setHiredAt(fromMillis(Instant.now().toEpochMilli()));
+            row.setLastSettleAt(fromMillis(Instant.now().toEpochMilli()));
+            apprenticeMapper.insert(row);
+            profile.apprentices.add(row);
+            playerMapper.updateProgress(profile.player);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("skill", skill);
+        receipt.put("coins", HomesteadConst.APPRENTICE_HIRE_COINS);
+        out.put("apprenticeHire", receipt);
+        return out;
+    }
+
+    /** 解雇学徒:待领取的产出一并作废(前端先确认再调) */
+    @Transactional
+    public Map<String, Object> dismissApprentice(Long userId, Long familyId, String skillCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
+        HomesteadApprentice row = apprenticeRow(profile, skill);
+        if (row == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门技能还没有学徒");
+        }
+        if (allowOp(userId, opId)) {
+            apprenticeMapper.deleteById(row.getId());
+            profile.apprentices.remove(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("skill", skill);
+        out.put("apprenticeDismiss", receipt);
+        return out;
+    }
+
+    /** 收取学徒产出:把 pending 一次性入背包(先结算到此刻,满 12 小时的溢出已丢弃) */
+    @Transactional
+    public Map<String, Object> collectApprentice(Long userId, Long familyId, String skillCode, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
+        HomesteadApprentice row = apprenticeRow(profile, skill);
+        if (row == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这门技能还没有学徒");
+        }
+        Map<String, Long> pending = readApprenticePending(row);
+        long total = pending.values().stream().mapToLong(qty -> qty == null ? 0L : qty).sum();
+        if (total <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "学徒还没有攒下产出");
+        }
+        if (allowOp(userId, opId)) {
+            applyItems(profile, pending, Map.of());
+            row.setPending(null);
+            apprenticeMapper.updateById(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        Map<String, Object> receipt = new LinkedHashMap<>();
+        receipt.put("skill", skill);
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : pending.entrySet()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("item", entry.getKey());
+            one.put("qty", entry.getValue());
+            items.add(one);
+        }
+        receipt.put("items", items);
+        out.put("apprenticeCollect", receipt);
         return out;
     }
 
@@ -5376,6 +5482,138 @@ public class HomesteadService {
             expeditionMapper.updateById(trip);
             profile.settledTrips.add(trip);
         }
+    }
+
+    /**
+     * 学徒结算:按该技能最低阶动作 40% 产量累积到 pending,最多攒 12 小时(超出部分丢弃,
+     * 与玩家离线补算同口径)。材料、加成都不参与——学徒只出工,不吃玩家的料也不吃工具/场地。
+     * 只补整次完成;不足一次动作的余量留在锚点里,下次继续攒。
+     */
+    private void settleApprentices(Profile profile, long nowMs) {
+        for (HomesteadApprentice row : profile.apprentices) {
+            ActionDef base = apprenticeBaseAction(row.getSkillCode());
+            if (base == null) {
+                continue;
+            }
+            long last = toMillis(row.getLastSettleAt());
+            long rawElapsed = Math.max(0L, nowMs - last);
+            if (rawElapsed <= 0) {
+                continue;
+            }
+            long elapsed = Math.min(rawElapsed, HomesteadConst.APPRENTICE_CAP_MS);
+            long workMs = elapsed * HomesteadConst.APPRENTICE_KEEP_BP / HomesteadConst.BP_BASE;
+            long completions = workMs / Math.max(1L, base.baseMs());
+            if (completions <= 0) {
+                continue;
+            }
+            Map<String, Long> pending = readApprenticePending(row);
+            for (ActionDef.ItemAmount out : base.yields()) {
+                if (out.item() == null || out.item().isBlank() || out.qty() <= 0) {
+                    continue;
+                }
+                pending.merge(out.item(), out.qty() * completions, Long::sum);
+            }
+            for (ActionDef.RareDrop rare : base.rares()) {
+                if (rare == null || rare.item() == null || rare.item().isBlank()) {
+                    continue;
+                }
+                int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
+                if (ppm > 0) {
+                    // 与动作同掉率:整次按期望数取整,余数用确定性掷点(同一段完成数结果稳定)
+                    long draw = HomesteadLoot.base(profile.player.getUserId(),
+                            "APPRENTICE_RARE_" + row.getSkillCode() + ":" + rare.item(),
+                            (int) Math.min(Integer.MAX_VALUE, completions));
+                    long hits = (completions * ppm + Math.floorMod(draw, 1_000_000L)) / 1_000_000L;
+                    if (hits > 0) {
+                        pending.merge(rare.item(), Math.max(1L, rare.qty()) * hits, Long::sum);
+                    }
+                }
+            }
+            try {
+                row.setPending(objectMapper.writeValueAsString(pending));
+            } catch (Exception e) {
+                log.warn("[homestead] 学徒产出序列化失败,skill={}, err={}", row.getSkillCode(), e.getMessage());
+                continue;
+            }
+            long consumedElapsed = completions * base.baseMs() * HomesteadConst.BP_BASE / HomesteadConst.APPRENTICE_KEEP_BP;
+            long leftover = Math.max(0L, elapsed - consumedElapsed);
+            row.setLastSettleAt(fromMillis(rawElapsed > HomesteadConst.APPRENTICE_CAP_MS ? nowMs : nowMs - leftover));
+            apprenticeMapper.updateById(row);
+        }
+    }
+
+    /** 学徒负责「该技能最低阶动作」;换物/换钱/强化三门服务没有挂机动作,不能雇学徒 */
+    private ActionDef apprenticeBaseAction(String skillCode) {
+        List<ActionDef> actions = content.actionsOf(skillCode);
+        return actions.isEmpty() ? null : actions.get(0);
+    }
+
+    private Map<String, Long> readApprenticePending(HomesteadApprentice row) {
+        if (row.getPending() == null || row.getPending().isBlank()) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Map<String, Long> parsed = objectMapper.readValue(row.getPending(), new TypeReference<Map<String, Long>>() {});
+            return parsed == null ? new LinkedHashMap<>() : new LinkedHashMap<>(parsed);
+        } catch (Exception e) {
+            log.warn("[homestead] 学徒产出解析失败,按空处理,skill={}, err={}", row.getSkillCode(), e.getMessage());
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private HomesteadApprentice apprenticeRow(Profile profile, String skillCode) {
+        for (HomesteadApprentice row : profile.apprentices) {
+            if (skillCode != null && skillCode.equals(row.getSkillCode())) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    /** 学徒页:每门技能一行,未雇的也下发(前端据此显示雇佣按钮与产出说明) */
+    private Map<String, Object> apprenticeView(Profile profile, long nowMs) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (SkillDef def : content.skills()) {
+            ActionDef base = apprenticeBaseAction(def.code());
+            HomesteadApprentice row = apprenticeRow(profile, def.code());
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("skill", def.code());
+            view.put("eligible", base != null);
+            view.put("hired", row != null);
+            if (base != null) {
+                view.put("action", base.code());
+                view.put("perMs", base.baseMs());
+            }
+            if (row != null) {
+                view.put("level", nzInt(row.getLevel()));
+                view.put("hiredAt", toMillis(row.getHiredAt()));
+                view.put("lastSettleAt", toMillis(row.getLastSettleAt()));
+                long pendingMs = 0L;
+                if (base != null) {
+                    pendingMs = Math.min(HomesteadConst.APPRENTICE_CAP_MS, Math.max(0L, nowMs - toMillis(row.getLastSettleAt())));
+                }
+                view.put("pendingElapsedMs", pendingMs);
+                view.put("pendingCapMs", HomesteadConst.APPRENTICE_CAP_MS);
+                List<Map<String, Object>> items = new ArrayList<>();
+                for (Map.Entry<String, Long> entry : readApprenticePending(row).entrySet()) {
+                    if (entry.getValue() == null || entry.getValue() <= 0) {
+                        continue;
+                    }
+                    Map<String, Object> one = new LinkedHashMap<>();
+                    one.put("item", entry.getKey());
+                    one.put("qty", entry.getValue());
+                    items.add(one);
+                }
+                view.put("pending", items);
+            }
+            rows.add(view);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("hireCoins", HomesteadConst.APPRENTICE_HIRE_COINS);
+        out.put("keepBp", HomesteadConst.APPRENTICE_KEEP_BP);
+        out.put("capHours", HomesteadConst.APPRENTICE_CAP_HOURS);
+        out.put("rows", rows);
+        return out;
     }
 
     private String writeReport(com.ihomy.homestead.core.HomesteadExpedition.Report report) {
@@ -6259,6 +6497,7 @@ public class HomesteadService {
         out.put("carry", carryView(profile));
         out.put("quest", questView(profile, nowMs));
         out.put("questClaim", profile.lastQuestClaim);
+        out.put("apprentice", apprenticeView(profile, nowMs));
         out.put("bonus", bonusView);
         out.put("campaign", campaignView(profile));
         out.put("battle", battleView(profile));

@@ -40,7 +40,8 @@ class HomesteadQuestFlowTest {
             mock(HomesteadBuffMapper.class), mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class),
             mock(HomesteadRareStatMapper.class), mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
             questStates, mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
-            mock(StringRedisTemplate.class), mock(PointsService.class), new ObjectMapper());
+            mock(HomesteadApprenticeMapper.class), mock(StringRedisTemplate.class),
+            mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
     private final List<HomesteadQuestState> rows = new ArrayList<>();
     private final List<HomesteadQuestMeta> meta = new ArrayList<>();

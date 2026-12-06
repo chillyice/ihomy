@@ -1792,6 +1792,37 @@ export function useHomestead() {
   const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
   const unwearTaskGear = (row) => runOp((key) => homesteadApi.wear(row.slot, null, key))
 
+  // ---------- 学徒 ----------
+  /** 学徒页:每门技能一行(未雇的也在),hired 行带待领取产出与攒取进度 */
+  const apprentice = computed(() => state.value?.apprentice || { hireCoins: 0, keepBp: 0, capHours: 0, rows: [] })
+  const hireApprentice = (row) => runOp((key) => homesteadApi.apprenticeHire(row.skill, key))
+  const collectApprentice = async (row) => {
+    const res = await runOp((key) => homesteadApi.apprenticeCollect(row.skill, key))
+    const items = res?.apprenticeCollect?.items || []
+    if (!items.length) return
+    const list = items.map((one) => `${itemName(one.item)} ×${one.qty}`).join('、')
+    if (textMode.value) pushTextLog({ text: t('games.homestead.apprentice.collected', { list }) })
+    else ElMessage.success(t('games.homestead.apprentice.collected', { list }))
+  }
+  /** 解雇会把待领取产出一起作废,先确认再调 */
+  async function dismissApprentice(row) {
+    try {
+      await ElMessageBox.confirm(
+        t('games.homestead.apprentice.dismissAsk', { name: skillName(row.skill) }),
+        t('games.homestead.apprentice.dismiss'),
+        {
+          type: 'warning',
+          customClass: 'hs-dialog',
+          confirmButtonText: t('games.homestead.apprentice.dismiss'),
+          cancelButtonText: t('common.cancel'),
+        },
+      )
+    } catch {
+      return
+    }
+    await runOp((key) => homesteadApi.apprenticeDismiss(row.skill, key))
+  }
+
   /** 区域的派遣条件:余次 → 在途 → 技能 → 战力 → 路费,顺序与后端校验一致 */
   const regionRows = computed(() =>
     (content.value?.regions || []).map((def) => {
@@ -3102,6 +3133,10 @@ export function useHomestead() {
     exchangeQuestRow,
     wearTaskGear,
     unwearTaskGear,
+    apprentice,
+    hireApprentice,
+    collectApprentice,
+    dismissApprentice,
     regionRows,
     shopRows,
     tripHistory,

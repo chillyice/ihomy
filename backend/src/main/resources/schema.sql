@@ -3720,6 +3720,21 @@ CREATE TABLE `game_homestead_quest_exchange` (
   UNIQUE KEY `uk_user_code` (`user_id`, `exchange_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活凭证兑换所每周限购计数';
 
+DROP TABLE IF EXISTS `game_homestead_apprentice`;
+CREATE TABLE `game_homestead_apprentice` (
+  `id`             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id`        BIGINT      NOT NULL COMMENT '用户ID',
+  `skill_code`     VARCHAR(16) NOT NULL COMMENT '技能编码(一门技能最多一名学徒)',
+  `level`          INT         NOT NULL DEFAULT 1 COMMENT '雇佣时的技能等级(展示用)',
+  `hired_at`       DATETIME(3) NOT NULL COMMENT '雇佣时刻',
+  `last_settle_at` DATETIME(3) NOT NULL COMMENT '上次结算时刻(最多攒 12 小时)',
+  `pending`        JSON        DEFAULT NULL COMMENT '待领取产出(物品编码 → 数量)',
+  `created_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '建档时间',
+  `updated_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_skill` (`user_id`, `skill_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(离线 40% 产量,12 小时封顶)';
+
 DROP TABLE IF EXISTS `game_homestead_meta`;
 CREATE TABLE `game_homestead_meta` (
   `k`          VARCHAR(48) NOT NULL COMMENT '键(存档重置守卫 reset_v16 / reset_v17 / reset_v18)',

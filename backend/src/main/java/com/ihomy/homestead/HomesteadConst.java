@@ -179,6 +179,14 @@ public final class HomesteadConst {
             Map.entry("SALVAGE", "SALVAGE_RUSH"));
     public static final java.util.Set<String> RUSH_CODES = java.util.Set.of(
             "CONVERT_RUSH", "TRADE_RUSH", "ENHANCE_RUSH", "SALVAGE_RUSH");
+    /**
+     * 学徒(第四轮 §8 D):一门技能一名,离线按该技能最低阶动作 40% 产量结算,最多攒 12 小时;
+     * 稀有掉率与动作本身相同。只有带挂机动作的技能可雇(换物/换钱/强化是即时服务,没有基础动作)。
+     */
+    public static final int APPRENTICE_KEEP_BP = 4000;
+    public static final int APPRENTICE_CAP_HOURS = 12;
+    public static final long APPRENTICE_CAP_MS = APPRENTICE_CAP_HOURS * 3600L * 1000L;
+    public static final long APPRENTICE_HIRE_COINS = 600L;
     /** 战败的经验折扣(30%,不卡进度只亏补给) */
     public static final int BATTLE_LOSS_XP_BP = 3000;
     /** 修具石掉落(万分比):普通 35% ×1、精英 50% ×2、首领必掉 3 */

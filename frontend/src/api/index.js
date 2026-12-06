@@ -504,6 +504,10 @@ export const homesteadApi = {
   repairEnhance: (ownerType, ownerId, opId) => request.post('/game/homestead/enhance/repair', { ownerType, ownerId }, homesteadOp(opId)),
   // 服务加急券:立刻完成当前服务正在做的那一件(kind=CONVERT/TRADE/ENHANCE/SALVAGE)
   rushService: (kind, opId) => request.post('/game/homestead/service/rush', null, { ...homesteadOp(opId), params: { kind } }),
+  // 学徒:一门技能一名,离线按最低阶动作 40% 产量攒在待领取里(最多 12 小时)
+  apprenticeHire: (skill, opId) => request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill } }),
+  apprenticeCollect: (skill, opId) => request.post('/game/homestead/apprentice/collect', null, { ...homesteadOp(opId), params: { skill } }),
+  apprenticeDismiss: (skill, opId) => request.post('/game/homestead/apprentice/dismiss', null, { ...homesteadOp(opId), params: { skill } }),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
   dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),

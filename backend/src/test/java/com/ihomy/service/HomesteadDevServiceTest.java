@@ -2,6 +2,7 @@ package com.ihomy.service;
 
 import com.ihomy.common.BizException;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.mapper.HomesteadApprenticeMapper;
 import com.ihomy.mapper.HomesteadBuffMapper;
 import com.ihomy.mapper.HomesteadBuildingMapper;
 import com.ihomy.mapper.HomesteadCarryMapper;
@@ -59,10 +60,11 @@ class HomesteadDevServiceTest {
     private final HomesteadQuestStateMapper quests = mock(HomesteadQuestStateMapper.class);
     private final HomesteadQuestMetaMapper questMeta = mock(HomesteadQuestMetaMapper.class);
     private final HomesteadQuestExchangeMapper exchanges = mock(HomesteadQuestExchangeMapper.class);
+    private final HomesteadApprenticeMapper apprentices = mock(HomesteadApprenticeMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadDevService service = new HomesteadDevService(homestead, content,
             players, items, skills, tools, gears, wear, buildings, buffs, loadouts, trips, rares, enhances,
-            carries, quests, questMeta, exchanges, redis);
+            carries, quests, questMeta, exchanges, apprentices, redis);
 
     @Test
     void resetIsHiddenWhenDevToolsAreOff() {
@@ -97,6 +99,7 @@ class HomesteadDevServiceTest {
         verify(quests).delete(any());
         verify(questMeta).delete(any());
         verify(exchanges).delete(any());
+        verify(apprentices).delete(any());
         verify(players).delete(any());
         // 重建走与首次访问同一条路径,并清掉本账号的幂等标识与升级积分日限
         verify(homestead).state(USER, FAMILY);

@@ -4913,3 +4913,19 @@ PREPARE hs_stmt FROM @hs_sql;
 EXECUTE hs_stmt;
 DEALLOCATE PREPARE hs_stmt;
 
+-- 2026-12-06: 小院慢生活学徒(第四轮 §8 D)。一门技能一名,离线按该技能最低阶动作 40% 产量结算,
+-- 最多攒 12 小时;待领取产出存在 pending 里,领取后清空。
+CREATE TABLE IF NOT EXISTS `game_homestead_apprentice` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT NOT NULL,
+  `skill_code` VARCHAR(16) NOT NULL,
+  `level` INT NOT NULL DEFAULT 1,
+  `hired_at` DATETIME(3) NOT NULL,
+  `last_settle_at` DATETIME(3) NOT NULL,
+  `pending` JSON DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_skill` (`user_id`, `skill_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活学徒(离线 40% 产量,12 小时封顶)';
+

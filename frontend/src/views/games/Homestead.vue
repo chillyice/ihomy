@@ -603,6 +603,16 @@
             @inspect="inspectItem"
           />
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
+          <ApprenticePane
+            v-else-if="pane === 'APPRENTICE'"
+            :apprentice="apprentice"
+            :busy="busy"
+            :skill-name="skillName"
+            :item-name="itemName"
+            @hire="hireApprentice"
+            @collect="collectApprentice"
+            @dismiss="dismissApprentice"
+          />
         </section>
       </div>
       <TextPrompt
@@ -639,6 +649,7 @@ import DungeonPane from './homestead/DungeonPane.vue'
 import ExplorePane from './homestead/ExplorePane.vue'
 import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
+import ApprenticePane from './homestead/ApprenticePane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -795,6 +806,10 @@ const {
   exchangeQuestRow,
   wearTaskGear,
   unwearTaskGear,
+  apprentice,
+  hireApprentice,
+  collectApprentice,
+  dismissApprentice,
   regionRows,
   shopRows,
   tripHistory,
