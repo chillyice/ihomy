@@ -1843,6 +1843,10 @@ export default {
         empty: '背包里暂时没有可以交易的物品',
         pool: '可能换到的物品（{n} 种）',
         separator: '、',
+        toolTitle: '助手工具',
+        toolMissing: '待制作',
+        toolHint: '在作坊里做出这件工具并升阶后，速度、经验与效率加成会直接算进这门服务。',
+        toolWearHint: '还差一步：把它装备到主手才生效。',
         findGuide: '查看本门专属特产',
         findTrigger: {
           CONVERT: '按阶分别计数。每累计成功换出 {n} 件，随机一件附赠百货签。',

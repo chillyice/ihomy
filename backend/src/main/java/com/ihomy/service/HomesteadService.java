@@ -4385,7 +4385,8 @@ public class HomesteadService {
         int clockDone = (int) Math.min(job.qty(), Math.max(0L, nowMs - job.startedAt()) / unit);
         int done = Math.max(clockDone, Math.min(job.qty(), job.done()));
         String skill = serviceSkill(job.kind());
-        if (skill == null || done <= job.done()) {
+        // 强化(ENHANCE)的效率已经折进 enhanceRate 成功率,这里再多做一件会双吃效率
+        if (skill == null || HomesteadTrade.ENHANCE.equals(job.kind()) || done <= job.done()) {
             return done;
         }
         int effBp = serviceBonus(profile, skill).efficiencyBp();

@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活工具表:一技能一件(T_<SKILL>),1→9 阶;效果按阶累加,min_tier 表示从第几阶开始计。9 阶合计 +36% 速度 / +13.5% 经验 / +2.5% 多收 / +1.5% 稀有。生成器:scripts/homestead-content-gen.mjs。",
+  "comment": "小院慢生活工具表:一技能一件(T_<SKILL>),1→9 阶;效果按阶累加,min_tier 表示从第几阶开始计。9 阶合计 +36% 速度 / +13.5% 经验 / +2.5% 本门第三条 / +1.5% 稀有;采集第三条是多收,加工/精炼是节约,服务是效率。生成器:scripts/homestead-content-gen.mjs。",
   "tools": [
     {
       "code": "T_WOOD",
@@ -2832,7 +2832,7 @@
         },
         {
           "kind": "EFFICIENCY",
-          "bp": 50,
+          "bp": 100,
           "min_tier": 5
         },
         {
@@ -3006,6 +3006,474 @@
       ]
     },
     {
+      "code": "T_CONVERT",
+      "craft_skill": "CRAFT",
+      "action": null,
+      "skill": "CONVERT",
+      "name": "换物秤",
+      "name_en": "Swap Scale",
+      "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
+      "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "EFFICIENCY",
+          "bp": 100,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 3
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2100,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 12000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 9
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 11
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 13
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 150000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 300000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 17
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 800000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 19
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_TRADE",
+      "craft_skill": "CRAFT",
+      "action": null,
+      "skill": "TRADE",
+      "name": "算盘",
+      "name_en": "Abacus",
+      "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
+      "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "EFFICIENCY",
+          "bp": 100,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 3
+            },
+            {
+              "item": "PINE_TWIG",
+              "qty": 2
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2100,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 12000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 9
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 11
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 13
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 150000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 15
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 300000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 17
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 7
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 800000,
+          "materials": [
+            {
+              "item": "WOOD_PLANK",
+              "qty": 19
+            },
+            {
+              "item": "TIMBER_TRUSS",
+              "qty": 8
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "T_ENHANCE",
+      "craft_skill": "SMITH",
+      "action": null,
+      "skill": "ENHANCE",
+      "name": "淬火钳",
+      "name_en": "Quench Tongs",
+      "desc": "服务于高阶服务，装在工作主手时生效，不影响干活门槛。",
+      "desc_en": "Serves a high-tier service while in your work hand; does not gate ordinary work.",
+      "require_level": 1,
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "EFFICIENCY",
+          "bp": 100,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
+      ],
+      "steps": [
+        {
+          "coins": 200,
+          "materials": [
+            {
+              "item": "PEBBLE",
+              "qty": 2
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 1000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 2100,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 7
+            }
+          ]
+        },
+        {
+          "coins": 12000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 9
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 3
+            }
+          ]
+        },
+        {
+          "coins": 24000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 11
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 4
+            }
+          ]
+        },
+        {
+          "coins": 40000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 13
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 5
+            }
+          ]
+        },
+        {
+          "coins": 150000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 15
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 6
+            }
+          ]
+        },
+        {
+          "coins": 300000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 17
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 7
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "coins": 800000,
+          "materials": [
+            {
+              "item": "IRON_INGOT",
+              "qty": 19
+            },
+            {
+              "item": "IRON_BRACKET",
+              "qty": 8
+            },
+            {
+              "item": "AGATE",
+              "qty": 1
+            },
+            {
+              "item": "STAR_DUST",
+              "qty": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
       "code": "T_FISHERY",
       "craft_skill": "SEWING",
       "skill": "FISHERY",
@@ -3034,28 +3502,6 @@
         "Sea-covering Net"
       ],
       "require_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "bp": 400,
-          "min_tier": 1
-        },
-        {
-          "kind": "XP",
-          "bp": 150,
-          "min_tier": 1
-        },
-        {
-          "kind": "SAVE",
-          "bp": 50,
-          "min_tier": 5
-        },
-        {
-          "kind": "RARE",
-          "bp": 50,
-          "min_tier": 7
-        }
-      ],
       "steps": [
         {
           "coins": 450,
@@ -3214,6 +3660,28 @@
             }
           ]
         }
+      ],
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "SAVE",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
+        }
       ]
     },
     {
@@ -3245,28 +3713,6 @@
         "Divine Jade Roller"
       ],
       "require_level": 1,
-      "effects": [
-        {
-          "kind": "SPEED",
-          "bp": 400,
-          "min_tier": 1
-        },
-        {
-          "kind": "XP",
-          "bp": 150,
-          "min_tier": 1
-        },
-        {
-          "kind": "SAVE",
-          "bp": 50,
-          "min_tier": 5
-        },
-        {
-          "kind": "RARE",
-          "bp": 50,
-          "min_tier": 7
-        }
-      ],
       "steps": [
         {
           "coins": 450,
@@ -3424,6 +3870,28 @@
               "qty": 1
             }
           ]
+        }
+      ],
+      "effects": [
+        {
+          "kind": "SPEED",
+          "bp": 400,
+          "min_tier": 1
+        },
+        {
+          "kind": "XP",
+          "bp": 150,
+          "min_tier": 1
+        },
+        {
+          "kind": "SAVE",
+          "bp": 50,
+          "min_tier": 5
+        },
+        {
+          "kind": "RARE",
+          "bp": 50,
+          "min_tier": 7
         }
       ]
     }

@@ -19,13 +19,43 @@
         />
       </section>
     </div>
-    <ItemPicker
-      v-else
-      v-model="selected"
-      :label="$t('games.homestead.picker.item')"
-      :placeholder="$t('games.homestead.picker.choose', { n: pickCount })"
-      :groups="pickerGroups"
-    />
+    <div v-else class="hs-picker-col">
+      <!-- 助手工具是服务加成的大头:没制作也要占一格,让玩家知道这门服务该做什么 -->
+      <section v-if="serviceTool" class="hs-bag-group hs-service-tool">
+        <h3 class="hs-sub">
+          {{ $t('games.homestead.services.toolTitle') }}
+          <em>{{ serviceTool.tier > 0 ? 'T' + serviceTool.tier : $t('games.homestead.services.toolMissing') }}</em>
+        </h3>
+        <ItemTiles
+          :rows="[
+            {
+              key: 'TOOL:' + serviceTool.code,
+              code: serviceTool.code,
+              name: serviceTool.name,
+              tier: serviceTool.tier,
+              badge: serviceTool.tier > 0 ? 'T' + serviceTool.tier : '',
+              muted: !serviceTool.tier,
+            },
+          ]"
+          :dashed="!serviceTool.tier"
+          selected=""
+          :label="$t('games.homestead.services.toolTitle')"
+          @select="pickOwned"
+        />
+        <p class="hs-empty">
+          {{ serviceTool.tier > 0 ? serviceTool.effectText : $t('games.homestead.services.toolHint') }}
+        </p>
+        <p v-if="serviceTool.tier > 0 && serviceTool.wornSlot !== 'WEAPON'" class="hs-empty">
+          {{ $t('games.homestead.services.toolWearHint') }}
+        </p>
+      </section>
+      <ItemPicker
+        v-model="selected"
+        :label="$t('games.homestead.picker.item')"
+        :placeholder="$t('games.homestead.picker.choose', { n: pickCount })"
+        :groups="pickerGroups"
+      />
+    </div>
     <div v-if="item" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
@@ -163,6 +193,7 @@ const props = defineProps({
   serviceMode: { type: String, default: '' },
   serviceArt: String,
   serviceEtaText: Function,
+  serviceTool: { type: Object, default: null },
   toolRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },
 })

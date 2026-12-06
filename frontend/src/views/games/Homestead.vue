@@ -392,6 +392,7 @@
             :service-art="!textMode && pane !== 'BAG' ? skillArt[pane] : undefined"
             :tool-rows="ownedTools"
             :gear-rows="gearInstRows"
+            :service-tool="serviceTool"
             v-bind="{
               bagGroups,
               busy,
@@ -905,6 +906,11 @@ const actionLayer = ref(null)
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
 const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
+/** 服务页(换物/换钱)也露出本门助手工具:没制作时显示待制作,制作了显示阶位与加成 */
+const serviceTool = computed(() => {
+  if (!['CONVERT', 'TRADE'].includes(pane.value)) return null
+  return toolRows.value.find((row) => row.skill === pane.value) || null
+})
 /** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条;
  * 队头是战斗任务时没有「正在做」的动作码,队头也要列出来(标待开打),否则玩家看不到它在排。 */
 const queuePending = computed(() => {

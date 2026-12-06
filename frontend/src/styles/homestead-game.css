@@ -530,6 +530,27 @@ html .hs-shell .hs-tile.is-dashed[class*='is-tier-'] {
   position: sticky;
   top: 0;
 }
+/* 左栏:助手工具卡 + 挑物网格,两者各自排布 */
+.hs-shell .hs-picker-col {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.hs-shell .hs-service-tool {
+  display: grid;
+  gap: 6px;
+}
+.hs-shell .hs-service-tool .hs-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  max-width: 300px;
+}
+.hs-shell .hs-service-tool .hs-sub em {
+  margin-inline-start: 6px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
 @container (max-width: 840px) {
   .hs-shell .hs-service {
     grid-template-columns: minmax(0, 1fr);

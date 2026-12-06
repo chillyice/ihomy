@@ -1771,6 +1771,61 @@
       "points": 130,
       "item": "GALE_PILL",
       "qty": 1
+    },
+    {
+      "code": "ITEM_MILL_WIND_WHISTLE",
+      "kind": "ITEM",
+      "name": "风车哨",
+      "name_en": "Windmill Whistle",
+      "desc": "风车哨，用后 30 分钟内见效。",
+      "desc_en": "Windmill Whistle; effective for 30 minutes after use.",
+      "points": 50,
+      "item": "MILL_WIND_WHISTLE",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_FISHERY_SALT_JAR",
+      "kind": "ITEM",
+      "name": "腌鱼香料",
+      "name_en": "Curing Spice Jar",
+      "desc": "腌鱼香料，用后 30 分钟内见效。",
+      "desc_en": "Curing Spice Jar; effective for 30 minutes after use.",
+      "points": 50,
+      "item": "FISHERY_SALT_JAR",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_CONVERT_TOKEN_DIE",
+      "kind": "ITEM",
+      "name": "换物骰",
+      "name_en": "Swap Die",
+      "desc": "换物骰，用后 30 分钟内见效。",
+      "desc_en": "Swap Die; effective for 30 minutes after use.",
+      "points": 50,
+      "item": "CONVERT_TOKEN_DIE",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_TRADE_ABACUS_RULER",
+      "kind": "ITEM",
+      "name": "议价尺",
+      "name_en": "Bargain Ruler",
+      "desc": "议价尺，用后 30 分钟内见效。",
+      "desc_en": "Bargain Ruler; effective for 30 minutes after use.",
+      "points": 50,
+      "item": "TRADE_ABACUS_RULER",
+      "qty": 1
+    },
+    {
+      "code": "ITEM_ENHANCE_QUENCH_POWDER",
+      "kind": "ITEM",
+      "name": "淬火粉",
+      "name_en": "Quench Powder",
+      "desc": "淬火粉，用后 30 分钟内见效。",
+      "desc_en": "Quench Powder; effective for 30 minutes after use.",
+      "points": 50,
+      "item": "ENHANCE_QUENCH_POWDER",
+      "qty": 1
     }
   ]
 }

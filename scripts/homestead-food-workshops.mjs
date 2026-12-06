@@ -90,6 +90,13 @@ export function buildFoodWorkshops(items, actions, tools, bands) {
       return { coins, materials };
     });
     tools.push({ code: 'T_' + skill, craft_skill: spec.craft, skill, name: spec.tool[0], name_en: spec.tool[1],
-      require_level: 1, effects: tools[0].effects, steps });
+      require_level: 1, steps,
+      // 八维口径:鱼作/磨坊是加工,第三条给节约;数量只对采集生效,不能照抄采集工具
+      effects: [
+        { kind: 'SPEED', bp: 400, min_tier: 1 },
+        { kind: 'XP', bp: 150, min_tier: 1 },
+        { kind: 'SAVE', bp: 50, min_tier: 5 },
+        { kind: 'RARE', bp: 50, min_tier: 7 },
+      ] });
   }
 }

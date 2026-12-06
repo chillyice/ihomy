@@ -855,8 +855,9 @@ const FORGE_ITEMS = [
 ];
 
 /**
- * 增幅道具(计划 §7.4):24 件 —— 17 门技能各 1 件专属 + 7 件通用/战斗向。
+ * 增幅道具(计划 §7/§7.4):29 件 —— 19 门技能各 1 件专属 + 10 件通用/战斗向。
  * 结构 {kind,target,bp,minutes},target 允许 GATHER/PROCESS/COMBAT/REFINE/ALL 或技能码。
+ * 八维口径:采集专属多是数量,加工/精炼是节约,服务是效率/卖价。
  * 只从探险商店换(稀有不可作输入,合成通道留给 P5 兑换所)。
  */
 const BOOSTERS = [
@@ -869,7 +870,7 @@ const BOOSTERS = [
   ['COOKING_MUSHROOM_SAUCE', '菌香酱', 'Mushroom Sauce', 'BOOSTER', 0, ['XP', 'COOKING', 1500, 30]],
   ['BREWING_YEAST_SACHET', '酒曲香囊', 'Yeast Sachet', 'BOOSTER', 0, ['SPEED', 'BREWING', 1200, 30]],
   ['DAIRY_MILK_INCENSE', '奶香熏盏', 'Milk Incense', 'BOOSTER', 0, ['XP', 'DAIRY', 1500, 30]],
-  ['SEWING_GOLD_NEEDLE', '金线针包', 'Gold-Thread Needle Kit', 'BOOSTER', 0, ['YIELD', 'SEWING', 700, 30]],
+  ['SEWING_GOLD_NEEDLE', '金线针包', 'Gold-Thread Needle Kit', 'BOOSTER', 0, ['SAVE', 'SEWING', 700, 30]],
   ['CRAFT_LUBAN_SEAL', '鲁班香篆', 'Lu Ban Incense Seal', 'BOOSTER', 0, ['SPEED', 'CRAFT', 1200, 30]],
   // 狩猎/守夜/驱邪已从七维解绑(V16.71),这三件香改为通用加成,效果与线上内容一致
   ['HUNT_WIND_WHISTLE', '猎风哨子', 'Wind Whistle', 'BOOSTER', 0, ['SPEED', 'ALL', 1200, 30]],
@@ -877,7 +878,13 @@ const BOOSTERS = [
   ['EXORCISE_CINNABAR_SEAL', '朱砂香篆', 'Cinnabar Incense', 'BOOSTER', 0, ['XP', 'ALL', 1500, 30]],
   ['ALCHEMY_SPIRIT_OINTMENT', '灵犀膏', 'Spirit Ointment', 'BOOSTER', 0, ['XP', 'ALCHEMY', 2500, 30]],
   ['SMITH_EDGE_OIL', '磨刃油', 'Edge Oil', 'BOOSTER', 0, ['SPEED', 'SMITH', 1500, 30]],
-  ['SALVAGE_DUST_POWDER', '拆解香粉', 'Salvage Dust', 'BOOSTER', 0, ['YIELD', 'SALVAGE', 1000, 30]],
+  ['SALVAGE_DUST_POWDER', '拆解香粉', 'Salvage Dust', 'BOOSTER', 0, ['EFFICIENCY', 'SALVAGE', 1000, 30]],
+  // 鱼作/磨坊与三条高阶服务的专属增幅(计划 §7):补上 19 门最后一圈
+  ['MILL_WIND_WHISTLE', '风车哨', 'Windmill Whistle', 'BOOSTER', 0, ['SPEED', 'MILL', 1200, 30]],
+  ['FISHERY_SALT_JAR', '腌鱼香料', 'Curing Spice Jar', 'BOOSTER', 0, ['SAVE', 'FISHERY', 800, 30]],
+  ['CONVERT_TOKEN_DIE', '换物骰', 'Swap Die', 'BOOSTER', 0, ['EFFICIENCY', 'CONVERT', 1000, 30]],
+  ['TRADE_ABACUS_RULER', '议价尺', 'Bargain Ruler', 'BOOSTER', 0, ['SELL_BONUS', 'TRADE', 1200, 30]],
+  ['ENHANCE_QUENCH_POWDER', '淬火粉', 'Quench Powder', 'BOOSTER', 0, ['EFFICIENCY', 'ENHANCE', 1200, 30]],
   ['BATTLE_BRAVE_WINE', '战意酒', 'War-Spirit Wine', 'BOOSTER', 0, ['POWER', 'COMBAT', 80, 20]],
   ['AWAKEN_INCENSE', '醒神香', 'Waking Incense', 'BOOSTER', 0, ['XP', 'ALL', 1000, 30]],
   ['CALM_INCENSE', '安神香', 'Calming Incense', 'BOOSTER', 0, ['SPEED', 'ALL', 800, 30]],
@@ -1113,6 +1120,65 @@ const TOOL_NAMES = {
   ALCHEMY: ['丹炉', 'Alchemy Cauldron'], SMITH: ['铁砧', 'Anvil'], SALVAGE: ['撬棍', 'Crowbar'],
 };
 
+/**
+ * 八维口径(计划 §1.1):采集给数量,加工/精炼给节约,拆解给效率。
+ * 数量只对采集生效,所以加工/精炼的工具不再写 YIELD。
+ */
+function toolEffects(skillCode, kind) {
+  const third = skillCode === 'SALVAGE' ? 'EFFICIENCY' : kind === 'GATHER' ? 'YIELD' : 'SAVE';
+  return [
+    { kind: 'SPEED', bp: 400, min_tier: 1 },
+    { kind: 'XP', bp: 150, min_tier: 1 },
+    { kind: third, bp: skillCode === 'SALVAGE' ? 100 : 50, min_tier: 5 },
+    { kind: 'RARE', bp: 50, min_tier: 7 },
+  ];
+}
+
+/**
+ * 高阶服务的助手工具(计划 §4):三条服务各一件,九阶,归口按主材。
+ * 服务没有产物档位,材料一律用通用构件,不用本门服务特产,避免回收闭环。
+ */
+const SERVICE_TOOLS = [
+  { code: 'CONVERT', craft: 'CRAFT', name: '换物秤', nameEn: 'Swap Scale', effect: 'EFFICIENCY', bp: 100 },
+  { code: 'TRADE', craft: 'CRAFT', name: '算盘', nameEn: 'Abacus', effect: 'EFFICIENCY', bp: 100 },
+  { code: 'ENHANCE', craft: 'SMITH', name: '淬火钳', nameEn: 'Quench Tongs', effect: 'EFFICIENCY', bp: 100 },
+];
+
+function buildServiceTools() {
+  const coins = [200, 1000, 2100, 12000, 24000, 40000, 150000, 300000, 800000];
+  return SERVICE_TOOLS.map(({ code, craft, name, nameEn, effect, bp }) => {
+    const main = craft === 'SMITH' ? 'IRON_INGOT' : 'WOOD_PLANK';
+    const frame = craft === 'SMITH' ? 'IRON_BRACKET' : 'TIMBER_TRUSS';
+    // 首阶必须纯原料(加工件只能从第二阶起),和普通工具同一口径
+    const starter = craft === 'SMITH' ? [{ item: 'PEBBLE', qty: 2 }, { item: 'SMALL_TIMBER', qty: 1 }]
+      : [{ item: 'SMALL_TIMBER', qty: 3 }, { item: 'PINE_TWIG', qty: 2 }];
+    const steps = coins.map((price, i) => {
+      const materials = i === 0
+        ? starter.map(row => ({ ...row }))
+        : [{ item: main, qty: 2 * i + 3 }];
+      // 加工部件是四阶物、玛瑙八阶、星尘九阶:只能出现在够得着的阶位
+      if (i >= 3) materials.push({ item: frame, qty: i });
+      if (i >= 7) materials.push({ item: 'AGATE', qty: 1 });
+      if (i === 8) materials.push({ item: 'STAR_DUST', qty: 1 });
+      return { coins: price, materials };
+    });
+    return {
+      code: `T_${code}`, craft_skill: craft, action: null, skill: code,
+      name, name_en: nameEn,
+      desc: '服务于高阶服务，装在工作主手时生效，不影响干活门槛。',
+      desc_en: 'Serves a high-tier service while in your work hand; does not gate ordinary work.',
+      require_level: 1,
+      effects: [
+        { kind: 'SPEED', bp: 400, min_tier: 1 },
+        { kind: 'XP', bp: 150, min_tier: 1 },
+        { kind: effect, bp, min_tier: 5 },
+        { kind: 'RARE', bp: 50, min_tier: 7 },
+      ],
+      steps,
+    };
+  });
+}
+
 function buildTools() {
   // 狩猎/守夜/驱邪已退出生活技能(V16.71),怪物独立成表,不再有对应工具
   const tools = SKILLS.filter((skill) => skill.kind !== 'COMBAT').map((skill) => {
@@ -1153,18 +1219,15 @@ function buildTools() {
       desc: '装在工作主手、从事对应工作时生效，升阶提高工作加成。',
       desc_en: 'Works while it is in your work hand for its skill. Higher tiers improve its bonuses.',
       require_level: 1,
-      effects: [
-        { kind: 'SPEED', bp: 400, min_tier: 1 },
-        { kind: 'XP', bp: 150, min_tier: 1 },
-        { kind: 'YIELD', bp: 50, min_tier: 5 },
-        { kind: 'RARE', bp: 50, min_tier: 7 },
-      ],
+      effects: toolEffects(skill.code, skill.kind),
       steps,
     };
   });
+  tools.push(...buildServiceTools());
   return {
     comment: '小院慢生活工具表:一技能一件(T_<SKILL>),1→9 阶;效果按阶累加,min_tier 表示从第几阶开始计。'
-      + '9 阶合计 +36% 速度 / +13.5% 经验 / +2.5% 多收 / +1.5% 稀有。生成器:scripts/homestead-content-gen.mjs。',
+      + '9 阶合计 +36% 速度 / +13.5% 经验 / +2.5% 本门第三条 / +1.5% 稀有;采集第三条是多收,加工/精炼是节约,服务是效率。'
+      + '生成器:scripts/homestead-content-gen.mjs。',
     tools,
   };
 }
@@ -1616,8 +1679,10 @@ function main() {
       }
     }
   }
+  const SERVICE_SKILLS = new Set(['CONVERT', 'TRADE', 'ENHANCE', 'SALVAGE']);
   for (const tool of tools.tools) {
-    if (!allActions.some((a) => a.skill === tool.skill)) {
+    // 高阶服务没有挂机动作,工具靠服务结算生效
+    if (!SERVICE_SKILLS.has(tool.skill) && !allActions.some((a) => a.skill === tool.skill)) {
       throw new Error(`工具 ${tool.code} 的技能没有动作`);
     }
     for (const step of tool.steps) {

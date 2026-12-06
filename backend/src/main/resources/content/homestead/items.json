@@ -2744,6 +2744,71 @@
       }
     },
     {
+      "code": "MILL_WIND_WHISTLE",
+      "name": "风车哨",
+      "name_en": "Windmill Whistle",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SPEED",
+        "target": "MILL",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "FISHERY_SALT_JAR",
+      "name": "腌鱼香料",
+      "name_en": "Curing Spice Jar",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SAVE",
+        "target": "FISHERY",
+        "bp": 800,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "CONVERT_TOKEN_DIE",
+      "name": "换物骰",
+      "name_en": "Swap Die",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "EFFICIENCY",
+        "target": "CONVERT",
+        "bp": 1000,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "TRADE_ABACUS_RULER",
+      "name": "议价尺",
+      "name_en": "Bargain Ruler",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "SELL_BONUS",
+        "target": "TRADE",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "ENHANCE_QUENCH_POWDER",
+      "name": "淬火粉",
+      "name_en": "Quench Powder",
+      "category": "BOOSTER",
+      "sell_price": 0,
+      "buff": {
+        "kind": "EFFICIENCY",
+        "target": "ENHANCE",
+        "bp": 1200,
+        "minutes": 30
+      }
+    },
+    {
       "code": "BATTLE_BRAVE_WINE",
       "name": "战意酒",
       "name_en": "War-Spirit Wine",

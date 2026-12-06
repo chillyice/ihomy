@@ -1885,6 +1885,10 @@ export default {
         empty: 'There are no eligible items in your bag.',
         pool: 'Possible rewards ({n})',
         separator: ', ',
+        toolTitle: 'Assistant tool',
+        toolMissing: 'Not crafted',
+        toolHint: 'Craft this tool in the workshop and upgrade it; its speed, XP and efficiency bonuses then count for this service.',
+        toolWearHint: 'One more step: equip it in your main hand for the bonus to apply.',
         findGuide: 'Exclusive finds for this skill',
         findTrigger: {
           CONVERT: 'Each tier awards one goods tally at a random position in every block of {n} successful swaps.',
