@@ -147,7 +147,7 @@
             $t('games.homestead.preparation.rates', {
               xp: preview.xpPerHour,
               qty: preview.outputPerHour,
-              pct: preview.efficiencyBp / 100,
+              pct: (preview.saveBp || 0) / 100,
             })
           }}
         </p>
@@ -354,6 +354,7 @@ const bonusLabels = {
   yieldBp: 'yield',
   rareBp: 'rare',
   efficiencyBp: 'efficiency',
+  saveBp: 'save',
   powerBp: 'power',
   sellBonusBp: 'sell',
   extraCapHours: 'cap',

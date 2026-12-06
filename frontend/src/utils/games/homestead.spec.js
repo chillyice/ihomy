@@ -114,11 +114,12 @@ describe('homestead display helpers', () => {
       effects: [
         { kind: 'SPEED', bp: 300 },
         { kind: 'RARE', bp: 100 },
+        { kind: 'SAVE', bp: 50 },
         { kind: 'MYSTERY', bp: 900 },
       ],
     }
-    expect(toolContribution(tool, 0)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0 })
-    expect(toolContribution(tool, 3)).toEqual({ speed: 900, xp: 0, yield: 0, rare: 300, efficiency: 0 })
+    expect(toolContribution(tool, 0)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 })
+    expect(toolContribution(tool, 3)).toEqual({ speed: 900, xp: 0, yield: 0, rare: 300, efficiency: 0, save: 150 })
     expect(toolContribution(null, 5).speed).toBe(0)
   })
 

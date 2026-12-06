@@ -2916,12 +2916,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "REFINE",
+          "target": "SMITH",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "REFINE",
+          "target": "SMITH",
           "bp": 180
         }
       ],
@@ -3122,17 +3122,17 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "REFINE",
+          "target": "SALVAGE",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "REFINE",
+          "target": "SALVAGE",
           "bp": 180
         },
         {
-          "kind": "EFFICIENCY",
-          "target": "REFINE",
+          "kind": "SAVE",
+          "target": "SALVAGE",
           "bp": 200
         }
       ],

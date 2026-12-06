@@ -106,8 +106,10 @@ public final class HomesteadConst {
     /** 加成封顶:速度/经验最多 +300%(有效步进防止数值失控) */
     public static final int MAX_SPEED_BONUS_BP = 30000;
     public static final int MAX_XP_BONUS_BP = 30000;
-    /** 收集物/稀有/省料都是概率,封顶 50% */
+    /** 收集物/稀有/节约都是概率,封顶 50% */
     public static final int MAX_CHANCE_BP = 5000;
+    /** 效率是「额外完成次数」,允许超过 100%:封顶 40000 = 最多多做四次 */
+    public static final int MAX_EFFICIENCY_BP = 40000;
 
     /** 铜板上限与物品堆上限:防极端离线把数值推到溢出 */
     public static final long MAX_COINS = 1_000_000_000_000L;

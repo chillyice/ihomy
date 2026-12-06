@@ -635,6 +635,35 @@ public class HomesteadService {
         awardLevelUps(profile.player.getUserId(), profile.player.getFamilyId(), level - previous);
     }
 
+    /** 服务经验按该技能的经验加成放大(向下取整) */
+    private long serviceXp(Profile profile, String skillCode, long base) {
+        if (base <= 0 || skillCode == null) {
+            return base;
+        }
+        int bp = serviceBonus(profile, skillCode).xpBp();
+        return base + base * bp / HomesteadConst.BP_BASE;
+    }
+
+    /** 强化一手的实际成本(含强化技能的节约加成) */
+    private ServiceCost enhanceCost(Profile profile, EnhanceDef.Level row) {
+        if (row == null) {
+            return new ServiceCost(0L, List.of());
+        }
+        int saveBp = serviceBonus(profile, HomesteadTrade.ENHANCE).saveBp();
+        if (saveBp <= 0) {
+            return new ServiceCost(row.coins(), row.materials());
+        }
+        long coins = row.coins() * (HomesteadConst.BP_BASE - saveBp) / HomesteadConst.BP_BASE;
+        List<ActionDef.ItemAmount> mats = new ArrayList<>(row.materials().size());
+        for (ActionDef.ItemAmount m : row.materials()) {
+            mats.add(new ActionDef.ItemAmount(m.item(), m.qty() - m.qty() * saveBp / HomesteadConst.BP_BASE));
+        }
+        return new ServiceCost(coins, mats);
+    }
+
+    private record ServiceCost(long coins, List<ActionDef.ItemAmount> materials) {
+    }
+
     /** 制造 / 升级工具:一门技能一件,tier 0→9,配方逐阶换更高档材料 */
     @Transactional
     public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, Integer expectedTier, boolean useFind, String opId) {
@@ -774,7 +803,8 @@ public class HomesteadService {
         if (costRow == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "强化曲线缺了这一级");
         }
-        Map<String, Long> need = checkCost(profile, costRow.coins(), costRow.materials());
+        ServiceCost cost = enhanceCost(profile, costRow);
+        Map<String, Long> need = checkCost(profile, cost.coins(), cost.materials());
         if (!protect.isEmpty() && !(charm && itemQty(profile, CHARM_ITEM) > 0)) {
             protection(profile, protectionTier, protect, need);
         }
@@ -865,7 +895,8 @@ public class HomesteadService {
         if (costRow == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "强化曲线缺了这一级");
         }
-        Map<String, Long> need = checkCost(profile, costRow.coins(), costRow.materials());
+        ServiceCost cost = enhanceCost(profile, costRow);
+        Map<String, Long> need = checkCost(profile, cost.coins(), cost.materials());
         int rate = enhanceRate(profile, before, tier, skillCode);
         boolean charmAvailable = charm && itemQty(profile, CHARM_ITEM) > 0;
         List<ActionDef.ItemAmount> materials = rate < 10_000 && !charmAvailable ? protect : List.of();
@@ -888,16 +919,17 @@ public class HomesteadService {
         out.put("protectHit", useCharm || materialHit);
         out.put("finds", grantFind(profile, HomesteadServiceFind.ENHANCE, Math.clamp(protectionTier, 1, 9), 1));
         out.put("protectionUsed", success ? Map.of() : protection.items());
-        out.put("coins", costRow.coins());
-        out.put("materials", costRow.materials());
+        out.put("coins", cost.coins());
+        out.put("materials", cost.materials());
         applyItems(profile, Map.of(), need);
         if (useCharm) {
             applyItems(profile, Map.of(), Map.of(CHARM_ITEM, 1L));
         } else if (!success && !protection.items().isEmpty()) {
             applyItems(profile, Map.of(), protection.items());
         }
-        grantServiceExperience(profile, skillOf(profile, HomesteadTrade.ENHANCE), success ? 30 : 12);
-        profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - costRow.coins()));
+        grantServiceExperience(profile, skillOf(profile, HomesteadTrade.ENHANCE),
+                serviceXp(profile, HomesteadTrade.ENHANCE, success ? 30 : 12));
+        profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - cost.coins()));
         stat.setAttemptSeq(seq);
         stat.setTotalAttempts(nz(stat.getTotalAttempts()) + 1);
         if (!success) {
@@ -953,8 +985,11 @@ public class HomesteadService {
         if (base == 0 || base == 10_000) {
             return base;
         }
+        // 效率 = 同一手时间内的额外尝试:把成功率按「再做一次」折算,不重复收材料
+        int efficiency = skillCode == null ? 0 : serviceBonus(profile, skillCode).efficiencyBp();
+        int rate = base + (int) ((long) (10_000 - base) * efficiency / HomesteadConst.BP_BASE);
         int bonus = HomesteadTrade.levelBonus(skillOf(profile, HomesteadTrade.ENHANCE).getLevel(), 15);
-        return Math.min(HomesteadEnhance.MAX_SUCCESS_BP, base + bonus + serviceHandBonus(profile));
+        return Math.min(HomesteadEnhance.MAX_SUCCESS_BP, rate + bonus + serviceHandBonus(profile));
     }
 
     /** 某门技能对应的场地等级(用它工坊动作的 require_building;没有工坊动作按 0 算) */
@@ -1800,6 +1835,7 @@ public class HomesteadService {
         bonusView.put("yieldBp", bonus.yieldBp());
         bonusView.put("rareBp", bonus.rareBp());
         bonusView.put("efficiencyBp", bonus.efficiencyBp());
+        bonusView.put("saveBp", bonus.saveBp());
         bonusView.put("sellBonusBp", bonus.sellBonusBp());
         bonusView.put("powerBp", bonus.powerBp());
         bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
@@ -3486,6 +3522,31 @@ public class HomesteadService {
         return HomesteadWorkHand.OFF_SERVICE.perRankBp * workRank(profile, HomesteadWorkHand.OFF_SERVICE);
     }
 
+    /**
+     * 服务技能的整套加成:主手工具 + 装备/套装 + 场地 + buff。
+     * 副手单独走 {@link #serviceHandBonus} 的档位口径,不在这里重复计。
+     */
+    private HomesteadBonus.Bonus serviceBonus(Profile profile, String skillCode) {
+        if (skillCode == null) {
+            return HomesteadBonus.NONE;
+        }
+        ToolDef def = content.toolsOfSkill(skillCode).stream().filter(ToolDef::perSkill).findFirst().orElse(null);
+        boolean toolOn = mainToolWorn(profile, def);
+        HomesteadBonus.Bonus base = HomesteadBonus.resolveForSkill(content, skillCode,
+                toolOn ? toolTier(profile, def.code()) : 0,
+                toolOn ? toolEnhance(profile, def.code()) : 0,
+                wornList(profile), buildingLevels(profile), crownedSets(profile));
+        if (toolOn) {
+            HomesteadTool tool = toolRow(profile, def.code());
+            if (tool != null && nzInt(tool.getCrowned()) != 0) {
+                base = base.plus(new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP,
+                        0, 0, 0, 0, 0, 0L, 0));
+            }
+        }
+        long now = System.currentTimeMillis();
+        return HomesteadBonus.withBuffs(base, skillCode, skillKind(skillCode), activeBuffSpans(profile, now), now);
+    }
+
     // ---------------------------------------------------------------- 服务工作位
 
     /** 回执摘要里按「物品 → 件数」累加的键 */
@@ -3505,11 +3566,15 @@ public class HomesteadService {
         };
     }
 
-    /** 某门服务在当前等级/副手加成下的单件毫秒(开工时算一次写进任务) */
+    /** 某门服务在当前等级/副手/工具/装备/场地/buff 加成下的单件毫秒(开工时算一次写进任务) */
     private long serviceMs(Profile profile, String kind, int tier) {
         String skill = serviceSkill(kind);
         int level = skill == null ? 1 : skillOf(profile, skill).getLevel();
-        return HomesteadServiceTime.perMs(kind, tier, level, serviceHandBonus(profile));
+        int bonus = serviceHandBonus(profile);
+        if (skill != null) {
+            bonus += serviceBonus(profile, skill).speedBp();
+        }
+        return HomesteadServiceTime.perMs(kind, tier, level, bonus);
     }
 
     /** 开工:占用唯一工作位(挂机动作让位),旧工作由调用前的 advance 结清 */
@@ -4281,8 +4346,7 @@ public class HomesteadService {
             return;
         }
         ServiceJob job = slot.job();
-        long unit = Math.max(1L, job.perMs());
-        int reachable = (int) Math.min(job.qty(), Math.max(0L, nowMs - job.startedAt()) / unit);
+        int reachable = serviceDoneEff(profile, job, nowMs);
         int done = Math.min(job.done(), job.qty());
         boolean stopped = false;
         String reason = null;
@@ -4313,6 +4377,27 @@ public class HomesteadService {
     }
 
     /**
+     * 在途服务「已完成件数」(含效率额外完成):按服务端时钟推进,再用同一掷点口径补上效率多做的次数。
+     * 结算与视图共用这一处,保证进度条、完成判定和实际入账一致。
+     */
+    private int serviceDoneEff(Profile profile, ServiceJob job, long nowMs) {
+        long unit = Math.max(1L, job.perMs());
+        int clockDone = (int) Math.min(job.qty(), Math.max(0L, nowMs - job.startedAt()) / unit);
+        int done = Math.max(clockDone, Math.min(job.qty(), job.done()));
+        String skill = serviceSkill(job.kind());
+        if (skill == null || done <= job.done()) {
+            return done;
+        }
+        int effBp = serviceBonus(profile, skill).efficiencyBp();
+        if (effBp <= 0) {
+            return done;
+        }
+        long roll = HomesteadLoot.base(profile.player.getUserId(), "EFF_" + job.kind(), Math.min(job.done(), job.qty()));
+        long extra = HomesteadEngine.extraUnits(done - job.done(), effBp, roll, 0L, 0);
+        return (int) Math.min(job.qty(), done + extra);
+    }
+
+    /**
      * 在途服务工作视图:件数按服务端时钟插值,前端只做进度条与倒计时。
      * unitElapsedMs/unitRemainingMs 是当前这一件的进度(进度条按次走,不合并成整批);
      * runs 是已完成的逐件结果(最近 SERVICE_RUN_KEEP 条,no 从 1 连续编号)。
@@ -4324,8 +4409,7 @@ public class HomesteadService {
         }
         long unit = Math.max(1L, job.perMs());
         long elapsed = Math.max(0L, nowMs - job.startedAt());
-        int done = (int) Math.min(job.qty(), elapsed / unit);
-        done = Math.max(done, Math.min(job.qty(), job.done()));
+        int done = serviceDoneEff(profile, job, nowMs);
         boolean finished = done >= job.qty();
         long unitElapsed = finished ? unit : Math.floorMod(elapsed, unit);
         Map<String, Object> view = new LinkedHashMap<>();
@@ -4337,7 +4421,7 @@ public class HomesteadService {
         view.put("perMs", job.perMs());
         view.put("startedAt", job.startedAt());
         view.put("finishAt", job.finishAt());
-        view.put("remainingMs", Math.max(0L, job.finishAt() - nowMs));
+        view.put("remainingMs", finished ? 0L : Math.max(0L, (long) (job.qty() - done) * unit - unitElapsed));
         view.put("unitElapsedMs", unitElapsed);
         view.put("unitRemainingMs", Math.max(0L, unit - unitElapsed));
         view.put("runs", job.runs());
@@ -4346,11 +4430,15 @@ public class HomesteadService {
 
     /** 九阶单件耗时(换物/换钱/强化/分解)与无技能服务的固定毫秒,供前端预估 */
     private Map<String, Object> serviceTimesView(Profile profile) {
-        int bonus = serviceHandBonus(profile);
         Map<String, Object> view = new LinkedHashMap<>();
         for (String kind : List.of(HomesteadServiceTime.CONVERT, HomesteadServiceTime.TRADE,
                 HomesteadServiceTime.ENHANCE, HomesteadServiceTime.SALVAGE)) {
-            view.put(kind, HomesteadServiceTime.table(kind, skillOf(profile, serviceSkill(kind)).getLevel(), bonus));
+            String skill = serviceSkill(kind);
+            int bonus = serviceHandBonus(profile);
+            if (skill != null) {
+                bonus += serviceBonus(profile, skill).speedBp();
+            }
+            view.put(kind, HomesteadServiceTime.table(kind, skillOf(profile, skill).getLevel(), bonus));
         }
         view.put(HomesteadServiceTime.REDEEM, HomesteadServiceTime.baseMs(HomesteadServiceTime.REDEEM, 1));
         view.put(HomesteadServiceTime.EXCHANGE, HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 1));
@@ -4506,7 +4594,11 @@ public class HomesteadService {
             return new JobOutcome(0, true, "MISSING", summary);
         }
         int tier = Math.max(1, content.tierOfItem(itemCode));
+        HomesteadBonus.Bonus svc = serviceBonus(profile, HomesteadTrade.CONVERT);
         long fee = HomesteadTrade.swapFee(tier);
+        if (svc.saveBp() > 0) {
+            fee = fee * (HomesteadConst.BP_BASE - svc.saveBp()) / HomesteadConst.BP_BASE;
+        }
         long coins = nz(profile.player.getCoins());
         int affordableByCoins = fee <= 0 ? units : (int) Math.min(units, coins / fee);
         int have = (int) Math.min(Integer.MAX_VALUE, itemQty(profile, itemCode));
@@ -4540,7 +4632,7 @@ public class HomesteadService {
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.CONVERT, tier, successes);
         recordServiceAttempts(stat, batch, failed);
         long unitExperience = tier * 8L + 4;
-        long xp = unitExperience * successes + unitExperience / 2 * failed;
+        long xp = serviceXp(profile, HomesteadTrade.CONVERT, unitExperience * successes + unitExperience / 2 * failed);
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "gained", gained);
         addSummaryCounts(summary, "finds", finds);
@@ -4568,8 +4660,11 @@ public class HomesteadService {
         int tier = Math.max(1, content.tierOfItem(itemCode));
         HomesteadSkill skill = skillOf(profile, HomesteadTrade.TRADE);
         HomesteadEnhanceStat stat = enhanceStatOf(profile, profile.player.getUserId(), OWNER_SERVICE, skill.getSkillCode());
+        HomesteadBonus.Bonus svc = serviceBonus(profile, HomesteadTrade.TRADE);
+        int premiumBp = serviceHandBonus(profile)
+                + (int) Math.min(Integer.MAX_VALUE, svc.sellBonusBp());
         List<HomesteadTrade.BargainRun> rolls = HomesteadTrade.bargainRuns(profile.player.getUserId(),
-                nz(stat.getAttemptSeq()), skill.getLevel(), tier, batch, item.sellPrice(), serviceHandBonus(profile));
+                nz(stat.getAttemptSeq()), skill.getLevel(), tier, batch, item.sellPrice(), premiumBp);
         int base = Math.min(job.qty(), job.done());
         int hits = 0;
         long coins = 0;
@@ -4585,7 +4680,7 @@ public class HomesteadService {
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.TRADE, tier, batch);
         recordServiceAttempts(stat, batch, misses);
-        long xp = Math.clamp(coins / 50, 1, 200);
+        long xp = serviceXp(profile, HomesteadTrade.TRADE, Math.clamp(coins / 50, 1, 200));
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "consumed", Map.of(itemCode, (long) batch));
         addSummaryCounts(summary, "finds", finds);
@@ -4819,7 +4914,9 @@ public class HomesteadService {
         // 强化投入返 40%(铜板不返):换装不会让材料全废,拆解棚也有稳定出口
         int salvageLevel = skillOf(profile, "SALVAGE").getLevel();
         enhanceInvested(nzInt(row.getEnhance()), salvageLevel).forEach((item, qty) -> gained.merge(item, qty, Long::sum));
-        int extraBp = HomesteadTrade.levelBonus(salvageLevel, 20) + serviceHandBonus(profile);
+        // 效率按「额外拆一件」折算返还:同一件分解出更多材料
+        int extraBp = HomesteadTrade.levelBonus(salvageLevel, 20) + serviceHandBonus(profile)
+                + serviceBonus(profile, "SALVAGE").efficiencyBp();
         long userId = profile.player.getUserId();
         gained.replaceAll((item, qty) -> {
             long extra = qty * extraBp;
@@ -4827,7 +4924,7 @@ public class HomesteadService {
             return qty + extra / 10000 + (Long.remainderUnsigned(roll, 10000) < extra % 10000 ? 1 : 0);
         });
         applyItems(profile, gained, Map.of());
-        long xp = HomesteadTier.of(def.requireLevel()) * 10L;
+        long xp = serviceXp(profile, "SALVAGE", HomesteadTier.of(def.requireLevel()) * 10L);
         grantServiceExperience(profile, skillOf(profile, "SALVAGE"), xp);
         gearMapper.deleteById(row.getId());
         profile.gear.remove(row);
@@ -5984,6 +6081,7 @@ public class HomesteadService {
         bonusView.put("yieldBp", bonus.yieldBp());
         bonusView.put("rareBp", bonus.rareBp());
         bonusView.put("efficiencyBp", bonus.efficiencyBp());
+        bonusView.put("saveBp", bonus.saveBp());
         bonusView.put("sellBonusBp", bonus.sellBonusBp());
         bonusView.put("powerBp", bonus.powerBp());
         bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
@@ -6304,8 +6402,11 @@ public class HomesteadService {
             return HomesteadBonus.NONE;
         }
         int bp = rank * hand.perRankBp;
-        return new HomesteadBonus.Bonus(0, 0, hand == HomesteadWorkHand.OFF_PROCESS ? 0 : bp, 0,
-                hand == HomesteadWorkHand.OFF_PROCESS ? bp : 0, 0L, 0);
+        // 八维口径:副手采集给数量,副手加工/精炼给节约,副手服务给效率
+        int yield = hand == HomesteadWorkHand.OFF_GATHER ? bp : 0;
+        int save = hand == HomesteadWorkHand.OFF_PROCESS ? bp : 0;
+        int efficiency = hand == HomesteadWorkHand.OFF_SERVICE ? bp : 0;
+        return new HomesteadBonus.Bonus(0, 0, yield, 0, efficiency, save, 0L, 0);
     }
 
     private HomesteadBonus.Bonus crownToolBonus(Profile profile, ActionDef action) {
@@ -6351,11 +6452,14 @@ public class HomesteadService {
         var effective = breakdown.values().stream().reduce(HomesteadBonus.NONE, HomesteadBonus.Bonus::plus);
         long perMs = HomesteadEngine.msPerItem(action.baseMs(), level, effective.speedBp(), action.level(), action.battle() != null);
         long xp = HomesteadEngine.xpFor(action.xp(), effective.xpBp());
-        double expectedUnits = action.yields().stream().mapToLong(ActionDef.ItemAmount::qty).sum() * (1 + effective.yieldBp() / 10000.0);
+        // 效率是额外完成次数(10000=多做一次),按次数倍率折算到每小时;数量只对采集生效;节约只影响材料消耗
+        double runs = 1 + Math.max(0, effective.efficiencyBp()) / 10000.0;
+        int yieldBp = SkillDef.KIND_GATHER.equals(skillKind(action.skill())) ? effective.yieldBp() : 0;
+        double expectedUnits = action.yields().stream().mapToLong(ActionDef.ItemAmount::qty).sum() * (1 + yieldBp / 10000.0) * runs;
         if (HomesteadEngine.isZone(action) && !action.yields().isEmpty()) expectedUnits /= action.yields().size();
-        return Map.of("code", code, "perMs", perMs, "xp", xp, "xpPerHour", xp * 3600000L / perMs,
+        return Map.of("code", code, "perMs", perMs, "xp", xp, "xpPerHour", (long) Math.floor(xp * runs * 3600000L / perMs),
                 "outputPerHour", (long) Math.floor(expectedUnits * 3600000 / perMs), "efficiencyBp", effective.efficiencyBp(),
-                "bonusRows", breakdown, "loadoutOptions", loadoutViews(p));
+                "saveBp", effective.saveBp(), "bonusRows", breakdown, "loadoutOptions", loadoutViews(p));
     }
 
     /** 玩家档里已加冕的套装编码(逗号分隔,空串=无) */

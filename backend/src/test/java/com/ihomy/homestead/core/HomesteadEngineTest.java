@@ -148,8 +148,8 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void efficiencySavesMaterialsDeterministically() {
-        HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 5000, 0L, 0);
+    void saveBonusCutsMaterialsDeterministically() {
+        HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 0, 5000, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
                 Map.of("BEAN_MEAL", 100L), bonus);
@@ -159,6 +159,33 @@ class HomesteadEngineTest {
         assertTrue(n > 0);
         assertEquals(n - saved, r.consumed().getOrDefault("BEAN_MEAL", 0L));
         assertEquals(n, r.gained().getOrDefault("RICE_MEAL", 0L));
+    }
+
+    @Test
+    void efficiencyDoublesWorkAndConsumesMaterialsPerRun() {
+        // 效率 100%:每次必定做两次,产出与经验翻倍,材料也按次多扣一份
+        HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
+        HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
+                CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
+                Map.of("BEAN_MEAL", 10L), bonus);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(5, r.completions(), "10 份材料刚好做 5 次、每次两遍");
+        assertEquals(10, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(10, r.consumed().getOrDefault("BEAN_MEAL", 0L));
+        assertEquals(HomesteadEngine.xpFor(CONTENT.action("COOK_RICE").xp(), 0) * 10, r.xpGained());
+    }
+
+    @Test
+    void efficiencyWithoutMaterialsStopsAtAffordableRuns() {
+        // 材料只够 1 次:效率再高也只能做这一遍,不会凭空产出
+        HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
+        HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
+                CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
+                Map.of("BEAN_MEAL", 3L), bonus);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(2, r.completions(), "3 份材料:第一次两遍(2 份),第二次只剩一遍(1 份)");
+        assertEquals(3, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(3, r.consumed().getOrDefault("BEAN_MEAL", 0L));
     }
 
     @Test

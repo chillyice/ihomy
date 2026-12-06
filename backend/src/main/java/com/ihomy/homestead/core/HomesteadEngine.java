@@ -34,9 +34,10 @@ import java.util.Map;
 public final class HomesteadEngine {
 
     private static final long GOLDEN = 0x9E3779B97F4A7C15L;
-    /** 条目掷点派生盐:多收 / 省料 / 稀有各自一套,互不相关(包内可见,单测同口径) */
+    /** 条目掷点派生盐:多收 / 节约 / 效率 / 稀有各自一套,互不相关(包内可见,单测同口径) */
     static final long SALT_YIELD = 0xD1B54A32D192ED03L;
     static final long SALT_SAVE = 0x94D049BB133111EBL;
+    static final long SALT_WORK = 0x8CB92BA72F3D8DD7L;
     static final long SALT_RARE = 0xBF58476D1CE4E5B9L;
     static final long SALT_BATTLE = 0xC4CEB9FE1A85EC53L;
     static final long SALT_STONE = 0x9FB21C651E98DF25L;
@@ -263,29 +264,20 @@ public final class HomesteadEngine {
         int guard = 0;
         while (remaining > 0 && guard++ < HomesteadConst.MAX_COMPLETIONS_PER_SETTLE) {
             HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(in.bonus(), action.skill(), skillKind, in.buffs(), cursor);
+            // 数量只属于采集:加工/精炼即使吃到 ALL 目标的数量加成也按 0 算
+            int yieldBp = SkillDef.KIND_GATHER.equals(skillKind) ? eff.yieldBp() : 0;
             long perItem = msPerItem(action.baseMs(), level, eff.speedBp(), action.level(), combat);
             if (remaining < perItem) {
                 break;
             }
-            if (action.consumesMaterials() && !hasMaterials(action, stock)) {
-                stopReason = HomesteadConst.STOP_MATERIALS;
-                break;
-            }
-
             long baseRoll = roll(in.seed(), actionHash, seq);
 
-            // 省料:每条输入各掷一次,整除必免 + 余数掷点(计划 §5.6)
+            // 节约:每条输入各掷一次,整除必省 + 余数掷点(计划 §5.6)
             List<ActionDef.ItemAmount> inputs = action.inputs();
-            if (!inputs.isEmpty()) {
-                for (int i = 0; i < inputs.size(); i++) {
-                    ActionDef.ItemAmount input = inputs.get(i);
-                    long saved = extraUnits(input.qty(), eff.efficiencyBp(), baseRoll, SALT_SAVE, i);
-                    long use = Math.max(0L, input.qty() - saved);
-                    if (use > 0) {
-                        stock.merge(input.item(), -use, Long::sum);
-                        consumed.merge(input.item(), use, Long::sum);
-                    }
-                }
+            if (!inputs.isEmpty()
+                    && !consumeRep(action, stock, consumed, eff.saveBp(), baseRoll)) {
+                stopReason = HomesteadConst.STOP_MATERIALS;
+                break;
             }
 
             // 战斗:补给已按省料扣好,再按当前武器与对手逐次出手;败则跳过战利品与稀有(计划 §6.3)
@@ -306,41 +298,57 @@ public final class HomesteadEngine {
                 }
             }
 
+            // 效率:一次完成之外再做 floor(bp/10000) 次,余数按概率多做一次;战斗不重复。
+            // 额外完成的次数同样按次扣材料(节约照常生效),材料不够就少做几次。
+            int extraWork = won && !combat
+                    ? (int) Math.min(4L, extraUnits(1L, eff.efficiencyBp(), baseRoll, SALT_WORK, 0))
+                    : 0;
+            for (int rep = 1; rep <= extraWork; rep++) {
+                if (!inputs.isEmpty()
+                        && !consumeRep(action, stock, consumed, eff.saveBp(), derived(baseRoll, SALT_WORK, rep))) {
+                    extraWork = rep - 1;
+                    break;
+                }
+            }
             if (won) {
                 List<ActionDef.ItemAmount> yields = action.yields();
-                if (isZone(action) && !yields.isEmpty()) {
-                    // 地区采集:等权取池中一件。耗时/经验跟同阶单采一致,所以每小时总件数不变,
-                    // 只是每样拿到的更少——这正是「扫一片」与「只采一样」之间的平衡口径。
-                    int pick = (int) Long.remainderUnsigned(derived(baseRoll, SALT_ZONE, 0), yields.size());
-                    ActionDef.ItemAmount output = yields.get(pick);
-                    zonePicks.merge(output.item(), 1L, Long::sum);
-                    long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, 0);
-                    earned.merge(output.item(), qty, Long::sum);
-                } else {
-                    // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
-                    for (int i = 0; i < yields.size(); i++) {
-                        ActionDef.ItemAmount output = yields.get(i);
-                        long qty = output.qty() + extraUnits(output.qty(), eff.yieldBp(), baseRoll, SALT_YIELD, i);
-                        earned.merge(output.item(), qty, Long::sum);
-                    }
-                }
-
-                // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
                 int rareIndex = 0;
-                for (ActionDef.RareDrop rare : action.rares()) {
-                    if (rare == null || rare.item() == null || rare.item().isBlank()) {
-                        continue;
+                for (int rep = 0; rep <= extraWork; rep++) {
+                    long repRoll = rep == 0 ? baseRoll : derived(baseRoll, SALT_WORK, rep);
+                    if (isZone(action) && !yields.isEmpty()) {
+                        // 地区采集:等权取池中一件。耗时/经验跟同阶单采一致,所以每小时总件数不变,
+                        // 只是每样拿到的更少——这正是「扫一片」与「只采一样」之间的平衡口径。
+                        int pick = (int) Long.remainderUnsigned(derived(repRoll, SALT_ZONE, rep), yields.size());
+                        ActionDef.ItemAmount output = yields.get(pick);
+                        zonePicks.merge(output.item(), 1L, Long::sum);
+                        long qty = output.qty() + extraUnits(output.qty(), yieldBp, repRoll, SALT_YIELD, rep);
+                        earned.merge(output.item(), qty, Long::sum);
+                    } else {
+                        // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
+                        for (int i = 0; i < yields.size(); i++) {
+                            ActionDef.ItemAmount output = yields.get(i);
+                            long qty = output.qty()
+                                    + extraUnits(output.qty(), yieldBp, repRoll, SALT_YIELD, (i << 3) + rep);
+                            earned.merge(output.item(), qty, Long::sum);
+                        }
                     }
-                    int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
-                    if (ppm <= 0) {
-                        continue;
+
+                    // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底
+                    for (ActionDef.RareDrop rare : action.rares()) {
+                        if (rare == null || rare.item() == null || rare.item().isBlank()) {
+                            continue;
+                        }
+                        int ppm = rare.chancePpm() > 0 ? rare.chancePpm() : Math.min(1_000_000, rare.chanceBp() * 100);
+                        if (ppm <= 0) {
+                            continue;
+                        }
+                        String code = rare.item();
+                        long draw = derived(repRoll, SALT_RARE, rareIndex);
+                        long since = nextRareCount(rare, action.baseMs(), rareSince.getOrDefault(code, 0L), draw, ppm);
+                        if (since == 0) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
+                        rareSince.put(code, since);
+                        rareIndex++;
                     }
-                    String code = rare.item();
-                    long draw = derived(baseRoll, SALT_RARE, rareIndex);
-                    long since = nextRareCount(rare, action.baseMs(), rareSince.getOrDefault(code, 0L), draw, ppm);
-                    if (since == 0) earned.merge(code, Math.max(1L, rare.qty()), Long::sum);
-                    rareSince.put(code, since);
-                    rareIndex++;
                 }
 
                 // 修具石:战斗专属掉落,不能出现在内容表的 inputs/yields 里(装载校验强制)
@@ -354,7 +362,7 @@ public final class HomesteadEngine {
 
             seq++;
             completions++;
-            long xpGain = xpFor(action.xp(), eff.xpBp());
+            long xpGain = xpFor(action.xp(), eff.xpBp()) * (extraWork + 1L);
             if (!won) {
                 xpGain = Math.max(1L, xpGain * HomesteadConst.BATTLE_LOSS_XP_BP / HomesteadConst.BP_BASE);
             }
@@ -475,11 +483,28 @@ public final class HomesteadEngine {
         return Math.max(1L, gain);
     }
 
-    /** 库存是否够做一次 */
-    private static boolean hasMaterials(ActionDef action, Map<String, Long> stock) {
-        for (ActionDef.ItemAmount input : action.inputs()) {
-            if (stock.getOrDefault(input.item(), 0L) < input.qty()) {
+    /**
+     * 按次扣材料(节约按该次的掷点算)。库存不够时一件都不扣并返回 false;
+     * 基础一次与效率额外做的每一次都各调一次,序号不同、节约掷点也不同。
+     */
+    private static boolean consumeRep(ActionDef action, Map<String, Long> stock, Map<String, Long> consumed,
+                                      int saveBp, long repRoll) {
+        List<ActionDef.ItemAmount> inputs = action.inputs();
+        for (int i = 0; i < inputs.size(); i++) {
+            ActionDef.ItemAmount input = inputs.get(i);
+            long saved = extraUnits(input.qty(), saveBp, repRoll, SALT_SAVE, i);
+            long use = Math.max(0L, input.qty() - saved);
+            if (use > 0 && stock.getOrDefault(input.item(), 0L) < use) {
                 return false;
+            }
+        }
+        for (int i = 0; i < inputs.size(); i++) {
+            ActionDef.ItemAmount input = inputs.get(i);
+            long saved = extraUnits(input.qty(), saveBp, repRoll, SALT_SAVE, i);
+            long use = Math.max(0L, input.qty() - saved);
+            if (use > 0) {
+                stock.merge(input.item(), -use, Long::sum);
+                consumed.merge(input.item(), use, Long::sum);
             }
         }
         return true;

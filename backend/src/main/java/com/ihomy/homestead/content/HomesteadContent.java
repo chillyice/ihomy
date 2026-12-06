@@ -1092,27 +1092,43 @@ public class HomesteadContent {
                 }
             }
         }
-        // 采集技能的任何效果不得使用省料(EFFICIENCY 只对耗材动作有意义)
+        // 生活技能八维口径:节约只对耗材动作有意义,数量只对采集有意义
         for (ToolDef tool : tools) {
+            SkillDef owner = tool.skill() == null ? null : skillByCode.get(tool.skill());
+            if (owner == null) {
+                continue;
+            }
+            boolean gather = SkillDef.KIND_GATHER.equals(owner.kind());
             for (ToolDef.ToolEffect effect : tool.effects()) {
-                if (EffectKind.EFFICIENCY.equals(effect.kind())) {
-                    throw new IllegalStateException("homestead content 非法:工具 " + tool.code() + " 不应有 EFFICIENCY");
+                if (EffectKind.SAVE.equals(effect.kind()) && gather) {
+                    throw new IllegalStateException("homestead content 非法:采集工具 " + tool.code() + " 不应有 SAVE");
+                }
+                if (EffectKind.YIELD.equals(effect.kind()) && !gather) {
+                    throw new IllegalStateException("homestead content 非法:非采集工具 " + tool.code() + " 不应有 YIELD");
                 }
             }
         }
         for (EquipmentDef gear : equipment) {
             for (EquipmentDef.EffectDef effect : gear.effects()) {
-                if (EffectKind.EFFICIENCY.equals(effect.kind()) && targetsGather(effect.target())) {
+                if (EffectKind.SAVE.equals(effect.kind()) && targetsGather(effect.target())) {
                     throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
-                            + " 的省料效果指向采集");
+                            + " 的节约效果指向采集");
+                }
+                if (EffectKind.YIELD.equals(effect.kind()) && targetsNonGather(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                            + " 的数量效果指向非采集");
                 }
             }
         }
         for (BuildingDef building : buildings) {
             for (BuildingDef.EffectDef effect : building.effects()) {
-                if (EffectKind.EFFICIENCY.equals(effect.kind()) && targetsGather(effect.target())) {
+                if (EffectKind.SAVE.equals(effect.kind()) && targetsGather(effect.target())) {
                     throw new IllegalStateException("homestead content 非法:场地 " + building.code()
-                            + " 的省料效果指向采集");
+                            + " 的节约效果指向采集");
+                }
+                if (EffectKind.YIELD.equals(effect.kind()) && targetsNonGather(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:场地 " + building.code()
+                            + " 的数量效果指向非采集");
                 }
             }
         }
@@ -1140,6 +1156,16 @@ public class HomesteadContent {
         }
         SkillDef skill = target == null ? null : skillByCode.get(target);
         return skill != null && SkillDef.KIND_GATHER.equals(skill.kind());
+    }
+
+    /** 目标是否明确属于非采集(ALL 不算:它同时覆盖采集) */
+    private boolean targetsNonGather(String target) {
+        if (EffectKind.TARGET_PROCESS.equals(target) || EffectKind.TARGET_REFINE.equals(target)
+                || EffectKind.TARGET_COMBAT.equals(target)) {
+            return true;
+        }
+        SkillDef skill = target == null ? null : skillByCode.get(target);
+        return skill != null && !SkillDef.KIND_GATHER.equals(skill.kind());
     }
 
     private void validateEnhance() {
@@ -1803,7 +1829,7 @@ public class HomesteadContent {
 
     private void validateEffect(String where, String kind, String target, int bp, int hours) {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
-                EffectKind.EFFICIENCY, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
+                EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
                 EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);

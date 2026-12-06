@@ -2200,7 +2200,16 @@ export default {
       buffNone: 'No buffs active',
       buffText: '{kind} +{p}% · {m} min per serving',
       buffLeft: '{m}:{s} left',
-      buffKind: { SPEED: 'Speed', XP: 'XP', YIELD: 'Yield', RARE: 'Rare', POWER: 'Power', HEAL: 'Healing' },
+      buffKind: {
+        SPEED: 'Speed',
+        XP: 'XP',
+        YIELD: 'Yield',
+        RARE: 'Rare',
+        EFFICIENCY: 'Efficiency',
+        SAVE: 'Savings',
+        POWER: 'Power',
+        HEAL: 'Healing',
+      },
       effectTarget: { ALL: 'All', GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining' },
       battleKind: { NORMAL: 'Common', ELITE: 'Elite', BOSS: 'Boss' },
       battleEnemy: 'Enemy power {p}',
@@ -2404,7 +2413,7 @@ export default {
         effect: {
           OFF_GATHER: 'Gathering yield +{n}%',
           OFF_PROCESS: 'Material savings +{n}%',
-          OFF_SERVICE: 'Extra swaps, bargaining premium, enhancement chance and salvage returns +{n}%',
+          OFF_SERVICE: 'Salvage returns and enhancement chance +{n}%, bargaining premium +{n}%',
         },
       },
       attackTypes: {
@@ -2429,7 +2438,8 @@ export default {
         XP: 'XP +{p}%',
         YIELD: 'Yield +{p}%',
         RARE: 'Rare +{p}%',
-        EFFICIENCY: 'Saves +{p}%',
+        EFFICIENCY: 'Efficiency +{p}%',
+        SAVE: 'Savings +{p}%',
         OFFLINE_CAP: 'Offline +{h}h',
         SELL_BONUS: 'Sell +{p}%',
         POWER: 'Power +{p}%',
@@ -2445,7 +2455,8 @@ export default {
         xp: 'XP',
         yield: 'Yield',
         rare: 'Rare',
-        efficiency: 'Saves',
+        efficiency: 'Efficiency',
+        save: 'Savings',
         sell: 'Sell',
         power: 'Power',
         cap: 'Offline cap',
@@ -2929,7 +2940,7 @@ export default {
         skill1: 'Gather raw materials, then turn them into boards, ingots, cloth and prepared ingredients.',
         skill2: 'Make tools and wearable gear in a workshop. Select a recipe to see the materials and level it needs.',
         skill3:
-          'Tools, gear and buildings grant speed, XP, yield, rare, material-saving, offline cap or sell bonuses; each gear enhancement adds 50% of its effect.',
+          'Tools, gear and buildings grant speed, XP, efficiency (extra completions), yield, rare, material savings, sell and offline-cap bonuses; each gear enhancement adds 50% of its effect.',
         skill4:
           'Food grants a 20-40 minute buff, up to three kinds at once. Rare drops use a fixed roll the server derives from you, the job and the count, so offline settlement replays exactly.',
         gear1:

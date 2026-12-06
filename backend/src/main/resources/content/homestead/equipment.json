@@ -1198,7 +1198,7 @@
       "desc_en": "A thick leather apron for cheese work.",
       "effects": [
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "target": "PROCESS",
           "bp": 300
         }
@@ -2167,7 +2167,7 @@
       "desc_en": "Thick-knuckled leather gloves.",
       "effects": [
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "ALL",
           "bp": 300
         }
@@ -7784,7 +7784,7 @@
           "bp": 250
         },
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "ALL",
           "bp": 100
         }
@@ -8020,7 +8020,7 @@
       "desc_en": "A hard leather bracer for long chisel work.",
       "effects": [
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "CRAFT",
           "bp": 450
         },
@@ -8907,7 +8907,7 @@
       "desc_en": "A barrel hoop turned into a wide belt.",
       "effects": [
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "target": "BREWING",
           "bp": 450
         },
@@ -10211,7 +10211,7 @@
       "desc_en": "The pattern pressed into cream cakes, cast as a ring.",
       "effects": [
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "target": "DAIRY",
           "bp": 600
         },
@@ -10857,7 +10857,7 @@
           "bp": 450
         },
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "ALL",
           "bp": 250
         }
@@ -11766,7 +11766,7 @@
           "bp": 500
         },
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "ALL",
           "bp": 250
         }
@@ -12969,7 +12969,7 @@
       "desc_en": "Gloves that laugh at thorns.",
       "effects": [
         {
-          "kind": "EFFICIENCY",
+          "kind": "SAVE",
           "target": "ALL",
           "bp": 300
         },
@@ -29055,7 +29055,7 @@
       "desc_en": "An heirloom assembled with star dust and fittings from several workshops.",
       "effects": [
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "target": "DAIRY",
           "bp": 720
         },
@@ -134426,7 +134426,7 @@
       "target": "ALL"
     },
     {
-      "kind": "YIELD",
+      "kind": "SAVE",
       "target": "PROCESS"
     },
     {
@@ -134438,11 +134438,11 @@
       "target": "GATHER"
     },
     {
-      "kind": "EFFICIENCY",
+      "kind": "SAVE",
       "target": "ALL"
     },
     {
-      "kind": "EFFICIENCY",
+      "kind": "SAVE",
       "target": "PROCESS"
     },
     {

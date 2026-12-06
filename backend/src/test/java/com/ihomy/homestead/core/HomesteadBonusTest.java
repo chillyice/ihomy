@@ -213,13 +213,14 @@ class HomesteadBonusTest {
 
     @Test
     void chanceAndSpeedAreCapped() {
-        HomesteadBonus.Bonus wild = new HomesteadBonus.Bonus(99_999, 99_999, 99_999, 99_999, 99_999, 0L, 0);
+        HomesteadBonus.Bonus wild = new HomesteadBonus.Bonus(99_999, 99_999, 99_999, 99_999, 99_999, 99_999, 0L, 0);
         HomesteadBonus.Bonus capped = wild.capped();
         assertEquals(HomesteadConst.MAX_SPEED_BONUS_BP, capped.speedBp());
         assertEquals(HomesteadConst.MAX_XP_BONUS_BP, capped.xpBp());
         assertEquals(HomesteadConst.MAX_CHANCE_BP, capped.yieldBp());
         assertEquals(HomesteadConst.MAX_CHANCE_BP, capped.rareBp());
-        assertEquals(HomesteadConst.MAX_CHANCE_BP, capped.efficiencyBp());
+        assertEquals(HomesteadConst.MAX_CHANCE_BP, capped.saveBp());
+        assertEquals(HomesteadConst.MAX_EFFICIENCY_BP, capped.efficiencyBp(), "效率可超过 100%,单独封顶");
     }
 
     @Test
@@ -303,14 +304,15 @@ class HomesteadBonusTest {
 
     @Test
     void plusMergesEveryDimension() {
-        HomesteadBonus.Bonus a = new HomesteadBonus.Bonus(100, 200, 300, 400, 500, 50L, 1);
-        HomesteadBonus.Bonus b = new HomesteadBonus.Bonus(1, 2, 3, 4, 5, 5L, 2);
+        HomesteadBonus.Bonus a = new HomesteadBonus.Bonus(100, 200, 300, 400, 500, 60, 50L, 1);
+        HomesteadBonus.Bonus b = new HomesteadBonus.Bonus(1, 2, 3, 4, 5, 6, 5L, 2);
         HomesteadBonus.Bonus sum = a.plus(b);
         assertEquals(101, sum.speedBp());
         assertEquals(202, sum.xpBp());
         assertEquals(303, sum.yieldBp());
         assertEquals(404, sum.rareBp());
         assertEquals(505, sum.efficiencyBp());
+        assertEquals(66, sum.saveBp());
         assertEquals(55, sum.sellBonusBp());
         assertEquals(3, sum.extraCapHours());
         assertTrue(sum.plus(null) == sum);

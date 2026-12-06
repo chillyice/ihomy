@@ -2646,7 +2646,7 @@
       "category": "BOOSTER",
       "sell_price": 0,
       "buff": {
-        "kind": "YIELD",
+        "kind": "SAVE",
         "target": "SEWING",
         "bp": 700,
         "minutes": 30
@@ -2737,7 +2737,7 @@
       "category": "BOOSTER",
       "sell_price": 0,
       "buff": {
-        "kind": "YIELD",
+        "kind": "EFFICIENCY",
         "target": "SALVAGE",
         "bp": 1000,
         "minutes": 30

@@ -75,6 +75,8 @@ public record ItemDef(
         public static final String KIND_XP = "XP";
         public static final String KIND_YIELD = "YIELD";
         public static final String KIND_RARE = "RARE";
+        public static final String KIND_EFFICIENCY = "EFFICIENCY";
+        public static final String KIND_SAVE = "SAVE";
         public static final String KIND_POWER = "POWER";
         public static final String KIND_HEAL = "HEAL";
     }

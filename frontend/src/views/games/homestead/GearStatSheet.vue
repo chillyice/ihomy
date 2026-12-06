@@ -119,6 +119,7 @@ const workRows = computed(() => {
     { label: t('games.homestead.bonus.yield'), value: percent(bonus.yieldBp) },
     { label: t('games.homestead.bonus.rare'), value: percent(bonus.rareBp) },
     { label: t('games.homestead.bonus.efficiency'), value: percent(bonus.efficiencyBp) },
+    { label: t('games.homestead.bonus.save'), value: percent(bonus.saveBp) },
     { label: t('games.homestead.bonus.sell'), value: percent(bonus.sellBonusBp) },
     {
       label: t('games.homestead.bonus.cap'),

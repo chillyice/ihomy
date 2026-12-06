@@ -152,7 +152,7 @@ export function battleDropRows(action) {
  * 真正的记账仍在服务端 HomesteadBonus,这里不参与任何收益计算。
  */
 export function toolContribution(tool, tier) {
-  const out = { speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0 }
+  const out = { speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 }
   const level = Math.max(0, Number(tier) || 0)
   if (!tool || level <= 0) return out
   for (const effect of tool.effects || []) {
@@ -177,6 +177,7 @@ export function actionBonus(stateBonus, currentTool, currentTier, tool, tier) {
     yieldBp: fold('yieldBp'),
     rareBp: fold('rareBp'),
     efficiencyBp: fold('efficiencyBp'),
+    saveBp: fold('saveBp'),
   }
 }
 

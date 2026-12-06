@@ -1329,7 +1329,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -1543,7 +1543,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -1757,7 +1757,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -1971,7 +1971,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -2185,7 +2185,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -2399,7 +2399,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -2617,7 +2617,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -2831,7 +2831,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "EFFICIENCY",
           "bp": 50,
           "min_tier": 5
         },
@@ -3046,7 +3046,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },
@@ -3257,7 +3257,7 @@
           "min_tier": 1
         },
         {
-          "kind": "YIELD",
+          "kind": "SAVE",
           "bp": 50,
           "min_tier": 5
         },

@@ -686,6 +686,7 @@ class HomesteadContentTest {
             assertTrue(buff.minutes() > 0, "buff 时长应为正:" + item.code());
             assertTrue(Set.of(ItemDef.BuffDef.KIND_SPEED, ItemDef.BuffDef.KIND_XP,
                             ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
+                            ItemDef.BuffDef.KIND_EFFICIENCY, ItemDef.BuffDef.KIND_SAVE,
                             ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,

@@ -11,9 +11,13 @@ public final class EffectKind {
 
     public static final String SPEED = "SPEED";
     public static final String XP = "XP";
+    /** 数量:额外产出件数,只对采集技能有意义 */
     public static final String YIELD = "YIELD";
     public static final String RARE = "RARE";
+    /** 效率:额外完成次数(10000=必定多做一次,10400=必定两次且 4% 再做一次) */
     public static final String EFFICIENCY = "EFFICIENCY";
+    /** 节约:材料少耗(1000=只消耗 90%) */
+    public static final String SAVE = "SAVE";
     public static final String OFFLINE_CAP = "OFFLINE_CAP";
     public static final String SELL_BONUS = "SELL_BONUS";
     /** 战斗评分加成(只作用于战斗动作,计划 §6.3) */
