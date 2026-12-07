@@ -188,6 +188,56 @@ describe('createChatSocket', () => {
     expect(FakeWebSocket.instances.length).toBe(1)
   })
 
+  it('握手卡在 CONNECTING 超过 10s:判死重拨,不让退避链断在半路', () => {
+    const sock = make()
+    let closed = 0
+    sock.on('close', () => (closed += 1))
+    sock.connect()
+    const stuck = FakeWebSocket.instances[0]
+    // 移动端常见:既没有 onopen 也没有 onclose,原来 connect() 会一直幂等空转、界面永久「正在重连」
+    vi.advanceTimersByTime(9999)
+    expect(FakeWebSocket.instances.length).toBe(1)
+    expect(stuck.readyState).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(closed).toBe(1)
+    expect(stuck.readyState).toBe(3)
+    expect(FakeWebSocket.instances.length).toBe(2)
+    expect(sock.status.value).toBe(SOCKET_STATUS.CONNECTING)
+    // 新的一轮同样受看门狗约束:再卡一次还会继续重拨
+    vi.advanceTimersByTime(10000)
+    expect(FakeWebSocket.instances.length).toBe(3)
+  })
+
+  it('握手看门狗在连上后撤掉;disconnect 后不再重拨', () => {
+    const sock = make()
+    sock.connect()
+    FakeWebSocket.instances[0].open()
+    vi.advanceTimersByTime(60000)
+    expect(FakeWebSocket.instances.length).toBe(1)
+    sock.disconnect()
+    expect(sock.isDisposed()).toBe(true)
+    vi.advanceTimersByTime(300000)
+    expect(FakeWebSocket.instances.length).toBe(1)
+  })
+
+  it('建连抛错按一次失败退避,不会停在 CONNECTING', () => {
+    let calls = 0
+    const sock = make({
+      socketFactory: () => {
+        calls += 1
+        throw new Error('bad url')
+      },
+    })
+    let closed = 0
+    sock.on('close', () => (closed += 1))
+    sock.connect()
+    expect(calls).toBe(1)
+    expect(closed).toBe(1)
+    expect(sock.status.value).toBe(SOCKET_STATUS.CLOSED)
+    vi.advanceTimersByTime(3000)
+    expect(calls).toBe(2)
+  })
+
   it('reconnectNow:立即重建连接并丢弃旧 socket', () => {
     const sock = make()
     let closed = 0

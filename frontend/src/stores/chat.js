@@ -127,7 +127,8 @@ export const useChatStore = defineStore('chat', {
     ensureConnected() {
       const userStore = useUserStore()
       if (!userStore.isLoggedIn) return
-      if (!socket) {
+      // 被 disconnect() 过的实例是永久惰性的(connect 直接空转),留着它会让连接再也建不起来
+      if (!socket || socket.isDisposed()) {
         socket = this.createSocket()
         this.wire(userStore)
       }
@@ -151,7 +152,7 @@ export const useChatStore = defineStore('chat', {
       lastWakeAt = now
       const away = hiddenAt ? now - hiddenAt : Infinity
       hiddenAt = 0
-      if (!socket) {
+      if (!socket || socket.isDisposed()) {
         this.ensureConnected()
         return
       }
@@ -190,6 +191,14 @@ export const useChatStore = defineStore('chat', {
       })
       // 断网恢复:退避计时器可能已被打断,直接重连
       window.addEventListener('online', () => this.wake())
+      // 兜底看门狗:换家清场后没重建、实例被 disconnect 等任何原因让连接停在 idle 时,
+      // 只要人还在前台就自动重新建连,避免界面长期卡在「连接断开,正在重连」(退避中的 closed 不插手)
+      setInterval(() => {
+        if (document.hidden) return
+        if (!useUserStore().isLoggedIn) return
+        if (this.socketStatus !== SOCKET_STATUS.IDLE) return
+        this.ensureConnected()
+      }, 20000)
       if (native) {
         // 原生壳最可靠的信号:锁屏/切后台/回前台都走 appStateChange
         import('@capacitor/app')
@@ -215,7 +224,11 @@ export const useChatStore = defineStore('chat', {
         if (reconnected && this.hydrated) this.resync()
       })
       s.on('close', () => {
-        if (socket === s) this.socketStatus = SOCKET_STATUS.CLOSED
+        if (socket !== s) return
+        this.socketStatus = SOCKET_STATUS.CLOSED
+        // WS 握手不走 HTTP 预检:重连若一直拿过期 access token,服务端每次都拒绝,退避就成了死循环。
+        // 断线时顺手触发一次共享续期(只有真过期才发请求),续期成功由 token 监听重建连接
+        ensureFreshToken()
       })
       s.on('message', (data) => {
         if (socket === s) this.onIncoming(data)

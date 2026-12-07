@@ -13,6 +13,10 @@ export const SOCKET_STATUS = {
 const HEARTBEAT_MS = 25000
 const BASE_RETRY_MS = 3000
 const MAX_RETRY_MS = 60000
+// 握手超时:移动端(锁屏/切后台后的 iOS Safari 尤其常见)偶发握手卡在 CONNECTING,
+// 既不 onopen 也不 onclose;此时 connect() 会一直幂等空转,退避链就此断掉、界面永久「正在重连」。
+// 超过这个时长还没连上就按死连接处理,主动丢弃重拨。
+const CONNECT_TIMEOUT_MS = 10000
 
 /**
  * 创建一条聊天 WS 连接管理器。
@@ -36,6 +40,7 @@ export function createChatSocket({
   let ws = null
   let heartbeatTimer = null
   let retryTimer = null
+  let connectTimer = null
   let retryCount = 0
   let disposed = false
   // 最近一次收到 pong 的时刻:半死连接(能写不能读)不触发 onclose,只能靠对端回执判活
@@ -58,6 +63,23 @@ export function createChatSocket({
       clearInterval(heartbeatTimer)
       heartbeatTimer = null
     }
+  }
+
+  const clearConnectTimer = () => {
+    if (connectTimer) {
+      clearTimeout(connectTimer)
+      connectTimer = null
+    }
+  }
+
+  /** 握手看门狗:CONNECTING 超时仍无 onopen/onclose 时按死连接重拨,别让退避链断在半路 */
+  const armConnectTimer = (socket) => {
+    clearConnectTimer()
+    connectTimer = setTimeout(() => {
+      connectTimer = null
+      if (ws !== socket || socket.readyState !== 0) return
+      forceReconnect()
+    }, CONNECT_TIMEOUT_MS)
   }
 
   const startHeartbeat = () => {
@@ -93,12 +115,23 @@ export function createChatSocket({
       retryTimer = null
     }
     status.value = SOCKET_STATUS.CONNECTING
-    const address = typeof url === 'function' ? url() : url
-    const socket = factory(address)
+    let socket
+    try {
+      socket = factory(typeof url === 'function' ? url() : url)
+    } catch (e) {
+      // 地址组装/构造失败(极端配置或暂态):按一次失败处理,保证退避链继续,别停在 CONNECTING
+      console.warn('[chat] 建连失败', e)
+      status.value = SOCKET_STATUS.CLOSED
+      emit('close')
+      scheduleRetry()
+      return
+    }
     ws = socket
+    armConnectTimer(socket)
     // 旧 socket 的迟到事件用自校验丢弃(ws !== socket 时不处理)
     socket.onopen = () => {
       if (ws !== socket) return
+      clearConnectTimer()
       retryCount = 0
       status.value = SOCKET_STATUS.OPEN
       startHeartbeat()
@@ -120,6 +153,7 @@ export function createChatSocket({
     }
     socket.onclose = () => {
       if (ws !== socket) return
+      clearConnectTimer()
       stopHeartbeat()
       ws = null
       status.value = SOCKET_STATUS.CLOSED
@@ -134,6 +168,7 @@ export function createChatSocket({
 
   /** 静默丢弃当前 socket:先摘回调再关,不触发 close 事件、不排重连 */
   const dropSocket = () => {
+    clearConnectTimer()
     stopHeartbeat()
     if (!ws) return
     const old = ws
@@ -207,6 +242,7 @@ export function createChatSocket({
   const disconnect = () => {
     disposed = true
     if (retryTimer) clearTimeout(retryTimer)
+    clearConnectTimer()
     stopHeartbeat()
     if (ws) {
       ws.onclose = null
@@ -216,5 +252,5 @@ export function createChatSocket({
     status.value = SOCKET_STATUS.IDLE
   }
 
-  return { status, connect, disconnect, reconnectNow, suspend, send, on }
+  return { status, connect, disconnect, reconnectNow, suspend, send, on, isDisposed: () => disposed }
 }
