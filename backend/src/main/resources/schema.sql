@@ -2210,6 +2210,7 @@ CREATE TABLE `family_loan` (
   `id`             BIGINT         NOT NULL AUTO_INCREMENT COMMENT '主键',
   `family_id`      BIGINT         NOT NULL COMMENT '所属家庭ID',
   `name`           VARCHAR(100)   NOT NULL COMMENT '贷款名称(如:建行房贷)',
+  `contract_no`    VARCHAR(100)   DEFAULT NULL COMMENT '贷款合同编号(选填)',
   `channel`        VARCHAR(20)    NOT NULL DEFAULT 'OTHER' COMMENT '资金渠道: COMMERCIAL商业贷款/FUND公积金贷款/OTHER其他',
   `method`         VARCHAR(30)    NOT NULL DEFAULT 'EQUAL_INSTALLMENT' COMMENT '还款方式: EQUAL_INSTALLMENT等额本息/EQUAL_PRINCIPAL等额本金',
   `amount`         DECIMAL(14, 2) NOT NULL COMMENT '贷款本金(元)',

@@ -103,6 +103,7 @@ public class LoanRecordService {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", l.getId());
             map.put("name", l.getName());
+            map.put("contractNo", l.getContractNo());
             map.put("channel", l.getChannel());
             map.put("method", l.getMethod());
             map.put("amount", l.getAmount());
@@ -147,6 +148,7 @@ public class LoanRecordService {
         LambdaUpdateWrapper<FamilyLoan> uw = new LambdaUpdateWrapper<FamilyLoan>()
                 .eq(FamilyLoan::getId, id)
                 .set(FamilyLoan::getName, loan.getName())
+                .set(FamilyLoan::getContractNo, loan.getContractNo())
                 .set(FamilyLoan::getChannel, loan.getChannel())
                 .set(FamilyLoan::getMethod, loan.getMethod())
                 .set(FamilyLoan::getAmount, loan.getAmount())
@@ -375,6 +377,7 @@ public class LoanRecordService {
         }
 
         loan.setName(dto.getName().trim());
+        loan.setContractNo(blankToNull(dto.getContractNo()));
         loan.setChannel(normalize(dto.getChannel(), CHANNELS, "OTHER"));
         loan.setMethod(normalize(dto.getMethod(), METHODS, "EQUAL_INSTALLMENT"));
         loan.setAmount(dto.getAmount());

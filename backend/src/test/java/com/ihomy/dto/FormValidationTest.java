@@ -124,9 +124,10 @@ class FormValidationTest {
     void loanNameAndNoteBoundedByColumnWidth() {
         FamilyLoanDTO dto = baseLoan();
         dto.setName(repeat("贷", 101));
+        dto.setContractNo(repeat("同", 101));
         dto.setGroupName(repeat("组", 101));
         dto.setNote(repeat("备", 501));
-        assertThat(invalidFields(dto)).containsExactlyInAnyOrder("name", "groupName", "note");
+        assertThat(invalidFields(dto)).containsExactlyInAnyOrder("name", "contractNo", "groupName", "note");
 
         FamilyLoanDTO.EventDTO event = new FamilyLoanDTO.EventDTO();
         event.setType("RATE_CHANGE");

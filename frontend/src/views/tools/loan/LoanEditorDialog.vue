@@ -9,6 +9,10 @@
       <label>{{ $t('tools.loan.rec.formName') }}</label>
       <el-input v-model="editor.form.name" :placeholder="$t('tools.loan.rec.formNamePlaceholder')" maxlength="60" />
     </div>
+    <div class="lc-field">
+      <label>{{ $t('tools.loan.rec.formContractNo') }}</label>
+      <el-input v-model="editor.form.contractNo" :placeholder="$t('tools.loan.rec.formContractNoPlaceholder')" maxlength="100" clearable />
+    </div>
     <div class="lr-form-grid">
       <div class="lc-field">
         <label>{{ $t('tools.loan.rec.formChannel') }}</label>
@@ -156,6 +160,7 @@ const open = (loan) => {
     ? {
         id: loan.id,
         name: loan.name,
+        contractNo: loan.contractNo || '',
         channel: loan.channel,
         method: loan.method,
         amountWan: toNum(loan.amount) / 10000,
@@ -172,6 +177,7 @@ const open = (loan) => {
     : {
         id: 0,
         name: '',
+        contractNo: '',
         channel: 'COMMERCIAL',
         method: REPAY_METHOD.EQUAL_INSTALLMENT,
         amountWan: 100,
@@ -198,6 +204,7 @@ const onSaveLoan = async () => {
   try {
     const payload = {
       name: f.name.trim(),
+      contractNo: (f.contractNo || '').trim() || null,
       channel: f.channel,
       method: f.method,
       amount: Math.round((Number(f.amountWan) || 0) * 10000 * 100) / 100,

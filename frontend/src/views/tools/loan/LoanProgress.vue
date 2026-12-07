@@ -64,6 +64,10 @@
         <span>{{ $t('tools.loan.rec.accountLabel') }}</span
         ><b>{{ view.accountName || $t('tools.loan.rec.accountUnbound') }}</b>
       </div>
+      <div v-if="!view.isGroup && view.contractNo">
+        <span>{{ $t('tools.loan.rec.contractNoLabel') }}</span
+        ><b>{{ view.contractNo }}</b>
+      </div>
       <div v-if="!view.isGroup && bookedCount > 0">
         <span>{{ $t('tools.loan.rec.bookedCount', { n: bookedCount }) }}</span>
       </div>

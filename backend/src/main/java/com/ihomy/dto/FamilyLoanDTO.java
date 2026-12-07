@@ -19,6 +19,9 @@ import java.util.List;
 public class FamilyLoanDTO {
     @Size(max = 100, message = "贷款名称过长")
     private String name;
+    /** 贷款合同编号(选填) */
+    @Size(max = 100, message = "贷款合同编号过长")
+    private String contractNo;
     /** 资金渠道: COMMERCIAL/FUND/OTHER */
     private String channel;
     /** 还款方式: EQUAL_INSTALLMENT/EQUAL_PRINCIPAL */

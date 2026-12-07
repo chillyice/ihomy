@@ -30,6 +30,9 @@ public class FamilyLoan {
     /** 贷款名称(如:建行房贷) */
     private String name;
 
+    /** 贷款合同编号(选填) */
+    private String contractNo;
+
     /** 资金渠道: COMMERCIAL 商业贷款 / FUND 公积金贷款 / OTHER 其他 */
     private String channel;
 

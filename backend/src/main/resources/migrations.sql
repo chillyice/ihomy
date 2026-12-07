@@ -4945,3 +4945,13 @@ CREATE TABLE IF NOT EXISTS `game_homestead_weekly` (
   UNIQUE KEY `uk_user_skill_week` (`user_id`, `skill_code`, `week_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='小院慢生活技能周常委托(每门每周一单)';
 
+-- 2026-12-07: 贷款合同编号。family_loan 加 contract_no(选填,照合同填写,只做留存与展示)
+SET @fb_contract_sql := IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_loan' AND COLUMN_NAME = 'contract_no') = 0,
+  'ALTER TABLE `family_loan` ADD COLUMN `contract_no` VARCHAR(100) DEFAULT NULL COMMENT ''贷款合同编号(选填)'' AFTER `name`',
+  'DO 0');
+PREPARE fb_contract_stmt FROM @fb_contract_sql;
+EXECUTE fb_contract_stmt;
+DEALLOCATE PREPARE fb_contract_stmt;
+
