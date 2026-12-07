@@ -160,13 +160,15 @@ class HomesteadDungeonTest {
         var training = HomesteadProfessions.fresh();
         long reward = content.action("HUNT_RABBIT").xp();
         for (long earned = 0; earned < xp; earned += reward) training.grant(reward, true, AttackType.BOW, content);
+        // 采集曲线总量按 40% 折算训练经验:主修 ≈100、副修 ≈90、其余 ≈75–82,训练明显慢于采集
         for (String code : HomesteadProfessions.CODES) {
             int value = training.levelOf(code);
             LOG.info("[balance] HUNT_RABBIT L1-150 {} = {}", code, value);
             switch (code) {
-                case "RANGED" -> assertTrue(value >= 60 && value <= 80, code + " " + value);
-                case "MELEE", "MAGIC" -> assertTrue(value >= 20 && value <= 40, code + " " + value);
-                default -> assertTrue(value >= 30 && value <= 60, code + " " + value);
+                case "RANGED" -> assertTrue(value >= 90 && value <= 110, code + " " + value);
+                case "ATTACK" -> assertTrue(value >= 85 && value <= 95, code + " " + value);
+                case "MELEE", "MAGIC" -> assertTrue(value >= 70 && value <= 80, code + " " + value);
+                default -> assertTrue(value >= 78 && value <= 88, code + " " + value);
             }
         }
     }

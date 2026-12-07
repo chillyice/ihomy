@@ -63,7 +63,7 @@ class HomesteadGearSellTest {
 
         Map<String, Object> state = service.sellGear(USER, 1L, 11L, "op-1");
 
-        assertEquals(1_030L, player.getCoins(), "一阶普通 +0 卖 30 铜板");
+        assertEquals(1_158L, player.getCoins(), "一阶普通 +0 卖 158 铜板");
         verify(gears).deleteById(11L);
         assertTrue(((List<?>) state.get("gear")).isEmpty(), "卖掉的实例不再出现在快照里");
     }
@@ -75,8 +75,8 @@ class HomesteadGearSellTest {
 
         service.sellGear(USER, 1L, 12L, null);
 
-        // 新装备 +10：30 × 1.7 × 1.87 向下取整为 95。
-        assertEquals(1_095L, player.getCoins());
+        // 新装备 +10:158 × 1.7 × 1.87 向下取整为 502。
+        assertEquals(1_502L, player.getCoins());
     }
 
     @Test
@@ -101,7 +101,7 @@ class HomesteadGearSellTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 95", "10, 204"})
+    @CsvSource({"0, 502", "10, 1074"})
     void stateExposesTheSamePriceThatSellingPays(int legacyEnhance, long expectedPrice) {
         var hat = gear(15L, "STRAW_HAT", "LEGENDARY", 10);
         hat.setLegacyEnhance(legacyEnhance);

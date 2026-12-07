@@ -44,7 +44,7 @@ public enum HomesteadWorkHand {
         var main = content.tool(recipeTool);
         if (rank > 0) return main.nextStep(HomesteadTier.of(LEVELS.get(rank)) - 1);
         var raw = main.nextStep(0).materials().stream()
-                .map(mat -> new ActionDef.ItemAmount(mat.item(), 40L * mat.qty())).toList();
+                .map(mat -> ActionDef.ItemAmount.of(mat.item(), 40L * mat.qty())).toList();
         return new ToolDef.ToolStep(24_000, raw);
     }
 }

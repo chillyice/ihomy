@@ -318,8 +318,15 @@ export function useHomestead() {
   )
   const currentPerMs = computed(() => Number(state.value?.msPerItem) || perItemMs.value)
   const currentXp = computed(() => xpText(currentAction.value?.xp, bonus.value.xpBp))
+  /** 数量文案:有区间上限时显示 ×5–10(采集按件掷点) */
+  function qtyText(amount) {
+    const min = Number(amount?.qty) || 0
+    const max = Number(amount?.qtyMax) || 0
+    return max > min ? `×${min}–${max}` : `×${min}`
+  }
+
   const currentYieldText = computed(() =>
-    (currentAction.value?.yields || []).map((out) => `${itemName(out.item)} ×${out.qty}`).join(listSep.value),
+    (currentAction.value?.yields || []).map((out) => `${itemName(out.item)} ${qtyText(out)}`).join(listSep.value),
   )
 
   const elapsedMs = computed(() => Math.max(0, nowTick.value - anchorAt.value))
@@ -504,7 +511,7 @@ export function useHomestead() {
       const perItem = msPerItem(def, level, own.speedBp)
       const inputs = def.inputs || []
       const missing = inputs.filter((need) => (inventory.value[need.item] || 0) < need.qty)
-      const amountText = (need) => `${itemName(need.item)} ×${need.qty}`
+      const amountText = (need) => `${itemName(need.item)} ${qtyText(need)}`
       const state_ = stateOfAction(def)
       const tool = toolOf(def)
       const tier = tool ? tierByTool.value[tool.code] || 0 : 0
@@ -540,6 +547,8 @@ export function useHomestead() {
           item: out.item,
           name: itemName(out.item),
           percent: Math.round(1000 / pool.length) / 10,
+          qty: out.qty,
+          qtyMax: out.qtyMax,
         })),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),

@@ -40,7 +40,8 @@ class HomesteadTradeTest {
         }
         var site = content.building("LUMBER_YARD").nextStep(9);
         var discount = HomesteadServiceFind.TRADE.recipe(content, 9, site.coins(), site.materials());
-        assertEquals(1263024L, discount.coins());
+        // 满级木场 4,054,824,行会交易打九折(向下取整扣一成)
+        assertEquals(3_649_342L, discount.coins());
         assertTrue(discount.materials().containsAll(site.materials()));
     }
 

@@ -43,6 +43,8 @@ public final class HomesteadEngine {
     static final long SALT_STONE = 0x9FB21C651E98DF25L;
     /** 地区采集的「取池中哪一件」掷点盐:与多收/省料/稀有互不相关 */
     static final long SALT_ZONE = 0x2545F4914F6CDD1DL;
+    /** 区间产量的「在 qty..qty_max 里掷几件」盐:与多收/省料/稀有/取池互不相关 */
+    static final long SALT_QTY = 0xDB4F0B9175AE2165L;
 
     /** 稀有掷点切片宽度(21 位,约 210 万档) */
     public static final int RARE_BITS = 21;
@@ -321,14 +323,15 @@ public final class HomesteadEngine {
                         int pick = (int) Long.remainderUnsigned(derived(repRoll, SALT_ZONE, rep), yields.size());
                         ActionDef.ItemAmount output = yields.get(pick);
                         zonePicks.merge(output.item(), 1L, Long::sum);
-                        long qty = output.qty() + extraUnits(output.qty(), yieldBp, repRoll, SALT_YIELD, rep);
+                        long base = rollQty(output, repRoll, rep);
+                        long qty = base + extraUnits(base, yieldBp, repRoll, SALT_YIELD, rep);
                         earned.merge(output.item(), qty, Long::sum);
                     } else {
                         // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
                         for (int i = 0; i < yields.size(); i++) {
                             ActionDef.ItemAmount output = yields.get(i);
-                            long qty = output.qty()
-                                    + extraUnits(output.qty(), yieldBp, repRoll, SALT_YIELD, (i << 3) + rep);
+                            long base = rollQty(output, repRoll, (i << 3) + rep);
+                            long qty = base + extraUnits(base, yieldBp, repRoll, SALT_YIELD, (i << 3) + rep);
                             earned.merge(output.item(), qty, Long::sum);
                         }
                     }
@@ -438,6 +441,19 @@ public final class HomesteadEngine {
             return roll < HomesteadConst.STONE_CHANCE_ELITE_BP ? 2 : 0;
         }
         return roll < HomesteadConst.STONE_CHANCE_NORMAL_BP ? 1 : 0;
+    }
+
+    /**
+     * 区间产量:在 [qty, qty_max] 内均匀掷一件(固定产量时原样返回)。
+     * 长期均值等于两端平均,YIELD 增幅按掷出的件数等比放大。
+     */
+    public static long rollQty(ActionDef.ItemAmount output, long baseRoll, int index) {
+        long min = output.qty();
+        long span = output.maxQty() - min;
+        if (span <= 0) {
+            return min;
+        }
+        return min + Long.remainderUnsigned(derived(baseRoll, SALT_QTY, index), span + 1);
     }
 
     /**

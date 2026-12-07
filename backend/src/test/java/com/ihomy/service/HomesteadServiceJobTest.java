@@ -169,7 +169,7 @@ class HomesteadServiceJobTest {
         when(gears.selectList(any())).thenReturn(List.of(badge));
         var log = new HomesteadItem();
         log.setItemCode("PINE_LOG");
-        log.setQty(10L);
+        log.setQty(100L);
         when(items.selectList(any())).thenReturn(List.of(log));
         service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null);
         var job = slot().job();
@@ -178,7 +178,7 @@ class HomesteadServiceJobTest {
         rewind(job.perMs() + 1000L);
         var state = service.state(USER, 1L);
         assertEquals(1, badge.getEnhance());
-        assertEquals(5L, log.getQty(), "强化费用按 enhance 曲线扣料");
+        assertEquals(12L, log.getQty(), "强化 +1 按新成本表扣 88 份松木");
         verify(gears).updateById(badge);
         @SuppressWarnings("unchecked")
         var gearView = ((List<Map<String, Object>>) state.get("gear")).get(0);

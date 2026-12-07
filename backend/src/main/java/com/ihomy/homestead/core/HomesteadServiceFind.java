@@ -60,9 +60,9 @@ public enum HomesteadServiceFind {
             if (found < 0) return null;
             ItemAmount row = changed.remove(found);
             long rest = row.qty() - Math.min(row.qty(), tier * 2L);
-            if (rest > 0) changed.add(found, new ItemAmount(row.item(), rest));
+            if (rest > 0) changed.add(found, ItemAmount.of(row.item(), rest));
         }
-        changed.add(new ItemAmount(code(tier), 1));
+        changed.add(ItemAmount.of(code(tier), 1));
         return new Recipe(coins, List.copyOf(changed));
     }
 }

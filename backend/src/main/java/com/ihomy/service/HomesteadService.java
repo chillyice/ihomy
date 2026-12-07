@@ -663,7 +663,7 @@ public class HomesteadService {
         long coins = row.coins() * (HomesteadConst.BP_BASE - saveBp) / HomesteadConst.BP_BASE;
         List<ActionDef.ItemAmount> mats = new ArrayList<>(row.materials().size());
         for (ActionDef.ItemAmount m : row.materials()) {
-            mats.add(new ActionDef.ItemAmount(m.item(), m.qty() - m.qty() * saveBp / HomesteadConst.BP_BASE));
+            mats.add(ActionDef.ItemAmount.of(m.item(), m.qty() - m.qty() * saveBp / HomesteadConst.BP_BASE));
         }
         return new ServiceCost(coins, mats);
     }
@@ -867,8 +867,8 @@ public class HomesteadService {
         // 保养件(磨刀石/护具油/炉膛灰):对应技能的工具有存货时优先用它,不再收修具石
         ItemDef maintain = tool == null ? null : maintenanceItem(profile, content.tool(tool.getToolCode()));
         Map<String, Long> need = checkCost(profile, 0L, List.of(maintain != null
-                ? new ActionDef.ItemAmount(maintain.code(), 1)
-                : new ActionDef.ItemAmount(REPAIR_ITEM, cost)));
+                ? ActionDef.ItemAmount.of(maintain.code(), 1)
+                : ActionDef.ItemAmount.of(REPAIR_ITEM, cost)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             if (maintain != null) {
@@ -1305,7 +1305,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有词缀,不用重铸");
         }
         Map<String, Long> need = checkCost(profile, HomesteadConst.REROLL_COINS,
-                List.of(new ActionDef.ItemAmount(REROLL_ITEM, HomesteadConst.REROLL_RARE_QTY)));
+                List.of(ActionDef.ItemAmount.of(REROLL_ITEM, HomesteadConst.REROLL_RARE_QTY)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.REROLL_COINS));
@@ -1338,7 +1338,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件没有可洗练的属性");
         }
         Map<String, Long> need = checkCost(profile, 0L,
-                List.of(new ActionDef.ItemAmount(taskGear ? QuestDef.TASK_CRYSTAL : HomesteadConst.REFINE_ITEM, HomesteadConst.REFINE_QTY)));
+                List.of(ActionDef.ItemAmount.of(taskGear ? QuestDef.TASK_CRYSTAL : HomesteadConst.REFINE_ITEM, HomesteadConst.REFINE_QTY)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             int seq = nzInt(row.getRerollSeq());
@@ -1381,7 +1381,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经加冕过了");
         }
         Map<String, Long> need = checkCost(profile, HomesteadConst.CROWN_TOOL_COINS,
-                List.of(new ActionDef.ItemAmount(HomesteadConst.CROWN_TOOL_ITEM, HomesteadConst.CROWN_TOOL_QTY)));
+                List.of(ActionDef.ItemAmount.of(HomesteadConst.CROWN_TOOL_ITEM, HomesteadConst.CROWN_TOOL_QTY)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.CROWN_TOOL_COINS));
@@ -1415,7 +1415,7 @@ public class HomesteadService {
                     "先把这套穿够 " + HomesteadConst.CROWN_SET_PIECES + " 件再加冕");
         }
         Map<String, Long> need = checkCost(profile, HomesteadConst.CROWN_SET_COINS,
-                List.of(new ActionDef.ItemAmount(HomesteadConst.CROWN_SET_ITEM, HomesteadConst.CROWN_SET_QTY)));
+                List.of(ActionDef.ItemAmount.of(HomesteadConst.CROWN_SET_ITEM, HomesteadConst.CROWN_SET_QTY)));
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), need);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - HomesteadConst.CROWN_SET_COINS));
@@ -2430,7 +2430,8 @@ public class HomesteadService {
             long perRun = 1;
             for (ActionDef.ItemAmount yield : action.yields()) {
                 if (row.getItemCode() != null && row.getItemCode().equals(yield.item())) {
-                    perRun = Math.max(1, yield.qty());
+                    // 采集区间按均值折算「还要做几次」
+                    perRun = Math.max(1, (yield.qty() + yield.maxQty()) / 2);
                 }
             }
             return (int) Math.min(9999L, (remaining + perRun - 1) / perRun);
@@ -3502,40 +3503,69 @@ public class HomesteadService {
         return tier >= 7 ? tier - 1 : tier >= 4 ? 4 : 0;
     }
 
+    /** 各阶平均采集量(与内容区间中位一致),研习/升品素材按此放大 */
+    private static final double[] GEAR_MEAN = {0, 2, 2.5, 3.5, 4, 5, 5.5, 7, 8, 9.5};
+    /** 升级素材在按时间折算之上再乘的重量(拍板值 5) */
+    private static final long GEAR_MAT_MULT = 5;
+    /** 金币成本 = 素材价值 × 该系数 */
+    private static final double GEAR_COIN_K = 0.6;
+
     private static WorkCost researchCost(int tier) {
         return switch (tier) {
             // 研习一档要真金白银与成套材料,不只是等时间;四档合计仍是 90 天
-            case 3 -> new WorkCost(3, 10, 60000, List.of(new ActionDef.ItemAmount("WOOD_PLANK", 200),
-                    new ActionDef.ItemAmount("IRON_INGOT", 120), new ActionDef.ItemAmount("STEEL_INGOT", 40)));
-            case 5 -> new WorkCost(5, 20, 400000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 40),
-                    new ActionDef.ItemAmount("IRON_BRACKET", 36), new ActionDef.ItemAmount("STEEL_INGOT", 80),
-                    new ActionDef.ItemAmount("AGATE", 4)));
-            case 7 -> new WorkCost(7, 28, 1600000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 100),
-                    new ActionDef.ItemAmount("IRON_BRACKET", 90), new ActionDef.ItemAmount("DARK_IRON", 40),
-                    new ActionDef.ItemAmount("AGATE", 8)));
-            case 9 -> new WorkCost(9, 32, 5000000, List.of(new ActionDef.ItemAmount("TIMBER_TRUSS", 200),
-                    new ActionDef.ItemAmount("IRON_BRACKET", 180), new ActionDef.ItemAmount("DARK_IRON", 100),
-                    new ActionDef.ItemAmount("AGATE", 16), new ActionDef.ItemAmount("STAR_DUST", 4)));
+            case 3 -> new WorkCost(3, 10, 60000, List.of(ActionDef.ItemAmount.of("WOOD_PLANK", 200),
+                    ActionDef.ItemAmount.of("IRON_INGOT", 120), ActionDef.ItemAmount.of("STEEL_INGOT", 40)));
+            case 5 -> new WorkCost(5, 20, 400000, List.of(ActionDef.ItemAmount.of("TIMBER_TRUSS", 40),
+                    ActionDef.ItemAmount.of("IRON_BRACKET", 36), ActionDef.ItemAmount.of("STEEL_INGOT", 80),
+                    ActionDef.ItemAmount.of("AGATE", 4)));
+            case 7 -> new WorkCost(7, 28, 1600000, List.of(ActionDef.ItemAmount.of("TIMBER_TRUSS", 100),
+                    ActionDef.ItemAmount.of("IRON_BRACKET", 90), ActionDef.ItemAmount.of("DARK_IRON", 40),
+                    ActionDef.ItemAmount.of("AGATE", 8)));
+            case 9 -> new WorkCost(9, 32, 5000000, List.of(ActionDef.ItemAmount.of("TIMBER_TRUSS", 200),
+                    ActionDef.ItemAmount.of("IRON_BRACKET", 180), ActionDef.ItemAmount.of("DARK_IRON", 100),
+                    ActionDef.ItemAmount.of("AGATE", 16), ActionDef.ItemAmount.of("STAR_DUST", 4)));
             default -> throw new IllegalArgumentException("Unknown research tier " + tier);
         };
     }
 
-    private static WorkCost ascendCost(EquipmentDef def, int quality) {
+    /**
+     * 研习/升品的素材按「物品所在阶的平均采集量 ×5」放大,金币取素材价值的 0.6 倍
+     * (与 scripts/homestead-rebalance.mjs 的成本口径一致,避免旧金币表在陡增价阶下失效)。
+     */
+    private WorkCost gearCost(int tier, int days, List<ActionDef.ItemAmount> rawMaterials) {
+        List<ActionDef.ItemAmount> materials = new ArrayList<>(rawMaterials.size());
+        long value = 0;
+        for (ActionDef.ItemAmount one : rawMaterials) {
+            int own = content.tierOfItem(one.item());
+            int scaleTier = own > 0 ? Math.min(own, GEAR_MEAN.length - 1) : Math.max(1, Math.min(tier, GEAR_MEAN.length - 1));
+            long qty = Math.max(1, Math.round(one.qty() * GEAR_MEAN[scaleTier] * GEAR_MAT_MULT));
+            materials.add(ActionDef.ItemAmount.of(one.item(), qty));
+            value += content.sellPrice(one.item()) * qty;
+        }
+        return new WorkCost(tier, days, Math.max(1, Math.round(value * GEAR_COIN_K)), materials);
+    }
+
+    private WorkCost researchGearCost(int tier) {
+        WorkCost raw = researchCost(tier);
+        return gearCost(tier, raw.days(), raw.materials());
+    }
+
+    private WorkCost ascendCost(EquipmentDef def, int quality) {
         WorkCost original = ascendCost(HomesteadTier.of(def.requireLevel()), quality);
         if (!HomesteadConst.SOURCE_TASK.equals(def.source())) return original;
         var materials = new ArrayList<>(original.materials());
-        materials.add(new ActionDef.ItemAmount(QuestDef.TASK_CRYSTAL, quality * 2));
+        materials.add(ActionDef.ItemAmount.of(QuestDef.TASK_CRYSTAL, quality * 2));
         return new WorkCost(original.tier(), original.days(), original.coins() * 3 / 4, materials);
     }
 
-    private static WorkCost ascendCost(int gearTier, int quality) {
+    private WorkCost ascendCost(int gearTier, int quality) {
         int tier = Math.max(gearTier, List.of(0, 2, 7, 9).get(quality));
         var materials = new ArrayList<ActionDef.ItemAmount>();
-        materials.add(new ActionDef.ItemAmount("WHETSTONE", List.of(0, 6, 18, 60).get(quality)));
-        if (quality >= 2) materials.add(new ActionDef.ItemAmount("IRON_BRACKET", quality == 2 ? 4 : 12));
-        if (tier >= 7) materials.add(new ActionDef.ItemAmount("AGATE", tier == 7 ? 1 : 2));
-        if (tier == 9) materials.add(new ActionDef.ItemAmount("STAR_DUST", 1));
-        return new WorkCost(quality, List.of(0, 2, 5, 14).get(quality), List.of(0L, 6000L, 36000L, 240000L).get(quality), materials);
+        materials.add(ActionDef.ItemAmount.of("WHETSTONE", List.of(0, 6, 18, 60).get(quality)));
+        if (quality >= 2) materials.add(ActionDef.ItemAmount.of("IRON_BRACKET", quality == 2 ? 4 : 12));
+        if (tier >= 7) materials.add(ActionDef.ItemAmount.of("AGATE", tier == 7 ? 1 : 2));
+        if (tier == 9) materials.add(ActionDef.ItemAmount.of("STAR_DUST", 1));
+        return gearCost(Math.max(tier, quality), List.of(0, 2, 5, 14).get(quality), materials);
     }
 
     @Transactional
@@ -3544,7 +3574,7 @@ public class HomesteadService {
         var settle = advance(profile, familyId);
         int tier = nextBand(profile.player.getGearCraftTier());
         if (tier != 0 && tier == expectedTier && !pending(profile, "RESEARCH", "GEAR")) {
-            WorkCost cost = researchCost(tier);
+            WorkCost cost = researchGearCost(tier);
             var need = checkCost(profile, cost.coins(), cost.materials());
             if (allowOp(userId, opId)) {
                 applyItems(profile, Map.of(), need);
@@ -5680,7 +5710,9 @@ public class HomesteadService {
                 if (out.item() == null || out.item().isBlank() || out.qty() <= 0) {
                     continue;
                 }
-                pending.merge(out.item(), out.qty() * completions, Long::sum);
+                // 学徒挂机按区间均值结算(四舍五入),不替玩家掷点
+                long perRun = Math.max(1, (out.qty() + out.maxQty() + 1) / 2);
+                pending.merge(out.item(), perRun * completions, Long::sum);
             }
             for (ActionDef.RareDrop rare : base.rares()) {
                 if (rare == null || rare.item() == null || rare.item().isBlank()) {
@@ -6479,7 +6511,7 @@ public class HomesteadService {
         playerView.put("gearCraftTier", player.getGearCraftTier());
         playerView.put("projects", profile.projects);
         int nextTier = nextBand(player.getGearCraftTier());
-        if (nextTier != 0) playerView.put("research", researchCost(nextTier));
+        if (nextTier != 0) playerView.put("research", researchGearCost(nextTier));
         playerView.put("coins", nz(player.getCoins()));
         playerView.put("explorePoints", nz(player.getExplorePoints()));
         playerView.put("actionCode", player.getActionCode());
@@ -6995,7 +7027,9 @@ public class HomesteadService {
         // 效率是额外完成次数(10000=多做一次),按次数倍率折算到每小时;数量只对采集生效;节约只影响材料消耗
         double runs = 1 + Math.max(0, effective.efficiencyBp()) / 10000.0;
         int yieldBp = SkillDef.KIND_GATHER.equals(skillKind(action.skill())) ? effective.yieldBp() : 0;
-        double expectedUnits = action.yields().stream().mapToLong(ActionDef.ItemAmount::qty).sum() * (1 + yieldBp / 10000.0) * runs;
+        double expected = action.yields().stream()
+                .mapToDouble(one -> (one.qty() + one.maxQty()) / 2.0).sum();
+        double expectedUnits = expected * (1 + yieldBp / 10000.0) * runs;
         if (HomesteadEngine.isZone(action) && !action.yields().isEmpty()) expectedUnits /= action.yields().size();
         return Map.of("code", code, "perMs", perMs, "xp", xp, "xpPerHour", (long) Math.floor(xp * runs * 3600000L / perMs),
                 "outputPerHour", (long) Math.floor(expectedUnits * 3600000 / perMs), "efficiencyBp", effective.efficiencyBp(),
@@ -7799,7 +7833,7 @@ public class HomesteadService {
         }
         out.put("rarities", rarities);
         List<WorkCost> researchCosts = new ArrayList<>();
-        for (int tier = nextBand(1); tier != 0; tier = nextBand(tier)) researchCosts.add(researchCost(tier));
+        for (int tier = nextBand(1); tier != 0; tier = nextBand(tier)) researchCosts.add(researchGearCost(tier));
         out.put("researchCosts", researchCosts);
         List<Map<String, Object>> ascensionCosts = new ArrayList<>();
         for (int tier = 1; tier <= HomesteadTier.LEVELS.size(); tier++) {
@@ -8074,6 +8108,7 @@ public class HomesteadService {
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("item", amount.item());
             view.put("qty", amount.qty());
+            if (amount.ranged()) view.put("qtyMax", amount.maxQty());
             out.add(view);
         }
         return out;

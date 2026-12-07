@@ -20,7 +20,7 @@ public class HomesteadProtectionDTO {
 
     public List<ActionDef.ItemAmount> amounts() {
         return materials == null ? List.of() : materials.stream()
-                .map(material -> new ActionDef.ItemAmount(material.code(), material.qty())).toList();
+                .map(material -> ActionDef.ItemAmount.of(material.code(), material.qty())).toList();
     }
 
     public record Material(@NotBlank @Size(max = 24) String code, @Min(1) @Max(3) int qty) {

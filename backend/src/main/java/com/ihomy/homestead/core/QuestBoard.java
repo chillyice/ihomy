@@ -92,7 +92,7 @@ public final class QuestBoard {
         };
         if (crystals == 0) return quest.materials();
         var rewards = new ArrayList<>(quest.materials());
-        rewards.add(new ActionDef.ItemAmount(QuestDef.TASK_CRYSTAL, crystals));
+        rewards.add(ActionDef.ItemAmount.of(QuestDef.TASK_CRYSTAL, crystals));
         return rewards;
     }
 
@@ -297,7 +297,8 @@ public final class QuestBoard {
     static long netValue(HomesteadContent content, ActionDef action) {
         long gross = 0;
         for (ActionDef.ItemAmount yield : action.yields()) {
-            gross += (long) Math.max(0, yield.qty()) * content.sellPrice(yield.item());
+            // 采集产量是区间,估值按均值
+            gross += (long) Math.round((yield.qty() + yield.maxQty()) / 2.0) * content.sellPrice(yield.item());
         }
         long cost = 0;
         for (ActionDef.ItemAmount input : action.inputs()) {
@@ -438,7 +439,7 @@ public final class QuestBoard {
     /** 访客赠礼的物品编码列表(界面渲染顺序即池子顺序) */
     public static List<ActionDef.ItemAmount> visitorAmounts(QuestDef.Visitor visitor, long userId, long epochDay) {
         List<ActionDef.ItemAmount> out = new ArrayList<>();
-        visitorGift(visitor, userId, epochDay).forEach((code, qty) -> out.add(new ActionDef.ItemAmount(code, qty.intValue())));
+        visitorGift(visitor, userId, epochDay).forEach((code, qty) -> out.add(ActionDef.ItemAmount.of(code, qty.intValue())));
         return out;
     }
 }

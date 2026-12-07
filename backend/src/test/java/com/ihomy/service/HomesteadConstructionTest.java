@@ -79,6 +79,8 @@ class HomesteadConstructionTest {
 
     @Test
     void stockedPlayerPaysOnceAndOnlyReceivesTheNewLevelAtCompletion() {
+        // 满级木场改按素材价值计价(4,054,824),这个用例需备足铜板
+        player.setCoins(6000000L);
         var materials = content.building("LUMBER_YARD").nextStep(9).materials().stream().map(material -> {
             var row = new HomesteadItem();
             row.setItemCode(material.item());
@@ -91,7 +93,7 @@ class HomesteadConstructionTest {
         assertEquals(started + 10 * DAY, site.getConstructionAt());
         assertEquals(started + 31 * DAY, site.getFinishAt());
         assertEquals(9, site.getLevel());
-        assertEquals(596640L, player.getCoins());
+        assertEquals(1945176L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
         site.setConstructionAt(started - 1);
         service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
@@ -101,7 +103,7 @@ class HomesteadConstructionTest {
         service.state(USER, 1L);
         assertEquals(10, site.getLevel());
         assertEquals(0L, site.getFinishAt());
-        assertEquals(596640L, player.getCoins());
+        assertEquals(1945176L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
     }
 
@@ -604,7 +606,7 @@ class HomesteadConstructionTest {
             return row;
         }).toList();
         when(gears.selectList(any())).thenReturn(gear);
-        stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6)));
+        stock(List.of(com.ihomy.homestead.content.ActionDef.ItemAmount.of("WHETSTONE", 75)));
         service.ascendGear(USER, 1L, 1L, List.of(2L, 3L), null);
         verify(gears).deleteById(2L);
         verify(gears).deleteById(3L);
@@ -669,8 +671,8 @@ class HomesteadConstructionTest {
         when(gears.selectList(any())).thenReturn(List.of(piece));
 
         var recipe = new java.util.ArrayList<>(content.enhance().level(0).materials());
-        recipe.add(new ActionDef.ItemAmount("PINE_RESIN", HomesteadConst.REROLL_RARE_QTY));
-        recipe.add(new ActionDef.ItemAmount("REPAIR_STONE", content.enhance().repairCost(1)));
+        recipe.add(ActionDef.ItemAmount.of("PINE_RESIN", HomesteadConst.REROLL_RARE_QTY));
+        recipe.add(ActionDef.ItemAmount.of("REPAIR_STONE", content.enhance().repairCost(1)));
         var materials = stock(recipe);
         var initialQuantities = materials.stream().map(HomesteadItem::getQty).toList();
         var gearViews = (List<?>) service.state(USER, 1L).get("gear");
@@ -723,7 +725,7 @@ class HomesteadConstructionTest {
         piece.setEnhance(0);
         int cost = content.enhance().repairCost(1);
         assertThrows(com.ihomy.common.BizException.class, () -> service.repairEnhance(USER, 1L, "GEAR", "11", null));
-        var stones = stock(List.of(new ActionDef.ItemAmount("REPAIR_STONE", cost))).getFirst();
+        var stones = stock(List.of(ActionDef.ItemAmount.of("REPAIR_STONE", cost))).getFirst();
         var repaired = service.repairEnhance(USER, 1L, "GEAR", "11", null);
         assertEquals(1L, stones.getQty());
         assertEquals(1, piece.getEnhance());
@@ -740,14 +742,14 @@ class HomesteadConstructionTest {
         badge.setGearCode("TASK_BADGE");
         badge.setQuality("COMMON");
         when(gears.selectList(any())).thenReturn(List.of(badge));
-        var materials = stock(List.of(new com.ihomy.homestead.content.ActionDef.ItemAmount("WHETSTONE", 6),
-                new com.ihomy.homestead.content.ActionDef.ItemAmount(QuestDef.TASK_CRYSTAL, 2)));
+        var materials = stock(List.of(com.ihomy.homestead.content.ActionDef.ItemAmount.of("WHETSTONE", 75),
+                com.ihomy.homestead.content.ActionDef.ItemAmount.of(QuestDef.TASK_CRYSTAL, 2)));
         var stones = materials.getFirst();
         var crystals = materials.getLast();
         crystals.setQty(1L);
         assertThrows(com.ihomy.common.BizException.class, () -> service.ascendGear(USER, 1L, 9L, List.of(), null));
         assertEquals(2000000L, player.getCoins());
-        assertEquals(7L, stones.getQty());
+        assertEquals(76L, stones.getQty());
         assertEquals(1L, crystals.getQty());
         assertNull(player.getWorkshopProjects());
         crystals.setQty(3L);
@@ -755,7 +757,7 @@ class HomesteadConstructionTest {
         var work = currentProject();
         assertEquals("ASCEND", work.kind());
         assertEquals(2 * DAY, work.finishAt() - work.startedAt());
-        assertEquals(2000000L - 4500L, player.getCoins());
+        assertEquals(2000000L - 472L, player.getCoins());
         assertEquals(1L, stones.getQty());
         assertEquals(1L, crystals.getQty());
         finish(work);
@@ -766,7 +768,7 @@ class HomesteadConstructionTest {
         service.refineGear(USER, 1L, 9L, null);
         assertEquals(0L, crystals.getQty());
         assertEquals(1L, stones.getQty());
-        assertEquals(2000000L - 4500L, player.getCoins());
+        assertEquals(2000000L - 472L, player.getCoins());
         assertNotNull(badge.getRefine());
         assertThrows(com.ihomy.common.BizException.class, () -> service.refineGear(USER, 1L, 9L, null));
     }

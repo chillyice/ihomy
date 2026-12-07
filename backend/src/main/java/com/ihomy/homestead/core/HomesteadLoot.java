@@ -156,7 +156,7 @@ public final class HomesteadLoot {
             long qty = Math.max(1L, (long) amount.qty() * qualityBp / HomesteadConst.BP_BASE);
             merged.merge(amount.item(), qty, Long::sum);
         }
-        merged.forEach((item, qty) -> out.add(new ActionDef.ItemAmount(item, qty)));
+        merged.forEach((item, qty) -> out.add(ActionDef.ItemAmount.of(item, qty)));
         return List.copyOf(out);
     }
 

@@ -371,13 +371,24 @@ const bonusLabels = {
   taskSpeedBp: 'taskSpeed',
   taskDamageBp: 'taskDamage',
 }
+// 数量文案:区间产出显示 ×5–10
+const qtyText = (amount) => {
+  const min = Number(amount?.qty) || 0
+  const max = Number(amount?.qtyMax) || 0
+  return max > min ? `×${min}–${max}` : `×${min}`
+}
 const gainRows = computed(() => {
   const job = row.value
   if (!job) return []
-  // 地区采集按候选池等概率出件,单件采集按固定产量;稀有产出单列并标百分率
+  // 地区采集按候选池等概率出件、数量按该件区间;单件采集按自己的区间;稀有产出单列并标百分率
   const yields = job.zone
-    ? job.poolRows.map((out) => ({ key: 'pool:' + out.item, item: out.item, name: out.name, value: `${out.percent}%` }))
-    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: `×${out.qty}` }))
+    ? job.poolRows.map((out) => ({
+        key: 'pool:' + out.item,
+        item: out.item,
+        name: out.name,
+        value: Number(out.qtyMax) > Number(out.qty) ? `${qtyText(out)} · ${out.percent}%` : `${out.percent}%`,
+      }))
+    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: qtyText(out) }))
   return [
     ...yields,
     ...job.rareRows.map((rare) => ({

@@ -73,10 +73,35 @@ public record ActionDef(
         return requireBuilding != null && !requireBuilding.isBlank();
     }
 
+    /**
+     * 物品数量。{@code qty_max} 缺省表示固定产量;
+     * 给了上限且大于 qty 时,引擎在 [qty, qty_max] 内均匀掷点(采集区间,见计划「产量分层」)。
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ItemAmount(
             @JsonProperty("item") String item,
-            @JsonProperty("qty") long qty) {
+            @JsonProperty("qty") long qty,
+            @JsonProperty("qty_max") Long qtyMax) {
+
+        public ItemAmount {
+            if (qtyMax != null && qtyMax < qty) {
+                throw new IllegalArgumentException("qty_max < qty: " + item);
+            }
+        }
+
+        /** 固定数量(绝大多数场合) */
+        public static ItemAmount of(String item, long qty) {
+            return new ItemAmount(item, qty, null);
+        }
+
+        /** 区间上限;固定产量时等于 qty */
+        public long maxQty() {
+            return qtyMax == null ? qty : qtyMax;
+        }
+
+        public boolean ranged() {
+            return qtyMax != null && qtyMax > qty;
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

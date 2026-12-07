@@ -3,14 +3,24 @@
   "board": {
     "max_tasks": 20,
     "spawn_hours": 8,
-    "spawn_steps": [8, 6, 4],
+    "spawn_steps": [
+      8,
+      6,
+      4
+    ],
     "parallel_base": 2,
     "parallel_desk_level": 5,
     "parallel_desk_slots": 3,
     "epic_bp_base": 200,
     "epic_bp_max": 1200,
     "refresh_coins": 200,
-    "block_costs": [3, 6, 12, 18, 24],
+    "block_costs": [
+      3,
+      6,
+      12,
+      18,
+      24
+    ],
     "block_max": 3,
     "reward_set_bonus_bp": 500
   },
@@ -23,7 +33,12 @@
       "min_level": 1,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 11
+        }
+      ]
     },
     {
       "code": "Q_DELIVER_F",
@@ -33,7 +48,16 @@
       "min_level": 15,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+      "materials": [
+        {
+          "item": "WHETSTONE",
+          "qty": 5
+        },
+        {
+          "item": "WILD_HONEY",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_DELIVER_R",
@@ -43,7 +67,16 @@
       "min_level": 35,
       "tokens": 2,
       "reward_bp": 1200,
-      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "GINSENG",
+          "qty": 10
+        },
+        {
+          "item": "INKSTONE",
+          "qty": 7
+        }
+      ]
     },
     {
       "code": "Q_DELIVER_E",
@@ -53,7 +86,16 @@
       "min_level": 60,
       "tokens": 3,
       "reward_bp": 1200,
-      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "LINGZHI",
+          "qty": 14
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_PRACTICE_C",
@@ -63,7 +105,12 @@
       "min_level": 1,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 11
+        }
+      ]
     },
     {
       "code": "Q_PRACTICE_F",
@@ -73,7 +120,16 @@
       "min_level": 15,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+      "materials": [
+        {
+          "item": "WHETSTONE",
+          "qty": 5
+        },
+        {
+          "item": "WILD_HONEY",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_PRACTICE_R",
@@ -83,7 +139,16 @@
       "min_level": 35,
       "tokens": 2,
       "reward_bp": 1200,
-      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "GINSENG",
+          "qty": 10
+        },
+        {
+          "item": "INKSTONE",
+          "qty": 7
+        }
+      ]
     },
     {
       "code": "Q_PRACTICE_E",
@@ -93,7 +158,16 @@
       "min_level": 60,
       "tokens": 3,
       "reward_bp": 1200,
-      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "LINGZHI",
+          "qty": 14
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_HUNT_C",
@@ -103,7 +177,12 @@
       "min_level": 1,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 11
+        }
+      ]
     },
     {
       "code": "Q_HUNT_F",
@@ -113,7 +192,16 @@
       "min_level": 15,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+      "materials": [
+        {
+          "item": "WHETSTONE",
+          "qty": 5
+        },
+        {
+          "item": "WILD_HONEY",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_HUNT_R",
@@ -123,7 +211,16 @@
       "min_level": 35,
       "tokens": 2,
       "reward_bp": 1200,
-      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "GINSENG",
+          "qty": 10
+        },
+        {
+          "item": "INKSTONE",
+          "qty": 7
+        }
+      ]
     },
     {
       "code": "Q_HUNT_E",
@@ -133,7 +230,16 @@
       "min_level": 60,
       "tokens": 3,
       "reward_bp": 1200,
-      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "LINGZHI",
+          "qty": 14
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_REFINE_C",
@@ -143,7 +249,12 @@
       "min_level": 1,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "PINE_LOG", "qty": 3 }]
+      "materials": [
+        {
+          "item": "PINE_LOG",
+          "qty": 11
+        }
+      ]
     },
     {
       "code": "Q_REFINE_F",
@@ -153,7 +264,16 @@
       "min_level": 15,
       "tokens": 1,
       "reward_bp": 1200,
-      "materials": [{ "item": "WHETSTONE", "qty": 2 }, { "item": "WILD_HONEY", "qty": 2 }]
+      "materials": [
+        {
+          "item": "WHETSTONE",
+          "qty": 5
+        },
+        {
+          "item": "WILD_HONEY",
+          "qty": 8
+        }
+      ]
     },
     {
       "code": "Q_REFINE_R",
@@ -163,7 +283,16 @@
       "min_level": 35,
       "tokens": 2,
       "reward_bp": 1200,
-      "materials": [{ "item": "GINSENG", "qty": 2 }, { "item": "INKSTONE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "GINSENG",
+          "qty": 10
+        },
+        {
+          "item": "INKSTONE",
+          "qty": 7
+        }
+      ]
     },
     {
       "code": "Q_REFINE_E",
@@ -173,7 +302,16 @@
       "min_level": 60,
       "tokens": 3,
       "reward_bp": 1200,
-      "materials": [{ "item": "LINGZHI", "qty": 2 }, { "item": "JADE_ORE", "qty": 2 }]
+      "materials": [
+        {
+          "item": "LINGZHI",
+          "qty": 14
+        },
+        {
+          "item": "JADE_ORE",
+          "qty": 8
+        }
+      ]
     }
   ],
   "exchange": [
@@ -214,12 +352,46 @@
       "tokens": 12,
       "week": 3
     },
-    { "code": "SPAWN", "kind": "UPGRADE", "qty": 2, "tokens": 16 },
-    { "code": "PARALLEL", "kind": "UPGRADE", "qty": 2, "tokens": 25 },
-    { "code": "BLOCK_CAP", "kind": "UPGRADE", "qty": 2, "tokens": 12 },
-    { "code": "COMBAT_BLOCK", "kind": "UPGRADE", "qty": 1, "tokens": 20 },
-    { "code": "QEX_COMMON_PACK", "kind": "PACK", "pool": "COMMON", "materials": 3, "tokens": 3, "week": 5 },
-    { "code": "QEX_FINE_PACK", "kind": "PACK", "pool": "FINE", "materials": 3, "tokens": 6, "week": 4 },
+    {
+      "code": "SPAWN",
+      "kind": "UPGRADE",
+      "qty": 2,
+      "tokens": 16
+    },
+    {
+      "code": "PARALLEL",
+      "kind": "UPGRADE",
+      "qty": 2,
+      "tokens": 25
+    },
+    {
+      "code": "BLOCK_CAP",
+      "kind": "UPGRADE",
+      "qty": 2,
+      "tokens": 12
+    },
+    {
+      "code": "COMBAT_BLOCK",
+      "kind": "UPGRADE",
+      "qty": 1,
+      "tokens": 20
+    },
+    {
+      "code": "QEX_COMMON_PACK",
+      "kind": "PACK",
+      "pool": "COMMON",
+      "materials": 3,
+      "tokens": 3,
+      "week": 5
+    },
+    {
+      "code": "QEX_FINE_PACK",
+      "kind": "PACK",
+      "pool": "FINE",
+      "materials": 3,
+      "tokens": 6,
+      "week": 4
+    },
     {
       "code": "QEX_PACK",
       "kind": "PACK",
@@ -242,28 +414,120 @@
   "weekly": {
     "crystal": 2,
     "skills": [
-      { "skill": "WOOD", "target": 60, "xp": 320, "item": "WOOD_RARE_PRIMER" },
-      { "skill": "FORAGE", "target": 60, "xp": 320, "item": "FORAGE_RARE_PRIMER" },
-      { "skill": "FISHING", "target": 60, "xp": 320, "item": "FISHING_RARE_PRIMER" },
-      { "skill": "STONE", "target": 60, "xp": 320, "item": "STONE_RARE_PRIMER" },
-      { "skill": "RANCH", "target": 60, "xp": 320, "item": "RANCH_RARE_PRIMER" },
-      { "skill": "FARM", "target": 60, "xp": 320, "item": "FARM_RARE_PRIMER" },
-      { "skill": "COOKING", "target": 40, "xp": 420, "item": "COOKING_RARE_PRIMER" },
-      { "skill": "BREWING", "target": 40, "xp": 420, "item": "BREWING_RARE_PRIMER" },
-      { "skill": "DAIRY", "target": 40, "xp": 420, "item": "DAIRY_RARE_PRIMER" },
-      { "skill": "FISHERY", "target": 40, "xp": 420, "item": "FISHERY_RARE_PRIMER" },
-      { "skill": "MILL", "target": 40, "xp": 420, "item": "MILL_RARE_PRIMER" },
-      { "skill": "SEWING", "target": 40, "xp": 420, "item": "SEWING_RARE_PRIMER" },
-      { "skill": "CRAFT", "target": 35, "xp": 460 },
-      { "skill": "ALCHEMY", "target": 25, "xp": 520 },
-      { "skill": "SMITH", "target": 25, "xp": 520 },
-      { "skill": "SALVAGE", "target": 30, "xp": 380 },
-      { "skill": "CONVERT", "target": 30, "xp": 380 },
-      { "skill": "TRADE", "target": 30, "xp": 380 },
-      { "skill": "ENHANCE", "target": 20, "xp": 420 }
+      {
+        "skill": "WOOD",
+        "target": 60,
+        "xp": 320,
+        "item": "WOOD_RARE_PRIMER"
+      },
+      {
+        "skill": "FORAGE",
+        "target": 60,
+        "xp": 320,
+        "item": "FORAGE_RARE_PRIMER"
+      },
+      {
+        "skill": "FISHING",
+        "target": 60,
+        "xp": 320,
+        "item": "FISHING_RARE_PRIMER"
+      },
+      {
+        "skill": "STONE",
+        "target": 60,
+        "xp": 320,
+        "item": "STONE_RARE_PRIMER"
+      },
+      {
+        "skill": "RANCH",
+        "target": 60,
+        "xp": 320,
+        "item": "RANCH_RARE_PRIMER"
+      },
+      {
+        "skill": "FARM",
+        "target": 60,
+        "xp": 320,
+        "item": "FARM_RARE_PRIMER"
+      },
+      {
+        "skill": "COOKING",
+        "target": 40,
+        "xp": 420,
+        "item": "COOKING_RARE_PRIMER"
+      },
+      {
+        "skill": "BREWING",
+        "target": 40,
+        "xp": 420,
+        "item": "BREWING_RARE_PRIMER"
+      },
+      {
+        "skill": "DAIRY",
+        "target": 40,
+        "xp": 420,
+        "item": "DAIRY_RARE_PRIMER"
+      },
+      {
+        "skill": "FISHERY",
+        "target": 40,
+        "xp": 420,
+        "item": "FISHERY_RARE_PRIMER"
+      },
+      {
+        "skill": "MILL",
+        "target": 40,
+        "xp": 420,
+        "item": "MILL_RARE_PRIMER"
+      },
+      {
+        "skill": "SEWING",
+        "target": 40,
+        "xp": 420,
+        "item": "SEWING_RARE_PRIMER"
+      },
+      {
+        "skill": "CRAFT",
+        "target": 35,
+        "xp": 460
+      },
+      {
+        "skill": "ALCHEMY",
+        "target": 25,
+        "xp": 520
+      },
+      {
+        "skill": "SMITH",
+        "target": 25,
+        "xp": 520
+      },
+      {
+        "skill": "SALVAGE",
+        "target": 30,
+        "xp": 380
+      },
+      {
+        "skill": "CONVERT",
+        "target": 30,
+        "xp": 380
+      },
+      {
+        "skill": "TRADE",
+        "target": 30,
+        "xp": 380
+      },
+      {
+        "skill": "ENHANCE",
+        "target": 20,
+        "xp": 420
+      }
     ]
   },
-  "gift_pool": ["PINE_LOG", "PEBBLE", "WHETSTONE"],
+  "gift_pool": [
+    "PINE_LOG",
+    "PEBBLE",
+    "WHETSTONE"
+  ],
   "visitor": {
     "min": 1,
     "max": 3,
@@ -281,5 +545,6 @@
       "WOOL",
       "PEBBLE"
     ]
-  }
+  },
+  "_rebalance": 1
 }

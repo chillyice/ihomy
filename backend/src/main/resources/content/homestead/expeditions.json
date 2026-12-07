@@ -8,11 +8,11 @@
       "skill": "FORAGE",
       "require_level": 5,
       "power_floor": 20,
-      "fee_coins": 300,
+      "fee_coins": 600,
       "supplies": [
         {
           "item": "RICE_MEAL",
-          "qty": 1
+          "qty": 2
         }
       ],
       "minutes": 10,
@@ -118,11 +118,11 @@
       "skill": "FISHING",
       "require_level": 15,
       "power_floor": 60,
-      "fee_coins": 1200,
+      "fee_coins": 5100,
       "supplies": [
         {
           "item": "FISH_SOUP",
-          "qty": 2
+          "qty": 5
         }
       ],
       "minutes": 15,
@@ -228,11 +228,11 @@
       "skill": "WOOD",
       "require_level": 30,
       "power_floor": 120,
-      "fee_coins": 4000,
+      "fee_coins": 40460,
       "supplies": [
         {
           "item": "MUSHROOM_STEW",
-          "qty": 2
+          "qty": 7
         }
       ],
       "minutes": 25,
@@ -357,11 +357,11 @@
       "skill": "STONE",
       "require_level": 50,
       "power_floor": 200,
-      "fee_coins": 14000,
+      "fee_coins": 584647,
       "supplies": [
         {
           "item": "HERBAL_FEAST",
-          "qty": 1
+          "qty": 5
         }
       ],
       "minutes": 40,
@@ -491,11 +491,11 @@
       "skill": "RANCH",
       "require_level": 70,
       "power_floor": 300,
-      "fee_coins": 40000,
+      "fee_coins": 3123685,
       "supplies": [
         {
           "item": "GINSENG_BREW",
-          "qty": 2
+          "qty": 10
         }
       ],
       "minutes": 60,
@@ -655,15 +655,15 @@
       "skill": "FARM",
       "require_level": 90,
       "power_floor": 450,
-      "fee_coins": 120000,
+      "fee_coins": 39392513,
       "supplies": [
         {
           "item": "CASHMERE_CHEESE",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "BROCADE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "minutes": 90,
@@ -821,15 +821,15 @@
       "skill": "FORAGE",
       "require_level": 105,
       "power_floor": 620,
-      "fee_coins": 200000,
+      "fee_coins": 132539391,
       "supplies": [
         {
           "item": "BROCADE",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "SHARK",
-          "qty": 1
+          "qty": 8
         }
       ],
       "minutes": 100,
@@ -949,15 +949,15 @@
       "skill": "ALCHEMY",
       "require_level": 110,
       "power_floor": 700,
-      "fee_coins": 500000,
+      "fee_coins": 331348478,
       "supplies": [
         {
           "item": "NINE_LEAF_GANODERMA",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "STAR_VEIN_IRON",
-          "qty": 1
+          "qty": 4
         }
       ],
       "minutes": 120,
@@ -1079,11 +1079,11 @@
       "skill": "STONE",
       "require_level": 115,
       "power_floor": 760,
-      "fee_coins": 260000,
+      "fee_coins": 172301209,
       "supplies": [
         {
           "item": "SNOW_MILK_CRYSTAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "minutes": 110,
@@ -1203,15 +1203,15 @@
       "skill": "WOOD",
       "require_level": 130,
       "power_floor": 980,
-      "fee_coins": 360000,
+      "fee_coins": 238570904,
       "supplies": [
         {
           "item": "SILK_BOLT",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "KOI",
-          "qty": 1
+          "qty": 6
         }
       ],
       "minutes": 130,
@@ -2048,5 +2048,6 @@
       "item": "SEWING_RARE_PRIMER",
       "qty": 1
     }
-  ]
+  ],
+  "_rebalance": 1
 }

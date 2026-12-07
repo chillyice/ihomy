@@ -7,11 +7,12 @@
  *   node scripts/homestead-balance.mjs --table   # 只看第 1 段(内容 vs §5 时间表)
  *   node scripts/homestead-balance.mjs --quests  # 任务目录与 14 天实际发榜、礼包和宝箱收益
  *   node scripts/homestead-balance.mjs --professions  # 只看七维成长、迁移与九图通关率
+ *   node scripts/homestead-balance.mjs --content      # 只跑内容报表,不起 JDK(改数值时最快)
  *
  * 校验与报表(口径见 docs/设计想法/功能/小院慢生活-内容扩展计划.md):
  *   [1] 档位时间表:每门技能每个档的 秒/经验 与 §5 表的偏差 ≤5%
- *   [2] 时间账:从 1 级裸挂到 80 / 150 级的累计小时(含/不含 §4.5 熟练加成)
- *   [3] 净收益:采集 Σ卖价÷耗时、加工 (产出−投入)÷耗时,按档打印,不达标只报黄
+ *   [2] 时间账:16 门计时技能到 70、专精一门 70→100(T9)、100→150 的天数(最优玩法 2.25×)
+ *   [3] 净收益:采集 Σ(均值产量×卖价)÷耗时、加工 (产出−投入)÷耗时,按档打印,不达标只报黄
  *   [4] 稀有期望时长:按 items.json 的 expected_hours 与动作耗时反算的 ppm,
  *       逐件核对 2h / 12h / 300h(§7.2),偏差 >10% 报红
  *   [5] 战斗:敌人强度随档单调、逐怪弱点与抗性、修具石掉率
@@ -20,6 +21,7 @@
  *   [7] 生产链:按阶推算素材闭包、工坊混用配方数、全部物品用途和怪物素材双用途
  *   [8] 七维成长、九图三档收益、强化逐级通关与控制/触发器实战对照(JDK 跑服务端规则)
  *   [9] 九档战斗装备:家族齐全、每件 4–6 项属性、取值与生成器口径一致、单件战力随档递增
+ *  [10] 成本阶梯:工具/装备/建筑/强化的每步金币 = 该步素材价值 × k,并换算成该阶净收益工时
  *
  * 退出码:0 全绿;1 有红线(档位表偏差 >5%、稀有期望偏差 >10%、战斗模拟偏差 >1%);2 读内容失败。
  */
@@ -42,6 +44,7 @@ const CONTENT = join(
 
 const onlyTable = process.argv.includes("--table");
 const onlyProfessions = process.argv.includes("--professions");
+const onlyContent = process.argv.includes("--content");
 
 function read(name) {
   return JSON.parse(readFileSync(join(CONTENT, name), "utf8"));
@@ -120,6 +123,13 @@ function checkBandTable() {
 }
 
 // ---------------- [2] 时间账 ----------------
+/** 最优玩法折算:中期成型装备约 +50% 速 +50% 经验 ≈ 2.25× 等效效率 */
+const OPTIMAL = 2.25;
+const median = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
 /** 单门技能到 targetLevel 的小时数;mastery=true 时叠加 §4.5 熟练加成 */
 function timeToLevel(skillCode, targetLevel, mastery) {
   const list = actions
@@ -149,48 +159,37 @@ function timeToLevel(skillCode, targetLevel, mastery) {
 }
 
 function timeAccount() {
-  console.log("\n[2] 时间账(裸挂,无装备/场地/buff)");
-  const codes = [...new Set(actions.map((action) => action.skill))];
-  const rows = codes.map((code) => ({
-    code,
-    kind: skillKind.get(code),
-    h80: timeToLevel(code, 80, true),
-    h80bare: timeToLevel(code, 80, false),
-    h150: timeToLevel(code, 150, true),
-  }));
+  console.log("\n[2] 时间账(裸挂;最优玩法 = 中期装备 +50% 速/+50% 经验 ≈ 2.25×)");
+  // 即时服务(兑换/交易/强化)没有挂机动作,按操作练级,不折成时长
+  const withActions = new Set(actions.map((action) => action.skill));
+  const timed = skillsDoc.skills.filter((skill) => withActions.has(skill.code));
+  const rows = timed.map((skill) => {
+    const h70 = timeToLevel(skill.code, 70, false);
+    const h100 = timeToLevel(skill.code, 100, false);
+    const h150 = timeToLevel(skill.code, 150, false);
+    return { code: skill.code, kind: skill.kind, h70, dT9: h100 - h70, dMax: h150 - h100 };
+  });
   for (const row of rows) {
     console.log(
-      `  ${row.code.padEnd(8)} ${String(row.kind).padEnd(7)} 到 80:${row.h80.toFixed(1)}h(不含熟练 ${row.h80bare.toFixed(1)}h)  到 150:${row.h150.toFixed(1)}h`,
+      `  ${row.code.padEnd(8)} ${String(row.kind).padEnd(7)} 到 70:${row.h70.toFixed(0)}h  70→100:${row.dT9.toFixed(0)}h  100→150:${row.dMax.toFixed(0)}h`,
     );
   }
-  const sum = (key) => rows.reduce((acc, row) => acc + row[key], 0);
+  const sum70 = rows.reduce((acc, row) => acc + row.h70, 0);
+  const sumT9 = median(rows.map((row) => row.dT9));
+  const sumMax = median(rows.map((row) => row.dMax));
+  const d70 = sum70 / OPTIMAL / 24;
+  const daysT9 = sumT9 / OPTIMAL / 24;
+  const daysMax = sumMax / OPTIMAL / 24;
   console.log(
-    `  合计 ${rows.length} 门:到 80 ${sum("h80").toFixed(1)}h(不含熟练 ${sum("h80bare").toFixed(1)}h),到 150 ${sum("h150").toFixed(1)}h`,
+    `  ${rows.length} 门到 70:裸挂 ${sum70.toFixed(0)}h,最优 ${(sum70 / OPTIMAL).toFixed(0)}h ≈ ${d70.toFixed(0)} 天(目标 16 门一年内)`,
   );
-  // V15.73 的 19 门计时技能，同一模型重放得到的毫秒数。即时服务按操作练级，不能折成挂机时长。
-  const baselineMs = 2869123495;
-  const hours = sum("h80");
-  const dailyMinutes = (hours * 60) / 365;
   console.log(
-    `  年度 80 级：${rows.length} 门计时技能 ${hours.toFixed(2)}h，365 天平均每日 ${dailyMinutes.toFixed(1)} 分钟；V15.73 基线 ${(baselineMs / 3600000).toFixed(2)}h。备料、战败和即时服务另计。`,
+    `  专精一门 70→100(T9):裸挂中位 ${sumT9.toFixed(0)}h,最优 ≈ ${daysT9.toFixed(0)} 天(目标约 4 个月);100→150:最优 ≈ ${daysMax.toFixed(0)} 天(目标约 1 年)`,
   );
-  if (rows.length !== 19 || Math.round(hours * 3600000) > baselineMs) {
-    red.push("年度 80 级时间账未覆盖原 19 门计时技能，或超过同条件下的 V15.73 总工时");
-  }
-  // §5 的 550h 是采集+加工这一档的校准口径;战斗/精炼只在 P2/P3 计入后另算
-  const base = rows.filter(
-    (row) => row.kind === "GATHER" || row.kind === "PROCESS",
-  );
-  const baseSum = base.reduce((acc, row) => acc + row.h80, 0);
-  console.log(
-    `  §5 校准参考:采集+加工 11 门到 80 ≈ 550h;17 门含战斗/精炼 ≈ 712h(当前 ${rows.length} 门 ${sum("h80").toFixed(1)}h)`,
-  );
-  const dev = Math.abs(baseSum - 550) / 550;
-  if (base.length === 11 && dev > 0.1) {
-    yellow.push(
-      `采集+加工 11 门到 80 合计 ${baseSum.toFixed(1)}h,与 §5 的 550h 偏差 ${(dev * 100).toFixed(1)}%(>10%),需回计划确认口径`,
-    );
-  }
+  if (rows.length !== 16) red.push(`时间账应覆盖 16 门计时技能,当前 ${rows.length} 门`);
+  if (d70 < 180 || d70 > 320) red.push(`16 门到 70 最优 ${d70.toFixed(0)} 天不在 180–320 天(目标 ≈249)`);
+  if (daysT9 < 75 || daysT9 > 145) red.push(`专精 70→100 最优 ${daysT9.toFixed(0)} 天不在 75–145 天(目标 ≈109)`);
+  if (daysMax < 270 || daysMax > 460) red.push(`100→150 最优 ${daysMax.toFixed(0)} 天不在 270–460 天(目标 ≈365)`);
 }
 
 // ---------------- [3] 净收益 ----------------
@@ -199,9 +198,16 @@ function sellPrice(code) {
   return item ? Number(item.sell_price) || 0 : 0;
 }
 
+/** 区间产出的估价按均值:(qty + qty_max) / 2 */
+function meanQty(amount) {
+  const min = Number(amount.qty) || 0;
+  const max = Number(amount.qtyMax ?? amount.qty_max) || min;
+  return (min + Math.max(min, max)) / 2;
+}
+
 function valueOf(amounts, sign = 1) {
   return (amounts || []).reduce(
-    (acc, one) => acc + sign * sellPrice(one.item) * (Number(one.qty) || 0),
+    (acc, one) => acc + sign * sellPrice(one.item) * meanQty(one),
     0,
   );
 }
@@ -256,10 +262,81 @@ function netIncome() {
     if (!first || !b9) continue;
     const r1 = valueOf(first.yields) / first.seconds;
     const r9 = valueOf(b9.yields) / b9.seconds;
-    if (r9 / r1 < 2.5 || r9 / r1 > 3.6)
+    // 卖价阶梯 1.7^(t-1) × 区间均值后,B9/B1 的净收益比应落在千级
+    if (r9 / r1 < 800 || r9 / r1 > 2000)
       yellow.push(
-        `${skill.code} B9/B1 净收益比 ${(r9 / r1).toFixed(2)} 不在 2.5–3.6`,
+        `${skill.code} B9/B1 净收益比 ${(r9 / r1).toFixed(0)} 不在 800–2000`,
       );
+  }
+}
+
+// ---------------- [10] 成本阶梯 ----------------
+/** 每步金币成本应恒等于该步素材价值 × k(唯一口径在 scripts/homestead-rebalance.mjs) */
+function materialsValue(entries) {
+  return entries.reduce(
+    (acc, one) => acc + sellPrice(one.item) * (Number(one.qty) || 0),
+    0,
+  );
+}
+
+function checkCoinK(label, rows, k) {
+  let checked = 0;
+  for (const row of rows) {
+    const value = materialsValue(row.entry.materials || []);
+    if (!value) continue;
+    checked += 1;
+    const ratio = (Number(row.entry.coins) || 0) / value;
+    if (Math.abs(ratio - k) > Math.max(0.01, k * 0.02)) {
+      yellow.push(`${label} ${row.name} 金币/素材价值 ${ratio.toFixed(2)} ≠ ${k}`);
+    }
+  }
+  return checked;
+}
+
+function costLadder() {
+  console.log("\n[10] 成本阶梯(每步金币 = 素材价值 × k,再换算成该阶净收益工时)");
+  const toolsDoc = read("tools.json").tools;
+  const buildings = read("buildings.json").buildings;
+  const slots = read("equipment.json").slots;
+  const levels = read("enhance.json").levels;
+  const toolRows = toolsDoc.flatMap((tool) =>
+    tool.steps.map((entry, index) => ({ entry, name: `${tool.code} +${index + 1}` })),
+  );
+  const gearRows = slots.flatMap((slot) =>
+    slot.steps.map((entry, index) => ({ entry, name: `${slot.code} +${index + 1}` })),
+  );
+  const buildingRows = buildings.flatMap((site) =>
+    site.steps.map((entry, index) => ({ entry, name: `${site.code} ${index + 1} 级` })),
+  );
+  const enhanceRows = levels.map((entry, index) => ({ entry, name: `+${index + 1}` }));
+  for (const [label, rows, k] of [
+    ["工具", toolRows, 0.6],
+    ["装备升级", gearRows, 0.6],
+    ["建筑", buildingRows, 0.6],
+    ["强化", enhanceRows, 0.4],
+  ]) {
+    const checked = checkCoinK(label, rows, k);
+    console.log(`  ${label.padEnd(4)} ${rows.length} 步,核对 ${checked} 步金币 = 素材价值 × ${k}`);
+  }
+  const craftRows = slots.filter((slot) => slot.craft).map((slot) => ({ entry: slot.craft, name: slot.code }));
+  checkCoinK("装备制造", craftRows, 2);
+
+  // 换算成工时:升满一件工具/一座建筑要多少小时净收益才付得起
+  const gatherRates = new Map();
+  for (const action of actions) {
+    if (skillKind.get(action.skill) !== "GATHER") continue;
+    gatherRates.set(action.skill, Math.max(gatherRates.get(action.skill) || 0, (valueOf(action.yields) / action.seconds) * 3600));
+  }
+  const t9Rate = median([...gatherRates.values()]);
+  const sumCoins = (steps) => steps.reduce((acc, step) => acc + (Number(step.coins) || 0), 0);
+  const toolHours = median(toolsDoc.map((tool) => sumCoins(tool.steps))) / t9Rate;
+  const buildHours = median(buildings.map((site) => sumCoins(site.steps))) / t9Rate;
+  const enhanceHours = levels.reduce((acc, level) => acc + (Number(level.coins) || 0), 0) / t9Rate;
+  console.log(`  升满工具(8 步)金币中位 ${Math.round(median(toolsDoc.map((tool) => sumCoins(tool.steps))))} ≈ ${toolHours.toFixed(1)}h`);
+  console.log(`  升满建筑(10 级)金币中位 ${Math.round(median(buildings.map((site) => sumCoins(site.steps))))} ≈ ${buildHours.toFixed(1)}h`);
+  console.log(`  强化 +0→+20 单件合计 ${levels.reduce((acc, level) => acc + (Number(level.coins) || 0), 0)} ≈ ${enhanceHours.toFixed(1)}h(按 T9 净收益中位)`);
+  for (const [label, hours] of [["工具", toolHours], ["建筑", buildHours], ["强化", enhanceHours]]) {
+    if (hours > 500) yellow.push(`${label}升满需要 ${hours.toFixed(0)}h 净收益,超出 500h 的合理区间`);
   }
 }
 
@@ -725,7 +802,7 @@ function javaBalanceTest(filter, name) {
 
 const onlyQuests = process.argv.includes("--quests");
 if (onlyQuests) questReport();
-if (!onlyTable && !onlyProfessions) javaBalanceTest("-Dtest=HomesteadQuestEconomyTest", "14 天任务与兑换");
+if (!onlyTable && !onlyProfessions && !onlyContent) javaBalanceTest("-Dtest=HomesteadQuestEconomyTest", "14 天任务与兑换");
 if (!onlyQuests && !onlyProfessions) checkBandTable();
 if (!onlyQuests && !onlyTable && !onlyProfessions) {
   timeAccount();
@@ -735,8 +812,9 @@ if (!onlyQuests && !onlyTable && !onlyProfessions) {
   questReport();
   recipeAccess();
   gearBudgetReport();
+  costLadder();
 }
-if (!onlyQuests && !onlyTable) professionReport();
+if (!onlyQuests && !onlyTable && !onlyContent) professionReport();
 
 if (yellow.length) {
   console.log("\n[黄] 需要人工判断(不阻断):");

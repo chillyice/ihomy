@@ -12,17 +12,17 @@
       "inputs": [
         {
           "item": "WILD_BERRY",
-          "qty": 3
+          "qty": 6
         },
         {
           "item": "RABBIT_FUR",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "STOP_BLEED",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -37,21 +37,21 @@
       "inputs": [
         {
           "item": "WILD_BERRY",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "TALISMAN_ASH",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "HERB_OIL",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -66,21 +66,21 @@
       "inputs": [
         {
           "item": "MINT",
-          "qty": 3
+          "qty": 8
         },
         {
           "item": "NIGHT_DEW",
-          "qty": 2
+          "qty": 4
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "EYE_DEW",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -95,21 +95,21 @@
       "inputs": [
         {
           "item": "MINT",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "BUTTER",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "YIN_JADE",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "MINT_PASTE",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -124,21 +124,21 @@
       "inputs": [
         {
           "item": "MUSHROOM",
-          "qty": 2
+          "qty": 7
         },
         {
           "item": "PHEASANT_FEATHER",
-          "qty": 2
+          "qty": 5
         },
         {
           "item": "MILLET_FLOUR",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "LIGHT_BODY",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -153,21 +153,21 @@
       "inputs": [
         {
           "item": "MUSHROOM",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "EWE_CURD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "DEMON_CRYSTAL",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "MUSHROOM_EXTRACT",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -182,21 +182,21 @@
       "inputs": [
         {
           "item": "WILD_HONEY",
-          "qty": 2
+          "qty": 8
         },
         {
           "item": "DEER_ANTLER",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "BARLEY_GRITS",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "CALM_OINTMENT",
-          "qty": 1
+          "qty": 4
         }
       ],
       "rares": [
@@ -217,21 +217,21 @@
       "inputs": [
         {
           "item": "WILD_HONEY",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "BUFFALO_CURD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "GHOST_ORCHID",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "HONEY_BALM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -252,21 +252,21 @@
       "inputs": [
         {
           "item": "GINSENG",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "WOLF_FANG",
-          "qty": 2
+          "qty": 8
         },
         {
           "item": "BUCKWHEAT_FLOUR",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "POISON_VENOM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -287,21 +287,21 @@
       "inputs": [
         {
           "item": "GINSENG",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "CASHMERE_CHEESE",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "SOUL_FIRE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "GINSENG_EXTRACT",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -322,21 +322,21 @@
       "inputs": [
         {
           "item": "DENDROBIUM",
-          "qty": 2
+          "qty": 11
         },
         {
           "item": "BEAR_GALL",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "RICE_FLOUR",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "REJUVENATE_PILL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -357,21 +357,21 @@
       "inputs": [
         {
           "item": "DENDROBIUM",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "GHEE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "DEMON_SEAL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "POTION",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -392,21 +392,21 @@
       "inputs": [
         {
           "item": "LINGZHI",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "TIGER_BONE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "SESAME_OIL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "BARRIER_PILL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -431,25 +431,25 @@
       "inputs": [
         {
           "item": "LINGZHI",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "DEER_CURD",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "PURE_LOTUS",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "EXORCISE_SHARD_1",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "LINGZHI_EXTRACT",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -474,21 +474,21 @@
       "inputs": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "LEOPARD_HIDE",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "SESAME_PASTE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "NINE_TURN_PILL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -513,25 +513,25 @@
       "inputs": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "MILK_SKIN",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "MOONSTONE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "EXORCISE_SHARD_4",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "LOTUS_BALM",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -556,21 +556,21 @@
       "inputs": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "JIAO_SINEW",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "TAIYI_PILL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -595,25 +595,25 @@
       "inputs": [
         {
           "item": "CLOUDBERRY",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "JADE_MILK",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "NINE_NETHER_PEARL",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "EXORCISE_SHARD_7",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "CLOUDBERRY_OIL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -638,17 +638,17 @@
       "inputs": [
         {
           "item": "TAIYI_PILL",
-          "qty": 2
+          "qty": 19
         },
         {
           "item": "SOUL_FIRE",
-          "qty": 2
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "PHILOSOPHER_ELIXIR",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -677,17 +677,17 @@
       "inputs": [
         {
           "item": "PHILOSOPHER_ELIXIR",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "SOUL_FIRE",
-          "qty": 4
+          "qty": 20
         }
       ],
       "yields": [
         {
           "item": "TAIYI_GOLD",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -716,17 +716,17 @@
       "inputs": [
         {
           "item": "WILD_BERRY",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "BEAN_MEAL",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "BERRY_WINE",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -741,13 +741,13 @@
       "inputs": [
         {
           "item": "WILD_BERRY",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "BERRY_MASH",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -762,17 +762,17 @@
       "inputs": [
         {
           "item": "MINT",
-          "qty": 3
+          "qty": 8
         },
         {
           "item": "BERRY_MASH",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "MINT_DEW",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -787,17 +787,17 @@
       "inputs": [
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "HOPS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "HOP_ALE",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -812,21 +812,21 @@
       "inputs": [
         {
           "item": "MINT",
-          "qty": 2
+          "qty": 5
         },
         {
           "item": "DRY_WOOD",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "BERRY_MASH",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "SPRING_BREW",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -841,17 +841,17 @@
       "inputs": [
         {
           "item": "MILLET_FLOUR",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "GINGER",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "GINGER_ALE",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -866,21 +866,21 @@
       "inputs": [
         {
           "item": "BERRY_WINE",
-          "qty": 2
+          "qty": 15
         },
         {
           "item": "WILD_HONEY",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "AGED_WINE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -901,17 +901,17 @@
       "inputs": [
         {
           "item": "BARLEY_GRITS",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "PLUM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "PLUM_WINE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -932,21 +932,21 @@
       "inputs": [
         {
           "item": "GINSENG",
-          "qty": 2
+          "qty": 10
         },
         {
           "item": "BARLEY",
-          "qty": 2
+          "qty": 8
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "GINSENG_BREW",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -967,17 +967,17 @@
       "inputs": [
         {
           "item": "BUCKWHEAT_FLOUR",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "PERILLA",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "HERB_ALE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -998,21 +998,21 @@
       "inputs": [
         {
           "item": "AGED_WINE",
-          "qty": 2
+          "qty": 8
         },
         {
           "item": "RICE",
-          "qty": 2
+          "qty": 11
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 46
         }
       ],
       "yields": [
         {
           "item": "HUA_DIAO",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1033,25 +1033,25 @@
       "inputs": [
         {
           "item": "RICE_FLOUR",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "RED_BEAN",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "BRAVE_WINE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "FIRE_BREW",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "LAMP_OIL",
-          "qty": 4
+          "qty": 24
         }
       ],
       "rares": [
@@ -1072,21 +1072,21 @@
       "inputs": [
         {
           "item": "GINSENG_BREW",
-          "qty": 2
+          "qty": 10
         },
         {
           "item": "RICE",
-          "qty": 3
+          "qty": 17
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "NU_ER_HONG",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -1111,17 +1111,17 @@
       "inputs": [
         {
           "item": "SESAME_OIL",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "LOTUS_SEED",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "LOTUS_WINE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -1146,21 +1146,21 @@
       "inputs": [
         {
           "item": "HUA_DIAO",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "DRAGON_GRASS",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "DRAGON_BREW",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -1185,17 +1185,17 @@
       "inputs": [
         {
           "item": "SESAME_PASTE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "RED_DATE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "DATE_LIQUEUR",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -1220,21 +1220,21 @@
       "inputs": [
         {
           "item": "NU_ER_HONG",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "CLOUDBERRY",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "IMMORTAL_BREW",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1259,17 +1259,17 @@
       "inputs": [
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "PEACH_SPIRIT",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -1294,21 +1294,21 @@
       "inputs": [
         {
           "item": "DRAGON_BREW",
-          "qty": 2
+          "qty": 16
         },
         {
           "item": "BARLEY",
-          "qty": 6
+          "qty": 24
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "IMMORTAL_BREW",
-          "qty": 3
+          "qty": 14
         }
       ],
       "rares": [
@@ -1337,21 +1337,21 @@
       "inputs": [
         {
           "item": "IMMORTAL_BREW",
-          "qty": 2
+          "qty": 19
         },
         {
           "item": "SESAME",
-          "qty": 2
+          "qty": 14
         },
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "FIRE_BREW",
-          "qty": 158
+          "qty": 7164
         }
       ],
       "rares": [
@@ -1380,13 +1380,13 @@
       "inputs": [
         {
           "item": "BEAN_MEAL",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "RICE_MEAL",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -1401,21 +1401,21 @@
       "inputs": [
         {
           "item": "BEAN_MEAL",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "SCALLION",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "SALTED_MINNOW",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "SCALLION_CAKE",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -1430,21 +1430,21 @@
       "inputs": [
         {
           "item": "SALTED_MINNOW",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "PINE_TWIG",
-          "qty": 1
+          "qty": 13
         },
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "FISH_SOUP",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -1459,25 +1459,25 @@
       "inputs": [
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "HOPS",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "SHRIMP_PASTE",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "RIVER_CLAM",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "CLAM_SOUP",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -1492,21 +1492,21 @@
       "inputs": [
         {
           "item": "MUSHROOM",
-          "qty": 2
+          "qty": 7
         },
         {
           "item": "DRY_WOOD",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "MUSHROOM_STEW",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -1521,21 +1521,21 @@
       "inputs": [
         {
           "item": "MILLET_FLOUR",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "GINGER",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "ROCKFISH_FILLET",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "GINGER_FISH",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -1550,21 +1550,21 @@
       "inputs": [
         {
           "item": "WILD_BERRY",
-          "qty": 3
+          "qty": 23
         },
         {
           "item": "WILD_HONEY",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "HONEY_FRUIT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1585,25 +1585,25 @@
       "inputs": [
         {
           "item": "BARLEY_GRITS",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "PLUM",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "SILVER_FISH_SAUCE",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "RIVER_CRAB",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "PLUM_STEW",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -1624,25 +1624,25 @@
       "inputs": [
         {
           "item": "GINSENG",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "MUSHROOM",
-          "qty": 3
+          "qty": 11
         },
         {
           "item": "WHEAT",
-          "qty": 2
+          "qty": 34
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "HERBAL_FEAST",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1663,25 +1663,25 @@
       "inputs": [
         {
           "item": "BUCKWHEAT_FLOUR",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "PERILLA",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "CURED_STURGEON",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "LAKE_PRAWN",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "PERILLA_PRAWNS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -1702,21 +1702,21 @@
       "inputs": [
         {
           "item": "CURED_STURGEON",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "WILD_HONEY",
-          "qty": 2
+          "qty": 8
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 12
         }
       ],
       "yields": [
         {
           "item": "BUDDHA_JUMP",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1737,29 +1737,29 @@
       "inputs": [
         {
           "item": "RICE_FLOUR",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "RED_BEAN",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "GHEE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "RED_BEAN_RATION",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "FIELD_RATION",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "HERBAL_MEAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -1780,21 +1780,21 @@
       "inputs": [
         {
           "item": "LINGZHI",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "RICE",
-          "qty": 2
+          "qty": 11
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "EIGHT_TREASURE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "rares": [
@@ -1819,21 +1819,21 @@
       "inputs": [
         {
           "item": "SESAME_OIL",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "LOTUS_SEED",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "BUTTERFLIED_EEL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "LOTUS_PORRIDGE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -1858,25 +1858,25 @@
       "inputs": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "CURED_STURGEON",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "RICE",
-          "qty": 3
+          "qty": 17
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "IMPERIAL_DISH",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -1901,21 +1901,21 @@
       "inputs": [
         {
           "item": "SESAME_PASTE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "RED_DATE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "MILK_SKIN",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "DATE_STEW",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -1940,21 +1940,21 @@
       "inputs": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "IMMORTAL_BANQUET",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -1979,21 +1979,21 @@
       "inputs": [
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "JADE_MILK",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "PEACH_DESSERT",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -2018,21 +2018,21 @@
       "inputs": [
         {
           "item": "IMMORTAL_BANQUET",
-          "qty": 2
+          "qty": 19
         },
         {
           "item": "QILIN_HORN",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "NINE_TREASURE_STEW",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -2061,21 +2061,21 @@
       "inputs": [
         {
           "item": "IMMORTAL_BANQUET",
-          "qty": 3
+          "qty": 29
         },
         {
           "item": "QILIN_HORN",
-          "qty": 2
+          "qty": 19
         },
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "FEAST_OF_VALOR",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -2104,13 +2104,13 @@
       "inputs": [
         {
           "item": "SMALL_TIMBER",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "WOOD_PLANK",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -2125,17 +2125,17 @@
       "inputs": [
         {
           "item": "WOOD_PLANK",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "WOODEN_BUCKET",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "WOODEN_BASIN",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -2150,17 +2150,17 @@
       "inputs": [
         {
           "item": "DRY_WOOD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "WILLOW",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "WILLOW_STRIP",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2175,13 +2175,13 @@
       "inputs": [
         {
           "item": "WILLOW_STRIP",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "WOODEN_STOOL",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -2196,17 +2196,17 @@
       "inputs": [
         {
           "item": "PINE_LOG",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "BAMBOO",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "BAMBOO_ROD",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2221,21 +2221,21 @@
       "inputs": [
         {
           "item": "BAMBOO_ROD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "ROUGH_GRIND",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "BLUESTONE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "STONE_MILL",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2250,17 +2250,17 @@
       "inputs": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "RATTAN",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "CAMPHOR_BEAM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2281,17 +2281,17 @@
       "inputs": [
         {
           "item": "CAMPHOR_BEAM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "TIMBER_TRUSS",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "WOODEN_BOX",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2312,17 +2312,17 @@
       "inputs": [
         {
           "item": "REDWOOD",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "ELM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "REDWOOD_VENEER",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2343,13 +2343,13 @@
       "inputs": [
         {
           "item": "REDWOOD_VENEER",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "REDWOOD_CABINET",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -2370,21 +2370,21 @@
       "inputs": [
         {
           "item": "SUNKEN_WOOD",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "FIR",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "FIR_PANEL",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "ARROW",
-          "qty": 8
+          "qty": 48
         }
       ],
       "rares": [
@@ -2405,13 +2405,13 @@
       "inputs": [
         {
           "item": "FIR_PANEL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "CARVED_SHELF",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -2432,17 +2432,17 @@
       "inputs": [
         {
           "item": "AGARWOOD",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "BOXWOOD",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "BOXWOOD_DOWEL",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -2467,13 +2467,13 @@
       "inputs": [
         {
           "item": "BOXWOOD_DOWEL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "SANDALWOOD_SCREEN",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -2498,17 +2498,17 @@
       "inputs": [
         {
           "item": "BLACK_EBONY",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "LACQUER_WOOD",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "LACQUER_BOARD",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -2533,13 +2533,13 @@
       "inputs": [
         {
           "item": "LACQUER_BOARD",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "MECHANISM_BOX",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -2564,17 +2564,17 @@
       "inputs": [
         {
           "item": "IRON_BIRCH",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "ROSEWOOD",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "ROSEWOOD_BLOCK",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -2599,13 +2599,13 @@
       "inputs": [
         {
           "item": "ROSEWOOD_BLOCK",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "LU_BAN_LOCK",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -2630,17 +2630,17 @@
       "inputs": [
         {
           "item": "BLACK_EBONY",
-          "qty": 2
+          "qty": 16
         },
         {
           "item": "JADE_ORE",
-          "qty": 7
+          "qty": 30
         }
       ],
       "yields": [
         {
           "item": "MECHANISM_BOX",
-          "qty": 1
+          "qty": 4
         }
       ],
       "rares": [
@@ -2669,17 +2669,17 @@
       "inputs": [
         {
           "item": "IRON_BIRCH",
-          "qty": 2
+          "qty": 19
         },
         {
           "item": "QUARTZ",
-          "qty": 16
+          "qty": 80
         }
       ],
       "yields": [
         {
           "item": "LU_BAN_LOCK",
-          "qty": 2
+          "qty": 5
         }
       ],
       "rares": [
@@ -2708,13 +2708,13 @@
       "inputs": [
         {
           "item": "MILK",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -2729,17 +2729,17 @@
       "inputs": [
         {
           "item": "FRESH_CHEESE",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "EGG",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "EGG_CUSTARD",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -2754,13 +2754,13 @@
       "inputs": [
         {
           "item": "CREAM",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "BUTTER",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -2775,17 +2775,17 @@
       "inputs": [
         {
           "item": "BUTTER",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "HOPS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BUTTER_TEA",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2800,13 +2800,13 @@
       "inputs": [
         {
           "item": "EWE_MILK",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "EWE_CURD",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2821,17 +2821,17 @@
       "inputs": [
         {
           "item": "EWE_CURD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "GOOSE_EGG",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "AGED_CHEESE",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -2846,13 +2846,13 @@
       "inputs": [
         {
           "item": "BUFFALO_MILK",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BUFFALO_CURD",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2873,17 +2873,17 @@
       "inputs": [
         {
           "item": "BUFFALO_CURD",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "DUCK_EGG",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "CREAM_CAKE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2904,13 +2904,13 @@
       "inputs": [
         {
           "item": "YAK_MILK",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "CASHMERE_CHEESE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -2931,17 +2931,17 @@
       "inputs": [
         {
           "item": "CASHMERE_CHEESE",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "PERILLA",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "YAK_YOGURT",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -2962,13 +2962,13 @@
       "inputs": [
         {
           "item": "CAMEL_MILK",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "GHEE",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -2989,17 +2989,17 @@
       "inputs": [
         {
           "item": "GHEE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "RED_BEAN",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "GHEE_CANDY",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -3020,13 +3020,13 @@
       "inputs": [
         {
           "item": "DEER_MILK",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "DEER_CURD",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -3051,17 +3051,17 @@
       "inputs": [
         {
           "item": "DEER_CURD",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "LOTUS_SEED",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "MILK_TEA",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -3086,13 +3086,13 @@
       "inputs": [
         {
           "item": "MARE_MILK",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "MILK_SKIN",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -3117,17 +3117,17 @@
       "inputs": [
         {
           "item": "MILK_SKIN",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "RED_DATE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "MARE_CHEESE",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -3152,13 +3152,13 @@
       "inputs": [
         {
           "item": "QILIN_MILK",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "JADE_MILK",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -3183,17 +3183,17 @@
       "inputs": [
         {
           "item": "JADE_MILK",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "JADE_PUDDING",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -3218,17 +3218,17 @@
       "inputs": [
         {
           "item": "GHEE",
-          "qty": 5
+          "qty": 28
         },
         {
           "item": "QILIN_HORN",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "JADE_MILK",
-          "qty": 5
+          "qty": 19
         }
       ],
       "rares": [
@@ -3257,21 +3257,21 @@
       "inputs": [
         {
           "item": "GHEE",
-          "qty": 3
+          "qty": 17
         },
         {
           "item": "BUTTER",
-          "qty": 24
+          "qty": 60
         },
         {
           "item": "QILIN_HORN",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "JADE_MILK",
-          "qty": 6
+          "qty": 18
         }
       ],
       "rares": [
@@ -3300,7 +3300,8 @@
       "yields": [
         {
           "item": "BEAN",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ],
       "inputs": []
@@ -3317,7 +3318,8 @@
       "yields": [
         {
           "item": "SCALLION",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -3332,7 +3334,8 @@
       "yields": [
         {
           "item": "WHEAT",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -3349,7 +3352,8 @@
       "yields": [
         {
           "item": "HOPS",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ]
     },
@@ -3364,7 +3368,8 @@
       "yields": [
         {
           "item": "MILLET",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ],
       "inputs": []
@@ -3381,7 +3386,8 @@
       "yields": [
         {
           "item": "GINGER",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ]
     },
@@ -3396,7 +3402,8 @@
       "yields": [
         {
           "item": "BARLEY",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -3419,7 +3426,8 @@
       "yields": [
         {
           "item": "PLUM",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -3440,7 +3448,8 @@
       "yields": [
         {
           "item": "BUCKWHEAT",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -3463,7 +3472,8 @@
       "yields": [
         {
           "item": "PERILLA",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -3484,7 +3494,8 @@
       "yields": [
         {
           "item": "RICE",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -3507,7 +3518,8 @@
       "yields": [
         {
           "item": "RED_BEAN",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -3528,7 +3540,8 @@
       "yields": [
         {
           "item": "SESAME",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -3555,7 +3568,8 @@
       "yields": [
         {
           "item": "LOTUS_SEED",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -3580,7 +3594,8 @@
       "yields": [
         {
           "item": "BLACK_SESAME",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -3607,7 +3622,8 @@
       "yields": [
         {
           "item": "RED_DATE",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -3633,7 +3649,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -3658,7 +3675,8 @@
       "yields": [
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -3684,7 +3702,8 @@
       "yields": [
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 2
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -3713,7 +3732,8 @@
       "yields": [
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 3
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -3742,13 +3762,13 @@
       "inputs": [
         {
           "item": "STREAM_FISH",
-          "qty": 2
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "SALTED_MINNOW",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -3763,17 +3783,17 @@
       "inputs": [
         {
           "item": "SALTED_MINNOW",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "POND_SNAIL",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "DRIED_MINNOW",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -3788,13 +3808,13 @@
       "inputs": [
         {
           "item": "RIVER_SHRIMP",
-          "qty": 2
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "SHRIMP_PASTE",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -3809,17 +3829,17 @@
       "inputs": [
         {
           "item": "SHRIMP_PASTE",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "RIVER_CLAM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "SHRIMP_FLOSS",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -3834,13 +3854,13 @@
       "inputs": [
         {
           "item": "ROCK_FISH",
-          "qty": 2
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "ROCKFISH_FILLET",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -3855,17 +3875,17 @@
       "inputs": [
         {
           "item": "ROCKFISH_FILLET",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "CRAYFISH",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "ROCKFISH_STRIPS",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -3880,13 +3900,13 @@
       "inputs": [
         {
           "item": "SILVER_FISH",
-          "qty": 2
+          "qty": 9
         }
       ],
       "yields": [
         {
           "item": "SILVER_FISH_SAUCE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -3907,17 +3927,17 @@
       "inputs": [
         {
           "item": "SILVER_FISH_SAUCE",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "RIVER_CRAB",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "SILVER_FISH_CRISPS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -3938,13 +3958,13 @@
       "inputs": [
         {
           "item": "STURGEON",
-          "qty": 2
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "CURED_STURGEON",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -3965,17 +3985,17 @@
       "inputs": [
         {
           "item": "CURED_STURGEON",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "LAKE_PRAWN",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "STURGEON_FLOSS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -3996,13 +4016,13 @@
       "inputs": [
         {
           "item": "KOI",
-          "qty": 2
+          "qty": 11
         }
       ],
       "yields": [
         {
           "item": "KOI_BROTH",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -4023,17 +4043,17 @@
       "inputs": [
         {
           "item": "KOI_BROTH",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "WHITEBAIT",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "KOI_JELLY",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -4054,13 +4074,13 @@
       "inputs": [
         {
           "item": "EEL",
-          "qty": 2
+          "qty": 14
         }
       ],
       "yields": [
         {
           "item": "BUTTERFLIED_EEL",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -4085,17 +4105,17 @@
       "inputs": [
         {
           "item": "BUTTERFLIED_EEL",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "MUSSEL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "SMOKED_EEL",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -4120,13 +4140,13 @@
       "inputs": [
         {
           "item": "SHARK",
-          "qty": 2
+          "qty": 16
         }
       ],
       "yields": [
         {
           "item": "SHARK_FLAKES",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -4151,17 +4171,17 @@
       "inputs": [
         {
           "item": "SHARK_FLAKES",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "SQUID",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "SHARK_WAFERS",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -4186,13 +4206,13 @@
       "inputs": [
         {
           "item": "DRAGON_FISH",
-          "qty": 2
+          "qty": 19
         }
       ],
       "yields": [
         {
           "item": "DRAGON_ROE",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -4217,17 +4237,17 @@
       "inputs": [
         {
           "item": "DRAGON_ROE",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "CORAL_CRAB",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "CURED_DRAGON_ROE",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -4252,13 +4272,13 @@
       "inputs": [
         {
           "item": "BUTTERFLIED_EEL",
-          "qty": 2
+          "qty": 14
         }
       ],
       "yields": [
         {
           "item": "SMOKED_EEL",
-          "qty": 2
+          "qty": 15
         }
       ],
       "rares": [
@@ -4287,13 +4307,13 @@
       "inputs": [
         {
           "item": "DRAGON_ROE",
-          "qty": 3
+          "qty": 29
         }
       ],
       "yields": [
         {
           "item": "CURED_DRAGON_ROE",
-          "qty": 3
+          "qty": 29
         }
       ],
       "rares": [
@@ -4322,7 +4342,8 @@
       "yields": [
         {
           "item": "STREAM_FISH",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ],
       "inputs": []
@@ -4339,7 +4360,8 @@
       "yields": [
         {
           "item": "POND_SNAIL",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -4354,7 +4376,8 @@
       "yields": [
         {
           "item": "RIVER_SHRIMP",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -4371,7 +4394,8 @@
       "yields": [
         {
           "item": "RIVER_CLAM",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 5
         }
       ]
     },
@@ -4386,7 +4410,8 @@
       "yields": [
         {
           "item": "ROCK_FISH",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 5
         }
       ],
       "inputs": []
@@ -4403,7 +4428,8 @@
       "yields": [
         {
           "item": "CRAYFISH",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -4418,7 +4444,8 @@
       "yields": [
         {
           "item": "SILVER_FISH",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -4441,7 +4468,8 @@
       "yields": [
         {
           "item": "RIVER_CRAB",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -4462,7 +4490,8 @@
       "yields": [
         {
           "item": "STURGEON",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -4485,7 +4514,8 @@
       "yields": [
         {
           "item": "LAKE_PRAWN",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -4506,7 +4536,8 @@
       "yields": [
         {
           "item": "KOI",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -4529,7 +4560,8 @@
       "yields": [
         {
           "item": "WHITEBAIT",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -4550,7 +4582,8 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -4577,7 +4610,8 @@
       "yields": [
         {
           "item": "MUSSEL",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -4602,7 +4636,8 @@
       "yields": [
         {
           "item": "SHARK",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -4629,7 +4664,8 @@
       "yields": [
         {
           "item": "SQUID",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -4654,7 +4690,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -4681,7 +4718,8 @@
       "yields": [
         {
           "item": "CORAL_CRAB",
-          "qty": 1
+          "qty": 7,
+          "qty_max": 15
         }
       ],
       "rares": [
@@ -4706,7 +4744,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 2
+          "qty": 6,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -4735,7 +4774,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 3
+          "qty": 6,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -4764,7 +4804,8 @@
       "yields": [
         {
           "item": "WILD_BERRY",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -4781,7 +4822,8 @@
       "yields": [
         {
           "item": "FLAX",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -4796,7 +4838,8 @@
       "yields": [
         {
           "item": "MINT",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ],
       "inputs": []
@@ -4813,7 +4856,8 @@
       "yields": [
         {
           "item": "COTTON",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -4828,7 +4872,8 @@
       "yields": [
         {
           "item": "MUSHROOM",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "inputs": []
@@ -4845,7 +4890,8 @@
       "yields": [
         {
           "item": "SILK_LEAF",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ]
     },
@@ -4860,7 +4906,8 @@
       "yields": [
         {
           "item": "WILD_HONEY",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -4883,7 +4930,8 @@
       "yields": [
         {
           "item": "RAMIE",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -4904,7 +4952,8 @@
       "yields": [
         {
           "item": "GINSENG",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -4926,7 +4975,8 @@
       "yields": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -4948,7 +4998,8 @@
       "yields": [
         {
           "item": "DENDROBIUM",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -4971,7 +5022,8 @@
       "yields": [
         {
           "item": "KUDZU",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -4992,7 +5044,8 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -5019,7 +5072,8 @@
       "yields": [
         {
           "item": "WILD_COCOON",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -5044,7 +5098,8 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -5071,7 +5126,8 @@
       "yields": [
         {
           "item": "KAPOK",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -5097,7 +5153,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -5123,7 +5180,8 @@
       "yields": [
         {
           "item": "LOTUS_FIBER",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -5148,7 +5206,8 @@
       "yields": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 2
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -5177,7 +5236,8 @@
       "yields": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 3
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -5206,13 +5266,13 @@
       "inputs": [
         {
           "item": "BEAN",
-          "qty": 2
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "BEAN_MEAL",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -5227,17 +5287,17 @@
       "inputs": [
         {
           "item": "BEAN_MEAL",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "SCALLION",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "SOY_MILK",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -5252,13 +5312,13 @@
       "inputs": [
         {
           "item": "WHEAT",
-          "qty": 2
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -5273,17 +5333,17 @@
       "inputs": [
         {
           "item": "WHEAT_FLOUR",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "HOPS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "MALT",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -5298,13 +5358,13 @@
       "inputs": [
         {
           "item": "MILLET",
-          "qty": 2
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "MILLET_FLOUR",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -5319,17 +5379,17 @@
       "inputs": [
         {
           "item": "MILLET_FLOUR",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "GINGER",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "MILLET_CRACKER",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -5344,13 +5404,13 @@
       "inputs": [
         {
           "item": "BARLEY",
-          "qty": 2
+          "qty": 9
         }
       ],
       "yields": [
         {
           "item": "BARLEY_GRITS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -5371,17 +5431,17 @@
       "inputs": [
         {
           "item": "BARLEY_GRITS",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "PLUM",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BARLEY_TEA",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -5402,13 +5462,13 @@
       "inputs": [
         {
           "item": "BUCKWHEAT",
-          "qty": 2
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "BUCKWHEAT_FLOUR",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -5429,17 +5489,17 @@
       "inputs": [
         {
           "item": "BUCKWHEAT_FLOUR",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "PERILLA",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BUCKWHEAT_CAKE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -5460,13 +5520,13 @@
       "inputs": [
         {
           "item": "RICE",
-          "qty": 2
+          "qty": 11
         }
       ],
       "yields": [
         {
           "item": "RICE_FLOUR",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -5487,17 +5547,17 @@
       "inputs": [
         {
           "item": "RICE_FLOUR",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "RED_BEAN",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "RICE_CAKE",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -5518,13 +5578,13 @@
       "inputs": [
         {
           "item": "SESAME",
-          "qty": 2
+          "qty": 14
         }
       ],
       "yields": [
         {
           "item": "SESAME_OIL",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -5549,17 +5609,17 @@
       "inputs": [
         {
           "item": "SESAME_OIL",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "LOTUS_SEED",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "SESAME_CRISPS",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -5584,13 +5644,13 @@
       "inputs": [
         {
           "item": "BLACK_SESAME",
-          "qty": 2
+          "qty": 16
         }
       ],
       "yields": [
         {
           "item": "SESAME_PASTE",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -5615,17 +5675,17 @@
       "inputs": [
         {
           "item": "SESAME_PASTE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "RED_DATE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "SESAME_SOUP",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -5650,13 +5710,13 @@
       "inputs": [
         {
           "item": "COLD_RICE",
-          "qty": 2
+          "qty": 19
         }
       ],
       "yields": [
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -5681,17 +5741,17 @@
       "inputs": [
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "PEACH_RICE_CAKE",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -5716,13 +5776,13 @@
       "inputs": [
         {
           "item": "SESAME_PASTE",
-          "qty": 2
+          "qty": 16
         }
       ],
       "yields": [
         {
           "item": "SESAME_SOUP",
-          "qty": 2
+          "qty": 16
         }
       ],
       "rares": [
@@ -5751,17 +5811,17 @@
       "inputs": [
         {
           "item": "FINE_RICE_FLOUR",
-          "qty": 3
+          "qty": 29
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 3
+          "qty": 29
         }
       ],
       "yields": [
         {
           "item": "PEACH_RICE_CAKE",
-          "qty": 3
+          "qty": 30
         }
       ],
       "rares": [
@@ -5790,7 +5850,8 @@
       "yields": [
         {
           "item": "MILK",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -5806,7 +5867,8 @@
       "yields": [
         {
           "item": "EGG",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ],
       "inputs": []
@@ -5822,7 +5884,8 @@
       "yields": [
         {
           "item": "CREAM",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ],
       "inputs": []
@@ -5838,7 +5901,8 @@
       "yields": [
         {
           "item": "WOOL",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -5855,7 +5919,8 @@
       "yields": [
         {
           "item": "EWE_MILK",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -5871,7 +5936,8 @@
       "yields": [
         {
           "item": "GOOSE_EGG",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ]
     },
@@ -5887,7 +5953,8 @@
       "yields": [
         {
           "item": "BUFFALO_MILK",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -5909,7 +5976,8 @@
       "yields": [
         {
           "item": "DUCK_EGG",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -5931,7 +5999,8 @@
       "yields": [
         {
           "item": "YAK_MILK",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -5952,7 +6021,8 @@
       "yields": [
         {
           "item": "CASHMERE",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -5975,7 +6045,8 @@
       "yields": [
         {
           "item": "CAMEL_MILK",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -5996,7 +6067,8 @@
       "yields": [
         {
           "item": "CAMEL_WOOL",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -6019,7 +6091,8 @@
       "yields": [
         {
           "item": "DEER_MILK",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -6044,7 +6117,8 @@
       "yields": [
         {
           "item": "MUSK",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -6071,7 +6145,8 @@
       "yields": [
         {
           "item": "MARE_MILK",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -6096,7 +6171,8 @@
       "yields": [
         {
           "item": "FERRET_DOWN",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -6123,7 +6199,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 1
+          "qty": 7,
+          "qty_max": 14
         }
       ],
       "rares": [
@@ -6148,7 +6225,8 @@
       "yields": [
         {
           "item": "QILIN_HORN",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -6174,7 +6252,8 @@
       "yields": [
         {
           "item": "QILIN_HORN",
-          "qty": 2
+          "qty": 6,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -6203,7 +6282,8 @@
       "yields": [
         {
           "item": "QILIN_HORN",
-          "qty": 3
+          "qty": 6,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -6232,13 +6312,13 @@
       "inputs": [
         {
           "item": "WOODEN_BASIN",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "WOOD_SCRAP",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -6253,7 +6333,7 @@
       "inputs": [
         {
           "item": "PINE_RESIN",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6274,7 +6354,7 @@
       "inputs": [
         {
           "item": "DRAGON_AMBER",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6295,7 +6375,7 @@
       "inputs": [
         {
           "item": "MILLENNIUM_EBONY",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6316,7 +6396,7 @@
       "inputs": [
         {
           "item": "FOUR_LEAF",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6337,7 +6417,7 @@
       "inputs": [
         {
           "item": "JADE_LOTUS",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6358,7 +6438,7 @@
       "inputs": [
         {
           "item": "NINE_LEAF_GANODERMA",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6379,7 +6459,7 @@
       "inputs": [
         {
           "item": "PEARL",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6400,7 +6480,7 @@
       "inputs": [
         {
           "item": "NIGHT_PEARL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6421,7 +6501,7 @@
       "inputs": [
         {
           "item": "DRAGON_SINEW",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6442,7 +6522,7 @@
       "inputs": [
         {
           "item": "AGATE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6463,7 +6543,7 @@
       "inputs": [
         {
           "item": "STAR_DUST",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6484,7 +6564,7 @@
       "inputs": [
         {
           "item": "SKY_PATCH_STONE",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6505,7 +6585,7 @@
       "inputs": [
         {
           "item": "AMBER",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6526,7 +6606,7 @@
       "inputs": [
         {
           "item": "GOLDEN_EGG",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6547,7 +6627,7 @@
       "inputs": [
         {
           "item": "QILIN_HORN_HEART",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6568,7 +6648,7 @@
       "inputs": [
         {
           "item": "OLD_COIN",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6589,7 +6669,7 @@
       "inputs": [
         {
           "item": "FIVE_COLOR_COTTON",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6610,7 +6690,7 @@
       "inputs": [
         {
           "item": "AUSPICIOUS_GRAIN",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6631,7 +6711,7 @@
       "inputs": [
         {
           "item": "STAR_SHARD",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6652,7 +6732,7 @@
       "inputs": [
         {
           "item": "FLAVOR_CRYSTAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6673,7 +6753,7 @@
       "inputs": [
         {
           "item": "CHEF_SCROLL",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6694,7 +6774,7 @@
       "inputs": [
         {
           "item": "WINE_YEAST_CRYSTAL",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6715,7 +6795,7 @@
       "inputs": [
         {
           "item": "CENTURY_WINE_HEART",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6736,7 +6816,7 @@
       "inputs": [
         {
           "item": "IMMORTAL_DEW",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6757,7 +6837,7 @@
       "inputs": [
         {
           "item": "MILK_GOLD",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6778,7 +6858,7 @@
       "inputs": [
         {
           "item": "SNOW_MILK_CRYSTAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6799,7 +6879,7 @@
       "inputs": [
         {
           "item": "JADE_MILK_DEW",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6820,7 +6900,7 @@
       "inputs": [
         {
           "item": "GOLD_SILK",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6841,7 +6921,7 @@
       "inputs": [
         {
           "item": "PEACOCK_THREAD",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6862,7 +6942,7 @@
       "inputs": [
         {
           "item": "TENCEL_COCOON",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6883,7 +6963,7 @@
       "inputs": [
         {
           "item": "LU_BAN_RULER",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -6904,7 +6984,7 @@
       "inputs": [
         {
           "item": "MASTER_WORK_BOX",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -6925,7 +7005,7 @@
       "inputs": [
         {
           "item": "HEAVEN_CRAFT_SCROLL",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6946,7 +7026,7 @@
       "inputs": [
         {
           "item": "BEAST_KING_TOOTH",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
@@ -6967,7 +7047,7 @@
       "inputs": [
         {
           "item": "DRAGON_SCALE_SHARD",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -6988,7 +7068,7 @@
       "inputs": [
         {
           "item": "ETERNAL_WICK_CORE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
@@ -7009,7 +7089,7 @@
       "inputs": [
         {
           "item": "HOUSE_GUARD_BELL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7030,7 +7110,7 @@
       "inputs": [
         {
           "item": "SOUL_CALM_JADE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
@@ -7051,7 +7131,7 @@
       "inputs": [
         {
           "item": "NINE_NETHER_HEART",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7072,7 +7152,7 @@
       "inputs": [
         {
           "item": "HERB_ESSENCE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -7093,7 +7173,7 @@
       "inputs": [
         {
           "item": "NINE_TURN_CINNABAR",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7114,7 +7194,7 @@
       "inputs": [
         {
           "item": "TAIYI_TRUE_WATER",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -7135,7 +7215,7 @@
       "inputs": [
         {
           "item": "STAR_VEIN_IRON",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -7156,7 +7236,7 @@
       "inputs": [
         {
           "item": "METEOR_CRYSTAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7177,7 +7257,7 @@
       "inputs": [
         {
           "item": "HEAVEN_ESSENCE",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -7198,7 +7278,7 @@
       "inputs": [
         {
           "item": "MITHRIL_DUST",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -7219,7 +7299,7 @@
       "inputs": [
         {
           "item": "SPIRIT_IRON_INGOT",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7240,7 +7320,7 @@
       "inputs": [
         {
           "item": "ANCIENT_CORE",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -7261,7 +7341,7 @@
       "inputs": [
         {
           "item": "FISH_MAW",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -7282,7 +7362,7 @@
       "inputs": [
         {
           "item": "STURGEON_ROE_CRYSTAL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7303,7 +7383,7 @@
       "inputs": [
         {
           "item": "MERMAID_TEAR",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -7324,7 +7404,7 @@
       "inputs": [
         {
           "item": "WHEAT_GERM_OIL",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
@@ -7345,7 +7425,7 @@
       "inputs": [
         {
           "item": "GOLDEN_WHEAT_EAR",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
@@ -7366,7 +7446,7 @@
       "inputs": [
         {
           "item": "NINE_TURN_WHEAT",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
@@ -7387,13 +7467,13 @@
       "inputs": [
         {
           "item": "WOODEN_STOOL",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "OLD_NAIL",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -7408,7 +7488,7 @@
       "inputs": [
         {
           "item": "LINEN_CLOTH",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
@@ -7429,13 +7509,13 @@
       "inputs": [
         {
           "item": "WOOL_CLOTH",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BROKEN_STRING",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -7456,13 +7536,13 @@
       "inputs": [
         {
           "item": "STONE_MILL",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "COPPER_DROSS",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -7483,13 +7563,13 @@
       "inputs": [
         {
           "item": "WOODEN_BOX",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "PARTS_CRATE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -7510,25 +7590,25 @@
       "inputs": [
         {
           "item": "WOODEN_STOOL",
-          "qty": 2
+          "qty": 5
         },
         {
           "item": "LINEN_CLOTH",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "WOOD_SCRAP",
-          "qty": 3
+          "qty": 11
         },
         {
           "item": "OLD_NAIL",
-          "qty": 2
+          "qty": 5
         },
         {
           "item": "RAG_SCRAP",
-          "qty": 2
+          "qty": 3
         }
       ],
       "require_building": "SALVAGE_SHED",
@@ -7551,13 +7631,13 @@
       "inputs": [
         {
           "item": "REDWOOD_CABINET",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "COPPER_INGOT",
-          "qty": 1
+          "qty": 2
         }
       ],
       "rares": [
@@ -7582,13 +7662,13 @@
       "inputs": [
         {
           "item": "CARVED_SHELF",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "SILVER_INGOT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -7613,13 +7693,13 @@
       "inputs": [
         {
           "item": "SANDALWOOD_SCREEN",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "MITHRIL_INGOT",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -7644,13 +7724,13 @@
       "inputs": [
         {
           "item": "MECHANISM_BOX",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "MITHRIL_INGOT",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -7679,13 +7759,13 @@
       "inputs": [
         {
           "item": "LU_BAN_LOCK",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "MITHRIL_INGOT",
-          "qty": 2
+          "qty": 20
         }
       ],
       "rares": [
@@ -7714,13 +7794,13 @@
       "inputs": [
         {
           "item": "FLAX",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "LINEN_CLOTH",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -7735,17 +7815,17 @@
       "inputs": [
         {
           "item": "LINEN_CLOTH",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "RABBIT_FUR",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "FIELD_WRAP",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -7760,13 +7840,13 @@
       "inputs": [
         {
           "item": "COTTON",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "COTTON_CLOTH",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -7781,25 +7861,25 @@
       "inputs": [
         {
           "item": "COTTON_CLOTH",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "PHEASANT_FEATHER",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "WOOL",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "WOOL_SASH",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "WOOL_CLOTH",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -7814,13 +7894,13 @@
       "inputs": [
         {
           "item": "SILK_LEAF",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "SILK_BOLT",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -7835,17 +7915,17 @@
       "inputs": [
         {
           "item": "SILK_BOLT",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "DEER_ANTLER",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "SILK_POUCH",
-          "qty": 1
+          "qty": 5
         }
       ]
     },
@@ -7860,13 +7940,13 @@
       "inputs": [
         {
           "item": "RAMIE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "RAMIE_CLOTH",
-          "qty": 1
+          "qty": 4
         }
       ],
       "rares": [
@@ -7887,17 +7967,17 @@
       "inputs": [
         {
           "item": "RAMIE_CLOTH",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "WOLF_FANG",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "PADDED_COAT",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -7918,13 +7998,13 @@
       "inputs": [
         {
           "item": "DRAGON_GRASS",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "BROCADE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -7945,17 +8025,17 @@
       "inputs": [
         {
           "item": "BROCADE",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "BEAR_GALL",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "HUNTER_HOOD",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -7976,13 +8056,13 @@
       "inputs": [
         {
           "item": "KUDZU",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "SHU_BROCADE",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8003,17 +8083,17 @@
       "inputs": [
         {
           "item": "SHU_BROCADE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "TIGER_BONE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "TALISMAN_PAPER",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8034,13 +8114,13 @@
       "inputs": [
         {
           "item": "WILD_COCOON",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "MERMAID_SILK",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8065,21 +8145,21 @@
       "inputs": [
         {
           "item": "MERMAID_SILK",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "LEOPARD_HIDE",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "HUNT_SHARD_1",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "TRAVEL_CAPE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -8104,13 +8184,13 @@
       "inputs": [
         {
           "item": "KAPOK",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "DRAGON_SATIN",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -8135,21 +8215,21 @@
       "inputs": [
         {
           "item": "DRAGON_SATIN",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "JIAO_SINEW",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "HUNT_SHARD_4",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "SADDLE_BAG",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -8174,13 +8254,13 @@
       "inputs": [
         {
           "item": "LOTUS_FIBER",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "LOTUS_SILK",
-          "qty": 1
+          "qty": 10
         }
       ],
       "rares": [
@@ -8205,21 +8285,21 @@
       "inputs": [
         {
           "item": "LOTUS_SILK",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "DRAGON_SCALE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "HUNT_SHARD_7",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "SILKWORM_ROBE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -8244,11 +8324,11 @@
       "inputs": [
         {
           "item": "BROCADE",
-          "qty": 7
+          "qty": 201
         },
         {
           "item": "LINEN_CLOTH",
-          "qty": 234
+          "qty": 2682
         }
       ],
       "yields": [
@@ -8283,17 +8363,17 @@
       "inputs": [
         {
           "item": "DRAGON_SATIN",
-          "qty": 2
+          "qty": 16
         },
         {
           "item": "SHU_BROCADE",
-          "qty": 37
+          "qty": 204
         }
       ],
       "yields": [
         {
           "item": "SILKWORM_ROBE",
-          "qty": 2
+          "qty": 3
         }
       ],
       "rares": [
@@ -8322,17 +8402,17 @@
       "inputs": [
         {
           "item": "IRON_ORE",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "PEBBLE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "ROUGH_GRIND",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -8347,17 +8427,17 @@
       "inputs": [
         {
           "item": "ROUGH_GRIND",
-          "qty": 1
+          "qty": 2
         },
         {
           "item": "IRON_ORE",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "IRON_INGOT",
-          "qty": 1
+          "qty": 2
         }
       ]
     },
@@ -8372,17 +8452,17 @@
       "inputs": [
         {
           "item": "WHETSTONE",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "COAL",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "IRON_SAND",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -8397,17 +8477,17 @@
       "inputs": [
         {
           "item": "IRON_SAND",
-          "qty": 1
+          "qty": 3
         },
         {
           "item": "LAMP_FLOWER",
-          "qty": 1
+          "qty": 3
         }
       ],
       "yields": [
         {
           "item": "STEEL_INGOT",
-          "qty": 1
+          "qty": 3
         }
       ]
     },
@@ -8422,17 +8502,17 @@
       "inputs": [
         {
           "item": "INKSTONE",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "BLUESTONE",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "QUENCH_OIL",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -8447,17 +8527,17 @@
       "inputs": [
         {
           "item": "QUENCH_OIL",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "WATCH_TALISMAN",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "LATCH",
-          "qty": 1
+          "qty": 4
         }
       ]
     },
@@ -8472,17 +8552,17 @@
       "inputs": [
         {
           "item": "JADE_ORE",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "CLAY",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "BLADE_PASTE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -8503,21 +8583,21 @@
       "inputs": [
         {
           "item": "BLADE_PASTE",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "BRONZE_BELL",
-          "qty": 1
+          "qty": 4
         },
         {
           "item": "IRON_INGOT",
-          "qty": 2
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "IRON_BRACKET",
-          "qty": 1
+          "qty": 3
         }
       ],
       "rares": [
@@ -8538,17 +8618,17 @@
       "inputs": [
         {
           "item": "QUARTZ",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "COPPER_ORE",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "STAR_STEEL",
-          "qty": 1
+          "qty": 5
         }
       ],
       "rares": [
@@ -8569,17 +8649,17 @@
       "inputs": [
         {
           "item": "STAR_STEEL",
-          "qty": 1
+          "qty": 5
         },
         {
           "item": "CINNABAR",
-          "qty": 1
+          "qty": 5
         }
       ],
       "yields": [
         {
           "item": "WOOD_GOUGE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -8600,17 +8680,17 @@
       "inputs": [
         {
           "item": "INK_JADE",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "TIN_ORE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "DARK_IRON",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8631,21 +8711,21 @@
       "inputs": [
         {
           "item": "DARK_IRON",
-          "qty": 1
+          "qty": 6
         },
         {
           "item": "PEACH_NAIL",
-          "qty": 1
+          "qty": 6
         }
       ],
       "yields": [
         {
           "item": "QUENCH_STONE",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "FORGE_CHARM",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8666,17 +8746,17 @@
       "inputs": [
         {
           "item": "METEOR_IRON",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "EMERY",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "COLD_IRON",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -8701,21 +8781,21 @@
       "inputs": [
         {
           "item": "COLD_IRON",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "SOUL_NAIL",
-          "qty": 1
+          "qty": 7
         },
         {
           "item": "WARD_SHARD_1",
-          "qty": 1
+          "qty": 2
         }
       ],
       "yields": [
         {
           "item": "COLD_CHISEL",
-          "qty": 1
+          "qty": 7
         }
       ],
       "rares": [
@@ -8740,17 +8820,17 @@
       "inputs": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "MICA",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "METEOR_CORE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -8775,21 +8855,21 @@
       "inputs": [
         {
           "item": "METEOR_CORE",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "QILIN_LAMP",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "WARD_SHARD_4",
-          "qty": 1
+          "qty": 4
         }
       ],
       "yields": [
         {
           "item": "LAMP_STAND",
-          "qty": 1
+          "qty": 9
         }
       ],
       "rares": [
@@ -8814,17 +8894,17 @@
       "inputs": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "CRYSTAL_SAND",
-          "qty": 1
+          "qty": 10
         }
       ],
       "yields": [
         {
           "item": "HEAVEN_STONE",
-          "qty": 1
+          "qty": 11
         }
       ],
       "rares": [
@@ -8849,21 +8929,21 @@
       "inputs": [
         {
           "item": "HEAVEN_STONE",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "ETERNAL_WICK",
-          "qty": 1
+          "qty": 8
         },
         {
           "item": "WARD_SHARD_7",
-          "qty": 1
+          "qty": 7
         }
       ],
       "yields": [
         {
           "item": "STAR_BEARING",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -8888,17 +8968,17 @@
       "inputs": [
         {
           "item": "HEAVEN_STONE",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "DRAGON_SCALE",
-          "qty": 1
+          "qty": 8
         }
       ],
       "yields": [
         {
           "item": "DIVINE_EDGE",
-          "qty": 1
+          "qty": 6
         }
       ],
       "rares": [
@@ -8927,17 +9007,17 @@
       "inputs": [
         {
           "item": "DIVINE_EDGE",
-          "qty": 1
+          "qty": 10
         },
         {
           "item": "DRAGON_SCALE",
-          "qty": 2
+          "qty": 16
         }
       ],
       "yields": [
         {
           "item": "MYRIAD_STEEL",
-          "qty": 1
+          "qty": 8
         }
       ],
       "rares": [
@@ -8967,7 +9047,8 @@
       "yields": [
         {
           "item": "IRON_ORE",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8982,7 +9063,8 @@
       "yields": [
         {
           "item": "PEBBLE",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -8998,7 +9080,8 @@
       "yields": [
         {
           "item": "WHETSTONE",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -9015,7 +9098,8 @@
       "yields": [
         {
           "item": "COAL",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ]
     },
@@ -9030,7 +9114,8 @@
       "yields": [
         {
           "item": "INKSTONE",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ],
       "inputs": []
@@ -9046,7 +9131,8 @@
       "yields": [
         {
           "item": "BLUESTONE",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "inputs": []
@@ -9062,7 +9148,8 @@
       "yields": [
         {
           "item": "JADE_ORE",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -9085,7 +9172,8 @@
       "yields": [
         {
           "item": "CLAY",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -9106,7 +9194,8 @@
       "yields": [
         {
           "item": "QUARTZ",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -9129,7 +9218,8 @@
       "yields": [
         {
           "item": "COPPER_ORE",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -9150,7 +9240,8 @@
       "yields": [
         {
           "item": "INK_JADE",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -9173,7 +9264,8 @@
       "yields": [
         {
           "item": "TIN_ORE",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -9194,7 +9286,8 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -9221,7 +9314,8 @@
       "yields": [
         {
           "item": "EMERY",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -9246,7 +9340,8 @@
       "yields": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -9273,7 +9368,8 @@
       "yields": [
         {
           "item": "MICA",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -9299,7 +9395,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -9325,7 +9422,8 @@
       "yields": [
         {
           "item": "CRYSTAL_SAND",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 12
         }
       ],
       "rares": [
@@ -9350,7 +9448,8 @@
       "yields": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 2
+          "qty": 4,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -9379,7 +9478,8 @@
       "yields": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 3
+          "qty": 4,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -9408,7 +9508,8 @@
       "yields": [
         {
           "item": "PINE_TWIG",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ],
       "inputs": []
@@ -9425,7 +9526,8 @@
       "yields": [
         {
           "item": "SMALL_TIMBER",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -9440,7 +9542,8 @@
       "yields": [
         {
           "item": "DRY_WOOD",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ],
       "inputs": []
@@ -9457,7 +9560,8 @@
       "yields": [
         {
           "item": "WILLOW",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -9472,7 +9576,8 @@
       "yields": [
         {
           "item": "PINE_LOG",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "inputs": []
@@ -9489,7 +9594,8 @@
       "yields": [
         {
           "item": "BAMBOO",
-          "qty": 1
+          "qty": 1,
+          "qty_max": 4
         }
       ]
     },
@@ -9504,7 +9610,8 @@
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -9527,7 +9634,8 @@
       "yields": [
         {
           "item": "RATTAN",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 5
         }
       ],
       "rares": [
@@ -9548,7 +9656,8 @@
       "yields": [
         {
           "item": "REDWOOD",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -9571,7 +9680,8 @@
       "yields": [
         {
           "item": "ELM",
-          "qty": 1
+          "qty": 2,
+          "qty_max": 6
         }
       ],
       "rares": [
@@ -9592,7 +9702,8 @@
       "yields": [
         {
           "item": "SUNKEN_WOOD",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -9615,7 +9726,8 @@
       "yields": [
         {
           "item": "FIR",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 7
         }
       ],
       "rares": [
@@ -9636,7 +9748,8 @@
       "yields": [
         {
           "item": "AGARWOOD",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -9663,7 +9776,8 @@
       "yields": [
         {
           "item": "BOXWOOD",
-          "qty": 1
+          "qty": 3,
+          "qty_max": 8
         }
       ],
       "rares": [
@@ -9688,7 +9802,8 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -9715,7 +9830,8 @@
       "yields": [
         {
           "item": "LACQUER_WOOD",
-          "qty": 1
+          "qty": 4,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -9740,7 +9856,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 1
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -9767,7 +9884,8 @@
       "yields": [
         {
           "item": "ROSEWOOD",
-          "qty": 1
+          "qty": 5,
+          "qty_max": 10
         }
       ],
       "rares": [
@@ -9792,7 +9910,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 2
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -9821,7 +9940,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 3
+          "qty": 6,
+          "qty_max": 13
         }
       ],
       "rares": [
@@ -9839,5 +9959,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_rebalance": 1
 }

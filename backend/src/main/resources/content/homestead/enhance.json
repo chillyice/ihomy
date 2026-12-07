@@ -12,11 +12,11 @@
       "level": 1,
       "success_bp": 10000,
       "bonus_bp": 600,
-      "coins": 200,
+      "coins": 810,
       "materials": [
         {
           "item": "PINE_LOG",
-          "qty": 5
+          "qty": 88
         }
       ],
       "repair_cost": 2
@@ -25,11 +25,11 @@
       "level": 2,
       "success_bp": 4500,
       "bonus_bp": 1260,
-      "coins": 350,
+      "coins": 966,
       "materials": [
         {
           "item": "PINE_LOG",
-          "qty": 6
+          "qty": 105
         }
       ],
       "repair_cost": 2
@@ -38,11 +38,11 @@
       "level": 3,
       "success_bp": 4500,
       "bonus_bp": 1980,
-      "coins": 600,
+      "coins": 7000,
       "materials": [
         {
           "item": "REDWOOD",
-          "qty": 4
+          "qty": 100
         }
       ],
       "repair_cost": 3
@@ -51,11 +51,11 @@
       "level": 4,
       "success_bp": 4000,
       "bonus_bp": 2760,
-      "coins": 1000,
+      "coins": 8750,
       "materials": [
         {
           "item": "REDWOOD",
-          "qty": 5
+          "qty": 125
         }
       ],
       "repair_cost": 3
@@ -64,11 +64,11 @@
       "level": 5,
       "success_bp": 4000,
       "bonus_bp": 3600,
-      "coins": 1800,
+      "coins": 42588,
       "materials": [
         {
           "item": "AGARWOOD",
-          "qty": 3
+          "qty": 105
         }
       ],
       "repair_cost": 4
@@ -77,11 +77,11 @@
       "level": 6,
       "success_bp": 4000,
       "bonus_bp": 4500,
-      "coins": 3000,
+      "coins": 56784,
       "materials": [
         {
           "item": "AGARWOOD",
-          "qty": 4
+          "qty": 140
         }
       ],
       "repair_cost": 4
@@ -90,11 +90,11 @@
       "level": 7,
       "success_bp": 3500,
       "bonus_bp": 5460,
-      "coins": 5000,
+      "coins": 114240,
       "materials": [
         {
           "item": "BLACK_EBONY",
-          "qty": 3
+          "qty": 120
         }
       ],
       "repair_cost": 5
@@ -103,11 +103,11 @@
       "level": 8,
       "success_bp": 3500,
       "bonus_bp": 6480,
-      "coins": 8000,
+      "coins": 152320,
       "materials": [
         {
           "item": "BLACK_EBONY",
-          "qty": 4
+          "qty": 160
         }
       ],
       "repair_cost": 5
@@ -116,11 +116,11 @@
       "level": 9,
       "success_bp": 3500,
       "bonus_bp": 7560,
-      "coins": 12000,
+      "coins": 303274,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 3
+          "qty": 143
         }
       ],
       "repair_cost": 6
@@ -129,11 +129,11 @@
       "level": 10,
       "success_bp": 3500,
       "bonus_bp": 8700,
-      "coins": 18000,
+      "coins": 402952,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4
+          "qty": 190
         }
       ],
       "repair_cost": 6
@@ -142,11 +142,11 @@
       "level": 11,
       "success_bp": 3000,
       "bonus_bp": 10020,
-      "coins": 22500,
+      "coins": 504750,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 5
+          "qty": 238
         }
       ],
       "repair_cost": 7
@@ -155,11 +155,11 @@
       "level": 12,
       "success_bp": 3000,
       "bonus_bp": 11520,
-      "coins": 28100,
+      "coins": 604428,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 6
+          "qty": 285
         }
       ],
       "repair_cost": 7
@@ -168,11 +168,11 @@
       "level": 13,
       "success_bp": 3000,
       "bonus_bp": 13200,
-      "coins": 35100,
+      "coins": 706226,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 7
+          "qty": 333
         }
       ],
       "repair_cost": 8
@@ -181,11 +181,11 @@
       "level": 14,
       "success_bp": 3000,
       "bonus_bp": 15060,
-      "coins": 43900,
+      "coins": 805904,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 8
+          "qty": 380
         }
       ],
       "repair_cost": 8
@@ -194,11 +194,11 @@
       "level": 15,
       "success_bp": 3000,
       "bonus_bp": 17100,
-      "coins": 54900,
+      "coins": 907702,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 9
+          "qty": 428
         }
       ],
       "repair_cost": 9
@@ -207,11 +207,11 @@
       "level": 16,
       "success_bp": 3000,
       "bonus_bp": 19320,
-      "coins": 68600,
+      "coins": 1007380,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 10
+          "qty": 475
         }
       ],
       "repair_cost": 9
@@ -220,11 +220,11 @@
       "level": 17,
       "success_bp": 3000,
       "bonus_bp": 21720,
-      "coins": 85800,
+      "coins": 1109178,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 11
+          "qty": 523
         }
       ],
       "repair_cost": 10
@@ -233,11 +233,11 @@
       "level": 18,
       "success_bp": 3000,
       "bonus_bp": 24300,
-      "coins": 107300,
+      "coins": 1208856,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 12
+          "qty": 570
         }
       ],
       "repair_cost": 10
@@ -246,11 +246,11 @@
       "level": 19,
       "success_bp": 3000,
       "bonus_bp": 27060,
-      "coins": 134100,
+      "coins": 1310654,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 13
+          "qty": 618
         }
       ],
       "repair_cost": 11
@@ -259,14 +259,15 @@
       "level": 20,
       "success_bp": 3000,
       "bonus_bp": 30000,
-      "coins": 167600,
+      "coins": 1410332,
       "materials": [
         {
           "item": "IRON_BIRCH",
-          "qty": 14
+          "qty": 665
         }
       ],
       "repair_cost": 11
     }
-  ]
+  ],
+  "_rebalance": 1
 }

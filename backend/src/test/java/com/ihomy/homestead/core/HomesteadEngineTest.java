@@ -47,7 +47,8 @@ class HomesteadEngineTest {
         assertEquals(18, r.xpAfter());
         assertEquals(1, r.levelAfter());
         assertEquals(0, r.levelUps());
-        assertEquals(3L, r.gained().getOrDefault("PINE_TWIG", 0L));
+        assertEquals(gatherPieces("PICK_TWIG", "PINE_TWIG", 3, 0),
+                r.gained().getOrDefault("PINE_TWIG", 0L));
         assertTrue(r.consumed().isEmpty());
         assertFalse(r.capped());
         assertFalse(r.stopped());
@@ -63,13 +64,13 @@ class HomesteadEngineTest {
 
     @Test
     void levelUpShortensActionTime() {
-        // 9 件 × 6 经验 = 54,跨过 1→2 级的 50
+        // 1→2 级要 215 经验:36 件 × 6 = 216,刚好跨过
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 1, 0, 0, 0, 0, 27_000, Map.of()), CONTENT);
-        assertEquals(9, r.completions());
+                in("PICK_TWIG", 1, 0, 0, 0, 0, 108_000, Map.of()), CONTENT);
+        assertEquals(36, r.completions());
         assertEquals(1, r.levelUps());
         assertEquals(2, r.levelAfter());
-        assertEquals(4, r.xpAfter());
+        assertEquals(1, r.xpAfter());
         assertEquals(0, r.progressMs());
         // 2 级 +1% 速度:3000 × 10000 / 10100 向上取整
         assertEquals(2971, HomesteadEngine.msPerItem(3000, 2, 0));
@@ -77,14 +78,14 @@ class HomesteadEngineTest {
 
     @Test
     void stopsWhenMaterialsRunOut() {
-        // 柴火饭:每次耗 1 份豆粉,库存 2 → 只能做 2 次,余下时间不入账
+        // 柴火饭:每次耗 2 份豆粉,库存 4 → 刚好 2 次,余下时间不入账
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("COOK_RICE", 1, 0, 0, 0, 0, 100_000, Map.of("BEAN_MEAL", 2L)), CONTENT);
+                in("COOK_RICE", 1, 0, 0, 0, 0, 100_000, Map.of("BEAN_MEAL", 4L)), CONTENT);
         assertEquals(2, r.completions());
         assertEquals(HomesteadConst.STOP_MATERIALS, r.stopReason());
         assertEquals(0, r.progressMs());
-        assertEquals(Map.of("BEAN_MEAL", 2L), r.consumed());
-        assertEquals(2L, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(Map.of("BEAN_MEAL", 4L), r.consumed());
+        assertEquals(4L, r.gained().getOrDefault("RICE_MEAL", 0L));
         assertEquals(100_000, r.elapsedMs());
     }
 
@@ -183,7 +184,7 @@ class HomesteadEngineTest {
     private static ActionDef syntheticRareAction() {
         return new ActionDef(
                 "TEST_RARE_GUARANTEE", "WOOD", "试掷", "Rare Guarantee Test", 37, 3, 0,
-                List.of(), List.of(new ActionDef.ItemAmount("PINE_TWIG", 1)),
+                List.of(), List.of(ActionDef.ItemAmount.of("PINE_TWIG", 1)),
                 null, List.of(new ActionDef.RareDrop("PINE_RESIN", 1, 0, 1000, 0.0)),
                 null, null, null, 0);
     }
@@ -195,8 +196,8 @@ class HomesteadEngineTest {
                 CONTENT.action("PICK_TWIG"), 1, 0, 0, 0, T0, T0 + 300_000, Map.of(), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
-        long extra = extras("PICK_TWIG", 0, n, 1, 5000, HomesteadEngine.SALT_YIELD, 0);
-        assertEquals(n + extra, r.gained().getOrDefault("PINE_TWIG", 0L));
+        assertEquals(gatherPieces("PICK_TWIG", "PINE_TWIG", n, 5000),
+                r.gained().getOrDefault("PINE_TWIG", 0L));
     }
 
     @Test
@@ -207,10 +208,10 @@ class HomesteadEngineTest {
                 Map.of("BEAN_MEAL", 100L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
-        long saved = extras("COOK_RICE", 0, n, 1, 5000, HomesteadEngine.SALT_SAVE, 0);
         assertTrue(n > 0);
-        assertEquals(n - saved, r.consumed().getOrDefault("BEAN_MEAL", 0L));
-        assertEquals(n, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(consumedUnits("COOK_RICE", 2, n, 5000),
+                r.consumed().getOrDefault("BEAN_MEAL", 0L));
+        assertEquals(2 * n, r.gained().getOrDefault("RICE_MEAL", 0L), "每次产 2 份饭");
     }
 
     @Test
@@ -219,11 +220,11 @@ class HomesteadEngineTest {
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 10000, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
-                Map.of("BEAN_MEAL", 10L), bonus);
+                Map.of("BEAN_MEAL", 20L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
-        assertEquals(5, r.completions(), "10 份材料刚好做 5 次、每次两遍");
-        assertEquals(10, r.gained().getOrDefault("RICE_MEAL", 0L));
-        assertEquals(10, r.consumed().getOrDefault("BEAN_MEAL", 0L));
+        assertEquals(5, r.completions(), "每次两遍共扣 4 份,20 份刚好 5 次");
+        assertEquals(20, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(20, r.consumed().getOrDefault("BEAN_MEAL", 0L));
         assertEquals(HomesteadEngine.xpFor(CONTENT.action("COOK_RICE").xp(), 0) * 10, r.xpGained());
     }
 
@@ -235,9 +236,9 @@ class HomesteadEngineTest {
                 CONTENT.action("COOK_RICE"), 1, 0, 0, 0, T0, T0 + 60_000,
                 Map.of("BEAN_MEAL", 3L), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
-        assertEquals(2, r.completions(), "3 份材料:第一次两遍(2 份),第二次只剩一遍(1 份)");
-        assertEquals(3, r.gained().getOrDefault("RICE_MEAL", 0L));
-        assertEquals(3, r.consumed().getOrDefault("BEAN_MEAL", 0L));
+        assertEquals(1, r.completions(), "每次两遍要 4 份,3 份只够一遍,第二次做不成");
+        assertEquals(2, r.gained().getOrDefault("RICE_MEAL", 0L));
+        assertEquals(2, r.consumed().getOrDefault("BEAN_MEAL", 0L));
     }
 
     @Test
@@ -291,7 +292,7 @@ class HomesteadEngineTest {
                 new ActionDef.RareDrop("PINE_RESIN", 1, 320, 0, 0.0), 3000));
         ActionDef pityAction = new ActionDef(
                 "TEST_PITY", "WOOD", "试掷", "Pity Test", 1, 3, 6,
-                List.of(), List.of(new ActionDef.ItemAmount("PINE_TWIG", 1)),
+                List.of(), List.of(ActionDef.ItemAmount.of("PINE_TWIG", 1)),
                 null, List.of(pityRare), null, null, null, 0);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 new HomesteadEngine.SettleInput(pityAction, 1, 0, 0, 0, T0, T0 + 18_000, Map.of()),
@@ -374,10 +375,10 @@ class HomesteadEngineTest {
     void pendingXpIsPromotedEvenWithNoElapsedTime() {
         // 存档里经验已够但等级没推上去(旧内容曲线变更等):结算先补升级,再按新等级算
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 1, 60, 0, 0, 0, 0, Map.of()), CONTENT);
+                in("PICK_TWIG", 1, 216, 0, 0, 0, 0, Map.of()), CONTENT);
         assertEquals(0, r.completions());
         assertEquals(2, r.levelAfter());
-        assertEquals(10, r.xpAfter());
+        assertEquals(1, r.xpAfter());
     }
 
     @Test
@@ -415,7 +416,8 @@ class HomesteadEngineTest {
         assertTrue(r.stopped());
         assertEquals(0, r.progressMs());
         assertEquals(4_000, r.leftoverMs());
-        assertEquals(2L, r.gained().getOrDefault("PINE_TWIG", 0L));
+        assertEquals(gatherPieces("PICK_TWIG", "PINE_TWIG", 2, 0),
+                r.gained().getOrDefault("PINE_TWIG", 0L));
     }
 
     @Test
@@ -437,6 +439,47 @@ class HomesteadEngineTest {
         assertEquals(2, r.completions());
         assertEquals(HomesteadConst.STOP_TIMES, r.stopReason());
         assertEquals(6_500, r.leftoverMs());
+    }
+
+    /** 与引擎同口径:普通采集 n 次该产物的总件数(区间掷点 + 多收加成) */
+    private static long gatherPieces(String actionCode, String item, long upto, int yieldBp) {
+        int hash = HomesteadEngine.actionHash(actionCode);
+        ActionDef.ItemAmount out = CONTENT.action(actionCode).yields().stream()
+                .filter(one -> one.item().equals(item)).findFirst().orElseThrow();
+        long sum = 0;
+        for (long seq = 1; seq <= upto; seq++) {
+            long baseRoll = HomesteadEngine.roll(0, hash, seq - 1);
+            long base = HomesteadEngine.rollQty(out, baseRoll, 0);
+            sum += base + HomesteadEngine.extraUnits(base, yieldBp, baseRoll, HomesteadEngine.SALT_YIELD, 0);
+        }
+        return sum;
+    }
+
+    /** 与引擎同口径:地区采集 n 次的逐件产出(等权抽池 + 该件区间) */
+    private static Map<String, Long> zoneGain(String actionCode, long upto) {
+        int hash = HomesteadEngine.actionHash(actionCode);
+        List<ActionDef.ItemAmount> yields = CONTENT.action(actionCode).yields();
+        Map<String, Long> out = new java.util.HashMap<>();
+        for (long seq = 1; seq <= upto; seq++) {
+            long baseRoll = HomesteadEngine.roll(0, hash, seq - 1);
+            int pick = (int) Long.remainderUnsigned(
+                    HomesteadEngine.derived(baseRoll, HomesteadEngine.SALT_ZONE, 0), yields.size());
+            ActionDef.ItemAmount one = yields.get(pick);
+            out.merge(one.item(), HomesteadEngine.rollQty(one, baseRoll, 0), Long::sum);
+        }
+        return out;
+    }
+
+    /** 与引擎同口径:某动作 n 次完成按节约加成实扣的材料件数(单输入动作) */
+    private static long consumedUnits(String actionCode, long qty, long upto, int saveBp) {
+        int hash = HomesteadEngine.actionHash(actionCode);
+        long sum = 0;
+        for (long seq = 1; seq <= upto; seq++) {
+            long baseRoll = HomesteadEngine.roll(0, hash, seq - 1);
+            long saved = HomesteadEngine.extraUnits(qty, saveBp, baseRoll, HomesteadEngine.SALT_SAVE, 0);
+            sum += qty - saved;
+        }
+        return sum;
     }
 
     /** 与引擎同口径:逐次完成时某条产出多出的件数合计(seq 从 1 数到 upto) */
@@ -470,9 +513,8 @@ class HomesteadEngineTest {
         ActionDef zone = CONTENT.action("ZONE_WOOD_T1");
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT);
-        // 与同阶单采同耗时同经验:件数只看时间,不因「扫一片」变多
-        long total = r.gained().values().stream().mapToLong(Long::longValue).sum();
-        assertEquals(r.completions(), total, "一次完成只出一件");
+        // 与同阶单采同耗时同经验:每次完成从池里取一件,数量按该件的区间
+        assertEquals(zoneGain(zone.code(), r.completions()), r.gained(), "每次完成记一件抽取,数量按区间");
         assertTrue(r.gained().keySet().stream().allMatch(code ->
                 zone.yields().stream().anyMatch(m -> m.item().equals(code))), "只能出候选池里的东西");
         assertTrue(r.gained().keySet().stream().noneMatch(code -> CONTENT.item(code).rareDrop()), "地区不掉稀有");
@@ -492,8 +534,9 @@ class HomesteadEngineTest {
                 in("ZONE_WOOD_T1", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
         HomesteadEngine.SettleResult single = HomesteadEngine.settle(
                 in("PICK_MULBERRY_BRANCH", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
-        assertEquals(single.completions(), zone.completions(), "地区不能比单采更快");
-        assertEquals(zone.completions(), zone.gained().values().stream().mapToLong(Long::longValue).sum());
+        assertEquals(single.completions(), zone.completions(), "地区不能比单采更慢");
+        assertEquals(gatherPieces("PICK_MULBERRY_BRANCH", "MULBERRY_BRANCH", single.completions(), 0),
+                single.gained().getOrDefault("MULBERRY_BRANCH", 0L), "单采按自己的区间结算");
     }
 
     private static Map<String, Long> merge(Map<String, Long> a, Map<String, Long> b) {

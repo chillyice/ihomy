@@ -12,8 +12,11 @@ import com.ihomy.homestead.content.HomesteadContent;
  */
 public final class HomesteadGearValue {
 
-    /** 各阶层参考底价(铜板),相邻阶层约 2.5 倍 */
-    private static final long[] BASE_COINS = {30, 80, 200, 500, 1_200, 3_000, 9_000, 22_000, 55_000};
+    /**
+     * 各阶层参考底价(铜板),取制造中位成本的 0.6 倍(scripts/homestead-rebalance.mjs [5])。
+     * 卖价随卖价阶梯陡增,平价卖出不能当金币生产器。
+     */
+    private static final long[] BASE_COINS = {158, 382, 1093, 10_768, 79_524, 210_562, 930_190, 4_209_869, 13_016_630};
 
     private HomesteadGearValue() {
     }

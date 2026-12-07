@@ -67,7 +67,9 @@ class HomesteadContentTest {
             assertTrue(zone.yields().size() >= 3, "地区候选池太窄:" + zone.code());
             assertTrue(zone.yields().stream().allMatch(m -> ItemDef.CAT_MATERIAL.equals(CONTENT.item(m.item()).category())),
                     "地区只产原料:" + zone.code());
-            assertTrue(zone.yields().stream().allMatch(m -> m.qty() == 1), "地区按件产出:" + zone.code());
+            assertTrue(zone.yields().stream().allMatch(m -> m.qty() >= 1 && m.maxQty() >= m.qty()),
+                    "地区继承单采区间:" + zone.code());
+            assertTrue(zone.yields().stream().anyMatch(m -> m.maxQty() > m.qty()), "地区产量应是区间:" + zone.code());
             assertEquals(HomesteadTier.LEVELS.get(tier - 1), zone.level(), zone.code());
         }
     }
@@ -351,19 +353,29 @@ class HomesteadContentTest {
         for (ToolDef tool : CONTENT.tools()) {
             var first = tool.nextStep(0).materials();
             assertEquals(2, first.size());
-            assertEquals(List.of(2L, 1L), first.stream().map(ActionDef.ItemAmount::qty).toList());
+            assertEquals(List.of(20L, 10L), first.stream().map(ActionDef.ItemAmount::qty).toList(),
+                    "T1 素材按该阶均值 ×5 放大");
             assertTrue(first.stream().allMatch(m -> starters.contains(m.item())), tool.code());
+            long previousRare = 0;
             for (int tier = 7; tier <= 9; tier++) {
                 var materials = tool.nextStep(tier - 1).materials();
-                for (String rarity : List.of("RARE", "EPIC")) {
-                    var rare = materials.stream().filter(m -> rarity.equals(CONTENT.item(m.item()).rarity())).toList();
-                    long quantity = rare.stream().mapToLong(ActionDef.ItemAmount::qty).sum();
-                    assertEquals("EPIC".equals(rarity) ? (tier == 9 ? 1 : 0) : (tier == 7 ? 1 : 2), quantity, tool.code());
-                    for (var material : rare) {
-                        int previousLevel = com.ihomy.homestead.core.HomesteadTier.LEVELS.get(tier - 2);
-                        assertTrue(CONTENT.actions().stream().anyMatch(a -> a.level() <= previousLevel
-                                && a.rares().stream().anyMatch(drop -> drop.item().equals(material.item()) && drop.expectedHours() > 0)));
+                long rareQty = materials.stream()
+                        .filter(m -> "RARE".equals(CONTENT.item(m.item()).rarity()))
+                        .mapToLong(ActionDef.ItemAmount::qty).sum();
+                assertTrue(rareQty > 0 && rareQty >= previousRare, "稀有素材随阶不减:" + tool.code());
+                previousRare = rareQty;
+                long epicKinds = materials.stream()
+                        .filter(m -> "EPIC".equals(CONTENT.item(m.item()).rarity())).count();
+                assertEquals(tier == 9 ? 1 : 0, epicKinds, tool.code());
+                for (var material : materials) {
+                    String rarity = CONTENT.item(material.item()).rarity();
+                    if (!"RARE".equals(rarity) && !"EPIC".equals(rarity)) {
+                        continue;
                     }
+                    int previousLevel = HomesteadTier.LEVELS.get(tier - 2);
+                    assertTrue(CONTENT.actions().stream().anyMatch(a -> a.level() <= previousLevel
+                                    && a.rares().stream().anyMatch(drop -> drop.item().equals(material.item())
+                                    && drop.expectedHours() > 0)), material.item());
                 }
             }
         }
@@ -573,8 +585,8 @@ class HomesteadContentTest {
         assertEquals(start + 10 * day, CONTENT.constructionSchedule(9).constructionAt(start));
         assertEquals(start + 31 * day, CONTENT.constructionSchedule(9).finishAt(start));
         var step = CONTENT.building("LUMBER_YARD").nextStep(9);
-        assertEquals(1403360L, step.coins());
-        assertEquals(Map.of("AGARWOOD", 120L, "SUNKEN_WOOD", 160L, "TIMBER_TRUSS", 12L, "IRON_BRACKET", 18L),
+        assertEquals(4054824L, step.coins());
+        assertEquals(Map.of("AGARWOOD", 4200L, "SUNKEN_WOOD", 4400L, "TIMBER_TRUSS", 240L, "IRON_BRACKET", 360L),
                 step.materials().stream().collect(java.util.stream.Collectors.toMap(ActionDef.ItemAmount::item, ActionDef.ItemAmount::qty)));
         for (BuildingDef site : CONTENT.buildings()) {
             for (int level = 0; level < site.maxLevel(); level++) {
@@ -712,8 +724,8 @@ class HomesteadContentTest {
 
     @Test
     void recipeAccessRequiresAReachableSourceEvenWhenRecipesFormACycle() {
-        var left = new ActionDef("LEFT", "MILL", "", "", 1, 5, 8, List.of(new ActionDef.ItemAmount("B", 1)),
-                List.of(new ActionDef.ItemAmount("A", 1)), null, null, null, null, null, null);
+        var left = new ActionDef("LEFT", "MILL", "", "", 1, 5, 8, List.of(ActionDef.ItemAmount.of("B", 1)),
+                List.of(ActionDef.ItemAmount.of("A", 1)), null, null, null, null, null, null);
         var right = new ActionDef("RIGHT", "MILL", "", "", 1, 5, 8, left.yields(), left.inputs(),
                 null, null, null, null, null, null);
         var late = new ActionDef("LATE", "FARM", "", "", 13, 5, 8, null, left.inputs(),

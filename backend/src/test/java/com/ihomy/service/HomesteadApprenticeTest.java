@@ -93,8 +93,8 @@ class HomesteadApprenticeTest {
         service.state(USER, 1L);
 
         Map<String, Long> pending = readPending(row);
-        // 12 小时 × 40% = 1728 万毫秒,除以捡松枝 3 秒 = 5760 次;超出 12 小时的部分丢弃
-        assertEquals(5760L, pending.get("PINE_TWIG"));
+        // 12 小时 × 40% = 1728 万毫秒,除以捡松枝 3 秒 = 5760 次;每次按区间 1–3 的均值 2 件记料
+        assertEquals(11_520L, pending.get("PINE_TWIG"));
         assertTrue(row.getLastSettleAt().isAfter(LocalDateTime.now().minusMinutes(1)),
                 "锚点推进到此刻,溢出的时长不再补发");
         verify(apprentices).updateById(row);

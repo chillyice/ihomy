@@ -383,7 +383,7 @@ public class HomesteadContent {
             throw new IllegalStateException("采集地区没有对应技能的动作: " + zone.code());
         }
         ActionDef template = null;
-        Map<String, Long> pool = new LinkedHashMap<>();
+        Map<String, ActionDef.ItemAmount> pool = new LinkedHashMap<>();
         for (ActionDef action : candidates) {
             if (HomesteadTier.of(action.level()) != zone.tier() || action.consumesMaterials() || action.battle() != null) {
                 continue;
@@ -392,14 +392,14 @@ public class HomesteadContent {
                 template = action;
             }
             for (ActionDef.ItemAmount out : action.yields()) {
-                pool.putIfAbsent(out.item(), 1L);
+                // 继承单采的区间产量(qty/qty_max),地区只是等权换池子,不改每件数量
+                pool.putIfAbsent(out.item(), out);
             }
         }
         if (template == null) {
             throw new IllegalStateException("采集地区缺少同阶野外动作: " + zone.code());
         }
-        List<ActionDef.ItemAmount> items = new ArrayList<>(pool.size());
-        pool.keySet().forEach(code -> items.add(new ActionDef.ItemAmount(code, 1)));
+        List<ActionDef.ItemAmount> items = new ArrayList<>(pool.values());
         return new ActionDef(zone.code(), zone.skill(), zone.name(), zone.nameEn(),
                 template.level(), template.seconds(), template.xp(), List.of(), List.copyOf(items),
                 null, null, null, null, null, 0);
@@ -1975,6 +1975,10 @@ public class HomesteadContent {
             }
             if (amount.qty() < 1) {
                 throw new IllegalStateException("homestead content 非法:" + where + " 数量非法 " + amount.qty());
+            }
+            if (amount.maxQty() < amount.qty()) {
+                throw new IllegalStateException("homestead content 非法:" + where + " 区间非法 "
+                        + amount.qty() + "–" + amount.maxQty());
             }
         }
     }

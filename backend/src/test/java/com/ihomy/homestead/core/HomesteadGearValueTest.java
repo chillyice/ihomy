@@ -16,10 +16,10 @@ class HomesteadGearValueTest {
 
     @Test
     void basePriceRisesWithTierAndClampsAtBothEnds() {
-        assertEquals(30L, HomesteadGearValue.baseCoins(1));
-        assertEquals(55_000L, HomesteadGearValue.baseCoins(9));
-        assertEquals(30L, HomesteadGearValue.baseCoins(0), "低于一阶按一阶");
-        assertEquals(55_000L, HomesteadGearValue.baseCoins(12), "超出九阶按九阶");
+        assertEquals(158L, HomesteadGearValue.baseCoins(1));
+        assertEquals(13_016_630L, HomesteadGearValue.baseCoins(9));
+        assertEquals(158L, HomesteadGearValue.baseCoins(0), "低于一阶按一阶");
+        assertEquals(13_016_630L, HomesteadGearValue.baseCoins(12), "超出九阶按九阶");
         for (int tier = 2; tier <= 9; tier++) {
             assertTrue(HomesteadGearValue.baseCoins(tier) > HomesteadGearValue.baseCoins(tier - 1), "阶层越高底价越高");
         }
@@ -27,14 +27,14 @@ class HomesteadGearValueTest {
 
     @Test
     void qualityAndEnhanceScaleTheTierBase() {
-        assertEquals(55_000L, HomesteadGearValue.sellValue(CONTENT, 9, "COMMON", 0));
+        assertEquals(13_016_630L, HomesteadGearValue.sellValue(CONTENT, 9, "COMMON", 0));
         // 传说 = 1.7×(与效果同一张品质表)
-        assertEquals(93_500L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 0));
-        assertEquals(174_845L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 10));
-        assertEquals(374_000L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 20));
+        assertEquals(22_128_271L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 0));
+        assertEquals(41_379_866L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 10));
+        assertEquals(88_513_084L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 20));
         // 强化越界按内容表上限;未知品质按普通
-        assertEquals(374_000L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 99));
-        assertEquals(55_000L, HomesteadGearValue.sellValue(CONTENT, 9, "NOPE", 0));
+        assertEquals(88_513_084L, HomesteadGearValue.sellValue(CONTENT, 9, "LEGENDARY", 99));
+        assertEquals(13_016_630L, HomesteadGearValue.sellValue(CONTENT, 9, "NOPE", 0));
     }
 
     @Test
