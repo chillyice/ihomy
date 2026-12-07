@@ -5205,9 +5205,9 @@
       "xp": 462,
       "yields": [
         {
-          "item": "DRAGON_GRASS",
-          "qty": 2,
-          "qty_max": 6
+          "item": "LOTUS_FIBER",
+          "qty": 5,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -5235,9 +5235,9 @@
       "xp": 624,
       "yields": [
         {
-          "item": "DRAGON_GRASS",
-          "qty": 2,
-          "qty_max": 6
+          "item": "LOTUS_FIBER",
+          "qty": 5,
+          "qty_max": 11
         }
       ],
       "rares": [
@@ -9447,9 +9447,9 @@
       "xp": 462,
       "yields": [
         {
-          "item": "STAR_CORE_STONE",
-          "qty": 4,
-          "qty_max": 8
+          "item": "TUNGSTEN_ORE",
+          "qty": 5,
+          "qty_max": 9
         }
       ],
       "rares": [
@@ -9477,9 +9477,9 @@
       "xp": 624,
       "yields": [
         {
-          "item": "STAR_CORE_STONE",
-          "qty": 4,
-          "qty_max": 8
+          "item": "TUNGSTEN_ORE",
+          "qty": 5,
+          "qty_max": 9
         }
       ],
       "rares": [
