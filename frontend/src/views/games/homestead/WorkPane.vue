@@ -1,7 +1,7 @@
 <template>
   <div class="work-directory">
     <template v-if="picker">
-      <!-- 拆解:左边虚线方框挑稀有物,右边操作卡常驻,点完直接开工,不再弹窗 -->
+      <!-- 拆解:左边虚线方框挑稀有物,点一件后弹窗看拆解详情并开工 -->
       <div v-if="pickerRows.length" class="hs-service">
         <ItemPicker
           :model-value="chosen"
@@ -10,77 +10,7 @@
           :groups="pickerGroups"
           @update:model-value="openWork"
         />
-        <div v-if="row" class="hs-inspector">
-          <h3>{{ row.name }}</h3>
-          <p class="work-metrics">
-            <el-icon aria-hidden="true"><Timer /></el-icon>
-            {{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
-          </p>
-          <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
-          <div class="work-res">
-            <section v-if="row.inputs.length" class="work-res-block">
-              <h3>{{ $t('games.homestead.preparation.consume') }}</h3>
-              <button
-                v-for="need in row.inputs"
-                :key="'in:' + need.item"
-                type="button"
-                class="work-res-row"
-                :class="{ 'is-short': need.have < need.qty }"
-                @click="$emit('inspect', need.item)"
-              >
-                <span class="work-res-art" aria-hidden="true">
-                  <MaterialIcon v-if="materialArt[need.item]" :code="need.item" />
-                  <el-icon v-else><Box /></el-icon>
-                </span>
-                <span class="work-res-name">{{ need.name }}</span>
-                <b>{{ need.have }} / {{ need.qty }}</b>
-              </button>
-            </section>
-            <section v-if="gainRows.length" class="work-res-block">
-              <h3>{{ $t('games.homestead.preparation.gain') }}</h3>
-              <button
-                v-for="gain in gainRows"
-                :key="gain.key"
-                type="button"
-                class="work-res-row"
-                :class="{ 'is-rare': gain.rare }"
-                @click="$emit('inspect', gain.item)"
-              >
-                <span class="work-res-art" aria-hidden="true">
-                  <MaterialIcon v-if="materialArt[gain.item]" :code="gain.item" />
-                  <el-icon v-else><Box /></el-icon>
-                </span>
-                <span class="work-res-name">{{ gain.name }}</span>
-                <b>{{ gain.value }}</b>
-              </button>
-            </section>
-          </div>
-          <p v-if="preview" class="work-estimate">
-            {{
-              $t('games.homestead.preparation.rates', {
-                xp: preview.xpPerHour,
-                qty: preview.outputPerHour,
-                pct: (preview.saveBp || 0) / 100,
-              })
-            }}
-          </p>
-          <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
-            {{ $t('games.homestead.preparation.retry') }}
-          </button>
-          <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
-          <div class="action-buttons">
-            <button
-              type="button"
-              class="hs-card-go"
-              :class="{ 'is-stop': row.current }"
-              :disabled="busy || (!row.current && row.state !== 'READY')"
-              @click="perform(row.current ? 'STOP' : 'START')"
-            >
-              {{ row.current ? $t('games.homestead.stop') : $t('games.homestead.start') }}
-            </button>
-          </div>
-        </div>
-        <div v-else class="hs-inspector is-idle">
+        <div class="hs-inspector is-idle">
           <h3>{{ $t('games.homestead.picker.idleTitle') }}</h3>
           <p class="hs-empty">{{ $t('games.homestead.picker.recycleHint') }}</p>
           <div class="action-buttons">
@@ -158,7 +88,7 @@
       </div>
     </div>
 
-    <ActionDialog v-if="!picker" v-model="isOpen" :title="row?.name || ''">
+    <ActionDialog v-model="isOpen" :title="row?.name || ''">
       <template v-if="row">
         <div class="work-brief">
           <p class="work-metrics">
@@ -167,9 +97,9 @@
           </p>
           <small class="work-level">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</small>
           <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
-          <div class="work-fields">
+          <div v-if="!picker" class="work-fields">
             <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
-            <label v-if="!picker" class="work-runs">
+            <label class="work-runs">
               <span>{{ $t('games.homestead.queue.times') }}</span>
               <input
                 :value="runTimes"
@@ -391,8 +321,8 @@ function openWork(code) {
   chosen.value = code
   runTimes.value = ''
   loadoutIndex.value = null
-  // 拆解页是内联操作卡,选中即展开,不再弹对话框
-  isOpen.value = !props.picker
+  // 工作/拆解都点开即弹详情:拆解那栏照样用同一个 ActionDialog,不再在页内摊开操作卡
+  isOpen.value = true
 }
 async function perform(operation) {
   const code = row.value?.code

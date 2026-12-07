@@ -1833,7 +1833,7 @@ export default {
         choose: '选择物品（可操作 {n} 件）',
         idleTitle: '先在上面挑一件',
         itemHint: '点虚线方框里的物品，这里会列出消耗、产出和开工按钮。',
-        recycleHint: '点虚线方框里的物品，这里直接显示拆解消耗与开工按钮。',
+        recycleHint: '点虚线方框里的稀有物，会弹窗显示拆解消耗、产出与开工按钮。',
         enhanceIdle: '先挑一件工具或装备',
         enhanceHint: '点上面的虚线方框，强化按钮和材料消耗会显示在这里。',
         enhanceStart: '开始强化',
