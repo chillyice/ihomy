@@ -1,7 +1,9 @@
 package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
+import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.QuestBoard;
 import org.junit.jupiter.api.Test;
 
@@ -778,5 +780,32 @@ class HomesteadContentTest {
         assertNull(CONTENT.gear("NOPE"));
         assertNull(CONTENT.building("NOPE"));
         assertEquals(0, CONTENT.sellPrice("NOPE"));
+    }
+
+    @Test
+    void serviceXpKeepsTheSameHourlyPaceAsTimedWork() {
+        // 服务工作位和挂机动作抢同一个位置:单件经验 × 单件秒数 应还原成该档计时技能的中位 xp/小时
+        int[] expected = {7_200, 9_360, 12_150, 15_055, 18_000, 21_600, 25_200, 28_800, 33_800};
+        for (int tier = 1; tier <= expected.length; tier++) {
+            assertEquals(expected[tier - 1], CONTENT.timedXpPerHour(tier), "第 " + tier + " 阶计时技能中位");
+            for (String kind : List.of(HomesteadTrade.CONVERT, HomesteadTrade.TRADE,
+                    HomesteadTrade.ENHANCE, HomesteadServiceTime.SALVAGE)) {
+                long xp = CONTENT.serviceXpPerItem(kind, tier);
+                long seconds = HomesteadServiceTime.baseMs(kind, tier) / 1000;
+                double rate = xp * 3600.0 / seconds;
+                double bound = 1800.0 / seconds + 1;
+                assertTrue(Math.abs(rate - expected[tier - 1]) <= bound,
+                        kind + " 第 " + tier + " 档单件 " + xp + " 经验、" + seconds + "s,折 " + Math.round(rate)
+                                + " xp/h,应贴住计时技能 " + expected[tier - 1]);
+            }
+        }
+        assertEquals(10L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 1));
+        assertEquals(244L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 9));
+        assertEquals(469L, CONTENT.serviceXpPerItem(HomesteadTrade.ENHANCE, 9), "强化一手 50s,按九档中位折算");
+        // 档位越界按首/末档
+        assertEquals(10L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 0));
+        assertEquals(244L, CONTENT.serviceXpPerItem(HomesteadTrade.CONVERT, 12));
+        assertEquals(7_200, CONTENT.timedXpPerHour(0));
+        assertEquals(33_800, CONTENT.timedXpPerHour(99));
     }
 }

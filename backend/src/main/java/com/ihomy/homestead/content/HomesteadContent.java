@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadProfessions;
+import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -39,6 +40,8 @@ public class HomesteadContent {
 
     private final int maxLevel;
     private final int[] xpToNext;
+    /** 九个阶位的计时技能 xp/小时中位:服务技能的单件经验按同一节奏折算 */
+    private final int[] timedXpPerHour;
     private final List<SkillDef> skills;
     private final List<ProfessionDef> professions;
     private final List<BattleDifficulty> difficulties;
@@ -115,6 +118,7 @@ public class HomesteadContent {
             rawItems = List.copyOf(rawItems);
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
+            this.timedXpPerHour = computeTimedXpPerHour(rawActions, skillsFile.skills());
             if (zonesFile.gatherActions() != null) {
                 rawActions.addAll(zonesFile.gatherActions());
             }
@@ -417,6 +421,49 @@ public class HomesteadContent {
             }
         }
         return Map.copyOf(map);
+    }
+
+    /**
+     * 九个阶位的计时技能 xp/小时中位:每门计时技能取「该级已解锁的最后一个动作」的 xp÷秒,再对 16 门取中位。
+     * 口径与 scripts/homestead-rebalance.mjs 的 medianRate 一致(那里正是这样定 xp_to_next)。
+     * 服务门与战斗动作不参与——服务技能正是拿这张表反推自己的单件经验。
+     */
+    private static int[] computeTimedXpPerHour(List<ActionDef> actions, List<SkillDef> skills) {
+        Map<String, List<ActionDef>> bySkill = new LinkedHashMap<>();
+        for (ActionDef action : actions) {
+            bySkill.computeIfAbsent(action.skill(), code -> new ArrayList<>()).add(action);
+        }
+        int[] out = new int[HomesteadTier.LEVELS.size()];
+        for (int tier = 1; tier <= out.length; tier++) {
+            int level = HomesteadTier.LEVELS.get(tier - 1);
+            List<Double> rates = new ArrayList<>();
+            for (SkillDef skill : skills) {
+                if (SkillDef.KIND_SERVICE.equals(skill.kind())) {
+                    continue;
+                }
+                List<ActionDef> list = bySkill.get(skill.code());
+                if (list == null) {
+                    continue;
+                }
+                ActionDef picked = null;
+                for (ActionDef action : list) {
+                    if (action.level() <= level && action.seconds() > 0 && action.xp() > 0) {
+                        picked = action;
+                    }
+                }
+                if (picked != null) {
+                    rates.add(picked.xp() * 3600.0 / picked.seconds());
+                }
+            }
+            if (rates.isEmpty()) {
+                throw new IllegalStateException("homestead content 非法:第 " + tier + " 阶没有可挂机动作,无法折算服务经验");
+            }
+            rates.sort(Double::compare);
+            int mid = rates.size() / 2;
+            double median = rates.size() % 2 == 1 ? rates.get(mid) : (rates.get(mid - 1) + rates.get(mid)) / 2;
+            out[tier - 1] = (int) Math.round(median);
+        }
+        return out;
     }
 
     /** 校验引用、门槛、生产链、装备档位、探险及商店。 */
@@ -2023,6 +2070,22 @@ public class HomesteadContent {
     /** 从 level 升到 level+1 所需经验;已满级返回 0 */
     public int xpForNextLevel(int level) {
         return level >= 1 && level <= xpToNext.length ? xpToNext[level - 1] : 0;
+    }
+
+    /** 该阶计时技能(不含服务门与战斗)的挂机 xp/小时中位 */
+    public int timedXpPerHour(int tier) {
+        int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;
+        return timedXpPerHour[index];
+    }
+
+    /**
+     * 服务技能的单件经验:与该阶计时技能同 xp/小时——服务工作位和挂机动作抢同一个位置,按同工同酬折算。
+     * 只给「一件成功」的基准,失败按多少比例由调用方定(换物/换钱一半、强化四成)。
+     */
+    public long serviceXpPerItem(String kind, int tier) {
+        int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;
+        long seconds = Math.max(1L, HomesteadServiceTime.baseMs(kind, index + 1) / 1000L);
+        return Math.max(1L, Math.round(seconds * timedXpPerHour[index] / 3600.0));
     }
 
     public List<ProfessionDef> professions() {

@@ -983,8 +983,9 @@ public class HomesteadService {
         } else if (!success && !protection.items().isEmpty()) {
             applyItems(profile, Map.of(), protection.items());
         }
+        long unitExperience = content.serviceXpPerItem(HomesteadTrade.ENHANCE, tier);
         grantServiceExperience(profile, skillOf(profile, HomesteadTrade.ENHANCE),
-                serviceXp(profile, HomesteadTrade.ENHANCE, success ? 30 : 12));
+                serviceXp(profile, HomesteadTrade.ENHANCE, success ? unitExperience : unitExperience * 2 / 5));
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - cost.coins()));
         stat.setAttemptSeq(seq);
         stat.setTotalAttempts(nz(stat.getTotalAttempts()) + 1);
@@ -5036,7 +5037,7 @@ public class HomesteadService {
         profile.player.setCoins(clampCoins(coins - fee * batch));
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.CONVERT, tier, successes);
         recordServiceAttempts(stat, batch, failed);
-        long unitExperience = tier * 8L + 4;
+        long unitExperience = content.serviceXpPerItem(HomesteadTrade.CONVERT, tier);
         long xp = serviceXp(profile, HomesteadTrade.CONVERT, unitExperience * successes + unitExperience / 2 * failed);
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "gained", gained);
@@ -5085,7 +5086,8 @@ public class HomesteadService {
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.TRADE, tier, batch);
         recordServiceAttempts(stat, batch, misses);
-        long xp = serviceXp(profile, HomesteadTrade.TRADE, Math.clamp(coins / 50, 1, 200));
+        long unitExperience = content.serviceXpPerItem(HomesteadTrade.TRADE, tier);
+        long xp = serviceXp(profile, HomesteadTrade.TRADE, unitExperience * hits + unitExperience / 2 * misses);
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "consumed", Map.of(itemCode, (long) batch));
         addSummaryCounts(summary, "finds", finds);
@@ -5329,7 +5331,8 @@ public class HomesteadService {
             return qty + extra / 10000 + (Long.remainderUnsigned(roll, 10000) < extra % 10000 ? 1 : 0);
         });
         applyItems(profile, gained, Map.of());
-        long xp = serviceXp(profile, "SALVAGE", HomesteadTier.of(def.requireLevel()) * 10L);
+        long xp = serviceXp(profile, "SALVAGE",
+                content.serviceXpPerItem("SALVAGE", HomesteadTier.of(def.requireLevel())));
         grantServiceExperience(profile, skillOf(profile, "SALVAGE"), xp);
         gearMapper.deleteById(row.getId());
         profile.gear.remove(row);
