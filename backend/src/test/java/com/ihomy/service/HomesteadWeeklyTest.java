@@ -3,6 +3,7 @@ package com.ihomy.service;
 import com.ihomy.common.BizException;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadWeekly;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.QuestBoard;
@@ -76,7 +77,7 @@ class HomesteadWeeklyTest {
         assertEquals(60, wood.get("target"));
         assertEquals(0, wood.get("progress"));
         assertEquals(false, wood.get("claimed"));
-        assertEquals(320, wood.get("xp"));
+        assertEquals(1080, wood.get("xp"), "1 级砍木 6 经验 × 60 次 × 3");
         var enhance = row(rows, "ENHANCE");
         assertEquals(20, enhance.get("target"));
     }
@@ -131,9 +132,50 @@ class HomesteadWeeklyTest {
         @SuppressWarnings("unchecked")
         var receipt = (Map<String, Object>) out.get("weeklyClaim");
         assertEquals("WOOD", receipt.get("skill"));
-        assertEquals(320, receipt.get("xp"));
+        assertEquals(1080, receipt.get("xp"));
         assertEquals(2, receipt.get("crystal"));
         assertEquals("WOOD_RARE_PRIMER", receipt.get("item"), "P8 起周常带回本门稀有引子");
+    }
+
+    @Test
+    void weeklyExperienceScalesWithTheSkillLevel() {
+        HomesteadSkill wood = new HomesteadSkill();
+        wood.setUserId(USER);
+        wood.setSkillCode("WOOD");
+        wood.setLevel(62);
+        wood.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(wood));
+        assertEquals(114, content.timedXpAt("WOOD", 62), "62 级解锁的砍木动作单件 114 经验");
+        long want = 60L * 114L * 3;
+
+        var view = weeklyView(service.state(USER, 1L));
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        assertEquals(want, ((Number) row(rows, "WOOD").get("xp")).longValue(), "周常按当前等级的单件经验 × 目标次数 × 3");
+
+        stubSeed("WOOD", 60, 60, 0);
+        var out = service.claimWeekly(USER, 1L, "WOOD", null);
+        @SuppressWarnings("unchecked")
+        var receipt = (Map<String, Object>) out.get("weeklyClaim");
+        assertEquals(want, ((Number) receipt.get("xp")).longValue(), "领取回执与页面同一口径");
+    }
+
+    @Test
+    void serviceWeekliesAlsoUseTheSameHourlyPace() {
+        HomesteadSkill enhance = new HomesteadSkill();
+        enhance.setUserId(USER);
+        enhance.setSkillCode("ENHANCE");
+        enhance.setLevel(62);
+        enhance.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(enhance));
+        long perUnit = content.serviceXpPerItem("ENHANCE", 6);
+
+        var view = weeklyView(service.state(USER, 1L));
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) view.get("rows");
+        // 强化周常目标 20 手
+        assertEquals(20L * perUnit * 3, ((Number) row(rows, "ENHANCE").get("xp")).longValue(),
+                "服务门周常走同工同酬的单件经验");
     }
 
     @Test

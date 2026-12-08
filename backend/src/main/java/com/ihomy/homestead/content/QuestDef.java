@@ -143,8 +143,9 @@ public final class QuestDef {
     }
 
     /**
-     * 技能周常(第四轮 §8 E):每门技能每周一单,目标次数与奖励配在内容里,
-     * 进度由动作/服务结算累加,周一零点按 ISO 周键换周。
+     * 技能周常(第四轮 §8 E):每门技能每周一单,目标次数配在内容里,进度由动作/服务结算累加,
+     * 周一零点按 ISO 周键换周。xp 只当保底下限——V17.7 起经验按「目标次数 × 本门单件经验 × 3」
+     * 在 HomesteadService 里随当前等级折算,内容不再写绝对值。
      * item 是本门技能的稀有引子(11 门采集/加工有,其余为 null),crystal 是固定奖励的任务水晶数。
      */
     @JsonIgnoreProperties(ignoreUnknown = true)

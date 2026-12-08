@@ -42,6 +42,8 @@ public class HomesteadContent {
     private final int[] xpToNext;
     /** 九个阶位的计时技能 xp/小时中位:服务技能的单件经验按同一节奏折算 */
     private final int[] timedXpPerHour;
+    /** 每门计时技能九个阶位「该级已解锁的最后一个动作」:周常奖励与中位 xp/小时共用同一份取法 */
+    private final Map<String, TierAction[]> timedPace;
     private final List<SkillDef> skills;
     private final List<ProfessionDef> professions;
     private final List<BattleDifficulty> difficulties;
@@ -118,7 +120,8 @@ public class HomesteadContent {
             rawItems = List.copyOf(rawItems);
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
-            this.timedXpPerHour = computeTimedXpPerHour(rawActions, skillsFile.skills());
+            this.timedPace = computeTimedPace(rawActions, skillsFile.skills());
+            this.timedXpPerHour = computeTimedXpPerHour(timedPace);
             if (zonesFile.gatherActions() != null) {
                 rawActions.addAll(zonesFile.gatherActions());
             }
@@ -423,36 +426,58 @@ public class HomesteadContent {
         return Map.copyOf(map);
     }
 
+    /** 某一阶位该计时技能「该级已解锁的最后一个动作」:服务兑换率与周常委托都按它算,口径只此一份 */
+    private record TierAction(long xp, long seconds) {
+        double perHour() {
+            return xp * 3600.0 / seconds;
+        }
+    }
+
     /**
-     * 九个阶位的计时技能 xp/小时中位:每门计时技能取「该级已解锁的最后一个动作」的 xp÷秒,再对 16 门取中位。
-     * 口径与 scripts/homestead-rebalance.mjs 的 medianRate 一致(那里正是这样定 xp_to_next)。
-     * 服务门与战斗动作不参与——服务技能正是拿这张表反推自己的单件经验。
+     * 每门计时技能九个阶位的代表动作:取「该级已解锁的最后一个动作」(seconds&gt;0 且 xp&gt;0)。
+     * 该阶还没有动作的门留 null,由调用方按「该阶无动作」处理。
      */
-    private static int[] computeTimedXpPerHour(List<ActionDef> actions, List<SkillDef> skills) {
+    private static Map<String, TierAction[]> computeTimedPace(List<ActionDef> actions, List<SkillDef> skills) {
         Map<String, List<ActionDef>> bySkill = new LinkedHashMap<>();
         for (ActionDef action : actions) {
             bySkill.computeIfAbsent(action.skill(), code -> new ArrayList<>()).add(action);
         }
-        int[] out = new int[HomesteadTier.LEVELS.size()];
-        for (int tier = 1; tier <= out.length; tier++) {
-            int level = HomesteadTier.LEVELS.get(tier - 1);
-            List<Double> rates = new ArrayList<>();
-            for (SkillDef skill : skills) {
-                if (SkillDef.KIND_SERVICE.equals(skill.kind())) {
-                    continue;
-                }
-                List<ActionDef> list = bySkill.get(skill.code());
-                if (list == null) {
-                    continue;
-                }
-                ActionDef picked = null;
+        Map<String, TierAction[]> out = new LinkedHashMap<>();
+        for (SkillDef skill : skills) {
+            // 服务门与战斗动作不参与——服务技能正是拿这张表反推自己的单件经验
+            if (SkillDef.KIND_SERVICE.equals(skill.kind())) {
+                continue;
+            }
+            List<ActionDef> list = bySkill.get(skill.code());
+            if (list == null) {
+                continue;
+            }
+            TierAction[] pace = new TierAction[HomesteadTier.LEVELS.size()];
+            for (int tier = 1; tier <= pace.length; tier++) {
+                int level = HomesteadTier.LEVELS.get(tier - 1);
                 for (ActionDef action : list) {
                     if (action.level() <= level && action.seconds() > 0 && action.xp() > 0) {
-                        picked = action;
+                        pace[tier - 1] = new TierAction(action.xp(), action.seconds());
                     }
                 }
-                if (picked != null) {
-                    rates.add(picked.xp() * 3600.0 / picked.seconds());
+            }
+            out.put(skill.code(), pace);
+        }
+        return Map.copyOf(out);
+    }
+
+    /**
+     * 九个阶位的计时技能 xp/小时中位:同一张代表动作表按档取中位。
+     * 口径与 scripts/homestead-rebalance.mjs 的 medianRate 一致(那里正是这样定 xp_to_next)。
+     */
+    private static int[] computeTimedXpPerHour(Map<String, TierAction[]> pace) {
+        int[] out = new int[HomesteadTier.LEVELS.size()];
+        for (int tier = 1; tier <= out.length; tier++) {
+            List<Double> rates = new ArrayList<>();
+            for (TierAction[] picked : pace.values()) {
+                TierAction action = picked[tier - 1];
+                if (action != null) {
+                    rates.add(action.perHour());
                 }
             }
             if (rates.isEmpty()) {
@@ -464,6 +489,25 @@ public class HomesteadContent {
             out[tier - 1] = (int) Math.round(median);
         }
         return out;
+    }
+
+    /**
+     * 某门计时技能在给定等级的单件经验(该级已解锁的最后一个动作);服务门与未知技能返回 0。
+     * 周常委托按「目标次数 × 单件经验」发奖,与 computeTimedPace 同一条「最后一个够级动作」的口径。
+     */
+    public int timedXpAt(String skillCode, int level) {
+        List<ActionDef> list = actionsBySkill.get(skillCode);
+        if (list == null) {
+            return 0;
+        }
+        long xp = 0;
+        // actionsBySkill 已按等级排序,扫到最后一个够级的就是当前可挂的最高档动作
+        for (ActionDef action : list) {
+            if (action.level() <= level && action.seconds() > 0 && action.xp() > 0) {
+                xp = action.xp();
+            }
+        }
+        return (int) xp;
     }
 
     /** 校验引用、门槛、生产链、装备档位、探险及商店。 */

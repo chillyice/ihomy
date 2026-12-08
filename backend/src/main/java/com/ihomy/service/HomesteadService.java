@@ -174,6 +174,8 @@ public class HomesteadService {
     /** 一键最优支持的追求项(对应装备加成类型) */
     private static final Set<String> AUTO_FOCUS = Set.of("SPEED", "XP", "RARE", "YIELD");
     private static final ZoneId ZONE = ZoneId.systemDefault();
+    /** 周常委托的三倍经验:同样次数的活按同档节奏给三倍,随等级/阶位自动放大 */
+    private static final int WEEKLY_XP_BONUS = 3;
 
     private final HomesteadContent content;
     private final HomesteadPlayerMapper playerMapper;
@@ -4808,6 +4810,7 @@ public class HomesteadService {
         }
         QuestDef.Weekly weekly = content.weeklyContent();
         int crystal = weekly == null ? 0 : weekly.crystal();
+        int rewardXp = weeklyExperience(profile, skill, Math.max(1, nzInt(row.getTarget())), nzInt(config.xp()));
         if (allowOp(userId, opId)) {
             Map<String, Long> gained = new LinkedHashMap<>();
             if (config.item() != null && !config.item().isBlank()) {
@@ -4819,18 +4822,31 @@ public class HomesteadService {
             if (!gained.isEmpty()) {
                 applyItems(profile, gained, Map.of());
             }
-            grantServiceExperience(profile, skillOf(profile, skill), nzInt(config.xp()));
+            grantServiceExperience(profile, skillOf(profile, skill), rewardXp);
             row.setClaimed(1);
             weeklyMapper.updateById(row);
         }
         Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
         Map<String, Object> receipt = new LinkedHashMap<>();
         receipt.put("skill", skill);
-        receipt.put("xp", nzInt(config.xp()));
+        receipt.put("xp", rewardXp);
         receipt.put("crystal", crystal);
         receipt.put("item", config.item());
         out.put("weeklyClaim", receipt);
         return out;
+    }
+
+    /**
+     * 周常经验 = 目标次数 × 本门单件经验 × 3,等于把一周的委托量按同档动作的节奏折成三倍经验:
+     * 计时技能取该级已解锁的最后一个动作,服务门取同工同酬的单件经验(V17.5),随等级与阶位自动放大;
+     * 内容里的 xp 只当下限,避免早期目标少时被三倍放大后仍低于原 320–520 的数值。
+     */
+    private int weeklyExperience(Profile profile, String skillCode, int target, int configured) {
+        HomesteadSkill skill = skillOf(profile, skillCode);
+        long perUnit = HomesteadServiceTime.supports(skillCode)
+                ? content.serviceXpPerItem(skillCode, HomesteadTier.of(skill.getLevel()))
+                : content.timedXpAt(skillCode, skill.getLevel());
+        return (int) Math.max(configured, perUnit * Math.max(1, target) * WEEKLY_XP_BONUS);
     }
 
     /** 周常页:19 门一行,进度/目标/奖励与领取状态;下一轮换周时刻也下发 */
@@ -4846,10 +4862,11 @@ public class HomesteadService {
                 HomesteadWeekly row = weeklyRow(profile, target.skill());
                 Map<String, Object> one = new LinkedHashMap<>();
                 one.put("skill", target.skill());
-                one.put("target", row == null ? target.target() : nzInt(row.getTarget()));
+                int goal = row == null ? target.target() : nzInt(row.getTarget());
+                one.put("target", goal);
                 one.put("progress", row == null ? 0 : nzInt(row.getProgress()));
                 one.put("claimed", row != null && nzInt(row.getClaimed()) != 0);
-                one.put("xp", nzInt(target.xp()));
+                one.put("xp", weeklyExperience(profile, target.skill(), Math.max(1, goal), nzInt(target.xp())));
                 one.put("item", target.item());
                 rows.add(one);
             }
