@@ -50,13 +50,14 @@
         </p>
       </section>
       <ItemPicker
-        v-model="selected"
+        :model-value="selected"
         :label="$t('games.homestead.picker.item')"
         :placeholder="$t('games.homestead.picker.choose', { n: pickCount })"
         :groups="pickerGroups"
+        @update:model-value="pickService"
       />
     </div>
-    <div v-if="item" class="hs-inspector">
+    <div v-if="item && !serviceMode" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
       <p v-if="!serviceMode && item.price > 0">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
@@ -127,14 +128,76 @@
         </button>
       </div>
     </div>
-    <!-- 还没挑物品时也留一张常驻操作卡:虚线框是选物品的地方,开工按钮不跟着选择消失 -->
-    <div v-else class="hs-inspector is-idle">
-      <h3>{{ $t('games.homestead.picker.idleTitle') }}</h3>
+    <!-- 还没挑物品时也留一张常驻操作卡:虚线框是选物品的地方,开工按钮不跟着选择消失;关掉弹窗后可从这张卡再打开 -->
+    <div v-else-if="serviceMode" class="hs-inspector is-idle">
+      <h3>{{ item ? item.name : $t('games.homestead.picker.idleTitle') }}</h3>
       <p class="hs-empty">{{ $t('games.homestead.picker.itemHint') }}</p>
       <div class="hs-item-acts">
-        <button type="button" class="hs-mini is-main" disabled>{{ $t(modeLabel(serviceMode)) }}</button>
+        <button v-if="item" type="button" class="hs-mini is-main" :disabled="busy" @click="serviceOpen = true">
+          {{ $t(modeLabel(serviceMode)) }}
+        </button>
+        <button v-else type="button" class="hs-mini is-main" disabled>{{ $t(modeLabel(serviceMode)) }}</button>
       </div>
     </div>
+    <!-- 换物/换钱:点虚线方框里的物品弹窗看详情与开工按钮,页内只留选物区 -->
+    <ActionDialog v-if="serviceMode" v-model="serviceOpen" :title="item?.name || ''">
+      <template v-if="item">
+        <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
+        <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
+        <div class="hs-item-acts">
+          <button
+            v-if="serviceMode !== 'TRADE' && item.conversionRateBp > 0"
+            type="button"
+            class="hs-mini"
+            :disabled="busy || coins < item.swapFee"
+            @click="openQty(item, 'CONVERT')"
+          >
+            {{ $t(modeLabel('CONVERT')) }}
+          </button>
+          <button
+            v-if="serviceMode !== 'CONVERT' && item.bargainRateBp > 0"
+            type="button"
+            class="hs-mini"
+            :disabled="busy"
+            @click="openQty(item, 'TRADE')"
+          >
+            {{ $t(modeLabel('TRADE')) }}
+          </button>
+        </div>
+        <template v-if="shownMode === 'CONVERT'">
+          <p>
+            {{
+              $t('games.homestead.services.conversionHint', {
+                tier: item.tier,
+                rate: item.conversionRateBp / 100,
+                fee: compact(item.swapFee),
+              })
+            }}
+          </p>
+          <details>
+            <summary>{{ $t('games.homestead.services.pool', { n: item.swapNames.length }) }}</summary>
+            <p>{{ item.swapNames.join($t('games.homestead.services.separator')) }}</p>
+          </details>
+        </template>
+        <p v-else-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
+        <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+          <QtyPicker
+            :model-value="qtyValue"
+            @update:model-value="$emit('update:qtyValue', $event)"
+            :max="qtyMax"
+            :unit-price="qtyPanel.mode === 'CONVERT' ? item.swapFee : 0"
+            :unit="$t('games.homestead.coins')"
+            :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
+          />
+          <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
+            {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
+          </p>
+          <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty">
+            {{ $t(modeLabel(qtyPanel.mode)) }}
+          </button>
+        </div>
+      </template>
+    </ActionDialog>
   </div>
   <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
     <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
@@ -167,11 +230,14 @@ import QtyPicker from '@/components/games/QtyPicker.vue'
 
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
+import ActionDialog from './ActionDialog.vue'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FindRedemption from './FindRedemption.vue'
 const { t } = useI18n()
 const selected = ref('')
+// 换物/换钱选中物品就弹详情弹窗;页内只留虚线选物区和空闲提示卡
+const serviceOpen = ref(false)
 const emit = defineEmits(['update:qtyValue', 'inspect'])
 const props = defineProps({
   bagGroups: null,
@@ -222,8 +288,20 @@ watch(
   () => props.serviceMode,
   () => {
     selected.value = ''
+    serviceOpen.value = false
   },
 )
+// 确认开工后数量面板收起,弹窗跟着关掉;取消也是同一个收尾
+watch(
+  () => props.qtyPanel,
+  (now, before) => {
+    if (before && !now) serviceOpen.value = false
+  },
+)
+function pickService(code) {
+  selected.value = code
+  serviceOpen.value = true
+}
 
 /** 工具与装备也是产物,并进物品栏一起看;工具只展示阶数,不吃买卖按钮 */
 const ownedToolRows = computed(() =>

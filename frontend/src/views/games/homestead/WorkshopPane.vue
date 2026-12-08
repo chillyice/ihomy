@@ -20,60 +20,106 @@
     {{ $t(enhancing ? 'games.homestead.workshop.enhanceEmpty' : 'games.homestead.workshop.emptyForge') }}
   </p>
   <template v-else>
-    <div :class="enhancing ? 'hs-service' : 'hs-bench'">
+    <div :class="enhancing ? 'hs-service' : 'hs-bench is-solo'">
       <div v-if="!enhancing" class="hs-bench-list">
         <section v-if="toolEntries.length" class="hs-bench-group">
           <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
           <ItemTiles
             :rows="toolEntries"
-            :selected="entry?.key"
+            :selected="craftOpen ? entry?.key : ''"
             :label="$t('games.homestead.category.TOOL')"
-            @select="chosen = $event.key"
+            @select="pickCraft($event.key)"
           />
         </section>
         <section v-if="gearEntries.length" class="hs-bench-group">
           <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
           <ItemTiles
             :rows="gearEntries"
-            :selected="entry?.key"
+            :selected="craftOpen ? entry?.key : ''"
             :label="$t('games.homestead.category.GEAR')"
-            @select="chosen = $event.key"
+            @select="pickCraft($event.key)"
           />
         </section>
       </div>
-      <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,选中后才展开强化面板 -->
+      <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,点一件后弹窗展开强化面板 -->
       <ItemPicker
         v-else
-        v-model="chosen"
+        :model-value="chosen"
         :label="$t('games.homestead.picker.enhanceItem')"
         :placeholder="$t('games.homestead.picker.choose', { n: entries.length })"
         :groups="pickerGroups"
+        @update:model-value="pickEnhance"
       />
-      <article v-if="entry" class="hs-inspector">
-        <h3>{{ entry.name }}</h3>
-        <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
-        <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
-        <CarryTiers
-          v-if="entry.row.bagTiers?.length"
-          :tiers="entry.row.bagTiers"
-          :family="entry.row.family"
-          :instance="enhancing ? entry.row : undefined"
-        />
-        <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
-        <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
-        <div v-if="cost" class="hs-recipe-line">
-          <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
-          <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
-          <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
-            {{ itemName(m.item) }} ×{{ m.qty }}
+      <!-- 制作装备:点图纸弹窗看配方(消耗、产出、开工),页内只留图纸列表 -->
+      <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
+        <template v-if="entry">
+          <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
+          <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
+          <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
+          <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
+          <div v-if="cost" class="hs-recipe-line">
+            <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
+            <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
+            <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
+              {{ itemName(m.item) }} ×{{ m.qty }}
+            </button>
+          </div>
+          <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
+          <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
+          <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
+          <p v-if="entry.row.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
+          <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
+          <label v-if="!entry.tool && !entry.row.pending && entry.row.maxQty > 1">
+            {{ t('games.homestead.workshop.qtyLabel') }}
+            <input v-model.number="craftQty" type="number" min="1" :max="entry.row.maxQty" :disabled="busy" />
+          </label>
+          <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
+            {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
+          </p>
+          <button class="hs-card-go" :disabled="busy || !entry.row.ok" @click="startCraft(false)">
+            {{
+              entry.tool && entry.row.tier
+                ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
+                : $t('games.homestead.gear.craft')
+            }}
           </button>
-        </div>
-        <template v-if="enhancing">
+          <template v-if="entry.row.alternate">
+            <p>{{ entry.row.alternate.text }}</p>
+            <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
+              {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
+            </button>
+          </template>
+        </template>
+      </ActionDialog>
+      <!-- 强化页留一张常驻卡:没选东西时按钮也在原位;弹窗关掉后可从这张卡再打开 -->
+      <article v-if="!entry || enhancing" class="hs-inspector is-idle">
+        <h3>{{ entry ? entry.name : $t('games.homestead.picker.enhanceIdle') }}</h3>
+        <p class="hs-empty">{{ $t('games.homestead.picker.enhanceHint') }}</p>
+        <button v-if="entry" class="hs-card-go" :disabled="busy" @click="enhanceOpen = true">
+          {{ $t('games.homestead.gear.enhance') }}
+        </button>
+        <button v-else class="hs-card-go" disabled>{{ $t('games.homestead.picker.enhanceStart') }}</button>
+      </article>
+      <!-- 强化:点虚线方框里的工具/装备弹窗看强化面板(消耗、成功率、保护料、开工),页内只留选物区 -->
+      <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
+        <template v-if="entry">
+          <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
+          <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
+          <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
+          <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
+          <div v-if="cost" class="hs-recipe-line">
+            <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
+            <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
+            <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
+              {{ itemName(m.item) }} ×{{ m.qty }}
+            </button>
+          </div>
           <p>
             {{ $t('games.homestead.enhance.level', { n: entry.row.enhance, max: entry.tool ? entry.row.maxEnhance : entry.row.max }) }} ·
             {{ entry.row.rateText }}
           </p>
-
           <p v-if="entry.row.bagTiers && entry.row.wornText">{{ entry.row.wornText }}</p>
           <p v-if="!entry.row.bagTiers && cost && entry.row.nextMultiplierBp != null">
             {{
@@ -145,48 +191,7 @@
             </button>
           </div>
         </template>
-        <template v-else>
-          <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
-          <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
-          <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
-          <p v-if="entry.row.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
-          <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
-          <label v-if="!entry.tool && !entry.row.pending && entry.row.maxQty > 1">
-            {{ t('games.homestead.workshop.qtyLabel') }}
-            <input v-model.number="craftQty" type="number" min="1" :max="entry.row.maxQty" :disabled="busy" />
-          </label>
-          <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
-            {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
-          </p>
-          <button
-            class="hs-card-go"
-            :disabled="busy || !entry.row.ok"
-            @click="entry.tool ? craftTool(entry.row.code) : craftGear(entry.row.code, false, craftCount)"
-          >
-            {{
-              entry.tool && entry.row.tier
-                ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
-                : $t('games.homestead.gear.craft')
-            }}
-          </button>
-          <template v-if="entry.row.alternate">
-            <p>{{ entry.row.alternate.text }}</p>
-            <button
-              class="hs-mini"
-              :disabled="busy || !entry.row.alternate.ok"
-              @click="entry.tool ? craftTool(entry.row.code, true) : craftGear(entry.row.code, true, craftCount)"
-            >
-              {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
-            </button>
-          </template>
-        </template>
-      </article>
-      <!-- 强化页同样留一张常驻卡:没选东西时按钮也在原位,只是点不动 -->
-      <article v-else class="hs-inspector is-idle">
-        <h3>{{ $t('games.homestead.picker.enhanceIdle') }}</h3>
-        <p class="hs-empty">{{ $t('games.homestead.picker.enhanceHint') }}</p>
-        <button class="hs-card-go" disabled>{{ $t('games.homestead.picker.enhanceStart') }}</button>
-      </article>
+      </ActionDialog>
     </div>
   </template>
 </template>
@@ -195,6 +200,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
+import ActionDialog from './ActionDialog.vue'
 import CarryTiers from './CarryTiers.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
@@ -261,14 +267,43 @@ const gearEntries = computed(() =>
 )
 const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
 const chosen = ref(null)
-// 任务装备条点「强化」过来时预选那件(列表里没有就保持原状)
+// 强化选中工具/装备就弹面板弹窗;页内只留虚线选物区和空闲提示卡
+const enhanceOpen = ref(false)
+// 制作装备点图纸同样弹窗看配方
+const craftOpen = ref(false)
+function pickCraft(key) {
+  chosen.value = key
+  craftOpen.value = true
+}
+/** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
+async function startCraft(useFind) {
+  if (!entry.value || props.busy) return
+  const { tool, row } = entry.value
+  const res = await (tool ? props.craftTool(row.code, useFind) : props.craftGear(row.code, useFind, craftCount.value))
+  if (res) craftOpen.value = false
+}
+// 任务装备条点「强化」过来时预选那件(列表里没有就保持原状),顺手把强化面板弹出来
 watch(
   () => props.focus,
   (id) => {
-    if (id && entries.value.some((r) => String(r.key) === String(id))) chosen.value = id
+    if (!id || !entries.value.some((r) => String(r.key) === String(id))) return
+    chosen.value = id
+    if (props.enhancing) enhanceOpen.value = true
   },
   { immediate: true },
 )
+// 强化只剩弹窗场景;切到制作装备或离开强化页时把弹窗收掉
+watch(
+  () => props.enhancing,
+  (now) => {
+    if (now) craftOpen.value = false
+    else enhanceOpen.value = false
+  },
+)
+function pickEnhance(key) {
+  chosen.value = key
+  enhanceOpen.value = true
+}
 const entry = computed(
   () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
 )
@@ -376,8 +411,12 @@ const protectionRate = computed(() => {
 async function attempt() {
   const { tool, row } = entry.value
   const selected = materials.value
-  await (tool ? props.enhanceToolRow(row, selected, minProtectLevel.value) : props.enhanceGear(row, selected, minProtectLevel.value))
+  const res = await (tool
+    ? props.enhanceToolRow(row, selected, minProtectLevel.value)
+    : props.enhanceGear(row, selected, minProtectLevel.value))
   choices.value = ['', '', '']
+  // 开工成功就把弹窗收起,工序进度回到工作位那条卡上
+  if (res) enhanceOpen.value = false
 }
 </script>
 <style scoped>

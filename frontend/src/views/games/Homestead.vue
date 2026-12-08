@@ -1149,6 +1149,10 @@ watch([activeSkill, pane, textMode], () => {
   gap: 10px;
   align-content: start;
 }
+/* 制作装备的配方详情进了弹窗,图纸列表独自占满一列 */
+.hs-bench.is-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
 /* 服务类操作的布局与常驻卡在 homestead-game.css(.hs-service 由子组件渲染,scoped 选不中内部节点) */
 .hs-bench-group {
   display: grid;

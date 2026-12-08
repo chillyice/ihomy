@@ -1874,10 +1874,10 @@ export default {
         recycleItem: 'Choose a rare find to salvage',
         choose: 'Choose an item ({n} available)',
         idleTitle: 'Pick something above',
-        itemHint: 'Tap an item in the dashed boxes; its cost, gains and start button appear here.',
+        itemHint: 'Tap an item in the dashed boxes; a dialog opens with its cost, gains and start button.',
         recycleHint: 'Tap a rare find in the dashed boxes; a dialog opens with its salvage cost, gains and start button.',
         enhanceIdle: 'Pick a tool or piece of gear',
-        enhanceHint: 'Tap a dashed box above; the enhance button and material cost show here.',
+        enhanceHint: 'Tap a dashed box above; a dialog opens with the enhance button and material cost.',
         enhanceStart: 'Start enhancing',
       },
       services: {

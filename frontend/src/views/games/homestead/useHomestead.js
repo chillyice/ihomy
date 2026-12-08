@@ -2519,11 +2519,13 @@ export function useHomestead() {
   const enhanceGear = async (row, materials = [], minProtectLevel = 0) => {
     const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel))
     if (res) noticeStarted('ENHANCE', row.name, serviceEtaMs('ENHANCE', row.tier, 1))
+    return res
   }
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
   const enhanceToolRow = async (tool, materials = [], minProtectLevel = 0) => {
     const res = await runOp((key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials, minProtectLevel))
     if (res) noticeStarted('ENHANCE', tool.name, serviceEtaMs('ENHANCE', tool.tier, 1))
+    return res
   }
   const repairTool = async (tool) => {
     const res = await runOp((key) => homesteadApi.repairEnhance('TOOL', tool.code, key))
