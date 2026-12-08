@@ -52,6 +52,8 @@ function read(name) {
 
 const skillsDoc = read("skills.json");
 const actions = read("actions.json").actions;
+/** 战斗动作自第三轮重规划起独立在 monsters.json(结构同动作,不绑生活技能),战斗/可达性都要带上 */
+const monsters = read("monsters.json").monsters;
 const items = read("items.json").items;
 
 /** §5 时间表(唯一权威):档 → [采集 秒/经验, 加工 秒/经验, 战斗 秒/经验, 精炼 秒/经验] */
@@ -91,9 +93,10 @@ function bandOf(action) {
 function checkBandTable() {
   console.log("\n[1] 档位时间表 vs §5(±5%)");
   let rows = 0;
-  for (const action of actions) {
+  // 怪物没有生活技能,固定按战斗栏核对(第三轮重规划后战斗动作只在 monsters.json)
+  for (const action of [...actions, ...monsters]) {
     const band = bandOf(action);
-    const kind = skillKind.get(action.skill) || "GATHER";
+    const kind = action.skill ? skillKind.get(action.skill) || "GATHER" : "COMBAT";
     const idx = BAND_COLUMN[kind];
     if (idx === undefined) {
       red.push(`动作 ${action.code} 的技能类 ${kind} 没有对应的 §5 栏位`);
@@ -112,7 +115,7 @@ function checkBandTable() {
       const dev = Math.abs(actual - want) / want;
       if (dev > 0.05) {
         red.push(
-          `动作 ${action.code}(${action.skill} ${band}) ${label} ${actual} ≠ §5 ${want}(偏差 ${(dev * 100).toFixed(1)}%)`,
+          `动作 ${action.code}(${action.skill || "MONSTER"} ${band}) ${label} ${actual} ≠ §5 ${want}(偏差 ${(dev * 100).toFixed(1)}%)`,
         );
       }
     }
@@ -342,7 +345,7 @@ function costLadder() {
 
 // ---------------- [4] 稀有期望时长 ----------------
 /**
- * actions.json 只登记稀有 code(不写百分比),装载器按
+ * actions.json / monsters.json 只登记稀有 code(不写百分比),装载器按
  * chancePpm = round(1e6 × actionMs / (3.6e6 × expectedHours)) 反算;
  * 这里用同一公式复算一遍,并核对 expected_hours 与三档目标(2/12/300)一致。
  */
@@ -350,7 +353,8 @@ function rareHours() {
   console.log("\n[4] 稀有期望时长(§7.2:2h / 12h / 300h,±10%)");
   const TARGET = { RARE: 2, EPIC: 12, LEGEND: 300 };
   let count = 0;
-  for (const action of actions) {
+  // 怪物稀有同样按动作口径反算(碎片走显式 ppm,不走 expected_hours)
+  for (const action of [...actions, ...monsters]) {
     const ms = action.seconds * 1000;
     for (const rare of action.rares || []) {
       const item = ITEM.get(rare.item);
@@ -449,33 +453,30 @@ function pct(bp) {
 
 function battleReport() {
   console.log(`\n[5] 战斗工作对照与修具石掉率`);
-  const combatSkills = skillsDoc.skills
-    .filter((skill) => skill.kind === "COMBAT")
-    .map((skill) => skill.code);
 
-  // 5.1 敌人战力随档单调(工坊动作不在等级阶梯上,排除)
-  for (const code of combatSkills) {
-    const ladder = actions
-      .filter((action) => action.skill === code && bandOf(action) !== "W")
-      .sort((a, b) => a.level - b.level);
-    const tiers = [...new Set(ladder.map(action => action.level))];
-    const powers = tiers.map(level => Math.max(...ladder.filter(a => a.level === level).map(a => a.battle.power)));
-    const climbing = powers.every(
-      (power, i) => i === 0 || power > powers[i - 1],
+  // 5.1 怪物战力随档单调、逐怪弱点与抗性(战斗动作在 monsters.json,不再按战斗技能分组)
+  const powerByLevel = new Map();
+  for (const monster of monsters) {
+    powerByLevel.set(
+      monster.level,
+      Math.max(powerByLevel.get(monster.level) ?? 0, monster.battle?.power ?? 0),
     );
-    console.log(
-      `  ${code.padEnd(8)} 敌人战力 ${powers.join(" → ")}${climbing ? "" : "  ← 不单调"}`,
-    );
-    if (!climbing) {
-      red.push(`${code} 的敌人战力未随档位严格递增:${powers.join(",")}`);
-    }
-    for (const action of actions.filter(row => row.skill === code)) {
-      const {weak, tough} = action.battle;
-      if (!weak?.length || !tough?.length || new Set([...weak, ...tough]).size !== 4) {
-        red.push(action.code + " 缺少独立的弱点与抗性");
-      }
-    }
   }
+  const levels = [...powerByLevel.keys()].sort((a, b) => a - b);
+  const powers = levels.map((level) => powerByLevel.get(level));
+  const climbing = powers.every((power, i) => i === 0 || power > powers[i - 1]);
+  console.log(
+    `  敌人战力 ${levels.map((level, i) => `L${level} ${powers[i]}`).join(" → ")}${climbing ? "" : "  ← 不单调"}`,
+  );
+  if (!climbing) {
+    red.push(`敌人战力未随档位严格递增:${powers.join(",")}`);
+  }
+  const badGuards = monsters.filter((monster) => {
+    const { weak, tough } = monster.battle || {};
+    return !weak?.length || !tough?.length || new Set([...weak, ...tough]).size !== 4;
+  });
+  console.log(`  怪物 ${monsters.length} 只 · 弱点与抗性异常 ${badGuards.length} 只`);
+  for (const monster of badGuards) red.push(monster.code + " 缺少独立的弱点与抗性");
 
   // 5.3 修具石掉率 vs 模拟
   console.log(
@@ -499,19 +500,18 @@ function battleReport() {
     }
   }
 
-  // 5.4 每小时的修具石期望(按满胜计,乘胜率即是实际值)
-  console.log("  修具石期望(枚/小时,满胜):");
-  for (const code of combatSkills) {
-    const list = actions
-      .filter((action) => action.skill === code)
-      .sort((a, b) => a.level - b.level);
-    const line = list.map((action) => {
-      const rule = STONE_RULE[action.battle.kind] || STONE_RULE.NORMAL;
-      const perHour = (rule.chanceBp / BP) * rule.qty * (3600 / action.seconds);
-      return `${bandOf(action)}:${perHour.toFixed(2)}`;
-    });
-    console.log(`    ${code.padEnd(8)} ${line.join(" ")}`);
+  // 5.4 每小时的修具石期望(按满胜计,乘胜率即是实际值;小怪按档取均值)
+  console.log("  修具石期望(枚/小时,满胜·按档取小怪均值):");
+  const stoneByLevel = new Map();
+  for (const monster of monsters.filter((row) => row.battle?.kind !== "BOSS")) {
+    const rule = STONE_RULE[monster.battle.kind] || STONE_RULE.NORMAL;
+    const perHour = (rule.chanceBp / BP) * rule.qty * (3600 / monster.seconds);
+    stoneByLevel.set(monster.level, [...(stoneByLevel.get(monster.level) || []), perHour]);
   }
+  const stoneLine = [...stoneByLevel.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([level, list]) => `L${level}:${(list.reduce((sum, value) => sum + value, 0) / list.length).toFixed(2)}`);
+  console.log(`    ${stoneLine.join(" ")}`);
 
   // 5.5 探险每趟固定修具石(低区 2–4、50 级以上 5–8)
   const regions = read("expeditions.json").regions;
@@ -564,7 +564,10 @@ function questReport() {
     Math.max(1, action.seconds);
   const pickAction = (template) => {
     const kinds = KIND_POOL[template.type] || [];
-    const pool = actions.filter((action) => kinds.includes(skillKind.get(action.skill)));
+    // HUNT 模板代表怪在 monsters.json(战斗动作不绑生活技能)
+    const pool = template.type === "HUNT"
+      ? monsters
+      : actions.filter((action) => kinds.includes(skillKind.get(action.skill)));
     const under = pool.filter((action) => action.level <= Math.max(1, template.min_level));
     const list = (under.length ? under : pool).sort((a, b) => a.level - b.level);
     // 与 QuestBoard 同口径:净产出不为正的档不进任务池(拆解类动作要付材料)
@@ -623,11 +626,13 @@ function recipeAccess() {
   for (const [index] of levels.entries()) {
     const tier = index + 1;
     const work = actions.filter(action => action.level < (levels[index + 1] ?? Infinity));
+    // 怪物同样进素材闭包:本档能打的怪掉落的战利品是装备/生活配方的来源
+    const fight = monsters.filter(monster => monster.level < (levels[index + 1] ?? Infinity));
     const hasInputs = action => (action.inputs || []).every(m => reached.has(m.item));
     let previous;
     do {
       previous = reached.size;
-      for (const action of work.filter(hasInputs)) {
+      for (const action of [...work, ...fight].filter(hasInputs)) {
         for (const m of [...action.yields, ...(action.rares || [])]) {
           if (!reached.has(m.item)) reached.set(m.item, tier);
         }
@@ -637,6 +642,11 @@ function recipeAccess() {
       if (action.skill === "SALVAGE" && action.code.startsWith("RECYCLE_")) continue;
       for (const m of action.inputs || []) {
         if (!reached.has(m.item)) red.push(`T${tier} ${action.code} 缺少可达来源 ${m.item}`);
+      }
+    }
+    for (const monster of fight.filter(monster => monster.level >= levels[index])) {
+      for (const m of monster.inputs || []) {
+        if (!reached.has(m.item)) red.push(`T${tier} ${monster.code} 缺少可达来源 ${m.item}`);
       }
     }
     const added = [...reached].filter(([, first]) => first === tier).map(([item]) => item);
@@ -656,13 +666,16 @@ function recipeAccess() {
   const household = new Set(actions.filter(a => !a.battle && a.skill !== "SALVAGE").flatMap(a => (a.inputs || []).map(m => m.item)));
   const gear = read("equipment.json").slots;
   const gearInputs = new Set(gear.flatMap(g => (g.craft?.materials || []).map(m => m.item)));
-  const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", "TASK_CRYSTAL", ...gearInputs]);
+  const used = new Set(["REPAIR_STONE", "RARE_SHARD", "WHETSTONE", "QUENCH_STONE", "FORGE_CHARM", "TASK_CRYSTAL", ...gearInputs,
+    // 服务加急券由 HomesteadConst.RUSH_CODES 按服务消耗,不进任何配方
+    "CONVERT_RUSH", "TRADE_RUSH", "ENHANCE_RUSH", "SALVAGE_RUSH"]);
   for (const skill of read("battle-skills.json").skills) {
     const book = "BOOK_" + skill.code;
     if (ITEM.get(book)?.category === "BOOK") used.add(book);
     else red.push("战斗技能缺少对应秘籍 " + book);
   }
   for (const action of actions) for (const material of action.inputs || []) used.add(material.item);
+  for (const monster of monsters) for (const material of monster.inputs || []) used.add(material.item);
   for (const owner of [...gear, ...read("tools.json").tools, ...read("buildings.json").buildings]) {
     for (const step of owner.steps) for (const m of step.materials) used.add(m.item);
   }
@@ -671,9 +684,9 @@ function recipeAccess() {
   const orphan = items.filter(i => !i.buff && !i.service_skill && !used.has(i.code)).map(i => i.code);
   console.log(`  无用途物品 ${orphan.length}`);
   if (orphan.length) red.push("无用途物品 " + orphan.join(" "));
-  const trophies = outputs(actions.filter(a => a.battle));
-  for (const action of actions.filter(a => a.code.includes("_BOSS_"))) {
-    for (const drop of action.rares.filter(r => r.item.includes("_SHARD_"))) trophies.add(drop.item);
+  const trophies = outputs(monsters);
+  for (const monster of monsters.filter(row => row.code.includes("_BOSS_"))) {
+    for (const drop of (monster.rares || []).filter(r => r.item.includes("_SHARD_"))) trophies.add(drop.item);
   }
   const missingUses = [...trophies].filter(code => !household.has(code) || !gearInputs.has(code));
   console.log(`  同时进入生活和装备配方的怪物素材 ${trophies.size - missingUses.length}/${trophies.size}`);
