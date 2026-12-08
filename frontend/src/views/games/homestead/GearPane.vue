@@ -156,6 +156,9 @@
                 <button class="hs-mini" type="button" :disabled="busy || !row.ready" @click="craftWorkHand(row)">
                   {{ $t('games.homestead.hands.build') }}
                 </button>
+                <button class="hs-mini" type="button" :disabled="busy || queueFull || !row.ready" @click="craftWorkHand(row, true)">
+                  {{ $t('games.homestead.queue.add') }}
+                </button>
               </template>
             </details>
           </div>
@@ -518,6 +521,14 @@
         >
           {{ $t('games.homestead.gear.dismantle') }}
         </button>
+        <button
+          type="button"
+          class="hs-mini"
+          :disabled="busy || queueFull || !!inspected.wornSlot || inspected.locked || !!inspected.pending"
+          @click="dismantleGear(inspected, true)"
+        >
+          {{ $t('games.homestead.queue.add') }}
+        </button>
       </div>
       <!-- 升品:挑两件同部位同品质的垫子,花费由内容表下发 -->
       <div v-if="ascendPanel === inspected.id" class="hs-ascend">
@@ -622,6 +633,8 @@ const props = defineProps({
   crownSet: Function,
   crownSetCostText: String,
   dismantleGear: Function,
+  /** 队列满了:「加入队列」按不动 */
+  queueFull: Boolean,
   filterFamily: { type: String, default: 'ALL' },
   filterSchool: { type: String, default: 'ALL' },
   gearFamilies: { type: Array, default: () => [] },

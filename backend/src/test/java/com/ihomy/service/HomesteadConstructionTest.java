@@ -299,8 +299,8 @@ class HomesteadConstructionTest {
         when(skills.selectList(any())).thenReturn(List.of(sewing));
         var recipe = def.cost(content, 0);
         stock(recipe.materials());
-        service.craftTool(USER, 1L, def.name(), 0, false, null);
-        service.craftTool(USER, 1L, def.name(), 0, false, null);
+        service.craftTool(USER, 1L, def.name(), 0, false, false, null);
+        service.craftTool(USER, 1L, def.name(), 0, false, false, null);
         var job = currentServiceJob();
         assertEquals("HAND", job.kind());
         assertEquals(7 * DAY, job.perMs(), "副手开工按一件的工期读条");
@@ -381,10 +381,10 @@ class HomesteadConstructionTest {
         var values = mock(org.springframework.data.redis.core.ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         when(values.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true, false);
-        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", false, "voucher-test");
         assertEquals(200L, wood.getQty(), "开工还没卖,背包要等逐件完成才扣");
         assertNotNull(player.getServiceJob());
-        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", "voucher-test");
+        service.sell(USER, 1L, wood.getItemCode(), 200, "BARGAIN", false, "voucher-test");
         assertEquals(200L, wood.getQty(), "重放不重开也不扣");
         var receipt = completedReceipt(finishServiceJob());
         assertEquals("TRADE", receipt.kind());
@@ -417,14 +417,14 @@ class HomesteadConstructionTest {
         timber.setQty(0L);
         when(items.selectList(any())).thenReturn(List.of(tally, timber));
         assertThrows(com.ihomy.common.BizException.class,
-                () -> service.redeemFind(USER, 1L, tally.getItemCode(), "IRON_BIRCH", null));
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), "IRON_BIRCH", false, null));
         assertEquals(1L, tally.getQty());
         timber.setQty(com.ihomy.homestead.HomesteadConst.MAX_ITEM_QTY);
         assertThrows(com.ihomy.common.BizException.class,
-                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null));
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), false, null));
         assertEquals(1L, tally.getQty());
         timber.setQty(0L);
-        service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null);
+        service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), false, null);
         assertEquals(1L, tally.getQty(), "开工不先扣凭证");
         assertEquals(0L, timber.getQty(), "产物要等兑换走完");
         var receipt = completedReceipt(finishServiceJob());
@@ -433,7 +433,7 @@ class HomesteadConstructionTest {
         assertEquals(1L, timber.getQty());
         assertEquals(0L, tally.getQty());
         assertThrows(com.ihomy.common.BizException.class,
-                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), null));
+                () -> service.redeemFind(USER, 1L, tally.getItemCode(), timber.getItemCode(), false, null));
     }
 
     @Test
@@ -485,8 +485,8 @@ class HomesteadConstructionTest {
         when(skills.selectList(any())).thenReturn(List.of(smith));
         var recipe = content.tool("T_STONE").nextStep(1);
         stock(recipe.materials());
-        service.craftTool(USER, 1L, "T_STONE", 1, false, null);
-        service.craftTool(USER, 1L, "T_STONE", 1, false, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var work = currentServiceJob();
         assertEquals("TOOL", work.kind());
         assertEquals(2 * DAY, work.perMs(), "工具升阶按目标阶读一件的条");
@@ -505,14 +505,14 @@ class HomesteadConstructionTest {
     void starterCarryGearRequiresMaterialsAndArrivesOnCraft(String code) {
         var recipe = content.gear(code).craft();
         long balance = player.getCoins();
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, code, false, 1, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, code, false, 1, false, null));
         verify(gears, never()).insert(any(HomesteadGear.class));
         assertEquals(balance, player.getCoins());
 
         var materials = stock(recipe.materials());
         var stocked = materials.stream()
                 .collect(java.util.stream.Collectors.toMap(HomesteadItem::getItemCode, HomesteadItem::getQty));
-        service.craftGear(USER, 1L, code, false, 1, null);
+        service.craftGear(USER, 1L, code, false, 1, false, null);
         assertTrue(materials.stream().allMatch(row -> row.getQty() == stocked.get(row.getItemCode())), "开工不先扣料");
         assertEquals(balance, player.getCoins(), "开工不先扣料");
         verify(gears, never()).insert(any(HomesteadGear.class));
@@ -532,7 +532,7 @@ class HomesteadConstructionTest {
     void researchUnlocksCraftingThenBlueprintTakesItsOwnTime() {
         // 装备工艺台阶 1/3/5/7/9:37 级蓝本(四阶素材)要研习到 T5 才能造,中间还有一道 T3
         var blueprint = content.gear("HERB_HAT");
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null));
         var state = service.state(USER, 1L);
         var first = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
         assertEquals(3, first.tier());
@@ -543,7 +543,7 @@ class HomesteadConstructionTest {
         assertEquals(10 * DAY, work.finishAt() - work.startedAt());
         finish(work);
         assertEquals(3, player.getGearCraftTier());
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null));
         var second = (HomesteadService.WorkCost)((Map<?,?>)service.state(USER, 1L).get("player")).get("research");
         assertEquals(5, second.tier());
         stock(second.materials());
@@ -557,7 +557,7 @@ class HomesteadConstructionTest {
         sewing.setLevel(45);
         when(skills.selectList(any())).thenReturn(List.of(sewing));
         stock(blueprint.craft().materials());
-        service.craftGear(USER, 1L, blueprint.code(), false, 1, null);
+        service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
         assertEquals(3 * DAY, order.perMs());
@@ -583,7 +583,7 @@ class HomesteadConstructionTest {
         }).toList();
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(materials));
         long balance = player.getCoins();
-        service.craftGear(USER, 1L, "HERB_HAT", false, 3, null);
+        service.craftGear(USER, 1L, "HERB_HAT", false, 3, false, null);
         var job = currentServiceJob();
         assertEquals(3, job.qty());
         var receipt = completedReceipt(finishServiceJob());
@@ -611,7 +611,7 @@ class HomesteadConstructionTest {
         verify(gears).deleteById(2L);
         verify(gears).deleteById(3L);
         assertEquals("COMMON", gear.get(0).getQuality());
-        assertThrows(com.ihomy.common.BizException.class, () -> service.dismantleGear(USER, 1L, 1L, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.dismantleGear(USER, 1L, 1L, false, null));
         var work = currentProject();
         assertEquals(2 * DAY, work.finishAt() - work.startedAt());
         finish(work);
@@ -680,7 +680,7 @@ class HomesteadConstructionTest {
         assertEquals(List.of(), row.get("affixes"));
 
         assertThrows(com.ihomy.common.BizException.class, () -> service.rerollGear(USER, 1L, 1L, null));
-        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 1L, false, 0, List.of(), null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 1L, false, 0, List.of(), false, null));
         assertThrows(com.ihomy.common.BizException.class, () -> service.repairEnhance(USER, 1L, "GEAR", "1", null));
         assertEquals(2_000_000L, player.getCoins());
         assertEquals(initialQuantities, materials.stream().map(HomesteadItem::getQty).toList());
@@ -698,12 +698,12 @@ class HomesteadConstructionTest {
         piece.setAffixes("SPEED:ALL:200");
         when(gears.selectList(any())).thenReturn(List.of(piece));
 
-        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), false, null));
         assertNull(player.getServiceJob());
         var step = content.enhance().level(0);
         var materials = stock(step.materials());
         long balance = player.getCoins();
-        var state = service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null);
+        var state = service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), false, null);
         var view = (Map<?, ?>) ((List<?>) state.get("gear")).getFirst();
         assertEquals(200, view.get("carryBonusBp"));
         assertEquals(220, view.get("nextCarryBonusBp"));

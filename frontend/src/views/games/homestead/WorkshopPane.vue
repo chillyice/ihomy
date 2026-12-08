@@ -77,18 +77,28 @@
           <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
             {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
           </p>
-          <button class="hs-card-go" :disabled="busy || !entry.row.ok" @click="startCraft(false)">
-            {{
-              entry.tool && entry.row.tier
-                ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
-                : $t('games.homestead.gear.craft')
-            }}
-          </button>
+          <div class="hs-recipe-line">
+            <button class="hs-card-go" :disabled="busy || !entry.row.ok" @click="startCraft(false)">
+              {{
+                entry.tool && entry.row.tier
+                  ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
+                  : $t('games.homestead.gear.craft')
+              }}
+            </button>
+            <button class="hs-mini" :disabled="busy || queueFull || !entry.row.ok" @click="startCraft(false, true)">
+              {{ $t('games.homestead.queue.add') }}
+            </button>
+          </div>
           <template v-if="entry.row.alternate">
             <p>{{ entry.row.alternate.text }}</p>
-            <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
-              {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
-            </button>
+            <div class="hs-recipe-line">
+              <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
+                {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
+              </button>
+              <button class="hs-mini" :disabled="busy || queueFull || !entry.row.alternate.ok" @click="startCraft(true, true)">
+                {{ $t('games.homestead.queue.add') }}
+              </button>
+            </div>
           </template>
         </template>
       </ActionDialog>
@@ -178,8 +188,11 @@
             <p v-else-if="protectionRate > 0">{{ t('games.homestead.services.protectionRate', { rate: protectionRate / 100 }) }}</p>
           </div>
           <div class="hs-recipe-line">
-            <button class="hs-card-go" :disabled="busy || !entry.row.canEnhance || !protectionReady" @click="attempt">
+            <button class="hs-card-go" :disabled="busy || !entry.row.canEnhance || !protectionReady" @click="attempt()">
               {{ $t('games.homestead.serviceJob.enhanceStart', { eta: serviceEtaText('ENHANCE', entry.row.tier, 1) }) }}
+            </button>
+            <button class="hs-mini" :disabled="busy || queueFull || !entry.row.canEnhance || !protectionReady" @click="attempt(true)">
+              {{ $t('games.homestead.queue.add') }}
             </button>
             <button
               v-if="entry.row.wornDown"
@@ -216,6 +229,8 @@ const props = defineProps({
   toggleCharm: Function,
   craftTool: Function,
   craftGear: Function,
+  /** 队列满了:「加入队列」按不动,只能立即执行 */
+  queueFull: Boolean,
   research: Object,
   researchGear: Function,
   enhanceToolRow: Function,
@@ -276,10 +291,11 @@ function pickCraft(key) {
   craftOpen.value = true
 }
 /** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
-async function startCraft(useFind) {
+/** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */
+async function startCraft(useFind, queued = false) {
   if (!entry.value || props.busy) return
   const { tool, row } = entry.value
-  const res = await (tool ? props.craftTool(row.code, useFind) : props.craftGear(row.code, useFind, craftCount.value))
+  const res = await (tool ? props.craftTool(row.code, useFind, queued) : props.craftGear(row.code, useFind, craftCount.value, queued))
   if (res) craftOpen.value = false
 }
 // 任务装备条点「强化」过来时预选那件(列表里没有就保持原状),顺手把强化面板弹出来
@@ -408,12 +424,12 @@ const protectionRate = computed(() => {
   return Math.min(maxBp, Math.max(minBp, baseBp + stepBp * (materialTier - entry.value.row.tier + quantity - 1)))
 })
 // 强化现在是一趟计时工作:点下去只是开工,结果由完成回执统一提示,这里只管把保护料选完清掉
-async function attempt() {
+async function attempt(queued = false) {
   const { tool, row } = entry.value
   const selected = materials.value
   const res = await (tool
-    ? props.enhanceToolRow(row, selected, minProtectLevel.value)
-    : props.enhanceGear(row, selected, minProtectLevel.value))
+    ? props.enhanceToolRow(row, selected, minProtectLevel.value, queued)
+    : props.enhanceGear(row, selected, minProtectLevel.value, queued))
   choices.value = ['', '', '']
   // 开工成功就把弹窗收起,工序进度回到工作位那条卡上
   if (res) enhanceOpen.value = false

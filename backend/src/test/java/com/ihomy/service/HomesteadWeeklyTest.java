@@ -102,7 +102,7 @@ class HomesteadWeeklyTest {
         twig.setItemCode("PINE_TWIG");
         twig.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(twig));
-        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", false, null);
         var slot = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
         long per = slot.job().perMs();
         var shifted = new HomesteadService.ServiceJob(slot.job().id(), slot.job().kind(), slot.job().target(),

@@ -12,11 +12,14 @@
     <button class="hs-mini" type="button" :disabled="busy || !target" @click="$emit('redeem', item.code, target)">
       {{ $t('games.homestead.services.redeemOne') }}
     </button>
+    <button class="hs-mini" type="button" :disabled="busy || queueFull || !target" @click="$emit('redeem', item.code, target, true)">
+      {{ $t('games.homestead.queue.add') }}
+    </button>
   </div>
 </template>
 <script setup>
 import { ref, watch } from 'vue'
-const props = defineProps({ item: { type: Object, required: true }, busy: Boolean, serviceEtaText: Function })
+const props = defineProps({ item: { type: Object, required: true }, busy: Boolean, queueFull: Boolean, serviceEtaText: Function })
 defineEmits(['redeem'])
 const target = ref('')
 watch(

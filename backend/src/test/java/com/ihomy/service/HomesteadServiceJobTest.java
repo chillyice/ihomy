@@ -61,7 +61,7 @@ class HomesteadServiceJobTest {
         when(items.selectList(any())).thenReturn(List.of(wood));
         service.startAction(USER, 1L, "PICK_TWIG", null);
         assertEquals("PICK_TWIG", player.getActionCode());
-        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         assertNull(player.getActionCode(), "服务工作要独占工作位");
         var job = slot().job();
         assertEquals("TRADE", job.kind());
@@ -78,7 +78,7 @@ class HomesteadServiceJobTest {
         wood.setItemCode("PINE_TWIG");
         wood.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(wood));
-        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         long per = slot().job().perMs();
         rewind(per * 3 + per / 2);
         var half = service.state(USER, 1L);
@@ -100,7 +100,7 @@ class HomesteadServiceJobTest {
         wood.setItemCode("PINE_TWIG");
         wood.setQty(3L);
         when(items.selectList(any())).thenReturn(List.of(wood));
-        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", false, null);
         rewind(slot().job().perMs() * 3 + 1000L);
         var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
         assertNotNull(receipt);
@@ -136,7 +136,7 @@ class HomesteadServiceJobTest {
         wood.setItemCode("PINE_TWIG");
         wood.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(wood));
-        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         long per = slot().job().perMs();
         rewind(per * 4 + per / 2);
         var state = service.state(USER, 1L);
@@ -171,7 +171,7 @@ class HomesteadServiceJobTest {
         log.setItemCode("PINE_LOG");
         log.setQty(100L);
         when(items.selectList(any())).thenReturn(List.of(log));
-        service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), null);
+        service.enhanceGear(USER, 1L, 11L, false, 0, List.of(), false, null);
         var job = slot().job();
         assertEquals("ENHANCE", job.kind());
         assertEquals("11", job.target());
@@ -224,7 +224,7 @@ class HomesteadServiceJobTest {
         ticket.setItemCode("TRADE_RUSH");
         ticket.setQty(2L);
         when(items.selectList(any())).thenReturn(List.of(wood, ticket));
-        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", null);
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.rushService(USER, 1L, "SALVAGE", null), "券只能用在同一门服务上");
 

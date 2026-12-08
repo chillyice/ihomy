@@ -221,6 +221,10 @@ public class HomesteadService {
         return startAction(userId, familyId, actionCode, times, null, opId);
     }
 
+    /**
+     * 立即执行某个挂机动作:这件插到队头,原来在做的(连同半件进度)退回队里排后面,不会丢。
+     * 同一动作重复点只是按新的次数重开这一格;次数在弹窗里填。
+     */
     @Transactional
     public Map<String, Object> startAction(Long userId, Long familyId, String actionCode, Integer times,
                                            Integer loadoutIndex, String opId) {
@@ -235,20 +239,10 @@ public class HomesteadService {
         int runs = queueTimes(times);
         Integer applied = null;
         if (allowOp(userId, opId)) {
-            dropServiceJob(profile);
-            // 开工=重排队列:只留这一件(次数按输入框),正在做的同一动作保留余量
-            profile.queue.clear();
-            profile.queue.add(new QueueJob(action.code(), runs, 0));
             boolean changed = !action.code().equals(profile.player.getActionCode());
             if (loadoutIndex != null) applied = prepareLoadout(profile, userId, loadoutIndex);
-            if (changed) {
-                profile.player.setActionCode(action.code());
-                profile.player.setActionSeq(action.battle() == null ? 0L : nz(profile.player.getTotalBattles()));
-                profile.player.setActionProgressMs(0L);
-                profile.player.setLastSettleAt(now());
-                battleDrink(profile, userId, action);
-            }
-            saveQueue(profile);
+            pushToFront(profile, new QueueJob(action.code(), runs, 0));
+            if (changed) battleDrink(profile, userId, action);
             playerMapper.updateProgress(profile.player);
         }
         Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
@@ -278,11 +272,8 @@ public class HomesteadService {
         }
         if (allowOp(userId, opId)) {
             profile.queue.add(new QueueJob(action.code(), queueTimes(times), 0));
-            if (profile.player.getActionCode() == null) {
-                dropServiceJob(profile);
-                profile.player.setActionCode(null);
-                startQueueHead(profile);
-            }
+            // 只补位不抢位:空闲(含只有战斗队头)时才把队头点亮;正在做的活不受影响
+            ensureQueueRunning(profile);
             saveQueue(profile);
             playerMapper.updateProgress(profile.player);
         }
@@ -319,12 +310,10 @@ public class HomesteadService {
         int runs = 0;
         if (allowOp(userId, opId)) {
             profile.queue.add(new QueueJob(null, battleTimes(times), 0, region.code(), monster, grade, loadoutIndex));
-            if (profile.player.getActionCode() == null) {
-                dropServiceJob(profile);
-                startQueueHead(profile);
-                if (profile.player.getActionCode() == null) {
-                    runs = drainBattleQueue(profile, Instant.now().toEpochMilli(), HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
-                }
+            ensureQueueRunning(profile);
+            if (profile.player.getActionCode() == null && !profile.queue.isEmpty()
+                    && profile.queue.get(0).battle()) {
+                runs = drainBattleQueue(profile, Instant.now().toEpochMilli(), HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
             }
             saveQueue(profile);
             playerMapper.updateProgress(profile.player);
@@ -351,16 +340,9 @@ public class HomesteadService {
         }
         int runs = 0;
         if (src != dst && allowOp(userId, opId)) {
-            // 动到队头就要先把在做的活连同半截进度收回队列,轮回来时接着做
+            // 动到队头就要先把在做的活连同半截进度收回队列,轮回来时接着做(服务类同样只收进度不丢活)
             if (src == 0 || dst == 0) {
-                QueueJob head = profile.queue.get(0);
-                if (!head.battle()) {
-                    profile.queue.set(0, head.withProgress(nz(profile.player.getActionProgressMs())));
-                }
-                profile.player.setActionCode(null);
-                profile.player.setActionSeq(0L);
-                profile.player.setActionProgressMs(0L);
-                profile.player.setLastSettleAt(now());
+                captureRunningHead(profile, Instant.now().toEpochMilli());
             }
             QueueJob moved = profile.queue.remove(src);
             profile.queue.add(dst, moved);
@@ -442,6 +424,11 @@ public class HomesteadService {
             profile.player.setLastSettleAt(now());
             return;
         }
+        // 服务任务(制造/强化/拆解/换物…)由服务工作位跑运行态,到这里按这一格自己的进度点亮
+        if (head.isService()) {
+            startServiceHead(profile, head);
+            return;
+        }
         ActionDef action = content.action(head.action());
         if (action == null) {
             profile.queue.remove(0);
@@ -456,6 +443,128 @@ public class HomesteadService {
         // 它的半截进度存在 QueueJob.progressMs 里,轮回来还得从那儿续上
         profile.player.setActionProgressMs(head.battle() ? 0L : head.progress());
         profile.player.setLastSettleAt(now());
+    }
+
+    /** 队头是服务任务:把这一格点亮成 service_job 运行态(半件进度从 QueueJob.progressMs 续上) */
+    private void startServiceHead(Profile profile, QueueJob head) {
+        ServiceJob spec = head.service();
+        profile.player.setActionCode(null);
+        profile.player.setActionSeq(0L);
+        profile.player.setActionProgressMs(0L);
+        if (spec.done() >= spec.qty()) {
+            // 已经做完的格子(离线补算里落下的)直接作废,接着看下一件
+            profile.queue.remove(0);
+            startQueueHead(profile);
+            return;
+        }
+        long nowMs = Instant.now().toEpochMilli();
+        ServiceJob running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+        ServiceJob next;
+        if (running != null && running.id().equals(spec.id()) && spec.startedAt() > 0) {
+            // 上一次读档留下的运行态,时间锚点不能丢
+            next = spec;
+        } else {
+            long unit = Math.max(1L, spec.perMs());
+            long progress = Math.min(unit - 1, Math.max(0L, head.progress()));
+            long startedAt = nowMs - unit * Math.max(0L, spec.done()) - progress;
+            next = new ServiceJob(spec.id(), spec.kind(), spec.target(), spec.qty(), spec.done(),
+                    unit, startedAt, startedAt + unit * Math.max(1, spec.qty()),
+                    spec.extra(), spec.summary(), spec.runs());
+        }
+        profile.serviceSlot = new ServiceSlot(next, profile.serviceSlot == null ? null : profile.serviceSlot.last());
+        profile.player.setLastSettleAt(fromMillis(nowMs));
+        saveServiceSlot(profile);
+    }
+
+    /** 空闲判定:既没有挂机动作,也没有在跑的服务(队列里只剩战斗也算空闲,战斗是瞬时结算) */
+    private boolean queueIdle(Profile profile) {
+        if (profile.player.getActionCode() != null) {
+            return false;
+        }
+        return profile.serviceSlot == null || profile.serviceSlot.job() == null;
+    }
+
+    /** 队列本来空着(或队头是战斗)时,把第一格点亮;别抢正在做的活 */
+    private void ensureQueueRunning(Profile profile) {
+        if (!profile.queue.isEmpty() && queueIdle(profile)) {
+            startQueueHead(profile);
+        }
+    }
+
+    /**
+     * 把在做的这一格收回队列并保留半件进度:挂机动作存 action_progress_ms,
+     * 服务任务存已完成的件数 + 本件已走的毫秒,轮回来接着做。
+     */
+    private void captureRunningHead(Profile profile, long nowMs) {
+        if (profile.queue.isEmpty()) {
+            return;
+        }
+        QueueJob head = profile.queue.get(0);
+        if (head.isService()) {
+            ServiceJob job = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+            if (job != null) {
+                long unit = Math.max(1L, job.perMs());
+                int done = Math.min(job.qty(), Math.max(job.done(), (int) ((nowMs - job.startedAt()) / unit)));
+                long progress = Math.max(0L, Math.min(unit - 1, nowMs - job.startedAt() - unit * done));
+                ServiceJob spec = new ServiceJob(job.id(), job.kind(), job.target(), job.qty(), done,
+                        unit, 0L, 0L, job.extra(), job.summary(), job.runs());
+                profile.queue.set(0, new QueueJob(null, job.qty(), done, null, null, null, null, progress, spec));
+            }
+            profile.serviceSlot = new ServiceSlot(null, profile.serviceSlot == null ? null : profile.serviceSlot.last());
+            saveServiceSlot(profile);
+        } else if (!head.battle()) {
+            profile.queue.set(0, head.withProgress(nz(profile.player.getActionProgressMs())));
+        }
+        profile.player.setActionCode(null);
+        profile.player.setActionSeq(0L);
+        profile.player.setActionProgressMs(0L);
+        profile.player.setLastSettleAt(fromMillis(nowMs));
+    }
+
+    /**
+     * 立即执行某一格:把这件插到队头(同身份的先摘掉再插),原来在做的活退回队列并保留进度。
+     * 身份:动作任务看 action,服务任务看 kind+target;队满时如实报错,不偷偷丢别人的活。
+     */
+    private void pushToFront(Profile profile, QueueJob job) {
+        int existing = findQueueJob(profile, job);
+        if (existing > 0) {
+            // 已经排在后面:把它攒下的件数/进度带上来,挪到队头继续
+            QueueJob old = profile.queue.remove(existing);
+            job = job.advanced((int) old.done()).withProgress(old.progress());
+        } else if (existing < 0 && profile.queue.size() >= profile.queueSlots) {
+            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
+        }
+        long nowMs = Instant.now().toEpochMilli();
+        captureRunningHead(profile, nowMs);
+        if (existing == 0 && !profile.queue.isEmpty()) {
+            // 同一格正在做:只按新次数重开这一格,进度不丢
+            QueueJob head = profile.queue.get(0);
+            profile.queue.set(0, new QueueJob(job.action(), job.times(), head.done(), null, null, null, null,
+                    head.progress(), head.service()));
+        } else {
+            profile.queue.add(0, job);
+        }
+        startQueueHead(profile);
+        if (profile.player.getActionCode() == null && !profile.queue.isEmpty() && profile.queue.get(0).battle()) {
+            drainBattleQueue(profile, nowMs, HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+        }
+        saveQueue(profile);
+    }
+
+    /** 队列里同身份的格子:-1 没找到,0 就是队头,其余为下标 */
+    private int findQueueJob(Profile profile, QueueJob job) {
+        for (int i = 0; i < profile.queue.size(); i++) {
+            QueueJob one = profile.queue.get(i);
+            if (job.isService()) {
+                if (one.isService() && one.service().kind().equals(job.service().kind())
+                        && one.service().target().equals(job.service().target())) {
+                    return i;
+                }
+            } else if (job.action() != null && job.action().equals(one.action())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** 收工:结算后置为空闲(空闲时间不入账,last_settle_at 每读一次就前移);队列一并清空 */
@@ -486,7 +595,7 @@ public class HomesteadService {
 
     /** 卖物品换铜板:命中当天赶集行情且还有额度的部分按行情价,其余按内容表原价 */
     @Transactional
-    public Map<String, Object> sell(Long userId, Long familyId, String itemCode, long qty, String mode, String opId) {
+    public Map<String, Object> sell(Long userId, Long familyId, String itemCode, long qty, String mode, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         ItemDef item = content.item(itemCode);
@@ -497,7 +606,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "一次可卖 1 到 9999 件");
         }
         if ("BARGAIN".equals(mode)) {
-            return bargain(profile, settle, item, (int) qty, opId);
+            return bargain(profile, settle, item, (int) qty, queued, opId);
         }
         HomesteadItem row = itemRow(profile, itemCode);
         long have = row == null ? 0L : nz(row.getQty());
@@ -521,7 +630,7 @@ public class HomesteadService {
 
     /** 议价出售:开工后按件慢慢卖,每件都按开工时的技能等级与副手加成掷点 */
     private Map<String, Object> bargain(Profile profile, HomesteadEngine.SettleResult settle,
-                                        ItemDef item, int qty, String opId) {
+                                        ItemDef item, int qty, boolean queued, String opId) {
         if (item.sellPrice() <= 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件物品不能议价出售");
         }
@@ -531,14 +640,14 @@ public class HomesteadService {
         }
         int tier = Math.max(1, content.tierOfItem(item.code()));
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.TRADE, item.code(), qty,
-                    serviceMs(profile, HomesteadServiceTime.TRADE, tier), new LinkedHashMap<>());
+            submitService(profile, HomesteadServiceTime.TRADE, item.code(), qty,
+                    serviceMs(profile, HomesteadServiceTime.TRADE, tier), new LinkedHashMap<>(), queued);
         }
         return snapshot(profile, settle);
     }
 
     @Transactional
-    public Map<String, Object> convert(Long userId, Long familyId, String itemCode, int qty, String opId) {
+    public Map<String, Object> convert(Long userId, Long familyId, String itemCode, int qty, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         List<String> pool = content.swapPool(itemCode);
@@ -556,8 +665,8 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "背包里没有这么多");
         }
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.CONVERT, itemCode, qty,
-                    serviceMs(profile, HomesteadServiceTime.CONVERT, tier), new LinkedHashMap<>());
+            submitService(profile, HomesteadServiceTime.CONVERT, itemCode, qty,
+                    serviceMs(profile, HomesteadServiceTime.CONVERT, tier), new LinkedHashMap<>(), queued);
         }
         return snapshot(profile, settle);
     }
@@ -594,7 +703,7 @@ public class HomesteadService {
     }
 
     @Transactional
-    public Map<String, Object> redeemFind(Long userId, Long familyId, String tokenCode, String target, String opId) {
+    public Map<String, Object> redeemFind(Long userId, Long familyId, String tokenCode, String target, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         var settle = advance(profile, familyId);
         ItemDef token = content.item(tokenCode);
@@ -610,8 +719,8 @@ public class HomesteadService {
         if (allowOp(userId, opId)) {
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("target", target);
-            startServiceJob(profile, HomesteadServiceTime.REDEEM, token.code(), 1,
-                    HomesteadServiceTime.baseMs(HomesteadServiceTime.REDEEM, 1), extra);
+            submitService(profile, HomesteadServiceTime.REDEEM, token.code(), 1,
+                    HomesteadServiceTime.baseMs(HomesteadServiceTime.REDEEM, 1), extra, queued);
         }
         return snapshot(profile, settle);
     }
@@ -675,11 +784,11 @@ public class HomesteadService {
 
     /** 制造 / 升级工具:一门技能一件,tier 0→9,配方逐阶换更高档材料 */
     @Transactional
-    public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, Integer expectedTier, boolean useFind, String opId) {
+    public Map<String, Object> craftTool(Long userId, Long familyId, String toolCode, Integer expectedTier, boolean useFind, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         var workHand = HomesteadWorkHand.find(toolCode);
-        if (workHand != null) return craftWorkHand(profile, settle, workHand, expectedTier, opId);
+        if (workHand != null) return craftWorkHand(profile, settle, workHand, expectedTier, queued, opId);
         ToolDef tool = content.tool(toolCode);
         if (tool == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "没有这个工具");
@@ -706,8 +815,8 @@ public class HomesteadService {
             checkCost(profile, cost.coins(), cost.materials());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("useFind", useFind);
-            startServiceJob(profile, HomesteadServiceTime.TOOL, toolCode, 1,
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, tier + 1), extra);
+            submitService(profile, HomesteadServiceTime.TOOL, toolCode, 1,
+                    HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, tier + 1), extra, queued);
         }
         return snapshot(profile, settle);
     }
@@ -718,7 +827,7 @@ public class HomesteadService {
      * 一次开工可排多件(qty),按件读条、每件完成才扣料入账,材料不够就停在已做完的件数上。
      */
     @Transactional
-    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, boolean useFind, int qty, String opId) {
+    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, boolean useFind, int qty, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         EquipmentDef def = content.gear(gearCode);
@@ -743,8 +852,8 @@ public class HomesteadService {
             checkCost(profile, cost.coins(), cost.materials());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("useFind", useFind);
-            startServiceJob(profile, HomesteadServiceTime.GEAR, gearCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), extra);
+            submitService(profile, HomesteadServiceTime.GEAR, gearCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
+                    HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), extra, queued);
         }
         return snapshot(profile, settle);
     }
@@ -756,7 +865,7 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> enhanceGear(Long userId, Long familyId, Long gearId, boolean charm, int minProtectLevel,
-                                           List<ActionDef.ItemAmount> protect, String opId) {
+                                           List<ActionDef.ItemAmount> protect, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadGear row = requireGear(profile, gearId);
@@ -769,10 +878,10 @@ public class HomesteadService {
         checkEnhanceStart(profile, before, protectionTier, HomesteadEnhance.charmActive(charm, before, minProtectLevel), protect,
                 enhanceStep(profile, before, row));
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.ENHANCE, String.valueOf(row.getId()), 1,
+            submitService(profile, HomesteadServiceTime.ENHANCE, String.valueOf(row.getId()), 1,
                     serviceMs(profile, HomesteadServiceTime.ENHANCE, protectionTier),
                     enhanceExtra(OWNER_GEAR, String.valueOf(row.getId()), def.skill(),
-                            qualityTier(row.getQuality()), protectionTier, charm, minProtectLevel, protect));
+                            qualityTier(row.getQuality()), protectionTier, charm, minProtectLevel, protect), queued);
         }
         return snapshot(profile, settle);
     }
@@ -783,7 +892,7 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> enhanceTool(Long userId, Long familyId, String skillCode, boolean charm, int minProtectLevel,
-                                           List<ActionDef.ItemAmount> protect, String opId) {
+                                           List<ActionDef.ItemAmount> protect, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         ToolDef def = content.toolsOfSkill(skillCode).stream().findFirst()
@@ -796,9 +905,10 @@ public class HomesteadService {
         int before = nzInt(row.getEnhance());
         checkEnhanceStart(profile, before, tier, HomesteadEnhance.charmActive(charm, before, minProtectLevel), protect, enhanceStep(profile, before, null));
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.ENHANCE, def.code(), 1,
+            submitService(profile, HomesteadServiceTime.ENHANCE, def.code(), 1,
                     serviceMs(profile, HomesteadServiceTime.ENHANCE, tier),
-                    enhanceExtra(OWNER_TOOL, def.code(), def.skill(), tier, tier, charm, minProtectLevel, protect));
+                    enhanceExtra(OWNER_TOOL, def.code(), def.skill(), tier, tier, charm, minProtectLevel, protect),
+                    queued);
         }
         return snapshot(profile, settle);
     }
@@ -1213,7 +1323,7 @@ public class HomesteadService {
 
     /** 分解实例:开工后按件计时,完成时返还蓝本材料 × 品质系数;锁定或穿在身上的不能分解 */
     @Transactional
-    public Map<String, Object> dismantleGear(Long userId, Long familyId, Long gearId, String opId) {
+    public Map<String, Object> dismantleGear(Long userId, Long familyId, Long gearId, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadGear row = requireGear(profile, gearId);
@@ -1225,9 +1335,9 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "先把这件装备脱下来再分解");
         }
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.SALVAGE, String.valueOf(row.getId()), 1,
+            submitService(profile, HomesteadServiceTime.SALVAGE, String.valueOf(row.getId()), 1,
                     serviceMs(profile, HomesteadServiceTime.SALVAGE, HomesteadTier.of(def.requireLevel())),
-                    new LinkedHashMap<>());
+                    new LinkedHashMap<>(), queued);
         }
         return snapshot(profile, settle);
     }
@@ -3247,7 +3357,7 @@ public class HomesteadService {
      * 开工先校验,完成时才扣凭证、落周配额并发货(奖池掷点仍用开工时的次数)。
      */
     @Transactional
-    public Map<String, Object> exchangeQuest(Long userId, Long familyId, String code, String opId) {
+    public Map<String, Object> exchangeQuest(Long userId, Long familyId, String code, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         QuestDef.QuestsFile quests = requireQuestContent();
@@ -3299,8 +3409,8 @@ public class HomesteadService {
             default -> throw new BizException(ResultCode.BAD_REQUEST, "这个兑换项还没开通");
         }
         if (allowOp(userId, opId)) {
-            startServiceJob(profile, HomesteadServiceTime.EXCHANGE, def.code(), 1,
-                    HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 1), new LinkedHashMap<>());
+            submitService(profile, HomesteadServiceTime.EXCHANGE, def.code(), 1,
+                    HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 1), new LinkedHashMap<>(), queued);
         }
         return snapshot(profile, settle);
     }
@@ -3435,25 +3545,31 @@ public class HomesteadService {
     public record ServiceSlot(ServiceJob job, ServiceReceipt last) {}
 
     /**
-     * 队列里的一格:动作 + 执行次数(0 = 不限,做到材料断掉为止)+ 已做满次数。
-     * 战斗任务(region 非空)按场结算,region/monster/difficulty/loadout 记打哪张图、单挑谁、什么难度、用哪套配装;
-     * 工作任务的队头就是正在做的那个(action_code 与它一致),战斗任务是瞬时结算,队头时 action_code 留空。
-     * progressMs 只在被「立即执行」顶下去时记下那半件的进度,轮到它时接着做。
+     * 队列里的一格,三种活共用一条队列:挂机动作、战斗、服务(制造/强化/拆解/换物…)。
+     * 动作任务是 action 非空 + 执行次数(0 = 不限,做到材料断掉为止);
+     * 战斗任务 region 非空,按场结算,记打哪张图、单挑谁、难度、配装;
+     * 服务任务 service 非空,按件结算,perMs 在入队时算一次。
+     * 队头就是正在做的那件:动作任务靠 action_code 对齐,战斗任务瞬时结算,服务任务由 service_job 跑运行态。
+     * progressMs 只在被「立即执行」顶下去时记下这半件的进度,轮到它时接着做。
      */
     public record QueueJob(String action, int times, int done,
                            String region, String monster, String difficulty, Integer loadout,
-                           Long progressMs) {
+                           Long progressMs, ServiceJob service) {
         QueueJob(String action, int times, int done) {
-            this(action, times, done, null, null, null, null, null);
+            this(action, times, done, null, null, null, null, null, null);
         }
 
         QueueJob(String action, int times, int done,
                  String region, String monster, String difficulty, Integer loadout) {
-            this(action, times, done, region, monster, difficulty, loadout, null);
+            this(action, times, done, region, monster, difficulty, loadout, null, null);
+        }
+
+        static QueueJob service(ServiceJob job) {
+            return new QueueJob(null, job.qty(), job.done(), null, null, null, null, null, job);
         }
 
         QueueJob advanced(int completed) {
-            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs);
+            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs, service);
         }
 
         /** 顶下去时攒下的半件进度(毫秒);轮到它时从这里接着做 */
@@ -3462,12 +3578,21 @@ public class HomesteadService {
         }
 
         QueueJob withProgress(Long progressMs) {
-            return new QueueJob(action, times, done, region, monster, difficulty, loadout, progressMs);
+            return new QueueJob(action, times, done, region, monster, difficulty, loadout, progressMs, service);
+        }
+
+        QueueJob withService(ServiceJob job) {
+            return new QueueJob(action, times, job.done(), region, monster, difficulty, loadout, progressMs, job);
         }
 
         /** 战斗任务:region 有值就是打图(monster 空=整区,有值=单挑);工作任务的 region 为空 */
         boolean battle() {
             return region != null;
+        }
+
+        /** 服务任务(制造/强化/拆解/换物…):由 service 负载驱动,不占挂机动作位 */
+        boolean isService() {
+            return service != null;
         }
 
         /** 还差几次(0 = 不限) */
@@ -3671,22 +3796,43 @@ public class HomesteadService {
         return HomesteadServiceTime.perMs(kind, tier, level, bonus);
     }
 
-    /** 开工:占用唯一工作位(挂机动作让位),旧工作由调用前的 advance 结清 */
-    private ServiceJob startServiceJob(Profile profile, String kind, String target, int qty,
-                                       long perMs, Map<String, Object> extra) {
-        long at = Instant.now().toEpochMilli();
+    /**
+     * 服务开工:制造/强化/拆解/换物… 也是队列里的一格。
+     * queued=false 是「立即执行」——插到队头,原来在做的活带进度退回队列,不丢;
+     * queued=true 是「加入队列」——排到队尾,不影响正在做的活。
+     * 单件毫秒在入队时算一次(排队期间升级工具不会改变这一趟的节奏)。
+     */
+    private ServiceJob submitService(Profile profile, String kind, String target, int qty,
+                                     long perMs, Map<String, Object> extra, boolean queued) {
         int amount = Math.max(1, qty);
         long unit = Math.max(1L, perMs);
-        ServiceJob job = new ServiceJob(UUID.randomUUID().toString(), kind, target, amount, 0,
-                unit, at, at + unit * amount, extra, new LinkedHashMap<>());
-        profile.player.setActionCode(null);
-        profile.player.setActionSeq(0L);
-        profile.player.setActionProgressMs(0L);
-        profile.player.setLastSettleAt(fromMillis(at));
-        profile.serviceSlot = new ServiceSlot(job, profile.serviceSlot == null ? null : profile.serviceSlot.last());
-        saveServiceSlot(profile);
+        ServiceJob spec = new ServiceJob(UUID.randomUUID().toString(), kind, target, amount, 0,
+                unit, 0L, 0L, extra, new LinkedHashMap<>(), List.of());
+        QueueJob item = QueueJob.service(spec);
+        ServiceJob running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+        if (running != null && kind.equals(running.kind()) && target.equals(running.target())) {
+            // 同一件正在做:不重置进度
+            return running;
+        }
+        int existing = findQueueJob(profile, item);
+        if (existing >= 0) {
+            // 同一件已经排在队里:不重复排,也不动它攒下的进度
+            return profile.queue.get(existing).service();
+        }
+        if (profile.queue.size() >= profile.queueSlots) {
+            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
+        }
+        if (queued) {
+            profile.queue.add(item);
+            ensureQueueRunning(profile);
+        } else {
+            captureRunningHead(profile, Instant.now().toEpochMilli());
+            profile.queue.add(0, item);
+            startQueueHead(profile);
+        }
+        saveQueue(profile);
         playerMapper.updateProgress(profile.player);
-        return job;
+        return spec;
     }
 
     private void saveServiceSlot(Profile profile) {
@@ -3711,10 +3857,14 @@ public class HomesteadService {
         return null;
     }
 
-    /** 同一件东西正在读条:重复点开工不再重置进度 */
+    /** 同一件东西正在读条或已经排在队里:重复点开工不再重复排,也不重置进度 */
     private boolean serviceBusy(Profile profile, String kind, String target) {
         ServiceJob job = profile.serviceSlot == null ? null : profile.serviceSlot.job();
-        return job != null && kind.equals(job.kind()) && target.equals(job.target());
+        if (job != null && kind.equals(job.kind()) && target.equals(job.target())) {
+            return true;
+        }
+        return profile.queue.stream().anyMatch(one -> one.isService()
+                && kind.equals(one.service().kind()) && target.equals(one.service().target()));
     }
 
     /**
@@ -3782,7 +3932,7 @@ public class HomesteadService {
     }
 
     private Map<String, Object> craftWorkHand(Profile profile, HomesteadEngine.SettleResult settle,
-                                              HomesteadWorkHand def, Integer expectedTier, String opId) {
+                                              HomesteadWorkHand def, Integer expectedTier, boolean queued, String opId) {
         int rank = workRank(profile, def);
         if ((expectedTier != null && expectedTier != rank) || pending(profile, "TOOL", def.name())) return snapshot(profile, settle);
         if (serviceBusy(profile, HomesteadServiceTime.HAND, def.name())) return snapshot(profile, settle);
@@ -3795,8 +3945,8 @@ public class HomesteadService {
         if (allowOp(profile.player.getUserId(), opId)) {
             var step = def.cost(content, rank);
             checkCost(profile, step.coins(), step.materials());
-            startServiceJob(profile, HomesteadServiceTime.HAND, def.name(), 1,
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, rank + 1), Map.of());
+            submitService(profile, HomesteadServiceTime.HAND, def.name(), 1,
+                    HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, rank + 1), Map.of(), queued);
         }
         return snapshot(profile, settle);
     }
@@ -3957,13 +4107,35 @@ public class HomesteadService {
         if (player.getActionQueue() != null && !player.getActionQueue().isBlank()) {
             profile.queue.addAll(objectMapper.readValue(player.getActionQueue(), new TypeReference<List<QueueJob>>() {}));
         }
+        // 与运行态对齐:服务在跑就一定在队头(老档服务不占队列,这里补一格,开工锚点原样保留)
+        ServiceJob running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+        if (running != null) {
+            int at = -1;
+            for (int i = 0; i < profile.queue.size(); i++) {
+                QueueJob one = profile.queue.get(i);
+                if (one.isService() && one.service().id().equals(running.id())) {
+                    at = i;
+                    break;
+                }
+            }
+            if (at == 0) {
+                profile.queue.set(0, profile.queue.get(0).withService(running));
+            } else {
+                if (at > 0) profile.queue.remove(at);
+                profile.queue.add(0, new QueueJob(null, running.qty(), running.done(),
+                        null, null, null, null, null, running));
+            }
+        }
         // 与 action_code 对齐:老存档只有 action_code、没有队列 → 补一条不限次数的任务;空闲则清空队列。
-        // 例外:队头是战斗任务(瞬时结算)时 action_code 本来就为空,不能当空闲清掉。
+        // 例外:队头是战斗(瞬时结算)或服务(由 service_job 点亮)时 action_code 本来就为空,不能当空闲清掉。
         if (player.getActionCode() == null) {
-            if (profile.queue.isEmpty() || !profile.queue.get(0).battle()) profile.queue.clear();
+            if (profile.queue.isEmpty() || (!profile.queue.get(0).battle() && !profile.queue.get(0).isService())) {
+                profile.queue.clear();
+            }
         } else if (profile.queue.isEmpty()) {
             profile.queue.add(new QueueJob(player.getActionCode(), 0, 0));
-        } else if (!profile.queue.get(0).battle() && !player.getActionCode().equals(profile.queue.get(0).action())) {
+        } else if (!profile.queue.get(0).battle() && !profile.queue.get(0).isService()
+                && !player.getActionCode().equals(profile.queue.get(0).action())) {
             QueueJob head = profile.queue.get(0);
             profile.queue.set(0, new QueueJob(player.getActionCode(), head.times(), head.done()));
         }
@@ -4181,11 +4353,9 @@ public class HomesteadService {
                 profile.player.setActionProgressMs(progress * newDuration / oldDuration);
             }
         }
-        if (cursor < nowMs || due.isEmpty()) {
-            var part = settleWork(profile, familyId, nowMs, cursor, battleBudget);
-            if (part != null) total = part.after(total);
-        }
-        settleServiceJob(profile, nowMs);
+        // 队头无论是工作、战斗还是服务,都由 settleWork 在同一段补算里推进;服务做完接着做下一件
+        var part = settleWork(profile, familyId, nowMs, Math.min(cursor, nowMs), battleBudget);
+        if (part != null) total = part.after(total);
         settleExpeditions(profile, nowMs);
         settleApprentices(profile, nowMs);
         profile.campaign.rest(maxCombatHp(profile), nowMs);
@@ -4213,6 +4383,22 @@ public class HomesteadService {
         long until = nowMs;
         long from = windowStart;
         for (int handoff = 0; handoff <= HomesteadConst.QUEUE_HANDOFF_LIMIT; handoff++) {
+            // 队头是服务任务:按服务端时钟推进,做完/中止就把那一刻之后的时长原样交给下一件
+            if (!profile.queue.isEmpty() && profile.queue.get(0).isService()) {
+                long finishedAt = settleServiceHead(profile, until);
+                if (finishedAt < 0) break;
+                if (profile.player.getActionCode() == null) {
+                    // 下一件是战斗(瞬时结算)就接着打;没有下一件就收工
+                    if (profile.queue.isEmpty() || !profile.queue.get(0).battle()) break;
+                    continue;
+                }
+                // 下一件是挂机动作:同一窗口的剩余时长接着结算,离线回来也能整段补算
+                long leftover = Math.max(0L, until - Math.max(from, finishedAt));
+                if (leftover <= 0) break;
+                from = until - leftover;
+                profile.player.setLastSettleAt(fromMillis(from));
+                continue;
+            }
             if (profile.player.getActionCode() == null) {
                 // 队头是战斗任务:瞬时结算,不吃时间窗口;工作队列暂停(有队头动作)时不会走到这里
                 int ran = drainBattleQueue(profile, nowMs, battleBudget[0]);
@@ -4443,48 +4629,83 @@ public class HomesteadService {
     }
 
     /**
-     * 补算在途服务工作:按服务端时钟算出已完成件数,只推进差额;中途资源/条件失效即停。
-     * 整批完成或中止时把摘要落成回执(前端 ack 后清空)。任务总量天然封顶,不做 24 小时离线上限。
+     * 队头服务任务按服务端时钟推进到 untilMs:完成的件逐件入账,做完/中止时出回执并点亮下一件。
+     * 返回「做完那一刻」(毫秒;可能早于窗口起点,调用方据此把剩余时长交给下一件);还在做返回 -1。
+     * 任务总量天然封顶,不做 24 小时离线上限;逐件扣费在结算时才发生,所以排队是安全的。
      */
-    private void settleServiceJob(Profile profile, long nowMs) {
-        ServiceSlot slot = profile.serviceSlot;
-        if (slot == null || slot.job() == null) {
-            return;
+    private long settleServiceHead(Profile profile, long untilMs) {
+        if (profile.queue.isEmpty() || !profile.queue.get(0).isService()) {
+            return -1L;
         }
-        ServiceJob job = slot.job();
-        int reachable = serviceDoneEff(profile, job, nowMs);
-        int done = Math.min(job.done(), job.qty());
+        ServiceJob running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+        if (running == null || !running.id().equals(profile.queue.get(0).service().id())) {
+            // 运行态没点亮(刚读档/刚入队):先按这一格自己的进度点亮;已经做完的格子会被直接作废推进
+            startServiceHead(profile, profile.queue.get(0));
+            running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+            if (running == null) {
+                return untilMs;
+            }
+        }
+        int reachable = serviceDoneEff(profile, running, untilMs);
+        int done = Math.min(running.done(), running.qty());
         boolean stopped = false;
         String reason = null;
-        Map<String, Object> summary = job.summary() == null
-                ? new LinkedHashMap<>() : new LinkedHashMap<>(job.summary());
-        List<ServiceRun> runs = job.runs();
+        Map<String, Object> summary = running.summary() == null
+                ? new LinkedHashMap<>() : new LinkedHashMap<>(running.summary());
+        List<ServiceRun> runs = running.runs();
         if (reachable > done) {
-            JobOutcome outcome = applyServiceUnits(profile, job, reachable - done, nowMs);
-            done = Math.min(job.qty(), done + outcome.applied());
+            JobOutcome outcome = applyServiceUnits(profile, running, reachable - done, untilMs);
+            done = Math.min(running.qty(), done + outcome.applied());
             stopped = outcome.stopped();
             reason = outcome.reason();
             mergeServiceSummary(summary, outcome.summary());
             runs = keepRuns(runs, outcome.runs());
             // 技能周常:换物/换钱/强化/拆解每做一件记一次(含失败的那件,都是「做了这个服务」)
-            String weeklySkill = serviceSkill(job.kind());
+            String weeklySkill = serviceSkill(running.kind());
             if (weeklySkill != null && outcome.applied() > 0) {
                 advanceWeekly(profile, weeklySkill, outcome.applied());
             }
         }
-        if (done >= job.qty() || stopped) {
-            ServiceReceipt receipt = new ServiceReceipt(job.id(), job.kind(), job.target(), job.qty(), done,
-                    stopped, reason, nowMs, summary, runs);
+        long unit = Math.max(1L, running.perMs());
+        long finishAt = running.startedAt() + unit * Math.max(1, running.qty());
+        if (done >= running.qty() || stopped) {
+            ServiceReceipt receipt = new ServiceReceipt(running.id(), running.kind(), running.target(), running.qty(), done,
+                    stopped, reason, untilMs, summary, runs);
             profile.serviceSlot = new ServiceSlot(null, receipt);
-            if (stopped && HomesteadServiceTime.DUNGEON.equals(job.kind())) {
+            // 回执必须立刻落库:不写 service_job 的话,player 里留着的还是「在做的这件」,
+            // 下一次读档会把已经做完的格子再跑一遍(材料已扣,直接以 MATERIALS 停下)
+            saveServiceSlot(profile);
+            if (stopped && HomesteadServiceTime.DUNGEON.equals(running.kind())) {
                 // 行程中途放弃不发货也不吃冷却:入场费已在开工时扣掉
                 profile.campaign.readyAt = 0L;
             }
             saveCampaign(profile);
-        } else {
-            profile.serviceSlot = new ServiceSlot(job.advanced(done, summary, runs), slot.last());
+            // 做完/中止的格子出队,下一件在同一段补算里接着做
+            profile.queue.remove(0);
+            profile.player.setActionCode(null);
+            profile.player.setActionSeq(0L);
+            profile.player.setActionProgressMs(0L);
+            startQueueHead(profile);
+            long resumedAt = stopped ? untilMs : Math.max(0L, finishAt);
+            // 下一件也是服务:把它的开工时刻接在这一件做完的那一刻,离线整段补算能一路接下去
+            ServiceJob next = profile.serviceSlot == null ? null : profile.serviceSlot.job();
+            if (next != null && next.startedAt() > resumedAt) {
+                long shift = next.startedAt() - resumedAt;
+                profile.serviceSlot = new ServiceSlot(new ServiceJob(next.id(), next.kind(), next.target(), next.qty(),
+                        next.done(), next.perMs(), next.startedAt() - shift, next.finishAt() - shift,
+                        next.extra(), next.summary(), next.runs()), profile.serviceSlot.last());
+                saveServiceSlot(profile);
+            }
+            saveQueue(profile);
+            return resumedAt;
         }
+        // 没做完:把件数/逐件结果镜像回队头这一格,半件进度仍在运行态里按服务端时钟走
+        ServiceJob advanced = running.advanced(done, summary, runs);
+        profile.serviceSlot = new ServiceSlot(advanced, profile.serviceSlot == null ? null : profile.serviceSlot.last());
+        profile.queue.set(0, profile.queue.get(0).withService(advanced));
         saveServiceSlot(profile);
+        saveQueue(profile);
+        return -1L;
     }
 
     /**
@@ -4605,7 +4826,8 @@ public class HomesteadService {
                     unit, startedAt, startedAt + unit * job.qty(), job.extra(), job.summary(), job.runs()),
                     profile.serviceSlot.last());
             saveServiceSlot(profile);
-            settleServiceJob(profile, nowMs);
+            // 走队头结算:这一件到点入账,整批做完时接着点亮下一件
+            settleServiceHead(profile, nowMs);
             playerMapper.updateProgress(profile.player);
         }
         Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
@@ -6303,7 +6525,6 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "出战记录已更新，请刷新后再试");
         }
         requireAlive(profile);
-        if (profile.serviceSlot.job() != null) throw new BizException(ResultCode.BAD_REQUEST, "请先结束当前服务再出战");
         int fee = monster == null ? region.entryFee() : 0;
         if (nz(profile.player.getCoins()) < fee) throw new BizException(ResultCode.BAD_REQUEST, "入场铜板不足");
         if (allowOp(userId, opId)) {
@@ -6312,21 +6533,18 @@ public class HomesteadService {
             long at = Instant.now().toEpochMilli();
             long seed = HomesteadEngine.mix64(userId ^ ((long)regionCode.hashCode() << 32) ^ journal.seq);
             profile.player.setCoins(nz(profile.player.getCoins()) - fee);
-            stopWorkForBattle(profile, at);
+            // 出战是瞬时结算:在做的活(挂机动作/服务)先连半截进度收回队列,打完接着做,队列不丢
+            captureRunningHead(profile, at);
+            saveQueue(profile);
             var report = resolveRun(profile, region, monster, expected, seed, at, grade, applied);
+            // 打完把队头接着点亮,工作从半截进度续上
+            startQueueHead(profile);
+            saveQueue(profile);
             var result = snapshot(profile, settle);
             result.put("battleReport", report);
             return result;
         }
         return snapshot(profile, settle);
-    }
-
-    /** 开打收工:挂机动作当场让位(动作队列保持暂停,和原来出战占工作位是同一口径) */
-    private void stopWorkForBattle(Profile profile, long at) {
-        profile.player.setActionCode(null);
-        profile.player.setActionSeq(0L);
-        profile.player.setActionProgressMs(0L);
-        profile.player.setLastSettleAt(fromMillis(at));
     }
 
     /**
@@ -6558,6 +6776,14 @@ public class HomesteadService {
             row.put("loadout", job.loadout());
             // 被「立即执行」挤下队的活保留已做的进度,轮回来时接着做
             row.put("progressMs", job.progress());
+            // 服务任务(制造/强化/拆解/换物…):没有动作码,靠 kind+target 认身份,按 done/qty 显示件数
+            ServiceJob service = job.service();
+            if (service != null) {
+                row.put("serviceKind", service.kind());
+                row.put("serviceTarget", service.target());
+                row.put("serviceQty", Math.max(1, service.qty()));
+                row.put("perMs", service.perMs());
+            }
             queueRows.add(row);
         }
         playerView.put("queue", queueRows);

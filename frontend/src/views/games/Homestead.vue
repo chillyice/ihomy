@@ -327,7 +327,7 @@
               v-if="section === 'craft'"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText }"
+              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText, queueFull }"
             />
             <TextMode
               v-else-if="textMode"
@@ -375,6 +375,7 @@
               :gear="gearInstRows"
               v-bind="{
                 busy,
+                queueFull,
                 charmQty,
                 isCharm,
                 toggleCharm,
@@ -407,6 +408,7 @@
               marketOrders,
               marketResetText,
               openQty,
+              queueFull,
               redeemFind,
               qtyMax,
               qtyPanel,
@@ -441,6 +443,7 @@
               craftWorkHand,
               crownMeta,
               crownSet,
+              queueFull,
               crownSetCostText,
               dismantleGear,
               filterFamily,
@@ -550,6 +553,7 @@
               compact,
               deleteQuest,
               exchangeQuestRow,
+              queueFull,
               exchangeRows,
               heldTallies,
               redeemFind,

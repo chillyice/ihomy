@@ -127,7 +127,7 @@
   <div class="hs-shop-grid">
     <article v-for="item in heldTallies" :key="item.code" class="hs-shop-item">
       <b>{{ item.name }} ×{{ item.qty }}</b>
-      <FindRedemption :item="item" :busy="busy" :service-eta-text="serviceEtaText" @redeem="redeemFind" />
+      <FindRedemption :item="item" :busy="busy" :queue-full="queueFull" :service-eta-text="serviceEtaText" @redeem="redeemFind" />
     </article>
     <article v-for="row in exchangeRows" :key="row.code" class="hs-shop-item" :class="{ 'is-sold': row.soldOut }">
       <header class="hs-shop-head">
@@ -144,6 +144,15 @@
               ? $t('games.homestead.quest.upgrade')
               : $t('games.homestead.serviceJob.exchangeStart', { eta: serviceEtaText('EXCHANGE', 1, 1) })
           }}
+        </button>
+        <button
+          v-if="row.kind !== 'UPGRADE'"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || queueFull || !row.ok"
+          @click="exchangeQuestRow(row, true)"
+        >
+          {{ $t('games.homestead.queue.add') }}
         </button>
       </div>
     </article>
@@ -172,6 +181,8 @@ const props = defineProps({
   deleteQuest: null,
   exchangeQuestRow: null,
   exchangeRows: null,
+  /** 队列满了:「加入队列」按不动 */
+  queueFull: Boolean,
   heldTallies: Array,
   redeemFind: Function,
   index: null,

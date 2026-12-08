@@ -447,6 +447,11 @@ function homesteadOp(opId) {
   return opId ? { headers: { 'Idempotency-Key': opId } } : undefined
 }
 
+/** 服务类写操作带排队开关:queued=true 排到队尾,不传就是「立即执行」(插到队头) */
+function homesteadQueued(opId, queued) {
+  return { ...homesteadOp(opId), params: queued ? { queued: true } : undefined }
+}
+
 // 小院慢生活(放置:服务端存档 + 离线结算)。读状态会顺带结算离线收益并返回全量存档;
 // 内容表(蓝本/区域/商店)单独一次拉,按 contentVersion 复用,60 秒轮询不再拖着几十件蓝本
 export const homesteadApi = {
@@ -477,28 +482,29 @@ export const homesteadApi = {
     request.post('/game/homestead/combat/skills', { slots: slots || [], triggers }, homesteadOp(opId)),
   // 学技能:消耗背包里那本技能书(BOOK_<技能编码>)
   learnSkill: (code, opId) => request.post(`/game/homestead/combat/learn/${encodeURIComponent(code)}`, null, homesteadOp(opId)),
-  sell: (itemCode, qty, opId, mode) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadOp(opId)),
-  convert: (itemCode, qty, opId) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadOp(opId)),
-  redeemFind: (token, target, opId) =>
-    request.post('/game/homestead/service-find/redeem', null, { ...homesteadOp(opId), params: { token, target } }),
-  tool: (toolCode, opId, expectedTier, useFind) =>
-    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind }, homesteadOp(opId)),
+  sell: (itemCode, qty, opId, mode, queued) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadQueued(opId, queued)),
+  convert: (itemCode, qty, opId, queued) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadQueued(opId, queued)),
+  redeemFind: (token, target, opId, queued) =>
+    request.post('/game/homestead/service-find/redeem', null, { ...homesteadOp(opId), params: { token, target, queued: !!queued } }),
+  tool: (toolCode, opId, expectedTier, useFind, queued) =>
+    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind }, homesteadQueued(opId, queued)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
-  craftGear: (gearCode, opId, useFind, qty = 1) => request.post('/game/homestead/gear', { gearCode, useFind, qty }, homesteadOp(opId)),
+  craftGear: (gearCode, opId, useFind, qty = 1, queued) =>
+    request.post('/game/homestead/gear', { gearCode, useFind, qty }, homesteadQueued(opId, queued)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
-  enhanceGear: (gearId, charm, opId, materials = [], minProtectLevel = 0) =>
+  enhanceGear: (gearId, charm, opId, materials = [], minProtectLevel = 0, queued) =>
     request.post(
       '/game/homestead/gear/enhance',
       { gearId, charm: !!charm, minProtectLevel, protect: materials.length ? { materials } : undefined },
-      homesteadOp(opId),
+      homesteadQueued(opId, queued),
     ),
   // 工具按技能强化(一门技能一件工具),护符口径同装备
-  enhanceTool: (skill, charm, opId, materials = [], minProtectLevel = 0) =>
+  enhanceTool: (skill, charm, opId, materials = [], minProtectLevel = 0, queued) =>
     request.post(
       '/game/homestead/tool/enhance',
       { skill, charm: !!charm, minProtectLevel, protect: materials.length ? { materials } : undefined },
-      homesteadOp(opId),
+      homesteadQueued(opId, queued),
     ),
   // 磨损修复:ownerType=GEAR|TOOL,ownerId 装备实例 id 或工具编码
   repairEnhance: (ownerType, ownerId, opId) => request.post('/game/homestead/enhance/repair', { ownerType, ownerId }, homesteadOp(opId)),
@@ -512,7 +518,7 @@ export const homesteadApi = {
   weeklyClaim: (skill, opId) => request.post('/game/homestead/weekly/claim', null, { ...homesteadOp(opId), params: { skill } }),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
-  dismantleGear: (gearId, opId) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadOp(opId)),
+  dismantleGear: (gearId, opId, queued) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadQueued(opId, queued)),
   // 卖出:按阶层 × 品质 × 强化折铜板(价格由 /state 的 sellPrice 下发)
   sellGear: (gearId, opId) => request.post('/game/homestead/gear/sell', { gearId }, homesteadOp(opId)),
   lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
@@ -561,7 +567,7 @@ export const homesteadApi = {
   questGift: (expected, opId) => request.post('/game/homestead/quest/gift', null, { ...homesteadOp(opId), params: { expected } }),
   questUpgrade: (code, expected, opId) =>
     request.post('/game/homestead/quest/upgrade', null, { ...homesteadOp(opId), params: { code, expected } }),
-  questExchange: (code, opId) => request.post('/game/homestead/quest/exchange', { code }, homesteadOp(opId)),
+  questExchange: (code, opId, queued) => request.post('/game/homestead/quest/exchange', { code }, homesteadQueued(opId, queued)),
   // 调试面板:只在 app.dev-tools-enabled=true 的测试环境可用(生产后端按 404 处理);
   // 写入后服务端直接回全量存档,前端沿用正常写操作的 applyState 回填
   devItem: (itemCode, qty) => request.post('/game/homestead/dev/item', null, { params: { itemCode, qty } }),

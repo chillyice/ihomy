@@ -241,37 +241,43 @@ public class HomesteadController {
     @Operation(summary = "卖出背包物品")
     @PostMapping("/sell")
     public Result<Map<String, Object>> sell(@RequestBody @Valid HomesteadSellDTO dto,
-                                            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                            @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                            @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.sell(
-                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), dto.getMode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), dto.getMode(), queued, opId));
     }
 
     @Operation(summary = "用服务特产兑换同阶材料")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "兑换同阶材料")
     @PostMapping("/service-find/redeem")
     public Result<Map<String, Object>> redeemFind(@RequestParam String token, @RequestParam String target,
-            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+            @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
-        return Result.success(homesteadService.redeemFind(user.getUserId(), user.getFamilyId(), token, target, opId));
+        return Result.success(homesteadService.redeemFind(
+                user.getUserId(), user.getFamilyId(), token, target, queued, opId));
     }
 
     @Operation(summary = "用背包物品换取同阶物品")
     @PostMapping("/conversion")
     public Result<Map<String, Object>> convert(@RequestBody @Valid HomesteadConvertDTO dto,
-                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                               @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                               @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.convert(
-                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getQty(), queued, opId));
     }
 
     @Operation(summary = "制造或升级工具")
     @PostMapping("/tool")
     public Result<Map<String, Object>> craftTool(@RequestBody @Valid HomesteadToolDTO dto,
-                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                 @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.craftTool(
-                user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), dto.isUseFind(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), dto.isUseFind(),
+                queued, opId));
     }
 
     @Operation(summary = "研习下一档装备工艺")
@@ -286,30 +292,33 @@ public class HomesteadController {
     @Operation(summary = "打造装备(产出实例)")
     @PostMapping("/gear")
     public Result<Map<String, Object>> craftGear(@RequestBody @Valid HomesteadGearDTO dto,
-                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                 @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.craftGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), dto.getQty(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), dto.getQty(), queued, opId));
     }
 
     @Operation(summary = "强化装备(概率,失败归零)")
     @PostMapping("/gear/enhance")
     public Result<Map<String, Object>> enhanceGear(@RequestBody @Valid HomesteadGearEnhanceDTO dto,
-                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                   @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceGear(
                 user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.charmOrFalse(), dto.getMinProtectLevel(),
-                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
+                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), queued, opId));
     }
 
     @Operation(summary = "强化工具(概率,失败归零)")
     @PostMapping("/tool/enhance")
     public Result<Map<String, Object>> enhanceTool(@RequestBody @Valid HomesteadToolEnhanceDTO dto,
-                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                   @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.enhanceTool(
                 user.getUserId(), user.getFamilyId(), dto.getSkill(), dto.charmOrFalse(), dto.getMinProtectLevel(),
-                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), opId));
+                dto.getProtect() == null ? List.of() : dto.getProtect().amounts(), queued, opId));
     }
 
     @Operation(summary = "修复磨损掉的强化等级")
@@ -333,10 +342,11 @@ public class HomesteadController {
     @Operation(summary = "分解装备换材料")
     @PostMapping("/gear/dismantle")
     public Result<Map<String, Object>> dismantleGear(@RequestBody @Valid HomesteadGearIdDTO dto,
-                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                     @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.dismantleGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), queued, opId));
     }
 
     @Operation(summary = "卖出装备换铜板")
@@ -589,10 +599,11 @@ public class HomesteadController {
     @Operation(summary = "任务凭证兑换所")
     @PostMapping("/quest/exchange")
     public Result<Map<String, Object>> exchangeQuest(@RequestBody @Valid HomesteadQuestExchangeDTO dto,
-                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                     @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.exchangeQuest(
-                user.getUserId(), user.getFamilyId(), dto.getCode(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getCode(), queued, opId));
     }
 
     @Operation(summary = "家庭小院指数榜")

@@ -1,7 +1,10 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadSkill;
+import com.ihomy.entity.HomesteadTool;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.HomesteadCampaign;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.*;
  */
 class HomesteadServiceQueueTest {
     private static final long USER = 7L;
+    private static final long DAY = java.time.Duration.ofDays(1).toMillis();
     private final HomesteadContent content = new HomesteadContent();
     private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
     private final HomesteadItemMapper items = mock(HomesteadItemMapper.class);
@@ -246,6 +250,81 @@ class HomesteadServiceQueueTest {
         service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
         var error = assertThrows(BizException.class, () -> service.moveQueue(USER, 1L, 0, 3, null));
         assertEquals("队列已经变了,请刷新后再试", error.getMessage());
+    }
+
+    /** 采集在跑时「加入队列」一件制造:采集不被打断,制造排在它后面等着。 */
+    @Test
+    void queueingACraftBehindGatheringKeepsTheGatherGoing() {
+        stubToolUpgradeReady();
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, true, null);
+        var rows = queue();
+        assertEquals(2, rows.size());
+        assertEquals("PICK_TWIG", rows.get(0).action(), "正在做的采集不被打断");
+        assertTrue(rows.get(1).isService(), "制造排在采集后面");
+        assertEquals("TOOL", rows.get(1).service().kind());
+        assertEquals("PICK_TWIG", player.getActionCode());
+    }
+
+    /** 「立即执行」一件制造:采集退回队列并带着半件进度,轮回来接着做;制造也能再挪回去。 */
+    @Test
+    void runningACraftNowPushesTheGatherBackWithItsHalfPiece() {
+        stubToolUpgradeReady();
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        rewind(4_000);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
+        var rows = queue();
+        assertEquals(2, rows.size());
+        assertTrue(rows.get(0).isService(), "立即执行的制造插到队头开工");
+        assertNull(player.getActionCode(), "服务任务不占挂机动作位");
+        assertEquals("PICK_TWIG", rows.get(1).action());
+        assertEquals(1, rows.get(1).done(), "做满的那件记在它自己身上");
+        long kept = rows.get(1).progress();
+        assertTrue(kept >= 1_000L && kept < 2_000L, "半件进度跟着采集退回队列");
+
+        // 采集挪回队头:制造让位,采集接着上次的半件做
+        service.moveQueue(USER, 1L, 1, 0, null);
+        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals(kept, player.getActionProgressMs(), "轮回来接着上次的半件");
+        var back = queue();
+        assertEquals("PICK_TWIG", back.get(0).action());
+        assertTrue(back.get(1).isService(), "制造退到后面继续排队,进度不丢");
+    }
+
+    /** 采集做满收工后,同一段补算里把工作位交给后面排队的制造。 */
+    @Test
+    void aQueuedCraftStartsOnceTheGatherInFrontWrapsUp() {
+        stubToolUpgradeReady();
+        service.startAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, true, null);
+        rewind(10_000);
+        service.state(USER, 1L);
+        assertNull(player.getActionCode(), "采集收工,工作位交给服务");
+        var slot = new ObjectMapper().readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        assertNotNull(slot.job(), "轮到排队里的制造开工");
+        assertEquals("TOOL", slot.job().kind());
+        var rows = queue();
+        assertEquals(1, rows.size(), "队头只剩正在做的制造");
+        assertTrue(rows.get(0).isService());
+    }
+
+    /** 工具升阶一件的门槛:工坊/技能/材料都备齐(材料按一件的量再多一件)。 */
+    private void stubToolUpgradeReady() {
+        var tool = new HomesteadTool();
+        tool.setToolCode("T_STONE");
+        tool.setTier(1);
+        when(tools.selectList(any())).thenReturn(List.of(tool));
+        var smith = new HomesteadSkill();
+        smith.setSkillCode("SMITH");
+        smith.setLevel(13);
+        when(skills.selectList(any())).thenReturn(List.of(smith));
+        var recipe = content.tool("T_STONE").nextStep(1);
+        when(items.selectList(any())).thenReturn(recipe.materials().stream().map(amount -> {
+            HomesteadItem row = new HomesteadItem();
+            row.setItemCode(amount.item());
+            row.setQty(amount.qty() + 1);
+            return row;
+        }).toList());
     }
 
     private List<HomesteadService.QueueJob> queue() {

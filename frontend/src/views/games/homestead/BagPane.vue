@@ -66,6 +66,7 @@
         v-if="!serviceMode && item.redeemTargets?.length"
         :item="item"
         :busy="busy"
+        :queue-full="queueFull"
         :service-eta-text="serviceEtaText"
         @redeem="redeemFind"
       />
@@ -123,8 +124,17 @@
         <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
           {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
         </p>
-        <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty">
+        <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
           {{ $t(modeLabel(qtyPanel.mode)) }}
+        </button>
+        <button
+          v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || queueFull || qtyMax < 1"
+          @click="confirmQty(true)"
+        >
+          {{ $t('games.homestead.queue.add') }}
         </button>
       </div>
     </div>
@@ -192,8 +202,17 @@
           <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
             {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
           </p>
-          <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty">
+          <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
             {{ $t(modeLabel(qtyPanel.mode)) }}
+          </button>
+          <button
+            v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
+            type="button"
+            class="hs-mini"
+            :disabled="busy || queueFull || qtyMax < 1"
+            @click="confirmQty(true)"
+          >
+            {{ $t('games.homestead.queue.add') }}
           </button>
         </div>
       </template>
@@ -255,6 +274,7 @@ const props = defineProps({
   pane: null,
   qtyMax: null,
   qtyPanel: null,
+  queueFull: Boolean,
   qtyValue: null,
   serviceMode: { type: String, default: '' },
   serviceArt: String,

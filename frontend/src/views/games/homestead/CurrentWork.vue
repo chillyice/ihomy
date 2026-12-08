@@ -94,7 +94,10 @@
           <em>{{
             (item.battle ? $t('games.homestead.queue.pending') + ' · ' : '') +
             (item.times
-              ? $t('games.homestead.queue.' + (item.battle ? 'battleProgress' : 'progress'), { done: item.done, n: item.times })
+              ? $t('games.homestead.queue.' + (item.battle ? 'battleProgress' : item.service ? 'serviceProgress' : 'progress'), {
+                  done: item.done,
+                  n: item.times,
+                })
               : $t('games.homestead.queue.endless'))
           }}</em>
           <span class="hs-now-queue-ops">
