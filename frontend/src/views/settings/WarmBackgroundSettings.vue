@@ -1,4 +1,4 @@
-<!-- 暖居:背景来源(每日天气图 / 我的背景)+ 浓度 + 窗下桌面小物,合并成一张卡。
+<!-- 暖居:背景来源(我的背景 / 每日天气图)+ 浓度 + 窗下桌面小物,合并成一张卡。
      背景只对桌面端暖居外壳生效;窗下桌面(爪印/桌边小物)在其它主题与手机端也保留开关。
      偏好跟账号走,见 utils/warmBackground.js;图片来源与屏保共用 BackgroundImagePicker。 -->
 <template>
@@ -6,35 +6,44 @@
     <div class="section-label">{{ $t('warmBg.title') }}</div>
 
     <template v-if="backgroundAvailable">
-      <p class="share-tip warmbg-lead">{{ $t('warmBg.lead') }}</p>
-
       <el-form label-position="top" class="settings-form">
         <el-form-item :label="$t('warmBg.source')">
           <el-radio-group :model-value="warmBgState.mode" @change="onMode">
-            <el-radio-button value="weather">{{ $t('warmBg.weather') }}</el-radio-button>
             <el-radio-button value="mine">{{ $t('warmBg.mine') }}</el-radio-button>
+            <el-radio-button value="weather">{{ $t('warmBg.weather') }}</el-radio-button>
           </el-radio-group>
-          <div class="share-tip">{{ $t(warmBgState.mode === 'weather' ? 'warmBg.weatherHint' : 'warmBg.mineHint') }}</div>
         </el-form-item>
 
         <template v-if="warmBgState.mode === 'mine'">
-          <el-form-item :label="$t('warmBg.preview')">
-            <div
-              v-if="preview"
-              class="warmbg-preview"
-              :style="{ backgroundImage: preview.image, backgroundSize: preview.size, opacity: preview.opacity }"
-              role="img"
-              :aria-label="$t('warmBg.preview')"
-            ></div>
+          <!-- 预览与浓度合成一块:滑条贴着预览图下沿,调浓度时所见即所得 -->
+          <el-form-item>
+            <div class="warmbg-stage">
+              <div
+                v-if="preview"
+                class="warmbg-preview"
+                :style="{ backgroundImage: preview.image, backgroundSize: preview.size, opacity: preview.opacity }"
+                role="img"
+                :aria-label="$t('warmBg.preview')"
+              ></div>
+              <el-slider
+                class="warmbg-opacity"
+                :model-value="warmBgState.opacity"
+                :min="20"
+                :max="100"
+                :aria-label="$t('warmBg.opacity')"
+                @update:model-value="onOpacity"
+              />
+            </div>
           </el-form-item>
 
-          <!-- 浓度紧跟预览图:调滑动条时眼睛不用在卡片里来回找 -->
-          <el-form-item :label="$t('warmBg.opacity')">
-            <el-slider :model-value="warmBgState.opacity" :min="20" :max="100" show-input @update:model-value="onOpacity" />
-            <div class="share-tip">{{ $t('warmBg.opacityHint') }}</div>
-          </el-form-item>
-
-          <BackgroundImagePicker :model="warmBgState" :show-opacity="false" @update:model="setWarmBg" />
+          <BackgroundImagePicker
+            :model="warmBgState"
+            :show-opacity="false"
+            :show-photo="false"
+            custom-tile
+            presets-label="warmBg.background"
+            @update:model="setWarmBg"
+          />
 
           <el-form-item>
             <el-button class="ghost-btn" @click="onReset">{{ $t('warmBg.reset') }}</el-button>
@@ -106,6 +115,16 @@ html.dark .share-tip {
   border-radius: 12px;
   border: 1px solid var(--color-border);
   background-position: center;
+}
+/* 浓度滑条:去掉标签与数字框,只留一根贴着预览下沿的滑条 */
+.warmbg-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.warmbg-opacity {
+  margin: 0;
+  padding: 6px 0 0;
 }
 .settings-form .el-form-item {
   margin-bottom: 16px;

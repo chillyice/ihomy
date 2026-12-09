@@ -1,4 +1,4 @@
-// 暖居桌面外壳的全屏背景:来源可选「每日天气图(默认)」或「我的背景」。
+// 暖居桌面外壳的全屏背景:来源可选「我的背景(默认,亚麻)」或「每日天气图」。
 // 「我的背景」= 内置氛围(纯 CSS,跟随晨暮色板)或用户上传的照片。
 // 偏好跟账号走:本机 localStorage 即时生效,登录后经 userPref 与账号对齐(与首页布局同一套规则)。
 import { reactive } from 'vue'
@@ -45,8 +45,8 @@ export const BG_PRESETS = [
 
 const PRESET_IDS = new Set(BG_PRESETS.map((p) => p.id))
 
-// 默认:天气图(保持既有体验);我的背景默认落在第一档内置氛围,浓度 60%
-export const DEFAULT_WARM_BG = { mode: 'weather', pick: 'preset', preset: 'amber', url: '', opacity: 60 }
+// 默认:「我的背景」落在亚麻一档(与首页纸纹同一材质),浓度 60%;天气图改为可选项
+export const DEFAULT_WARM_BG = { mode: 'mine', pick: 'preset', preset: 'linen', url: '', opacity: 60 }
 
 export function presetById(id) {
   return BG_PRESETS.find((p) => p.id === id) || BG_PRESETS[0]
@@ -71,7 +71,7 @@ export function parseWarmBg(raw) {
     }
   }
   if (!obj || typeof obj !== 'object') return out
-  if (obj.mode === 'mine') out.mode = 'mine'
+  if (obj.mode === 'mine' || obj.mode === 'weather') out.mode = obj.mode
   if (obj.pick === 'upload') out.pick = 'upload'
   if (typeof obj.preset === 'string' && PRESET_IDS.has(obj.preset)) out.preset = obj.preset
   if (isImageUrl(obj.url)) out.url = obj.url

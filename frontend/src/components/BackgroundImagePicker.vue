@@ -1,9 +1,10 @@
 <!-- 背景图片来源:内置氛围 + 上传照片 + 浓度。暖居背景与屏保共用一套(预设清单 / 上传校验 / 文案同源)。
-     只负责选择,不改外部状态:选中后把增量交给父组件(update:model)。 -->
+     只负责选择,不改外部状态:选中后把增量交给父组件(update:model)。
+     customTile 把「上传照片」并进预设网格的最后一格(暖居用法);保留独立的照片行给屏保。 -->
 <template>
   <div class="bg-picker">
-    <el-form-item :label="$t('warmBg.presets')">
-      <div class="bgp-grid" role="group" :aria-label="$t('warmBg.presets')">
+    <el-form-item :label="$t(presetsLabel)">
+      <div class="bgp-grid" role="group" :aria-label="$t(presetsLabel)">
         <button
           v-for="p in BG_PRESETS"
           :key="p.id"
@@ -15,10 +16,31 @@
           <span class="bgp-swatch" :style="{ backgroundImage: p.css, backgroundSize: p.size }"></span>
           <span class="bgp-label">{{ $t(p.labelKey) }}</span>
         </button>
+        <button
+          v-if="customTile"
+          type="button"
+          class="bgp-preset"
+          :aria-pressed="model.pick === 'upload'"
+          :disabled="uploading"
+          @click="onCustom"
+        >
+          <span
+            class="bgp-swatch bgp-swatch--custom"
+            :class="{ 'is-photo': hasPhoto }"
+            :style="hasPhoto ? { backgroundImage: `url(${model.url})` } : null"
+          >
+            <span v-if="!hasPhoto" class="bgp-plus" aria-hidden="true">+</span>
+          </span>
+          <span class="bgp-label">{{ $t('warmBg.presetCustom') }}</span>
+        </button>
+      </div>
+      <div v-if="customTile" class="share-tip">
+        <button v-if="hasPhoto" type="button" class="bgp-link" @click="pickFile()">{{ $t('warmBg.replace') }}</button>
+        <template v-else>{{ $t(userStore.isLoggedIn ? 'warmBg.uploadHint' : 'warmBg.needLogin') }}</template>
       </div>
     </el-form-item>
 
-    <el-form-item :label="$t('warmBg.photo')">
+    <el-form-item v-if="showPhoto" :label="$t('warmBg.photo')">
       <div class="bgp-photo">
         <div
           v-if="model.url"
@@ -35,18 +57,20 @@
         </div>
       </div>
       <div class="share-tip">{{ $t(userStore.isLoggedIn ? 'warmBg.uploadHint' : 'warmBg.needLogin') }}</div>
-      <input ref="fileInput" class="bgp-file" type="file" accept="image/*" @change="onFile" />
     </el-form-item>
 
     <el-form-item v-if="showOpacity" :label="$t('warmBg.opacity')">
       <el-slider :model-value="model.opacity" :min="20" :max="100" show-input @update:model-value="onOpacity" />
       <div class="share-tip">{{ $t('warmBg.opacityHint') }}</div>
     </el-form-item>
+
+    <!-- 隐藏的文件选择框挂在根上:customTile 用法没有照片行,也要能弹系统选择器 -->
+    <input ref="fileInput" class="bgp-file" type="file" accept="image/*" @change="onFile" />
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { fileApi } from '@/api'
@@ -57,11 +81,19 @@ const props = defineProps({
   // { pick: 'preset'|'upload', preset, url, opacity }
   model: { type: Object, required: true },
   showOpacity: { type: Boolean, default: true },
+  // 独立的照片行(缩略图 + 上传/更换/移除):只有屏保用
+  showPhoto: { type: Boolean, default: true },
+  // 把上传并进网格最后一格「自定义」:暖居用
+  customTile: { type: Boolean, default: false },
+  presetsLabel: { type: String, default: 'warmBg.presets' },
 })
 const emit = defineEmits(['update:model'])
 
 const { t } = useI18n()
 const userStore = useUserStore()
+
+// 自定义格:有上传过的图就展示照片,否则虚线方框 + 加号
+const hasPhoto = computed(() => !!props.model.url)
 
 // 上传上限 8MB:背景只需够铺满屏幕,更大的图没必要,也拖慢首屏
 const MAX_UPLOAD = 8 * 1024 * 1024
@@ -74,6 +106,9 @@ const emitPatch = (patch) => emit('update:model', patch)
 const active = (id) => props.model.pick !== 'upload' && props.model.preset === id
 
 const onOpacity = (value) => emitPatch({ opacity: value })
+
+// 自定义格:已有照片时点一下是「用它」,没有才弹选择器;换图走下方的小字链接
+const onCustom = () => (hasPhoto.value ? emitPatch({ pick: 'upload' }) : pickFile())
 
 const pickFile = () => {
   if (!userStore.isLoggedIn) {
@@ -160,6 +195,42 @@ html.dark .share-tip {
   border: 2px solid transparent;
   background-position: center;
   box-shadow: var(--shadow);
+}
+/* 自定义格:未传图时是虚线方框 + 加号,传了图就换成照片缩略图 */
+.bgp-swatch--custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed color-mix(in srgb, var(--color-border) 55%, var(--color-text-secondary));
+  background-color: color-mix(in srgb, var(--color-card) 88%, var(--color-bg));
+  box-shadow: none;
+}
+.bgp-swatch--custom.is-photo {
+  border-style: solid;
+  border-color: transparent;
+  background-size: cover;
+  box-shadow: var(--shadow);
+}
+.bgp-plus {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+.bgp-preset:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+/* 「更换照片」:藏在提示行里的文字按钮,不抢网格的视觉重心 */
+.bgp-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--color-brand);
+  cursor: pointer;
+}
+.bgp-link:hover {
+  text-decoration: underline;
 }
 .bgp-preset[aria-pressed='true'] .bgp-swatch {
   border-color: var(--color-brand);

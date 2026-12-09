@@ -3,7 +3,7 @@
 // 分开配置;原先的手机屏保、暖居背景待机浮现、窗边常亮看板合并到这里,一处口径。
 // 偏好只存本机(设备相关:多久不动、这台设备显示什么),归一化与能否触发都收在纯函数里。
 import { ref } from 'vue'
-import { parseWarmBg, presetById, warmBgLayer } from '@/utils/warmBackground'
+import { BG_PRESETS, parseWarmBg, presetById, warmBgLayer } from '@/utils/warmBackground'
 
 export const SS_KEY = 'ihomy:screensaver:v1'
 export const BG = { DEFAULT: 'DEFAULT', BLACK: 'BLACK', WEATHER: 'WEATHER', IMAGE: 'IMAGE' }
@@ -27,7 +27,9 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 function normalizeImage(raw) {
   const src = isObj(raw) ? { ...IMAGE_DEFAULTS, ...raw } : IMAGE_DEFAULTS
   const wb = parseWarmBg({ mode: 'mine', pick: src.pick, preset: src.preset, url: src.url, opacity: src.opacity })
-  return { pick: wb.pick, preset: wb.preset, url: wb.url, opacity: wb.opacity }
+  // 屏保自己的默认档是第一档(暖阳),别跟着暖居的默认(亚麻)走
+  const preset = BG_PRESETS.some((p) => p.id === src.preset) ? src.preset : IMAGE_DEFAULTS.preset
+  return { pick: wb.pick, preset, url: wb.url, opacity: wb.opacity }
 }
 
 /**

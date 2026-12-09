@@ -7,7 +7,7 @@ vi.mock('@/stores/user', () => ({ useUserStore: () => ({ isLoggedIn: false }) })
 import { BG_PRESETS, DEFAULT_WARM_BG, parseWarmBg, presetById, warmBgLayer } from './warmBackground'
 
 describe('暖居背景偏好解析', () => {
-  it('空值/坏 JSON/非对象回落到默认(天气图)', () => {
+  it('空值/坏 JSON/非对象回落到默认(亚麻)', () => {
     expect(parseWarmBg(null)).toEqual(DEFAULT_WARM_BG)
     expect(parseWarmBg('')).toEqual(DEFAULT_WARM_BG)
     expect(parseWarmBg('not-json')).toEqual(DEFAULT_WARM_BG)
@@ -20,7 +20,7 @@ describe('暖居背景偏好解析', () => {
     expect(p).toMatchObject({ mode: 'mine', pick: 'upload', preset: 'sage', url: '/files/files/202611/bg.webp', opacity: 72 })
 
     expect(parseWarmBg({ mode: 'weather', preset: 'nope' }).preset).toBe(DEFAULT_WARM_BG.preset)
-    expect(parseWarmBg({ mode: 'weird', pick: 'weird' })).toMatchObject({ mode: 'weather', pick: 'preset' })
+    expect(parseWarmBg({ mode: 'weird', pick: 'weird' })).toMatchObject({ mode: 'mine', pick: 'preset' })
   })
 
   it('上传地址只收站内 /files/ 与 http(s),data: 一律丢弃', () => {
@@ -42,12 +42,18 @@ describe('暖居背景层样式', () => {
   const weather = 'https://cdn.example.com/w.jpg'
 
   it('天气来源:有天气图才出层,浓度固定 30%', () => {
-    expect(warmBgLayer(DEFAULT_WARM_BG, { weatherUrl: '', isLoggedIn: true })).toBeNull()
-    expect(warmBgLayer(DEFAULT_WARM_BG, { weatherUrl: weather, isLoggedIn: true })).toEqual({
+    const pref = parseWarmBg({ mode: 'weather' })
+    expect(warmBgLayer(pref, { weatherUrl: '', isLoggedIn: true })).toBeNull()
+    expect(warmBgLayer(pref, { weatherUrl: weather, isLoggedIn: true })).toEqual({
       image: `url("${weather}")`,
       size: 'cover',
       opacity: 0.3,
     })
+  })
+
+  it('默认(亚麻预设)即使有天气图也不画天气层', () => {
+    const layer = warmBgLayer(DEFAULT_WARM_BG, { weatherUrl: weather, isLoggedIn: false })
+    expect(layer.image).toBe(presetById('linen').css)
   })
 
   it('内置氛围:用预设 css 与用户浓度,游客也生效', () => {
