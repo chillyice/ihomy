@@ -3050,6 +3050,18 @@ html.dark .el-dropdown-menu .el-dropdown-menu__item:not(.is-disabled):hover {
   scrollbar-color: rgba(58, 46, 34, 0.15) transparent;
 }
 
+.warm-lamp-popover.el-popover.el-popper {
+  --el-popover-bg-color: var(--color-card);
+  --el-popover-border-color: var(--color-border);
+  --el-popover-border-radius: 12px;
+  --el-popover-padding: 10px 18px;
+  --el-box-shadow-light: var(--shadow);
+}
+.warm-lamp-popover.el-popper.is-light .el-popper__arrow::before {
+  background: var(--color-card);
+  border-color: var(--color-border);
+}
+
 /* 尺子列表弹层(物品定位尺子角标;el-popover 挂载到 body 需全局样式) */
 .fp-ruler-list {
   display: flex;

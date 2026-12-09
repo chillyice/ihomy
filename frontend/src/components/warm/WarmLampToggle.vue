@@ -1,6 +1,6 @@
 <template>
   <!-- 台灯三态开关:鼠标停留 1 秒后浮出亮度/色温两条滑轨,不必进设置页 -->
-  <el-popover placement="bottom" trigger="hover" :show-after="1000" :hide-after="120" :width="216">
+  <el-popover placement="bottom" trigger="hover" :show-after="1000" :hide-after="120" :width="232" popper-class="warm-lamp-popover">
     <template #reference>
       <button
         type="button"
@@ -24,7 +24,14 @@
       </div>
       <div class="lamp-quick-row">
         <span class="lamp-quick-label">{{ $t('settings.colorTemp') }}</span>
-        <el-slider v-model.number="lampTemp" :min="0" :max="100" :show-tooltip="false" :aria-label="$t('settings.colorTemp')" />
+        <el-slider
+          class="lamp-temp"
+          v-model.number="lampTemp"
+          :min="0"
+          :max="100"
+          :show-tooltip="false"
+          :aria-label="$t('settings.colorTemp')"
+        />
       </div>
     </div>
   </el-popover>
@@ -107,32 +114,45 @@ const lit = computed(() => lampStrength.value > 0.05)
   border-radius: 8px;
 }
 
-/* 浮层:每行「名称 + 滑轨」同排,数值只在拖动气泡里出现 */
 .lamp-quick {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
 }
 .lamp-quick-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.lamp-quick-row + .lamp-quick-row {
-  border-top: 1px dashed var(--color-border);
-  padding-top: 8px;
+  display: contents;
 }
 .lamp-quick-label {
-  flex: 0 0 auto;
+  color: var(--color-text);
   font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--color-text-secondary);
+  font-weight: 600;
 }
 .lamp-quick :deep(.el-slider) {
-  flex: 1;
-  min-width: 0;
-  --el-slider-height: 4px;
-  --el-slider-button-size: 14px;
+  --el-slider-main-bg-color: var(--color-brand);
+  --el-slider-runway-bg-color: var(--color-card-2);
+  --el-slider-button-size: 15px;
+}
+.lamp-quick :deep(.el-slider__runway) {
+  box-shadow: inset 0 1px 2px rgb(65 48 30 / 20%);
+}
+.lamp-quick :deep(.el-slider__bar) {
+  background: linear-gradient(90deg, var(--color-brand), var(--color-warning));
+}
+.lamp-temp :deep(.el-slider__runway) {
+  background: linear-gradient(90deg, #dfa562, #ebd7b6 50%, #b8cbe0);
+}
+.lamp-temp :deep(.el-slider__bar) {
+  background: transparent;
+}
+.lamp-quick :deep(.el-slider__button) {
+  background: var(--color-card);
+  box-shadow:
+    var(--shadow-inset),
+    0 1px 3px rgb(65 48 30 / 25%);
+}
+.lamp-quick :deep(.el-slider__button-wrapper:focus-visible .el-slider__button) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
 }
 </style>
