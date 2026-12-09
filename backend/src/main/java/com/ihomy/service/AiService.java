@@ -12,12 +12,14 @@ import com.ihomy.entity.AiLog;
 import com.ihomy.mapper.AiLogMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,9 +42,13 @@ public class AiService {
     private final ParameterService parameterService;
     private final BaiduAsrClient baiduAsrClient;
     private final AiLogMapper aiLogMapper;
+    private final StringRedisTemplate redis;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+
+    /** 天气生图家庭级冷却:窗口内最多尝试一次(成功/失败都占窗口),避免多设备重复与故障重试风暴 */
+    private static final Duration WEATHER_IMAGE_COOLDOWN = Duration.ofHours(16);
 
     /** 各能力配置状态(Playground):能力→available/model,另附统一超时;模型名非敏感(仅模型标识) */
     public Map<String, Object> status(Long familyId) {
@@ -231,6 +237,10 @@ public class AiService {
 
     /** OpenAI 兼容图片生成:指定 featureCode(如 WEATHER_IMAGE 天气生图),按该功能绑定的模型解析 */
     public List<Map<String, Object>> images(Long familyId, String featureCode, AiImageDTO dto) {
+        // 天气生图家庭级 16 小时冷却:命中时直接返回空列表,前端保留上一张背景,不调模型
+        if (AiConst.FEATURE_WEATHER_IMAGE.equals(featureCode) && !acquireWeatherImageSlot(familyId)) {
+            return List.of();
+        }
         FamilyAiConfigService.Chain chain = familyAiConfigService.resolveChain(familyId, featureCode);
         try {
             return doImages(familyId, featureCode, chain.primary(), dto);
@@ -240,6 +250,23 @@ public class AiService {
                 return doImages(familyId, featureCode, chain.fallback(), dto);
             }
             throw e;
+        }
+    }
+
+    /** 占用天气生图的生成窗口:首次尝试占位 16 小时;窗口内再次请求返回 false。Redis 异常时放行,不阻塞出图 */
+    private boolean acquireWeatherImageSlot(Long familyId) {
+        if (familyId == null) return true;
+        String key = "ihomy:ai:weather:cooldown:" + familyId;
+        try {
+            Boolean first = redis.opsForValue().setIfAbsent(key, String.valueOf(System.currentTimeMillis()), WEATHER_IMAGE_COOLDOWN);
+            if (Boolean.FALSE.equals(first)) {
+                log.info("[AI] 天气生图冷却中,跳过本次生成 family={}", familyId);
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            log.warn("[AI] 天气生图冷却检查失败,放行本次生成 family={} err={}", familyId, e.getMessage());
+            return true;
         }
     }
 

@@ -10,6 +10,7 @@ import com.ihomy.entity.AiModel;
 import com.ihomy.mapper.AiFeatureMapper;
 import com.ihomy.mapper.AiModelMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,7 @@ public class FamilyAiConfigService {
     private final AiModelMapper aiModelMapper;
     private final AiFeatureMapper aiFeatureMapper;
     private final ParameterService parameterService;
+    private final StringRedisTemplate redis;
 
     /** 解析后的生效模型快照(apiKey/secretKey 为原文/ENC 原样,解密延迟到出站前;type=LOCAL 时 base/apiKey/model 为空) */
     public record AiConfig(String baseUrl, String apiKey, String model, Integer timeoutMs, String type,
@@ -194,6 +196,8 @@ public class FamilyAiConfigService {
         } else {
             aiModelMapper.updateById(m);
         }
+        // 改了图片模型就清掉天气生图冷却,便于保存后立即验证出图
+        if (AiConst.TYPE_IMAGE.equals(m.getType())) clearWeatherImageCooldown(familyId);
         return m.getId();
     }
 
@@ -295,6 +299,17 @@ public class FamilyAiConfigService {
                     .eq(AiFeature::getId, binding.getId())
                     .set(AiFeature::getModelId, target)
                     .set(AiFeature::getFallbackModelId, targetFallback));
+        }
+        // 天气生图改绑模型/重新启用后清掉 16 小时冷却,下一次加载即可出图
+        if (AiConst.FEATURE_WEATHER_IMAGE.equals(featureCode)) clearWeatherImageCooldown(familyId);
+    }
+
+    /** 清除天气生图的家庭级冷却键;改配置/换模型后允许立即重新生成 */
+    private void clearWeatherImageCooldown(Long familyId) {
+        if (familyId == null) return;
+        try {
+            redis.delete("ihomy:ai:weather:cooldown:" + familyId);
+        } catch (Exception ignored) {
         }
     }
 
