@@ -61,18 +61,31 @@
                 <div class="gc-user-name">{{ userStore.isLoggedIn ? userInfo?.nickname || $t('warm.me') : $t('home.loginRegister') }}</div>
                 <div class="gc-user-fam">{{ familyName || 'ihomy' }}</div>
               </div>
-              <!-- 迷你天气(与光尘侧栏同款):图标 + 当前温度;有预警时显示最高级别颜色的三角叹号,悬浮看全部预警;点击进天气页 -->
-              <el-tooltip v-if="sidebarWeather" placement="top-end" :disabled="!sidebarWarnings.length" popper-class="mini-weather-popper">
+              <!-- 迷你天气(与光尘侧栏同款):图标 + 当前温度;悬浮看当地天气详情与全部预警;点击进天气页 -->
+              <el-tooltip v-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
                 <template #content>
-                  <div v-for="w in sidebarWarnings" :key="w.id" class="gc-mw-warn-row">
-                    <span class="gc-mw-warn-dot" :style="{ background: warnLevelColor(w.level) }"></span>
-                    <span
-                      >{{ w.typeName }} {{ w.level }}{{ $t('sidebar.warning') }} {{ (w.startTime || '').slice(5, 16) }} ~
-                      {{ (w.endTime || '').slice(5, 16) }}</span
-                    >
+                  <div class="gc-mw-tip">
+                    <div class="gc-mw-tip-head">
+                      <span class="gc-mw-tip-city">{{ sidebarWeather.city || $t('weatherPage.title') }}</span>
+                      <i v-if="sidebarWeather.iconCode" :class="'qi-' + sidebarWeather.iconCode" aria-hidden="true"></i>
+                      <b v-if="sidebarWeather.temp != null" class="gc-mw-tip-temp">{{ sidebarWeather.temp }}°</b>
+                    </div>
+                    <div v-if="sidebarWeather.text" class="gc-mw-tip-text">{{ sidebarWeather.text }}</div>
+                    <div v-if="tipReadings.length" class="gc-mw-tip-meta">
+                      <span v-for="r in tipReadings" :key="r">{{ r }}</span>
+                    </div>
+                    <div v-if="sidebarWarnings.length" class="gc-mw-tip-warns">
+                      <div v-for="w in sidebarWarnings" :key="w.id" class="gc-mw-warn-row">
+                        <span class="gc-mw-warn-dot" :style="{ background: warnLevelColor(w.level) }"></span>
+                        <span
+                          >{{ w.typeName }} {{ w.level }}{{ $t('sidebar.warning') }} {{ (w.startTime || '').slice(5, 16) }} ~
+                          {{ (w.endTime || '').slice(5, 16) }}</span
+                        >
+                      </div>
+                    </div>
                   </div>
                 </template>
-                <span class="gc-mini-weather" v-a11y-click :title="sidebarWeather.city" @click.stop="navigate('/weather')">
+                <span class="gc-mini-weather" v-a11y-click :aria-label="tipAriaLabel" @click.stop="navigate('/weather')">
                   <i :class="'qi-' + sidebarWeather.iconCode" class="gc-mw-icon"></i>
                   <span class="gc-mw-temp">{{ sidebarWeather.temp }}°</span>
                   <span v-if="topWarningBadge" class="gc-mw-warn" :style="{ color: warnLevelColor(topWarningBadge.level) }">
@@ -211,6 +224,27 @@ const userInitial = computed(() => (userInfo.value?.nickname || t('warm.me')).ch
 const sidebarWeather = computed(() => sunLight?.weather?.value || null)
 const sidebarWarnings = computed(() => sunLight?.weatherDetail?.value?.warning || [])
 const topWarningBadge = computed(() => topWarning(sidebarWarnings.value))
+
+// 迷你天气悬浮详情:今日高低温、体感、湿度、风;缺项逐条跳过(天气接口失败时只剩城市与温度)
+const sidebarNowFull = computed(() => sidebarWeather.value?.nowFull || null)
+const sidebarToday = computed(() => sunLight?.weatherDetail?.value?.daily?.[0] || null)
+const tipReadings = computed(() => {
+  const rows = []
+  const today = sidebarToday.value
+  if (today?.tempMax != null || today?.tempMin != null) {
+    rows.push(`↑ ${today?.tempMax ?? '—'}°  ↓ ${today?.tempMin ?? '—'}°`)
+  }
+  const full = sidebarNowFull.value
+  if (full?.feelsLike != null) rows.push(`${t('weatherPage.feelsLike')} ${full.feelsLike}°`)
+  if (full?.humidity != null) rows.push(`${t('weatherPage.humidity')} ${full.humidity}%`)
+  if (full?.windDir) rows.push(`${full.windDir} ${full.windScale ?? ''}${t('weatherPage.level')}`)
+  return rows
+})
+const tipAriaLabel = computed(() => {
+  const w = sidebarWeather.value
+  if (!w) return ''
+  return [w.city, w.text, w.temp != null ? `${w.temp}°` : '', ...tipReadings.value].filter(Boolean).join(' ')
+})
 
 // 天气→AI 生图的全屏氛围背景(「活窗」放大到整屏,最底层)
 const { weatherBg, load: loadWeatherBg } = useWeatherBg()
@@ -732,6 +766,54 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
 /* 弹层挂在 body 下,本文件是非 scoped 样式块,直接写类名即可(别包 :global) */
 .mini-weather-popper {
   max-width: 320px;
+}
+/* 悬浮详情:城市 + 天气 + 读数,整块竖向排;读数小字并排换行 */
+.gc-mw-tip {
+  min-width: 152px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gc-mw-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.gc-mw-tip-city {
+  font-weight: 600;
+}
+.gc-mw-tip-head > i {
+  font-size: 15px;
+  line-height: 1;
+}
+.gc-mw-tip-temp {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gc-mw-tip-text {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+.gc-mw-tip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.gc-mw-tip-warns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 .gc-mw-warn-row {
   display: flex;

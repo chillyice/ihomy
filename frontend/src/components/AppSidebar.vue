@@ -191,18 +191,31 @@
             <rect x="13" y="13" width="8" height="8" rx="2" />
           </svg>
         </span>
-        <!-- 非首页:编辑按钮位置显示迷你天气(图标+当前温度;有预警时显示最高级别颜色的三角叹号,悬浮看全部预警) -->
-        <el-tooltip v-else-if="sidebarWeather" placement="top-end" :disabled="!sidebarWarnings.length" popper-class="mini-weather-popper">
+        <!-- 非首页:编辑按钮位置显示迷你天气(图标+当前温度;有预警时显示最高级别颜色的三角叹号;悬浮看天气详情与全部预警) -->
+        <el-tooltip v-else-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
           <template #content>
-            <div v-for="w in sidebarWarnings" :key="w.id" class="mw-warn-row">
-              <span class="mw-warn-dot" :style="{ background: warnLevelColor(w.level) }"></span>
-              <span
-                >{{ w.typeName }} {{ w.level }}{{ $t('sidebar.warning') }} {{ (w.startTime || '').slice(5, 16) }} ~
-                {{ (w.endTime || '').slice(5, 16) }}</span
-              >
+            <div class="mw-tip">
+              <div class="mw-tip-head">
+                <span class="mw-tip-city">{{ sidebarWeather.city || $t('weatherPage.title') }}</span>
+                <i v-if="sidebarWeather.iconCode" :class="'qi-' + sidebarWeather.iconCode" aria-hidden="true"></i>
+                <b v-if="sidebarWeather.temp != null" class="mw-tip-temp">{{ sidebarWeather.temp }}°</b>
+              </div>
+              <div v-if="sidebarWeather.text" class="mw-tip-text">{{ sidebarWeather.text }}</div>
+              <div v-if="tipReadings.length" class="mw-tip-meta">
+                <span v-for="r in tipReadings" :key="r">{{ r }}</span>
+              </div>
+              <div v-if="sidebarWarnings.length" class="mw-tip-warns">
+                <div v-for="w in sidebarWarnings" :key="w.id" class="mw-warn-row">
+                  <span class="mw-warn-dot" :style="{ background: warnLevelColor(w.level) }"></span>
+                  <span
+                    >{{ w.typeName }} {{ w.level }}{{ $t('sidebar.warning') }} {{ (w.startTime || '').slice(5, 16) }} ~
+                    {{ (w.endTime || '').slice(5, 16) }}</span
+                  >
+                </div>
+              </div>
             </div>
           </template>
-          <span class="mini-weather" v-a11y-click :title="sidebarWeather.city" @click="$router.push('/weather')">
+          <span class="mini-weather" v-a11y-click :aria-label="tipAriaLabel" @click="$router.push('/weather')">
             <i :class="'qi-' + sidebarWeather.iconCode" class="mw-icon"></i>
             <span v-if="!collapsed" class="mw-temp">{{ sidebarWeather.temp }}°</span>
             <span v-if="topWarningBadge" class="mw-warn-badge" :style="{ color: warnLevelColor(topWarningBadge.level) }">
@@ -281,6 +294,27 @@ const { lampMode, toggleLamp } = sunLight || {}
 const sidebarWeather = computed(() => sunLight?.weather?.value || null)
 const sidebarWarnings = computed(() => sunLight?.weatherDetail?.value?.warning || [])
 const topWarningBadge = computed(() => topWarning(sidebarWarnings.value))
+
+// 迷你天气悬浮详情:今日高低温、体感、湿度、风;缺项逐条跳过(天气接口失败时只剩城市与温度)
+const sidebarNowFull = computed(() => sidebarWeather.value?.nowFull || null)
+const sidebarToday = computed(() => sunLight?.weatherDetail?.value?.daily?.[0] || null)
+const tipReadings = computed(() => {
+  const rows = []
+  const today = sidebarToday.value
+  if (today?.tempMax != null || today?.tempMin != null) {
+    rows.push(`↑ ${today?.tempMax ?? '—'}°  ↓ ${today?.tempMin ?? '—'}°`)
+  }
+  const full = sidebarNowFull.value
+  if (full?.feelsLike != null) rows.push(`${t('weatherPage.feelsLike')} ${full.feelsLike}°`)
+  if (full?.humidity != null) rows.push(`${t('weatherPage.humidity')} ${full.humidity}%`)
+  if (full?.windDir) rows.push(`${full.windDir} ${full.windScale ?? ''}${t('weatherPage.level')}`)
+  return rows
+})
+const tipAriaLabel = computed(() => {
+  const w = sidebarWeather.value
+  if (!w) return ''
+  return [w.city, w.text, w.temp != null ? `${w.temp}°` : '', ...tipReadings.value].filter(Boolean).join(' ')
+})
 // 光影总开关:全量切换 5 项特效(对齐 MobileMePage 同款开关语义),
 // 只切 shadowEnabled 会导致"关闭所有特效"后 blobs/毛玻璃/台灯/天气仍运行(频闪排查踩坑)
 const toggleLightEffect = () => {
@@ -685,6 +719,54 @@ html.dark .foot-btn:hover {
   height: 8px;
   border-radius: 50%;
   flex: none;
+}
+/* 悬浮详情:城市 + 天气 + 读数,整块竖向排;读数小字并排换行 */
+.mw-tip {
+  min-width: 152px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mw-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.mw-tip-city {
+  font-weight: 600;
+}
+.mw-tip-head > i {
+  font-size: 15px;
+  line-height: 1;
+}
+.mw-tip-temp {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mw-tip-text {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+.mw-tip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.mw-tip-warns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 .foot-user {
   cursor: pointer;
