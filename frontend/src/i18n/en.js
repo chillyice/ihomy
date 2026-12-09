@@ -2233,6 +2233,8 @@ export default {
         moveUp: 'Move up one slot',
         moveDown: 'Move down one slot',
         runNow: 'Run now',
+        remove: 'Remove this one',
+        removeAsk: 'Remove "{name}" from the queue? Any progress it has made is lost.',
       },
       shop: {
         title: 'Market',

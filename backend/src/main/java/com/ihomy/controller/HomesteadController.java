@@ -20,6 +20,7 @@ import com.ihomy.dto.HomesteadLoadoutDTO;
 import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
 import com.ihomy.dto.HomesteadQueueMoveDTO;
+import com.ihomy.dto.HomesteadQueueRemoveDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadSetCrownDTO;
@@ -125,6 +126,16 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.moveQueue(
                 user.getUserId(), user.getFamilyId(), dto.getFrom(), dto.getTo(), opId));
+    }
+
+    @Operation(summary = "从动作队列里删掉某一格(删队头即取消正在做的那件)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "DELETE", description = "删除队列里的工作")
+    @PostMapping("/queue/remove")
+    public Result<Map<String, Object>> removeQueue(@RequestBody @Valid HomesteadQueueRemoveDTO dto,
+                                                   @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.removeQueue(
+                user.getUserId(), user.getFamilyId(), dto.getIndex(), opId));
     }
 
     @Operation(summary = "扩容动作队列(一次加一格)")

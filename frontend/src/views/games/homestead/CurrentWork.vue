@@ -122,6 +122,17 @@
             <el-button size="small" round :disabled="busy || rowIndex(item, index) === 0" @click="moveQueueRow(rowIndex(item, index), 0)">
               {{ $t('games.homestead.queue.runNow') }}
             </el-button>
+            <el-button
+              size="small"
+              circle
+              type="danger"
+              plain
+              :disabled="busy"
+              :title="$t('games.homestead.queue.remove')"
+              @click="removeQueueRow(item)"
+            >
+              ✕
+            </el-button>
           </span>
         </span>
       </div>
@@ -174,6 +185,8 @@ const props = defineProps({
   queuePending: null,
   /** 队列换位(挪到第 0 格 = 立即执行) */
   moveQueueRow: null,
+  /** 删掉队列里的某一格(删队头即取消正在做的那件) */
+  removeQueueRow: null,
   remainingSec: null,
   /** 服务加急券:当前在途服务可用的那张券(没有对应门类/没存货时为 null) */
   rushTicket: null,

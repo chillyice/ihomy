@@ -362,6 +362,43 @@ public class HomesteadService {
         return out;
     }
 
+    /**
+     * 从队列里删掉某一格:删队头就是把正在做的那件取消掉(连同半截进度),后面的格子顶上继续;
+     * 删等待中的格子只摘掉它,正在做的活不受影响。轮到战斗队头上位时瞬时开打,queueRan 说明本次打了几场。
+     */
+    @Transactional
+    public Map<String, Object> removeQueue(Long userId, Long familyId, Integer index, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        int size = profile.queue.size();
+        int idx = index == null ? -1 : index;
+        if (idx < 0 || idx >= size) {
+            throw new BizException(ResultCode.BAD_REQUEST, "队列已经变了,请刷新后再试");
+        }
+        int runs = 0;
+        if (allowOp(userId, opId)) {
+            profile.queue.remove(idx);
+            if (idx == 0) {
+                // 删的是正在做的那格:运行态一并清掉(不收回进度,这一件就是不要了),再让下一格顶上
+                profile.player.setActionCode(null);
+                profile.player.setActionSeq(0L);
+                profile.player.setActionProgressMs(0L);
+                dropServiceJob(profile);
+                startQueueHead(profile);
+                if (profile.player.getActionCode() == null && !profile.queue.isEmpty()
+                        && profile.queue.get(0).battle()) {
+                    runs = drainBattleQueue(profile, Instant.now().toEpochMilli(),
+                            HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+                }
+            }
+            saveQueue(profile);
+            playerMapper.updateProgress(profile.player);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
+        out.put("queueRan", runs);
+        return out;
+    }
+
     /** 扩容队列:一次加一格,铜板按当前格数计价;上限 QUEUE_SLOTS_MAX */
     @Transactional
     public Map<String, Object> expandQueue(Long userId, Long familyId, String opId) {

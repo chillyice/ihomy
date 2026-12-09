@@ -473,6 +473,8 @@ export const homesteadApi = {
   expandQueue: (opId) => request.post('/game/homestead/queue/expand', null, homesteadOp(opId)),
   // 队列换位:to=0 立即执行(在做的这件退回队列第一位,半件进度保留)
   moveQueue: (from, to, opId) => request.post('/game/homestead/queue/move', { from, to }, homesteadOp(opId)),
+  // 删掉队列里的某一格:删队头就是取消正在做的那件,后面的格子顶上继续
+  removeQueue: (index, opId) => request.post('/game/homestead/queue/remove', { index }, homesteadOp(opId)),
   // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
   serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清

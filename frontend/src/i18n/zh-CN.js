@@ -2187,6 +2187,8 @@ export default {
         moveUp: '往前挪一格',
         moveDown: '往后挪一格',
         runNow: '立即执行',
+        remove: '删除这件',
+        removeAsk: '把「{name}」从队列里删掉？这一件已经攒下的进度会一起丢掉。',
       },
       shop: {
         title: '集市',

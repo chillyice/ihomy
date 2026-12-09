@@ -2441,6 +2441,20 @@ export function useHomestead() {
   const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
   /** 队列换位:to=0 就是「立即执行」,正在做的这件退回队列第一位并保留半件进度 */
   const moveQueueRow = (from, to) => runOp((key) => homesteadApi.moveQueue(from, to, key))
+  /** 删掉队列里的某一格;删队头就是取消正在做的那件,后面的格子顶上继续 */
+  async function removeQueueRow(row) {
+    try {
+      await ElMessageBox.confirm(t('games.homestead.queue.removeAsk', { name: row.name }), t('games.homestead.queue.remove'), {
+        type: 'warning',
+        customClass: 'hs-dialog',
+        confirmButtonText: t('games.homestead.queue.remove'),
+        cancelButtonText: t('common.cancel'),
+      })
+    } catch {
+      return
+    }
+    await runOp((key) => homesteadApi.removeQueue(Number(row.index), key))
+  }
   const stopAction = () => runOp((key) => homesteadApi.stop(key))
   const sellItem = (code, qty) => {
     if (qty > 0) runOp((key) => homesteadApi.sell(code, qty, key))
@@ -3224,6 +3238,7 @@ export function useHomestead() {
     enqueueAction,
     expandQueue,
     moveQueueRow,
+    removeQueueRow,
     queueRows,
     queueSlots,
     queueMax,

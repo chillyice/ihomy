@@ -252,6 +252,71 @@ class HomesteadServiceQueueTest {
         assertEquals("队列已经变了,请刷新后再试", error.getMessage());
     }
 
+    /** 删等待中的那一格:只摘掉它,正在做的队头不受影响。 */
+    @Test
+    void removingAWaitingJobLeavesTheRunningOneGoing() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+
+        service.removeQueue(USER, 1L, 1, null);
+        var rows = queue();
+        assertEquals(1, rows.size(), "删掉的就是排第二的那格");
+        assertEquals("PICK_TWIG", rows.get(0).action());
+        assertEquals("PICK_TWIG", player.getActionCode(), "正在做的活不被打断");
+    }
+
+    /** 删队头:正在做的那件连同半截进度一起取消,下一格顶上开工。 */
+    @Test
+    void removingTheHeadCancelsItAndStartsTheNextJob() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        rewind(4_000);
+
+        service.removeQueue(USER, 1L, 0, null);
+        assertEquals("COOK_RICE", player.getActionCode(), "下一格顶上开工");
+        assertEquals(0L, player.getActionProgressMs(), "新队头从零开始");
+        var rows = queue();
+        assertEquals(1, rows.size());
+        assertEquals("COOK_RICE", rows.get(0).action());
+    }
+
+    /** 删服务队头:运行态(service_job)一并丢掉,后面的采集接着做。 */
+    @Test
+    void removingTheServiceHeadDropsItsRunningSlot() throws Exception {
+        stubToolUpgradeReady();
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
+        assertTrue(queue().get(0).isService(), "立即执行的制造占着队头");
+
+        service.removeQueue(USER, 1L, 0, null);
+        assertEquals("PICK_TWIG", player.getActionCode(), "被顶下去的采集顶上继续");
+        var rows = queue();
+        assertEquals(1, rows.size());
+        assertEquals("PICK_TWIG", rows.get(0).action());
+        String slotJson = player.getServiceJob();
+        if (slotJson != null && !slotJson.isBlank()) {
+            var slot = new ObjectMapper().readValue(slotJson, HomesteadService.ServiceSlot.class);
+            assertNull(slot.job(), "删掉的制造运行态要清掉");
+        }
+    }
+
+    /** 删一个已经不在的序号:打回让前端刷新,别删错一件。 */
+    @Test
+    void removingAnIndexThatNoLongerExistsIsRejected() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        var error = assertThrows(BizException.class, () -> service.removeQueue(USER, 1L, 2, null));
+        assertEquals("队列已经变了,请刷新后再试", error.getMessage());
+    }
+
+    /** 删掉唯一的队头:队列清空回到空闲,存档写 NULL。 */
+    @Test
+    void removingTheOnlyJobGoesIdle() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.removeQueue(USER, 1L, 0, null);
+        assertNull(player.getActionCode());
+        assertNull(player.getActionQueue(), "队列空了要写 NULL");
+    }
+
     /** 采集在跑时「加入队列」一件制造:采集不被打断,制造排在它后面等着。 */
     @Test
     void queueingACraftBehindGatheringKeepsTheGatherGoing() {
