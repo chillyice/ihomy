@@ -2204,6 +2204,30 @@ export function useHomestead() {
       case 'REDEEM':
         text = t('games.homestead.serviceJob.redeemResult', { items: receiptItems(summary.gained) || '—' })
         break
+      case 'TOOL': {
+        const tool = (content.value?.tools || []).find((one) => one.code === summary.tool)
+        const tier = Math.max(0, (Number(summary.to) || 1) - 1)
+        text = t('games.homestead.serviceJob.toolResult', {
+          name: tool ? toolName(tool, tier) : receipt.target || '',
+          xp: Number(summary.xp) || 0,
+        })
+        break
+      }
+      case 'HAND':
+        text = t('games.homestead.serviceJob.toolResult', {
+          name: t('games.homestead.hands.' + (summary.tool || receipt.target)),
+          xp: Number(summary.xp) || 0,
+        })
+        break
+      case 'GEAR': {
+        const gear = gearMap.value[summary.gear]
+        text = t('games.homestead.serviceJob.gearResult', {
+          name: gear ? pickName(gear, locale.value) : summary.gear || '',
+          n: Number(receipt.done) || 0,
+          xp: Number(summary.xp) || 0,
+        })
+        break
+      }
       default:
         break
     }

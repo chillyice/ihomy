@@ -5451,6 +5451,7 @@ public class HomesteadService {
         boolean useFind = Boolean.TRUE.equals(job.extra() == null ? null : job.extra().get("useFind"));
         int base = Math.min(job.qty(), job.done());
         int applied = 0;
+        long xp = 0L;
         String reason = null;
         List<ServiceRun> runs = new ArrayList<>(Math.max(1, units));
         for (int i = 0; i < units; i++) {
@@ -5481,10 +5482,17 @@ public class HomesteadService {
             row.setTier(target);
             toolMapper.updateById(row);
             applied++;
+            // 制造占着唯一工作位,经验按这一阶的工期同工同酬记进制作技能
+            xp += content.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, target), target);
             runs.add(new ServiceRun(base + applied, true, Map.of(), 0, tier, target));
             addSummaryNumber(summary, "spentCoins", cost.coins());
             summary.put("tool", toolCode);
             summary.put("to", target);
+        }
+        if (xp > 0) {
+            xp = serviceXp(profile, tool.craftSkill(), xp);
+            grantServiceExperience(profile, skillOf(profile, tool.craftSkill()), xp);
+            addSummaryNumber(summary, "xp", xp);
         }
         return new JobOutcome(applied, reason != null, reason, summary, runs);
     }
@@ -5501,6 +5509,7 @@ public class HomesteadService {
         boolean useFind = Boolean.TRUE.equals(job.extra() == null ? null : job.extra().get("useFind"));
         int base = Math.min(job.qty(), job.done());
         int applied = 0;
+        long xp = 0L;
         String reason = null;
         List<ServiceRun> runs = new ArrayList<>(Math.max(1, units));
         for (int i = 0; i < units; i++) {
@@ -5520,10 +5529,16 @@ public class HomesteadService {
             insertGear(profile, profile.player.getUserId(),
                     new HomesteadLoot.Instance(gearCode, HomesteadConst.QUALITY_COMMON, ""));
             applied++;
+            xp += content.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), band);
             runs.add(ServiceRun.of(base + applied, true, Map.of(gearCode, 1L)));
             addSummaryNumber(summary, "spentCoins", cost.coins());
             addSummaryCounts(summary, "gained", Map.of(gearCode, 1L));
             summary.put("gear", gearCode);
+        }
+        if (xp > 0) {
+            xp = serviceXp(profile, def.craftSkill(), xp);
+            grantServiceExperience(profile, skillOf(profile, def.craftSkill()), xp);
+            addSummaryNumber(summary, "xp", xp);
         }
         return new JobOutcome(applied, reason != null, reason, summary, runs);
     }
@@ -5536,6 +5551,7 @@ public class HomesteadService {
         }
         int base = Math.min(job.qty(), job.done());
         int applied = 0;
+        long xp = 0L;
         String reason = null;
         List<ServiceRun> runs = new ArrayList<>(Math.max(1, units));
         for (int i = 0; i < units; i++) {
@@ -5550,8 +5566,8 @@ public class HomesteadService {
                 reason = shortfall;
                 break;
             }
-            payWorkshop(profile, step.coins(), step.materials(), false, HomesteadServiceFind.SALVAGE,
-                    HomesteadTier.of(HomesteadWorkHand.LEVELS.get(rank)));
+            int xpTier = HomesteadTier.of(HomesteadWorkHand.LEVELS.get(rank));
+            payWorkshop(profile, step.coins(), step.materials(), false, HomesteadServiceFind.SALVAGE, xpTier);
             HomesteadTool row = toolRow(profile, def.name());
             if (row == null) {
                 row = new HomesteadTool();
@@ -5565,10 +5581,16 @@ public class HomesteadService {
                 toolMapper.updateById(row);
             }
             applied++;
+            xp += content.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, rank + 1), xpTier);
             runs.add(new ServiceRun(base + applied, true, Map.of(), 0, rank, rank + 1));
             addSummaryNumber(summary, "spentCoins", step.coins());
             summary.put("tool", def.name());
             summary.put("to", rank + 1);
+        }
+        if (xp > 0) {
+            xp = serviceXp(profile, def.trade, xp);
+            grantServiceExperience(profile, skillOf(profile, def.trade), xp);
+            addSummaryNumber(summary, "xp", xp);
         }
         return new JobOutcome(applied, reason != null, reason, summary, runs);
     }

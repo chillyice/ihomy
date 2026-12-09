@@ -2128,7 +2128,16 @@ public class HomesteadContent {
      */
     public long serviceXpPerItem(String kind, int tier) {
         int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;
-        long seconds = Math.max(1L, HomesteadServiceTime.baseMs(kind, index + 1) / 1000L);
+        return timedXpFor(HomesteadServiceTime.baseMs(kind, index + 1), index + 1);
+    }
+
+    /**
+     * 按「同档计时技能的 xp/小时」把一段工期折成经验——只要占着唯一工作位,就按同样的小时节奏长经验。
+     * 服务门(换物/换钱/强化/拆解)与制造类(工具升阶/装备打造/副手)共用这一处。
+     */
+    public long timedXpFor(long ms, int tier) {
+        int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;
+        long seconds = Math.max(1L, ms / 1000L);
         return Math.max(1L, Math.round(seconds * timedXpPerHour[index] / 3600.0));
     }
 

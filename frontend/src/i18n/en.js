@@ -1950,6 +1950,8 @@ export default {
         salvageResult: 'Salvage finished. Received {items}',
         exchangeResult: 'Exchange finished: {items}',
         redeemResult: 'Redeemed: {items}',
+        toolResult: '{name} upgraded · +{xp} XP',
+        gearResult: 'Crafted {name} ×{n} · +{xp} XP',
         stopped: 'Only {done}/{qty} finished: {reason}',
         runs: {
           title: 'Results {n}',

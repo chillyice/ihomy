@@ -808,4 +808,18 @@ class HomesteadContentTest {
         assertEquals(7_200, CONTENT.timedXpPerHour(0));
         assertEquals(33_800, CONTENT.timedXpPerHour(99));
     }
+
+    @Test
+    void craftXpKeepsTheSameHourlyPaceAsTimedWork() {
+        // 制造类(工具升阶/装备打造/副手)同样占着唯一工作位:按该件工期折成同档计时技能的经验
+        assertEquals(20L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, 1), 1));
+        assertEquals(1_127L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, 9), 9));
+        assertEquals(1_127L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, 9), 9));
+        // 副手工期表按阶记(1–3),经验档位按该阶门槛等级(50/75/100 → 5/7/9 档)
+        assertEquals(150L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, 1), 5));
+        assertEquals(1_127L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, 3), 9));
+        // 工期为 0 或档位越界仍按首/末档给至少 1 秒的量,不抛错
+        assertEquals(9L, CONTENT.timedXpFor(0L, 99));
+        assertEquals(2L, CONTENT.timedXpFor(1_000L, -3));
+    }
 }

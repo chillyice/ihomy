@@ -1907,6 +1907,8 @@ export default {
         salvageResult: '分解完成，得到 {items}',
         exchangeResult: '兑换完成：{items}',
         redeemResult: '兑换完成：{items}',
+        toolResult: '{name} 升好了 · +{xp} 经验',
+        gearResult: '造好 {name} ×{n} · +{xp} 经验',
         stopped: '只做完 {done}/{qty} 件：{reason}',
         runs: {
           title: '结果 {n}',

@@ -303,7 +303,7 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, def.name(), 0, false, false, null);
         var job = currentServiceJob();
         assertEquals("HAND", job.kind());
-        assertEquals(7 * DAY, job.perMs(), "副手开工按一件的工期读条");
+        assertEquals(30_000L, job.perMs(), "副手开工按一件的工期读条");
         assertEquals(0, basket.getTier(), "读条走完才算到手");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -489,7 +489,7 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var work = currentServiceJob();
         assertEquals("TOOL", work.kind());
-        assertEquals(2 * DAY, work.perMs(), "工具升阶按目标阶读一件的条");
+        assertEquals(15_000L, work.perMs(), "工具升阶按目标阶读一件的条");
         assertEquals(1, tool.getTier(), "读条走完才升阶");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -518,7 +518,7 @@ class HomesteadConstructionTest {
         verify(gears, never()).insert(any(HomesteadGear.class));
         var job = currentServiceJob();
         assertEquals("GEAR", job.kind());
-        assertEquals(30 * 60_000L, job.perMs(), "起步装备也要读条,不再点一下出成品");
+        assertEquals(10_000L, job.perMs(), "起步装备也要读条,不再点一下出成品");
         var receipt = completedReceipt(finishServiceJob());
         assertEquals("GEAR", receipt.kind());
         assertEquals(1L, ((Number) ((Map<?, ?>) receipt.summary().get("gained")).get(code)).longValue());
@@ -560,7 +560,7 @@ class HomesteadConstructionTest {
         service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
-        assertEquals(3 * DAY, order.perMs());
+        assertEquals(40_000L, order.perMs());
         verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));
         finishServiceJob();
         verify(gears).insert(any(com.ihomy.entity.HomesteadGear.class));
