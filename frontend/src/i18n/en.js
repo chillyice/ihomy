@@ -5123,8 +5123,6 @@ export default {
     projectionStandard: 'Window projection',
     correctedStandard: 'Corrected',
     featherStrength: 'Shadow edge softness',
-    featherStrengthHint:
-      'The default is 50. Move left for sharper edges or right for softer ones. At 0, shadows still have a naturally soft edge.',
     lightBackground: 'Background effects',
     lightLamp: 'Desk lamp',
     lightWindow: 'Window shadows',

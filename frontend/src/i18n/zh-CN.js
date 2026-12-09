@@ -5344,7 +5344,6 @@ export default {
     projectionStandard: '窗影标准',
     correctedStandard: '修正标准',
     featherStrength: '阴影羽化强度',
-    featherStrengthHint: '默认 50。向左让轮廓更清晰，向右让边缘更柔和。调至 0 时仍保留自然软边。',
     lightBackground: '背景效果',
     lightLamp: '台灯',
     lightWindow: '窗影',
