@@ -188,15 +188,21 @@ export function screensaverBgLayer(pref, { weatherUrl = '', isLoggedIn = false }
 export const previewTick = ref(0)
 
 // Schedule the next change by local wall time so an overnight session resumes by itself.
+// 白天入场先展示场景与卡片，满 30 分钟后关灯压暗；22:00–次日 07:00 纯黑。
+// 早上 07:00 从黑屏回到卡片并重新给 30 分钟展示窗口；已在运行的会话也跟着当天 07:00 重新起算。
 export function defaultScreensaverStage(startedAt, now = new Date()) {
   const hour = now.getHours()
   const night = hour < 7 || hour >= 22
   const boundary = new Date(now)
   boundary.setHours(night ? 7 : 22, 0, 0, 0)
   if (hour >= 22) boundary.setDate(boundary.getDate() + 1)
-  const cardsAt = startedAt + 30 * 60000
-  if (!night && now.getTime() < cardsAt) return { phase: 'dim', nextAt: Math.min(cardsAt, boundary.getTime()) }
-  return { phase: night ? 'black' : 'cards', nextAt: boundary.getTime() }
+  if (night) return { phase: 'black', nextAt: boundary.getTime() }
+  const morning = new Date(now)
+  morning.setHours(7, 0, 0, 0)
+  if (morning.getTime() > now.getTime()) morning.setDate(morning.getDate() - 1)
+  const dimAt = Math.max(startedAt, morning.getTime()) + 30 * 60000
+  if (now.getTime() < dimAt) return { phase: 'cards', nextAt: Math.min(dimAt, boundary.getTime()) }
+  return { phase: 'dim', nextAt: boundary.getTime() }
 }
 export function requestPreview() {
   previewTick.value += 1

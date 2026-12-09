@@ -9499,7 +9499,7 @@ export default {
     background: '背景',
     bgBlack: '纯黑',
     bgDefault: '默认',
-    bgDefaultHint: '进入屏保后关灯，保留窗外天气。半小时后显示天气背景和信息卡片。22:00 至次日 07:00 纯黑休息，唤醒时逐渐亮起。',
+    bgDefaultHint: '进入屏保先展示天气场景和信息卡片，半小时后关灯压暗、保留窗外天气。22:00 至次日 07:00 纯黑休息，唤醒时逐渐亮起。',
     bgBlackHint: '整屏只留黑色,最省电也最不容易烧屏;勾选的卡片仍可显示。',
     bgWeather: '天气图',
     bgWeatherHint: '用今天的天气 AI 生图铺满全屏;还没有生成时先显示纯黑。',

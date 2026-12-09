@@ -129,13 +129,31 @@ describe('screensaverBgLayer', () => {
   it('按进入时间展示卡片，跨午夜保留闲置时长', () => {
     const start = new Date(2026, 10, 27, 21, 20).getTime()
     const phaseAt = (day, hour, minute) => defaultScreensaverStage(start, new Date(2026, 10, day, hour, minute))
-    expect(phaseAt(27, 21, 49)).toEqual({ phase: 'dim', nextAt: start + 1800000 })
-    expect(phaseAt(27, 21, 50).phase).toBe('cards')
+    expect(phaseAt(27, 21, 49)).toEqual({ phase: 'cards', nextAt: start + 1800000 })
+    expect(phaseAt(27, 21, 50).phase).toBe('dim')
     const morning = new Date(2026, 10, 28, 7).getTime()
     expect(phaseAt(27, 22, 0)).toEqual({ phase: 'black', nextAt: morning })
     expect(phaseAt(28, 6, 59)).toEqual({ phase: 'black', nextAt: morning })
-    expect(phaseAt(28, 7, 0).phase).toBe('cards')
-    expect(defaultScreensaverStage(morning - 60000, new Date(morning)).phase).toBe('dim')
+    // 07:00 从黑屏回到卡片，并重新给 30 分钟展示窗口
+    expect(phaseAt(28, 7, 0)).toEqual({ phase: 'cards', nextAt: morning + 1800000 })
+    expect(phaseAt(28, 7, 30).phase).toBe('dim')
+    expect(defaultScreensaverStage(morning - 60000, new Date(morning)).phase).toBe('cards')
+  })
+  it('白天入场先卡片后压暗，夜间入场纯黑', () => {
+    const start = new Date(2026, 11, 9, 10, 0).getTime()
+    expect(defaultScreensaverStage(start, new Date(2026, 11, 9, 10, 29))).toEqual({
+      phase: 'cards',
+      nextAt: start + 1800000,
+    })
+    expect(defaultScreensaverStage(start, new Date(2026, 11, 9, 10, 30))).toEqual({
+      phase: 'dim',
+      nextAt: new Date(2026, 11, 9, 22).getTime(),
+    })
+    const late = new Date(2026, 11, 9, 23, 0).getTime()
+    expect(defaultScreensaverStage(late, new Date(2026, 11, 9, 23, 5))).toEqual({
+      phase: 'black',
+      nextAt: new Date(2026, 11, 10, 7).getTime(),
+    })
   })
   it('纯黑不画图', () => {
     expect(screensaverBgLayer({ ...DEFAULT_PREFS, bg: BG.BLACK }, { weatherUrl: 'x.jpg' })).toEqual({ kind: 'black' })

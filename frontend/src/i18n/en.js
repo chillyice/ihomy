@@ -9675,7 +9675,7 @@ export default {
     bgBlack: 'Pure black',
     bgDefault: 'Default',
     bgDefaultHint:
-      'The lamp dims while the weather continues. After 30 minutes, cards appear over a weather scene. The screen stays black from 10 PM to 7 AM and gradually brightens when you wake it.',
+      'Cards and a weather scene appear as soon as the screen saver starts; after 30 minutes the lamp dims and the weather outside stays visible. The screen stays black from 10 PM to 7 AM and gradually brightens when you wake it.',
     bgBlackHint: 'Only black fills the screen: the easiest on power and the display. Chosen cards still show.',
     bgWeather: 'Weather image',
     bgWeatherHint: 'Fills the screen with today’s AI weather image; shows black until one is ready.',
