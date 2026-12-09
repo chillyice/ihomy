@@ -5113,7 +5113,7 @@ export default {
     alertPushLabel: 'Push to the notification bell',
     alertPushHint: 'Local weather alerts go to every family member (may lag by around half an hour)',
     lampMode: 'Lamp mode',
-    lampAuto: 'Auto (fill in overcast or rainy weather, dim light or widespread deep shadows)',
+    lampAuto: 'Auto (fill in overcast, rainy or snowy weather, dim light or widespread deep shadows)',
     lampSeat: 'Auto (off in standby, fill dim light when awake)',
     lampOn: 'Always on',
     lampOff: 'Off',

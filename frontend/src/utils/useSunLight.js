@@ -41,9 +41,9 @@ export function usePlaybackLighting(isOpen) {
   )
 }
 const SASH_SESSION_KEY = 'ihomy:window:last-pose'
-// 阴、雾、雨、雷这类白天本就昏暗的天气,自动模式直接给满功率:
+// 阴、雾、雨、雪、雷这类白天本就昏暗的天气,自动模式直接给满功率:
 // 漫射天光照样有一片亮色,逐级补光会只给几个百分点,茶几上却已经很暗。
-const LAMP_FULL_WEATHER = ['overcast', 'fog', 'rain', 'thunder']
+const LAMP_FULL_WEATHER = ['overcast', 'fog', 'rain', 'snow', 'thunder']
 
 export function useSunLight(canReadEnvironment = () => true, canUseLight = () => true) {
   const themeStore = useThemeStore()

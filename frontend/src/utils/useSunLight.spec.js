@@ -412,13 +412,13 @@ it('runs the auto lamp at full power in dim daytime weather', async () => {
   await mountLight(sunDay('2026-11-25'))
   // 正午晴天整页照亮,自动模式不点灯
   expect(light.lampStrength.value).toBe(0)
-  for (const condition of ['overcast', 'fog', 'rain', 'thunder']) {
+  for (const condition of ['overcast', 'fog', 'rain', 'snow', 'thunder']) {
     light.weather.value = { condition, precipLevel: 3 }
     await nextTick()
     expect(light.lampStrength.value, condition).toBe(1)
   }
-  // 雪天天空仍是亮的,继续按实测光照计档
-  light.weather.value = { condition: 'snow' }
+  // 云层/晴天仍按实测光照计档
+  light.weather.value = { condition: 'cloud' }
   await nextTick()
   expect(light.lampStrength.value).toBe(0)
   light.weather.value = { condition: 'clear' }

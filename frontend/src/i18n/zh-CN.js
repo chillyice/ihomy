@@ -5334,7 +5334,7 @@ export default {
     alertPushLabel: '推送到通知铃铛',
     alertPushHint: '当地发布气象预警时通知全家人（可能延迟半小时左右）',
     lampMode: '台灯模式',
-    lampAuto: '自动（阴雨等昏暗天气、天光偏暗或大片深影时补光）',
+    lampAuto: '自动（阴雨雪等昏暗天气、天光偏暗或大片深影时补光）',
     lampSeat: '自动（屏保时关灯，唤醒后按光线补光）',
     lampOn: '常开',
     lampOff: '关闭',
