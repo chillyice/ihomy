@@ -440,8 +440,8 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     const tr = lampMaskAlpha.value * r * s
     const te = r + 30
     // At low power lift only a fraction of the shadow, even at the centre.
-    const stop = (radius, fill) => `rgba(0,0,0,${1 - s * fill}) ${radius}vw`
-    return `radial-gradient(circle at 38.2% 38.2%, ${stop(tr, 1)}, ${stop(tr + (te - tr) * 0.3, 0.85)}, ${stop(tr + (te - tr) * 0.55, 0.6)}, ${stop(tr + (te - tr) * 0.8, 0.3)}, black ${te}vw)`
+    const stop = (radius, fill) => `rgba(0,0,0,${1 - s * fill}) ${radius}vmax`
+    return `radial-gradient(circle at 38.2% 38.2%, ${stop(tr, 1)}, ${stop(tr + (te - tr) * 0.3, 0.85)}, ${stop(tr + (te - tr) * 0.55, 0.6)}, ${stop(tr + (te - tr) * 0.8, 0.3)}, black ${te}vmax)`
   })
 
   // 台灯色温插值:lampTemp 0 → 暖橙(255,180,100),100 → 冷白(220,230,255),

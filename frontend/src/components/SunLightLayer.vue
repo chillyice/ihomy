@@ -64,8 +64,8 @@
         :style="{
           opacity: lampDivOpacity,
           top: '38.2%',
-          width: lampRadius * 2 + 'vw',
-          height: lampRadius * 2 + 'vw',
+          width: lampRadius * 2 + 'vmax',
+          height: lampRadius * 2 + 'vmax',
           background:
             'radial-gradient(circle, rgba(' +
             lampColor +
@@ -692,6 +692,7 @@ html.dark .sky-tint {
 
 /* 台灯钟摆运动:CSS @keyframes 驱动,不经过 Vue 响应式 */
 .lamp-light-pendulum {
+  --lamp-swing: min(3vmax, 5vw);
   left: 38.2%;
   transform: translate(-50%, -50%);
   animation: lampSwing 8s ease-in-out infinite;
@@ -699,10 +700,10 @@ html.dark .sky-tint {
 @keyframes lampSwing {
   0%,
   100% {
-    transform: translate(calc(-50% - 1.5vw), -50%) scaleX(0.97);
+    transform: translate(calc(-50% - var(--lamp-swing)), -50%) scaleX(0.97);
   }
   50% {
-    transform: translate(calc(-50% + 1.5vw), -50%) scaleX(1.03);
+    transform: translate(calc(-50% + var(--lamp-swing)), -50%) scaleX(1.03);
   }
 }
 </style>
