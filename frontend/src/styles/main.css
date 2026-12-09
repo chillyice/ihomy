@@ -1062,6 +1062,12 @@ html.theme-warm .game-shell .gs-title {
   border-radius: var(--gs-radius) !important;
   font-size: 13px;
 }
+/* 触屏/手写笔没有真正的悬停:iPad/安卓点完按钮会一直停在 hover 上,像没松手。
+   指针类型由 GameShell 按 pointerdown 判定并在根节点打 gs-hoverless,这里收回抬起与阴影 */
+.page.game-shell.gs-hoverless :is(.gs-head, .gs-controls) .el-button:hover {
+  transform: none;
+  box-shadow: none;
+}
 /* 数据芯片与选择框/按钮同高,避免一行三种高度 */
 .page.game-shell .gs-stats .gh-chip {
   align-items: center;
@@ -1122,6 +1128,13 @@ html.theme-warm .game-shell .gs-title {
   .el-button:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text):hover {
   background: rgba(255, 255, 255, 0.22) !important;
   border-color: rgba(255, 255, 255, 0.28) !important;
+}
+/* 触屏/手写笔:深底外壳按钮点完同样不能停在 hover 的加深上(与上面基线同值) */
+.page.game-shell.gs-on-dark.gs-hoverless
+  :is(.gs-head, .gs-controls)
+  .el-button:not(.el-button--primary):not(.el-button--danger):not(.is-link):not(.is-text):hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
 }
 .page.game-shell.gs-on-dark :is(.gs-head, .gs-controls) .el-button.is-disabled,
 .page.game-shell.gs-on-dark .gs-on-dark-surface .el-button.is-disabled {

@@ -4,7 +4,7 @@
      规范见 docs/UI设计提示词.md §43;样式在 main.css 的「统一游戏外壳」段
      (插槽内容跨作用域,scoped 管不到)。 -->
 <template>
-  <div ref="pageEl" class="page game-page game-shell" :class="{ 'game-page-readable': readable }">
+  <div ref="pageEl" class="page game-page game-shell" :class="{ 'game-page-readable': readable, 'gs-hoverless': hoverless }">
     <!-- 头/规则/控件/房间条打包成「信息栏」:竖屏是页面顶部的一块,
          手机横屏时整块挪到左侧(游戏区独占右侧),见 main.css 的横屏档 -->
     <div class="gs-rail">
@@ -258,6 +258,14 @@ const onNewGame = async () => {
 const pageEl = ref(null)
 const bodyEl = ref(null)
 
+// 触屏/手写笔没有真正的悬停:iPad/安卓点完按钮会一直停在 hover 上(底色、抬起阴影),像没松手。
+// 指针类型按 pointerdown 判定(Safari 的 hover/pointer 媒体查询在 iPad 上不可靠),鼠标按下才恢复悬停反馈。
+// 根节点据此打 gs-hoverless,各游戏的 scoped 悬停规则用 `.gs-hoverless …:hover` 关掉。
+const hoverless = ref((navigator.maxTouchPoints || 0) > 0 && !window.matchMedia?.('(any-pointer: fine)').matches)
+const syncHoverInput = (event) => {
+  hoverless.value = event.pointerType !== 'mouse'
+}
+
 // 全屏目标是整页:头部与控件在全屏里仍然可用(否则「新局/暂停」按不到)
 // gamepadConnected 由 useGameView 内部接手柄后返回,头部直接用它做提示
 const { isFullscreen, isWide, toggleFullscreen, toggleWide, refit, gamepadConnected } = useGameView({
@@ -289,6 +297,7 @@ onMounted(() => {
     bodyObserver.observe(bodyEl.value)
   }
   window.addEventListener('resize', onWindowResize, { passive: true })
+  document.addEventListener('pointerdown', syncHoverInput, true)
   syncBodySize()
 })
 
@@ -297,6 +306,7 @@ onBeforeUnmount(() => {
   bodyObserver?.disconnect()
   bodyObserver = null
   window.removeEventListener('resize', onWindowResize)
+  document.removeEventListener('pointerdown', syncHoverInput, true)
 })
 
 defineExpose({ pageEl, bodyEl, isFullscreen, isWide, toggleFullscreen, toggleWide, refit })

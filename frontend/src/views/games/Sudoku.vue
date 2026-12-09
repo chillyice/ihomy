@@ -2268,6 +2268,12 @@ onBeforeUnmount(() => {
 .sd-num:hover:not(:disabled) {
   background: var(--sd-peer);
 }
+/* 触屏/手写笔:按完按钮浏览器仍留着 hover 底色(点「笔记」「快填」关掉后还像亮着)。
+   这类设备没有真正的悬停,悬停反馈只留给鼠标(外壳根节点按 pointerdown 的指针类型打 gs-hoverless) */
+.gs-hoverless .sd-tool:hover:not(:disabled),
+.gs-hoverless .sd-num:hover:not(:disabled) {
+  background: transparent;
+}
 /* 快填模式下当前选中的数字:与棋盘「同数字」高亮同色。常规模式数字键是瞬时落子,
    点完不能停在选中态(否则看起来像一直按着);棋盘同数字高亮仍由 focusDigit 负责 */
 .sd-num.active {
