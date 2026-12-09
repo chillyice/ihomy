@@ -230,6 +230,7 @@
             :busy="busy"
             :skill-name="skillName"
             :activity="villageActivity"
+            :queue-rows="queuePending"
             :progress-ratio="serviceJob && !currentAction ? serviceProgress.ratio : progress.ratio"
             :seconds-left="serviceJob && !currentAction ? serviceRemainingSec : remainingSec"
             @prepare="prepareVillageWork"

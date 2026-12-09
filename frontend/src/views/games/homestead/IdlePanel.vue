@@ -66,6 +66,17 @@
       <p v-else class="idle-note">{{ $t('games.homestead.materialsAuto') }}</p>
     </article>
 
+    <article v-if="queueRows.length" class="idle-queue">
+      <h3>{{ $t('games.homestead.queue.upNext', { n: queueRows.length }) }}</h3>
+      <ol class="idle-queue-list">
+        <li v-for="(item, index) in queueRows" :key="item.index ?? index">
+          <span class="idle-queue-order" aria-hidden="true">{{ index + 1 }}</span>
+          <b class="idle-queue-name">{{ item.name }}</b>
+          <em class="idle-queue-meta">{{ queueText(item) }}</em>
+        </li>
+      </ol>
+    </article>
+
     <footer class="village-foot">
       <p>
         <el-icon aria-hidden="true"><Clock /></el-icon>{{ $t('games.homestead.village.offline') }}
@@ -95,6 +106,8 @@ const props = defineProps({
   busy: Boolean,
   progressRatio: Number,
   secondsLeft: Number,
+  /** 排在工作位后面等待的队列项(队头就是上面那张「当前工作」卡) */
+  queueRows: { type: Array, default: () => [] },
 })
 defineEmits(['prepare', 'stop', 'select', 'enter'])
 const { t } = useI18n()
@@ -104,6 +117,12 @@ const status = computed(() => {
 })
 const ratio = computed(() => Math.max(0, Math.min(1, Number(props.progressRatio) || 0)))
 const percent = computed(() => Math.round(ratio.value * 100))
+/** 队列项的进度文案:战斗按场、服务按件、挂机动作按次;不限次数显示「一直做」 */
+function queueText(item) {
+  if (!item?.times) return t('games.homestead.queue.endless')
+  const key = item.battle ? 'battleProgress' : item.service ? 'serviceProgress' : 'progress'
+  return t('games.homestead.queue.' + key, { done: item.done || 0, n: item.times })
+}
 </script>
 
 <style scoped>
@@ -291,6 +310,58 @@ const percent = computed(() => Math.round(ratio.value * 100))
   margin: 12px 0 0;
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+/* 队列里等待中的工作:当前工作卡下面只列「接下来」几件 */
+.idle-queue {
+  margin-top: 12px;
+  padding: clamp(10px, 2.4cqw, 18px) clamp(12px, 3cqw, 22px);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+}
+.idle-queue h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.idle-queue-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.idle-queue-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: clamp(13px, 2.4cqw, 15px);
+}
+.idle-queue-order {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+}
+.idle-queue-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.idle-queue-meta {
+  flex: none;
+  margin-inline-start: auto;
+  font-style: normal;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .village-foot {
   flex-wrap: wrap;
