@@ -408,6 +408,24 @@ it('keeps auto lamp state within its metering band and gives manual overrides pr
   expect(light.lampStrength.value).toBe(1)
 })
 
+it('runs the auto lamp at full power in dim daytime weather', async () => {
+  await mountLight(sunDay('2026-11-25'))
+  // 正午晴天整页照亮,自动模式不点灯
+  expect(light.lampStrength.value).toBe(0)
+  for (const condition of ['overcast', 'fog', 'rain', 'thunder']) {
+    light.weather.value = { condition, precipLevel: 3 }
+    await nextTick()
+    expect(light.lampStrength.value, condition).toBe(1)
+  }
+  // 雪天天空仍是亮的,继续按实测光照计档
+  light.weather.value = { condition: 'snow' }
+  await nextTick()
+  expect(light.lampStrength.value).toBe(0)
+  light.weather.value = { condition: 'clear' }
+  await nextTick()
+  expect(light.lampStrength.value).toBe(0)
+})
+
 it('uses the same weather gate and scene rotation and keeps simulated storms out of persisted window state', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0.9)
   await mountLight(sunDay('2026-11-25'))

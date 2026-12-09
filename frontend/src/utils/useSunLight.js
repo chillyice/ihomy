@@ -41,6 +41,9 @@ export function usePlaybackLighting(isOpen) {
   )
 }
 const SASH_SESSION_KEY = 'ihomy:window:last-pose'
+// 阴、雾、雨、雷这类白天本就昏暗的天气,自动模式直接给满功率:
+// 漫射天光照样有一片亮色,逐级补光会只给几个百分点,茶几上却已经很暗。
+const LAMP_FULL_WEATHER = ['overcast', 'fog', 'rain', 'thunder']
 
 export function useSunLight(canReadEnvironment = () => true, canUseLight = () => true) {
   const themeStore = useThemeStore()
@@ -392,6 +395,9 @@ export function useSunLight(canReadEnvironment = () => true, canUseLight = () =>
     if (lampMode.value === 'off' || saverPhase.value) return 0
     if (lampMode.value === 'on') return 1
     if (!seatLighting.value && isIdle.value) return 0
+    // 昏暗天气的漫射天光仍能把计光档抬到阈值附近,继续按档补光会几乎看不见灯。
+    // 这类天气在白天直接按夜间功率点亮,不再走下方的 daylight 曲线。
+    if (LAMP_FULL_WEATHER.includes(weatherMode.value)) return 1
     const level = lampLevel.value
     // Scrubbing a frozen preview must not depend on the previously visited time.
     if (!lightTestMode.value && !autoLampOn.value) return 0
