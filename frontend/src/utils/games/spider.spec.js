@@ -5,6 +5,7 @@ import {
   autoMove,
   canDealStock,
   canStackOnTableau,
+  collectedGroups,
   createDeck,
   deal,
   dealStock,
@@ -146,6 +147,40 @@ describe('蜘蛛纸牌收组翻牌', () => {
     expect(next.tableau[1][0].faceUp).toBe(true)
   })
 
+  it('收组事件把被搬进目标列的那段并回同一组,并按 K→A 排好', () => {
+    const state = blankState()
+    state.tableau[0] = fullRun('S').slice(0, 12) // K..2
+    state.tableau[1] = [card('S', 1, true, 100)]
+    const next = move(state, { type: 'tableau', pile: 1, index: 0 }, { type: 'tableau', pile: 0 })
+    const groups = collectedGroups(state, next)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].pile).toBe(0)
+    expect(groups[0].cards.map((c) => c.rank)).toEqual([13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+  })
+
+  it('发牌补上 A 凑成的一组也算收组事件', () => {
+    const state = blankState()
+    state.tableau = state.tableau.map((_, i) => [card('H', 5, true, 200 + i)])
+    state.tableau[0] = fullRun('S').slice(0, 12) // K..2
+    // 牌堆尾是堆顶,第一列拿到的正是这张 A
+    state.stock = [...Array.from({ length: 9 }, (_, i) => card('S', 2, false, 300 + i)), card('S', 1, false, 400)]
+    const next = dealStock(state)
+    expect(next.completed).toBe(1)
+    const groups = collectedGroups(state, next)
+    expect(groups).toHaveLength(1)
+    expect(groups[0].pile).toBe(0)
+    expect(groups[0].cards).toHaveLength(13)
+    expect(groups[0].cards[12].rank).toBe(1)
+  })
+
+  it('普通搬运不产生收组事件', () => {
+    const state = blankState()
+    state.tableau[0] = [card('S', 6, true, 1)]
+    state.tableau[1] = [card('S', 5, true, 2)]
+    const next = move(state, { type: 'tableau', pile: 0, index: 0 }, { type: 'tableau', pile: 1 })
+    expect(collectedGroups(state, next)).toEqual([])
+  })
+
   it('没有可搬运的牌且不能发牌时判输', () => {
     const deck = createDeck(4)
     const tops = deck.filter((c) => c.rank === 2)
@@ -172,6 +207,18 @@ describe('蜘蛛纸牌自动移动与读档', () => {
     const next = autoMove(state, { type: 'tableau', pile: 0, index: 0 })
     expect(next.tableau[2].map((c) => c.rank)).toEqual([10, 9])
     expect(next.tableau[1]).toHaveLength(1)
+  })
+
+  it('已收组的存档可通过校验(收走的 13 张不再计入桌面)', () => {
+    const state = blankState()
+    state.tableau[0] = fullRun('S').slice(0, 12) // K..2
+    state.tableau[1] = [card('S', 1, true, 100)]
+    const next = move(state, { type: 'tableau', pile: 1, index: 0 }, { type: 'tableau', pile: 0 })
+    expect(next.completed).toBe(1)
+    const rest = createDeck(1).filter((c) => c.id > 12)
+    next.difficulty = 1
+    next.stock = rest
+    expect(isValidState(next)).toBe(true)
   })
 
   it('读档校验拒绝重复牌、花色与难度不符与正面牌被背面牌压住', () => {

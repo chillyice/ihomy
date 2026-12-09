@@ -46,7 +46,7 @@
           </div>
           <span class="sp-deal-hint">{{ dealHint }}</span>
         </div>
-        <div class="sp-completed">
+        <div class="sp-completed" :class="{ 'is-bump': completedBump }">
           <span>{{ $t('games.spider.completed') }}</span>
           <b>{{ game.completed }}</b>
           <span>/ {{ COMPLETE_TARGET }}</span>
@@ -81,7 +81,7 @@
     </div>
 
     <Transition name="game-overlay">
-      <div v-if="isWon || isLost" class="sol-overlay game-overlay">
+      <div v-if="(isWon || isLost) && !overlayHold" class="sol-overlay game-overlay">
         <div class="sol-overlay-card game-overlay-card">
           <div class="sol-overlay-icon">{{ isWon ? '🏆' : '🚫' }}</div>
           <div class="sol-overlay-title">{{ isWon ? $t('games.spider.win') : $t('games.spider.lose') }}</div>
@@ -102,6 +102,28 @@
     </Transition>
 
     <CardDragGhost :drag="drag" />
+
+    <!-- 收组动画:整组牌从原列位置收缩飞向顶部「已完成」计数,落点后计数弹一下 -->
+    <Teleport :to="fxTarget">
+      <div v-if="collectFx" ref="collectFxEl" class="sp-collect-fly" aria-hidden="true">
+        <div
+          v-for="(group, gi) in collectFx"
+          :key="gi"
+          class="sp-collect-stack"
+          :style="{
+            left: `${group.left}px`,
+            top: `${group.top}px`,
+            width: `${group.width}px`,
+            height: `${group.height}px`,
+            '--sol-card-w': `${group.width}px`,
+          }"
+        >
+          <div v-for="(card, ci) in group.cards" :key="card.id" class="sol-cardface sp-collect-card" :style="{ zIndex: ci + 1 }">
+            <PlayingCard :card="card" />
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -110,7 +132,7 @@
 // 本组件负责点选与拖动移动、双击自动移动、撤销快照、计时与最高分;牌宽与叠牌步进来自 cardLayout.js,
 // 牌面统一交给 CardFlip 渲染(双面 3D 翻牌,正面内用 PlayingCard)。
 // 难度 1/2/4 色分别记录最高分与存档,通关按积分规则发奖励(后端 POST /game/spider/reward)。
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
@@ -127,6 +149,7 @@ import {
   autoMove,
   canDealStock,
   cloneState,
+  collectedGroups,
   deal,
   dealStock,
   findHint,
@@ -136,6 +159,7 @@ import {
   move,
   sourceCards,
 } from '@/utils/games/spider'
+import PlayingCard from '@/components/games/PlayingCard.vue'
 import CardDragGhost from './CardDragGhost.vue'
 import CardFlip from './CardFlip.vue'
 
@@ -317,6 +341,9 @@ const findCardEl = (id) => feltEl.value?.querySelector(`[data-card-id="${id}"]`)
 const startNew = async () => {
   stopTimer()
   clearHint()
+  // 动画中途重开局/离开:克隆层直接清掉,遮罩不要被按住
+  collectFx.value = null
+  overlayHold.value = false
   rng = play.active ? seededRng(play.seed) : null
   game.value = deal(difficulty.value, rng || undefined)
   history.value = []
@@ -370,13 +397,17 @@ const finishLose = () => {
 
 const commit = (next) => {
   if (!next || next === game.value) return false
+  const collected = collectedGroups(game.value, next)
   history.value.push(cloneState(game.value))
   if (history.value.length > MAX_HISTORY) history.value.shift()
+  // 通关(或无路可走)遮罩先按住,等整组牌飞进计数再出,否则会被遮罩挡掉
+  if (collected.length && (next.status === STATUS.WON || next.status === STATUS.LOST)) overlayHold.value = true
   game.value = next
   clearHint()
   if (game.value.status === STATUS.WON) finishWin()
   else if (game.value.status === STATUS.LOST) finishLose()
   else saveState()
+  if (collected.length) spawnCollectFx(collected)
   return true
 }
 
@@ -484,6 +515,96 @@ const onVisibility = () => {
 }
 const onResize = () => measureFelt()
 
+// ---------- 收组飞牌 ----------
+// 收组由规则引擎在 move/dealStock 里瞬间完成,桌面上那 13 张牌会直接消失。
+// 这里在提交前用 prev→next 找出被收走的整组,提交后按「原列最后一个落点」摆一整叠克隆牌,
+// 让它们依次收缩飞进顶部「已完成」计数,落定后计数弹一下;通关遮罩等动画放完再出。
+const COLLECT_FLY_MS = 400
+const COLLECT_STEP_MS = 14
+const gameFullscreen = inject('gameFullscreen', ref(false))
+const collectFx = ref(null)
+const collectFxEl = ref(null)
+const overlayHold = ref(false)
+const completedBump = ref(false)
+let bumpTimer = null
+
+const fxTarget = computed(() => (gameFullscreen.value && typeof document !== 'undefined' && document.fullscreenElement) || 'body')
+const reducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const bumpCompleted = () => {
+  if (bumpTimer) clearTimeout(bumpTimer)
+  completedBump.value = false
+  nextTick(() => {
+    completedBump.value = true
+    bumpTimer = setTimeout(() => {
+      completedBump.value = false
+      bumpTimer = null
+    }, 560)
+  })
+}
+
+/** 收组后该列剩的最后一张牌的位置(整组牌就是从这叠位置被抽走的) */
+const pileOrigin = (pile) => {
+  const pileEl = feltEl.value?.querySelector(`[data-pile="${pile}"]`)
+  if (!pileEl) return null
+  const cards = pileEl.querySelectorAll('[data-card-id]')
+  const rect = (cards.length ? cards[cards.length - 1] : pileEl).getBoundingClientRect()
+  if (!rect.width || !rect.height) return null
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+}
+
+const runCollectFx = async (groups) => {
+  const target = feltEl.value?.querySelector('.sp-completed b')
+  const targetRect = target?.getBoundingClientRect()
+  const stacks = groups.map((g) => ({ ...(pileOrigin(g.pile) || {}), cards: g.cards })).filter((g) => g.left != null)
+  if (!targetRect?.width || !stacks.length) {
+    overlayHold.value = false
+    bumpCompleted()
+    return
+  }
+  collectFx.value = stacks
+  await nextTick()
+  const stackEls = collectFxEl.value ? Array.from(collectFxEl.value.querySelectorAll('.sp-collect-stack')) : []
+  const flights = []
+  stackEls.forEach((stackEl, gi) => {
+    const cardEls = Array.from(stackEl.querySelectorAll('.sp-collect-card'))
+    cardEls.forEach((el, ci) => {
+      const rect = el.getBoundingClientRect()
+      if (!rect.width) return
+      const dx = targetRect.left + targetRect.width / 2 - (rect.left + rect.width / 2)
+      const dy = targetRect.top + targetRect.height / 2 - (rect.top + rect.height / 2)
+      // 最上面的 A 先飞,整叠像被抽走一样依次收进计数
+      const delay = gi * 140 + (cardEls.length - 1 - ci) * COLLECT_STEP_MS
+      flights.push(
+        el
+          .animate(
+            [
+              { transform: `rotate(${(ci - 6) * 0.9}deg) scale(1)`, opacity: 1 },
+              { transform: `translate(${dx}px, ${dy}px) rotate(${(ci - 6) * 2.6}deg) scale(0.14)`, opacity: 0.15 },
+            ],
+            { duration: COLLECT_FLY_MS, delay, easing: 'cubic-bezier(0.55, 0, 0.75, 0.35)', fill: 'forwards' },
+          )
+          .finished.catch(() => {}),
+      )
+    })
+  })
+  await Promise.all(flights)
+  collectFx.value = null
+  overlayHold.value = false
+  bumpCompleted()
+}
+
+const spawnCollectFx = (groups) => {
+  if (!groups || !groups.length) return
+  if (reducedMotion() || collectFx.value || typeof Element === 'undefined' || !Element.prototype.animate) {
+    overlayHold.value = false
+    bumpCompleted()
+    return
+  }
+  nextTick(() => runCollectFx(groups))
+}
+
 // ---------- 外壳对接 ----------
 /** 数据芯片(手机横屏进外壳左栏底边):得分/最高/步数/用时 */
 const stats = computed(() => [
@@ -525,6 +646,8 @@ onBeforeUnmount(() => {
   stopTimer()
   clearHint()
   cancelDrag()
+  if (bumpTimer) clearTimeout(bumpTimer)
+  bumpTimer = null
   if (game.value.status === STATUS.PLAYING) saveState()
   document.removeEventListener('visibilitychange', onVisibility)
   window.removeEventListener('resize', onResize)

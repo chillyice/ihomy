@@ -477,8 +477,51 @@ body.card-dragging .sol-cardface {
   gap: 6px;
 }
 .sp-completed b {
+  display: inline-block;
   font-size: 18px;
   font-variant-numeric: tabular-nums;
+  transform-origin: center;
+}
+/* 收组落定后「已完成」计数弹一下 */
+.sp-completed.is-bump b {
+  animation: sp-collect-bump 0.52s var(--ease-soft);
+}
+@keyframes sp-collect-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.55);
+    color: #ffd166;
+    text-shadow: 0 0 10px rgba(255, 209, 102, 0.75);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* 收组飞牌:整叠克隆牌固定在原列落点,由 WAAPI 收缩飞向计数(层级同拖拽幽灵) */
+.sp-collect-fly {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-immersive);
+  pointer-events: none;
+}
+.sp-collect-stack {
+  position: absolute;
+}
+.sp-collect-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-completed.is-bump b {
+    animation: none;
+  }
 }
 .sp-stock-wrap {
   display: flex;

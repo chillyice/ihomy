@@ -128,6 +128,32 @@ const collectCompleted = (state) => {
 }
 
 /**
+ * 一次操作里被收走的整组牌:prev → next 中从桌面与牌堆整体消失的牌。
+ * 搬运凑组时,被搬过来的那段牌在 prev 里还记在出发列名下,所以按「K 在哪列」认出主机列,
+ * 再把散户段与发牌补进来的那张一起并回该组,统一按 K→A 排好。
+ * 返回 [{ pile, cards }];没有收组时返回空数组。
+ */
+export function collectedGroups(prev, next) {
+  if (!prev || !next || prev === next) return []
+  const alive = new Set()
+  for (const pile of next.tableau) for (const card of pile) alive.add(card.id)
+  for (const card of next.stock) alive.add(card.id)
+  const removed = []
+  for (let pile = 0; pile < prev.tableau.length; pile++) {
+    const cards = prev.tableau[pile].filter((c) => !alive.has(c.id))
+    if (cards.length) removed.push({ pile, cards })
+  }
+  // 发牌时刚落进某列又立刻被收走的那张,prev 里还在牌堆
+  const dealt = prev.stock.filter((c) => !alive.has(c.id))
+  const hosts = removed.filter((g) => g.cards.some((c) => c.rank === 13))
+  const loose = removed.filter((g) => !g.cards.some((c) => c.rank === 13))
+  // 正常收组一定有一列含 K(目标列总握着 K→A 的前半段);没有就按列原样返回
+  if (!hosts.length) return removed.map((g) => ({ pile: g.pile, cards: g.cards }))
+  const cards = [...hosts[0].cards, ...loose.flatMap((g) => g.cards), ...dealt].sort((a, b) => b.rank - a.rank)
+  return [{ pile: hosts[0].pile, cards }]
+}
+
+/**
  * 执行一次移动。from: {type:'tableau',pile,index};to: {type:'tableau',pile}
  * 非法移动返回 null。
  */
@@ -323,7 +349,7 @@ export function isValidState(raw) {
       else if (seenFaceUp) return false
     }
   }
-  if (count !== 104) return false
+  // 收走的整组牌已从桌上移除,总数要加上 completed × 13 才等于 104
   if (count + raw.completed * SEQUENCE_LEN !== 104) return false
   if (raw.status === STATUS.WON && raw.completed !== COMPLETE_TARGET) return false
   return true
