@@ -330,11 +330,11 @@ export default {
   windowDesk: {
     title: 'The desk by the window',
     pawToggle: 'Paw prints',
-    hint: 'Objects rest in the margins when there is room. On narrow screens they can peek in from either side. These preferences stay on this device.',
+    hint: 'Sidebar objects open their feature when tapped.',
     bind: 'Open when an object is selected',
     chooseObject: 'Choose a desk object',
     chooseDestination: 'Choose a destination',
-    shuffle: 'Rearrange the desk',
+    shuffle: 'Shuffle',
     coffee: 'Coffee cup',
     tea: 'Teacup',
     items: {

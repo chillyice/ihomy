@@ -300,11 +300,11 @@ export default {
   windowDesk: {
     title: '窗下桌面',
     pawToggle: '踩一踩',
-    hint: '桌边有空时会摆放小物。窄屏上，小物会从左边或右边探出。摆放偏好保存在这台设备上。',
+    hint: '侧栏物品，点击打开对应功能',
     bind: '点击物品时打开',
     chooseObject: '选择桌面物品',
     chooseDestination: '选择打开的页面',
-    shuffle: '换一次摆放',
+    shuffle: '换一批',
     coffee: '咖啡杯',
     tea: '茶杯',
     items: {
