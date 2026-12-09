@@ -49,7 +49,7 @@ public final class LogAlertFingerprint {
         if (e.throwableClass() != null && !e.throwableClass().isBlank()) {
             String frame = e.appFrame() == null ? "" : e.appFrame();
             String key = hash(level + "|" + logger + "|" + e.throwableClass() + "|" + frame);
-            StringBuilder title = new StringBuilder(shortName(e.throwableClass()));
+            StringBuilder title = new StringBuilder(exceptionLabel(e.throwableClass()));
             String msg = oneLine(e.throwableMessage());
             if (!msg.isEmpty()) {
                 title.append(": ").append(msg);
@@ -95,6 +95,21 @@ public final class LogAlertFingerprint {
     public static String shortName(String className) {
         int dot = className.lastIndexOf('.');
         return dot < 0 ? className : className.substring(dot + 1);
+    }
+
+    /** 常见网络/IO 异常换成中文标题(只影响可读标题,指纹 key 仍用类名,分组不变);
+     *  未知类型保持简名。让告警直接说「域名解析失败」而不是只有 UnknownHostException。 */
+    private static String exceptionLabel(String className) {
+        return switch (shortName(className)) {
+            case "UnknownHostException" -> "域名解析失败";
+            case "ConnectException" -> "连接被拒绝";
+            case "SocketTimeoutException" -> "读取超时";
+            case "HttpConnectTimeoutException" -> "连接超时";
+            case "HttpTimeoutException" -> "请求超时";
+            case "SSLHandshakeException", "SSLException" -> "HTTPS 握手失败";
+            case "NoRouteToHostException" -> "网络不可达";
+            default -> shortName(className);
+        };
     }
 
     /** 栈帧简写:com.ihomy.common.ThirdPartyHttp#request → ThirdPartyHttp#request */

@@ -27,7 +27,23 @@ class LogAlertFingerprintTest {
 
         // 不同组件的探测 URL 不同,但异常类型+出错位置一致 → 应算同一类问题
         assertThat(a.key()).isEqualTo(b.key());
-        assertThat(a.title()).isEqualTo("SocketTimeoutException: Read timed out @ ThirdPartyHttp#request");
+        assertThat(a.title()).isEqualTo("读取超时: Read timed out @ ThirdPartyHttp#request");
+    }
+
+    @Test
+    void commonNetworkExceptionsUseReadableChineseTitle() {
+        // 生产事故现场:HA 接入地址填了占位域名,每分钟刷 UnknownHostException
+        Fingerprint dns = LogAlertFingerprint.of(new Event("ERROR", "thirdparty.homeassistant",
+                "!!! GET https://ha.example.com:8123/api/states failed costMs=12",
+                "java.net.UnknownHostException", "ha.example.com",
+                "com.ihomy.common.ThirdPartyHttp#request", "t"));
+
+        assertThat(dns.title()).isEqualTo("域名解析失败: ha.example.com @ ThirdPartyHttp#request");
+        // 指纹 key 不随标题变化,历史同类告警仍归并到一起
+        assertThat(LogAlertFingerprint.of(new Event("ERROR", "thirdparty.homeassistant",
+                "!!! GET https://ha.example.com:8123/api/states failed costMs=99",
+                "java.net.UnknownHostException", "ha.example.com",
+                "com.ihomy.common.ThirdPartyHttp#request", "t2")).key()).isEqualTo(dns.key());
     }
 
     @Test

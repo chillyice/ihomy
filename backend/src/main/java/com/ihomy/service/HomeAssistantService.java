@@ -25,6 +25,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -37,6 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLException;
 
 /**
  * 智能家居中控(Home Assistant 接入):
@@ -181,20 +186,26 @@ public class HomeAssistantService {
             m.put("message", e.getMessage());
             return m;
         }
+        ThirdPartyHttp.Resp r;
         try {
-            ThirdPartyHttp.Resp r = ThirdPartyHttp.get("homeassistant", base + "/api/",
-                    bearer(token), TEST_TIMEOUT_MS);
-            if (!r.ok()) {
-                m.put("message", httpMessage(r.status()));
-                return m;
-            }
+            r = ThirdPartyHttp.get("homeassistant", base + "/api/", bearer(token), TEST_TIMEOUT_MS);
+        } catch (IOException e) {
+            log.warn("iot test connection failed, url={}", base, e);
+            m.put("message", ioMessage(base, e));
+            return m;
+        }
+        if (!r.ok()) {
+            m.put("message", httpMessage(r.status()));
+            return m;
+        }
+        try {
             JsonNode cfg = json.readTree(r.body());
             m.put("ok", true);
             m.put("locationName", text(cfg, "location_name"));
             m.put("version", text(cfg, "version"));
         } catch (Exception e) {
-            log.warn("iot test connection failed, url={}", base, e);
-            m.put("message", "连不上 Home Assistant,请检查地址与网络");
+            log.warn("iot test parse failed, url={}", base, e);
+            m.put("message", "读取 Home Assistant 返回内容失败,请确认地址指向的是 HA 实例");
         }
         return m;
     }
@@ -331,7 +342,7 @@ public class HomeAssistantService {
         try {
             r = ThirdPartyHttp.get("homeassistant", url, headers(token(cfg)), TIMEOUT_MS);
         } catch (IOException e) {
-            markSync(cfg, null, "连不上 Home Assistant");
+            markSync(cfg, null, ioMessage(cfg.getBaseUrl(), e));
             return;
         }
         if (!r.ok()) {
@@ -346,7 +357,7 @@ public class HomeAssistantService {
             log.debug("iot sync done, familyId={}, devices={}", cfg.getFamilyId(), n);
         } catch (Exception e) {
             log.warn("iot sync failed, familyId={}", cfg.getFamilyId(), e);
-            markSync(cfg, null, "读取设备状态失败");
+            markSync(cfg, null, "读取设备状态失败,请确认地址指向的是 Home Assistant");
         }
     }
 
@@ -543,10 +554,40 @@ public class HomeAssistantService {
         return v.length() <= max ? v : v.substring(0, max);
     }
 
+    /**
+     * 出站异常 → 家长看得懂、能照做的提示。带上配置里的主机名,便于直接核对接入地址;
+     * 不再笼统写「连不上」,否则域名写错/端口不通/证书问题都长一样。
+     */
+    private static String ioMessage(String baseUrl, IOException e) {
+        String host = hostOf(baseUrl);
+        if (e instanceof UnknownHostException) {
+            return "地址无法解析:" + host + ",请检查接入地址是否填写正确";
+        }
+        if (e instanceof ConnectException) {
+            return "连接被拒绝(" + host + "),请确认 Home Assistant 正在运行且端口正确";
+        }
+        if (e instanceof SocketTimeoutException) {
+            return "连接超时(" + host + "),请检查网络或 Home Assistant 是否繁忙";
+        }
+        if (e instanceof SSLException) {
+            return "HTTPS 证书校验失败(" + host + "),请使用受信任证书或改用 http 访问";
+        }
+        return "连不上 Home Assistant(" + host + "):" + e.getMessage();
+    }
+
+    private static String hostOf(String baseUrl) {
+        try {
+            String host = URI.create(baseUrl).getHost();
+            return host == null ? baseUrl : host;
+        } catch (Exception e) {
+            return baseUrl;
+        }
+    }
+
     private static String httpMessage(int status) {
-        if (status == 401 || status == 403) return "令牌无效或已过期,请重新获取";
-        if (status == 404) return "地址不对,找不到 Home Assistant";
-        if (status >= 500) return "Home Assistant 暂时不可用,请稍后再试";
-        return "请求失败,请稍后再试";
+        if (status == 401 || status == 403) return "令牌无效或已过期(HTTP " + status + "),请重新生成长期访问令牌";
+        if (status == 404) return "地址不对(HTTP 404),找不到 Home Assistant";
+        if (status >= 500) return "Home Assistant 暂时不可用(HTTP " + status + "),请稍后再试";
+        return "请求失败(HTTP " + status + "),请稍后再试";
     }
 }

@@ -125,7 +125,7 @@ class LogAlertServiceTest {
         assertThat(a.getThreshold()).isEqualTo(2);
         assertThat(a.getStatus()).isEqualTo("OPEN");
         assertThat(a.getNotified()).isZero();
-        assertThat(a.getTitle()).contains("SocketTimeoutException");
+        assertThat(a.getTitle()).contains("读取超时");
         assertThat(a.getFingerprint()).hasSize(64);
     }
 
