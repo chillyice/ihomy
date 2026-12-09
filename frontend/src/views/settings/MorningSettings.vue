@@ -21,7 +21,7 @@
   </div>
 
   <!-- 编辑早安页:显示什么组件 / 显示什么内容 / 组件大小,附场景预览 -->
-  <el-dialog v-model="editorVisible" :title="$t('morning.editorTitle')" width="dialog-md" append-to-body @closed="afterEditorClose">
+  <el-dialog v-model="editorVisible" :title="$t('morning.editorTitle')" class="dialog-md" append-to-body @closed="afterEditorClose">
     <el-form label-position="top" class="settings-form">
       <el-form-item :label="$t('morning.greetingLabel')">
         <el-input
@@ -35,19 +35,22 @@
       </el-form-item>
 
       <el-form-item :label="$t('morning.cards')">
-        <el-checkbox-group v-model="cardList">
-          <el-checkbox v-for="c in MORNING_CARDS" :key="c" :value="c">{{ $t(CARD_LABELS[c]) }}</el-checkbox>
-        </el-checkbox-group>
-      </el-form-item>
-
-      <el-form-item :label="$t('morning.cardSize')">
-        <div v-for="k in MORNING_SIZED_CARDS" :key="k" class="mo-size-row">
-          <span class="mo-size-label">{{ $t(CARD_LABELS[k]) }}</span>
-          <el-radio-group v-model="prefs.sizes[k]" size="small" @change="persist">
-            <el-radio-button v-for="s in MORNING_CARD_SIZES" :key="s" :value="s">
-              {{ $t(`morning.size${s.charAt(0).toUpperCase() + s.slice(1)}`) }}
-            </el-radio-button>
-          </el-radio-group>
+        <div class="mo-card-list">
+          <div v-for="card in MORNING_CARDS" :key="card" class="mo-card-row">
+            <el-checkbox v-model="prefs.cards[card]" @change="persist">{{ $t(CARD_LABELS[card]) }}</el-checkbox>
+            <el-radio-group
+              v-if="MORNING_SIZED_CARDS.includes(card)"
+              v-model="prefs.sizes[card]"
+              :aria-label="[$t(CARD_LABELS[card]), $t('morning.cardSize')].join(' · ')"
+              :disabled="!prefs.cards[card]"
+              size="small"
+              @change="persist"
+            >
+              <el-radio-button v-for="s in MORNING_CARD_SIZES" :key="s" :value="s">
+                {{ $t(`morning.size${s.charAt(0).toUpperCase() + s.slice(1)}`) }}
+              </el-radio-button>
+            </el-radio-group>
+          </div>
         </div>
       </el-form-item>
 
@@ -81,7 +84,7 @@
 
 <script setup>
 import { useThemeStore } from '@/stores/theme'
-import { computed, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import {
   loadPrefs,
   MORNING_CARDS,
@@ -117,17 +120,6 @@ const persist = () => {
     sizes: { ...prefs.sizes },
   })
 }
-
-// 勾选=显示;取消勾选写回 false(允许全关,只留背景与「开始今天」)
-const cardList = computed({
-  get: () => MORNING_CARDS.filter((k) => prefs.cards[k] !== false),
-  set: (list) => {
-    MORNING_CARDS.forEach((k) => {
-      prefs.cards[k] = list.includes(k)
-    })
-    persist()
-  },
-})
 
 const themeStore = useThemeStore()
 let previewAfterClose = false
@@ -165,32 +157,46 @@ const onPreview = () => {
   color: var(--color-text);
 }
 
-/* 组件大小:每张卡一行(卡名 + 三档单选) */
-.mo-size-row {
+.mo-card-list {
+  width: 100%;
+  container-type: inline-size;
+}
+.mo-card-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 2px 0;
-}
-.mo-size-label {
-  width: 72px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-/* 预览场景:天气下拉 + 时段分段 + 预览按钮 */
-.mo-scene-row {
+  justify-content: space-between;
   flex-wrap: wrap;
-  row-gap: 8px;
+  gap: 4px 12px;
+  padding: 5px 0;
 }
-.mo-scene-select {
-  width: 168px;
+.mo-card-row + .mo-card-row {
+  border-top: 1px solid var(--color-border);
 }
+.mo-card-row .el-checkbox {
+  margin: 0;
+}
+.mo-scene-row,
 .mo-preview-row {
   display: flex;
+  width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 8px 12px;
+}
+.mo-scene-select {
+  flex: 1 1 150px;
+}
+.mo-preview-row {
+  margin-top: 12px;
+}
+.mo-preview-row .share-tip {
+  flex: 1 1 180px;
+}
+@container (max-width: 310px) {
+  .mo-card-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .settings-form .el-form-item {
@@ -198,12 +204,9 @@ const onPreview = () => {
   padding: 6px 0;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 480px) {
   .mo-scene-select {
-    width: 100%;
-  }
-  .mo-size-row {
-    flex-wrap: wrap;
+    flex-basis: 100%;
   }
 }
 </style>
