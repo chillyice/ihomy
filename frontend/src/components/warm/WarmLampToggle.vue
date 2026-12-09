@@ -1,6 +1,6 @@
 <template>
   <!-- 台灯三态开关:鼠标停留 1 秒后浮出亮度/色温两条滑轨,不必进设置页 -->
-  <el-popover placement="bottom-end" trigger="hover" :show-after="1000" :hide-after="120" :width="216">
+  <el-popover placement="bottom" trigger="hover" :show-after="1000" :hide-after="120" :width="216">
     <template #reference>
       <button
         type="button"
@@ -19,17 +19,11 @@
     </template>
     <div class="lamp-quick">
       <div class="lamp-quick-row">
-        <div class="lamp-quick-head">
-          <span>{{ $t('settings.brightness') }}</span>
-          <span class="lamp-quick-val">{{ lampBrightness }}</span>
-        </div>
+        <span class="lamp-quick-label">{{ $t('settings.brightness') }}</span>
         <el-slider v-model.number="lampBrightness" :min="0" :max="100" :show-tooltip="false" :aria-label="$t('settings.brightness')" />
       </div>
       <div class="lamp-quick-row">
-        <div class="lamp-quick-head">
-          <span>{{ $t('settings.colorTemp') }}</span>
-          <span class="lamp-quick-val">{{ lampTemp }}</span>
-        </div>
+        <span class="lamp-quick-label">{{ $t('settings.colorTemp') }}</span>
         <el-slider v-model.number="lampTemp" :min="0" :max="100" :show-tooltip="false" :aria-label="$t('settings.colorTemp')" />
       </div>
     </div>
@@ -113,32 +107,32 @@ const lit = computed(() => lampStrength.value > 0.05)
   border-radius: 8px;
 }
 
-/* 浮层两条滑轨:标题行带当前值,滑条紧凑排布 */
+/* 浮层:每行「名称 + 滑轨」同排,数值只在拖动气泡里出现 */
 .lamp-quick {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.lamp-quick-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
 }
 .lamp-quick-row + .lamp-quick-row {
   border-top: 1px dashed var(--color-border);
   padding-top: 8px;
 }
-.lamp-quick-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.lamp-quick-label {
+  flex: 0 0 auto;
   font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--color-text-secondary);
 }
-.lamp-quick-val {
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text);
-}
 .lamp-quick :deep(.el-slider) {
+  flex: 1;
+  min-width: 0;
   --el-slider-height: 4px;
   --el-slider-button-size: 14px;
-  padding: 0 6px;
 }
 </style>
