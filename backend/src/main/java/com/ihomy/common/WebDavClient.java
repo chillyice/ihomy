@@ -62,7 +62,7 @@ public final class WebDavClient {
                     "Depth", String.valueOf(depth),
                     "Content-Type", "application/xml"), PROPFIND_BODY.getBytes(StandardCharsets.UTF_8), 15000);
         } catch (IOException e) {
-            throw new BizException(ResultCode.INTERNAL_ERROR, "无法连接 WebDAV 服务器: " + e.getMessage());
+            throw new BizException(ResultCode.INTERNAL_ERROR, "WebDAV 服务器" + NetErrorText.of(baseUrl, e));
         }
         if (resp.status() == 404) {
             throw new BizException(ResultCode.NOT_FOUND, "目录不存在");
@@ -144,7 +144,7 @@ public final class WebDavClient {
         try {
             resp = ThirdPartyHttp.request("webdav", method, joinUrl(baseUrl, path), headers, null, 15000);
         } catch (IOException e) {
-            throw new BizException(ResultCode.INTERNAL_ERROR, "无法连接 WebDAV 服务器: " + e.getMessage());
+            throw new BizException(ResultCode.INTERNAL_ERROR, "WebDAV 服务器" + NetErrorText.of(baseUrl, e));
         }
         if (resp.status() == 404) {
             throw new BizException(ResultCode.NOT_FOUND, action + "失败: 路径不存在");

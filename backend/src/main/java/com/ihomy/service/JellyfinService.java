@@ -9,6 +9,7 @@ import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
 import com.ihomy.common.HttpUrlUtil;
 import com.ihomy.common.Loggers;
+import com.ihomy.common.NetErrorText;
 import com.ihomy.common.ResultCode;
 import com.ihomy.common.ThirdPartyHttp;
 import com.ihomy.dto.MediaProgressDTO;
@@ -551,7 +552,7 @@ public class JellyfinService {
             return new Subtitle(stripBom(data));
         } catch (IOException e) {
             tlog.error("!!! GET Subtitles failed costMs={}", System.currentTimeMillis() - start, e);
-            throw new BizException(ResultCode.INTERNAL_ERROR, "字幕读取失败");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "媒体服务器" + NetErrorText.of(c.cfg().getServerUrl(), e));
         } finally {
             closeQuietly(conn);
         }
@@ -626,7 +627,7 @@ public class JellyfinService {
             return new Image(data, imageContentType(contentType));
         } catch (IOException e) {
             tlog.error("!!! GET Images failed costMs={}", System.currentTimeMillis() - start, e);
-            throw new BizException(ResultCode.INTERNAL_ERROR, "图片读取失败");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "媒体服务器" + NetErrorText.of(row.getServerUrl(), e));
         } finally {
             closeQuietly(conn);
         }
@@ -773,7 +774,7 @@ public class JellyfinService {
         } catch (IOException e) {
             log.warn("媒体引擎请求失败, familyId={}, method={}, path={}, reason={}",
                     ctx.cfg().getFamilyId(), method, beforeQuery(path), e.getMessage());
-            throw new BizException(ResultCode.INTERNAL_ERROR, "无法连接媒体服务器,请检查网络与配置");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "媒体服务器" + NetErrorText.of(ctx.cfg().getServerUrl(), e));
         }
     }
 
@@ -969,7 +970,7 @@ public class JellyfinService {
             r = ThirdPartyHttp.request("jellyfin", "POST", url, headers, jsonBytes(body), TEST_TIMEOUT_MS);
         } catch (IOException e) {
             log.warn("媒体引擎登录请求失败, familyId={}, reason={}", cfg.getFamilyId(), e.getMessage());
-            throw new BizException(ResultCode.INTERNAL_ERROR, "无法连接媒体服务器,请检查地址与网络");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "媒体服务器" + NetErrorText.of(cfg.getServerUrl(), e));
         }
         if (r.status() == 401 || r.status() == 403) {
             throw new BizException(ResultCode.INTERNAL_ERROR, "账号或密码不正确");

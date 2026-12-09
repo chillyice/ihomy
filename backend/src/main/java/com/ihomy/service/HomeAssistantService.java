@@ -7,6 +7,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
 import com.ihomy.common.HttpUrlUtil;
+import com.ihomy.common.NetErrorText;
 import com.ihomy.common.ResultCode;
 import com.ihomy.common.ThirdPartyHttp;
 import com.ihomy.dto.IotConfigDTO;
@@ -25,10 +26,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
-import java.net.ConnectException;
-import java.net.SocketTimeoutException;
-import java.net.URI;
-import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -41,7 +38,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
-import javax.net.ssl.SSLException;
 
 /**
  * 智能家居中控(Home Assistant 接入):
@@ -191,7 +187,7 @@ public class HomeAssistantService {
             r = ThirdPartyHttp.get("homeassistant", base + "/api/", bearer(token), TEST_TIMEOUT_MS);
         } catch (IOException e) {
             log.warn("iot test connection failed, url={}", base, e);
-            m.put("message", ioMessage(base, e));
+            m.put("message", "Home Assistant " + NetErrorText.of(base, e));
             return m;
         }
         if (!r.ok()) {
@@ -342,7 +338,7 @@ public class HomeAssistantService {
         try {
             r = ThirdPartyHttp.get("homeassistant", url, headers(token(cfg)), TIMEOUT_MS);
         } catch (IOException e) {
-            markSync(cfg, null, ioMessage(cfg.getBaseUrl(), e));
+            markSync(cfg, null, "Home Assistant " + NetErrorText.of(cfg.getBaseUrl(), e));
             return;
         }
         if (!r.ok()) {
@@ -552,36 +548,6 @@ public class HomeAssistantService {
         if (s == null) return null;
         String v = s.trim();
         return v.length() <= max ? v : v.substring(0, max);
-    }
-
-    /**
-     * 出站异常 → 家长看得懂、能照做的提示。带上配置里的主机名,便于直接核对接入地址;
-     * 不再笼统写「连不上」,否则域名写错/端口不通/证书问题都长一样。
-     */
-    private static String ioMessage(String baseUrl, IOException e) {
-        String host = hostOf(baseUrl);
-        if (e instanceof UnknownHostException) {
-            return "地址无法解析:" + host + ",请检查接入地址是否填写正确";
-        }
-        if (e instanceof ConnectException) {
-            return "连接被拒绝(" + host + "),请确认 Home Assistant 正在运行且端口正确";
-        }
-        if (e instanceof SocketTimeoutException) {
-            return "连接超时(" + host + "),请检查网络或 Home Assistant 是否繁忙";
-        }
-        if (e instanceof SSLException) {
-            return "HTTPS 证书校验失败(" + host + "),请使用受信任证书或改用 http 访问";
-        }
-        return "连不上 Home Assistant(" + host + "):" + e.getMessage();
-    }
-
-    private static String hostOf(String baseUrl) {
-        try {
-            String host = URI.create(baseUrl).getHost();
-            return host == null ? baseUrl : host;
-        } catch (Exception e) {
-            return baseUrl;
-        }
     }
 
     private static String httpMessage(int status) {

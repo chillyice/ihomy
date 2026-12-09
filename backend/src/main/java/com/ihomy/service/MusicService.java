@@ -168,7 +168,7 @@ public class MusicService {
             }
         } catch (java.io.IOException e) {
             log.error("文件读取失败", e);
-            throw new BizException(ResultCode.BAD_REQUEST, "文件读取失败");
+            throw new BizException(ResultCode.BAD_REQUEST, "音频文件保存失败,请检查文件是否完整、磁盘空间是否充足");
         } finally {
             if (tempFile != null) {
                 try { Files.deleteIfExists(tempFile); } catch (java.io.IOException ignored) {}

@@ -455,7 +455,7 @@ public class BackupService {
             throw e;
         } catch (IOException e) {
             log.error("stream backup zip failed id={}", id, e);
-            throw new BizException(ResultCode.INTERNAL_ERROR, "备份包下载失败");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "备份包下载失败,备份文件可能已被清理,请重新生成");
         }
     }
 

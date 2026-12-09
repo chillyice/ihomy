@@ -243,7 +243,7 @@ public class StorageService {
         try {
             return Files.readAllBytes(f);
         } catch (Exception e) {
-            throw new BizException(ResultCode.INTERNAL_ERROR, "读取文件失败");
+            throw new BizException(ResultCode.INTERNAL_ERROR, "读取文件失败,文件可能已损坏或存储设备不可用");
         }
     }
 
