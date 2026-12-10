@@ -16,6 +16,7 @@ import com.ihomy.dto.HomesteadGearAscendDTO;
 import com.ihomy.dto.HomesteadGearEnhanceDTO;
 import com.ihomy.dto.HomesteadGearIdDTO;
 import com.ihomy.dto.HomesteadGearLockDTO;
+import com.ihomy.dto.HomesteadGemDTO;
 import com.ihomy.dto.HomesteadLoadoutDTO;
 import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
@@ -368,6 +369,36 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.sellGear(
                 user.getUserId(), user.getFamilyId(), dto.getGearId(), opId));
+    }
+
+    @Operation(summary = "合成宝石(工作,按件读条)")
+    @PostMapping("/gear/gem/craft")
+    public Result<Map<String, Object>> craftGem(@RequestBody @Valid HomesteadGemDTO dto,
+                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId,
+                                                @RequestParam(defaultValue = "false") boolean queued) {
+        LoginUser user = current();
+        return Result.success(homesteadService.craftGem(user.getUserId(), user.getFamilyId(),
+                dto.getGemCode(), dto.getQty(), queued, opId));
+    }
+
+    @Operation(summary = "镶嵌宝石")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "镶嵌宝石")
+    @PostMapping("/gear/gem")
+    public Result<Map<String, Object>> socketGem(@RequestBody @Valid HomesteadGemDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.socketGem(user.getUserId(), user.getFamilyId(),
+                dto.getGearId(), dto.getGemCode(), dto.slotOrZero(), opId));
+    }
+
+    @Operation(summary = "取下宝石")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "取下宝石")
+    @PostMapping("/gear/gem/remove")
+    public Result<Map<String, Object>> removeGem(@RequestBody @Valid HomesteadGemDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.removeGem(user.getUserId(), user.getFamilyId(),
+                dto.getGearId(), dto.slotOrZero(), opId));
     }
 
     @Operation(summary = "锁定或解锁装备")

@@ -6,6 +6,7 @@ import com.ihomy.homestead.content.BuildingDef;
 import com.ihomy.homestead.content.CombatStat;
 import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
+import com.ihomy.homestead.content.GemDef;
 import com.ihomy.homestead.content.GearSetDef;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.content.RarityDef;
@@ -197,6 +198,19 @@ public final class HomesteadBonus {
                 out[stat.ordinal()] += value;
             }
         }
+        // 宝石(战斗族):直接给平铺属性,不吃品质/强化/洗练
+        for (String code : wornGear.gems()) {
+            GemDef gem = content.gem(code);
+            if (gem == null || !gem.combat()) {
+                continue;
+            }
+            for (GemDef.EffectDef effect : gem.effects()) {
+                CombatStat stat = CombatStat.of(effect.kind());
+                if (stat != null && effect.bp() > 0) {
+                    out[stat.ordinal()] += effect.bp();
+                }
+            }
+        }
         for (CombatStat stat : CombatStat.values()) {
             out[stat.ordinal()] = stat.clamp(out[stat.ordinal()]);
         }
@@ -313,11 +327,17 @@ public final class HomesteadBonus {
     }
 
     /**
-     * 已穿的一件装备(蓝本编码、品质、强化、词缀、洗练与旧强化锚点)。
+     * 已穿的一件装备(蓝本编码、品质、强化、词缀、洗练、旧强化锚点与已镶宝石)。
      * 品质用编码,倍率从内容表取(未知按 100%);打造成的实例固定 COMMON、无词缀。
-     * refine 是洗练落库串 {@code atk:def:hp:powerBp}(空串 = 没洗过,按部位权重分配)。
+     * refine 是洗练落库串 {@code atk:def:hp:powerBp}(空串 = 没洗过,按部位权重分配);
+     * gems 是镶上的宝石 code(空位为空串,不吃强化倍率)。
      */
-    public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine, int legacyEnhance) {
+    public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine,
+                           int legacyEnhance, List<String> gems) {
+
+        public WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine, int legacyEnhance) {
+            this(code, quality, enhance, affixes, refine, legacyEnhance, List.of());
+        }
 
         public WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine) {
             this(code, quality, enhance, affixes, refine, 0);
@@ -326,6 +346,7 @@ public final class HomesteadBonus {
         public WornGear {
             affixes = affixes == null ? List.of() : List.copyOf(affixes);
             refine = refine == null ? "" : refine;
+            gems = gems == null ? List.of() : List.copyOf(gems);
         }
 
         /** 旧口径:没洗练 */
@@ -555,6 +576,25 @@ public final class HomesteadBonus {
                         case EffectKind.TASK_DAMAGE -> taskDamage += value;
                         case EffectKind.SELL_BONUS -> sell += value;
                         default -> {
+                        }
+                    }
+                }
+                // 宝石(工作族):全值生效,不吃强化倍率;战斗族在 gearStats 里算
+                for (String code : wornGear.gems()) {
+                    GemDef gem = content.gem(code);
+                    if (gem == null || gem.combat()) {
+                        continue;
+                    }
+                    for (GemDef.EffectDef effect : gem.effects()) {
+                        if (effect.bp() <= 0 || !matches(effect.target(), skillCode, kind)) {
+                            continue;
+                        }
+                        switch (effect.kind()) {
+                            case EffectKind.SPEED -> speed += effect.bp();
+                            case EffectKind.XP -> xp += effect.bp();
+                            case EffectKind.SELL_BONUS -> sell += effect.bp();
+                            default -> {
+                            }
                         }
                     }
                 }

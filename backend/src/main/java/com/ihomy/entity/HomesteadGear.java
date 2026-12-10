@@ -37,6 +37,8 @@ public class HomesteadGear {
     private Integer rerollSeq;
     /** 洗练分配(atk:def:hp:powerBp;空串=没洗过,按部位权重推导) */
     private String refine;
+    /** 已镶宝石(GEM_&lt;家族&gt;_T&lt;阶&gt; 逗号分隔,空位留空;槽数与单槽上限按蓝本档位推导) */
+    private String gems;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

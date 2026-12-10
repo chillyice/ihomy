@@ -3548,6 +3548,7 @@ CREATE TABLE `game_homestead_gear` (
   `locked`     TINYINT      NOT NULL DEFAULT 0 COMMENT '锁定(1=防误分解/重铸)',
   `reroll_seq` INT          NOT NULL DEFAULT 0 COMMENT '词缀重铸累计次数(确定性掷点序号,换词缀必变)',
   `refine`     VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '洗练分配(atk:def:hp:powerBp;空串=按部位权重)',
+  `gems`       VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '已镶宝石(GEM_<家族>_T<阶> 逗号分隔,空位留空;档位决定槽数)',
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '获得时间',
   `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

@@ -3,6 +3,7 @@ package com.ihomy.homestead.content;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
@@ -85,6 +86,9 @@ public class HomesteadContent {
     private final QuestDef.QuestsFile quests;
     /** 技能精华掉率表(essence.json);缺失时整条精华通道关闭 */
     private final EssenceDef essence;
+    /** 宝石蓝本(gems.json):4 阶 × 5 族,缺失时合成与镶嵌整体关闭 */
+    private final List<GemDef> gems;
+    private final Map<String, GemDef> gemByCode;
     /** 主动战斗技能(battle-skills.json):通用 6 门 + 各流派 6 门,等级上限与生活技能分离 */
     private final List<BattleSkillDef> battleSkills;
     private final Map<String, BattleSkillDef> battleSkillByCode;
@@ -102,6 +106,7 @@ public class HomesteadContent {
         EquipmentFile equipmentFile;
         ExpeditionsFile expeditionsFile;
         ZonesFile zonesFile;
+        GemsFile gemsFile;
         try {
             skillsFile = load(mapper, "skills.json", SkillsFile.class);
             professions = List.of(load(mapper, "professions.json", ProfessionDef[].class));
@@ -150,6 +155,7 @@ public class HomesteadContent {
             this.enhance = loadOptional(mapper, "enhance.json", EnhanceDef.class);
             this.quests = loadOptional(mapper, "quests.json", QuestDef.QuestsFile.class);
             this.essence = loadOptional(mapper, "essence.json", EssenceDef.class);
+            gemsFile = loadOptional(mapper, "gems.json", GemsFile.class);
             battleFile = load(mapper, "battle-skills.json", BattleSkillsFile.class);
         } catch (Exception e) {
             throw new IllegalStateException("homestead content 加载失败:检查 resources/content/homestead/*.json", e);
@@ -194,6 +200,9 @@ public class HomesteadContent {
         this.monsterSkillByCode = index(monsterSkills, BattleSkillDef::code, "monster_skill");
         this.itemByCode = index(items, ItemDef::code, "item");
         this.itemTiers = new HomesteadItemTiers(skills, items, actions, monsters);
+        this.gems = gemsFile == null || gemsFile.gems() == null ? List.of() : List.copyOf(gemsFile.gems());
+        this.gemByCode = index(gems, GemDef::code, "gem");
+        this.itemTiers.registerGems(gems);
         Map<String, ActionDef> everyAction = new LinkedHashMap<>(index(actions, ActionDef::code, "action"));
         everyAction.putAll(index(monsters, ActionDef::code, "monster"));
         this.actionByCode = Map.copyOf(everyAction);
@@ -271,6 +280,10 @@ public class HomesteadContent {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ItemsFile(@JsonProperty("items") List<ItemDef> items) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record GemsFile(@JsonProperty("gems") List<GemDef> gems) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -821,6 +834,7 @@ public class HomesteadContent {
         validateNewRules();
         validateQuests();
         validateEssence();
+        validateGems();
         validateBattleSkills();
     }
 
@@ -1341,6 +1355,100 @@ public class HomesteadContent {
             if (item.code().startsWith(HomesteadConst.ESSENCE_PREFIX)
                     && !skillByCode.containsKey(item.code().substring(HomesteadConst.ESSENCE_PREFIX.length()))) {
                 throw new IllegalStateException("homestead content 非法:精华 " + item.code() + " 没有对应技能");
+            }
+        }
+    }
+
+    /**
+     * 宝石:4 阶 × 5 族各一件,同 code 的物品是带卖价的 MATERIAL;
+     * 一族一条效果(工作族 XP/SPEED/SELL_BONUS,战斗族 ATK/DEF),数值随阶不减;
+     * 一阶吃本门精华,二到四阶吃 3 件同族上一阶宝石,素材档位不得高于宝石自身。
+     */
+    private void validateGems() {
+        if (gems.isEmpty()) {
+            return;
+        }
+        Set<String> seen = new java.util.HashSet<>();
+        for (GemDef gem : gems) {
+            if (gem.code() == null || gem.family() == null || !HomesteadGems.FAMILIES.contains(gem.family())
+                    || gem.tier() < 1 || gem.tier() > HomesteadGems.MAX_GEM_TIER) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 的家族或阶位有误");
+            }
+            if (!gem.code().equals(HomesteadConst.GEM_PREFIX + gem.family() + "_T" + gem.tier())) {
+                throw new IllegalStateException("homestead content 非法:宝石编码应为 GEM_<家族>_T<阶> " + gem.code());
+            }
+            if (!seen.add(gem.code())) {
+                throw new IllegalStateException("homestead content 非法:宝石重复 " + gem.code());
+            }
+            ItemDef item = itemByCode.get(gem.code());
+            if (item == null || !ItemDef.CAT_MATERIAL.equals(item.category()) || item.sellPrice() <= 0) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 缺少带卖价的 MATERIAL 物品");
+            }
+            GemDef.EffectDef effect = gem.effect();
+            if (gem.effects().size() != 1 || effect == null || effect.bp() <= 0) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 必须恰好一条正数效果");
+            }
+            if (gem.combat()) {
+                if (!gem.family().equals(effect.kind()) || CombatStat.of(effect.kind()) == null) {
+                    throw new IllegalStateException("homestead content 非法:战斗宝石 " + gem.code() + " 只能给 ATK/DEF");
+                }
+            } else if (!EffectKind.XP.equals(effect.kind()) && !EffectKind.SPEED.equals(effect.kind())
+                    && !EffectKind.SELL_BONUS.equals(effect.kind())) {
+                throw new IllegalStateException("homestead content 非法:工作宝石 " + gem.code() + " 效果只能是 XP/SPEED/SELL_BONUS");
+            }
+            validateGemCraft(gem);
+        }
+        int expected = HomesteadGems.FAMILIES.size() * HomesteadGems.MAX_GEM_TIER;
+        if (seen.size() != expected) {
+            throw new IllegalStateException("homestead content 非法:宝石应恰好 " + expected + " 件,实际 " + seen.size());
+        }
+        for (String family : HomesteadGems.FAMILIES) {
+            int last = 0;
+            for (int tier = 1; tier <= HomesteadGems.MAX_GEM_TIER; tier++) {
+                GemDef gem = gemByCode.get(HomesteadConst.GEM_PREFIX + family + "_T" + tier);
+                if (gem == null) {
+                    throw new IllegalStateException("homestead content 非法:缺少宝石 " + family + " T" + tier);
+                }
+                int bp = gem.effect().bp();
+                if (bp < last) {
+                    throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 数值倒挂");
+                }
+                last = bp;
+            }
+        }
+    }
+
+    private void validateGemCraft(GemDef gem) {
+        GemDef.Craft craft = gem.craft();
+        if (craft == null || craft.coins() < 0) {
+            throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 缺少配方");
+        }
+        boolean hasEssence = craft.materials().stream()
+                .anyMatch(m -> m.item() != null && m.item().startsWith(HomesteadConst.ESSENCE_PREFIX));
+        if (gem.tier() == 1) {
+            if (!craft.gems().isEmpty() || !hasEssence) {
+                throw new IllegalStateException("homestead content 非法:一阶宝石 " + gem.code() + " 吃本门精华、不吃低阶宝石");
+            }
+        } else {
+            if (hasEssence || craft.gems().size() != 1) {
+                throw new IllegalStateException("homestead content 非法:高阶宝石 " + gem.code() + " 只吃 3 件同族低阶宝石");
+            }
+            GemDef.GemAmount input = craft.gems().getFirst();
+            String expect = HomesteadConst.GEM_PREFIX + gem.family() + "_T" + (gem.tier() - 1);
+            if (!expect.equals(input.code()) || input.qty() < 3) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 需 3 件 " + expect);
+            }
+        }
+        for (ActionDef.ItemAmount material : craft.materials()) {
+            ItemDef item = itemByCode.get(material.item());
+            if (item == null || material.qty() <= 0) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 配方素材有误 " + material.item());
+            }
+            int tier = tierOfItem(material.item());
+            // 技能精华跨阶用作主料(精华统一挂在第 4 档池),不参与「素材不高于宝石阶」的检查
+            boolean essence = material.item() != null && material.item().startsWith(HomesteadConst.ESSENCE_PREFIX);
+            if (tier < 1 || (!essence && tier > gem.tier())) {
+                throw new IllegalStateException("homestead content 非法:宝石 " + gem.code() + " 的素材 " + material.item() + " 档位越界");
             }
         }
     }
@@ -2109,8 +2217,9 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "essence.json", "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json",
-                    "monsters.json", "professions.json", "quests.json", "skills.json", "tools.json", "zones.json");
+                    "essence.json", "battle_difficulty.json", "equipment.json", "expeditions.json", "gems.json",
+                    "items.json", "monsters.json", "professions.json", "quests.json", "skills.json", "tools.json",
+                    "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -2266,6 +2375,15 @@ public class HomesteadContent {
 
     public List<String> swapPool(String code) {
         return itemTiers.swapPool(code);
+    }
+
+    /** 宝石蓝本(4 阶 × 5 族),按内容表顺序 */
+    public List<GemDef> gems() {
+        return gems;
+    }
+
+    public GemDef gem(String code) {
+        return code == null ? null : gemByCode.get(code);
     }
 
     /** 某门技能的精华物品码(ESSENCE_&lt;技能&gt;);掉率表或物品缺失时返回 null = 该技能不出精华 */

@@ -181,6 +181,11 @@ public final class HomesteadConst {
      * 不随动作档位分阶,取中档 T4 与常规 T4 加工料同池互换。
      */
     public static final int ESSENCE_POOL_TIER = 4;
+
+    // ---------------------------------------------------------------- 宝石
+
+    /** 宝石编码前缀:GEM_&lt;家族&gt;_T&lt;阶&gt;,同 code 的物品就是背包里的那一件 */
+    public static final String GEM_PREFIX = "GEM_";
     /** 服务加急券(第四轮 §8 B):每种券只对应一门服务,一张立刻完成当前在做的那 1 件 */
     public static final Map<String, String> RUSH_TICKETS = Map.ofEntries(
             Map.entry("CONVERT", "CONVERT_RUSH"),

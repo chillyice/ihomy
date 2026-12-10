@@ -135,6 +135,146 @@
       "sell_price": 500
     },
     {
+      "code": "GEM_XP_T1",
+      "name": "悟道石·一阶",
+      "name_en": "Insight Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_XP_T2",
+      "name": "悟道石·二阶",
+      "name_en": "Insight Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_XP_T3",
+      "name": "悟道石·三阶",
+      "name_en": "Insight Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_XP_T4",
+      "name": "悟道石·四阶",
+      "name_en": "Insight Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_WEALTH_T1",
+      "name": "聚财石·一阶",
+      "name_en": "Fortune Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_WEALTH_T2",
+      "name": "聚财石·二阶",
+      "name_en": "Fortune Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_WEALTH_T3",
+      "name": "聚财石·三阶",
+      "name_en": "Fortune Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_WEALTH_T4",
+      "name": "聚财石·四阶",
+      "name_en": "Fortune Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_SPEED_T1",
+      "name": "疾风石·一阶",
+      "name_en": "Gale Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_SPEED_T2",
+      "name": "疾风石·二阶",
+      "name_en": "Gale Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_SPEED_T3",
+      "name": "疾风石·三阶",
+      "name_en": "Gale Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_SPEED_T4",
+      "name": "疾风石·四阶",
+      "name_en": "Gale Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_ATK_T1",
+      "name": "破军石·一阶",
+      "name_en": "Sunder Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_ATK_T2",
+      "name": "破军石·二阶",
+      "name_en": "Sunder Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_ATK_T3",
+      "name": "破军石·三阶",
+      "name_en": "Sunder Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_ATK_T4",
+      "name": "破军石·四阶",
+      "name_en": "Sunder Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_DEF_T1",
+      "name": "镇岳石·一阶",
+      "name_en": "Bedrock Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_DEF_T2",
+      "name": "镇岳石·二阶",
+      "name_en": "Bedrock Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_DEF_T3",
+      "name": "镇岳石·三阶",
+      "name_en": "Bedrock Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_DEF_T4",
+      "name": "镇岳石·四阶",
+      "name_en": "Bedrock Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
       "code": "PINE_TWIG",
       "name": "松枝",
       "name_en": "Pine Twig",

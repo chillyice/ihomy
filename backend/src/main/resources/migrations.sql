@@ -4955,3 +4955,15 @@ PREPARE fb_contract_stmt FROM @fb_contract_sql;
 EXECUTE fb_contract_stmt;
 DEALLOCATE PREPARE fb_contract_stmt;
 
+-- 2026-12-10: 小院慢生活宝石镶嵌(材质独立与产物体系 P6)。装备加一列已镶宝石,
+-- 逗号分隔且空位留空(槽位由蓝本档位推导,不建表);照 refine 的幂等补列做法。
+SET @add_homestead_gear_gems := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `game_homestead_gear` ADD COLUMN `gems` VARCHAR(64) NOT NULL DEFAULT '''' COMMENT ''已镶宝石(GEM_<家族>_T<阶> 逗号分隔,空位留空)'' AFTER `refine`',
+    'SELECT ''skip: homestead gear gems already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_homestead_gear' AND COLUMN_NAME = 'gems'
+);
+PREPARE add_homestead_gear_gems_stmt FROM @add_homestead_gear_gems;
+EXECUTE add_homestead_gear_gems_stmt;
+DEALLOCATE PREPARE add_homestead_gear_gems_stmt;

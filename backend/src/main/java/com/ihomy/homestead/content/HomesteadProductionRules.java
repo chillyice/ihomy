@@ -35,9 +35,15 @@ final class HomesteadProductionRules {
         // 保养件/加急券的用途在服务端(修具入口与服务加急),不进任何动作配方
         used.addAll(HomesteadConst.MAINTENANCE_CODES);
         used.addAll(HomesteadConst.RUSH_CODES);
-        // 技能精华由工作副产物通道产出(不在 actions.rares 里),宝石配方上线前先按白名单放行
+        // 技能精华由工作副产物通道产出(不在 actions.rares 里),用途就是宝石主料,这里按白名单放行
         content.items().stream().filter(item -> item.code().startsWith(HomesteadConst.ESSENCE_PREFIX))
                 .forEach(item -> used.add(item.code()));
+        // 宝石:低阶喂高阶、素材进配方都算用途;四阶没有下游配方,同样按白名单放行(镶嵌是实例侧)
+        for (GemDef gem : content.gems()) {
+            used.add(gem.code());
+            gem.craft().materials().forEach(material -> used.add(material.item()));
+            gem.craft().gems().forEach(input -> used.add(input.code()));
+        }
 
         for (ActionDef action : content.actions()) {
             if (action.inputs().isEmpty()) collect(raw, action.yields());

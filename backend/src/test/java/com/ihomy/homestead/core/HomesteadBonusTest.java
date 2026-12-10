@@ -334,4 +334,26 @@ class HomesteadBonusTest {
         assertEquals(3, sum.extraCapHours());
         assertTrue(sum.plus(null) == sum);
     }
+
+    @Test
+    void gemsAddFlatBonusesAndIgnoreEnhance() {
+        // 工作族:速度宝石直接平铺,强化拉满也按面值加(与词缀同口径)
+        var bare = new HomesteadBonus.WornGear("STRAW_HAT", "COMMON", 99, List.of(), "", 0, List.of());
+        var gemmed = new HomesteadBonus.WornGear("STRAW_HAT", "COMMON", 99, List.of(), "", 0,
+                List.of("GEM_SPEED_T1"));
+        int plainSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(bare), Map.of())
+                .speedBp();
+        int gemSpeed = HomesteadBonus.resolve(CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(gemmed), Map.of())
+                .speedBp();
+        assertEquals(100, gemSpeed - plainSpeed, "一阶速度宝石 +100bp,不吃强化倍率");
+        // 战斗族:ATK 进实例属性,同样不吃强化
+        EquipmentDef any = CONTENT.equipment().stream()
+                .filter(g -> HomesteadTier.of(g.requireLevel()) >= 4 && g.craft() != null)
+                .findFirst().orElseThrow();
+        var noGem = new HomesteadBonus.WornGear(any.code(), "COMMON", 99, List.of(), "", 0, List.of());
+        var atkGem = new HomesteadBonus.WornGear(any.code(), "COMMON", 99, List.of(), "", 0,
+                List.of("GEM_ATK_T1"));
+        assertEquals(12, HomesteadBonus.statsOfInstance(CONTENT, atkGem).getOrDefault("ATK", 0)
+                - HomesteadBonus.statsOfInstance(CONTENT, noGem).getOrDefault("ATK", 0));
+    }
 }

@@ -427,6 +427,49 @@
       <p v-if="inspected.affixText" class="hs-inst-affix">{{ inspected.affixText }}</p>
       <p v-if="inspected.attrsText" class="hs-inst-attrs">{{ inspected.attrsText }}</p>
       <p v-if="inspected.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: inspected.setName }) }}</p>
+      <!-- 宝石槽:四阶起开口,空槽点开挑宝石(超阶不列),已镶的点一下取下 -->
+      <div v-if="inspected.gemSlots" class="hs-gems">
+        <span class="hs-gems-label">{{ $t('games.homestead.gem.slotTitle', { n: inspected.gemMaxTier }) }}</span>
+        <button
+          v-for="slot in inspected.gems"
+          :key="slot.slot"
+          type="button"
+          class="hs-gem"
+          :class="{ 'is-filled': !!slot.code, 'is-open': gemPick.id === inspected.id && gemPick.slot === slot.slot }"
+          :disabled="busy"
+          :title="slot.code ? slot.effectText : $t('games.homestead.gem.emptyHint', { n: inspected.gemMaxTier })"
+          @click="slot.code ? removeGem && removeGem(inspected, slot.slot) : toggleGemPick(inspected, slot.slot)"
+        >
+          <template v-if="slot.code">
+            <i>{{ slot.name }}</i>
+            <small>T{{ slot.tier }}</small>
+          </template>
+          <template v-else>＋</template>
+        </button>
+        <span v-if="inspected.gems.some((one) => one.code)" class="hs-gems-note">
+          {{
+            inspected.gems
+              .filter((one) => one.code)
+              .map((one) => one.effectText)
+              .filter(Boolean)
+              .join(' · ')
+          }}
+        </span>
+      </div>
+      <div v-if="gemPick.id === inspected.id" class="hs-gem-picks">
+        <p v-if="!gemOptions.length" class="hs-inst-cost">{{ $t('games.homestead.gem.noGem') }}</p>
+        <button
+          v-for="gem in gemOptions"
+          :key="gem.code"
+          type="button"
+          class="hs-mini"
+          :disabled="busy"
+          :title="gem.effectText"
+          @click="pickGem(gem)"
+        >
+          {{ gem.name }} ×{{ gem.have }}
+        </button>
+      </div>
       <p v-if="inspected.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
       <p v-else-if="inspected.rerollHint" class="hs-inst-cost">{{ inspected.rerollHint }}</p>
       <p v-if="inspected.canRefine" class="hs-inst-cost">{{ inspected.refineCostText }}</p>
@@ -641,6 +684,10 @@ const props = defineProps({
   gearSchools: { type: Array, default: () => [] },
   gearInstRows: { type: Array, default: () => [] },
   gearRows: { type: Array, default: () => [] },
+  /** 宝石目录 + 持有量:空槽点开后的候选(超阶在模板里禁用) */
+  gemRows: { type: Array, default: () => [] },
+  socketGem: Function,
+  removeGem: Function,
   loadoutFree: { type: Number, default: 2 },
   loadoutMax: { type: Number, default: 50 },
   loadoutNames: { type: Object, default: () => ({}) },
@@ -687,6 +734,30 @@ const inspectId = ref(0)
 const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
+// 宝石挑选项:记录「哪件装备的第几个槽」正开着,再点一次或换装备即收
+const gemPick = ref({ id: 0, slot: -1 })
+const gemPickRow = computed(() => props.gearInstRows.find((piece) => piece.id === gemPick.value.id) || null)
+const gemOptions = computed(() => {
+  const row = gemPickRow.value
+  if (!row) return []
+  return props.gemRows
+    .filter((gem) => Number(gem.have) > 0 && Number(gem.tier) <= Number(row.gemMaxTier))
+    .sort((a, b) => a.tier - b.tier || String(a.code).localeCompare(String(b.code)))
+})
+function toggleGemPick(row, slot) {
+  const open = gemPick.value.id === row.id && gemPick.value.slot === slot
+  gemPick.value = open ? { id: 0, slot: -1 } : { id: row.id, slot }
+}
+async function pickGem(gem) {
+  const row = gemPickRow.value
+  const slot = gemPick.value.slot
+  if (!row || !props.socketGem) return
+  gemPick.value = { id: 0, slot: -1 }
+  await props.socketGem(row, slot, gem.code)
+}
+watch(inspectId, () => {
+  gemPick.value = { id: 0, slot: -1 }
+})
 // 工具不分实例:每个技能一把/每门手艺一件,阶数就是持有状态。主手工具与副手工具同在「工具」一组
 const toolIcon = (tool) => (tool.skill ? props.skills.find((row) => row.code === tool.skill)?.icon : offhandIcon(tool.code)) || '🛠️'
 const ownedTools = computed(() => [

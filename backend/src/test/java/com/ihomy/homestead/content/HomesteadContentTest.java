@@ -1,6 +1,7 @@
 package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
+import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
@@ -34,7 +35,8 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(590, CONTENT.items().size(), "458 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 任务水晶 + 12 稀有引子");
+        assertEquals(610, CONTENT.items().size(),
+                "458 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
         assertEquals(366 + 108, CONTENT.actions().size(), "工作动作 366 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
@@ -51,6 +53,43 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
         assertEquals(8, CONTENT.questContent().board().spawnHours(), "每 8 小时补一条");
         assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
+    }
+
+    @Test
+    void gemsAreFourTiersPerFamilyWithChainedRecipes() {
+        assertEquals(20, CONTENT.gems().size(), "五族 × 四阶");
+        for (String family : HomesteadGems.FAMILIES) {
+            boolean combat = "ATK".equals(family) || "DEF".equals(family);
+            for (int tier = 1; tier <= HomesteadGems.MAX_GEM_TIER; tier++) {
+                GemDef gem = CONTENT.gem(HomesteadConst.GEM_PREFIX + family + "_T" + tier);
+                assertNotNull(gem, "缺少宝石:" + family + " T" + tier);
+                assertEquals(tier, gem.tier());
+                assertEquals(family, gem.family());
+                assertEquals(combat, gem.combat(), "只有伤害/防御是战斗族:" + gem.code());
+                if (tier == 1) {
+                    assertTrue(gem.craft().gems().isEmpty(), "一阶宝石没有低阶输入:" + gem.code());
+                    assertTrue(gem.craft().materials().stream()
+                            .anyMatch(m -> m.item().startsWith(HomesteadConst.ESSENCE_PREFIX)), "一阶吃本门精华:" + gem.code());
+                } else {
+                    GemDef.GemAmount input = gem.craft().gems().getFirst();
+                    assertEquals(HomesteadConst.GEM_PREFIX + family + "_T" + (tier - 1), input.code());
+                    assertTrue(input.qty() >= 3, "一件高阶至少三件低阶(§3.7):" + gem.code());
+                }
+                assertTrue(CONTENT.item(gem.code()).sellPrice() > 0, "宝石要能卖:" + gem.code());
+            }
+        }
+        // 槽位规则:四阶起开口、九阶满槽,单槽上限逐档放开
+        assertEquals(0, HomesteadGems.slots(3));
+        assertEquals(1, HomesteadGems.slots(4));
+        assertEquals(2, HomesteadGems.slots(5));
+        assertEquals(3, HomesteadGems.slots(7));
+        assertEquals(4, HomesteadGems.slots(9));
+        assertEquals(1, HomesteadGems.maxTier(5));
+        assertEquals(2, HomesteadGems.maxTier(7));
+        assertEquals(4, HomesteadGems.maxTier(9));
+        // 空位留空、位置不变(与 refine 同一口径)
+        assertEquals(List.of("GEM_XP_T1", ""), HomesteadGems.parse("GEM_XP_T1,", 2));
+        assertEquals("GEM_XP_T1,", HomesteadGems.write(List.of("GEM_XP_T1", "")));
     }
 
     @Test
@@ -691,6 +730,12 @@ class HomesteadContentTest {
                 .forEach(gear -> gear.craft().materials().forEach(m -> used.add(m.item())));
         CONTENT.enhance().levels().forEach(level -> level.materials().forEach(m -> used.add(m.item())));
         CONTENT.regions().forEach(region -> region.supplies().forEach(m -> used.add(m.item())));
+        // 宝石走工坊合成端点(GEAR 队列)而不是工作动作;用途是镶进装备、或作为高一阶宝石的配方输入
+        CONTENT.gems().forEach(gem -> {
+            reachable.add(gem.code());
+            used.add(gem.code());
+            gem.craft().gems().forEach(input -> used.add(input.code()));
+        });
         for (ItemDef item : CONTENT.items()) {
             if (ItemDef.CAT_BOOK.equals(item.category())) {
                 // 技能书走副本/宝箱的独立概率掷点,不进固定掉落池;用途是学技能而不是进配方

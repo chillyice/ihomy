@@ -14,6 +14,8 @@ import java.util.Set;
 final class HomesteadItemTiers {
     private final Map<String, Integer> tiers = new HashMap<>();
     private final Map<String, List<String>> pools = new HashMap<>();
+    /** 换物池分组:构造期由产出动作派生,宝石装载后再补进去重建一次 */
+    private final Map<Pool, List<String>> grouped = new HashMap<>();
 
     HomesteadItemTiers(List<SkillDef> skills, List<ItemDef> items, List<ActionDef> actions,
                        List<ActionDef> monsters) {
@@ -45,7 +47,6 @@ final class HomesteadItemTiers {
                 tiers.merge(drop.item(), tier, Math::min);
             }
         }
-        Map<Pool, List<String>> grouped = new HashMap<>();
         for (ItemDef item : items) {
             if (item.serviceSkill() != null) tiers.put(item.code(), item.serviceTier());
             // 技能精华没有产出动作(副产物通道):按固定中档入池,与 T4 加工料同池互换
@@ -69,6 +70,27 @@ final class HomesteadItemTiers {
                 grouped.computeIfAbsent(new Pool(tier(item.code()), group), key -> new ArrayList<>()).add(item.code());
             }
         }
+        rebuildPools();
+    }
+
+    /**
+     * 宝石没有产出动作:档位取 gems.json,换物池按阶并入同档 PROCESSED 组
+     * (宝石可以换掉,也能被换到;不同阶不互通)。
+     */
+    void registerGems(List<GemDef> gems) {
+        if (gems == null || gems.isEmpty()) {
+            return;
+        }
+        for (GemDef gem : gems) {
+            int tier = Math.clamp(gem.tier(), 1, HomesteadTier.LEVELS.size());
+            tiers.put(gem.code(), tier);
+            grouped.computeIfAbsent(new Pool(tier, "PROCESSED"), key -> new ArrayList<>()).add(gem.code());
+        }
+        rebuildPools();
+    }
+
+    private void rebuildPools() {
+        pools.clear();
         for (List<String> pool : grouped.values()) {
             for (String item : pool) {
                 pools.put(item, pool.stream().filter(candidate -> !candidate.equals(item)).toList());
