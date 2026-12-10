@@ -1,3 +1,28 @@
+import collection01 from '@/assets/games/homestead/gear-final-01.webp'
+import collection02 from '@/assets/games/homestead/gear-final-02.webp'
+import collection03 from '@/assets/games/homestead/gear-final-03.webp'
+import collection04 from '@/assets/games/homestead/gear-final-04.webp'
+import collection05 from '@/assets/games/homestead/gear-final-05.webp'
+import collection06 from '@/assets/games/homestead/gear-final-06.webp'
+import collection07 from '@/assets/games/homestead/gear-final-07.webp'
+import collection08 from '@/assets/games/homestead/gear-final-08.webp'
+import collection09 from '@/assets/games/homestead/gear-final-09.webp'
+import collection10 from '@/assets/games/homestead/gear-final-10.webp'
+import collection11 from '@/assets/games/homestead/gear-final-11.webp'
+import collection12 from '@/assets/games/homestead/gear-final-12.webp'
+import collection13 from '@/assets/games/homestead/gear-final-13.webp'
+import collection14 from '@/assets/games/homestead/gear-final-14.webp'
+import collection15 from '@/assets/games/homestead/gear-final-15.webp'
+import collection16 from '@/assets/games/homestead/gear-final-16.webp'
+import collection17 from '@/assets/games/homestead/gear-final-17.webp'
+import collection18 from '@/assets/games/homestead/gear-final-18.webp'
+import collection19 from '@/assets/games/homestead/gear-final-19.webp'
+import collection20 from '@/assets/games/homestead/gear-final-20.webp'
+import collection21 from '@/assets/games/homestead/gear-final-21.webp'
+import collection22 from '@/assets/games/homestead/gear-final-22.webp'
+import collection23 from '@/assets/games/homestead/gear-final-23.webp'
+import collection24 from '@/assets/games/homestead/gear-final-24.webp'
+import collection25 from '@/assets/games/homestead/gear-final-25.webp'
 import martialHeirlooms from '@/assets/games/homestead/gear-martial-heirlooms.webp'
 import mysticHeirlooms from '@/assets/games/homestead/gear-mystic-heirlooms.webp'
 import hunterJewels from '@/assets/games/homestead/gear-hunter-jewels.webp'
@@ -287,4 +312,178 @@ registerSheet(charmArmory, [
   ['G_CHARM_RANGED_100', 'G_CHARM_MAGIC_100', 'G_THRUST_13', 'G_THRUST_25'],
   ['G_THRUST_50', 'G_THRUST_62', 'G_THRUST_88', 'G_BASH_13'],
   ['G_BASH_25', 'G_BASH_50', 'G_BASH_62', 'G_BASH_88'],
+])
+
+registerSheet(collection01, [
+  ['G_SLASH_25', 'G_SLASH_50', 'G_SLASH_62', 'G_SLASH_88'],
+  ['G_METAL_13', 'G_METAL_25', 'G_METAL_50', 'G_METAL_62'],
+  ['G_METAL_88', 'G_WOOD_13', 'G_WOOD_88', 'G_WATER_13'],
+  ['G_WATER_25', 'G_WATER_50', 'G_WATER_62', 'G_WATER_88'],
+])
+
+registerSheet(collection02, [
+  ['G_EARTH_13', 'G_EARTH_25', 'G_EARTH_50', 'G_EARTH_62'],
+  ['G_EARTH_88', 'G_HEAD_COMMON_13_ALT', 'G_HEAD_MELEE_13_ALT', 'G_HEAD_RANGED_13_ALT'],
+  ['G_HEAD_MAGIC_13_ALT', 'G_HEAD_COMMON_25_ALT', 'G_HEAD_MELEE_25_ALT', 'G_HEAD_RANGED_25_ALT'],
+  ['G_HEAD_MAGIC_25_ALT', 'G_HEAD_MELEE_37_ALT', 'G_HEAD_RANGED_37_ALT', 'G_HEAD_MAGIC_37_ALT'],
+])
+
+registerSheet(collection03, [
+  ['G_HEAD_COMMON_50_ALT', 'G_HEAD_MELEE_50_ALT', 'G_HEAD_RANGED_50_ALT', 'G_HEAD_MAGIC_50_ALT'],
+  ['G_HEAD_COMMON_62_ALT', 'G_HEAD_MELEE_62_ALT', 'G_HEAD_RANGED_62_ALT', 'G_HEAD_MAGIC_62_ALT'],
+  ['G_HEAD_MELEE_75_ALT', 'G_HEAD_RANGED_75_ALT', 'G_HEAD_MAGIC_75_ALT', 'G_HEAD_COMMON_88_ALT'],
+  ['G_HEAD_MELEE_88_ALT', 'G_HEAD_RANGED_88_ALT', 'G_HEAD_MAGIC_88_ALT', 'G_HEAD_MELEE_100_ALT'],
+])
+
+registerSheet(collection04, [
+  ['G_HEAD_RANGED_100_ALT', 'G_HEAD_MAGIC_100_ALT', 'G_BODY_COMMON_13_ALT', 'G_BODY_MELEE_13_ALT'],
+  ['G_BODY_RANGED_13_ALT', 'G_BODY_MAGIC_13_ALT', 'G_BODY_COMMON_25_ALT', 'G_BODY_MELEE_25_ALT'],
+  ['G_BODY_RANGED_25_ALT', 'G_BODY_MAGIC_25_ALT', 'G_BODY_MELEE_37_ALT', 'G_BODY_RANGED_37_ALT'],
+  ['G_BODY_MAGIC_37_ALT', 'G_BODY_COMMON_50_ALT', 'G_BODY_MELEE_50_ALT', 'G_BODY_RANGED_50_ALT'],
+])
+
+registerSheet(collection05, [
+  ['G_BODY_MAGIC_50_ALT', 'G_BODY_COMMON_62_ALT', 'G_BODY_MELEE_62_ALT', 'G_BODY_RANGED_62_ALT'],
+  ['G_BODY_MAGIC_62_ALT', 'G_BODY_MELEE_75_ALT', 'G_BODY_RANGED_75_ALT', 'G_BODY_MAGIC_75_ALT'],
+  ['G_BODY_COMMON_88_ALT', 'G_BODY_MELEE_88_ALT', 'G_BODY_RANGED_88_ALT', 'G_BODY_MAGIC_88_ALT'],
+  ['G_BODY_MELEE_100_ALT', 'G_BODY_RANGED_100_ALT', 'G_BODY_MAGIC_100_ALT', 'G_SHOULDER_COMMON_13_ALT'],
+])
+
+registerSheet(collection06, [
+  ['G_SHOULDER_MELEE_13_ALT', 'G_SHOULDER_RANGED_13_ALT', 'G_SHOULDER_MAGIC_13_ALT', 'G_SHOULDER_COMMON_25_ALT'],
+  ['G_SHOULDER_MELEE_25_ALT', 'G_SHOULDER_RANGED_25_ALT', 'G_SHOULDER_MAGIC_25_ALT', 'G_SHOULDER_MELEE_37_ALT'],
+  ['G_SHOULDER_RANGED_37_ALT', 'G_SHOULDER_MAGIC_37_ALT', 'G_SHOULDER_COMMON_50_ALT', 'G_SHOULDER_MELEE_50_ALT'],
+  ['G_SHOULDER_RANGED_50_ALT', 'G_SHOULDER_MAGIC_50_ALT', 'G_SHOULDER_COMMON_62_ALT', 'G_SHOULDER_MELEE_62_ALT'],
+])
+
+registerSheet(collection07, [
+  ['G_SHOULDER_RANGED_62_ALT', 'G_SHOULDER_MAGIC_62_ALT', 'G_SHOULDER_MELEE_75_ALT', 'G_SHOULDER_RANGED_75_ALT'],
+  ['G_SHOULDER_MAGIC_75_ALT', 'G_SHOULDER_COMMON_88_ALT', 'G_SHOULDER_MELEE_88_ALT', 'G_SHOULDER_RANGED_88_ALT'],
+  ['G_SHOULDER_MAGIC_88_ALT', 'G_SHOULDER_MELEE_100_ALT', 'G_SHOULDER_RANGED_100_ALT', 'G_SHOULDER_MAGIC_100_ALT'],
+  ['G_HANDS_COMMON_13_ALT', 'G_HANDS_MELEE_13_ALT', 'G_HANDS_RANGED_13_ALT', 'G_HANDS_MAGIC_13_ALT'],
+])
+
+registerSheet(collection08, [
+  ['G_HANDS_COMMON_25_ALT', 'G_HANDS_MELEE_25_ALT', 'G_HANDS_RANGED_25_ALT', 'G_HANDS_MAGIC_25_ALT'],
+  ['G_HANDS_MELEE_37_ALT', 'G_HANDS_RANGED_37_ALT', 'G_HANDS_MAGIC_37_ALT', 'G_HANDS_COMMON_50_ALT'],
+  ['G_HANDS_MELEE_50_ALT', 'G_HANDS_RANGED_50_ALT', 'G_HANDS_MAGIC_50_ALT', 'G_HANDS_COMMON_62_ALT'],
+  ['G_HANDS_MELEE_62_ALT', 'G_HANDS_RANGED_62_ALT', 'G_HANDS_MAGIC_62_ALT', 'G_HANDS_MELEE_75_ALT'],
+])
+
+registerSheet(collection09, [
+  ['G_HANDS_RANGED_75_ALT', 'G_HANDS_MAGIC_75_ALT', 'G_HANDS_COMMON_88_ALT', 'G_HANDS_MELEE_88_ALT'],
+  ['G_HANDS_RANGED_88_ALT', 'G_HANDS_MAGIC_88_ALT', 'G_HANDS_MELEE_100_ALT', 'G_HANDS_RANGED_100_ALT'],
+  ['G_HANDS_MAGIC_100_ALT', 'G_WAIST_COMMON_13_ALT', 'G_WAIST_MELEE_13_ALT', 'G_WAIST_RANGED_13_ALT'],
+  ['G_WAIST_MAGIC_13_ALT', 'G_WAIST_COMMON_25_ALT', 'G_WAIST_MELEE_25_ALT', 'G_WAIST_RANGED_25_ALT'],
+])
+
+registerSheet(collection10, [
+  ['G_WAIST_MAGIC_25_ALT', 'G_WAIST_MELEE_37_ALT', 'G_WAIST_RANGED_37_ALT', 'G_WAIST_MAGIC_37_ALT'],
+  ['G_WAIST_COMMON_50_ALT', 'G_WAIST_MELEE_50_ALT', 'G_WAIST_RANGED_50_ALT', 'G_WAIST_MAGIC_50_ALT'],
+  ['G_WAIST_COMMON_62_ALT', 'G_WAIST_MELEE_62_ALT', 'G_WAIST_RANGED_62_ALT', 'G_WAIST_MAGIC_62_ALT'],
+  ['G_WAIST_MELEE_75_ALT', 'G_WAIST_RANGED_75_ALT', 'G_WAIST_MAGIC_75_ALT', 'G_WAIST_COMMON_88_ALT'],
+])
+
+registerSheet(collection11, [
+  ['G_WAIST_MELEE_88_ALT', 'G_WAIST_RANGED_88_ALT', 'G_WAIST_MAGIC_88_ALT', 'G_WAIST_MELEE_100_ALT'],
+  ['G_WAIST_RANGED_100_ALT', 'G_WAIST_MAGIC_100_ALT', 'G_FEET_COMMON_13_ALT', 'G_FEET_MELEE_13_ALT'],
+  ['G_FEET_RANGED_13_ALT', 'G_FEET_MAGIC_13_ALT', 'G_FEET_COMMON_25_ALT', 'G_FEET_MELEE_25_ALT'],
+  ['G_FEET_RANGED_25_ALT', 'G_FEET_MAGIC_25_ALT', 'G_FEET_MELEE_37_ALT', 'G_FEET_RANGED_37_ALT'],
+])
+
+registerSheet(collection12, [
+  ['G_FEET_MAGIC_37_ALT', 'G_FEET_COMMON_50_ALT', 'G_FEET_MELEE_50_ALT', 'G_FEET_RANGED_50_ALT'],
+  ['G_FEET_MAGIC_50_ALT', 'G_FEET_COMMON_62_ALT', 'G_FEET_MELEE_62_ALT', 'G_FEET_RANGED_62_ALT'],
+  ['G_FEET_MAGIC_62_ALT', 'G_FEET_MELEE_75_ALT', 'G_FEET_RANGED_75_ALT', 'G_FEET_MAGIC_75_ALT'],
+  ['G_FEET_COMMON_88_ALT', 'G_FEET_MELEE_88_ALT', 'G_FEET_RANGED_88_ALT', 'G_FEET_MAGIC_88_ALT'],
+])
+
+registerSheet(collection13, [
+  ['G_FEET_MELEE_100_ALT', 'G_FEET_RANGED_100_ALT', 'G_FEET_MAGIC_100_ALT', 'G_CLOAK_COMMON_13_ALT'],
+  ['G_CLOAK_MELEE_13_ALT', 'G_CLOAK_RANGED_13_ALT', 'G_CLOAK_MAGIC_13_ALT', 'G_CLOAK_COMMON_25_ALT'],
+  ['G_CLOAK_MELEE_25_ALT', 'G_CLOAK_RANGED_25_ALT', 'G_CLOAK_MAGIC_25_ALT', 'G_CLOAK_MELEE_37_ALT'],
+  ['G_CLOAK_RANGED_37_ALT', 'G_CLOAK_MAGIC_37_ALT', 'G_CLOAK_COMMON_50_ALT', 'G_CLOAK_MELEE_50_ALT'],
+])
+
+registerSheet(collection14, [
+  ['G_CLOAK_RANGED_50_ALT', 'G_CLOAK_MAGIC_50_ALT', 'G_CLOAK_COMMON_62_ALT', 'G_CLOAK_MELEE_62_ALT'],
+  ['G_CLOAK_RANGED_62_ALT', 'G_CLOAK_MAGIC_62_ALT', 'G_CLOAK_MELEE_75_ALT', 'G_CLOAK_RANGED_75_ALT'],
+  ['G_CLOAK_MAGIC_75_ALT', 'G_CLOAK_COMMON_88_ALT', 'G_CLOAK_MELEE_88_ALT', 'G_CLOAK_RANGED_88_ALT'],
+  ['G_CLOAK_MAGIC_88_ALT', 'G_CLOAK_MELEE_100_ALT', 'G_CLOAK_RANGED_100_ALT', 'G_CLOAK_MAGIC_100_ALT'],
+])
+
+registerSheet(collection15, [
+  ['G_NECK_COMMON_13_ALT', 'G_NECK_MELEE_13_ALT', 'G_NECK_RANGED_13_ALT', 'G_NECK_MAGIC_13_ALT'],
+  ['G_NECK_COMMON_25_ALT', 'G_NECK_MELEE_25_ALT', 'G_NECK_RANGED_25_ALT', 'G_NECK_MAGIC_25_ALT'],
+  ['G_NECK_MELEE_37_ALT', 'G_NECK_RANGED_37_ALT', 'G_NECK_MAGIC_37_ALT', 'G_NECK_COMMON_50_ALT'],
+  ['G_NECK_MELEE_50_ALT', 'G_NECK_RANGED_50_ALT', 'G_NECK_MAGIC_50_ALT', 'G_NECK_COMMON_62_ALT'],
+])
+
+registerSheet(collection16, [
+  ['G_NECK_MELEE_62_ALT', 'G_NECK_RANGED_62_ALT', 'G_NECK_MAGIC_62_ALT', 'G_NECK_MELEE_75_ALT'],
+  ['G_NECK_RANGED_75_ALT', 'G_NECK_MAGIC_75_ALT', 'G_NECK_COMMON_88_ALT', 'G_NECK_MELEE_88_ALT'],
+  ['G_NECK_RANGED_88_ALT', 'G_NECK_MAGIC_88_ALT', 'G_NECK_MELEE_100_ALT', 'G_NECK_RANGED_100_ALT'],
+  ['G_NECK_MAGIC_100_ALT', 'G_WRIST_COMMON_13_ALT', 'G_WRIST_MELEE_13_ALT', 'G_WRIST_RANGED_13_ALT'],
+])
+
+registerSheet(collection17, [
+  ['G_WRIST_MAGIC_13_ALT', 'G_WRIST_COMMON_25_ALT', 'G_WRIST_MELEE_25_ALT', 'G_WRIST_RANGED_25_ALT'],
+  ['G_WRIST_MAGIC_25_ALT', 'G_WRIST_MELEE_37_ALT', 'G_WRIST_RANGED_37_ALT', 'G_WRIST_MAGIC_37_ALT'],
+  ['G_WRIST_COMMON_50_ALT', 'G_WRIST_MELEE_50_ALT', 'G_WRIST_RANGED_50_ALT', 'G_WRIST_MAGIC_50_ALT'],
+  ['G_WRIST_COMMON_62_ALT', 'G_WRIST_MELEE_62_ALT', 'G_WRIST_RANGED_62_ALT', 'G_WRIST_MAGIC_62_ALT'],
+])
+
+registerSheet(collection18, [
+  ['G_WRIST_MELEE_75_ALT', 'G_WRIST_RANGED_75_ALT', 'G_WRIST_MAGIC_75_ALT', 'G_WRIST_COMMON_88_ALT'],
+  ['G_WRIST_MELEE_88_ALT', 'G_WRIST_RANGED_88_ALT', 'G_WRIST_MAGIC_88_ALT', 'G_WRIST_MELEE_100_ALT'],
+  ['G_WRIST_RANGED_100_ALT', 'G_WRIST_MAGIC_100_ALT', 'G_RING_COMMON_13_ALT', 'G_RING_MELEE_13_ALT'],
+  ['G_RING_RANGED_13_ALT', 'G_RING_MAGIC_13_ALT', 'G_RING_COMMON_25_ALT', 'G_RING_MELEE_25_ALT'],
+])
+
+registerSheet(collection19, [
+  ['G_RING_RANGED_25_ALT', 'G_RING_MAGIC_25_ALT', 'G_RING_MELEE_37_ALT', 'G_RING_RANGED_37_ALT'],
+  ['G_RING_MAGIC_37_ALT', 'G_RING_COMMON_50_ALT', 'G_RING_MELEE_50_ALT', 'G_RING_RANGED_50_ALT'],
+  ['G_RING_MAGIC_50_ALT', 'G_RING_COMMON_62_ALT', 'G_RING_MELEE_62_ALT', 'G_RING_RANGED_62_ALT'],
+  ['G_RING_MAGIC_62_ALT', 'G_RING_MELEE_75_ALT', 'G_RING_RANGED_75_ALT', 'G_RING_MAGIC_75_ALT'],
+])
+
+registerSheet(collection20, [
+  ['G_RING_COMMON_88_ALT', 'G_RING_MELEE_88_ALT', 'G_RING_RANGED_88_ALT', 'G_RING_MAGIC_88_ALT'],
+  ['G_RING_MELEE_100_ALT', 'G_RING_RANGED_100_ALT', 'G_RING_MAGIC_100_ALT', 'G_CHARM_COMMON_13_ALT'],
+  ['G_CHARM_MELEE_13_ALT', 'G_CHARM_RANGED_13_ALT', 'G_CHARM_MAGIC_13_ALT', 'G_CHARM_COMMON_25_ALT'],
+  ['G_CHARM_MELEE_25_ALT', 'G_CHARM_RANGED_25_ALT', 'G_CHARM_MAGIC_25_ALT', 'G_CHARM_MELEE_37_ALT'],
+])
+
+registerSheet(collection21, [
+  ['G_CHARM_RANGED_37_ALT', 'G_CHARM_MAGIC_37_ALT', 'G_CHARM_COMMON_50_ALT', 'G_CHARM_MELEE_50_ALT'],
+  ['G_CHARM_RANGED_50_ALT', 'G_CHARM_MAGIC_50_ALT', 'G_CHARM_COMMON_62_ALT', 'G_CHARM_MELEE_62_ALT'],
+  ['G_CHARM_RANGED_62_ALT', 'G_CHARM_MAGIC_62_ALT', 'G_CHARM_MELEE_75_ALT', 'G_CHARM_RANGED_75_ALT'],
+  ['G_CHARM_MAGIC_75_ALT', 'G_CHARM_COMMON_88_ALT', 'G_CHARM_MELEE_88_ALT', 'G_CHARM_RANGED_88_ALT'],
+])
+
+registerSheet(collection22, [
+  ['G_CHARM_MAGIC_88_ALT', 'G_CHARM_MELEE_100_ALT', 'G_CHARM_RANGED_100_ALT', 'G_CHARM_MAGIC_100_ALT'],
+  ['G_THRUST_13_ALT', 'G_THRUST_25_ALT', 'G_THRUST_50_ALT', 'G_THRUST_62_ALT'],
+  ['G_THRUST_88_ALT', 'G_BASH_13_ALT', 'G_BASH_25_ALT', 'G_BASH_50_ALT'],
+  ['G_BASH_62_ALT', 'G_BASH_88_ALT', 'G_SLASH_25_ALT', 'G_SLASH_50_ALT'],
+])
+
+registerSheet(collection23, [
+  ['G_SLASH_62_ALT', 'G_SLASH_88_ALT', 'G_METAL_13_ALT', 'G_METAL_25_ALT'],
+  ['G_METAL_50_ALT', 'G_METAL_62_ALT', 'G_METAL_88_ALT', 'G_WOOD_13_ALT'],
+  ['G_WOOD_25_ALT', 'G_WOOD_50_ALT', 'G_WOOD_62_ALT', 'G_WOOD_88_ALT'],
+  ['G_WATER_13_ALT', 'G_WATER_25_ALT', 'G_WATER_50_ALT', 'G_WATER_62_ALT'],
+])
+
+registerSheet(collection24, [
+  ['G_WATER_88_ALT', 'G_FIRE_13_ALT', 'G_FIRE_25_ALT', 'G_FIRE_50_ALT'],
+  ['G_FIRE_62_ALT', 'G_FIRE_88_ALT', 'G_EARTH_13_ALT', 'G_EARTH_25_ALT'],
+  ['G_EARTH_50_ALT', 'G_EARTH_62_ALT', 'G_EARTH_88_ALT', 'G_BOW_13_ALT'],
+  ['G_BOW_25_ALT', 'G_BOW_50_ALT', 'G_BOW_62_ALT', 'G_BOW_88_ALT'],
+])
+
+registerSheet(collection25, [
+  ['G_CROSSBOW_13_ALT', 'G_CROSSBOW_25_ALT', 'G_CROSSBOW_50_ALT', 'G_CROSSBOW_62_ALT'],
+  ['G_CROSSBOW_88_ALT', 'G_THROW_13_ALT', 'G_THROW_25_ALT', 'G_THROW_50_ALT'],
+  ['G_THROW_62_ALT', 'G_THROW_88_ALT'],
 ])
