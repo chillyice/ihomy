@@ -21,9 +21,12 @@
           >
             <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
             <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
-            <span v-if="slot.item || slot.reserved || slot.tool" class="hs-doll-icon" aria-hidden="true">
-              {{ slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon }}
-            </span>
+            <GearIcon
+              v-if="slot.item || slot.reserved || slot.tool"
+              class="hs-doll-icon"
+              :code="slot.artCode"
+              :fallback="slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon"
+            />
             <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
           </button>
 
@@ -44,7 +47,7 @@
             @click="bagCode = bag.bag"
           >
             <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
-            <span v-if="bag.cap" class="hs-doll-icon" aria-hidden="true">{{ bag.icon }}</span>
+            <GearIcon v-if="bag.cap" class="hs-doll-icon" :code="bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'" :fallback="bag.icon" />
             <span class="hs-doll-name">{{ bag.label }}</span>
           </button>
         </div>
@@ -124,7 +127,7 @@
                 :disabled="busy || !(tool.tier || tool.rank)"
                 @click="wearToolCandidate(tool)"
               >
-                {{ toolIcon(tool) }} {{ tool.name }} ·
+                <GearIcon :code="tool.code" :fallback="toolIcon(tool)" /> {{ tool.name }} ·
                 {{ $t('games.homestead.toolTier', { n: tool.tier || tool.rank, max: tool.tier ? tool.max : 3 }) }}
               </button>
             </div>
@@ -304,7 +307,7 @@
                     :aria-label="$t('games.homestead.gear.wornIn', { slot: toolSlotName(tool) })"
                     >✓</span
                   >
-                  <span class="hs-doll-icon" aria-hidden="true">{{ tool.icon }}</span>
+                  <GearIcon class="hs-doll-icon" :code="tool.code" :fallback="tool.icon" />
                   <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
                 </button>
               </div>
@@ -331,7 +334,7 @@
                     :aria-label="$t('games.homestead.gear.wornIn', { slot: slotName(piece.wornSlot) })"
                     >✓</span
                   >
-                  <span class="hs-doll-icon" aria-hidden="true">{{ inventoryIcon(piece) }}</span>
+                  <GearIcon class="hs-doll-icon" :code="piece.code" :fallback="inventoryIcon(piece)" />
                   <span class="hs-stock-name hs-doll-name" :class="'is-' + piece.quality.toLowerCase()">{{ piece.name }}</span>
                 </button>
               </div>
@@ -363,6 +366,7 @@
   >
     <article v-if="selectedTool" class="hs-tool-card">
       <header class="hs-inst-head">
+        <GearIcon :code="selectedTool.code" :fallback="selectedTool.icon" />
         <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
       </header>
       <p class="hs-inst-meta">
@@ -402,7 +406,7 @@
   >
     <article v-if="inspected" class="hs-inst" :class="'is-' + inspected.quality.toLowerCase()">
       <header class="hs-inst-head">
-        <b class="hs-inst-name">{{ inspected.name }}</b>
+        <b class="hs-inst-name"><GearIcon :code="inspected.code" :fallback="inventoryIcon(inspected)" /> {{ inspected.name }}</b>
         <span class="hs-q" :class="'is-' + inspected.quality.toLowerCase()">{{ inspected.qualityText }}</span>
         <b v-if="!inspected.bagTiers" class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
       </header>
@@ -598,6 +602,7 @@ import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
+import GearIcon from './GearIcon.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
@@ -862,7 +867,20 @@ const tiles = computed(() =>
     ]
       .filter(Boolean)
       .join(' · ')
-    return { ...layout, icon, name, item, enhance, active, reserved, attackType, quality, description, tool }
+    return {
+      ...layout,
+      icon,
+      artCode: reserved ? undefined : inst?.code || tool?.code,
+      name,
+      item,
+      enhance,
+      active,
+      reserved,
+      attackType,
+      quality,
+      description,
+      tool,
+    }
   }),
 )
 const selectedTile = computed(() => tiles.value.find((tile) => tile.code === selectedSlot.value))

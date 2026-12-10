@@ -25,9 +25,10 @@
         <button v-if="slot.gear" type="button" class="hs-mini" :disabled="busy || slot.active" @click="selectHand(slot.code)">
           {{ $t(slot.active ? 'games.homestead.hands.selected' : 'games.homestead.hands.select') }}
         </button>
-        <span v-if="slot.tool"
-          >{{ slot.tool.icon }} {{ slot.tool.name }}<template v-if="slot.tool.enhance"> +{{ slot.tool.enhance }}</template></span
-        >
+        <span v-if="slot.tool">
+          <GearIcon :code="slot.tool.code" :fallback="slot.tool.icon" /> {{ slot.tool.name
+          }}<template v-if="slot.tool.enhance"> +{{ slot.tool.enhance }}</template>
+        </span>
         <span v-if="slot.tool?.bonusText">{{ slot.tool.bonusText }}</span>
       </article>
     </div>
@@ -48,6 +49,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import GearIcon from './GearIcon.vue'
 const props = defineProps({
   busy: Boolean,
   workHands: { type: Object, default: () => ({}) },

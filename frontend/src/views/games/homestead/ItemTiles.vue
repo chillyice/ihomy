@@ -16,7 +16,8 @@
       @click="select(row, $event)"
     >
       <slot :row="row">
-        <span v-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
+        <GearIcon v-if="gearArt.has(row.code)" class="hs-tile-icon" :code="row.code" :fallback="row.icon" />
+        <span v-else-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
         <MaterialIcon v-else-if="materialArt[row.code || row.key]" :code="row.code || row.key" />
         <span class="hs-tile-name">{{ row.name }}</span>
         <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
@@ -27,6 +28,8 @@
 <script setup>
 import { nextTick } from 'vue'
 import MaterialIcon from './MaterialIcon.vue'
+import GearIcon from './GearIcon.vue'
+import { gearArt } from './gearArt'
 import { materialArt } from './materialArt'
 defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })
 const emit = defineEmits(['select'])

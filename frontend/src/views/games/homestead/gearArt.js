@@ -1,0 +1,90 @@
+import watermill from '@/assets/games/homestead/gear-watermill.webp'
+import hearthcraft from '@/assets/games/homestead/gear-hearthcraft.webp'
+import tradecraft from '@/assets/games/homestead/gear-tradecraft.webp'
+import masterwork from '@/assets/games/homestead/gear-masterwork.webp'
+import rangedRelics from '@/assets/games/homestead/gear-ranged-relics.webp'
+import tools from '@/assets/games/homestead/gear-tools.webp'
+import workwear from '@/assets/games/homestead/gear-workwear.webp'
+import travellers from '@/assets/games/homestead/gear-travellers.webp'
+import guildwear from '@/assets/games/homestead/gear-guildwear.webp'
+import fieldgear from '@/assets/games/homestead/gear-fieldgear.webp'
+
+export const gearArt = new Map()
+
+function registerSheet(sheet, rows) {
+  rows.forEach((row, y) => {
+    row.forEach((code, x) => {
+      gearArt.set(code, { backgroundImage: `url('${sheet}')`, backgroundPosition: `${(x * 100) / 3}% ${(y * 100) / 3}%` })
+    })
+  })
+}
+
+registerSheet(tools, [
+  ['T_WOOD', 'T_FORAGE', 'T_FISHING', 'T_STONE'],
+  ['T_RANCH', 'T_FARM', 'T_COOKING', 'T_BREWING'],
+  ['T_DAIRY', 'T_SEWING', 'T_CRAFT', 'T_ALCHEMY'],
+  ['T_SMITH', 'T_SALVAGE', 'T_CONVERT', 'T_TRADE'],
+])
+
+registerSheet(workwear, [
+  ['T_ENHANCE', 'T_FISHERY', 'T_MILL', 'OFF_GATHER'],
+  ['OFF_PROCESS', 'OFF_SERVICE', 'STRAW_HAT', 'HERB_HAT'],
+  ['EMBROIDERED_HOOD', 'CLOTH_APRON', 'LEATHER_APRON', 'BROCADE_ROBE'],
+  ['LINEN_SLEEVES', 'CRAFTSMAN_GLOVES', 'SILVER_BRACERS', 'CLOTH_SHOES'],
+])
+
+registerSheet(travellers, [
+  ['TRAVEL_BOOTS', 'CLOUD_SHOES', 'PINE_CHARM', 'AMBER_PENDANT'],
+  ['STAR_BELL', 'FISH_BONE_NECKLACE', 'PEARL_NECKLACE', 'DEEPSEA_PENDANT'],
+  ['PEBBLE_PADS', 'STONE_MANTLE', 'JADE_PAULDRON', 'WOOL_CLOAK'],
+  ['CASHMERE_CLOAK', 'BROCADE_GREATCLOAK', 'WOOD_BRACELET', 'CHISEL_BRACER'],
+])
+
+registerSheet(guildwear, [
+  ['CAMPHOR_WRISTRAP', 'STRAW_ROPE_BELT', 'BARREL_BELT', 'GINSENG_GIRDLE'],
+  ['CHEESE_RING', 'BUTTER_RING', 'CREAM_SIGNET', 'TIDE_AMULET'],
+  ['QUARRY_GUARD', 'SHEPHERD_CLOAK', 'GRAIN_WRISTBAND', 'BREWER_BELT'],
+  ['HERD_RING', 'FOREST_CROWN', 'HUNTER_VEST', 'THORN_GLOVES'],
+])
+
+registerSheet(fieldgear, [
+  ['MOSS_SANDALS', 'SPIRIT_BELL', 'LUNCHBOX', 'WATER_SKIN'],
+  ['TASK_BADGE', 'TASK_BANNER', 'TASK_BRACER', 'STONE_KNIFE'],
+  ['IRON_SWORD', 'STEEL_SWORD', 'STAR_SABRE', 'APPRENTICE_THRUST'],
+  ['APPRENTICE_BASH', 'APPRENTICE_WOOD', 'APPRENTICE_BOW', 'APPRENTICE_CROSSBOW'],
+])
+
+registerSheet(watermill, [
+  ['OILED_RAIN_BOOTS', 'SCALE_LEGGUARDS', 'DIVING_BOOTS', 'MERFOLK_TREADS'],
+  ['TIDAL_WADERS', 'HEMP_WAIST_WRAP', 'BRAN_APRON', 'MILLSTONE_BELT'],
+  ['WINDWHEEL_SASH', 'THOUSAND_TURN_GIRDLE', 'TANNER_PAULDRONS', 'IRONFILING_PAULDRONS'],
+  ['QUENCH_PAULDRONS', 'HUNDRED_FORGE_PAULDRONS', 'FORGEHEARTH_MANTLE', 'HERB_CLOTH'],
+])
+
+registerSheet(hearthcraft, [
+  ['CINNABAR_HEADSCARF', 'CLOUD_PATTERN_CROWN', 'NINE_TURN_LOTUS_CROWN', 'PURPLE_GOLD_CROWN'],
+  ['ROUGH_CLOTH_GLOVES', 'COPPER_FINGER_GUARDS', 'DECONSTRUCT_GAUNTLETS', 'MYRIAD_SALVAGE_GLOVES'],
+  ['PICKED_RELIC_GAUNTLETS', 'WOODEN_CHIPS', 'COPPER_COIN_STRING', 'SWAP_JADE_TABLET'],
+  ['COSMOS_SWAP_PENDANT', 'ALL_THINGS_FLOW_PENDANT', 'COPPER_BEAD_RING', 'SILVER_SCALE_RING'],
+])
+
+registerSheet(tradecraft, [
+  ['GOLD_ABACUS_RING', 'TREASURE_RUYI_RING', 'MIDAS_RING', 'LEATHER_BRACER'],
+  ['FLAME_PATTERN_BAND', 'QUENCH_BRACERS', 'UNDYING_HEARTH_BRACERS', 'HEAVEN_CRAFT_ARMGUARD'],
+  ['WOODCUTTER_VEST', 'TRAIL_TUNIC', 'KITCHEN_CLOTH', 'CHEF_TOQUE'],
+  ['GRAIN_RING', 'HARVEST_RING', 'LOTUS_SILK_HOOD', 'MERMAID_SILK_COAT'],
+])
+
+registerSheet(masterwork, [
+  ['STAR_THREAD_GLOVES', 'DRAGONSCALE_BOOTS', 'BOXWOOD_TOKEN', 'ASTRAL_PENDANT'],
+  ['COLD_IRON_GUARDS', 'LOTUS_WEAVE_MANTLE', 'ROSEWOOD_CUFF', 'BROCADE_SASH'],
+  ['CELESTIAL_SIGNET', 'G_BOW_13', 'G_BOW_25', 'G_BOW_50'],
+  ['G_BOW_62', 'G_BOW_88', 'G_CROSSBOW_13', 'G_CROSSBOW_25'],
+])
+
+registerSheet(rangedRelics, [
+  ['G_CROSSBOW_50', 'G_CROSSBOW_62', 'G_CROSSBOW_88', 'G_THROW_13'],
+  ['G_THROW_25', 'G_THROW_50', 'G_THROW_62', 'G_THROW_88'],
+  ['G_FIRE_13', 'G_FIRE_25', 'G_FIRE_50', 'G_FIRE_62'],
+  ['G_FIRE_88', 'G_WOOD_25', 'G_WOOD_50', 'G_WOOD_62'],
+])

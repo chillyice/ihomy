@@ -257,13 +257,14 @@ const bandName = (tier) => {
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
 // 强化页只给「还能动手」的:没到顶或磨损失修
 const canEnhance = (row, tool) => (tool ? row.enhance < row.maxEnhance : row.enhance < row.max) || row.wornDown > 0
-/** 装备没有图片素材,沿用纸娃娃的部位符号;工具用所属手艺的图标 */
+/** 尚未绘制的装备沿用纸娃娃的部位符号。 */
 const familyIcons = Object.fromEntries(DOLL_SLOTS.map((slot) => [slotFamily(slot.code), slot.icon]))
 const toolEntries = computed(() =>
   props.tools
     .filter((row) => !props.enhancing || canEnhance(row, true))
     .map((row) => ({
       key: row.code,
+      code: row.code,
       name: row.name,
       icon: row.icon,
       badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
@@ -276,6 +277,7 @@ const gearEntries = computed(() =>
     .filter((row) => !props.enhancing || canEnhance(row, false))
     .map((row) => ({
       key: row.id ?? row.code,
+      code: row.code,
       name: row.name,
       icon: familyIcons[row.family] || '🏅',
       badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
