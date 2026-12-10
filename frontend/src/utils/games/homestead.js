@@ -148,19 +148,22 @@ export function battleDropRows(action) {
 }
 
 /**
- * 一件工具按阶数给出的加成(效果 × 当前阶):只用于展示其它动作的预估耗时/经验,
+ * 一件工具按阶数给出的加成(效果 × 当前阶 × 强化倍率):只用于展示其它动作的预估耗时/经验,
  * 真正的记账仍在服务端 HomesteadBonus,这里不参与任何收益计算。
+ * multiplierBp 是强化倍率(10000 = +0,与 enhance.levels[n-1].bonusBp 同源),服务端逐条先乘阶再乘倍率。
  */
-export function toolContribution(tool, tier) {
+export function toolContribution(tool, tier, multiplierBp = 10000) {
   const out = { speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 }
   const level = Math.max(0, Number(tier) || 0)
   if (!tool || level <= 0) return out
+  const multiplier = Math.max(10000, Number(multiplierBp) || 10000)
   for (const effect of tool.effects || []) {
     const key = String(effect?.kind || '').toLowerCase()
     if (!(key in out)) continue
-    // 与后端 HomesteadBonus 同口径:从 min_tier 起按阶累加(如「5 阶起多收」不算前 4 阶)
+    // 与后端 HomesteadBonus 同口径:从 min_tier 起按阶累加(如「5 阶起多收」不算前 4 阶),再乘强化倍率取整
     const minTier = Math.max(1, Number(effect.minTier ?? effect.min_tier) || 1)
-    out[key] += Math.max(0, Number(effect.bp) || 0) * Math.max(0, level - minTier + 1)
+    const bp = Math.max(0, Number(effect.bp) || 0) * Math.max(0, level - minTier + 1)
+    out[key] += Math.floor((bp * multiplier) / 10000)
   }
   return out
 }
@@ -169,10 +172,10 @@ export function toolContribution(tool, tier) {
  * 某一动作吃到的加成:/state 的 bonus 是「当前动作」折叠好的总量,含它那件工具;
  * 换成别的工作时把当前工具那一份换掉(装备/场地/buff 视作共用)。纯展示,不做入账。
  */
-export function actionBonus(stateBonus, currentTool, currentTier, tool, tier) {
+export function actionBonus(stateBonus, currentTool, currentTier, tool, tier, currentMultiplierBp = 10000, multiplierBp = 10000) {
   const base = stateBonus || {}
-  const mine = toolContribution(currentTool, currentTier)
-  const own = toolContribution(tool, tier)
+  const mine = toolContribution(currentTool, currentTier, currentMultiplierBp)
+  const own = toolContribution(tool, tier, multiplierBp)
   const fold = (key) => Math.max(0, (Number(base[key]) || 0) - mine[foldKey(key)] + own[foldKey(key)])
   return {
     speedBp: fold('speedBp'),

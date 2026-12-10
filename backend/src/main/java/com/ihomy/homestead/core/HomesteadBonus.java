@@ -71,6 +71,12 @@ public final class HomesteadBonus {
             return HomesteadConst.OFFLINE_CAP_MS + Math.max(0, extraCapHours) * HOUR_MS;
         }
 
+        /** 去掉产量维度:产量只对采集生效,加工/精炼的预览不能把 YIELD 加成算进去 */
+        public Bonus withoutYield() {
+            return yieldBp == 0 ? this : new Bonus(speedBp, xpBp, 0, rareBp, efficiencyBp, saveBp,
+                    sellBonusBp, extraCapHours, powerBp, taskSpeedBp, taskDamageBp);
+        }
+
         /** 逐项封顶,防止内容叠出离谱数值 */
         public Bonus capped() {
             return new Bonus(
@@ -865,8 +871,8 @@ public final class HomesteadBonus {
         return target.equals(skillCode);
     }
 
-    /** 离线上限与卖价不区分技能类别 */
+    /** 离线上限不区分技能类别;卖价按 target 定向(ALL 才通吃,CONVERT/TRADE 挂饰只作用于对应服务) */
     private static boolean isGlobal(String kind) {
-        return EffectKind.OFFLINE_CAP.equals(kind) || EffectKind.SELL_BONUS.equals(kind);
+        return EffectKind.OFFLINE_CAP.equals(kind);
     }
 }

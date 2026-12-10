@@ -69,7 +69,7 @@ const hands = computed(() =>
 )
 const recipes = computed(() => (!props.workHands.secondary ? props.offhandRows : [props.workHands.secondary]))
 /** 只能换「有件数」的预设;空预设换上等于全脱,不给这个口子 */
-const loadouts = computed(() => props.loadoutRows.filter((row) => row.owned && row.pieces > 0))
+const loadouts = computed(() => props.loadoutRows.filter((row) => row.pieces > 0))
 const skillName = (code) => props.skills.find((row) => row.code === code)?.name || code
 function applyPicked() {
   if (!picked.value) return

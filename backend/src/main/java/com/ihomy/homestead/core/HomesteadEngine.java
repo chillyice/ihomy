@@ -248,7 +248,8 @@ public final class HomesteadEngine {
         Map<String, Long> zonePicks = new LinkedHashMap<>();
         Map<String, Long> rareSince = new HashMap<>(in.rareSince());
 
-        String skillKind = skillKindOf(content, action.skill());
+        // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
+        String skillKind = action.battle() != null ? SkillDef.KIND_COMBAT : skillKindOf(content, action.skill());
         boolean combat = SkillDef.KIND_COMBAT.equals(skillKind);
         int actionHash = actionHash(action.code());
         long completions = 0;

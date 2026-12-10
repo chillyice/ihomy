@@ -235,6 +235,17 @@ export function useHomestead() {
     for (const row of state.value?.tools || []) out[row.code] = Number(row.tier) || 0
     return out
   })
+  const enhanceByTool = computed(() => {
+    const out = {}
+    for (const row of state.value?.tools || []) out[row.code] = Number(row.enhance) || 0
+    return out
+  })
+  /** 工具强化倍率(服务端工具加成 = 效果 × 阶数 × 这个倍率):预估工具加成时要一起算 */
+  const toolMultiplierBp = (code) => {
+    const level = enhanceByTool.value[code] || 0
+    const levels = enhanceMeta.value.levels || []
+    return 10000 + (levels[level - 1]?.bonusBp || 0)
+  }
   const levelByBuilding = computed(() => {
     const out = {}
     for (const row of state.value?.buildings || []) out[row.code] = Number(row.level) || 0
@@ -314,8 +325,35 @@ export function useHomestead() {
     const main = wornToolCodes.value.WEAPON
     const mine = currentTool.value && main === currentTool.value.code ? currentTier.value : 0
     const own = tool && main === tool.code ? tierByTool.value[tool.code] || 0 : 0
-    return actionBonus(bonus.value, currentTool.value, mine, tool, own)
+    return actionBonus(
+      bonus.value,
+      currentTool.value,
+      mine,
+      tool,
+      own,
+      mine > 0 ? toolMultiplierBp(currentTool.value?.code) : 10000,
+      own > 0 ? toolMultiplierBp(tool?.code) : 10000,
+    )
   }
+  /**
+   * 稀有概率:基础 ppm/bp 折成百分比,再乘 RARE 加成(与 HomesteadEngine 同口径,封顶 100%);
+   * 稀有引子覆盖这一步时直接 100%。
+   */
+  const rarePercent = (rare, rareBp = 0, guaranteed = false) => {
+    if (guaranteed) return 100
+    const percent = Number(rare?.chancePpm) > 0 ? Number(rare.chancePpm) / 10000 : (Number(rare?.chanceBp) || 0) / 100
+    const scaled = (percent * (10000 + Math.max(0, Number(rareBp) || 0))) / 10000
+    return Math.min(100, Math.round(scaled * 100) / 100)
+  }
+
+  /** 稀有引子(RARE_GUARANTEE)是否覆盖这门技能:target 可以是 ALL / 技能码 / 技能类别 */
+  const rareGuaranteed = (skill) => {
+    const kind = skillMap.value[skill]?.kind
+    return (state.value?.buffs || []).some(
+      (buff) => buff.kind === 'RARE_GUARANTEE' && (buff.target === 'ALL' || buff.target === skill || buff.target === kind),
+    )
+  }
+
   const xpText = (baseXp, xpBp) => {
     const base = Number(baseXp) || 0
     if (base <= 0) return 0
@@ -578,7 +616,8 @@ export function useHomestead() {
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
         rareRows: rares.map((rare) => ({
           item: rare.item,
-          percent: rare.chancePpm > 0 ? rare.chancePpm / 10000 : rare.chanceBp / 100,
+          // 稀有概率要含 RARE 加成与引子保底(服务端按 ppm×(10000+rareBp)/10000 掷,封顶 100%)
+          percent: rarePercent(rare, own.rareBp, rareGuaranteed(def.skill)),
           text: amountText(rare),
         })),
         missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),

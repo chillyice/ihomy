@@ -509,6 +509,38 @@ class HomesteadLoadoutTest {
         verify(buffs, times(2)).updateById(active);
     }
 
+    @Test
+    void bagsAndTaskGearAreSavedAndRestoredWithTheLoadout() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "LUNCHBOX", 0), gear(22L, "WATER_SKIN", 0),
+                gear(23L, "TASK_BADGE", 0)));
+        when(wear.selectList(any())).thenReturn(List.of(worn("BOX", 21L), worn("SKIN", 22L), worn("TASK_BADGE", 23L)));
+        when(outfits.selectList(any())).thenReturn(List.of());
+
+        service.createLoadout(USER, 1L, null);
+
+        ArgumentCaptor<HomesteadLoadout> saved = ArgumentCaptor.forClass(HomesteadLoadout.class);
+        verify(outfits).insert(saved.capture());
+        assertEquals("BOX:LUNCHBOX,SKIN:WATER_SKIN,TASK_BADGE:TASK_BADGE", saved.getValue().getPayload(),
+                "行囊两袋与任务件也要进配装,不然换套就丢");
+
+        // 身上全脱之后再应用这套:两袋与任务件要按快照还原
+        when(wear.selectList(any())).thenReturn(List.of());
+        HomesteadLoadout slot = saved.getValue();
+        slot.setId(1L);
+        slot.setSlotIndex(1);
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        // ensureRows 会为空格各插一行,这里只看被真填上装备的那几格
+        ArgumentCaptor<HomesteadWear> restored = ArgumentCaptor.forClass(HomesteadWear.class);
+        verify(wear, atLeastOnce()).insert(restored.capture());
+        assertEquals(java.util.Set.of("BOX", "SKIN", "TASK_BADGE"),
+                restored.getAllValues().stream().filter(row -> row.getGearId() != null)
+                        .map(HomesteadWear::getSlotCode)
+                        .collect(java.util.stream.Collectors.toSet()));
+    }
+
     private static HomesteadCarry carried(long id, String bag, int slot, String code, long qty) {
         var row = new HomesteadCarry();
         row.setId(id);

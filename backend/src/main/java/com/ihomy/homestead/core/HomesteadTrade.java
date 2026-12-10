@@ -61,7 +61,16 @@ public final class HomesteadTrade {
      */
     public static List<SwapRun> swapRuns(long userId, long previousSeq, int level, int tier, int quantity,
                                          List<String> pool, int bonusBp) {
-        int rate = swapRate(level, tier);
+        return swapRuns(userId, previousSeq, level, tier, quantity, pool, bonusBp, 0);
+    }
+
+    /**
+     * @param bonusBp 换出两件的概率加成(效率口径)
+     * @param rateBp  成交率加成(卖价口径:换物挂饰「开口更有底气」)
+     */
+    public static List<SwapRun> swapRuns(long userId, long previousSeq, int level, int tier, int quantity,
+                                         List<String> pool, int bonusBp, int rateBp) {
+        int rate = Math.clamp(swapRate(level, tier) + Math.max(0, rateBp), 0, 10_000);
         int bonus = levelBonus(level, 20) + bonusBp;
         List<SwapRun> runs = new ArrayList<>(Math.max(1, quantity));
         for (int i = 1; i <= quantity; i++) {
@@ -97,9 +106,19 @@ public final class HomesteadTrade {
     /** 逐件议价的结果(与 {@link #bargain} 同一套掷点):命中给溢价,没谈拢按七折卖。 */
     public static List<BargainRun> bargainRuns(long userId, long previousSeq, int level, int tier, int quantity,
                                                long unitPrice, int premiumBp) {
+        return bargainRuns(userId, previousSeq, level, tier, quantity, unitPrice, premiumBp, 0);
+    }
+
+    /**
+     * @param premiumBp 谈成时的溢价(卖价口径)
+     * @param saveBp    没谈拢时少亏的基点(节约口径:七折往上补,补满即按原价卖)
+     */
+    public static List<BargainRun> bargainRuns(long userId, long previousSeq, int level, int tier, int quantity,
+                                              long unitPrice, int premiumBp, int saveBp) {
         int rate = bargainRate(level, tier);
         long hitCoins = unitPrice * (15_000 + premiumBp) / 10_000;
-        long missCoins = unitPrice * 70 / 100;
+        long missBp = Math.min(10_000L, 7_000L + Math.max(0, saveBp));
+        long missCoins = unitPrice * missBp / 10_000;
         List<BargainRun> runs = new ArrayList<>(Math.max(1, quantity));
         for (int i = 1; i <= quantity; i++) {
             boolean hit = draw(HomesteadLoot.base(userId, TRADE, previousSeq + i), 0) < rate;

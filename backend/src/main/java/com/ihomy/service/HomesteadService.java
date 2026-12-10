@@ -1258,18 +1258,20 @@ public class HomesteadService {
     }
 
     /** 拆解返还:强化到 +n 已投入的材料按 40% 返(向下取整),铜板不返 */
-    private Map<String, Long> enhanceInvested(int enhance, int salvageLevel) {
+    private Map<String, Long> enhanceInvested(int enhance, int salvageLevel, int saveBp) {
         Map<String, Long> out = new HashMap<>();
         if (content.enhance() == null || enhance <= 0) {
             return out;
         }
+        // 强化投入的返还比例:基础 40% + 拆解等级,再吃「拆解节约」(最多返满)
+        long share = Math.min(10_000L, 4_000L + HomesteadTrade.levelBonus(salvageLevel, 30) + Math.max(0, saveBp));
         for (int i = 0; i < enhance; i++) {
             EnhanceDef.Level level = content.enhance().level(i);
             if (level == null) {
                 break;
             }
             for (ActionDef.ItemAmount material : level.materials()) {
-                long back = material.qty() * (4000L + HomesteadTrade.levelBonus(salvageLevel, 30)) / 10000L;
+                long back = material.qty() * share / 10_000L;
                 if (back > 0) {
                     out.merge(material.item(), back, Long::sum);
                 }
@@ -1873,10 +1875,11 @@ public class HomesteadService {
     private void applyLoadoutInternal(Profile profile, Long userId, HomesteadLoadout row, boolean keepMissing) {
         String raw = row.getPayload();
         Map<String, String> payload = parsePayload(raw);
+        List<String> slots = loadoutSlots();
         Set<Long> used = new HashSet<>();
         Map<String, HomesteadGear> resolved = new LinkedHashMap<>();
         Map<String, String> tools = new LinkedHashMap<>();
-        for (String slot : HomesteadConst.GEAR_SLOTS) {
+        for (String slot : slots) {
             String token = payload.get(slot);
             HomesteadGear gear = resolveInstance(profile, slot, token, used);
             resolved.put(slot, gear);
@@ -1886,7 +1889,8 @@ public class HomesteadService {
                 tools.put(slot, tool);
             }
         }
-        for (String slot : HomesteadConst.GEAR_SLOTS) {
+        boolean carryTouched = false;
+        for (String slot : slots) {
             HomesteadGear gear = resolved.get(slot);
             String tool = tools.get(slot);
             // 快照没提这一格:自动换装(keepMissing)连装备一起留着;普通应用配装只留工具
@@ -1903,6 +1907,10 @@ public class HomesteadService {
                     tool = current.getToolCode();
                 }
             }
+            // 行囊/任务格没人穿过就不必为它们建空行
+            if (gear == null && tool == null && wearRow(profile, slot) == null) {
+                continue;
+            }
             if (gear != null && HomesteadHands.OFF.equals(slot)) {
                 // 副手只放单手件;主手已经上了双手武器时副手空着(WEAPON 在 OFF_HAND 之前处理,这里读到的就是新主手)
                 EquipmentDef def = content.gear(gear.getGearCode());
@@ -1916,6 +1924,13 @@ public class HomesteadService {
                 tool = null;
             }
             setWear(profile, userId, slot, gear == null ? null : gear.getId(), tool);
+            if (HomesteadConst.CARRY_SLOTS.contains(slot)) {
+                carryTouched = true;
+            }
+        }
+        // 行囊换装会改袋子容量:超出新容量的随身品原数退回背包(守恒),与手动换装同口径
+        if (carryTouched) {
+            restoreCarryCapacity(profile);
         }
         if (!keepMissing || !payload.isEmpty()) profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
                 ? HomesteadHands.OFF : HomesteadHands.MAIN);
@@ -4751,7 +4766,8 @@ public class HomesteadService {
                     HomesteadDuel.MAX_EVENTS).outcome();
         },
                 action.battle() == null ? null : result -> {
-                    var awarded = profile.professions.grant(action.xp(), result.outcome().won(), input.loadout().weapon(), content);
+                    var awarded = profile.professions.grant(action.xp(), result.outcome().won(), input.loadout().weapon(), content,
+                            HomesteadBonus.professionXpBp(content, buildingLevels(profile)));
                     profile.battle.put("professionXp", awarded);
                     profile.campaign.record(new HomesteadCampaign.Report(null, action.code(), -1, result.at(), result.outcome().won(),
                             List.of(new HomesteadCampaign.Wave(action.code(), ActionDef.BATTLE_BOSS.equals(action.battle().kind()), result.outcome())),
@@ -5439,7 +5455,8 @@ public class HomesteadService {
         HomesteadSkill skill = skillOf(profile, HomesteadTrade.CONVERT);
         HomesteadEnhanceStat stat = enhanceStatOf(profile, profile.player.getUserId(), OWNER_SERVICE, skill.getSkillCode());
         List<HomesteadTrade.SwapRun> rolls = HomesteadTrade.swapRuns(profile.player.getUserId(), nz(stat.getAttemptSeq()),
-                skill.getLevel(), tier, batch, pool, serviceHandBonus(profile));
+                skill.getLevel(), tier, batch, pool, serviceHandBonus(profile) + svc.efficiencyBp(),
+                (int) Math.min(Integer.MAX_VALUE, svc.sellBonusBp()));
         int base = Math.min(job.qty(), job.done());
         Map<String, Long> gained = new LinkedHashMap<>();
         int successes = 0;
@@ -5494,7 +5511,8 @@ public class HomesteadService {
         int premiumBp = serviceHandBonus(profile)
                 + (int) Math.min(Integer.MAX_VALUE, svc.sellBonusBp());
         List<HomesteadTrade.BargainRun> rolls = HomesteadTrade.bargainRuns(profile.player.getUserId(),
-                nz(stat.getAttemptSeq()), skill.getLevel(), tier, batch, item.sellPrice(), premiumBp);
+                nz(stat.getAttemptSeq()), skill.getLevel(), tier, batch, item.sellPrice(), premiumBp,
+                (int) Math.min(Integer.MAX_VALUE, svc.saveBp()));
         int base = Math.min(job.qty(), job.done());
         int hits = 0;
         long coins = 0;
@@ -5767,10 +5785,12 @@ public class HomesteadService {
         }
         // 强化投入返 40%(铜板不返):换装不会让材料全废,拆解棚也有稳定出口
         int salvageLevel = skillOf(profile, "SALVAGE").getLevel();
-        enhanceInvested(nzInt(row.getEnhance()), salvageLevel).forEach((item, qty) -> gained.merge(item, qty, Long::sum));
+        HomesteadBonus.Bonus salvage = serviceBonus(profile, "SALVAGE");
+        enhanceInvested(nzInt(row.getEnhance()), salvageLevel, salvage.saveBp())
+                .forEach((item, qty) -> gained.merge(item, qty, Long::sum));
         // 效率按「额外拆一件」折算返还:同一件分解出更多材料
         int extraBp = HomesteadTrade.levelBonus(salvageLevel, 20) + serviceHandBonus(profile)
-                + serviceBonus(profile, "SALVAGE").efficiencyBp();
+                + salvage.efficiencyBp();
         long userId = profile.player.getUserId();
         gained.replaceAll((item, qty) -> {
             long extra = qty * extraBp;
@@ -6660,7 +6680,9 @@ public class HomesteadService {
         String picked = null;
         long best = 0;
         for (HomesteadCarry row : profile.carry) {
-            if (!ItemDef.CAT_FOOD.equals(row.getBag()) || nz(row.getQty()) <= profile.foodUsed.getOrDefault(row.getItemCode(),0L)) continue;
+            // 带上治疗效果的饮料同样能当军粮(琼浆玉液是水囊里的),别只认食盒
+            if (!ItemDef.CAT_FOOD.equals(row.getBag()) && !ItemDef.CAT_DRINK.equals(row.getBag())) continue;
+            if (nz(row.getQty()) <= profile.foodUsed.getOrDefault(row.getItemCode(),0L)) continue;
             var item = content.item(row.getItemCode());
             if (item == null || item.buff() == null || !EffectKind.HEAL.equals(item.buff().kind())) continue;
             long portion = Math.max(1, max * HomesteadCarryRules.scaleBp(item.buff().bp(), carryBonusBp(profile, row.getBag())) / 10000);
@@ -7396,8 +7418,7 @@ public class HomesteadService {
     /** 当前动作的生效加成(静态 + buff),空闲时只有全局项(离线上限/卖价) */
     private HomesteadBonus.Bonus effectiveBonus(Profile profile, ActionDef action, long nowMs) {
         HomesteadBonus.Bonus base = bonusOf(profile, action);
-        String kind = action == null ? "ALL" : skillKind(action.skill());
-        return HomesteadBonus.withBuffs(base, action == null ? null : action.skill(), kind,
+        return HomesteadBonus.withBuffs(base, action == null ? null : action.skill(), skillKind(action),
                 activeBuffSpans(profile, nowMs), nowMs);
     }
 
@@ -7472,8 +7493,13 @@ public class HomesteadService {
                 List.of(), Map.of(), Set.of()).plus(crownToolBonus(p, action)));
         sources.put("OFFHAND", offhandBonus(p, action));
         sources.put("BUILDING", HomesteadBonus.resolve(content, action, 0, List.of(), buildingLevels(p)));
-        sources.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, action.skill(), skillKind(action.skill()),
+        sources.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, action.skill(), skillKind(action),
                 activeBuffSpans(p, nowMs), nowMs));
+        boolean gather = SkillDef.KIND_GATHER.equals(skillKind(action.skill()));
+        // 产量只对采集生效:加工/精炼的预览不能把 YIELD 摊进合计,否则和结算对不上
+        if (!gather) {
+            sources.replaceAll((key, bonus) -> bonus.withoutYield());
+        }
         var breakdown = HomesteadBonus.breakdown(sources);
         var effective = breakdown.values().stream().reduce(HomesteadBonus.NONE, HomesteadBonus.Bonus::plus);
         long perMs = HomesteadEngine.msPerItem(action.baseMs(), level, effective.speedBp(), action.level(), action.battle() != null);
@@ -7743,7 +7769,7 @@ public class HomesteadService {
             return;
         }
         long nowMs = Instant.now().toEpochMilli();
-        String skillKind = skillKind(action.skill());
+        String skillKind = skillKind(action);
         boolean covered = profile.buffs.stream().anyMatch(buff -> buff.getExpireAt() != null
                 && toMillis(buff.getExpireAt()) > nowMs
                 && EffectKind.POWER.equals(buff.getKind())
@@ -8728,10 +8754,11 @@ public class HomesteadService {
     /**
      * 当前穿戴 → 预设快照串(WEAPON:T_SMITH,HEAD:RUNE_HELM,RING_A:15;存蓝本编码或工具编码,
      * 同蓝本多件应用时自动挑强化最高的;空着的格子不写)。工具也是装备,只穿工具也算穿戴。
+     * 行囊两袋与任务三件同样能穿,一并进快照——不然换套配装会把它们留在身上、换套还原不回来。
      */
     private String payloadOf(Profile profile) {
         StringBuilder sb = new StringBuilder();
-        for (String slot : HomesteadConst.GEAR_SLOTS) {
+        for (String slot : loadoutSlots()) {
             HomesteadWear row = wearRow(profile, slot);
             if (row == null) {
                 continue;
@@ -8755,6 +8782,14 @@ public class HomesteadService {
         return sb.toString();
     }
 
+    /** 配装能存/能还原的全部穿戴格:主线 14 格 + 行囊两袋 + 任务三件 */
+    private static List<String> loadoutSlots() {
+        List<String> slots = new ArrayList<>(HomesteadConst.GEAR_SLOTS);
+        slots.addAll(HomesteadConst.CARRY_SLOTS);
+        slots.addAll(HomesteadConst.TASK_SLOTS);
+        return slots;
+    }
+
     /** 预设快照串 → 格子 → token(token 是蓝本编码;旧快照里是数字实例 id) */
     private Map<String, String> parsePayload(String raw) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -8767,7 +8802,7 @@ public class HomesteadService {
                 continue;
             }
             String slot = HomesteadHands.slot(part.substring(0, at).trim());
-            if (!HomesteadConst.GEAR_SLOTS.contains(slot)) {
+            if (!loadoutSlots().contains(slot)) {
                 continue;
             }
             String token = part.substring(at + 1).trim();
@@ -8887,6 +8922,15 @@ public class HomesteadService {
     private String skillKind(String skillCode) {
         SkillDef def = content.skill(skillCode);
         return def == null || def.kind() == null ? "ALL" : def.kind();
+    }
+
+    /**
+     * 动作的加成类别:怪物/战斗动作不绑生活技能(skill 为空),要按 COMBAT 归类,
+     * 否则 target=COMBAT 的 buff(战斗饮品)与装备在战斗里永远匹配不上。
+     */
+    private String skillKind(ActionDef action) {
+        if (action == null) return "ALL";
+        return action.battle() == null ? skillKind(action.skill()) : SkillDef.KIND_COMBAT;
     }
 
     /** 写操作幂等:同一 opId 只生效一次;Redis 异常时放行(可用性优先于去重) */

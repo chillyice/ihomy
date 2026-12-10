@@ -1,10 +1,17 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.entity.HomesteadBuff;
+import com.ihomy.entity.HomesteadCarry;
+import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
+import com.ihomy.entity.HomesteadWear;
+import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.SkillDef;
+import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.homestead.core.HomesteadProfessions;
@@ -37,11 +44,13 @@ class HomesteadServiceBattleTest {
     private final HomesteadWearMapper wear = mock(HomesteadWearMapper.class);
     private final HomesteadLoadoutMapper outfits = mock(HomesteadLoadoutMapper.class);
     private final HomesteadRareStatMapper rareStats = mock(HomesteadRareStatMapper.class);
+    private final HomesteadBuffMapper buffs = mock(HomesteadBuffMapper.class);
+    private final HomesteadCarryMapper carry = mock(HomesteadCarryMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final HomesteadService service = new HomesteadService(content, players, skills, items,
             tools, gears, wear, mock(HomesteadBuildingMapper.class),
-            mock(HomesteadBuffMapper.class), outfits, mock(HomesteadExpeditionMapper.class),
-            rareStats, mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class),
+            buffs, outfits, mock(HomesteadExpeditionMapper.class),
+            rareStats, mock(HomesteadEnhanceStatMapper.class), carry,
             mock(HomesteadQuestStateMapper.class), mock(HomesteadQuestMetaMapper.class), mock(HomesteadQuestExchangeMapper.class),
             mock(HomesteadApprenticeMapper.class), mock(HomesteadWeeklyMapper.class), redis, mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
@@ -317,6 +326,63 @@ class HomesteadServiceBattleTest {
     }
 
     @Test
+    void anActiveCombatPowerBuffSkipsTheBattleDrink() {
+        // 包里带着 POWER/COMBAT 的战斗加成(碎片)时,开战前那瓶酒不该再白喝一份
+        var shard = powerBuff("HUNT_SHARD_1", EffectKind.TARGET_COMBAT);
+        var wine = drink(1L, "BRAVE_WINE", 2);
+        wearWaterskin();
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(shard), List.of(wine)));
+
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+
+        assertEquals(2L, wine.getQty(), "已有同类战斗加成就保留这瓶酒");
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
+        verify(carry, never()).updateById(any(HomesteadCarry.class));
+    }
+
+    @Test
+    void aBattleDrinkFiresOnceAndLandsAsACombatBuff() {
+        // 目标不是 COMBAT 的加成挡不住这瓶酒;战斗动作没有生活技能,也必须按 COMBAT 认
+        var shard = powerBuff("PEARL", "FISHING");
+        var wine = drink(1L, "BRAVE_WINE", 2);
+        wearWaterskin();
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(shard), List.of(wine)));
+
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+
+        assertEquals(1L, wine.getQty(), "目标不对的加成不挡酒,喝完扣一份");
+        verify(buffs).insert(argThat((HomesteadBuff row) -> "BRAVE_WINE".equals(row.getItemCode())
+                && EffectKind.POWER.equals(row.getKind())
+                && EffectKind.TARGET_COMBAT.equals(row.getTarget())));
+        verify(carry).updateById(wine);
+    }
+
+    @Test
+    void yieldBonusOnlyShowsUpInGatherPreviews() {
+        // YIELD/ALL 的料理和装备只加采集产量:加工预览再显示「产量 +6%」就是骗人
+        var cheese = new HomesteadBuff();
+        cheese.setUserId(USER);
+        cheese.setItemCode("FRESH_CHEESE");
+        cheese.setKind(EffectKind.YIELD);
+        cheese.setTarget(EffectKind.TARGET_ALL);
+        cheese.setBp(600);
+        cheese.setExpireAt(LocalDateTime.now().plusMinutes(10));
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(cheese), List.of()));
+
+        var gather = content.actions().stream()
+                .filter(action -> action.skill() != null && !action.yields().isEmpty())
+                .filter(action -> SkillDef.KIND_GATHER.equals(content.skill(action.skill()).kind()))
+                .findFirst().orElseThrow();
+        var process = content.actions().stream()
+                .filter(action -> action.skill() != null)
+                .filter(action -> SkillDef.KIND_PROCESS.equals(content.skill(action.skill()).kind()))
+                .findFirst().orElseThrow();
+
+        assertTrue(yieldBpOf(gather) > 0, "采集预览要看得到产量加成");
+        assertEquals(0, yieldBpOf(process), "加工预览不能把产量加成算进去");
+    }
+
+    @Test
     void contentShipsEveryMonsterAttributeForTheScoutingPanel() {
         var monsters = (List<?>) service.contentView().get("monsters");
         for (Object value : monsters) {
@@ -358,6 +424,62 @@ class HomesteadServiceBattleTest {
                 .map(row -> (Map<?, ?>) row)
                 .filter(row -> code.equals(row.get("code")))
                 .findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private int yieldBpOf(com.ihomy.homestead.content.ActionDef action) {
+        Map<String, HomesteadBonus.Bonus> rows = (Map<String, HomesteadBonus.Bonus>)
+                service.actionPreview(USER, action.code()).get("bonusRows");
+        return rows.values().stream().mapToInt(HomesteadBonus.Bonus::yieldBp).sum();
+    }
+
+    private HomesteadPlayerMapper.SettlementRows rows(List<HomesteadBuff> activeBuffs, List<HomesteadCarry> carried) {
+        return new HomesteadPlayerMapper.SettlementRows(
+                skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
+                List.of(), activeBuffs, outfits.selectList(null), carried, List.of(), List.of(), List.of(),
+                rareStats.selectList(null));
+    }
+
+    /** 随身格要有水囊才装得下:没戴行囊时载入会把超出容量的东西退回背包,这里先把水囊穿上 */
+    private void wearWaterskin() {
+        var skin = new HomesteadGear();
+        skin.setId(31L);
+        skin.setUserId(USER);
+        skin.setGearCode("WATER_SKIN");
+        skin.setQuality("COMMON");
+        skin.setAffixes("");
+        skin.setEnhance(0);
+        skin.setWear(0);
+        skin.setWornLevel(0);
+        skin.setLocked(0);
+        when(gears.selectList(any())).thenReturn(List.of(skin));
+        var row = new HomesteadWear();
+        row.setUserId(USER);
+        row.setSlotCode("SKIN");
+        row.setGearId(31L);
+        when(wear.selectList(any())).thenReturn(List.of(row));
+    }
+
+    private static HomesteadBuff powerBuff(String itemCode, String target) {
+        var row = new HomesteadBuff();
+        row.setUserId(USER);
+        row.setItemCode(itemCode);
+        row.setKind(EffectKind.POWER);
+        row.setTarget(target);
+        row.setBp(400);
+        row.setExpireAt(LocalDateTime.now().plusMinutes(10));
+        return row;
+    }
+
+    private static HomesteadCarry drink(long id, String itemCode, long qty) {
+        var row = new HomesteadCarry();
+        row.setId(id);
+        row.setUserId(USER);
+        row.setBag("DRINK");
+        row.setSlot(1);
+        row.setItemCode(itemCode);
+        row.setQty(qty);
+        return row;
     }
 
     private HomesteadSkill skill(String code, int level) {
