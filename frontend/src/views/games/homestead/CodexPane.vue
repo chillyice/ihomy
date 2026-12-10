@@ -25,6 +25,16 @@
         {{ tabLabel(tab) }}
       </button>
     </div>
+    <!-- 装备页签加材质筛选:同格主材版/特产版是两件独立蓝本,按材质只看一版 -->
+    <select
+      v-if="activeTab === 'GEAR' && materialOptions.length"
+      v-model="materialPick"
+      class="hs-codex-material"
+      :aria-label="$t('games.homestead.gear.material')"
+    >
+      <option value="ALL">{{ $t('games.homestead.gear.materialAll') }}</option>
+      <option v-for="option in materialOptions" :key="option.code" :value="option.code">{{ option.name }}</option>
+    </select>
   </div>
   <p v-if="!groups.length" class="hs-empty">{{ $t('games.homestead.codex.empty') }}</p>
   <section v-for="group in groups" :key="group.category" class="hs-codex-group">
@@ -44,7 +54,7 @@
 // 图鉴:按内容表(蓝本)列出全部物品/工具/装备,未拥有的也能查到;点条目开「来源与用途」。
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CODEX_TABS, codexCounts, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
+import { CODEX_TABS, codexCounts, codexGearMaterials, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
 
 import ItemTiles from './ItemTiles.vue'
 
@@ -56,8 +66,12 @@ const { t } = useI18n()
 const keyword = ref('')
 const activeTab = ref('ALL')
 const selected = ref('')
+const materialPick = ref('ALL')
 const counts = computed(() => codexCounts(props.entries))
-const groups = computed(() => groupCodex(filterCodex(props.entries, activeTab.value, keyword.value)))
+const materialOptions = computed(() => codexGearMaterials(props.entries))
+const groups = computed(() =>
+  groupCodex(filterCodex(props.entries, activeTab.value, keyword.value, activeTab.value === 'GEAR' ? materialPick.value : '')),
+)
 const tabLabel = (tab) => (tab === 'ALL' ? t('games.homestead.codex.all') : t('games.homestead.category.' + tab))
 function toTile(entry) {
   return {
@@ -96,6 +110,20 @@ function pick(row) {
   font: inherit;
 }
 .hs-codex-search:focus {
+  outline: none;
+  border-color: var(--gs-accent);
+}
+.hs-codex-material {
+  justify-self: start;
+  min-width: 160px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+}
+.hs-codex-material:focus {
   outline: none;
   border-color: var(--gs-accent);
 }

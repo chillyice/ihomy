@@ -175,7 +175,10 @@
                 @click="!editMode && $router.push('/plan?tab=anniversary')"
               >
                 <div class="anni-info">
-                  <div class="anni-name">{{ a.label }}</div>
+                  <div class="anni-name">
+                    {{ a.label }}
+                    <span v-if="a.sharedFrom" class="anni-shared">{{ sharedFromText(a.sharedFrom) }}</span>
+                  </div>
                   <div class="anni-date">{{ a.date }}</div>
                 </div>
                 <div class="anni-days">
@@ -580,6 +583,8 @@ const weatherDetail = computed(() => sunLight?.weatherDetail?.value)
 const todayHigh = computed(() => weatherDetail.value?.daily?.[0]?.tempMax ?? null)
 const todayLow = computed(() => weatherDetail.value?.daily?.[0]?.tempMin ?? null)
 const anniversaries = computed(() => appStore.stats.upcomingEvents || [])
+// 亲友圈分享来的纪念日:首页角标标明来源,写侧仍在所属家庭
+const sharedFromText = (s) => t('audience.sharedFrom', { name: s.alias || s.familyName || '' })
 const pointsStats = ref({})
 const reminders = ref([])
 const bookSummary = ref(null)
@@ -2205,6 +2210,17 @@ html.dark .anni-row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.anni-shared {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-card-2);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 400;
+  vertical-align: 1px;
 }
 .anni-date {
   font-size: 11px;

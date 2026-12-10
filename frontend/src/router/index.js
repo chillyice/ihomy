@@ -72,6 +72,13 @@ const routes = [
     component: () => import('@/views/notification/Notification.vue'),
     meta: { requiresAuth: true },
   },
+  // 分享给我的:亲友圈接收侧聚合入口(入口在设置-家庭-亲友圈)
+  {
+    path: '/shared',
+    name: 'Shared',
+    component: () => import('@/views/shared/Shared.vue'),
+    meta: { requiresAuth: true, parent: '/settings?tab=family' },
+  },
   { path: '/settings', name: 'Settings', component: () => import('@/views/Settings.vue'), meta: { requiresAuth: true } },
   // 百度网盘 OAuth 授权回调页(须与百度开放平台注册的「授权回调页地址」一致)
   {

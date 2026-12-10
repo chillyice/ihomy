@@ -231,13 +231,23 @@ public class AudienceService {
     @Transactional
     public void revokeContent(ContentKind kind, Long contentId) {
         if (contentId == null) return;
-        List<ContentAudience> rows = audienceMapper.selectList(new LambdaQueryWrapper<ContentAudience>()
+        revokeContents(kind, List.of(contentId));
+    }
+
+    /** 批量收回多条内容的分享(相册删除时连同其照片一次收起,一条 IN 查询避免 N+1) */
+    @Transactional
+    public void revokeContents(ContentKind kind, java.util.Collection<Long> contentIds) {
+        if (kind == null || contentIds == null || contentIds.isEmpty()) return;
+        List<Long> ids = contentIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return;
+        LambdaQueryWrapper<ContentAudience> qw = new LambdaQueryWrapper<ContentAudience>()
                 .eq(ContentAudience::getContentType, kind.code())
-                .eq(ContentAudience::getContentId, contentId));
+                .in(ContentAudience::getContentId, ids);
+        List<ContentAudience> rows = audienceMapper.selectList(qw);
         if (rows.isEmpty()) return;
         audienceMapper.delete(new LambdaQueryWrapper<ContentAudience>()
                 .eq(ContentAudience::getContentType, kind.code())
-                .eq(ContentAudience::getContentId, contentId));
+                .in(ContentAudience::getContentId, ids));
         rows.stream().map(ContentAudience::getTargetId).distinct()
                 .forEach(publicController::invalidateHomeCache);
     }
@@ -279,6 +289,56 @@ public class AudienceService {
         if (contentIds == null || contentIds.isEmpty() || viewerFamilyId == null) return Map.of();
         return audienceMapper.selectSharedSources(kind.code(), viewerFamilyId, contentIds).stream()
                 .collect(Collectors.toMap(m -> ((Number) m.get("contentId")).longValue(), m -> m, (a, b) -> a));
+    }
+
+    /**
+     * 家庭展示标签(家庭名 + 共同圈里的称呼):祝福/通知等跨家庭展示只给这两样,
+     * 不暴露成员账号。批量一次查完,禁 N+1。
+     */
+    public Map<Long, Map<String, Object>> familyLabels(Long viewerFamilyId, java.util.Collection<Long> familyIds) {
+        if (familyIds == null || familyIds.isEmpty()) return Map.of();
+        List<Long> ids = familyIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, Family> families = familyMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(Family::getId, f -> f));
+        Map<Long, String> aliases = aliases(viewerFamilyId, ids);
+        Map<Long, Map<String, Object>> result = new LinkedHashMap<>();
+        for (Long id : ids) {
+            Family f = families.get(id);
+            Map<String, Object> label = new LinkedHashMap<>();
+            label.put("familyName", f == null ? null : f.getName());
+            label.put("alias", aliases.get(id));
+            result.put(id, label);
+        }
+        return result;
+    }
+
+    /** 接收方视角看某家庭在共同圈里的称呼,没有称呼时回退家庭名(祝福通知文案用) */
+    public String displayName(Long viewerFamilyId, Long familyId) {
+        if (familyId == null) return null;
+        String alias = aliases(viewerFamilyId, List.of(familyId)).get(familyId);
+        if (alias != null && !alias.isBlank()) return alias;
+        Family f = familyMapper.selectById(familyId);
+        return f == null ? null : f.getName();
+    }
+
+    /** 家庭 → 共同圈内称呼;只认当前家庭所在的活跃圈 */
+    private Map<Long, String> aliases(Long viewerFamilyId, List<Long> familyIds) {
+        if (viewerFamilyId == null || familyIds == null || familyIds.isEmpty()) return Map.of();
+        List<Long> circleIds = memberMapper.selectList(new LambdaQueryWrapper<FamilyCircleMember>()
+                        .eq(FamilyCircleMember::getFamilyId, viewerFamilyId)
+                        .eq(FamilyCircleMember::getStatus, DictConst.CIRCLE_MEMBER_ACTIVE)).stream()
+                .map(FamilyCircleMember::getCircleId).distinct().toList();
+        if (circleIds.isEmpty()) return Map.of();
+        Map<Long, String> aliases = new LinkedHashMap<>();
+        for (FamilyCircleMember m : memberMapper.selectList(new LambdaQueryWrapper<FamilyCircleMember>()
+                .in(FamilyCircleMember::getCircleId, circleIds)
+                .in(FamilyCircleMember::getFamilyId, familyIds)
+                .eq(FamilyCircleMember::getStatus, DictConst.CIRCLE_MEMBER_ACTIVE))) {
+            if (m.getAlias() == null || m.getAlias().isBlank()) continue;
+            aliases.putIfAbsent(m.getFamilyId(), m.getAlias());
+        }
+        return aliases;
     }
 
     /** 本家庭可选的圈(含圈内其他家庭的家庭名/称呼),给「给谁看」面板用 */

@@ -1,0 +1,580 @@
+{
+  "comment": "宝石蓝本:4 阶 × 5 族。工作族(XP/WEALTH/SPEED)给生活加成,战斗族(ATK/DEF)给战斗属性,都不吃强化倍率;一阶吃本门精华,二到四阶吃 3 件同族低阶宝石 + 常规素材 + 铜板,合成走 GEAR 服务按件读条。",
+  "gems": [
+    {
+      "code": "GEM_XP_T1",
+      "name": "悟道石·一阶",
+      "name_en": "Insight Stone I",
+      "tier": 1,
+      "family": "XP",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 100
+        }
+      ],
+      "craft": {
+        "coins": 800,
+        "gems": [],
+        "materials": [
+          {
+            "item": "ESSENCE_ALCHEMY",
+            "qty": 2
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 4
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_XP_T2",
+      "name": "悟道石·二阶",
+      "name_en": "Insight Stone II",
+      "tier": 2,
+      "family": "XP",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 200
+        }
+      ],
+      "craft": {
+        "coins": 1600,
+        "gems": [
+          {
+            "code": "GEM_XP_T1",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "MALT",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_XP_T3",
+      "name": "悟道石·三阶",
+      "name_en": "Insight Stone III",
+      "tier": 3,
+      "family": "XP",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 320
+        }
+      ],
+      "craft": {
+        "coins": 3200,
+        "gems": [
+          {
+            "code": "GEM_XP_T2",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "INKSTONE",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_XP_T4",
+      "name": "悟道石·四阶",
+      "name_en": "Insight Stone IV",
+      "tier": 4,
+      "family": "XP",
+      "effects": [
+        {
+          "kind": "XP",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 6400,
+        "gems": [
+          {
+            "code": "GEM_XP_T3",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "RAMIE_CLOTH",
+            "qty": 10
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_WEALTH_T1",
+      "name": "聚财石·一阶",
+      "name_en": "Fortune Stone I",
+      "tier": 1,
+      "family": "WEALTH",
+      "effects": [
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 100
+        }
+      ],
+      "craft": {
+        "coins": 800,
+        "gems": [],
+        "materials": [
+          {
+            "item": "ESSENCE_TRADE",
+            "qty": 2
+          },
+          {
+            "item": "WOODEN_BUCKET",
+            "qty": 3
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_WEALTH_T2",
+      "name": "聚财石·二阶",
+      "name_en": "Fortune Stone II",
+      "tier": 2,
+      "family": "WEALTH",
+      "effects": [
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 200
+        }
+      ],
+      "craft": {
+        "coins": 1600,
+        "gems": [
+          {
+            "code": "GEM_WEALTH_T1",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "COTTON_CLOTH",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_WEALTH_T3",
+      "name": "聚财石·三阶",
+      "name_en": "Fortune Stone III",
+      "tier": 3,
+      "family": "WEALTH",
+      "effects": [
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 320
+        }
+      ],
+      "craft": {
+        "coins": 3200,
+        "gems": [
+          {
+            "code": "GEM_WEALTH_T2",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "QUENCH_OIL",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_WEALTH_T4",
+      "name": "聚财石·四阶",
+      "name_en": "Fortune Stone IV",
+      "tier": 4,
+      "family": "WEALTH",
+      "effects": [
+        {
+          "kind": "SELL_BONUS",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 6400,
+        "gems": [
+          {
+            "code": "GEM_WEALTH_T3",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 10
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_SPEED_T1",
+      "name": "疾风石·一阶",
+      "name_en": "Gale Stone I",
+      "tier": 1,
+      "family": "SPEED",
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 100
+        }
+      ],
+      "craft": {
+        "coins": 800,
+        "gems": [],
+        "materials": [
+          {
+            "item": "ESSENCE_SEWING",
+            "qty": 2
+          },
+          {
+            "item": "FLAX",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_SPEED_T2",
+      "name": "疾风石·二阶",
+      "name_en": "Gale Stone II",
+      "tier": 2,
+      "family": "SPEED",
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 200
+        }
+      ],
+      "craft": {
+        "coins": 1600,
+        "gems": [
+          {
+            "code": "GEM_SPEED_T1",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "WHEAT_FLOUR",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_SPEED_T3",
+      "name": "疾风石·三阶",
+      "name_en": "Gale Stone III",
+      "tier": 3,
+      "family": "SPEED",
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 320
+        }
+      ],
+      "craft": {
+        "coins": 3200,
+        "gems": [
+          {
+            "code": "GEM_SPEED_T2",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "RAG_SCRAP",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_SPEED_T4",
+      "name": "疾风石·四阶",
+      "name_en": "Gale Stone IV",
+      "tier": 4,
+      "family": "SPEED",
+      "effects": [
+        {
+          "kind": "SPEED",
+          "target": "ALL",
+          "bp": 480
+        }
+      ],
+      "craft": {
+        "coins": 6400,
+        "gems": [
+          {
+            "code": "GEM_SPEED_T3",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "RAMIE_CLOTH",
+            "qty": 10
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_ATK_T1",
+      "name": "破军石·一阶",
+      "name_en": "Sunder Stone I",
+      "tier": 1,
+      "family": "ATK",
+      "effects": [
+        {
+          "kind": "ATK",
+          "target": "COMBAT",
+          "bp": 12
+        }
+      ],
+      "craft": {
+        "coins": 800,
+        "gems": [],
+        "materials": [
+          {
+            "item": "ESSENCE_SMITH",
+            "qty": 2
+          },
+          {
+            "item": "WOOD_SCRAP",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_ATK_T2",
+      "name": "破军石·二阶",
+      "name_en": "Sunder Stone II",
+      "tier": 2,
+      "family": "ATK",
+      "effects": [
+        {
+          "kind": "ATK",
+          "target": "COMBAT",
+          "bp": 28
+        }
+      ],
+      "craft": {
+        "coins": 1600,
+        "gems": [
+          {
+            "code": "GEM_ATK_T1",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "OLD_NAIL",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_ATK_T3",
+      "name": "破军石·三阶",
+      "name_en": "Sunder Stone III",
+      "tier": 3,
+      "family": "ATK",
+      "effects": [
+        {
+          "kind": "ATK",
+          "target": "COMBAT",
+          "bp": 55
+        }
+      ],
+      "craft": {
+        "coins": 3200,
+        "gems": [
+          {
+            "code": "GEM_ATK_T2",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "QUENCH_OIL",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_ATK_T4",
+      "name": "破军石·四阶",
+      "name_en": "Sunder Stone IV",
+      "tier": 4,
+      "family": "ATK",
+      "effects": [
+        {
+          "kind": "ATK",
+          "target": "COMBAT",
+          "bp": 95
+        }
+      ],
+      "craft": {
+        "coins": 6400,
+        "gems": [
+          {
+            "code": "GEM_ATK_T3",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "TIMBER_TRUSS",
+            "qty": 10
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_DEF_T1",
+      "name": "镇岳石·一阶",
+      "name_en": "Bedrock Stone I",
+      "tier": 1,
+      "family": "DEF",
+      "effects": [
+        {
+          "kind": "DEF",
+          "target": "COMBAT",
+          "bp": 12
+        }
+      ],
+      "craft": {
+        "coins": 800,
+        "gems": [],
+        "materials": [
+          {
+            "item": "ESSENCE_STONE",
+            "qty": 2
+          },
+          {
+            "item": "WOOD_PLANK",
+            "qty": 4
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_DEF_T2",
+      "name": "镇岳石·二阶",
+      "name_en": "Bedrock Stone II",
+      "tier": 2,
+      "family": "DEF",
+      "effects": [
+        {
+          "kind": "DEF",
+          "target": "COMBAT",
+          "bp": 28
+        }
+      ],
+      "craft": {
+        "coins": 1600,
+        "gems": [
+          {
+            "code": "GEM_DEF_T1",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "COTTON_CLOTH",
+            "qty": 6
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_DEF_T3",
+      "name": "镇岳石·三阶",
+      "name_en": "Bedrock Stone III",
+      "tier": 3,
+      "family": "DEF",
+      "effects": [
+        {
+          "kind": "DEF",
+          "target": "COMBAT",
+          "bp": 55
+        }
+      ],
+      "craft": {
+        "coins": 3200,
+        "gems": [
+          {
+            "code": "GEM_DEF_T2",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "INKSTONE",
+            "qty": 8
+          }
+        ]
+      }
+    },
+    {
+      "code": "GEM_DEF_T4",
+      "name": "镇岳石·四阶",
+      "name_en": "Bedrock Stone IV",
+      "tier": 4,
+      "family": "DEF",
+      "effects": [
+        {
+          "kind": "DEF",
+          "target": "COMBAT",
+          "bp": 95
+        }
+      ],
+      "craft": {
+        "coins": 6400,
+        "gems": [
+          {
+            "code": "GEM_DEF_T3",
+            "qty": 3
+          }
+        ],
+        "materials": [
+          {
+            "item": "RAMIE_CLOTH",
+            "qty": 10
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -16,7 +16,7 @@
       </button>
     </template>
   </section>
-  <p v-if="!entries.length" class="hs-empty">
+  <p v-if="!entries.length && (enhancing || !gemEntries.length)" class="hs-empty">
     {{ $t(enhancing ? 'games.homestead.workshop.enhanceEmpty' : 'games.homestead.workshop.emptyForge') }}
   </p>
   <template v-else>
@@ -40,6 +40,16 @@
             @select="pickCraft($event.key)"
           />
         </section>
+        <!-- 宝石:产物是背包里的材料,配方吃本族精华(一阶)或同族低一阶宝石(二至四阶) -->
+        <section v-if="gemEntries.length" class="hs-bench-group">
+          <h3 class="hs-sub">{{ $t('games.homestead.category.GEM') }}</h3>
+          <ItemTiles
+            :rows="gemEntries"
+            :selected="gemOpen ? gemEntry?.code : ''"
+            :label="$t('games.homestead.category.GEM')"
+            @select="pickGemRow($event.code)"
+          />
+        </section>
       </div>
       <!-- 强化 / 修复:先在选择框里挑出能动手的工具或装备,点一件后弹窗展开强化面板 -->
       <ItemPicker
@@ -54,6 +64,9 @@
       <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
         <template v-if="entry">
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.materialName" class="hs-inst-set">
+            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
+          </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
@@ -105,6 +118,39 @@
           </template>
         </template>
       </ActionDialog>
+      <!-- 宝石:点一颗弹窗看配方(精华或低一阶宝石 + 常规素材),开工后产物直接进背包 -->
+      <ActionDialog v-if="!enhancing" v-model="gemOpen" :title="gemEntry?.name || ''">
+        <template v-if="gemEntry">
+          <p>{{ $t('games.homestead.gem.craftLine', { n: gemEntry.tier }) }}</p>
+          <p v-if="gemEntry.effectText">{{ gemEntry.effectText }}</p>
+          <p v-if="gemEntry.combat">{{ $t('games.homestead.gem.combatHint') }}</p>
+          <div class="hs-recipe-line">
+            <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
+            <span>{{ $t('games.homestead.costCoins', { coins: gemEntry.craft.coins }) }}</span>
+            <button v-for="m in gemEntry.craft.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
+              {{ itemName(m.item) }} ×{{ m.qty }}
+            </button>
+          </div>
+          <p v-if="gemEntry.pending" role="status">{{ gemEntry.pending }}</p>
+          <p v-if="gemEntry.eta">{{ t('games.homestead.workshop.perItem', { eta: gemEntry.eta }) }}</p>
+          <p v-if="gemEntry.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: gemEntry.lackText }) }}</p>
+          <label v-if="!gemEntry.pending && gemEntry.maxQty > 1">
+            {{ t('games.homestead.workshop.qtyLabel') }}
+            <input v-model.number="gemQty" type="number" min="1" :max="gemEntry.maxQty" :disabled="busy" />
+          </label>
+          <p v-if="gemEntry.perMs && gemCount > 1">
+            {{ t('games.homestead.workshop.batchEta', { n: gemCount, eta: etaText(gemEntry.perMs * gemCount) }) }}
+          </p>
+          <div class="hs-recipe-line">
+            <button class="hs-card-go" :disabled="busy || !gemEntry.ok" @click="startGemCraft(false)">
+              {{ $t('games.homestead.gear.craft') }}
+            </button>
+            <button class="hs-mini" :disabled="busy || queueFull || !gemEntry.ok" @click="startGemCraft(true)">
+              {{ $t('games.homestead.queue.add') }}
+            </button>
+          </div>
+        </template>
+      </ActionDialog>
       <!-- 强化页留一张常驻卡:没选东西时按钮也在原位;弹窗关掉后可从这张卡再打开 -->
       <article v-if="!entry || enhancing" class="hs-inspector is-idle">
         <h3>{{ entry ? entry.name : $t('games.homestead.picker.enhanceIdle') }}</h3>
@@ -118,6 +164,9 @@
       <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
         <template v-if="entry">
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.materialName" class="hs-inst-set">
+            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
+          </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
@@ -232,6 +281,8 @@ const props = defineProps({
   toggleCharm: Function,
   craftTool: Function,
   craftGear: Function,
+  gemRows: Array,
+  craftGem: Function,
   /** 队列满了:「加入队列」按不动,只能立即执行 */
   queueFull: Boolean,
   research: Object,
@@ -286,6 +337,44 @@ const gearEntries = computed(() =>
     })),
 )
 const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
+// 宝石和工具/装备不是一类产物(直接进背包),单独一组、单独弹窗,不进 entries
+const gemEntries = computed(() =>
+  (props.gemRows || []).map((row) => ({
+    key: row.code,
+    code: row.code,
+    name: row.name,
+    icon: '💎',
+    tier: row.tier,
+    badge: row.have ? 'T' + row.tier + ' ×' + row.have : 'T' + row.tier,
+    row,
+  })),
+)
+const gemChosen = ref('')
+const gemOpen = ref(false)
+const gemEntry = computed(() => (props.gemRows || []).find((row) => row.code === gemChosen.value) || null)
+function pickGemRow(code) {
+  gemChosen.value = code
+  gemOpen.value = true
+}
+// 与装备打造一样可一次排多件:件数默认 1,换宝石归位,上限由铜板与材料共同封顶
+const gemQty = ref(1)
+const gemCount = computed(() => {
+  const max = Number(gemEntry.value?.maxQty) || 1
+  const n = Math.floor(Number(gemQty.value) || 1)
+  return Math.min(max, Math.max(1, n))
+})
+watch(
+  () => gemChosen.value,
+  () => {
+    gemQty.value = 1
+  },
+)
+/** 宝石按件读条、走工坊队列;queued=true 排到队尾,不带就是插队立即开工 */
+async function startGemCraft(queued = false) {
+  if (!gemEntry.value || props.busy) return
+  const res = await props.craftGem(gemEntry.value.code, gemCount.value, queued)
+  if (res) gemOpen.value = false
+}
 const chosen = ref(null)
 // 强化选中工具/装备就弹面板弹窗;页内只留虚线选物区和空闲提示卡
 const enhanceOpen = ref(false)
@@ -317,8 +406,10 @@ watch(
 watch(
   () => props.enhancing,
   (now) => {
-    if (now) craftOpen.value = false
-    else enhanceOpen.value = false
+    if (now) {
+      craftOpen.value = false
+      gemOpen.value = false
+    } else enhanceOpen.value = false
   },
 )
 function pickEnhance(key) {

@@ -138,7 +138,16 @@ export function useHomestead() {
   const itemMap = computed(() => byCode(content.value?.items))
   /** 工作动作与怪物分开下发(怪物不绑生活技能),界面按码取名字/战斗数据时共用一张索引 */
   const actionMap = computed(() => byCode([...(content.value?.actions || []), ...(content.value?.monsters || [])]))
-  const gearMap = computed(() => byCode(content.value?.equipment))
+  /** 装备索引:网格蓝本 + 合并蓝本(合并产物只出现在实例里,不进制作表/图鉴计数) */
+  const gearMap = computed(() => byCode([...(content.value?.equipment || []), ...(content.value?.merges || [])]))
+  /** 合并配方按输入蓝本反查:主材版与特产版都能找到自己那条配方 */
+  const mergeByFrom = computed(() => {
+    const out = {}
+    for (const recipe of content.value?.merges || []) {
+      for (const code of recipe.from || []) out[code] = recipe
+    }
+    return out
+  })
   const toolMap = computed(() => byCode(content.value?.tools))
   const buildingMap = computed(() => byCode(content.value?.buildings))
   const rarityMap = computed(() => byCode(content.value?.rarities))
@@ -794,6 +803,13 @@ export function useHomestead() {
   }
   const effectText = (effect) => formatGearEffect(effect, t, te, targetLabel)
   const effectsText = (list) => (list || []).map(effectText).filter(Boolean).join(listSep.value)
+  /** 宝石:内容表一份、按 code 索引;战斗族走属性目录文本,工作族复用装备效果文案 */
+  const gemMap = computed(() => Object.fromEntries((content.value?.gems || []).map((gem) => [gem.code, gem])))
+  const gemEffectText = (gem) =>
+    ((gem && gem.effects) || [])
+      .map((effect) => (gem.combat ? `${t(statKey(effect.kind))} +${Number(effect.bp) || 0}` : effectText(effect)))
+      .filter(Boolean)
+      .join(listSep.value)
 
   const guideIndex = computed(() => itemRoutes(content.value))
   const guideCode = ref('')
@@ -868,6 +884,7 @@ export function useHomestead() {
       ],
       stats: [
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
+        gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
         ...(gear.effects || []).map(effectText),
@@ -1463,6 +1480,12 @@ export function useHomestead() {
       const ascendTop = bagTiers
         ? !row.ascendTier
         : qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
+      // 合并(计划 §P4):同格主材版/特产版成对,产物是第三件蓝本;成本含配方材料与本线稀有
+      const mergeRecipe = def.code ? mergeByFrom.value[def.code] || null : null
+      const mergeCost = mergeRecipe
+        ? { coins: mergeRecipe.coins, materials: [...(mergeRecipe.materials || []), ...(mergeRecipe.advanced || [])] }
+        : null
+      const mergeGap = costGap(mergeCost, coins.value, inventory.value)
       return {
         tier: row.tier || 1,
         id: row.id,
@@ -1479,6 +1502,9 @@ export function useHomestead() {
         nextCarryBonusBp: row.nextCarryBonusBp,
         ascendTier: row.ascendTier,
         slotName: weaponSlotName(def),
+        // 蓝本材质(主材版/特产版):背包筛选与详情展示用,旧蓝本没有该字段时留空
+        material: def.material || '',
+        materialName: def.material ? itemName(def.material) : '',
         quality: row.quality,
         qualityText: pickName(rarity, locale.value),
         power: Number(row.power) || 0,
@@ -1528,6 +1554,28 @@ export function useHomestead() {
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
         ascendTop,
         ascendBase: !pending && !ascendTop && !row.locked && !row.wornSlot,
+        // 合并:带词缀/锁定/穿戴中/升品中都不能合;成本与缺口同升品一样按内容表算
+        mergeRecipe,
+        mergeProductName: mergeRecipe ? pickName(gearMap.value[mergeRecipe.code], locale.value) || '' : '',
+        mergeCost,
+        mergeReady: !!mergeRecipe && mergeGap.ok,
+        mergeLack: mergeRecipe ? lackTextOf(mergeGap) : '',
+        canMerge: !!mergeRecipe && !row.locked && !row.wornSlot && !(row.affixes || []).length && !pending,
+        // 宝石槽:槽数与单槽上限按蓝本档位由服务端推导;空槽只有 slot,已镶的带名称/阶位/效果
+        gemSlots: Number(row.gemSlots) || 0,
+        gemMaxTier: Number(row.gemMaxTier) || 0,
+        gems: (row.gems || []).map((slot) => {
+          const gem = slot.code ? gemMap.value[slot.code] : null
+          return {
+            slot: slot.slot,
+            code: slot.code || '',
+            name: gem ? pickName(gem, locale.value) : '',
+            tier: Number(slot.tier) || 0,
+            family: slot.family || '',
+            combat: !!slot.combat,
+            effectText: gem ? gemEffectText(gem) : '',
+          }
+        }),
       }
     }),
   )
@@ -1581,6 +1629,38 @@ export function useHomestead() {
     runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
   }
 
+  // 合并面板:一次只开一件,另一版从同蓝本对里挑一件(主材版/特产版各自一条配方)
+  const mergePanel = ref(0)
+  const mergePick = ref(0)
+  const mergePartners = computed(() => {
+    if (!mergePanel.value) return []
+    const base = gearInstRows.value.find((row) => row.id === mergePanel.value)
+    if (!base || !base.mergeRecipe) return []
+    const other = (base.mergeRecipe.from || []).find((code) => code !== base.code)
+    if (!other) return []
+    return gearInstRows.value
+      .filter(
+        (row) =>
+          row.id !== base.id && row.code === other && !row.wornSlot && !row.locked && !row.affixText && !row.pending,
+      )
+      .slice(0, 12)
+  })
+  function openMerge(row) {
+    mergePanel.value = mergePanel.value === row.id ? 0 : row.id
+    mergePick.value = 0
+  }
+  function toggleMergePartner(id) {
+    mergePick.value = mergePick.value === id ? 0 : id
+  }
+  function confirmMerge(row) {
+    const partner = mergePartners.value.find((one) => one.id === mergePick.value)
+    if (!row.canMerge || !row.mergeReady || !partner) return
+    const partnerId = partner.id
+    mergePanel.value = 0
+    mergePick.value = 0
+    runOp((key) => homesteadApi.mergeGear(row.id, partnerId, key))
+  }
+
   /** 一次能排多少件:铜板与材料共同封顶(至少 1;服务端逐件扣料,断料会停在已做件数上) */
   function craftMaxQty(step, coins, inventory) {
     if (!step) return 1
@@ -1630,6 +1710,9 @@ export function useHomestead() {
           name: pickName(def, locale.value),
           slotName: weaponSlotName(def),
           power: Number(def.power) || 0,
+          // 材质是蓝本维度:同格两件(主材版/特产版)靠它区分,名称前缀也已不同
+          material: def.material || '',
+          materialName: def.material ? itemName(def.material) : '',
           setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
           effectText: effectsText(def.effects),
           craftable,
@@ -1655,6 +1738,39 @@ export function useHomestead() {
           alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
         }
       }),
+  )
+
+  // ---------- 宝石(工作式合成,产物进背包) ----------
+  const gemRows = computed(() =>
+    (content.value?.gems || []).map((gem) => {
+      const craft = gem.craft || {}
+      const band = Number(craft.band) || Math.max(1, 2 * (Number(gem.tier) || 1) - 1)
+      // 低阶宝石按物品扣,与常规素材同列进配方,方便复用现有的缺料文案与最大件数
+      const materials = [...(craft.materials || []), ...(craft.gems || []).map((input) => ({ item: input.code, qty: input.qty }))]
+      const step = { coins: Number(craft.coins) || 0, materials }
+      const gap = costGap(step, coins.value, inventory.value)
+      const pending = servicePendingText('GEAR', gem.code)
+      const perMs = Number(craft.perMs) || craftMs('GEAR', craft.skill || 'CRAFT', band) || 0
+      return {
+        code: gem.code,
+        name: pickName(gem, locale.value),
+        tier: Number(gem.tier) || 1,
+        family: gem.family,
+        combat: !!gem.combat,
+        have: Number(inventory.value[gem.code]) || 0,
+        effectText: gemEffectText(gem),
+        craft: step,
+        craftCost: step,
+        inputs: (craft.gems || []).map((input) => ({ code: input.code, name: itemName(input.code), qty: input.qty })),
+        band,
+        perMs,
+        eta: perMs ? etaText(perMs) : '',
+        maxQty: craftMaxQty(step, coins.value, inventory.value),
+        lackText: lackTextOf(gap),
+        pending,
+        ok: gap.ok && !pending,
+      }
+    }),
   )
 
   // ---------- 场地 ----------
@@ -2683,6 +2799,15 @@ export function useHomestead() {
     if (res) noticeStarted('GEAR', pickName(gearMap.value[code], locale.value) || code, startedEta(res), queued)
     return res
   }
+  /** 宝石合成:同样是工作、按件读条走工坊队列,产物直接进背包 */
+  const craftGem = async (code, qty = 1, queued = false) => {
+    const res = await runOp((key) => homesteadApi.craftGem(code, key, qty, queued))
+    if (res) noticeStarted('GEAR', pickName(gemMap.value[code], locale.value) || code, startedEta(res), queued)
+    return res
+  }
+  /** 镶嵌:背包 → 槽位,即时免费;取下反向,守恒由服务端保证 */
+  const socketGem = (row, slot, gemCode) => runOp((key) => homesteadApi.socketGem(row.id, gemCode, slot, key))
+  const removeGem = (row, slot) => runOp((key) => homesteadApi.removeGem(row.id, slot, key))
   /** 强化一手:开工占工作位,走完才掷点扣费改等级;结果随完成回执来 */
   const enhanceGear = async (row, materials = [], minProtectLevel = 0, queued = false) => {
     const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel, queued))
@@ -3470,9 +3595,16 @@ export function useHomestead() {
     togglePad,
     ascendCostText,
     confirmAscend,
+    mergePanel,
+    mergePick,
+    mergePartners,
+    openMerge,
+    toggleMergePartner,
+    confirmMerge,
     // 强化页的预选实例(任务装备条点「强化」时带过去,页内选中后当次用完即清)
     enhanceFocus,
     craftRows,
+    gemRows,
     research,
     researchGear,
     buildingRows,
@@ -3541,6 +3673,9 @@ export function useHomestead() {
     craftTool,
     upgradeBuilding,
     craftGear,
+    craftGem,
+    socketGem,
+    removeGem,
     enhanceGear,
     repairGear,
     enhanceToolRow,

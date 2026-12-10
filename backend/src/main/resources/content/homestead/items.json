@@ -135,6 +135,146 @@
       "sell_price": 500
     },
     {
+      "code": "GEM_XP_T1",
+      "name": "悟道石·一阶",
+      "name_en": "Insight Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_XP_T2",
+      "name": "悟道石·二阶",
+      "name_en": "Insight Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_XP_T3",
+      "name": "悟道石·三阶",
+      "name_en": "Insight Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_XP_T4",
+      "name": "悟道石·四阶",
+      "name_en": "Insight Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_WEALTH_T1",
+      "name": "聚财石·一阶",
+      "name_en": "Fortune Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_WEALTH_T2",
+      "name": "聚财石·二阶",
+      "name_en": "Fortune Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_WEALTH_T3",
+      "name": "聚财石·三阶",
+      "name_en": "Fortune Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_WEALTH_T4",
+      "name": "聚财石·四阶",
+      "name_en": "Fortune Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_SPEED_T1",
+      "name": "疾风石·一阶",
+      "name_en": "Gale Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_SPEED_T2",
+      "name": "疾风石·二阶",
+      "name_en": "Gale Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_SPEED_T3",
+      "name": "疾风石·三阶",
+      "name_en": "Gale Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_SPEED_T4",
+      "name": "疾风石·四阶",
+      "name_en": "Gale Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_ATK_T1",
+      "name": "破军石·一阶",
+      "name_en": "Sunder Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_ATK_T2",
+      "name": "破军石·二阶",
+      "name_en": "Sunder Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_ATK_T3",
+      "name": "破军石·三阶",
+      "name_en": "Sunder Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_ATK_T4",
+      "name": "破军石·四阶",
+      "name_en": "Sunder Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
+      "code": "GEM_DEF_T1",
+      "name": "镇岳石·一阶",
+      "name_en": "Bedrock Stone I",
+      "category": "MATERIAL",
+      "sell_price": 900
+    },
+    {
+      "code": "GEM_DEF_T2",
+      "name": "镇岳石·二阶",
+      "name_en": "Bedrock Stone II",
+      "category": "MATERIAL",
+      "sell_price": 1500
+    },
+    {
+      "code": "GEM_DEF_T3",
+      "name": "镇岳石·三阶",
+      "name_en": "Bedrock Stone III",
+      "category": "MATERIAL",
+      "sell_price": 2600
+    },
+    {
+      "code": "GEM_DEF_T4",
+      "name": "镇岳石·四阶",
+      "name_en": "Bedrock Stone IV",
+      "category": "MATERIAL",
+      "sell_price": 4400
+    },
+    {
       "code": "PINE_TWIG",
       "name": "松枝",
       "name_en": "Pine Twig",
@@ -1442,9 +1582,23 @@
       "sell_price": 194
     },
     {
+      "code": "KOZO_SILK",
+      "name": "构皮绸",
+      "name_en": "Kozo Silk",
+      "category": "MATERIAL",
+      "sell_price": 194
+    },
+    {
       "code": "PADDED_COAT",
       "name": "棉袍",
       "name_en": "Padded Coat",
+      "category": "PRODUCT",
+      "sell_price": 1361
+    },
+    {
+      "code": "SISAL_SHIRT",
+      "name": "剑麻短衫",
+      "name_en": "Sisal Shirt",
       "category": "PRODUCT",
       "sell_price": 1361
     },
@@ -1456,10 +1610,24 @@
       "sell_price": 1412
     },
     {
+      "code": "DRAGON_BROCADE",
+      "name": "龙须锦",
+      "name_en": "Dragon-beard Brocade",
+      "category": "MATERIAL",
+      "sell_price": 1412
+    },
+    {
       "code": "SHU_BROCADE",
       "name": "蜀锦",
       "name_en": "Shu Brocade",
       "category": "PRODUCT",
+      "sell_price": 3422
+    },
+    {
+      "code": "QINGMA_SILK",
+      "name": "苘麻绸",
+      "name_en": "Qingma Silk",
+      "category": "MATERIAL",
       "sell_price": 3422
     },
     {
@@ -1470,6 +1638,13 @@
       "sell_price": 8207
     },
     {
+      "code": "SPIDER_GAUZE",
+      "name": "蛛丝纱",
+      "name_en": "Spider Gauze",
+      "category": "MATERIAL",
+      "sell_price": 8207
+    },
+    {
       "code": "DRAGON_SATIN",
       "name": "龙绸",
       "name_en": "Dragon Satin",
@@ -1477,9 +1652,23 @@
       "sell_price": 19204
     },
     {
+      "code": "ICE_SATIN",
+      "name": "冰蚕缎",
+      "name_en": "Ice Satin",
+      "category": "MATERIAL",
+      "sell_price": 19204
+    },
+    {
       "code": "SILKWORM_ROBE",
       "name": "天蚕衣",
       "name_en": "Silkworm Robe",
+      "category": "PRODUCT",
+      "sell_price": 619517
+    },
+    {
+      "code": "HEAVEN_ROBE",
+      "name": "九霄羽衣",
+      "name_en": "Nine-heaven Robe",
       "category": "PRODUCT",
       "sell_price": 619517
     },
@@ -1567,6 +1756,13 @@
       "sell_price": 1695
     },
     {
+      "code": "GINKGO_CABINET",
+      "name": "银杏柜",
+      "name_en": "Ginkgo Cabinet",
+      "category": "PRODUCT",
+      "sell_price": 1695
+    },
+    {
       "code": "CARVED_SHELF",
       "name": "雕花架",
       "name_en": "Carved Shelf",
@@ -1574,8 +1770,22 @@
       "sell_price": 454
     },
     {
+      "code": "LINDEN_SHELF",
+      "name": "椴木架",
+      "name_en": "Linden Shelf",
+      "category": "PRODUCT",
+      "sell_price": 454
+    },
+    {
       "code": "SANDALWOOD_SCREEN",
-      "name": "紫檀屏",
+      "name": "黄杨木屏",
+      "name_en": "Boxwood Screen",
+      "category": "PRODUCT",
+      "sell_price": 9872
+    },
+    {
+      "code": "SANDAL_SCREEN",
+      "name": "檀木屏",
       "name_en": "Sandalwood Screen",
       "category": "PRODUCT",
       "sell_price": 9872
@@ -1588,9 +1798,23 @@
       "sell_price": 23102
     },
     {
+      "code": "GOLDEN_NANMU_BOX",
+      "name": "金丝楠匣",
+      "name_en": "Golden Nanmu Box",
+      "category": "PRODUCT",
+      "sell_price": 23102
+    },
+    {
       "code": "LU_BAN_LOCK",
       "name": "鲁班锁",
       "name_en": "Lu Ban Lock",
+      "category": "PRODUCT",
+      "sell_price": 51481
+    },
+    {
+      "code": "PURPLE_SANDAL_LOCK",
+      "name": "紫檀锁",
+      "name_en": "Zitan Lock",
       "category": "PRODUCT",
       "sell_price": 51481
     },
@@ -2067,9 +2291,23 @@
       "sell_price": 37
     },
     {
+      "code": "GRAPHITE_SAND",
+      "name": "石墨砂",
+      "name_en": "Graphite Sand",
+      "category": "MATERIAL",
+      "sell_price": 37
+    },
+    {
       "code": "QUENCH_OIL",
       "name": "淬火油",
       "name_en": "Quenching Oil",
+      "category": "MATERIAL",
+      "sell_price": 124
+    },
+    {
+      "code": "DOLOMITE_OIL",
+      "name": "白云油",
+      "name_en": "Dolomite Oil",
       "category": "MATERIAL",
       "sell_price": 124
     },
@@ -2081,9 +2319,23 @@
       "sell_price": 354
     },
     {
+      "code": "OPAL_PASTE",
+      "name": "蛋白膏",
+      "name_en": "Opal Paste",
+      "category": "MATERIAL",
+      "sell_price": 354
+    },
+    {
       "code": "STAR_STEEL",
       "name": "星纹钢",
       "name_en": "Star-Veined Steel",
+      "category": "MATERIAL",
+      "sell_price": 944
+    },
+    {
+      "code": "FLUORITE_STEEL",
+      "name": "萤石钢",
+      "name_en": "Fluorite Steel",
       "category": "MATERIAL",
       "sell_price": 944
     },
@@ -2095,9 +2347,23 @@
       "sell_price": 2300
     },
     {
+      "code": "TOURMALINE_IRON",
+      "name": "碧玺铁",
+      "name_en": "Tourmaline Iron",
+      "category": "MATERIAL",
+      "sell_price": 2300
+    },
+    {
       "code": "COLD_IRON",
       "name": "寒铁",
       "name_en": "Cold Iron",
+      "category": "MATERIAL",
+      "sell_price": 5479
+    },
+    {
+      "code": "OBSIDIAN_IRON",
+      "name": "黑曜寒铁",
+      "name_en": "Obsidian Cold Iron",
       "category": "MATERIAL",
       "sell_price": 5479
     },
@@ -2109,9 +2375,23 @@
       "sell_price": 12844
     },
     {
+      "code": "FROST_CORE",
+      "name": "寒玉核",
+      "name_en": "Frost Core",
+      "category": "MATERIAL",
+      "sell_price": 12844
+    },
+    {
       "code": "HEAVEN_STONE",
       "name": "天工石",
       "name_en": "Heavenwork Stone",
+      "category": "MATERIAL",
+      "sell_price": 28601
+    },
+    {
+      "code": "PRIMORDIAL_HEAVEN",
+      "name": "太初天工石",
+      "name_en": "Primordial Heaven Stone",
       "category": "MATERIAL",
       "sell_price": 28601
     },
@@ -2387,10 +2667,24 @@
       "sell_price": 319
     },
     {
+      "code": "NANMU_SHELF",
+      "name": "楠木架",
+      "name_en": "Nanmu Frame",
+      "category": "PRODUCT",
+      "sell_price": 319
+    },
+    {
       "code": "IRON_BRACKET",
       "name": "铁连接件",
       "name_en": "Iron bracket",
       "category": "MATERIAL",
+      "sell_price": 1523
+    },
+    {
+      "code": "OPAL_CLASP",
+      "name": "蛋白扣件",
+      "name_en": "Opal Clasp",
+      "category": "PRODUCT",
       "sell_price": 1523
     },
     {
@@ -2811,6 +3105,13 @@
       "sell_price": 13361
     },
     {
+      "code": "QINGMA_PAPER",
+      "name": "苘麻符纸",
+      "name_en": "Qingma Talisman Paper",
+      "category": "PRODUCT",
+      "sell_price": 13361
+    },
+    {
       "code": "POTION",
       "name": "药剂",
       "name_en": "Elixir",
@@ -2888,6 +3189,13 @@
       "code": "QUENCH_STONE",
       "name": "淬石",
       "name_en": "Quench Stone",
+      "category": "PRODUCT",
+      "sell_price": 5679
+    },
+    {
+      "code": "TOURMALINE_STONE",
+      "name": "碧玺淬石",
+      "name_en": "Tourmaline Quench Stone",
       "category": "PRODUCT",
       "sell_price": 5679
     },
@@ -4270,9 +4578,23 @@
       "sell_price": 37
     },
     {
+      "code": "JUJUBE_STRIP",
+      "name": "枣木条",
+      "name_en": "Jujube Strips",
+      "category": "MATERIAL",
+      "sell_price": 37
+    },
+    {
       "code": "COTTON_CLOTH",
       "name": "棉布",
       "name_en": "cotton cloth",
+      "category": "MATERIAL",
+      "sell_price": 58
+    },
+    {
+      "code": "JUTE_CLOTH",
+      "name": "黄麻布",
+      "name_en": "Jute Cloth",
       "category": "MATERIAL",
       "sell_price": 58
     },
@@ -4336,6 +4658,13 @@
       "code": "BAMBOO_ROD",
       "name": "竹杆",
       "name_en": "bamboo rod",
+      "category": "MATERIAL",
+      "sell_price": 124
+    },
+    {
+      "code": "CYPRESS_ROD",
+      "name": "柏木杆",
+      "name_en": "Cypress Poles",
       "category": "MATERIAL",
       "sell_price": 124
     },
@@ -4431,9 +4760,23 @@
       "sell_price": 354
     },
     {
+      "code": "NANMU_BEAM",
+      "name": "楠木方",
+      "name_en": "Nanmu Beams",
+      "category": "MATERIAL",
+      "sell_price": 354
+    },
+    {
       "code": "RAMIE_CLOTH",
       "name": "夏布",
       "name_en": "ramie cloth",
+      "category": "MATERIAL",
+      "sell_price": 531
+    },
+    {
+      "code": "SISAL_CLOTH",
+      "name": "剑麻布",
+      "name_en": "Sisal Cloth",
       "category": "MATERIAL",
       "sell_price": 531
     },
@@ -4501,6 +4844,13 @@
       "sell_price": 944
     },
     {
+      "code": "GINKGO_BOARD",
+      "name": "银杏板",
+      "name_en": "Ginkgo Boards",
+      "category": "MATERIAL",
+      "sell_price": 944
+    },
+    {
       "code": "HUNTER_HOOD",
       "name": "猎人兜帽",
       "name_en": "hunter hood",
@@ -4515,6 +4865,13 @@
       }
     },
     {
+      "code": "DRAGON_HOOD",
+      "name": "龙须兜帽",
+      "name_en": "Dragon-beard Hood",
+      "category": "PRODUCT",
+      "sell_price": 4251
+    },
+    {
       "code": "WOOD_GOUGE",
       "name": "凿刃",
       "name_en": "wood gouge",
@@ -4527,6 +4884,13 @@
         "bp": 540,
         "minutes": 20
       }
+    },
+    {
+      "code": "FLUORITE_GOUGE",
+      "name": "萤石凿刃",
+      "name_en": "Fluorite Gouge",
+      "category": "PRODUCT",
+      "sell_price": 3416
     },
     {
       "code": "YAK_YOGURT",
@@ -4592,6 +4956,13 @@
       "sell_price": 256
     },
     {
+      "code": "LINDEN_BOARD",
+      "name": "椴木板",
+      "name_en": "Linden Boards",
+      "category": "MATERIAL",
+      "sell_price": 256
+    },
+    {
       "code": "GHEE_CANDY",
       "name": "酥糖",
       "name_en": "ghee candy",
@@ -4627,6 +4998,13 @@
       "sell_price": 5479
     },
     {
+      "code": "SANDAL_DOWEL",
+      "name": "檀木榫",
+      "name_en": "Sandalwood Dowels",
+      "category": "MATERIAL",
+      "sell_price": 5479
+    },
+    {
       "code": "TRAVEL_CAPE",
       "name": "行旅披肩",
       "name_en": "travel cape",
@@ -4641,6 +5019,13 @@
       }
     },
     {
+      "code": "SPIDER_CAPE",
+      "name": "蛛丝披肩",
+      "name_en": "Spider Cape",
+      "category": "PRODUCT",
+      "sell_price": 45017
+    },
+    {
       "code": "COLD_CHISEL",
       "name": "寒铁錾",
       "name_en": "cold chisel",
@@ -4653,6 +5038,13 @@
         "bp": 660,
         "minutes": 20
       }
+    },
+    {
+      "code": "OBSIDIAN_CHISEL",
+      "name": "黑曜錾",
+      "name_en": "Obsidian Chisel",
+      "category": "PRODUCT",
+      "sell_price": 40093
     },
     {
       "code": "DEER_CURD",
@@ -4718,6 +5110,13 @@
       "sell_price": 12844
     },
     {
+      "code": "GOLDEN_NANMU_BOARD",
+      "name": "金丝楠板",
+      "name_en": "Golden Nanmu Boards",
+      "category": "MATERIAL",
+      "sell_price": 12844
+    },
+    {
       "code": "SADDLE_BAG",
       "name": "驮袋",
       "name_en": "saddle bag",
@@ -4732,6 +5131,13 @@
       }
     },
     {
+      "code": "ICE_SADDLE_BAG",
+      "name": "冰蚕驮袋",
+      "name_en": "Ice Saddle Bag",
+      "category": "PRODUCT",
+      "sell_price": 163069
+    },
+    {
       "code": "LAMP_STAND",
       "name": "灯座",
       "name_en": "lamp stand",
@@ -4744,6 +5150,13 @@
         "bp": 720,
         "minutes": 20
       }
+    },
+    {
+      "code": "FROST_LAMP",
+      "name": "寒玉灯座",
+      "name_en": "Frost Lamp Stand",
+      "category": "PRODUCT",
+      "sell_price": 151620
     },
     {
       "code": "MARE_CHEESE",
@@ -4809,9 +5222,23 @@
       "sell_price": 28601
     },
     {
+      "code": "PURPLE_SANDAL_BLANK",
+      "name": "紫檀坯",
+      "name_en": "Zitan Blanks",
+      "category": "MATERIAL",
+      "sell_price": 28601
+    },
+    {
       "code": "LOTUS_SILK",
       "name": "藕丝绸",
       "name_en": "lotus silk",
+      "category": "MATERIAL",
+      "sell_price": 42831
+    },
+    {
+      "code": "HEAVEN_DAMASK",
+      "name": "九霄绫",
+      "name_en": "Nine-heaven Damask",
       "category": "MATERIAL",
       "sell_price": 42831
     },
@@ -4828,6 +5255,13 @@
         "bp": 780,
         "minutes": 20
       }
+    },
+    {
+      "code": "PRIMORDIAL_BEARING",
+      "name": "太初轴承",
+      "name_en": "Primordial Bearing",
+      "category": "PRODUCT",
+      "sell_price": 593916
     },
     {
       "code": "JADE_PUDDING",
@@ -5332,6 +5766,566 @@
       "name_en": "Bloodthirst Manual",
       "category": "BOOK",
       "sell_price": 0
+    },
+    {
+      "code": "CRUCIAN_PASTE",
+      "name": "鲫鱼酱",
+      "name_en": "Crucian Paste",
+      "category": "MATERIAL",
+      "sell_price": 49
+    },
+    {
+      "code": "CRUCIAN_FLOSS",
+      "name": "鲫鱼松",
+      "name_en": "Crucian Floss",
+      "category": "FOOD",
+      "sell_price": 100,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 450,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "MANDARIN_FILLET",
+      "name": "鳜鱼片",
+      "name_en": "Mandarin Fillet",
+      "category": "MATERIAL",
+      "sell_price": 168
+    },
+    {
+      "code": "MANDARIN_STRIPS",
+      "name": "炙鳜鱼条",
+      "name_en": "Grilled Mandarin Strips",
+      "category": "FOOD",
+      "sell_price": 344,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 550,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BLACK_CARP_SAUCE",
+      "name": "青鱼露",
+      "name_en": "Black Carp Sauce",
+      "category": "MATERIAL",
+      "sell_price": 477
+    },
+    {
+      "code": "BLACK_CARP_CRISPS",
+      "name": "青鱼酥",
+      "name_en": "Black Carp Crisps",
+      "category": "FOOD",
+      "sell_price": 973,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 650,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "COD_DRIED",
+      "name": "鳕鱼鲞",
+      "name_en": "Dried Cod",
+      "category": "MATERIAL",
+      "sell_price": 1261
+    },
+    {
+      "code": "COD_FLOSS",
+      "name": "鳕鱼松",
+      "name_en": "Cod Floss",
+      "category": "FOOD",
+      "sell_price": 2589,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 750,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BUTTERFLIED_SEA_BASS",
+      "name": "开背鲈鱼",
+      "name_en": "Split Sea Bass",
+      "category": "MATERIAL",
+      "sell_price": 3067
+    },
+    {
+      "code": "SEA_BASS_JELLY",
+      "name": "鲈鱼冻",
+      "name_en": "Sea Bass Jelly",
+      "category": "FOOD",
+      "sell_price": 6290,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 850,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "CURED_TUNA",
+      "name": "腌金枪",
+      "name_en": "Cured Tuna",
+      "category": "MATERIAL",
+      "sell_price": 7290
+    },
+    {
+      "code": "SMOKED_TUNA",
+      "name": "熏金枪脯",
+      "name_en": "Smoked Tuna",
+      "category": "FOOD",
+      "sell_price": 14941,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 950,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SAILFISH_FLAKES",
+      "name": "旗鱼丝",
+      "name_en": "Sailfish Flakes",
+      "category": "MATERIAL",
+      "sell_price": 17152
+    },
+    {
+      "code": "SAILFISH_WAFERS",
+      "name": "旗鱼薄脆",
+      "name_en": "Sailfish Wafers",
+      "category": "FOOD",
+      "sell_price": 35166,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 1050,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SPIRIT_EEL_ROE",
+      "name": "灵鳝籽",
+      "name_en": "Spirit Eel Roe",
+      "category": "MATERIAL",
+      "sell_price": 38157
+    },
+    {
+      "code": "CURED_SPIRIT_ROE",
+      "name": "盐渍灵鳝籽",
+      "name_en": "Salted Spirit Roe",
+      "category": "FOOD",
+      "sell_price": 78198,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 1150,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "OAT_FLOUR",
+      "name": "燕麦粉",
+      "name_en": "Oat Flour",
+      "category": "MATERIAL",
+      "sell_price": 49
+    },
+    {
+      "code": "OAT_CRISP",
+      "name": "燕麦酥",
+      "name_en": "Oat Crisp",
+      "category": "FOOD",
+      "sell_price": 100,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 450,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SORGHUM_FLOUR",
+      "name": "高粱粉",
+      "name_en": "Sorghum Flour",
+      "category": "MATERIAL",
+      "sell_price": 168
+    },
+    {
+      "code": "SORGHUM_CRACKER",
+      "name": "高粱锅巴",
+      "name_en": "Sorghum Cracker",
+      "category": "FOOD",
+      "sell_price": 344,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 550,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "JOB_EARS_GRITS",
+      "name": "薏米糁",
+      "name_en": "Job's Tears Grits",
+      "category": "MATERIAL",
+      "sell_price": 477
+    },
+    {
+      "code": "JOB_EARS_TEA",
+      "name": "薏米茶",
+      "name_en": "Job's Tears Tea",
+      "category": "DRINK",
+      "sell_price": 973,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 650,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "GORGON_FLOUR",
+      "name": "芡实粉",
+      "name_en": "Gorgon Flour",
+      "category": "MATERIAL",
+      "sell_price": 1261
+    },
+    {
+      "code": "GORGON_CAKE",
+      "name": "芡实糕",
+      "name_en": "Gorgon Cake",
+      "category": "FOOD",
+      "sell_price": 2589,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 750,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "GLUTINOUS_FLOUR",
+      "name": "糯米粉",
+      "name_en": "Glutinous Rice Flour",
+      "category": "MATERIAL",
+      "sell_price": 3067
+    },
+    {
+      "code": "GLUTINOUS_BALL",
+      "name": "糯米团",
+      "name_en": "Glutinous Rice Ball",
+      "category": "FOOD",
+      "sell_price": 6290,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 850,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "PROSO_OIL",
+      "name": "黍米油",
+      "name_en": "Proso Millet Oil",
+      "category": "MATERIAL",
+      "sell_price": 7290
+    },
+    {
+      "code": "PROSO_PASTRY",
+      "name": "黍米酥",
+      "name_en": "Proso Pastry",
+      "category": "FOOD",
+      "sell_price": 14941,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 950,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BLOOD_RICE_PASTE",
+      "name": "血糯酱",
+      "name_en": "Blood Rice Paste",
+      "category": "MATERIAL",
+      "sell_price": 17152
+    },
+    {
+      "code": "BLOOD_RICE_SOUP",
+      "name": "血糯糊",
+      "name_en": "Blood Rice Soup",
+      "category": "DRINK",
+      "sell_price": 35166,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 1050,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SPIRIT_RICE_FLOUR",
+      "name": "灵稻粉",
+      "name_en": "Spirit Rice Flour",
+      "category": "MATERIAL",
+      "sell_price": 38157
+    },
+    {
+      "code": "SPIRIT_RICE_CAKE",
+      "name": "灵稻饼",
+      "name_en": "Spirit Rice Cake",
+      "category": "FOOD",
+      "sell_price": 78198,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 1150,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SHEEP_FAT_GHEE",
+      "name": "羊脂酥",
+      "name_en": "Sheep Fat Ghee",
+      "category": "FOOD",
+      "sell_price": 39,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 600,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "SHEEP_MILK_TEA",
+      "name": "羊脂奶茶",
+      "name_en": "Sheep Ghee Tea",
+      "category": "DRINK",
+      "sell_price": 83,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "ROE_MILK_CURD",
+      "name": "狍乳酪",
+      "name_en": "Roe Milk Curd",
+      "category": "FOOD",
+      "sell_price": 130,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 420,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "AGED_ROE_CHEESE",
+      "name": "狍乳熟酪",
+      "name_en": "Aged Roe Cheese",
+      "category": "FOOD",
+      "sell_price": 428,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "REINDEER_CHEESE",
+      "name": "驯鹿酪",
+      "name_en": "Reindeer Cheese",
+      "category": "FOOD",
+      "sell_price": 354,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 480,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "REINDEER_CAKE",
+      "name": "驯鹿奶糕",
+      "name_en": "Reindeer Milk Cake",
+      "category": "FOOD",
+      "sell_price": 1169,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "ALPACA_CHEESE",
+      "name": "羊驼酪",
+      "name_en": "Alpaca Cheese",
+      "category": "FOOD",
+      "sell_price": 935,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 1000,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "ALPACA_YOGURT",
+      "name": "羊驼酸酪",
+      "name_en": "Alpaca Yogurt",
+      "category": "FOOD",
+      "sell_price": 1996,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 540,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "CAMEL_GHEE",
+      "name": "驼脂酥",
+      "name_en": "Camel Ghee",
+      "category": "FOOD",
+      "sell_price": 2272,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 1200,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "CAMEL_CANDY",
+      "name": "驼酥糖",
+      "name_en": "Camel Ghee Candy",
+      "category": "FOOD",
+      "sell_price": 4856,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 600,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "DEER_MARROW_CURD",
+      "name": "鹿髓酪",
+      "name_en": "Deer Marrow Curd",
+      "category": "FOOD",
+      "sell_price": 5479,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 660,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "DEER_MARROW_TEA",
+      "name": "鹿髓奶茶",
+      "name_en": "Deer Marrow Tea",
+      "category": "DRINK",
+      "sell_price": 11683,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "MINK_MILK_SKIN",
+      "name": "貂乳皮",
+      "name_en": "Mink Milk Skin",
+      "category": "FOOD",
+      "sell_price": 12762,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 900,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "MINK_MILK_ROLL",
+      "name": "貂乳奶卷",
+      "name_en": "Mink Milk Roll",
+      "category": "FOOD",
+      "sell_price": 27246,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 720,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "PHOENIX_MARROW_MILK",
+      "name": "凤髓乳",
+      "name_en": "Phoenix Marrow Milk",
+      "category": "DRINK",
+      "sell_price": 28601,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 1000,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "PHOENIX_JADE_JELLY",
+      "name": "凤髓玉冻",
+      "name_en": "Phoenix Jade Jelly",
+      "category": "FOOD",
+      "sell_price": 61038,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 780,
+        "minutes": 20
+      },
+      "carry": true
     }
   ],
   "_rebalance": 1

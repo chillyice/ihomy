@@ -30,7 +30,21 @@
           <el-button size="small" :type="blessed ? 'primary' : 'default'" plain :loading="blessLoading" @click="toggleBless">
             {{ $t(blessed ? 'schedule.detail.blessed' : 'schedule.detail.bless') }}
           </el-button>
-          <span v-if="blessCount > 0" class="bless-count">{{ $t('schedule.detail.blessCount', { n: blessCount }) }}</span>
+          <el-popover v-if="blessCount > 0 && !readOnly" trigger="click" width="240" @show="loadBlessers">
+            <template #reference>
+              <span class="bless-count bless-count-btn">{{ $t('schedule.detail.blessCount', { n: blessCount }) }}</span>
+            </template>
+            <div v-loading="blessersLoading" class="blesser-list">
+              <div v-for="(b, i) in blessers" :key="i" class="blesser-row">
+                <span class="blesser-name">{{ b.memberName || b.alias || b.familyName || '—' }}</span>
+                <span class="blesser-time">{{ formatRelativeTime(t, b.createdAt) }}</span>
+              </div>
+              <div v-if="!blessersLoading && !blessers.length" class="empty-hint">
+                {{ $t('schedule.detail.noBless') }}
+              </div>
+            </div>
+          </el-popover>
+          <span v-else-if="blessCount > 0" class="bless-count">{{ $t('schedule.detail.blessCount', { n: blessCount }) }}</span>
           <el-button v-if="!readOnly" size="small" plain @click="wishOpen = true">{{ $t('schedule.detail.addWish') }}</el-button>
         </div>
       </template>
@@ -111,6 +125,7 @@ import { ElMessage } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { likeApi, planApi } from '@/api'
 import { classify } from '@/utils/scheduleType'
+import { formatRelativeTime } from '@/utils/datetime'
 import { useUserStore } from '@/stores/user'
 import AddToWishDialog from '@/components/wish/AddToWishDialog.vue'
 
@@ -172,10 +187,13 @@ const detailDescription = computed(() => props.record?.description || props.reco
 const blessed = ref(false)
 const blessCount = ref(0)
 const blessLoading = ref(false)
+const blessers = ref([])
+const blessersLoading = ref(false)
 
 const loadBless = async () => {
   blessed.value = false
   blessCount.value = 0
+  blessers.value = []
   if (!isLoggedIn.value || props.kind !== 'ANNIVERSARY' || !props.record?.id) return
   try {
     const data = await likeApi.state('anniversary', props.record.id)
@@ -183,6 +201,19 @@ const loadBless = async () => {
     blessCount.value = Number(data?.likeCount) || 0
   } catch {
     // 状态取不到不影响查看详情,按钮仍可点(点后再校验)
+  }
+}
+
+// 谁送了祝福:只对内容所属家庭开放(接收方只看到总条数)
+const loadBlessers = async () => {
+  if (!props.record?.id || readOnly.value) return
+  blessersLoading.value = true
+  try {
+    blessers.value = (await likeApi.list('anniversary', props.record.id)) || []
+  } catch {
+    blessers.value = []
+  } finally {
+    blessersLoading.value = false
   }
 }
 
@@ -273,6 +304,36 @@ const removeTask = async (task) => {
 }
 .bless-count {
   font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.bless-count-btn {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.blesser-list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.blesser-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+}
+.blesser-row:last-child {
+  border-bottom: none;
+}
+.blesser-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blesser-time {
+  flex-shrink: 0;
   color: var(--color-text-secondary);
 }
 .shared-tip {

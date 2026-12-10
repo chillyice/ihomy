@@ -118,7 +118,10 @@ async function onClick(n) {
   else if (n.contentType === 'diary') router.push('/diary')
   else if (n.contentType === 'photo' && n.contentId) router.push('/album')
   else if (n.contentType === 'item') router.push('/kitchen/ingredients')
-  else if (n.contentType === 'reminder' || n.contentType === 'anniversary') {
+  // 祝福通知落到对方的纪念日详情(仅内容所属家庭能看)
+  else if (n.type === 'bless' && n.contentId) {
+    router.push({ path: '/plan', query: { kind: 'ANNIVERSARY', id: n.contentId } })
+  } else if (n.contentType === 'reminder' || n.contentType === 'anniversary') {
     const day = n.createdAt ? String(n.createdAt).slice(0, 10) : todayString()
     router.push({ path: '/plan', query: { date: day } })
   }

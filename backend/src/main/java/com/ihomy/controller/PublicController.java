@@ -256,8 +256,9 @@ public class PublicController {
             data.put("photos", resolvePhotoUrls(photoMapper.selectLatestPublicByFamily(familyId, 20)));
         }
         // 统计(成员数 + 近期纪念日)与成员视图同源:非成员分支只可能落在 is_public=1 的公开家庭
-        // (上面已校验),成员数与倒计时本就是公开家庭对外展示的一部分,返回它首页卡片对访客才不空
-        data.put("stats", homeStatsService.getStats(familyId));
+        // (上面已校验),成员数与倒计时本就是公开家庭对外展示的一部分,返回它首页卡片对访客才不空。
+        // 分享来的纪念日只对登录成员计入(游客视图不带别人家的数据)。
+        data.put("stats", homeStatsService.getStats(familyId, member));
         return data;
     }
 

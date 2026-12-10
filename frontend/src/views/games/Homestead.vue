@@ -331,7 +331,7 @@
               v-if="section === 'craft'"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText, queueFull }"
+              v-bind="{ busy, craftTool, craftGear, craftGem, gemRows, research, researchGear, etaText, queueFull }"
             />
             <TextMode
               v-else-if="textMode"
@@ -444,6 +444,7 @@
               carryables,
               compact,
               confirmAscend,
+              confirmMerge,
               craftWorkHand,
               crownMeta,
               crownSet,
@@ -456,18 +457,24 @@
               gearSchools,
               gearInstRows,
               gearRows,
+              gemRows,
               createLoadout,
               loadoutFree,
               loadoutMax,
               loadoutNames,
               loadoutNext,
               loadoutRows,
+              mergePanel,
+              mergePartners,
+              mergePick,
               offhandRows,
               openAscend,
+              openMerge,
               openGearStats,
               packCarry,
               power,
               refineGear,
+              removeGem,
               rerollCostText,
               rerollGear,
               saveLoadout,
@@ -475,12 +482,14 @@
               sellGear,
               sellTotal: gearSellable,
               setLoadoutName,
+              socketGem,
               setRows,
               skills: skillRows,
               slotRows,
               statSheet,
               statsLoading,
               toggleLock,
+              toggleMergePartner,
               togglePad,
               toolRows,
               unpackCarry,
@@ -494,6 +503,7 @@
             v-model:filter-family="filterFamily"
             v-model:filter-school="filterSchool"
             v-model:ascend-panel="ascendPanel"
+            v-model:merge-panel="mergePanel"
             @enhance="openGearEnhance"
             @inspect="inspectItem"
           />
@@ -798,8 +808,15 @@ const {
   togglePad,
   ascendCostText,
   confirmAscend,
+  mergePanel,
+  mergePick,
+  mergePartners,
+  openMerge,
+  toggleMergePartner,
+  confirmMerge,
   enhanceFocus,
   craftRows,
+  gemRows,
   research,
   researchGear,
   buildingRows,
@@ -879,6 +896,9 @@ const {
   toggleLock,
   rerollGear,
   refineGear,
+  craftGem,
+  socketGem,
+  removeGem,
   crownSet,
   autoWear,
   saveLoadout,
@@ -2363,6 +2383,55 @@ watch([activeSkill, pane, textMode], () => {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 2px;
+}
+/* 宝石槽:空槽虚线、已镶实心描边;点已镶的取下,点空槽拉开候选 */
+.hs-gems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.hs-gems-label {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.hs-gems-note {
+  flex-basis: 100%;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+.hs-gem {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 22px;
+  padding: 0 7px;
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+.hs-gem i {
+  font-style: normal;
+}
+.hs-gem small {
+  font-size: 9px;
+  opacity: 0.7;
+}
+.hs-gem.is-filled,
+.hs-gem.is-open {
+  border-style: solid;
+  border-color: var(--gs-accent);
+}
+.hs-gem.is-filled {
+  color: var(--color-text-primary);
+}
+.hs-gem-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 /* 成功率是中性信息,不沿用缺料的红色 */
 .hs-inst-cost em.hs-rate {

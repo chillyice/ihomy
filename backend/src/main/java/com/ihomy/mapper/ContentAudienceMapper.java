@@ -40,4 +40,7 @@ public interface ContentAudienceMapper extends BaseMapper<ContentAudience> {
 
     /** 某家庭分享出去、仍然有效的条目数(家庭设置里的「本月分享」) */
     long countByOwner(@Param("ownerFamilyId") Long ownerFamilyId);
+
+    /** 接收家庭视角:别人分享给我家的条目按内容类型计数(「分享给我的」聚合入口) */
+    List<Map<String, Object>> countReceivedByType(@Param("targetId") Long targetId);
 }

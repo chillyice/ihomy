@@ -2302,6 +2302,33 @@
       ]
     },
     {
+      "code": "MAKE_NANMU_SHELF",
+      "skill": "CRAFT",
+      "name": "拼楠木架",
+      "name_en": "Joint a Nanmu Frame",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "NANMU_BEAM",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "NANMU_SHELF",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_REDWOOD_VENEER",
       "skill": "CRAFT",
       "name": "制红杉薄片",
@@ -2349,6 +2376,33 @@
       "yields": [
         {
           "item": "REDWOOD_CABINET",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_GINKGO_CABINET",
+      "skill": "CRAFT",
+      "name": "打银杏柜",
+      "name_en": "Build a Ginkgo Cabinet",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "GINKGO_BOARD",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "GINKGO_CABINET",
           "qty": 6
         }
       ],
@@ -2422,6 +2476,33 @@
       ]
     },
     {
+      "code": "MAKE_LINDEN_SHELF",
+      "skill": "CRAFT",
+      "name": "削椴木架",
+      "name_en": "Carve a Linden Shelf",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "LINDEN_BOARD",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "LINDEN_SHELF",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_BOXWOOD_DOWEL",
       "skill": "CRAFT",
       "name": "制黄杨木榫",
@@ -2473,6 +2554,37 @@
       "yields": [
         {
           "item": "SANDALWOOD_SCREEN",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        },
+        {
+          "item": "MASTER_WORK_BOX",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SANDAL_SCREEN",
+      "skill": "CRAFT",
+      "name": "拼檀木屏",
+      "name_en": "Build a Sandalwood Screen",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "SANDAL_DOWEL",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "SANDAL_SCREEN",
           "qty": 7
         }
       ],
@@ -2554,6 +2666,37 @@
       ]
     },
     {
+      "code": "MAKE_GOLDEN_NANMU_BOX",
+      "skill": "CRAFT",
+      "name": "打金丝楠匣",
+      "name_en": "Build a Golden Nanmu Box",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "GOLDEN_NANMU_BOARD",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "GOLDEN_NANMU_BOX",
+          "qty": 9
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        },
+        {
+          "item": "MASTER_WORK_BOX",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_ROSEWOOD_BLOCK",
       "skill": "CRAFT",
       "name": "制花梨木坯",
@@ -2605,6 +2748,37 @@
       "yields": [
         {
           "item": "LU_BAN_LOCK",
+          "qty": 11
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        },
+        {
+          "item": "MASTER_WORK_BOX",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PURPLE_SANDAL_LOCK",
+      "skill": "CRAFT",
+      "name": "解紫檀锁",
+      "name_en": "Solve a Zitan Lock",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "PURPLE_SANDAL_BLANK",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "PURPLE_SANDAL_LOCK",
           "qty": 11
         }
       ],
@@ -7988,6 +8162,33 @@
       ]
     },
     {
+      "code": "MAKE_SISAL_SHIRT",
+      "skill": "SEWING",
+      "name": "缝剑麻短衫",
+      "name_en": "Make Sisal Shirt",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "SISAL_CLOTH",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "SISAL_SHIRT",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "WEAVE_BROCADE",
       "skill": "SEWING",
       "name": "绣云锦",
@@ -8035,6 +8236,33 @@
       "yields": [
         {
           "item": "HUNTER_HOOD",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_DRAGON_HOOD",
+      "skill": "SEWING",
+      "name": "制龙须兜帽",
+      "name_en": "Make Dragon-beard Hood",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "DRAGON_BROCADE",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRAGON_HOOD",
           "qty": 6
         }
       ],
@@ -8104,6 +8332,33 @@
       ]
     },
     {
+      "code": "MAKE_QINGMA_PAPER",
+      "skill": "SEWING",
+      "name": "制苘麻符纸",
+      "name_en": "Make Qingma Talisman Paper",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "QINGMA_SILK",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "QINGMA_PAPER",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CUT_MERMAID_SILK",
       "skill": "SEWING",
       "name": "裁鲛绡",
@@ -8159,6 +8414,37 @@
       "yields": [
         {
           "item": "TRAVEL_CAPE",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SPIDER_CAPE",
+      "skill": "SEWING",
+      "name": "制蛛丝披肩",
+      "name_en": "Make Spider Cape",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "SPIDER_GAUZE",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "SPIDER_CAPE",
           "qty": 8
         }
       ],
@@ -8244,6 +8530,37 @@
       ]
     },
     {
+      "code": "MAKE_ICE_SADDLE_BAG",
+      "skill": "SEWING",
+      "name": "制冰蚕驮袋",
+      "name_en": "Make Ice Saddle Bag",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "ICE_SATIN",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "ICE_SADDLE_BAG",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_LOTUS_SILK",
       "skill": "SEWING",
       "name": "制藕丝绸",
@@ -8299,6 +8616,37 @@
       "yields": [
         {
           "item": "SILKWORM_ROBE",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_HEAVEN_ROBE",
+      "skill": "SEWING",
+      "name": "缝九霄羽衣",
+      "name_en": "Make Nine-heaven Robe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "HEAVEN_DAMASK",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "HEAVEN_ROBE",
           "qty": 6
         }
       ],
@@ -8608,6 +8956,33 @@
       ]
     },
     {
+      "code": "MAKE_OPAL_CLASP",
+      "skill": "SMITH",
+      "name": "锻蛋白扣件",
+      "name_en": "Make Opal Clasp",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "OPAL_PASTE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "OPAL_CLASP",
+          "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "FORGE_STAR_STEEL",
       "skill": "SMITH",
       "name": "锻星纹钢",
@@ -8659,6 +9034,33 @@
       "yields": [
         {
           "item": "WOOD_GOUGE",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_FLUORITE_GOUGE",
+      "skill": "SMITH",
+      "name": "制萤石凿刃",
+      "name_en": "Make Fluorite Gouge",
+      "level": 50,
+      "seconds": 40,
+      "xp": 270,
+      "inputs": [
+        {
+          "item": "FLUORITE_STEEL",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "FLUORITE_GOUGE",
           "qty": 6
         }
       ],
@@ -8736,6 +9138,33 @@
       ]
     },
     {
+      "code": "MAKE_TOURMALINE_STONE",
+      "skill": "SMITH",
+      "name": "制碧玺淬石",
+      "name_en": "Make Tourmaline Quench Stone",
+      "level": 62,
+      "seconds": 52,
+      "xp": 421,
+      "inputs": [
+        {
+          "item": "TOURMALINE_IRON",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "TOURMALINE_STONE",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "TEMPER_COLD_IRON",
       "skill": "SMITH",
       "name": "淬寒铁",
@@ -8795,6 +9224,37 @@
       "yields": [
         {
           "item": "COLD_CHISEL",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_OBSIDIAN_CHISEL",
+      "skill": "SMITH",
+      "name": "制黑曜錾",
+      "name_en": "Make Obsidian Chisel",
+      "level": 75,
+      "seconds": 66,
+      "xp": 624,
+      "inputs": [
+        {
+          "item": "OBSIDIAN_IRON",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "OBSIDIAN_CHISEL",
           "qty": 7
         }
       ],
@@ -8884,6 +9344,37 @@
       ]
     },
     {
+      "code": "MAKE_FROST_LAMP",
+      "skill": "SMITH",
+      "name": "制寒玉灯座",
+      "name_en": "Make Frost Lamp Stand",
+      "level": 88,
+      "seconds": 82,
+      "xp": 886,
+      "inputs": [
+        {
+          "item": "FROST_CORE",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "FROST_LAMP",
+          "qty": 9
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CAST_HEAVEN_STONE",
       "skill": "SMITH",
       "name": "铸天工石",
@@ -8943,6 +9434,37 @@
       "yields": [
         {
           "item": "STAR_BEARING",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PRIMORDIAL_BEARING",
+      "skill": "SMITH",
+      "name": "制太初轴承",
+      "name_en": "Make Primordial Bearing",
+      "level": 100,
+      "seconds": 100,
+      "xp": 1270,
+      "inputs": [
+        {
+          "item": "PRIMORDIAL_HEAVEN",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "PRIMORDIAL_BEARING",
           "qty": 6
         }
       ],
@@ -9955,6 +10477,654 @@
         },
         {
           "item": "MILLENNIUM_EBONY",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_CRUCIAN_FLOSS",
+      "skill": "FISHERY",
+      "name": "制鲫鱼松",
+      "name_en": "Prepare Crucian Floss",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "CRUCIAN_PASTE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "CRUCIAN_FLOSS",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "MAKE_MANDARIN_STRIPS",
+      "skill": "FISHERY",
+      "name": "制炙鳜鱼条",
+      "name_en": "Prepare Grilled Mandarin Strips",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "MANDARIN_FILLET",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "MANDARIN_STRIPS",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BLACK_CARP_CRISPS",
+      "skill": "FISHERY",
+      "name": "制青鱼酥",
+      "name_en": "Prepare Black Carp Crisps",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "BLACK_CARP_SAUCE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "BLACK_CARP_CRISPS",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_COD_FLOSS",
+      "skill": "FISHERY",
+      "name": "制鳕鱼松",
+      "name_en": "Prepare Cod Floss",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "COD_DRIED",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "COD_FLOSS",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SEA_BASS_JELLY",
+      "skill": "FISHERY",
+      "name": "制鲈鱼冻",
+      "name_en": "Prepare Sea Bass Jelly",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "BUTTERFLIED_SEA_BASS",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "SEA_BASS_JELLY",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SMOKED_TUNA",
+      "skill": "FISHERY",
+      "name": "制熏金枪脯",
+      "name_en": "Prepare Smoked Tuna",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "CURED_TUNA",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "SMOKED_TUNA",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        },
+        {
+          "item": "STURGEON_ROE_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SAILFISH_WAFERS",
+      "skill": "FISHERY",
+      "name": "制旗鱼薄脆",
+      "name_en": "Prepare Sailfish Wafers",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "SAILFISH_FLAKES",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "SAILFISH_WAFERS",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        },
+        {
+          "item": "STURGEON_ROE_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_CURED_SPIRIT_ROE",
+      "skill": "FISHERY",
+      "name": "制盐渍灵鳝籽",
+      "name_en": "Prepare Salted Spirit Roe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "SPIRIT_EEL_ROE",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "CURED_SPIRIT_ROE",
+          "qty": 11
+        }
+      ],
+      "rares": [
+        {
+          "item": "FISH_MAW",
+          "qty": 1
+        },
+        {
+          "item": "STURGEON_ROE_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_OAT_CRISP",
+      "skill": "MILL",
+      "name": "制燕麦酥",
+      "name_en": "Prepare Oat Crisp",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "OAT_FLOUR",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "OAT_CRISP",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SORGHUM_CRACKER",
+      "skill": "MILL",
+      "name": "制高粱锅巴",
+      "name_en": "Prepare Sorghum Cracker",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "SORGHUM_FLOUR",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "SORGHUM_CRACKER",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "MAKE_JOB_EARS_TEA",
+      "skill": "MILL",
+      "name": "制薏米茶",
+      "name_en": "Prepare Job's Tears Tea",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "JOB_EARS_GRITS",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "JOB_EARS_TEA",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_GORGON_CAKE",
+      "skill": "MILL",
+      "name": "制芡实糕",
+      "name_en": "Prepare Gorgon Cake",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "GORGON_FLOUR",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "GORGON_CAKE",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_GLUTINOUS_BALL",
+      "skill": "MILL",
+      "name": "制糯米团",
+      "name_en": "Prepare Glutinous Rice Ball",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "GLUTINOUS_FLOUR",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "GLUTINOUS_BALL",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PROSO_PASTRY",
+      "skill": "MILL",
+      "name": "制黍米酥",
+      "name_en": "Prepare Proso Pastry",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "PROSO_OIL",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "PROSO_PASTRY",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        },
+        {
+          "item": "GOLDEN_WHEAT_EAR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_BLOOD_RICE_SOUP",
+      "skill": "MILL",
+      "name": "制血糯糊",
+      "name_en": "Prepare Blood Rice Soup",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "BLOOD_RICE_PASTE",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "BLOOD_RICE_SOUP",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        },
+        {
+          "item": "GOLDEN_WHEAT_EAR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SPIRIT_RICE_CAKE",
+      "skill": "MILL",
+      "name": "制灵稻饼",
+      "name_en": "Prepare Spirit Rice Cake",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "SPIRIT_RICE_FLOUR",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "SPIRIT_RICE_CAKE",
+          "qty": 11
+        }
+      ],
+      "rares": [
+        {
+          "item": "WHEAT_GERM_OIL",
+          "qty": 1
+        },
+        {
+          "item": "GOLDEN_WHEAT_EAR",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SHEEP_MILK_TEA",
+      "skill": "DAIRY",
+      "name": "制羊脂奶茶",
+      "name_en": "Prepare Sheep Ghee Tea",
+      "level": 13,
+      "seconds": 8,
+      "xp": 17,
+      "inputs": [
+        {
+          "item": "SHEEP_FAT_GHEE",
+          "qty": 3
+        }
+      ],
+      "yields": [
+        {
+          "item": "SHEEP_MILK_TEA",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "MAKE_AGED_ROE_CHEESE",
+      "skill": "DAIRY",
+      "name": "制狍乳熟酪",
+      "name_en": "Prepare Aged Roe Cheese",
+      "level": 25,
+      "seconds": 12,
+      "xp": 33,
+      "inputs": [
+        {
+          "item": "ROE_MILK_CURD",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "AGED_ROE_CHEESE",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "MAKE_REINDEER_CAKE",
+      "skill": "DAIRY",
+      "name": "制驯鹿奶糕",
+      "name_en": "Prepare Reindeer Milk Cake",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "REINDEER_CHEESE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "REINDEER_CAKE",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_ALPACA_YOGURT",
+      "skill": "DAIRY",
+      "name": "制羊驼酸酪",
+      "name_en": "Prepare Alpaca Yogurt",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "ALPACA_CHEESE",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "ALPACA_YOGURT",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_CAMEL_CANDY",
+      "skill": "DAIRY",
+      "name": "制驼酥糖",
+      "name_en": "Prepare Camel Ghee Candy",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "CAMEL_GHEE",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "CAMEL_CANDY",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_DEER_MARROW_TEA",
+      "skill": "DAIRY",
+      "name": "制鹿髓奶茶",
+      "name_en": "Prepare Deer Marrow Tea",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "DEER_MARROW_CURD",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "DEER_MARROW_TEA",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        },
+        {
+          "item": "SNOW_MILK_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_MINK_MILK_ROLL",
+      "skill": "DAIRY",
+      "name": "制貂乳奶卷",
+      "name_en": "Prepare Mink Milk Roll",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "MINK_MILK_SKIN",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "MINK_MILK_ROLL",
+          "qty": 9
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        },
+        {
+          "item": "SNOW_MILK_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PHOENIX_JADE_JELLY",
+      "skill": "DAIRY",
+      "name": "制凤髓玉冻",
+      "name_en": "Prepare Phoenix Jade Jelly",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "PHOENIX_MARROW_MILK",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "PHOENIX_JADE_JELLY",
+          "qty": 11
+        }
+      ],
+      "rares": [
+        {
+          "item": "MILK_GOLD",
+          "qty": 1
+        },
+        {
+          "item": "SNOW_MILK_CRYSTAL",
           "qty": 1
         }
       ]

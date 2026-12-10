@@ -38,7 +38,9 @@ import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.EnhanceDef;
 import com.ihomy.homestead.content.ExpeditionDef;
+import com.ihomy.homestead.content.GearMergeDef;
 import com.ihomy.homestead.content.GearSetDef;
+import com.ihomy.homestead.content.GemDef;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.content.ItemDef;
 import com.ihomy.homestead.content.QuestDef;
@@ -56,6 +58,7 @@ import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.homestead.core.HomesteadFormation;
 import com.ihomy.homestead.core.HomesteadGearValue;
+import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadDuel;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadVitals;
@@ -64,6 +67,7 @@ import com.ihomy.homestead.core.HomesteadDungeon;
 import com.ihomy.homestead.core.HomesteadIndex;
 import com.ihomy.homestead.core.HomesteadLoot;
 import com.ihomy.homestead.core.HomesteadMarket;
+import com.ihomy.homestead.core.HomesteadMerge;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
@@ -982,6 +986,100 @@ public class HomesteadService {
     }
 
     /**
+     * 打造宝石:成品是背包物品(不是实例),同一蓝本可以反复打造。
+     * 一阶吃本门技能精华,二至四阶固定吃 3 件同族低一阶;读条复用 GEAR 服务,
+     * 档位取 2×阶−1(10/20/40/75 秒),吃「制造」这门手艺的等级与速度加成。
+     */
+    @Transactional
+    public Map<String, Object> craftGem(Long userId, Long familyId, String gemCode, int qty,
+                                        boolean queued, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        GemDef gem = content.gem(gemCode);
+        if (gem == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这种宝石");
+        }
+        if (pending(profile, "CRAFT", gemCode)) return snapshot(profile, settle);
+        if (serviceBusy(profile, HomesteadServiceTime.GEAR, gemCode)) return snapshot(profile, settle);
+        if (allowOp(userId, opId)) {
+            var cost = craftSaving(profile, GEM_CRAFT_SKILL, gem.craft().coins(), gemMaterials(gem));
+            checkCost(profile, cost.coins(), cost.materials());
+            int band = gemBand(gem);
+            submitService(profile, HomesteadServiceTime.GEAR, gemCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
+                    craftPerMs(profile, HomesteadServiceTime.GEAR, band, HomesteadTier.LEVELS.get(band - 1),
+                            GEM_CRAFT_SKILL), Map.of(), queued);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 镶宝石:背包移入槽位,即时免费。槽位数与单槽上限按蓝本档位推导(见 {@link HomesteadGems}),
+     * 高阶槽可以镶低阶宝石,反过来不行;行囊件与任务件不吃宝石,直接拒绝。
+     */
+    @Transactional
+    public Map<String, Object> socketGem(Long userId, Long familyId, Long gearId, String gemCode, int slot,
+                                         String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        HomesteadGear row = requireGear(profile, gearId);
+        EquipmentDef def = requireGearDef(row);
+        GemDef gem = content.gem(gemCode);
+        if (gem == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这种宝石");
+        }
+        int tier = HomesteadTier.of(def.requireLevel());
+        int slots = gemSlots(def);
+        if (slots <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件装备还没有宝石槽");
+        }
+        if (slot < 0 || slot >= slots) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这个槽位");
+        }
+        if (gem.tier() > HomesteadGems.maxTier(tier)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这个槽位镶不了这一阶的宝石");
+        }
+        List<String> held = HomesteadGems.parse(row.getGems(), slots);
+        if (!held.get(slot).isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这个槽位已经有宝石了");
+        }
+        if (itemQty(profile, gemCode) <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "背包里没有这颗宝石");
+        }
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), Map.of(gemCode, 1L));
+            held.set(slot, gemCode);
+            row.setGems(HomesteadGems.write(held));
+            gearMapper.updateById(row);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /** 取下宝石:原槽位清空、宝石退回背包;空槽与越界槽位直接拒绝 */
+    @Transactional
+    public Map<String, Object> removeGem(Long userId, Long familyId, Long gearId, int slot, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        HomesteadGear row = requireGear(profile, gearId);
+        EquipmentDef def = requireGearDef(row);
+        int slots = gemSlots(def);
+        if (slots <= 0 || slot < 0 || slot >= slots) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这个槽位");
+        }
+        List<String> held = HomesteadGems.parse(row.getGems(), slots);
+        String code = held.get(slot);
+        if (code.isEmpty()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这个槽位是空的");
+        }
+        if (allowOp(userId, opId)) {
+            held.set(slot, "");
+            row.setGems(HomesteadGems.write(held));
+            gearMapper.updateById(row);
+            applyItems(profile, Map.of(code, 1L), Map.of());
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
      * 强化装备一手:开工后按件计时，完成时才掷点与扣费。
      * 成功率 = enhance.json 曲线 + 1%×(品质档−1) + 0.5%×本门场地等级,失败归零;
      * 带护符(charm=true 且背包有)失败只掉 1 级。掷点序号落 enhance_stat,失败也 +1。
@@ -1502,6 +1600,8 @@ public class HomesteadService {
         }
         long price = gearSellPrice(bonusOf(profile, null), row, def);
         if (allowOp(userId, opId)) {
+            // 卖掉的装备上的宝石照样退回背包,不让卖件把石头一起收走
+            returnGems(profile, row);
             gearMapper.deleteById(row.getId());
             profile.gear.remove(row);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + price));
@@ -1755,6 +1855,70 @@ public class HomesteadService {
                 profile.gear.remove(pad);
             }
             startProject(profile, "ASCEND", gearId.toString(), index + 1, cost.days());
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 合并同格两件材质版(计划 §3.4.1):主材版 + 特产版 → 第三件独立蓝本(source=MERGE)。
+     * 确定性成功、不占排队;消耗两件实例与配方材料/铜钱,宝石退回背包,
+     * 品质取高、强化取较高一件的 70%(向下取整),词缀与精炼不继承。
+     * 产物蓝本不再参与合并(它只出现在配方产物侧,不构成配对键)。
+     */
+    @Transactional
+    public Map<String, Object> mergeGear(Long userId, Long familyId, Long gearId, Long withGearId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (gearId == null || withGearId == null || gearId.equals(withGearId)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "合并要选两件不同的装备");
+        }
+        List<HomesteadGear> inputs = new ArrayList<>();
+        for (Long id : List.of(gearId, withGearId)) {
+            HomesteadGear row = requireGear(profile, id);
+            if (nzInt(row.getLocked()) > 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "有装备锁着呢,先解锁再合并");
+            }
+            if (wornSlotOf(profile, row.getId()) != null) {
+                throw new BizException(ResultCode.BAD_REQUEST, "先把两件都脱下来再合并");
+            }
+            if (row.getAffixes() != null && !row.getAffixes().isBlank()) {
+                throw new BizException(ResultCode.BAD_REQUEST, "带词缀的装备不能合并,先重铸掉词缀");
+            }
+            inputs.add(row);
+        }
+        EquipmentDef left = requireGearDef(inputs.get(0));
+        EquipmentDef right = requireGearDef(inputs.get(1));
+        if (!HomesteadConst.SOURCE_CRAFT.equals(left.source()) || !HomesteadConst.SOURCE_CRAFT.equals(right.source())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "只有同格的主材版与特产版才能合并");
+        }
+        GearMergeDef recipe = content.mergeRecipeOfPair(left.code(), right.code());
+        if (recipe == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这两件不是同一格的主材版与特产版");
+        }
+        EquipmentDef product = content.gear(recipe.code());
+        if (product == null || !HomesteadConst.SOURCE_MERGE.equals(product.source())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "合并蓝图不在图鉴里");
+        }
+        List<ActionDef.ItemAmount> cost = new ArrayList<>(recipe.materials());
+        cost.addAll(recipe.advanced());
+        Map<String, Long> need = checkCost(profile, recipe.coins(), cost);
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), need);
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - recipe.coins()));
+            String quality = HomesteadMerge.higherQuality(qualityOf(inputs.get(0)), qualityOf(inputs.get(1)),
+                    content.rarities());
+            int enhance = HomesteadMerge.enhance(nzInt(inputs.get(0).getEnhance()), nzInt(inputs.get(1).getEnhance()));
+            for (HomesteadGear row : inputs) {
+                returnGems(profile, row);
+                gearMapper.deleteById(row.getId());
+                profile.gear.remove(row);
+            }
+            HomesteadGear made = insertGear(profile, userId, new HomesteadLoot.Instance(recipe.code(), quality, ""));
+            if (enhance > 0) {
+                made.setEnhance(enhance);
+                gearMapper.updateById(made);
+            }
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -3809,6 +3973,53 @@ public class HomesteadService {
         return HomesteadTier.equipmentBand(def == null ? 1 : def.requireLevel());
     }
 
+    /** 宝石合成手艺:走「制造」线,只影响读条与经验 */
+    private static final String GEM_CRAFT_SKILL = "CRAFT";
+
+    /** 宝石阶(1–4)映射到 GEAR 工艺档 1/3/5/7(10/20/40/75 秒) */
+    private static int gemBand(GemDef gem) {
+        return Math.clamp(2 * gem.tier() - 1, 1, 9);
+    }
+
+    /** 宝石槽数:行囊件与任务件不吃宝石,一律 0 */
+    private int gemSlots(EquipmentDef def) {
+        if (def == null || isCarryGear(def) || HomesteadConst.SOURCE_TASK.equals(def.source())) {
+            return 0;
+        }
+        return HomesteadGems.slots(HomesteadTier.of(def.requireLevel()));
+    }
+
+    /** 宝石配方总料(常规素材 + 低阶宝石,后者同样按物品扣) */
+    private static List<ActionDef.ItemAmount> gemMaterials(GemDef gem) {
+        List<ActionDef.ItemAmount> out = new ArrayList<>(gem.craft().materials());
+        for (GemDef.GemAmount input : gem.craft().gems()) {
+            out.add(ActionDef.ItemAmount.of(input.code(), Math.max(1L, input.qty())));
+        }
+        return out;
+    }
+
+    /** 这件装备上镶着的宝石(离手退回背包用;不按当前槽位裁剪,免得档位变化丢石头) */
+    private Map<String, Long> heldGems(HomesteadGear row) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        if (row == null || row.getGems() == null || row.getGems().isBlank()) {
+            return out;
+        }
+        for (String code : row.getGems().split(",", -1)) {
+            if (code != null && !code.isBlank()) {
+                out.merge(code.trim(), 1L, Long::sum);
+            }
+        }
+        return out;
+    }
+
+    /** 装备离手(传承喂料 / 分解 / 卖出)时宝石退回背包,避免玩家误丢 */
+    private void returnGems(Profile profile, HomesteadGear row) {
+        Map<String, Long> back = heldGems(row);
+        if (!back.isEmpty()) {
+            applyItems(profile, back, Map.of());
+        }
+    }
+
     private static int craftDays(int band) {
         return switch (band) { case 5 -> 3; case 7 -> 7; case 9 -> 14; default -> 0; };
     }
@@ -5766,6 +5977,10 @@ public class HomesteadService {
     /** 装备打造:一件一实例,按件扣料并入包;工艺没解锁、缺料或缺传承料即停 */
     private JobOutcome craftGearUnits(Profile profile, ServiceJob job, int units, Map<String, Object> summary) {
         String gearCode = job.target();
+        GemDef gem = gearCode == null ? null : content.gem(gearCode);
+        if (gem != null) {
+            return craftGemUnits(profile, job, gem, units, summary);
+        }
         EquipmentDef def = content.gear(gearCode);
         EquipmentDef.EquipmentStep step = def == null ? null : def.craft();
         if (def == null || step == null || !def.craftable()) {
@@ -5800,7 +6015,9 @@ public class HomesteadService {
             payWorkshop(profile, cost.coins(), cost.materials(), false, HomesteadServiceFind.ENHANCE,
                     HomesteadTier.of(def.requireLevel()));
             if (feed != null) {
-                // 传承:喂掉的旧装备不退还,产物拿它 70% 的强化与更高的品质
+                // 传承:喂掉的旧装备不退还,产物拿它 70% 的强化与更高的品质;
+                // 上面的宝石不移交(§3.7.1),先退回背包再删行
+                returnGems(profile, feed);
                 gearMapper.deleteById(feed.getId());
                 profile.gear.remove(feed);
                 summary.put("feed", feed.getGearCode());
@@ -5821,6 +6038,40 @@ public class HomesteadService {
         if (xp > 0) {
             xp = serviceXp(profile, def.craftSkill(), xp);
             grantServiceExperience(profile, skillOf(profile, def.craftSkill()), xp);
+            addSummaryNumber(summary, "xp", xp);
+        }
+        return new JobOutcome(applied, reason != null, reason, summary, runs);
+    }
+
+    /** 宝石合成:一件一包(物品不是实例),按件扣料;缺料即停,已完成的部分照常入账 */
+    private JobOutcome craftGemUnits(Profile profile, ServiceJob job, GemDef gem, int units,
+                                     Map<String, Object> summary) {
+        int band = gemBand(gem);
+        List<ActionDef.ItemAmount> materials = gemMaterials(gem);
+        int base = Math.min(job.qty(), job.done());
+        int applied = 0;
+        long xp = 0L;
+        String reason = null;
+        List<ServiceRun> runs = new ArrayList<>(Math.max(1, units));
+        for (int i = 0; i < units; i++) {
+            var cost = craftSaving(profile, GEM_CRAFT_SKILL, gem.craft().coins(), materials);
+            String shortfall = serviceShortfall(profile, cost.coins(), cost.materials());
+            if (shortfall != null) {
+                reason = shortfall;
+                break;
+            }
+            payWorkshop(profile, cost.coins(), cost.materials(), false, HomesteadServiceFind.ENHANCE, band);
+            applyItems(profile, Map.of(gem.code(), 1L), Map.of());
+            applied++;
+            xp += content.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), band);
+            runs.add(ServiceRun.of(base + applied, true, Map.of(gem.code(), 1L)));
+            addSummaryNumber(summary, "spentCoins", cost.coins());
+            addSummaryCounts(summary, "gained", Map.of(gem.code(), 1L));
+            summary.put("gem", gem.code());
+        }
+        if (xp > 0) {
+            xp = serviceXp(profile, GEM_CRAFT_SKILL, xp);
+            grantServiceExperience(profile, skillOf(profile, GEM_CRAFT_SKILL), xp);
             addSummaryNumber(summary, "xp", xp);
         }
         return new JobOutcome(applied, reason != null, reason, summary, runs);
@@ -5914,6 +6165,8 @@ public class HomesteadService {
             long roll = HomesteadLoot.base(userId, item, row.getId());
             return qty + extra / 10000 + (Long.remainderUnsigned(roll, 10000) < extra % 10000 ? 1 : 0);
         });
+        // 已镶宝石不跟着分解掉(与传承同口径),原样退回背包
+        heldGems(row).forEach((item, qty) -> gained.merge(item, qty, Long::sum));
         applyItems(profile, gained, Map.of());
         long xp = serviceXp(profile, "SALVAGE",
                 content.serviceXpPerItem("SALVAGE", HomesteadTier.of(def.requireLevel())));
@@ -7351,7 +7604,19 @@ public class HomesteadService {
         view.put("power", carryGear ? 0 : HomesteadBonus.powerOf(content, List.of(worn(row))));
         view.put("stats", carryGear ? Map.of() : HomesteadBonus.statsOfInstance(content, worn(row)));
         view.put("school", def == null ? "" : def.school());
+        view.put("material", def == null || def.material() == null ? "" : def.material());
         view.put("refine", carryGear || row.getRefine() == null ? "" : row.getRefine());
+        // 宝石槽:槽数与单槽上限按蓝本档位推导,行囊件/任务件为 0(前端据此画空槽/可镶/超阶禁用)
+        int gearTier = def == null ? 0 : HomesteadTier.of(def.requireLevel());
+        int gemSlots = gemSlots(def);
+        view.put("gemSlots", gemSlots);
+        view.put("gemMaxTier", gemSlots <= 0 ? 0 : HomesteadGems.maxTier(gearTier));
+        List<Map<String, Object>> gemViews = new ArrayList<>(gemSlots);
+        List<String> held = gemSlots <= 0 ? List.of() : HomesteadGems.parse(row.getGems(), gemSlots);
+        for (int slot = 0; slot < gemSlots; slot++) {
+            gemViews.add(gemView(slot, held.get(slot)));
+        }
+        view.put("gems", gemViews);
         int nextQuality = rarityIndex(content.rarities(), qualityOf(row)) + 1;
         if (def != null && nextQuality >= 1 && nextQuality <= 3) {
             view.put("ascendCost", ascendCost(def, nextQuality));
@@ -7373,6 +7638,23 @@ public class HomesteadService {
                 view.put("nextEnhanceCoins", gearEnhanceStep(row, def, sellBonus, step).coins());
             }
         }
+        return view;
+    }
+
+    /** 单槽视图:空槽只带 slot(前端画空位),已镶的带名称/阶位/家族/效果 */
+    private Map<String, Object> gemView(int slot, String code) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("slot", slot);
+        view.put("code", code == null ? "" : code);
+        GemDef gem = code == null ? null : content.gem(code);
+        if (gem == null) {
+            return view;
+        }
+        view.put("name", gem.name());
+        view.put("tier", gem.tier());
+        view.put("family", gem.family());
+        view.put("combat", gem.combat());
+        view.put("effects", effectViews(gem.effects()));
         return view;
     }
 
@@ -7725,7 +8007,14 @@ public class HomesteadService {
     private HomesteadBonus.WornGear worn(HomesteadGear row) {
         return new HomesteadBonus.WornGear(row.getGearCode(), row.getQuality(),
                 nzInt(row.getEnhance()), HomesteadLoot.parseAffixes(row.getAffixes()),
-                row.getRefine() == null ? "" : row.getRefine(), nzInt(row.getLegacyEnhance()));
+                row.getRefine() == null ? "" : row.getRefine(), nzInt(row.getLegacyEnhance()),
+                HomesteadGems.parse(row.getGems(), HomesteadGems.slots(tierOfGear(row.getGearCode()))));
+    }
+
+    /** 蓝本档位(1–9);蓝本不在内容表里按 0 算,槽位自然为 0。 */
+    private int tierOfGear(String gearCode) {
+        EquipmentDef def = gearCode == null ? null : content.gear(gearCode);
+        return def == null ? 0 : HomesteadTier.of(def.requireLevel());
     }
 
     private List<HomesteadBonus.BuffSpan> activeBuffSpans(Profile profile, long nowMs) {
@@ -8319,6 +8608,40 @@ public class HomesteadService {
         }
         out.put("items", items);
 
+        // 宝石(gems.json):工坊合成入口与装备槽位 UI 共用这一份,包里就是 items 里的同名物品
+        List<Map<String, Object>> gems = new ArrayList<>();
+        for (GemDef def : content.gems()) {
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("code", def.code());
+            view.put("name", def.name());
+            view.put("nameEn", def.nameEn());
+            view.put("tier", def.tier());
+            view.put("family", def.family());
+            view.put("combat", def.combat());
+            view.put("effects", effectViews(def.effects()));
+            Map<String, Object> craft = new LinkedHashMap<>();
+            craft.put("coins", def.craft().coins());
+            craft.put("materials", amountViews(def.craft().materials()));
+            List<Map<String, Object>> inputs = new ArrayList<>();
+            for (GemDef.GemAmount input : def.craft().gems()) {
+                inputs.add(Map.of("code", input.code(), "qty", input.qty()));
+            }
+            craft.put("gems", inputs);
+            craft.put("skill", GEM_CRAFT_SKILL);
+            craft.put("band", gemBand(def));
+            craft.put("perMs", HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, gemBand(def)));
+            view.put("craft", craft);
+            gems.add(view);
+        }
+        out.put("gems", gems);
+        out.put("gemFamilies", HomesteadGems.FAMILIES);
+        // 槽位规则表:下标=装备档位−1,前端画槽位与判「超阶禁用」都读它
+        List<Map<String, Object>> gemSlotRules = new ArrayList<>(HomesteadTier.LEVELS.size());
+        for (int tier : HomesteadTier.LEVELS) {
+            gemSlotRules.add(Map.of("slots", HomesteadGems.slots(tier), "maxTier", HomesteadGems.maxTier(tier)));
+        }
+        out.put("gemSlots", gemSlotRules);
+
         List<Map<String, Object>> actions = new ArrayList<>();
         for (ActionDef def : content.actions()) {
             actions.add(actionView(def));
@@ -8403,6 +8726,7 @@ public class HomesteadService {
             view.put("attackType", def.attackType());
             view.put("school", def.school());
             view.put("line", def.line());
+            view.put("material", def.material());
             view.put("stats", def.stats());
             view.put("twoHanded", HomesteadHands.twoHanded(def));
             view.put("set", def.set());
@@ -8427,6 +8751,39 @@ public class HomesteadService {
             equipment.add(view);
         }
         out.put("equipment", equipment);
+
+        // 合并蓝本单独一段:产物蓝本(source=MERGE)不进装备网格与制作表,只给装备页的合并面板用
+        List<Map<String, Object>> merges = new ArrayList<>();
+        for (EquipmentDef def : content.mergedGear()) {
+            GearMergeDef recipe = content.mergeRecipe(def.code());
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("code", def.code());
+            view.put("slot", def.slot());
+            view.put("skill", def.skill());
+            view.put("craftSkill", def.craftSkill());
+            view.put("requireLevel", def.requireLevel());
+            view.put("source", def.source());
+            view.put("power", def.statPower());
+            view.put("attackType", def.attackType());
+            view.put("school", def.school());
+            view.put("line", def.line());
+            view.put("stats", def.stats());
+            view.put("twoHanded", HomesteadHands.twoHanded(def));
+            view.put("set", def.set());
+            view.put("name", def.name());
+            view.put("nameEn", def.nameEn());
+            view.put("desc", def.desc());
+            view.put("descEn", def.descEn());
+            view.put("effects", effectViews(def.effects()));
+            view.put("band", gearBand(def));
+            view.put("dismantle", amountViews(def.dismantle()));
+            view.put("from", recipe == null ? List.of() : recipe.from());
+            view.put("coins", recipe == null ? 0L : recipe.coins());
+            view.put("materials", amountViews(recipe == null ? List.of() : recipe.materials()));
+            view.put("advanced", amountViews(recipe == null ? List.of() : recipe.advanced()));
+            merges.add(view);
+        }
+        out.put("merges", merges);
 
         List<Map<String, Object>> rarities = new ArrayList<>();
         for (RarityDef def : content.rarities()) {
@@ -8697,6 +9054,11 @@ public class HomesteadService {
                 view.put("target", effect.target());
                 view.put("bp", effect.bp());
                 view.put("hours", effect.hours());
+            } else if (raw instanceof GemDef.EffectDef effect) {
+                view.put("kind", effect.kind());
+                view.put("target", effect.target());
+                view.put("bp", effect.bp());
+                view.put("hours", 0);
             }
             out.add(view);
         }

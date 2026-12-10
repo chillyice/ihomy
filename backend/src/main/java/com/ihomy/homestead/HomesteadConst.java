@@ -92,10 +92,11 @@ public final class HomesteadConst {
     public static final String RARE_SHARD_ITEM = "RARE_SHARD";
     public static final int RARE_SHARD_SYNTH_QTY = 5;
 
-    /** 装备来源:打造 / 探险与宝箱掉落 / 任务与兑换所(不打造,不进探险池) */
+    /** 装备来源:打造 / 探险与宝箱掉落 / 任务与兑换所(不打造,不进探险池) / 同格两版合并 */
     public static final String SOURCE_CRAFT = "CRAFT";
     public static final String SOURCE_DROP = "DROP";
     public static final String SOURCE_TASK = "TASK";
+    public static final String SOURCE_MERGE = "MERGE";
     /** 打造出来的装备固定品质 */
     public static final String QUALITY_COMMON = "COMMON";
     /** 传说品质只能掉落,升品到史诗也就是 EPIC 封顶 */
@@ -181,6 +182,11 @@ public final class HomesteadConst {
      * 不随动作档位分阶,取中档 T4 与常规 T4 加工料同池互换。
      */
     public static final int ESSENCE_POOL_TIER = 4;
+
+    // ---------------------------------------------------------------- 宝石
+
+    /** 宝石编码前缀:GEM_&lt;家族&gt;_T&lt;阶&gt;,同 code 的物品就是背包里的那一件 */
+    public static final String GEM_PREFIX = "GEM_";
     /** 服务加急券(第四轮 §8 B):每种券只对应一门服务,一张立刻完成当前在做的那 1 件 */
     public static final Map<String, String> RUSH_TICKETS = Map.ofEntries(
             Map.entry("CONVERT", "CONVERT_RUSH"),

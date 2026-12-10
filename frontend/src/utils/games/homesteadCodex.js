@@ -14,6 +14,7 @@ const CATEGORY_ORDER = new Map(CODEX_TABS.map((key, index) => [key, index]))
  * 对装备是同蓝本持有件数,对物品是背包数量。
  */
 export function codexEntries(content, state) {
+  const itemByCode = new Map((content?.items || []).map((def) => [def.code, def]))
   const qtyByItem = {}
   for (const row of state?.items || []) qtyByItem[row.code] = (qtyByItem[row.code] || 0) + (Number(row.qty) || 0)
   const tierByTool = {}
@@ -66,18 +67,34 @@ export function codexEntries(content, state) {
       tier: Number(def.requireLevel) || 1,
       price: 0,
       slot: def.slot || '',
+      // 材质是蓝本维度(同格两件互为独立蓝本),主材版/特产版靠它区分
+      material: def.material || '',
+      materialName: itemByCode.get(def.material)?.name || def.material || '',
     })
   }
   return entries
 }
 
-/** 按页签 + 关键词(编码/中英名称,不分大小写)过滤 */
-export function filterCodex(entries, tab = 'ALL', keyword = '') {
+/** 图鉴装备页签的材质筛选项:只列当前条目里出现过的材质,按名称码位排序(与本机 locale 无关) */
+export function codexGearMaterials(entries) {
+  const names = new Map()
+  for (const entry of entries || []) {
+    if (entry.kind !== 'GEAR' || !entry.material) continue
+    if (!names.has(entry.material)) names.set(entry.material, entry.materialName || entry.material)
+  }
+  return [...names]
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+}
+
+/** 按页签 + 关键词(编码/中英名称,不分大小写)过滤;material 只筛装备(材质码) */
+export function filterCodex(entries, tab = 'ALL', keyword = '', material = '') {
   const needle = String(keyword || '')
     .trim()
     .toLowerCase()
   return (entries || []).filter((entry) => {
     if (tab !== 'ALL' && entry.category !== tab) return false
+    if (material && (entry.kind !== 'GEAR' || entry.material !== material)) return false
     if (!needle) return true
     return [entry.code, entry.name, entry.nameEn].some((value) =>
       String(value || '')

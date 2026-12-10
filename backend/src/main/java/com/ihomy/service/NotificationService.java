@@ -51,7 +51,7 @@ public class NotificationService {
     }
 
     /** 用户是否是该家庭成员(查 sys_user_role,不以 sys_user.family_id 为准) */
-    private boolean isFamilyMember(Long userId, Long familyId) {
+    public boolean isFamilyMember(Long userId, Long familyId) {
         LambdaQueryWrapper<SysUserRole> qw = new LambdaQueryWrapper<>();
         qw.eq(SysUserRole::getUserId, userId).eq(SysUserRole::getFamilyId, familyId);
         return sysUserRoleMapper.selectCount(qw) > 0;
