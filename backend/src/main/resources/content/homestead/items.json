@@ -1582,9 +1582,23 @@
       "sell_price": 194
     },
     {
+      "code": "KOZO_SILK",
+      "name": "构皮绸",
+      "name_en": "Kozo Silk",
+      "category": "MATERIAL",
+      "sell_price": 194
+    },
+    {
       "code": "PADDED_COAT",
       "name": "棉袍",
       "name_en": "Padded Coat",
+      "category": "PRODUCT",
+      "sell_price": 1361
+    },
+    {
+      "code": "SISAL_SHIRT",
+      "name": "剑麻短衫",
+      "name_en": "Sisal Shirt",
       "category": "PRODUCT",
       "sell_price": 1361
     },
@@ -1596,10 +1610,24 @@
       "sell_price": 1412
     },
     {
+      "code": "DRAGON_BROCADE",
+      "name": "龙须锦",
+      "name_en": "Dragon-beard Brocade",
+      "category": "MATERIAL",
+      "sell_price": 1412
+    },
+    {
       "code": "SHU_BROCADE",
       "name": "蜀锦",
       "name_en": "Shu Brocade",
       "category": "PRODUCT",
+      "sell_price": 3422
+    },
+    {
+      "code": "QINGMA_SILK",
+      "name": "苘麻绸",
+      "name_en": "Qingma Silk",
+      "category": "MATERIAL",
       "sell_price": 3422
     },
     {
@@ -1610,6 +1638,13 @@
       "sell_price": 8207
     },
     {
+      "code": "SPIDER_GAUZE",
+      "name": "蛛丝纱",
+      "name_en": "Spider Gauze",
+      "category": "MATERIAL",
+      "sell_price": 8207
+    },
+    {
       "code": "DRAGON_SATIN",
       "name": "龙绸",
       "name_en": "Dragon Satin",
@@ -1617,9 +1652,23 @@
       "sell_price": 19204
     },
     {
+      "code": "ICE_SATIN",
+      "name": "冰蚕缎",
+      "name_en": "Ice Satin",
+      "category": "MATERIAL",
+      "sell_price": 19204
+    },
+    {
       "code": "SILKWORM_ROBE",
       "name": "天蚕衣",
       "name_en": "Silkworm Robe",
+      "category": "PRODUCT",
+      "sell_price": 619517
+    },
+    {
+      "code": "HEAVEN_ROBE",
+      "name": "九霄羽衣",
+      "name_en": "Nine-heaven Robe",
       "category": "PRODUCT",
       "sell_price": 619517
     },
@@ -2242,9 +2291,23 @@
       "sell_price": 37
     },
     {
+      "code": "GRAPHITE_SAND",
+      "name": "石墨砂",
+      "name_en": "Graphite Sand",
+      "category": "MATERIAL",
+      "sell_price": 37
+    },
+    {
       "code": "QUENCH_OIL",
       "name": "淬火油",
       "name_en": "Quenching Oil",
+      "category": "MATERIAL",
+      "sell_price": 124
+    },
+    {
+      "code": "DOLOMITE_OIL",
+      "name": "白云油",
+      "name_en": "Dolomite Oil",
       "category": "MATERIAL",
       "sell_price": 124
     },
@@ -2256,9 +2319,23 @@
       "sell_price": 354
     },
     {
+      "code": "OPAL_PASTE",
+      "name": "蛋白膏",
+      "name_en": "Opal Paste",
+      "category": "MATERIAL",
+      "sell_price": 354
+    },
+    {
       "code": "STAR_STEEL",
       "name": "星纹钢",
       "name_en": "Star-Veined Steel",
+      "category": "MATERIAL",
+      "sell_price": 944
+    },
+    {
+      "code": "FLUORITE_STEEL",
+      "name": "萤石钢",
+      "name_en": "Fluorite Steel",
       "category": "MATERIAL",
       "sell_price": 944
     },
@@ -2270,9 +2347,23 @@
       "sell_price": 2300
     },
     {
+      "code": "TOURMALINE_IRON",
+      "name": "碧玺铁",
+      "name_en": "Tourmaline Iron",
+      "category": "MATERIAL",
+      "sell_price": 2300
+    },
+    {
       "code": "COLD_IRON",
       "name": "寒铁",
       "name_en": "Cold Iron",
+      "category": "MATERIAL",
+      "sell_price": 5479
+    },
+    {
+      "code": "OBSIDIAN_IRON",
+      "name": "黑曜寒铁",
+      "name_en": "Obsidian Cold Iron",
       "category": "MATERIAL",
       "sell_price": 5479
     },
@@ -2284,9 +2375,23 @@
       "sell_price": 12844
     },
     {
+      "code": "FROST_CORE",
+      "name": "寒玉核",
+      "name_en": "Frost Core",
+      "category": "MATERIAL",
+      "sell_price": 12844
+    },
+    {
       "code": "HEAVEN_STONE",
       "name": "天工石",
       "name_en": "Heavenwork Stone",
+      "category": "MATERIAL",
+      "sell_price": 28601
+    },
+    {
+      "code": "PRIMORDIAL_HEAVEN",
+      "name": "太初天工石",
+      "name_en": "Primordial Heaven Stone",
       "category": "MATERIAL",
       "sell_price": 28601
     },
@@ -2573,6 +2678,13 @@
       "name": "铁连接件",
       "name_en": "Iron bracket",
       "category": "MATERIAL",
+      "sell_price": 1523
+    },
+    {
+      "code": "OPAL_CLASP",
+      "name": "蛋白扣件",
+      "name_en": "Opal Clasp",
+      "category": "PRODUCT",
       "sell_price": 1523
     },
     {
@@ -2993,6 +3105,13 @@
       "sell_price": 13361
     },
     {
+      "code": "QINGMA_PAPER",
+      "name": "苘麻符纸",
+      "name_en": "Qingma Talisman Paper",
+      "category": "PRODUCT",
+      "sell_price": 13361
+    },
+    {
       "code": "POTION",
       "name": "药剂",
       "name_en": "Elixir",
@@ -3070,6 +3189,13 @@
       "code": "QUENCH_STONE",
       "name": "淬石",
       "name_en": "Quench Stone",
+      "category": "PRODUCT",
+      "sell_price": 5679
+    },
+    {
+      "code": "TOURMALINE_STONE",
+      "name": "碧玺淬石",
+      "name_en": "Tourmaline Quench Stone",
       "category": "PRODUCT",
       "sell_price": 5679
     },
@@ -4466,6 +4592,13 @@
       "sell_price": 58
     },
     {
+      "code": "JUTE_CLOTH",
+      "name": "黄麻布",
+      "name_en": "Jute Cloth",
+      "category": "MATERIAL",
+      "sell_price": 58
+    },
+    {
       "code": "WOOL_SASH",
       "name": "束腰带",
       "name_en": "wool sash",
@@ -4641,6 +4774,13 @@
       "sell_price": 531
     },
     {
+      "code": "SISAL_CLOTH",
+      "name": "剑麻布",
+      "name_en": "Sisal Cloth",
+      "category": "MATERIAL",
+      "sell_price": 531
+    },
+    {
       "code": "BUFFALO_CURD",
       "name": "水牛乳凝块",
       "name_en": "buffalo curd",
@@ -4725,6 +4865,13 @@
       }
     },
     {
+      "code": "DRAGON_HOOD",
+      "name": "龙须兜帽",
+      "name_en": "Dragon-beard Hood",
+      "category": "PRODUCT",
+      "sell_price": 4251
+    },
+    {
       "code": "WOOD_GOUGE",
       "name": "凿刃",
       "name_en": "wood gouge",
@@ -4737,6 +4884,13 @@
         "bp": 540,
         "minutes": 20
       }
+    },
+    {
+      "code": "FLUORITE_GOUGE",
+      "name": "萤石凿刃",
+      "name_en": "Fluorite Gouge",
+      "category": "PRODUCT",
+      "sell_price": 3416
     },
     {
       "code": "YAK_YOGURT",
@@ -4865,6 +5019,13 @@
       }
     },
     {
+      "code": "SPIDER_CAPE",
+      "name": "蛛丝披肩",
+      "name_en": "Spider Cape",
+      "category": "PRODUCT",
+      "sell_price": 45017
+    },
+    {
       "code": "COLD_CHISEL",
       "name": "寒铁錾",
       "name_en": "cold chisel",
@@ -4877,6 +5038,13 @@
         "bp": 660,
         "minutes": 20
       }
+    },
+    {
+      "code": "OBSIDIAN_CHISEL",
+      "name": "黑曜錾",
+      "name_en": "Obsidian Chisel",
+      "category": "PRODUCT",
+      "sell_price": 40093
     },
     {
       "code": "DEER_CURD",
@@ -4963,6 +5131,13 @@
       }
     },
     {
+      "code": "ICE_SADDLE_BAG",
+      "name": "冰蚕驮袋",
+      "name_en": "Ice Saddle Bag",
+      "category": "PRODUCT",
+      "sell_price": 163069
+    },
+    {
       "code": "LAMP_STAND",
       "name": "灯座",
       "name_en": "lamp stand",
@@ -4975,6 +5150,13 @@
         "bp": 720,
         "minutes": 20
       }
+    },
+    {
+      "code": "FROST_LAMP",
+      "name": "寒玉灯座",
+      "name_en": "Frost Lamp Stand",
+      "category": "PRODUCT",
+      "sell_price": 151620
     },
     {
       "code": "MARE_CHEESE",
@@ -5054,6 +5236,13 @@
       "sell_price": 42831
     },
     {
+      "code": "HEAVEN_DAMASK",
+      "name": "九霄绫",
+      "name_en": "Nine-heaven Damask",
+      "category": "MATERIAL",
+      "sell_price": 42831
+    },
+    {
       "code": "STAR_BEARING",
       "name": "星钢轴承",
       "name_en": "star bearing",
@@ -5066,6 +5255,13 @@
         "bp": 780,
         "minutes": 20
       }
+    },
+    {
+      "code": "PRIMORDIAL_BEARING",
+      "name": "太初轴承",
+      "name_en": "Primordial Bearing",
+      "category": "PRODUCT",
+      "sell_price": 593916
     },
     {
       "code": "JADE_PUDDING",

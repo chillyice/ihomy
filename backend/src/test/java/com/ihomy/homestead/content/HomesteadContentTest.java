@@ -35,13 +35,13 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(624, CONTENT.items().size(),
-                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
-        assertEquals(372 + 108, CONTENT.actions().size(), "工作动作 372 + 采集地区 108");
+        assertEquals(652, CONTENT.items().size(),
+                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子 + 缝纫/锻造特产 28");
+        assertEquals(372 + 108 + 12, CONTENT.actions().size(), "工作动作 372 + 采集地区 108 + 缝纫/锻造特产成品 12");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
-        assertEquals(647, CONTENT.equipment().size(),
-                "九档 × 四流派 + 行囊/任务件 + 工作线 40 件与补薄 6 件 + 木作材质分线 88 件");
+        assertEquals(932, CONTENT.equipment().size(),
+                "九档 × 四流派 + 行囊/任务件 + 工作线 40 件与补薄 6 件 + 木作/缝纫/锻造特产版 373 件");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
@@ -206,20 +206,21 @@ class HomesteadContentTest {
         assertEquals(HomesteadConst.GEAR_FAMILIES.size(), perFamily.size());
         // 11 个穿戴家族:基础 36 可打造 + 1 件掉落;第四轮新增 8 条工作线各 +4 可打造 +1 掉落,
         // 补薄 6 件落在 HEAD/BODY/RING。武器 100 可打造 + 1 件旧掉落。
-        // 第五轮木作材质分线:武器 +30、WRIST +29、CHARM +29(都是主材版之外的特产版,掉落不变)。
+        // 第五轮材质分线:木作武器 +30、WRIST +29、CHARM +29;缝纫六部位各 +29、水法器 +5;
+        // 锻造肩/颈/戒各 +29、四类武器 +19(都是主材版之外的特产版,掉落不变)。
         Map<String, int[]> expected = Map.ofEntries(
-                Map.entry("WEAPON", new int[]{131, 130}),
-                Map.entry("HEAD", new int[]{44, 42}),
-                Map.entry("BODY", new int[]{39, 38}),
-                Map.entry("WAIST", new int[]{42, 40}),
-                Map.entry("SHOULDER", new int[]{42, 40}),
-                Map.entry("HANDS", new int[]{42, 40}),
-                Map.entry("FEET", new int[]{42, 40}),
+                Map.entry("WEAPON", new int[]{155, 154}),
+                Map.entry("HEAD", new int[]{73, 71}),
+                Map.entry("BODY", new int[]{68, 67}),
+                Map.entry("WAIST", new int[]{71, 69}),
+                Map.entry("SHOULDER", new int[]{71, 69}),
+                Map.entry("HANDS", new int[]{71, 69}),
+                Map.entry("FEET", new int[]{71, 69}),
                 Map.entry("WRIST", new int[]{71, 69}),
-                Map.entry("RING", new int[]{44, 42}),
+                Map.entry("RING", new int[]{73, 71}),
                 Map.entry("CHARM", new int[]{71, 69}),
-                Map.entry("NECK", new int[]{37, 36}),
-                Map.entry("CLOAK", new int[]{37, 36}));
+                Map.entry("NECK", new int[]{66, 65}),
+                Map.entry("CLOAK", new int[]{66, 65}));
         perFamily.forEach((family, count) -> {
             int[] want = expected.get(family);
             assertNotNull(want, "未登记的装备家族:" + family);
@@ -262,7 +263,7 @@ class HomesteadContentTest {
     /**
      * 材质分线(第五轮):同一格(部位/流派/档;武器按攻击方式/档)最多两件,主材版与特产版各一件。
      * 两件成本等价、战力等价,但属性维度不同(特产版把重击系换成加速系、经验换成铜钱),
-     * 配方侧特产版吃本档特产链半成品,主材版不吃。后续由 P4 合并成第三件。
+     * 配方侧特产版吃本档特产链半成品,主材版不吃。木作/缝纫/锻造三条做装备的加工线都按此口径。后续由 P4 合并成第三件。
      */
     @Test
     void gearMaterialVariantsPairUpWithinEachCell() {
@@ -302,21 +303,38 @@ class HomesteadContentTest {
             assertTrue(specialty.stats().size() <= 8, "属性项不能超过 8:" + specialty.code());
             // 配方侧:特产版吃本档特产链半成品,主材版不吃
             int tier = HomesteadTier.LEVELS.indexOf(main.requireLevel()) + 1;
-            ActionDef altLine = CONTENT.action("CRAFT_ALT_T" + tier);
-            assertNotNull(altLine, "缺少本档特产链加工动作:T" + tier);
+            ActionDef altLine = CONTENT.action(main.craftSkill() + "_ALT_T" + tier);
+            assertNotNull(altLine, "缺少本档特产链加工动作:" + main.craftSkill() + " T" + tier);
             String semi = altLine.yields().getFirst().item();
             assertTrue(contains(specialty, semi), "特产版配方缺少本档特产半成品:" + specialty.code());
             assertFalse(contains(main, semi), "主材版不应吃特产半成品:" + main.code());
         }
-        assertEquals(88, paired, "木作线 88 格应各有两种材质版本");
-        // 两条链各自既有半成品与成品都有下游:半成品喂成品,成品进装备
+        assertEquals(373, paired, "木作 88 + 缝纫 179 + 锻造 106 格应各有两种材质版本");
+        // 三条线各自既有半成品与成品都有下游:半成品喂成品,成品进装备
         assertNotNull(CONTENT.action("MAKE_GINKGO_CABINET"), "缺少银杏链成品动作");
         assertEquals("GINKGO_BOARD", CONTENT.action("MAKE_GINKGO_CABINET").inputs().getFirst().item());
-        for (int tier = 2; tier <= 9; tier++) {
-            ActionDef altLine = CONTENT.action("CRAFT_ALT_T" + tier);
-            assertNotNull(altLine, "缺少特产链加工动作:T" + tier);
-            String semi = altLine.yields().getFirst().item();
-            assertEquals(ItemDef.CAT_MATERIAL, CONTENT.item(semi).category(), "特产半成品应是材料:T" + tier);
+        for (String line : java.util.List.of("CRAFT", "SEWING", "SMITH")) {
+            for (int tier = 2; tier <= 9; tier++) {
+                ActionDef altLine = CONTENT.action(line + "_ALT_T" + tier);
+                assertNotNull(altLine, "缺少特产链加工动作:" + line + " T" + tier);
+                String semi = altLine.yields().getFirst().item();
+                assertEquals(ItemDef.CAT_MATERIAL, CONTENT.item(semi).category(), "特产半成品应是材料:" + semi);
+                if (tier < 4) {
+                    continue; // 低两档只做半成品
+                }
+                int level = HomesteadTier.LEVELS.get(tier - 1);
+                ActionDef finAction = CONTENT.actions().stream()
+                        .filter(action -> line.equals(action.skill()) && action.level() == level
+                                && action.inputs().size() == 1 && semi.equals(action.inputs().getFirst().item())
+                                && action.yields().size() == 1)
+                        .findFirst().orElse(null);
+                assertNotNull(finAction, "缺少特产成品动作:" + line + " T" + tier + " 吃 " + semi);
+                String fin = finAction.yields().getFirst().item();
+                assertEquals(ItemDef.CAT_PRODUCT, CONTENT.item(fin).category(), "特产成品应是成品:" + fin);
+                assertTrue(CONTENT.equipment().stream()
+                                .anyMatch(gear -> gear.code().endsWith("_ALT") && contains(gear, fin)),
+                        "特产成品没有装备吃:" + fin);
+            }
         }
     }
 

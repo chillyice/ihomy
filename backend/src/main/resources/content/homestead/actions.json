@@ -8162,6 +8162,33 @@
       ]
     },
     {
+      "code": "MAKE_SISAL_SHIRT",
+      "skill": "SEWING",
+      "name": "缝剑麻短衫",
+      "name_en": "Make Sisal Shirt",
+      "level": 37,
+      "seconds": 16,
+      "xp": 54,
+      "inputs": [
+        {
+          "item": "SISAL_CLOTH",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "SISAL_SHIRT",
+          "qty": 5
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "WEAVE_BROCADE",
       "skill": "SEWING",
       "name": "绣云锦",
@@ -8209,6 +8236,33 @@
       "yields": [
         {
           "item": "HUNTER_HOOD",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_DRAGON_HOOD",
+      "skill": "SEWING",
+      "name": "制龙须兜帽",
+      "name_en": "Make Dragon-beard Hood",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "DRAGON_BROCADE",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "DRAGON_HOOD",
           "qty": 6
         }
       ],
@@ -8278,6 +8332,33 @@
       ]
     },
     {
+      "code": "MAKE_QINGMA_PAPER",
+      "skill": "SEWING",
+      "name": "制苘麻符纸",
+      "name_en": "Make Qingma Talisman Paper",
+      "level": 62,
+      "seconds": 28,
+      "xp": 134,
+      "inputs": [
+        {
+          "item": "QINGMA_SILK",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "QINGMA_PAPER",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CUT_MERMAID_SILK",
       "skill": "SEWING",
       "name": "裁鲛绡",
@@ -8333,6 +8414,37 @@
       "yields": [
         {
           "item": "TRAVEL_CAPE",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_SPIDER_CAPE",
+      "skill": "SEWING",
+      "name": "制蛛丝披肩",
+      "name_en": "Make Spider Cape",
+      "level": 75,
+      "seconds": 35,
+      "xp": 196,
+      "inputs": [
+        {
+          "item": "SPIDER_GAUZE",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "SPIDER_CAPE",
           "qty": 8
         }
       ],
@@ -8418,6 +8530,37 @@
       ]
     },
     {
+      "code": "MAKE_ICE_SADDLE_BAG",
+      "skill": "SEWING",
+      "name": "制冰蚕驮袋",
+      "name_en": "Make Ice Saddle Bag",
+      "level": 88,
+      "seconds": 44,
+      "xp": 282,
+      "inputs": [
+        {
+          "item": "ICE_SATIN",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "ICE_SADDLE_BAG",
+          "qty": 8
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_LOTUS_SILK",
       "skill": "SEWING",
       "name": "制藕丝绸",
@@ -8473,6 +8616,37 @@
       "yields": [
         {
           "item": "SILKWORM_ROBE",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "GOLD_SILK",
+          "qty": 1
+        },
+        {
+          "item": "PEACOCK_THREAD",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_HEAVEN_ROBE",
+      "skill": "SEWING",
+      "name": "缝九霄羽衣",
+      "name_en": "Make Nine-heaven Robe",
+      "level": 100,
+      "seconds": 54,
+      "xp": 406,
+      "inputs": [
+        {
+          "item": "HEAVEN_DAMASK",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "HEAVEN_ROBE",
           "qty": 6
         }
       ],
@@ -8782,6 +8956,33 @@
       ]
     },
     {
+      "code": "MAKE_OPAL_CLASP",
+      "skill": "SMITH",
+      "name": "锻蛋白扣件",
+      "name_en": "Make Opal Clasp",
+      "level": 37,
+      "seconds": 30,
+      "xp": 171,
+      "inputs": [
+        {
+          "item": "OPAL_PASTE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "OPAL_CLASP",
+          "qty": 3
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "FORGE_STAR_STEEL",
       "skill": "SMITH",
       "name": "锻星纹钢",
@@ -8833,6 +9034,33 @@
       "yields": [
         {
           "item": "WOOD_GOUGE",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_FLUORITE_GOUGE",
+      "skill": "SMITH",
+      "name": "制萤石凿刃",
+      "name_en": "Make Fluorite Gouge",
+      "level": 50,
+      "seconds": 40,
+      "xp": 270,
+      "inputs": [
+        {
+          "item": "FLUORITE_STEEL",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "FLUORITE_GOUGE",
           "qty": 6
         }
       ],
@@ -8910,6 +9138,33 @@
       ]
     },
     {
+      "code": "MAKE_TOURMALINE_STONE",
+      "skill": "SMITH",
+      "name": "制碧玺淬石",
+      "name_en": "Make Tourmaline Quench Stone",
+      "level": 62,
+      "seconds": 52,
+      "xp": 421,
+      "inputs": [
+        {
+          "item": "TOURMALINE_IRON",
+          "qty": 6
+        }
+      ],
+      "yields": [
+        {
+          "item": "TOURMALINE_STONE",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "TEMPER_COLD_IRON",
       "skill": "SMITH",
       "name": "淬寒铁",
@@ -8969,6 +9224,37 @@
       "yields": [
         {
           "item": "COLD_CHISEL",
+          "qty": 7
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_OBSIDIAN_CHISEL",
+      "skill": "SMITH",
+      "name": "制黑曜錾",
+      "name_en": "Make Obsidian Chisel",
+      "level": 75,
+      "seconds": 66,
+      "xp": 624,
+      "inputs": [
+        {
+          "item": "OBSIDIAN_IRON",
+          "qty": 7
+        }
+      ],
+      "yields": [
+        {
+          "item": "OBSIDIAN_CHISEL",
           "qty": 7
         }
       ],
@@ -9058,6 +9344,37 @@
       ]
     },
     {
+      "code": "MAKE_FROST_LAMP",
+      "skill": "SMITH",
+      "name": "制寒玉灯座",
+      "name_en": "Make Frost Lamp Stand",
+      "level": 88,
+      "seconds": 82,
+      "xp": 886,
+      "inputs": [
+        {
+          "item": "FROST_CORE",
+          "qty": 8
+        }
+      ],
+      "yields": [
+        {
+          "item": "FROST_LAMP",
+          "qty": 9
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "CAST_HEAVEN_STONE",
       "skill": "SMITH",
       "name": "铸天工石",
@@ -9117,6 +9434,37 @@
       "yields": [
         {
           "item": "STAR_BEARING",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "STAR_VEIN_IRON",
+          "qty": 1
+        },
+        {
+          "item": "METEOR_CRYSTAL",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "MAKE_PRIMORDIAL_BEARING",
+      "skill": "SMITH",
+      "name": "制太初轴承",
+      "name_en": "Make Primordial Bearing",
+      "level": 100,
+      "seconds": 100,
+      "xp": 1270,
+      "inputs": [
+        {
+          "item": "PRIMORDIAL_HEAVEN",
+          "qty": 10
+        }
+      ],
+      "yields": [
+        {
+          "item": "PRIMORDIAL_BEARING",
           "qty": 6
         }
       ],
