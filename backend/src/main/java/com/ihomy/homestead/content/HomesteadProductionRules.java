@@ -35,6 +35,9 @@ final class HomesteadProductionRules {
         // 保养件/加急券的用途在服务端(修具入口与服务加急),不进任何动作配方
         used.addAll(HomesteadConst.MAINTENANCE_CODES);
         used.addAll(HomesteadConst.RUSH_CODES);
+        // 技能精华由工作副产物通道产出(不在 actions.rares 里),宝石配方上线前先按白名单放行
+        content.items().stream().filter(item -> item.code().startsWith(HomesteadConst.ESSENCE_PREFIX))
+                .forEach(item -> used.add(item.code()));
 
         for (ActionDef action : content.actions()) {
             if (action.inputs().isEmpty()) collect(raw, action.yields());

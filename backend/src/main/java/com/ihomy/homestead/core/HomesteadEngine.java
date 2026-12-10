@@ -45,6 +45,8 @@ public final class HomesteadEngine {
     static final long SALT_ZONE = 0x2545F4914F6CDD1DL;
     /** 区间产量的「在 qty..qty_max 里掷几件」盐:与多收/省料/稀有/取池互不相关 */
     static final long SALT_QTY = 0xDB4F0B9175AE2165L;
+    /** 技能精华的掷点盐:独立于稀有(两条通道各掷各的,概率互不影响) */
+    static final long SALT_ESSENCE = 0xD6E8FEB86659FD93L;
 
     /** 稀有掷点切片宽度(21 位,约 210 万档) */
     public static final int RARE_BITS = 21;
@@ -361,6 +363,17 @@ public final class HomesteadEngine {
                         rareSince.put(code, since);
                         rareIndex++;
                     }
+
+                    // 技能精华:每次完成独立掷一次(与稀有不共用通道),每次固定 1 件;
+                    // ESSENCE 只放大概率(与 RARE 同公式,封顶 +50%),不改变件数。
+                    String essenceCode = content.essenceItem(action.skill());
+                    if (essenceCode != null) {
+                        int ppm = scaledPpm(content.essencePpm(action.skill(),
+                                HomesteadTier.of(action.level()), action.baseMs()), eff.essenceBp());
+                        if (essenceHit(repRoll, 0, ppm)) {
+                            earned.merge(essenceCode, 1L, Long::sum);
+                        }
+                    }
                 }
 
                 // 修具石:战斗专属掉落,不能出现在内容表的 inputs/yields 里(装载校验强制)
@@ -543,6 +556,35 @@ public final class HomesteadEngine {
     /** 条目掷点:同一 baseRoll 按 (盐, 序号) 错位派生,互不相关 */
     static long derived(long baseRoll, long salt, int index) {
         return mix64(baseRoll ^ salt * (index + 1L));
+    }
+
+    /** 技能精华掷点:ppm 百万分之,每次完成(或服务每件)各掷一次,与稀有通道互不相关 */
+    public static boolean essenceHit(long roll, int index, int ppm) {
+        return ppm > 0 && Long.remainderUnsigned(derived(roll, SALT_ESSENCE, index), 1_000_000L)
+                < Math.min(1_000_000, ppm);
+    }
+
+    /** 概率加成后的 ppm:稀有/精华共用同一个乘法口径(基点,封顶 100%) */
+    public static int scaledPpm(int ppm, int bp) {
+        if (ppm <= 0) {
+            return 0;
+        }
+        if (bp <= 0) {
+            return Math.min(1_000_000, ppm);
+        }
+        return (int) Math.min(1_000_000L, (long) ppm * (HomesteadConst.BP_BASE + bp) / HomesteadConst.BP_BASE);
+    }
+
+    /** 服务类工作(换物/议价/强化没有动作可掷)的精华种子:job id + 已做件数,重连补算稳定 */
+    public static long serviceSeed(String jobId, long done) {
+        long hash = 0xCBF29CE484222325L;
+        if (jobId != null) {
+            for (byte b : jobId.getBytes(StandardCharsets.UTF_8)) {
+                hash ^= (b & 0xFF);
+                hash *= 0x100000001B3L;
+            }
+        }
+        return mix64(hash ^ (done + 1) * GOLDEN);
     }
 
     /** splitmix64 收尾:雪崩好、无状态、跨 JVM 一致(全游戏确定性掷点的唯一混洗函数) */

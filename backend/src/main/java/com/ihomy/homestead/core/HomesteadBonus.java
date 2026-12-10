@@ -38,9 +38,10 @@ public final class HomesteadBonus {
     }
 
     /**
-     * 一组加成(全部整数)。生活技能八维口径:
+     * 一组加成(全部整数)。生活技能九维口径:
      * speed 速度,xp 经验,efficiency 效率(额外完成次数,10000=必定多做一次),
-     * yield 数量(仅采集),rare 稀有,save 节约(材料少耗),sellBonusBp 卖价,extraCapHours 离线补时。
+     * yield 数量(仅采集),rare 稀有,essence 精华获取概率,save 节约(材料少耗),
+     * sellBonusBp 卖价,extraCapHours 离线补时。
      */
     public record Bonus(int speedBp,
                         int xpBp,
@@ -52,18 +53,27 @@ public final class HomesteadBonus {
                         int extraCapHours,
                         int powerBp,
                         int taskSpeedBp,
-                        int taskDamageBp) {
+                        int taskDamageBp,
+                        /** 精华获取概率(与 rareBp 同公式同封顶,只放大掉落概率,不改单次数量) */
+                        int essenceBp) {
 
-        /** 旧口径(无节约与战斗/任务维度),保留给单测与探险等调用方 */
+        /** 旧口径(无节约与战斗/任务/精华维度),保留给单测与探险等调用方 */
         public Bonus(int speedBp, int xpBp, int yieldBp, int rareBp, int efficiencyBp,
                      long sellBonusBp, int extraCapHours) {
-            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, 0, sellBonusBp, extraCapHours, 0, 0, 0);
+            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, 0, sellBonusBp, extraCapHours, 0, 0, 0, 0);
         }
 
-        /** 生活技能口径(无战斗/任务维度) */
+        /** 生活技能口径(无战斗/任务/精华维度) */
         public Bonus(int speedBp, int xpBp, int yieldBp, int rareBp, int efficiencyBp, int saveBp,
                      long sellBonusBp, int extraCapHours) {
-            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, saveBp, sellBonusBp, extraCapHours, 0, 0, 0);
+            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, saveBp, sellBonusBp, extraCapHours, 0, 0, 0, 0);
+        }
+
+        /** 十一参数口径(精华维度归零):旧调用方按原顺序构造,不必改签名 */
+        public Bonus(int speedBp, int xpBp, int yieldBp, int rareBp, int efficiencyBp, int saveBp,
+                     long sellBonusBp, int extraCapHours, int powerBp, int taskSpeedBp, int taskDamageBp) {
+            this(speedBp, xpBp, yieldBp, rareBp, efficiencyBp, saveBp, sellBonusBp, extraCapHours,
+                    powerBp, taskSpeedBp, taskDamageBp, 0);
         }
 
         /** 离线补算上限:基础 24 小时 + 鞋/仓房加成 */
@@ -74,7 +84,7 @@ public final class HomesteadBonus {
         /** 去掉产量维度:产量只对采集生效,加工/精炼的预览不能把 YIELD 加成算进去 */
         public Bonus withoutYield() {
             return yieldBp == 0 ? this : new Bonus(speedBp, xpBp, 0, rareBp, efficiencyBp, saveBp,
-                    sellBonusBp, extraCapHours, powerBp, taskSpeedBp, taskDamageBp);
+                    sellBonusBp, extraCapHours, powerBp, taskSpeedBp, taskDamageBp, essenceBp);
         }
 
         /** 逐项封顶,防止内容叠出离谱数值 */
@@ -90,7 +100,8 @@ public final class HomesteadBonus {
                     Math.max(0, extraCapHours),
                     Math.max(0, powerBp),
                     Math.max(0, taskSpeedBp),
-                    Math.max(0, taskDamageBp));
+                    Math.max(0, taskDamageBp),
+                    clamp(essenceBp, HomesteadConst.MAX_CHANCE_BP));
         }
 
         /** 卖货折价:行情算完的铜板再乘卖价加成,向下取整 */
@@ -113,7 +124,8 @@ public final class HomesteadBonus {
                     extraCapHours + other.extraCapHours,
                     powerBp + other.powerBp,
                     taskSpeedBp + other.taskSpeedBp,
-                    taskDamageBp + other.taskDamageBp);
+                    taskDamageBp + other.taskDamageBp,
+                    essenceBp + other.essenceBp);
         }
 
         private static int clamp(int value, int max) {
@@ -122,7 +134,7 @@ public final class HomesteadBonus {
     }
 
     /** 无任何加成 */
-    public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0, 0, 0L, 0, 0, 0, 0);
+    public static final Bonus NONE = new Bonus(0, 0, 0, 0, 0, 0, 0L, 0, 0, 0, 0, 0);
 
     /** Show only the effective part of each source, including the effects of aggregate caps. */
     public static Map<String, Bonus> breakdown(Map<String, Bonus> sources) {
@@ -134,7 +146,8 @@ public final class HomesteadBonus {
                     next.yieldBp - prev.yieldBp, next.rareBp - prev.rareBp, next.efficiencyBp - prev.efficiencyBp,
                     next.saveBp - prev.saveBp,
                     next.sellBonusBp - prev.sellBonusBp, next.extraCapHours - prev.extraCapHours,
-                    next.powerBp - prev.powerBp, next.taskSpeedBp - prev.taskSpeedBp, next.taskDamageBp - prev.taskDamageBp);
+                    next.powerBp - prev.powerBp, next.taskSpeedBp - prev.taskSpeedBp,
+                    next.taskDamageBp - prev.taskDamageBp, next.essenceBp - prev.essenceBp);
             if (!delta.equals(NONE)) rows.put(entry.getKey(), delta);
             prev = next;
         }
@@ -459,6 +472,7 @@ public final class HomesteadBonus {
         int xp = 0;
         int yield = 0;
         int rare = 0;
+        int essence = 0;
         int efficiency = 0;
         int save = 0;
         int power = 0;
@@ -478,6 +492,7 @@ public final class HomesteadBonus {
                     case EffectKind.XP -> xp += value;
                     case EffectKind.YIELD -> yield += value;
                     case EffectKind.RARE -> rare += value;
+                    case EffectKind.ESSENCE -> essence += value;
                     case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                     case EffectKind.POWER -> power += value;
@@ -510,6 +525,7 @@ public final class HomesteadBonus {
                         case EffectKind.XP -> xp += value;
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
+                        case EffectKind.ESSENCE -> essence += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
@@ -531,6 +547,7 @@ public final class HomesteadBonus {
                         case EffectKind.XP -> xp += value;
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
+                        case EffectKind.ESSENCE -> essence += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
@@ -557,6 +574,7 @@ public final class HomesteadBonus {
                     case EffectKind.XP -> xp += value;
                     case EffectKind.YIELD -> yield += value;
                     case EffectKind.RARE -> rare += value;
+                    case EffectKind.ESSENCE -> essence += value;
                     case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                     case EffectKind.POWER -> power += value;
@@ -589,6 +607,7 @@ public final class HomesteadBonus {
                         case EffectKind.XP -> xp += value;
                         case EffectKind.YIELD -> yield += value;
                         case EffectKind.RARE -> rare += value;
+                        case EffectKind.ESSENCE -> essence += value;
                         case EffectKind.EFFICIENCY -> efficiency += value;
                     case EffectKind.SAVE -> save += value;
                         case EffectKind.POWER -> power += value;
@@ -609,7 +628,7 @@ public final class HomesteadBonus {
         rare += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
 
         return new Bonus(speed, xp, yield, rare, efficiency, save, sell, capHours,
-                power, taskSpeed, taskDamage).capped();
+                power, taskSpeed, taskDamage, essence).capped();
     }
 
     /** 所有场地等级之和(不含未建/越界的行) */
@@ -783,6 +802,7 @@ public final class HomesteadBonus {
         int xp = 0;
         int yield = 0;
         int rare = 0;
+        int essence = 0;
         int efficiency = 0;
         int save = 0;
         int power = 0;
@@ -799,6 +819,7 @@ public final class HomesteadBonus {
                 case EffectKind.XP -> xp += Math.max(0, buff.bp());
                 case EffectKind.YIELD -> yield += Math.max(0, buff.bp());
                 case EffectKind.RARE -> rare += Math.max(0, buff.bp());
+                case EffectKind.ESSENCE -> essence += Math.max(0, buff.bp());
                 case EffectKind.EFFICIENCY -> efficiency += Math.max(0, buff.bp());
                 case EffectKind.SAVE -> save += Math.max(0, buff.bp());
                 case EffectKind.SELL_BONUS -> sell += Math.max(0, buff.bp());
@@ -807,11 +828,11 @@ public final class HomesteadBonus {
                 }
             }
         }
-        if (speed == 0 && xp == 0 && yield == 0 && rare == 0 && efficiency == 0 && save == 0
+        if (speed == 0 && xp == 0 && yield == 0 && rare == 0 && essence == 0 && efficiency == 0 && save == 0
                 && sell == 0 && power == 0) {
             return out.capped();
         }
-        return out.plus(new Bonus(speed, xp, yield, rare, efficiency, save, sell, 0, power, 0, 0)).capped();
+        return out.plus(new Bonus(speed, xp, yield, rare, efficiency, save, sell, 0, power, 0, 0, essence)).capped();
     }
 
     /**

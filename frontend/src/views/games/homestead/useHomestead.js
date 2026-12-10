@@ -345,6 +345,13 @@ export function useHomestead() {
     return Math.min(100, Math.round(scaled * 100) / 100)
   }
 
+  /** 技能精华概率:与稀有同口径(ppm 折百分比再乘 ESSENCE 加成,封顶 100%),每次完成恒出 1 件 */
+  const essencePercent = (ppm, essenceBp = 0) => {
+    const percent = (Number(ppm) || 0) / 10000
+    const scaled = (percent * (10000 + Math.max(0, Number(essenceBp) || 0))) / 10000
+    return Math.min(100, Math.round(scaled * 100) / 100)
+  }
+
   /** 稀有引子(RARE_GUARANTEE)是否覆盖这门技能:target 可以是 ALL / 技能码 / 技能类别 */
   const rareGuaranteed = (skill) => {
     const kind = skillMap.value[skill]?.kind
@@ -619,6 +626,16 @@ export function useHomestead() {
           percent: rarePercent(rare, own.rareBp, rareGuaranteed(def.skill)),
           text: amountText(rare),
         })),
+        // 技能精华走副产物通道(不在 rares 里):服务端给 item + ppm,每次完成恒出 1 件
+        essenceRows: def.essence
+          ? [
+              {
+                item: def.essence.item,
+                name: itemName(def.essence.item),
+                percent: essencePercent(def.essence.ppm, own.essenceBp),
+              },
+            ]
+          : [],
         missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
         toolText: tool ? toolName(tool, tier) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
         battleText: battle
@@ -2323,6 +2340,9 @@ export function useHomestead() {
     }
     const found = receiptItems(summary.finds)
     if (found) text = [text, t('games.homestead.services.findResult', { items: found })].filter(Boolean).join(' ')
+    // 技能精华走服务副产物通道,与特产并列报出来
+    const essenceFound = receiptItems(summary.essence)
+    if (essenceFound) text = [text, t('games.homestead.services.essenceResult', { items: essenceFound })].filter(Boolean).join(' ')
     if (receipt.stopped) {
       const reason = te('games.homestead.serviceJob.reasons.' + receipt.reason)
         ? t('games.homestead.serviceJob.reasons.' + receipt.reason)
@@ -3032,6 +3052,11 @@ export function useHomestead() {
             ...row.rareRows.map((rare) => ({
               text: t('games.homestead.actionRare', { p: rare.percent, list: rare.text }),
               action: { type: 'inspect', code: rare.item },
+              tone: 'rare',
+            })),
+            ...row.essenceRows.map((essence) => ({
+              text: t('games.homestead.actionEssence', { p: essence.percent, list: essence.name }),
+              action: { type: 'inspect', code: essence.item },
               tone: 'rare',
             })),
           ]

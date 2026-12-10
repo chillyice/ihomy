@@ -140,6 +140,59 @@ class HomesteadEngineTest {
     }
 
     @Test
+    void essenceDropsFollowDeterministicRollsOnePerCompletion() {
+        // 精华与稀有不共用通道:每次完成独立掷一次,件数恒为 1,离线重算可复现
+        ActionDef action = CONTENT.action("PICK_TWIG");
+        String code = CONTENT.essenceItem(action.skill());
+        assertEquals("ESSENCE_WOOD", code);
+        int ppm = CONTENT.essencePpm(action.skill(), HomesteadTier.of(action.level()), action.baseMs());
+        assertTrue(ppm > 0);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
+                in("PICK_TWIG", 1, 0, 0, 0, 0, 10L * 3600_000L, Map.of()), CONTENT);
+        long n = r.completions();
+        long hits = r.gained().getOrDefault(code, 0L);
+        assertEquals(essenceHits("PICK_TWIG", 0, n, ppm), hits);
+        assertTrue(hits > 0, "10 小时拾柴该出几件");
+        assertTrue(hits <= n, "每次完成最多一件");
+    }
+
+    @Test
+    void essenceBonusOnlyRaisesChance() {
+        // ESSENCE 与 RARE 同公式(封顶 +50%):只放大命中概率,不改变单次件数
+        ActionDef action = CONTENT.action("PICK_TWIG");
+        String code = CONTENT.essenceItem(action.skill());
+        int basePpm = CONTENT.essencePpm(action.skill(), HomesteadTier.of(action.level()), action.baseMs());
+        int boosted = HomesteadEngine.scaledPpm(basePpm, 5000);
+        assertEquals(basePpm * 3 / 2, boosted);
+        HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5000);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 10L * 3600_000L, Map.of(),
+                bonus, List.of(), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
+        assertEquals(essenceHits("PICK_TWIG", 0, r.completions(), boosted),
+                r.gained().getOrDefault(code, 0L));
+        assertTrue(r.gained().getOrDefault(code, 0L) <= r.completions(), "加成不加件数");
+    }
+
+    @Test
+    void serviceEssenceSeedIsStablePerJobAndUnit() {
+        // 服务件没有动作序列号:按 (jobId, 已完成件数) 派生,重连/离线重算得到同一批结果
+        long first = HomesteadEngine.serviceSeed("job-1", 0);
+        assertEquals(first, HomesteadEngine.serviceSeed("job-1", 0));
+        assertNotEquals(first, HomesteadEngine.serviceSeed("job-1", 1));
+        assertNotEquals(first, HomesteadEngine.serviceSeed("job-2", 0));
+        int ppm = 500_000;
+        long hits = 0;
+        for (int i = 0; i < 8; i++) {
+            if (HomesteadEngine.essenceHit(first, i, ppm)) hits++;
+        }
+        long again = 0;
+        for (int i = 0; i < 8; i++) {
+            if (HomesteadEngine.essenceHit(HomesteadEngine.serviceSeed("job-1", 0), i, ppm)) again++;
+        }
+        assertEquals(hits, again);
+    }
+
+    @Test
     void rareGuaranteeDropsOnePerCompletion() {
         // 稀有引子生效:该技能每次完成都带稀有(不再看 ppm)
         // 低阶动作已经没有稀有,用同形状的 37 级假动作考引子本身
@@ -502,6 +555,19 @@ class HomesteadEngineTest {
             long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
             long draw = HomesteadEngine.derived(baseRoll, HomesteadEngine.SALT_RARE, index);
             if (HomesteadEngine.rareHit(draw, ppm)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 与引擎同口径:某动作 n 次完成的精华命中次数(独立通道,index 固定 0) */
+    private static long essenceHits(String actionCode, long seed, long upto, int ppm) {
+        int hash = HomesteadEngine.actionHash(actionCode);
+        long n = 0;
+        for (long seq = 1; seq <= upto; seq++) {
+            long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
+            if (HomesteadEngine.essenceHit(baseRoll, 0, ppm)) {
                 n++;
             }
         }

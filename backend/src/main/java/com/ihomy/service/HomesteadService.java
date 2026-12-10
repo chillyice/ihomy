@@ -761,6 +761,40 @@ public class HomesteadService {
         return reward;
     }
 
+    /**
+     * 服务类工作(换物/议价/强化没有动作可掷)的技能精华:按件独立掷点,
+     * 种子取 job id + 已做件数,重连补算与离线补算都稳定;每件固定 1 个,ESSENCE 只放大概率。
+     */
+    private Map<String, Long> grantServiceEssence(Profile profile, ServiceJob job, String skillCode, int tier,
+                                                  int units, HomesteadBonus.Bonus svc) {
+        if (units <= 0 || skillCode == null) {
+            return Map.of();
+        }
+        String code = content.essenceItem(skillCode);
+        if (code == null) {
+            return Map.of();
+        }
+        int ppm = HomesteadEngine.scaledPpm(
+                content.essencePpm(skillCode, Math.max(1, tier), Math.max(1L, job.perMs())),
+                svc == null ? 0 : svc.essenceBp());
+        if (ppm <= 0) {
+            return Map.of();
+        }
+        long seed = HomesteadEngine.serviceSeed(job.id(), job.done());
+        long found = 0;
+        for (int i = 0; i < units; i++) {
+            if (HomesteadEngine.essenceHit(seed, i, ppm)) {
+                found++;
+            }
+        }
+        if (found == 0) {
+            return Map.of();
+        }
+        Map<String, Long> items = Map.of(code, found);
+        applyItems(profile, items, Map.of());
+        return items;
+    }
+
     private List<String> redemptionOptions(ItemDef token) {
         if (token.serviceSkill() == null || "TRADE".equals(token.serviceSkill())) return List.of();
         return content.items().stream().filter(item -> ItemDef.CAT_MATERIAL.equals(item.category())
@@ -5536,12 +5570,14 @@ public class HomesteadService {
         applyItems(profile, gained, Map.of(itemCode, (long) (batch - returned)));
         profile.player.setCoins(clampCoins(coins - fee * batch));
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.CONVERT, tier, successes);
+        Map<String, Long> essence = grantServiceEssence(profile, job, HomesteadTrade.CONVERT, tier, batch, svc);
         recordServiceAttempts(stat, batch, failed);
         long unitExperience = content.serviceXpPerItem(HomesteadTrade.CONVERT, tier);
         long xp = serviceXp(profile, HomesteadTrade.CONVERT, unitExperience * successes + unitExperience / 2 * failed);
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "gained", gained);
         addSummaryCounts(summary, "finds", finds);
+        addSummaryCounts(summary, "essence", essence);
         addSummaryNumber(summary, "successes", successes);
         addSummaryNumber(summary, "failed", failed);
         addSummaryNumber(summary, "returned", returned);
@@ -5586,12 +5622,14 @@ public class HomesteadService {
         applyItems(profile, Map.of(), Map.of(itemCode, (long) batch));
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.TRADE, tier, batch);
+        Map<String, Long> essence = grantServiceEssence(profile, job, HomesteadTrade.TRADE, tier, batch, svc);
         recordServiceAttempts(stat, batch, misses);
         long unitExperience = content.serviceXpPerItem(HomesteadTrade.TRADE, tier);
         long xp = serviceXp(profile, HomesteadTrade.TRADE, unitExperience * hits + unitExperience / 2 * misses);
         grantServiceExperience(profile, skill, xp);
         addSummaryCounts(summary, "consumed", Map.of(itemCode, (long) batch));
         addSummaryCounts(summary, "finds", finds);
+        addSummaryCounts(summary, "essence", essence);
         addSummaryNumber(summary, "coins", coins);
         addSummaryNumber(summary, "hits", hits);
         addSummaryNumber(summary, "misses", misses);
@@ -5615,6 +5653,7 @@ public class HomesteadService {
         int from = -1;
         int to = 0;
         int base = Math.min(job.qty(), job.done());
+        HomesteadBonus.Bonus svc = serviceBonus(profile, skill);
         List<ServiceRun> runs = new ArrayList<>(Math.max(1, units));
         for (int i = 0; i < units; i++) {
             HomesteadGear gearRow = OWNER_GEAR.equals(ownerType) ? gearById(profile, parseId(ownerId)) : null;
@@ -5663,6 +5702,8 @@ public class HomesteadService {
             summary.put("from", from);
             summary.put("to", to);
         }
+        addSummaryCounts(summary, "essence",
+                grantServiceEssence(profile, job, skill, tier, applied, svc));
         return new JobOutcome(applied, reason != null, reason, summary, runs);
     }
 
@@ -8176,6 +8217,14 @@ public class HomesteadService {
         // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
         view.put("rare", rares.isEmpty() ? null : rares.get(0));
         view.put("rares", rares);
+        // 技能精华:每条动作按「技能 × 动作档位」下发单次 ppm,前端按 ESSENCE 加成折成百分比展示
+        String essenceCode = def.skill() == null ? null : content.essenceItem(def.skill());
+        if (essenceCode == null) {
+            view.put("essence", null);
+        } else {
+            view.put("essence", Map.of("item", essenceCode, "ppm",
+                    content.essencePpm(def.skill(), HomesteadTier.of(def.level()), def.baseMs())));
+        }
         view.put("requireBuilding", def.requireBuilding());
         view.put("requireBuildingLevel", def.requireBuildingLevel());
         return view;
@@ -8295,6 +8344,9 @@ public class HomesteadService {
             view.put("yields", amountViews(def.yields()));
             view.put("rares", List.of());
             view.put("rare", null);
+            String zoneEssence = content.essenceItem(def.skill());
+            view.put("essence", zoneEssence == null ? null : Map.of("item", zoneEssence, "ppm",
+                    content.essencePpm(def.skill(), HomesteadTier.of(def.level()), def.baseMs())));
             view.put("requireBuilding", null);
             view.put("requireBuildingLevel", 0);
             view.put("zone", true);

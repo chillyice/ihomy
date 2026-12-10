@@ -182,6 +182,7 @@ export function actionBonus(stateBonus, currentTool, currentTier, tool, tier, cu
     xpBp: fold('xpBp'),
     yieldBp: fold('yieldBp'),
     rareBp: fold('rareBp'),
+    essenceBp: fold('essenceBp'),
     efficiencyBp: fold('efficiencyBp'),
     saveBp: fold('saveBp'),
   }

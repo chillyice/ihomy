@@ -363,6 +363,7 @@ const bonusLabels = {
   xpBp: 'xp',
   yieldBp: 'yield',
   rareBp: 'rare',
+  essenceBp: 'essence',
   efficiencyBp: 'efficiency',
   saveBp: 'save',
   powerBp: 'power',
@@ -396,6 +397,14 @@ const gainRows = computed(() => {
       item: rare.item,
       name: rare.text,
       value: `${rare.percent}%`,
+      rare: true,
+    })),
+    // 技能精华走副产物通道:每次完成恒出 1 件,只列概率
+    ...job.essenceRows.map((essence) => ({
+      key: 'essence:' + essence.item,
+      item: essence.item,
+      name: t('games.homestead.preparation.essence') + ' · ' + essence.name,
+      value: `${essence.percent}%`,
       rare: true,
     })),
   ]

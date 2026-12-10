@@ -171,6 +171,16 @@ public final class HomesteadConst {
             Map.entry("SEWING", "GEAR_OIL"),
             Map.entry("ALCHEMY", "HEARTH_ASH"));
     public static final java.util.Set<String> MAINTENANCE_CODES = java.util.Set.of("GRINDSTONE", "GEAR_OIL", "HEARTH_ASH");
+
+    // ---------------------------------------------------------------- 技能精华
+
+    /** 技能精华:每门技能一件 ESSENCE_&lt;技能码&gt;,工作副产物,也是宝石的主料 */
+    public static final String ESSENCE_PREFIX = "ESSENCE_";
+    /**
+     * 精华没有产出动作(副产物通道),换物池按这一档入组:它跨全档可出,
+     * 不随动作档位分阶,取中档 T4 与常规 T4 加工料同池互换。
+     */
+    public static final int ESSENCE_POOL_TIER = 4;
     /** 服务加急券(第四轮 §8 B):每种券只对应一门服务,一张立刻完成当前在做的那 1 件 */
     public static final Map<String, String> RUSH_TICKETS = Map.ofEntries(
             Map.entry("CONVERT", "CONVERT_RUSH"),

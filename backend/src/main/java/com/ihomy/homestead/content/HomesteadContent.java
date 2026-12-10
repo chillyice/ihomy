@@ -83,6 +83,8 @@ public class HomesteadContent {
     private final EnhanceDef enhance;
     /** 任务模式内容(quests.json);缺失时任务相关接口整体关闭 */
     private final QuestDef.QuestsFile quests;
+    /** 技能精华掉率表(essence.json);缺失时整条精华通道关闭 */
+    private final EssenceDef essence;
     /** 主动战斗技能(battle-skills.json):通用 6 门 + 各流派 6 门,等级上限与生活技能分离 */
     private final List<BattleSkillDef> battleSkills;
     private final Map<String, BattleSkillDef> battleSkillByCode;
@@ -147,6 +149,7 @@ public class HomesteadContent {
             this.shops = List.copyOf(expeditionsFile.shop());
             this.enhance = loadOptional(mapper, "enhance.json", EnhanceDef.class);
             this.quests = loadOptional(mapper, "quests.json", QuestDef.QuestsFile.class);
+            this.essence = loadOptional(mapper, "essence.json", EssenceDef.class);
             battleFile = load(mapper, "battle-skills.json", BattleSkillsFile.class);
         } catch (Exception e) {
             throw new IllegalStateException("homestead content 加载失败:检查 resources/content/homestead/*.json", e);
@@ -817,6 +820,7 @@ public class HomesteadContent {
         validateExpeditions();
         validateNewRules();
         validateQuests();
+        validateEssence();
         validateBattleSkills();
     }
 
@@ -1312,6 +1316,32 @@ public class HomesteadContent {
         }
         if (lastBonus != 30_000 || !Map.of("CHARM", 5, "CLOAK", 5, "NECK", 5, "RING", 5).equals(enhance.familyMultiplier())) {
             throw new IllegalStateException("homestead content 非法:满强化普通装备加成须为 30000 基点，四个配件部位取五倍加成");
+        }
+    }
+
+    /** 技能精华:19 门技能各一件 ESSENCE_&lt;技能&gt; 物料,掉率表九档完整 */
+    private void validateEssence() {
+        if (essence == null) {
+            return;
+        }
+        if (!essence.usable()) {
+            throw new IllegalStateException("homestead content 非法:essence.json base_hours 需九档且全为正、service_factor 为正");
+        }
+        for (SkillDef skill : skills) {
+            String code = HomesteadConst.ESSENCE_PREFIX + skill.code();
+            ItemDef item = itemByCode.get(code);
+            if (item == null) {
+                throw new IllegalStateException("homestead content 非法:技能 " + skill.code() + " 缺少精华物品 " + code);
+            }
+            if (!ItemDef.CAT_MATERIAL.equals(item.category()) || item.sellPrice() <= 0) {
+                throw new IllegalStateException("homestead content 非法:精华 " + code + " 应是带卖价的 MATERIAL");
+            }
+        }
+        for (ItemDef item : items) {
+            if (item.code().startsWith(HomesteadConst.ESSENCE_PREFIX)
+                    && !skillByCode.containsKey(item.code().substring(HomesteadConst.ESSENCE_PREFIX.length()))) {
+                throw new IllegalStateException("homestead content 非法:精华 " + item.code() + " 没有对应技能");
+            }
         }
     }
 
@@ -2024,7 +2054,7 @@ public class HomesteadContent {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
                 EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
                 EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE,
-                EffectKind.WEAR_GUARD, EffectKind.RARE_GUARANTEE);
+                EffectKind.WEAR_GUARD, EffectKind.RARE_GUARANTEE, EffectKind.ESSENCE);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }
@@ -2079,8 +2109,8 @@ public class HomesteadContent {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
-                    "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json", "monsters.json",
-                    "professions.json", "quests.json", "skills.json", "tools.json", "zones.json");
+                    "essence.json", "battle_difficulty.json", "equipment.json", "expeditions.json", "items.json",
+                    "monsters.json", "professions.json", "quests.json", "skills.json", "tools.json", "zones.json");
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -2236,6 +2266,35 @@ public class HomesteadContent {
 
     public List<String> swapPool(String code) {
         return itemTiers.swapPool(code);
+    }
+
+    /** 某门技能的精华物品码(ESSENCE_&lt;技能&gt;);掉率表或物品缺失时返回 null = 该技能不出精华 */
+    public String essenceItem(String skillCode) {
+        if (essence == null || skillCode == null) {
+            return null;
+        }
+        String code = HomesteadConst.ESSENCE_PREFIX + skillCode;
+        return itemByCode.containsKey(code) ? code : null;
+    }
+
+    /**
+     * 精华单次掉率的 ppm:按档位取期望小时,服务类再乘 service_factor;
+     * baseMs 是动作/服务的裸每件耗时(不吃速度加成,加速由「每小时多完成几次」体现)。
+     */
+    public int essencePpm(String skillCode, int tier, long baseMs) {
+        SkillDef skill = skillCode == null ? null : skillByCode.get(skillCode);
+        if (essence == null || skill == null || baseMs <= 0) {
+            return 0;
+        }
+        double hours = essence.hours(tier);
+        if (SkillDef.KIND_SERVICE.equals(skill.kind())) {
+            hours *= essence.serviceFactor();
+        }
+        if (hours <= 0) {
+            return 0;
+        }
+        long ppm = Math.round(1_000_000.0 * baseMs / (3_600_000.0 * hours));
+        return (int) Math.max(1, Math.min(1_000_000L, ppm));
     }
 
     public List<ActionDef> actions() {

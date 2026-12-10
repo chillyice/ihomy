@@ -14,6 +14,11 @@ public final class EffectKind {
     /** 数量:额外产出件数,只对采集技能有意义 */
     public static final String YIELD = "YIELD";
     public static final String RARE = "RARE";
+    /**
+     * 精华获取概率:技能精华(ESSENCE_&lt;技能&gt;)的掉落乘数,与 RARE 同公式
+     * (ppm × (10000+bp)/10000,封顶 +50%);只放大概率,不加单次数量。
+     */
+    public static final String ESSENCE = "ESSENCE";
     /** 效率:额外完成次数(10000=必定多做一次,10400=必定两次且 4% 再做一次) */
     public static final String EFFICIENCY = "EFFICIENCY";
     /** 节约:材料少耗(1000=只消耗 90%) */

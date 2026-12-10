@@ -1,5 +1,6 @@
 package com.ihomy.homestead.content;
 
+import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadTier;
 
 import java.util.ArrayList;
@@ -47,6 +48,15 @@ final class HomesteadItemTiers {
         Map<Pool, List<String>> grouped = new HashMap<>();
         for (ItemDef item : items) {
             if (item.serviceSkill() != null) tiers.put(item.code(), item.serviceTier());
+            // 技能精华没有产出动作(副产物通道):按固定中档入池,与 T4 加工料同池互换
+            if (item.code().startsWith(HomesteadConst.ESSENCE_PREFIX)) {
+                if (ItemDef.CAT_MATERIAL.equals(item.category()) && item.sellPrice() > 0) {
+                    tiers.put(item.code(), HomesteadConst.ESSENCE_POOL_TIER);
+                    grouped.computeIfAbsent(new Pool(HomesteadConst.ESSENCE_POOL_TIER, "PROCESSED"),
+                            key -> new ArrayList<>()).add(item.code());
+                }
+                continue;
+            }
             if (!produced.contains(item.code()) || item.rareDrop() || item.sellPrice() <= 0) {
                 continue;
             }

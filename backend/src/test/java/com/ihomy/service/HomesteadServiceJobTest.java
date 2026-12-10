@@ -3,6 +3,7 @@ package com.ihomy.service;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -236,6 +237,35 @@ class HomesteadServiceJobTest {
         @SuppressWarnings("unchecked")
         var rush = (Map<String, Object>) out.get("rush");
         assertEquals("TRADE_RUSH", rush.get("ticket"));
+    }
+
+    @Test
+    void serviceWorkRollsSkillEssencePerPieceDeterministically() {
+        // 换物/议价/强化没有动作可掷:精华按 (job id, 已做件数) 逐件掷,重算得到同一批结果
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(4000L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        service.sell(USER, 1L, "PINE_TWIG", 4000, "BARGAIN", false, null);
+        var job = slot().job();
+        int ppm = HomesteadEngine.scaledPpm(
+                content.essencePpm("TRADE", Math.max(1, content.tierOfItem("PINE_TWIG")), job.perMs()), 0);
+        long seed = HomesteadEngine.serviceSeed(job.id(), job.done());
+        long expected = 0;
+        for (int i = 0; i < 4000; i++) {
+            if (HomesteadEngine.essenceHit(seed, i, ppm)) {
+                expected++;
+            }
+        }
+        assertTrue(expected > 0, "4000 件议价该出精华");
+        rewind(job.perMs() * 4000 + 1000L);
+        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        assertNotNull(receipt);
+        @SuppressWarnings("unchecked")
+        var essence = (Map<String, Long>) receipt.summary().get("essence");
+        assertNotNull(essence, "回执要报出精华");
+        assertEquals(expected, essence.get("ESSENCE_TRADE").longValue());
+        assertEquals(expected, essence.values().stream().mapToLong(Long::longValue).sum(), "每次完成固定一件");
     }
 
     private HomesteadService.ServiceSlot slot() {

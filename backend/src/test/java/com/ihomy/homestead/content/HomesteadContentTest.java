@@ -34,7 +34,7 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(571, CONTENT.items().size(), "458 主表 + 46 技能书 + 54 地区特产 + 任务水晶 + 12 稀有引子");
+        assertEquals(590, CONTENT.items().size(), "458 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 任务水晶 + 12 稀有引子");
         assertEquals(366 + 108, CONTENT.actions().size(), "工作动作 366 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
@@ -51,6 +51,25 @@ class HomesteadContentTest {
         assertEquals(20, CONTENT.questContent().board().maxTasks(), "任务列表上限 20 条");
         assertEquals(8, CONTENT.questContent().board().spawnHours(), "每 8 小时补一条");
         assertEquals(16, CONTENT.questContent().templates().size(), "四类 × 四档");
+    }
+
+    @Test
+    void everySkillHasOneEssenceFedByTheDropTable() {
+        // 19 门生活技能各一件精华,副产物通道投放(不在 actions.rares 里)
+        CONTENT.skills().forEach(skill -> {
+            String code = CONTENT.essenceItem(skill.code());
+            assertEquals(HomesteadConst.ESSENCE_PREFIX + skill.code(), code, "缺少精华:" + skill.code());
+            ItemDef item = CONTENT.item(code);
+            assertEquals(ItemDef.CAT_MATERIAL, item.category());
+            assertTrue(item.sellPrice() > 0, "精华要能卖:" + code);
+        });
+        // 掉率按档位递降(小时数越小越容易出);服务类按 service_factor 折算后每件概率更高
+        assertTrue(CONTENT.essencePpm("WOOD", 1, 60_000) < CONTENT.essencePpm("WOOD", 9, 60_000));
+        assertTrue(CONTENT.essencePpm("CONVERT", 4, 60_000) > CONTENT.essencePpm("WOOD", 4, 60_000));
+        assertEquals(0, CONTENT.essencePpm(null, 4, 60_000), "没有技能就没有精华");
+        // 精华没有产出动作:固定进 T4 加工料换物池,与同池素材互换
+        assertEquals(HomesteadConst.ESSENCE_POOL_TIER, CONTENT.tierOfItem("ESSENCE_WOOD"));
+        assertTrue(CONTENT.swapPool("ESSENCE_WOOD").contains("ESSENCE_FORAGE"));
     }
 
     @Test
@@ -678,6 +697,12 @@ class HomesteadContentTest {
                 assertNotNull(CONTENT.battleSkill(item.code().substring("BOOK_".length())), "技能书没有对应技能: " + item.code());
                 assertTrue(CONTENT.shops().stream().anyMatch(shop -> shop.bookPpm() > 0), "宝箱不掉技能书");
                 assertEquals(0, item.sellPrice());
+                continue;
+            }
+            // 技能精华走副产物通道(引擎按技能掷点),没有产出动作;宝石配方上线前先按白名单放行
+            if (item.code().startsWith(HomesteadConst.ESSENCE_PREFIX)) {
+                assertEquals(ItemDef.CAT_MATERIAL, item.category());
+                assertTrue(item.sellPrice() > 0);
                 continue;
             }
             assertTrue(reachable.contains(item.code()), "缺少来源: " + item.code());
