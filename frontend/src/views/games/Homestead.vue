@@ -338,7 +338,7 @@
               :log-rows="textLogRows"
               :log-title="$t('games.homestead.textMode.log')"
               :log-empty="$t('games.homestead.textMode.emptyLog')"
-              @pick="onTextPick"
+              @pick="pickText"
             />
             <WorkPane
               v-else
@@ -1031,6 +1031,20 @@ function goQuest(row) {
   pendingDuel.value = ''
   navigate(row.skill)
   pendingWork.value = row.action
+}
+/** 文字行点击:技能行与任务「前往」要动页签,放在页面处理;其余操作仍在 composable 里 */
+function pickText(action) {
+  if (!action) return
+  if (action.type === 'skill') {
+    navigate(action.code)
+    return
+  }
+  if (action.type === 'questGo') {
+    const row = questSlotRows.value.find((one) => one.slot === action.slot)
+    if (row) goQuest(row)
+    return
+  }
+  onTextPick(action)
 }
 function navigate(code) {
   pendingWork.value = ''

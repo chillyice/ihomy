@@ -12,10 +12,9 @@ import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
 import {
   actionLines,
-  bagLines,
-  carryLines,
   diffEntry,
   logLine,
+  padWide,
   parseCommand,
   questLines,
   queueLines,
@@ -2823,12 +2822,22 @@ export function useHomestead() {
   const textBlocks = computed(() => {
     if (!textMode.value) return []
     const groups = groupedSkills(skills.value).map(({ key, entries }) => ({
+      key,
       title: t('games.homestead.workshop.' + key),
       rows: entries.map((row) => {
         const raw = (state.value?.skills || []).find((one) => one.code === row.code)
-        return { name: row.name, level: row.level, maxed: row.maxed, xp: raw?.xp || 0, need: raw?.xpToNext || 0 }
+        return { code: row.code, name: row.name, level: row.level, maxed: row.maxed, xp: raw?.xp || 0, need: raw?.xpToNext || 0 }
       }),
     }))
+    // 技能行点一下就切到这门技能(服务门的换物/换钱/强化只在图形页有界面,这里不给动作)
+    const skillPickSeq = []
+    for (const group of groups) {
+      if (!group.rows.length) continue
+      skillPickSeq.push(null)
+      for (const row of group.rows) {
+        skillPickSeq.push(['gather', 'process', 'finish'].includes(group.key) ? { type: 'skill', code: row.code } : null)
+      }
+    }
     const workRows = currentAction.value
       ? workLines({
           name: pickName(currentAction.value, locale.value),
@@ -2865,14 +2874,40 @@ export function useHomestead() {
       })),
       { running: t('games.homestead.textMode.running'), lockedPrefix: '' },
     )
-    const bagRows = (state.value?.items || [])
-      .map((row) => ({ name: itemName(row.code), qty: Number(row.qty) || 0 }))
+    // 背包一行一件,行尾按可用性给 [卖][用][装],点一下按 1 份执行(卖/用二次确认)
+    const bagRows = bagGroups.value
+      .flatMap((group) => group.rows)
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 40)
+      .map((row) => {
+        const ops = []
+        if (row.price > 0) ops.push({ label: t('games.homestead.sell'), action: { type: 'bag', op: 'SELL', code: row.code } })
+        if (row.consumable) ops.push({ label: t('games.homestead.use'), action: { type: 'bag', op: 'USE', code: row.code } })
+        if (itemMap.value[row.code]?.carry)
+          ops.push({ label: t('games.homestead.carry.add'), action: { type: 'bag', op: 'PACK', code: row.code } })
+        return { text: '  ' + padWide(row.name, 14) + 'x' + row.qty, ops, tone: row.boosted ? 'level' : '' }
+      })
     const carryTitle = carryBags.value
       .map((bag) => bag.bonusText)
       .filter(Boolean)
       .join(' ')
+    // 随身一格一行:有东西的给 [卸下],空格只写「空」
+    const carryHead = [...carryBags.value.map((bag) => `${bag.label} ${bag.status || bag.slots.length + '/' + bag.cap}`), carryTitle]
+      .filter(Boolean)
+      .join('   ')
+    const carrySlotRows = []
+    for (const bag of carryBags.value) {
+      const short = bag.bag === 'DRINK' ? '饮' : '食'
+      for (const slot of bag.slots) {
+        carrySlotRows.push({
+          text: `  [${short}${slot.slot}] ${slot.name} x${slot.qty}`,
+          ops: [{ label: t('games.homestead.carry.off'), action: { type: 'carry', bag: bag.bag, slot: slot.slot } }],
+        })
+      }
+      for (let i = 1; i <= Math.max(0, bag.cap - bag.slots.length); i++) {
+        carrySlotRows.push({ text: `  [${short}${bag.slots.length + i}] ${t('games.homestead.carry.empty')}`, tone: 'dim' })
+      }
+    }
     const questRows = questLines(
       questSlotRows.value.map((row, position) => ({
         index: position + 1,
@@ -2883,8 +2918,44 @@ export function useHomestead() {
         note: row.note,
       })),
     )
+    // 任务行行尾给可点的「领取」/「前往」,其余状态只读
+    const questOpsOf = (row) => {
+      if (row.claimable) return [{ label: t('games.homestead.quest.claim'), action: { type: 'questClaim', slot: row.slot } }]
+      if (row.goable) return [{ label: t('games.homestead.quest.go'), action: { type: 'questGo', slot: row.slot } }]
+      return []
+    }
+    // 现在付得起材料/铜板、又没在施工的场地:行尾 [建造]/[升级] 直接开工,[省事] 走引子
+    const buildRows = buildingRows.value
+      .filter((row) => !row.phaseText && !row.maxed && (row.ok || row.alternate?.ok))
+      .map((row) => ({
+        text:
+          '  ' +
+          padWide(row.name, 12) +
+          t('games.homestead.yard.level', { n: row.level, max: row.maxLevel }) +
+          '  ' +
+          row.costText +
+          (row.lackText ? '  ' + t('games.homestead.costLack', { list: row.lackText }) : ''),
+        ops: [
+          {
+            label: t(row.level > 0 ? 'games.homestead.yard.upgrade' : 'games.homestead.yard.build'),
+            action: { type: 'building', code: row.code },
+          },
+          ...(row.alternate?.ok
+            ? [
+                {
+                  label: t('games.homestead.services.useFind', { name: row.alternate.name }),
+                  action: { type: 'building', code: row.code, useFind: true },
+                },
+              ]
+            : []),
+        ],
+      }))
     return [
-      { key: 'skills', title: t('games.homestead.textMode.skills'), rows: skillLines(groups).map((text) => ({ text })) },
+      {
+        key: 'skills',
+        title: t('games.homestead.textMode.skills'),
+        rows: skillLines(groups).map((text, i) => ({ text, action: skillPickSeq[i] })),
+      },
       ...(buildingRows.value.some((site) => site.phaseText)
         ? [
             {
@@ -2898,6 +2969,7 @@ export function useHomestead() {
             },
           ]
         : []),
+      ...(buildRows.length ? [{ key: 'build', title: t('games.homestead.textMode.build'), rows: buildRows }] : []),
       {
         key: 'work',
         title: t('games.homestead.textMode.work'),
@@ -2905,7 +2977,9 @@ export function useHomestead() {
           ...workRows.map((text, i) => ({
             text,
             bar: i === 0 ? { pct } : null,
-            action: i === 0 && (currentAction.value || serviceJob.value) ? { type: 'stop' } : null,
+            // 点「收工」行首的按钮停下;进度行本身保持 progressbar 语义
+            ops:
+              i === 0 && (currentAction.value || serviceJob.value) ? [{ label: t('games.homestead.stop'), action: { type: 'stop' } }] : [],
           })),
           // 队头已经在上一行,这里只补「接下来」那几件
           ...queueLines(queueRows.value, {
@@ -2921,7 +2995,11 @@ export function useHomestead() {
         rows: actionTextRows.flatMap((text, i) => {
           const row = listedActions[i]
           return [
-            { text, action: row.state === 'READY' ? { type: 'action', code: row.code } : null },
+            {
+              text,
+              // 可开工点整行就开始,进行中的点一下收工
+              action: row.state === 'READY' ? { type: 'action', code: row.code } : row.current ? { type: 'stop' } : null,
+            },
             ...(row.battleText ? [{ text: [row.battleText, t('games.homestead.weakTo', { types: row.weakText })].join(' · ') }] : []),
             ...row.rareRows.map((rare) => ({
               text: t('games.homestead.actionRare', { p: rare.percent, list: rare.text }),
@@ -2951,20 +3029,15 @@ export function useHomestead() {
           })),
         ],
       },
-      { key: 'bag', title: t('games.homestead.textMode.bag'), rows: bagLines(bagRows).map((text) => ({ text })) },
+      {
+        key: 'bag',
+        title: t('games.homestead.textMode.bag'),
+        rows: bagRows.length ? bagRows : [{ text: '  —', tone: 'dim' }],
+      },
       {
         key: 'carry',
         title: t('games.homestead.textMode.carry'),
-        rows: carryLines(
-          carryBags.value.map((bag) => ({
-            label: bag.label,
-            status: bag.status,
-            short: bag.bag === 'DRINK' ? '饮' : '食',
-            cap: bag.cap,
-            slots: bag.slots,
-          })),
-          { empty: t('games.homestead.carry.empty'), bonusText: carryTitle },
-        ).map((text) => ({ text })),
+        rows: carryHead ? [{ text: '  ' + carryHead }, ...carrySlotRows] : carrySlotRows,
       },
       {
         key: 'quest',
@@ -2978,12 +3051,72 @@ export function useHomestead() {
                 time: questResetText.value,
               }),
           },
-          ...questRows.map((text) => ({ text })),
+          ...questRows.map((text, i) => ({ text, ops: questOpsOf(questSlotRows.value[i]) })),
         ],
       },
     ]
   })
   const textLogRows = computed(() => textLog.value.map((entry) => ({ text: logLine(entry), tone: entry.tone })))
+
+  /** 文字模式的二次确认:卖/用/建造这类不可撤销的操作先问一句 */
+  async function textConfirm(message, title, confirmText) {
+    try {
+      await ElMessageBox.confirm(message, title, {
+        type: 'warning',
+        customClass: 'hs-dialog',
+        confirmButtonText: confirmText,
+        cancelButtonText: t('common.cancel'),
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** 背包行尾的 [卖][用][装]:卖/用按 1 份执行并先确认,装是搬进随身(可逆) */
+  async function pickBag(action) {
+    if (busy.value) return
+    const code = action.code
+    const def = itemMap.value[code] || {}
+    if (action.op === 'PACK') {
+      const bagCode = def.category === 'DRINK' ? 'DRINK' : 'FOOD'
+      if (packCarry(bagCode, code, 1)) return
+      const bag = carryBags.value.find((one) => one.bag === bagCode)
+      const label = t('games.homestead.carry.' + (bagCode === 'DRINK' ? 'skin' : 'box'))
+      pushTextLog({ text: bag?.hint || t('games.homestead.textMode.noRoom', { bag: label }), tone: 'warn' })
+      return
+    }
+    const sell = action.op === 'SELL'
+    const verb = t(sell ? 'games.homestead.sell' : 'games.homestead.use')
+    const ok = await textConfirm(
+      t(sell ? 'games.homestead.textMode.sellAsk' : 'games.homestead.textMode.useAsk', { name: itemName(code) }),
+      verb,
+      verb,
+    )
+    if (!ok) return
+    if (sell) sellItem(code, 1)
+    else eatItem(code, 1)
+  }
+
+  /** 场地行尾的 [建造]/[升级]/[省事]:先确认再交付,竣工仍由服务端按时间推 */
+  async function pickBuilding(action) {
+    if (busy.value) return
+    const row = buildingRows.value.find((one) => one.code === action.code)
+    if (!row) return
+    const useFind = !!action.useFind
+    if (useFind ? !row.alternate?.ok : !row.ok) return
+    const title = t(row.level > 0 ? 'games.homestead.yard.upgrade' : 'games.homestead.yard.build')
+    const ok = await textConfirm(
+      t('games.homestead.textMode.buildAsk', {
+        name: row.name,
+        level: row.level + 1,
+        cost: useFind ? row.alternate.text : row.costText,
+      }),
+      title,
+      title,
+    )
+    if (ok) upgradeBuilding(row.code, useFind)
+  }
 
   /** 点文字行:动作行点一下就等于按 1–9(锁住的没动作) */
   function onTextPick(action) {
@@ -2995,6 +3128,10 @@ export function useHomestead() {
       if (row?.ready && !row.pending) craftWorkHand(row)
     } else if (action.type === 'stop') stopAction()
     else if (action.type === 'action') startAction(action.code)
+    else if (action.type === 'carry') unpackCarry(action.bag, action.slot)
+    else if (action.type === 'questClaim') claimQuest(action.slot)
+    else if (action.type === 'bag') pickBag(action)
+    else if (action.type === 'building') pickBuilding(action)
   }
 
   function textNoItem(name) {

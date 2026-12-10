@@ -7,16 +7,26 @@
           v-for="(row, i) in block.rows"
           :key="block.key + '-' + i"
           class="tm-line"
-          :class="row.tone ? 'is-' + row.tone : ''"
-          :role="row.bar ? 'progressbar' : null"
+          :class="[row.tone ? 'is-' + row.tone : '', row.action ? 'is-pick' : '']"
+          :role="row.bar ? 'progressbar' : row.action ? 'button' : null"
           :aria-valuenow="row.bar ? row.bar.pct : null"
           :aria-valuemin="row.bar ? 0 : null"
           :aria-valuemax="row.bar ? 100 : null"
-          tabindex="0"
+          :tabindex="row.action ? 0 : null"
           @click="row.action && emit('pick', row.action)"
           @keydown.enter.prevent="row.action && emit('pick', row.action)"
+          @keydown.space.prevent="row.action && emit('pick', row.action)"
         >
-          {{ row.text }}
+          {{ row.text
+          }}<button
+            v-for="(op, j) in row.ops || []"
+            :key="'op-' + j"
+            type="button"
+            class="tm-op"
+            :class="op.tone ? 'is-' + op.tone : ''"
+            v-text="'[' + op.label + ']'"
+            @click.stop="emit('pick', op.action)"
+          />
         </div>
       </section>
 
@@ -86,6 +96,29 @@ const emit = defineEmits(['pick'])
 }
 .tm-line[role='progressbar'] {
   color: var(--color-text-secondary);
+}
+/* 能点的整行给手型与悬停反馈;具体动作按钮(tm-op)单独可聚焦 */
+.tm-line.is-pick {
+  cursor: pointer;
+}
+.tm-line.is-pick:hover {
+  color: var(--gs-accent, var(--color-brand));
+}
+.tm-op {
+  margin: 0 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gs-accent, var(--color-brand));
+  font: inherit;
+  cursor: pointer;
+}
+.tm-op:hover {
+  text-decoration: underline;
+}
+.tm-op:focus-visible {
+  outline: 1px dashed var(--gs-accent, var(--color-brand));
+  outline-offset: 1px;
 }
 .tm-line[tabindex]:focus-visible {
   outline: 1px dashed var(--gs-accent, var(--color-brand));
