@@ -227,6 +227,40 @@ class HomesteadServiceQueueTest {
         assertEquals("PICK_TWIG", queue().get(0).action());
     }
 
+    /** 队满时「开工」不再被拦:新件当场开工,原来在做的退回队列,挤不下的队尾那件静默丢弃。 */
+    @Test
+    void startingWhenTheQueueIsFullRunsNowAndDropsTheWaitingTail() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+        assertEquals(2, queue().size(), "默认 2 格已排满");
+
+        service.startAction(USER, 1L, "CATCH_MINNOW", 4, null);
+        var rows = queue();
+        assertEquals(2, rows.size(), "格数不变:新件 + 被顶下来的在做的活");
+        assertEquals("CATCH_MINNOW", rows.get(0).action(), "新件插到队头立即开工");
+        assertEquals(4, rows.get(0).times(), "次数落在这一格");
+        assertEquals("PICK_TWIG", rows.get(1).action(), "正在做的那件退回队列,不丢");
+        assertTrue(rows.stream().noneMatch(one -> "COOK_RICE".equals(one.action())),
+                "队尾等待的 COOK_RICE 被挤掉");
+        assertEquals("CATCH_MINNOW", player.getActionCode());
+    }
+
+    /** 队满时「立即执行」一件制造:同一口径腾位开工,挤掉队尾等待的采集。 */
+    @Test
+    void runningACraftNowWhenTheQueueIsFullDropsTheWaitingTail() {
+        stubToolUpgradeReady();
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "COOK_RICE", 5, null);
+
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
+        var rows = queue();
+        assertEquals(2, rows.size());
+        assertTrue(rows.get(0).isService(), "立即执行的制造插到队头开工");
+        assertEquals("PICK_TWIG", rows.get(1).action(), "在做的采集退回队列,不丢");
+        assertTrue(rows.stream().noneMatch(one -> "COOK_RICE".equals(one.action())),
+                "队尾等待的 COOK_RICE 被挤掉");
+    }
+
     /** 只换等待中的两件:正在做的队头不动,顺序按新的排。 */
     @Test
     void reorderingWaitingJobsKeepsTheRunningOneGoing() {

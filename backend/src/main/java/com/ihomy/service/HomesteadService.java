@@ -574,7 +574,8 @@ public class HomesteadService {
 
     /**
      * 立即执行某一格:把这件插到队头(同身份的先摘掉再插),原来在做的活退回队列并保留进度。
-     * 身份:动作任务看 action,服务任务看 kind+target;队满时如实报错,不偷偷丢别人的活。
+     * 身份:动作任务看 action,服务任务看 kind+target。
+     * 队满时不拦开工:挤掉队尾那件(优先级最低,连同它攒的进度)给这件让位,正在做的队头不动。
      */
     private void pushToFront(Profile profile, QueueJob job) {
         int existing = findQueueJob(profile, job);
@@ -586,8 +587,8 @@ public class HomesteadService {
                 job = new QueueJob(job.action(), job.times(), job.done(), null, null, null, old.loadout(),
                         job.progressMs(), job.service());
             }
-        } else if (existing < 0 && profile.queue.size() >= profile.queueSlots) {
-            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
+        } else if (existing < 0) {
+            dropTailForFront(profile);
         }
         long nowMs = Instant.now().toEpochMilli();
         captureRunningHead(profile, nowMs);
@@ -604,6 +605,16 @@ public class HomesteadService {
             drainBattleQueue(profile, nowMs, HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
         }
         saveQueue(profile);
+    }
+
+    /**
+     * 「立即执行」腾位:队满(或老档超格)时从队尾往下丢掉挤不下的那几件,给插到队头的新件让位。
+     * 队头是正在做的那件,永远不动(队列至少 2 格,丢的都是后面等待的)。
+     */
+    private void dropTailForFront(Profile profile) {
+        while (profile.queue.size() >= profile.queueSlots && profile.queue.size() > 1) {
+            profile.queue.remove(profile.queue.size() - 1);
+        }
     }
 
     /** 队列里同身份的格子:-1 没找到,0 就是队头,其余为下标 */
@@ -3994,8 +4005,8 @@ public class HomesteadService {
 
     /**
      * 服务开工:制造/强化/拆解/换物… 也是队列里的一格。
-     * queued=false 是「立即执行」——插到队头,原来在做的活带进度退回队列,不丢;
-     * queued=true 是「加入队列」——排到队尾,不影响正在做的活。
+     * queued=false 是「立即执行」——插到队头,原来在做的活带进度退回队列,不丢;队满就挤掉队尾那件腾位;
+     * queued=true 是「加入队列」——排到队尾,不影响正在做的活,队满不排。
      * 单件毫秒在入队时算一次(排队期间升级工具不会改变这一趟的节奏)。
      */
     private ServiceJob submitService(Profile profile, String kind, String target, int qty,
@@ -4016,7 +4027,11 @@ public class HomesteadService {
             return profile.queue.get(existing).service();
         }
         if (profile.queue.size() >= profile.queueSlots) {
-            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
+            if (queued) {
+                throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
+            }
+            // 「立即执行」不因队满被拦:挤掉队尾那件给这件腾位
+            dropTailForFront(profile);
         }
         if (queued) {
             profile.queue.add(item);
