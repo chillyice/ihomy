@@ -15,6 +15,9 @@ const pending = new Map()
 // 本机缓存治理:data: URL(内联图,体积大)只留内存不落盘;条目上限 + 最长保留期,写入前裁剪
 const CACHE_MAX = 12
 const CACHE_MAX_AGE = 30 * 86400000
+// 兜底图年龄上限:本机缓存比它更旧时就改要家庭「AI 生图」相册的最新一张,
+// 避免某台设备长期抢不到生成窗口时一直挂着自己几周前那张
+const FALLBACK_MAX_AGE = 12 * 3600000
 const isPersistable = (e) => Boolean(e && e.url && !/^data:/i.test(e.url))
 
 // 写本机缓存:data: URL 跳过;裁剪过期/超量条目;配额超限删最旧一条重试一次
@@ -38,8 +41,8 @@ const writeCache = (key, url) => {
   } catch {}
 }
 
-// 兜底:本机缓存里最新的天气图(优先当前城市,其次任意城市)
-const latestCached = (w) => {
+// 兜底:本机缓存里最新的天气图条目(优先当前城市,其次任意城市);不判过期,由调用方决定能否直接用
+const latestCachedEntry = (w) => {
   try {
     const cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}')
     const city = w?.city || ''
@@ -51,17 +54,23 @@ const latestCached = (w) => {
       if (city && k.startsWith(city + '|') && (!same || e.ts > same.ts)) same = e
       if (!any || e.ts > any.ts) any = e
     }
-    return (same || any)?.url || ''
+    return same || any || null
   } catch {
-    return ''
+    return null
   }
 }
 
-// 兜底:家庭「AI 生图」相册的最新一张(跨设备持久;本机缓存为空时兜底)。
-// 会话内只查一次——成功结果常驻缓存;请求失败则重置,允许下次调用重试(否则一次失败会锁死整个会话)
+/** 本机兜底图够不够新(够新就直接用,否则去问家庭相册的最新一张) */
+const isFresh = (e) => Boolean(e) && Date.now() - e.ts < FALLBACK_MAX_AGE
+
+// 兜底:家庭「AI 生图」相册的最新一张(跨设备持久;本机缓存为空或过旧时兜底)。
+// 会话内缓存 5 分钟——别的设备新出的图过一会儿也能跟上;请求失败则重置,允许下次调用重试
 let lastAlbumPromise = null
+let lastAlbumAt = 0
+const ALBUM_CACHE_TTL = 5 * 60000
 const lastFromAlbum = () => {
-  if (lastAlbumPromise) return lastAlbumPromise
+  if (lastAlbumPromise && Date.now() - lastAlbumAt < ALBUM_CACHE_TTL) return lastAlbumPromise
+  lastAlbumAt = Date.now()
   lastAlbumPromise = (async () => {
     try {
       const albums = await albumApi.list()
@@ -77,10 +86,11 @@ const lastFromAlbum = () => {
 
 // 「上次生成的最后一张图」:当前天气没图可展示时回退用它(本机缓存 → 家庭相册)
 export async function lastWeatherBgUrl(w, isLoggedIn) {
-  const cached = latestCached(w)
-  if (cached) return cached
-  if (!isLoggedIn) return ''
-  return lastFromAlbum()
+  const entry = latestCachedEntry(w)
+  if (isFresh(entry)) return entry.url
+  if (!isLoggedIn) return entry?.url || ''
+  const fromAlbum = await lastFromAlbum()
+  return fromAlbum || entry?.url || ''
 }
 
 export function useWeatherBg() {
@@ -129,6 +139,9 @@ export function useWeatherBg() {
     const first = res?.[0] || {}
     let url = first.url || (first.b64_json ? 'data:image/png;base64,' + first.b64_json : '')
     if (!url) return ''
+    // 冷却命中时服务端回的是家里最新一张(带 cached 标记):直接展示,不再入册、不写本机缓存,
+    // 这样下次加载还会去要家庭最新的一张,别把别人生成的图错记成本机这个天气键的缓存
+    if (first.cached) return url
     rememberAutoTheme(autoTheme)
     const albumId = await ensureAlbum()
     if (albumId && (/^https?:\/\//i.test(url) || /^data:/i.test(url))) {
@@ -170,14 +183,14 @@ export function useWeatherBg() {
         return
       }
     } catch {}
-    // 当前天气无图:先回退「上次生成的最后一张」,避免生成期间/失败时背景留白
-    // 本机缓存同步取(即时);缓存为空则异步取家庭相册最新一张,不阻塞生成
+    // 当前天气无图:先回退「上次生成的最后一张」,避免生成期间/失败时背景留白。
+    // 本机缓存同步顶上;缓存过旧或为空时异步取家庭相册最新一张(跨设备),不阻塞生成
     if (!weatherBg.value) {
-      const cached = latestCached(w)
-      if (cached) weatherBg.value = cached
-      else if (userStore.isLoggedIn)
+      const entry = latestCachedEntry(w)
+      if (entry) weatherBg.value = entry.url
+      if (!isFresh(entry) && userStore.isLoggedIn)
         lastWeatherBgUrl(w, true).then((u) => {
-          if (seq === latestLoad && u && !weatherBg.value) weatherBg.value = u
+          if (seq === latestLoad && u && u !== weatherBg.value) weatherBg.value = u
         })
     }
     if (!userStore.isLoggedIn) return

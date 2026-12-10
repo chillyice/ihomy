@@ -49,6 +49,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AlbumService {
 
+    /** 天气生图落库相册:与前端 useWeatherBg 的 ALBUM_NAME 一致(天气图回退时从这里取最新一张) */
+    private static final String AI_IMAGE_ALBUM = "AI 生图";
+
     /** 备份相册标识:android:&lt;设备标识&gt;(与前端约定的稳定键,服务端只校验形状) */
     private static final Pattern BACKUP_KEY = Pattern.compile("android:[A-Za-z0-9_-]{1,56}");
     /** 客户端算的 SHA-256(小写十六进制) */
@@ -555,6 +558,20 @@ public class AlbumService {
         qw.eq(Photo::getAlbumId, a.getId()).orderByDesc(Photo::getCreatedAt).last("LIMIT 1");
         Photo p = photoMapper.selectOne(qw);
         return p == null ? null : p.getUrl();
+    }
+
+    /** 家庭「AI 生图」相册里的最新一张(天气生图冷却命中时回退给客户端);没有相册或照片返回 null */
+    public String latestWeatherImageUrl(Long familyId) {
+        if (familyId == null) return null;
+        LambdaQueryWrapper<Album> aq = new LambdaQueryWrapper<>();
+        aq.eq(Album::getFamilyId, familyId).eq(Album::getName, AI_IMAGE_ALBUM)
+                .orderByDesc(Album::getId).last("LIMIT 1");
+        Album album = albumMapper.selectOne(aq);
+        if (album == null) return null;
+        LambdaQueryWrapper<Photo> pq = new LambdaQueryWrapper<>();
+        pq.eq(Photo::getAlbumId, album.getId()).orderByDesc(Photo::getCreatedAt).last("LIMIT 1");
+        Photo p = photoMapper.selectOne(pq);
+        return p == null ? null : signedUrlService.resolve(p.getUrl());
     }
 
     /** 相册可见范围:新列优先,老数据按 type 推导(public→PUBLIC, private→PRIVATE) */

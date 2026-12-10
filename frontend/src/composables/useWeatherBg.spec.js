@@ -132,4 +132,34 @@ describe('天气窗 AI 风景', () => {
     expect(aiApi.image).toHaveBeenCalledTimes(2)
     expect(home.weatherBg.value).toBe('/files/weather.png')
   })
+
+  it('shows the latest family image returned during the cooling window without saving or caching it', async () => {
+    vi.resetModules()
+    const { useWeatherBg: freshUse } = await import('./useWeatherBg')
+    albumApi.list.mockResolvedValue([{ id: 8, name: 'AI 生图', cover: '/files/family-latest.png' }])
+    aiApi.image.mockResolvedValueOnce([{ url: '/files/family-latest.png', cached: true }])
+    const home = freshUse()
+    await home.load(weather)
+    expect(aiApi.image).toHaveBeenCalledTimes(1)
+    expect(home.weatherBg.value).toBe('/files/family-latest.png')
+    expect(photoApi.saveFromUrl).not.toHaveBeenCalled()
+    expect(localStorage.getItem('ihomy:weather-bg:v1')).toBeNull()
+    // 冷却回图不写本机缓存:下次加载仍会再问一次,家里出新图时能跟上
+    await home.load(weather)
+    expect(aiApi.image).toHaveBeenCalledTimes(2)
+  })
+
+  it('prefers the family album when the local fallback image is stale', async () => {
+    localStorage.setItem(
+      'ihomy:weather-bg:v1',
+      JSON.stringify({ '济南|小雨|305|day|秋|[]': { url: '/files/season-old.png', ts: Date.now() - 20 * 86400000 } }),
+    )
+    vi.resetModules()
+    const { useWeatherBg: freshUse } = await import('./useWeatherBg')
+    albumApi.list.mockResolvedValue([{ id: 8, name: 'AI 生图', cover: '/files/family-new.png' }])
+    aiApi.image.mockResolvedValueOnce([])
+    const home = freshUse()
+    await home.load(weather)
+    await vi.waitFor(() => expect(home.weatherBg.value).toBe('/files/family-new.png'))
+  })
 })

@@ -43,6 +43,7 @@ public class AiService {
     private final BaiduAsrClient baiduAsrClient;
     private final AiLogMapper aiLogMapper;
     private final StringRedisTemplate redis;
+    private final AlbumService albumService;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
@@ -237,9 +238,11 @@ public class AiService {
 
     /** OpenAI 兼容图片生成:指定 featureCode(如 WEATHER_IMAGE 天气生图),按该功能绑定的模型解析 */
     public List<Map<String, Object>> images(Long familyId, String featureCode, AiImageDTO dto) {
-        // 天气生图家庭级 16 小时冷却:命中时直接返回空列表,前端保留上一张背景,不调模型
+        // 天气生图家庭级 16 小时冷却:命中时不调模型,回家里「AI 生图」相册的最新一张
+        // (带 cached 标记,客户端只展示、不重复入册);一张都没有才回空列表,由前端自带兜底继续显示
         if (AiConst.FEATURE_WEATHER_IMAGE.equals(featureCode) && !acquireWeatherImageSlot(familyId)) {
-            return List.of();
+            String latest = albumService.latestWeatherImageUrl(familyId);
+            return latest == null ? List.of() : List.of(Map.of("url", latest, "cached", true));
         }
         FamilyAiConfigService.Chain chain = familyAiConfigService.resolveChain(familyId, featureCode);
         try {
