@@ -1,3 +1,8 @@
+import watchHeadwear from '@/assets/games/homestead/gear-watch-headwear.webp'
+import celestialHeadwear from '@/assets/games/homestead/gear-celestial-headwear.webp'
+import watchCoats from '@/assets/games/homestead/gear-watch-coats.webp'
+import celestialCoats from '@/assets/games/homestead/gear-celestial-coats.webp'
+import watchPauldrons from '@/assets/games/homestead/gear-watch-pauldrons.webp'
 import watermill from '@/assets/games/homestead/gear-watermill.webp'
 import hearthcraft from '@/assets/games/homestead/gear-hearthcraft.webp'
 import tradecraft from '@/assets/games/homestead/gear-tradecraft.webp'
@@ -87,4 +92,39 @@ registerSheet(rangedRelics, [
   ['G_THROW_25', 'G_THROW_50', 'G_THROW_62', 'G_THROW_88'],
   ['G_FIRE_13', 'G_FIRE_25', 'G_FIRE_50', 'G_FIRE_62'],
   ['G_FIRE_88', 'G_WOOD_25', 'G_WOOD_50', 'G_WOOD_62'],
+])
+
+registerSheet(watchHeadwear, [
+  ['G_HEAD_MELEE_1', 'G_HEAD_RANGED_1', 'G_HEAD_MAGIC_1', 'G_HEAD_COMMON_13'],
+  ['G_HEAD_MELEE_13', 'G_HEAD_RANGED_13', 'G_HEAD_MAGIC_13', 'G_HEAD_COMMON_25'],
+  ['G_HEAD_MELEE_25', 'G_HEAD_RANGED_25', 'G_HEAD_MAGIC_25', 'G_HEAD_MELEE_37'],
+  ['G_HEAD_RANGED_37', 'G_HEAD_MAGIC_37', 'G_HEAD_COMMON_50', 'G_HEAD_MELEE_50'],
+])
+
+registerSheet(celestialHeadwear, [
+  ['G_HEAD_RANGED_50', 'G_HEAD_MAGIC_50', 'G_HEAD_COMMON_62', 'G_HEAD_MELEE_62'],
+  ['G_HEAD_RANGED_62', 'G_HEAD_MAGIC_62', 'G_HEAD_MELEE_75', 'G_HEAD_RANGED_75'],
+  ['G_HEAD_MAGIC_75', 'G_HEAD_COMMON_88', 'G_HEAD_MELEE_88', 'G_HEAD_RANGED_88'],
+  ['G_HEAD_MAGIC_88', 'G_HEAD_MELEE_100', 'G_HEAD_RANGED_100', 'G_HEAD_MAGIC_100'],
+])
+
+registerSheet(watchCoats, [
+  ['G_BODY_MELEE_1', 'G_BODY_RANGED_1', 'G_BODY_MAGIC_1', 'G_BODY_COMMON_13'],
+  ['G_BODY_MELEE_13', 'G_BODY_RANGED_13', 'G_BODY_MAGIC_13', 'G_BODY_COMMON_25'],
+  ['G_BODY_MELEE_25', 'G_BODY_RANGED_25', 'G_BODY_MAGIC_25', 'G_BODY_MELEE_37'],
+  ['G_BODY_RANGED_37', 'G_BODY_MAGIC_37', 'G_BODY_COMMON_50', 'G_BODY_MELEE_50'],
+])
+
+registerSheet(celestialCoats, [
+  ['G_BODY_RANGED_50', 'G_BODY_MAGIC_50', 'G_BODY_COMMON_62', 'G_BODY_MELEE_62'],
+  ['G_BODY_RANGED_62', 'G_BODY_MAGIC_62', 'G_BODY_MELEE_75', 'G_BODY_RANGED_75'],
+  ['G_BODY_MAGIC_75', 'G_BODY_COMMON_88', 'G_BODY_MELEE_88', 'G_BODY_RANGED_88'],
+  ['G_BODY_MAGIC_88', 'G_BODY_MELEE_100', 'G_BODY_RANGED_100', 'G_BODY_MAGIC_100'],
+])
+
+registerSheet(watchPauldrons, [
+  ['G_SHOULDER_MELEE_1', 'G_SHOULDER_RANGED_1', 'G_SHOULDER_MAGIC_1', 'G_SHOULDER_COMMON_13'],
+  ['G_SHOULDER_MELEE_13', 'G_SHOULDER_RANGED_13', 'G_SHOULDER_MAGIC_13', 'G_SHOULDER_COMMON_25'],
+  ['G_SHOULDER_MELEE_25', 'G_SHOULDER_RANGED_25', 'G_SHOULDER_MAGIC_25', 'G_SHOULDER_MELEE_37'],
+  ['G_SHOULDER_RANGED_37', 'G_SHOULDER_MAGIC_37', 'G_SHOULDER_COMMON_50', 'G_SHOULDER_MELEE_50'],
 ])
