@@ -11,8 +11,8 @@ ihomy 不是又一个「家庭群 + 网盘」的拼装组合。它把一家人�
 | 首页 · 沉浸式光影 | 照片瀑布流 |
 |:---:|:---:|
 | <img src="docs/images/home-light.jpg" width="420" alt="首页沉浸式光影"> | <img src="docs/images/cascade.jpg" width="420" alt="照片瀑布流"> |
-| 物品定位 · 户型图画布 | 工具箱 · 脑图设计 |
-| <img src="docs/images/floor-plan.jpg" width="420" alt="物品定位户型图画布"> | <img src="docs/images/mindmap.jpg" width="420" alt="脑图设计"> |
+| 物品定位 · 户型图画布（已打码） | 工具箱 · 脑图设计 |
+| <img src="docs/images/floor-plan.jpg" width="420" alt="物品定位户型图画布（已打码）"> | <img src="docs/images/mindmap.jpg" width="420" alt="脑图设计"> |
 
 ## ✨ 核心亮点
 
