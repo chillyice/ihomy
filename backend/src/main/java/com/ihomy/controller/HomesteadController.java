@@ -104,7 +104,7 @@ public class HomesteadController {
                                              @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enqueueAction(
-                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), dto.getLoadoutIndex(), opId));
     }
 
     @Operation(summary = "把一场战斗排到队列尾(服务端到点自动开打)")

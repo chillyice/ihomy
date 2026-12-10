@@ -354,7 +354,7 @@
     },
     {
       "code": "TRADE",
-      "name": "以物换钱",
+      "name": "议价出售",
       "name_en": "Bargaining",
       "icon": "🪙",
       "desc": "议价卖出物品，成交价随结果变化。",

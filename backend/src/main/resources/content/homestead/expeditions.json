@@ -1888,7 +1888,7 @@
       "kind": "ITEM",
       "name": "商号加急帖",
       "name_en": "Guild Rush Notice",
-      "desc": "换钱加急：立刻完成当前正在换钱的那一件。",
+      "desc": "加急完成当前正在进行的一次议价出售。",
       "desc_en": "Trade rush: finish the trade in progress at once.",
       "points": 50,
       "item": "TRADE_RUSH",

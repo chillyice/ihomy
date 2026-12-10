@@ -231,8 +231,10 @@
             :skill-name="skillName"
             :activity="villageActivity"
             :queue-rows="queuePending"
-            :progress-ratio="serviceJob && !currentAction ? serviceProgress.ratio : progress.ratio"
-            :seconds-left="serviceJob && !currentAction ? serviceRemainingSec : remainingSec"
+            :unit-ms="villageProgress.unitMs"
+            :elapsed-ms="villageProgress.elapsedMs"
+            :paused="villageProgress.paused"
+            :sync-stamp="anchorAt"
             @prepare="prepareVillageWork"
             @stop="stopAction"
             @select="navigate"
@@ -748,10 +750,10 @@ const {
   currentXp,
   currentYieldText,
   idleChoices,
-  inventory,
   currentMaterialsOut,
   currentRunsText,
   remainingSec,
+  anchorAt,
   rushTicket,
   rushService,
   progress,
@@ -921,13 +923,11 @@ watch(textMode, (on) => {
 })
 const villageActivity = computed(() => {
   if (currentAction.value) {
-    const outputs = currentAction.value.yields || []
     return {
       name: pickName(currentAction.value, locale.value),
       skill: currentAction.value.skill,
       per: perText(currentPerMs.value),
-      yield: currentAction.value.zone ? '' : currentYieldText.value,
-      stock: !currentAction.value.zone && outputs.length === 1 ? inventory.value[outputs[0].item] || 0 : null,
+      loadoutName: queueRows.value?.[0]?.loadoutName || '',
       paused: currentMaterialsOut.value,
     }
   }
@@ -936,9 +936,24 @@ const villageActivity = computed(() => {
       skill: serviceJob.value.kind,
       name: [serviceKindText(serviceJob.value.kind), serviceTargetName.value].filter(Boolean).join(' · '),
       per: perText(serviceJob.value.perMs),
+      loadoutName: queueRows.value?.[0]?.loadoutName || '',
+      paused: false,
     }
   }
   return null
+})
+/** 小院首页进度条:喂「当前这一件」的相位给 CSS 动画连续走,不再每秒重画一次 */
+const villageProgress = computed(() => {
+  if (currentAction.value) {
+    if (currentMaterialsOut.value) return { unitMs: currentPerMs.value, elapsedMs: 0, paused: true }
+    const unit = currentPerMs.value
+    return { unitMs: unit, elapsedMs: Math.max(0, unit - progress.value.remainingMs), paused: false }
+  }
+  if (serviceJob.value) {
+    const unit = serviceProgress.value.perMs
+    return { unitMs: unit, elapsedMs: Math.max(0, unit - serviceProgress.value.unitRemainingMs), paused: false }
+  }
+  return { unitMs: 0, elapsedMs: 0, paused: false }
 })
 const actionLayer = ref(null)
 /** 调试面板开关(仅测试环境按钮可见) */

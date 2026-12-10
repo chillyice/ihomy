@@ -1724,7 +1724,7 @@ export default {
         output: '每次产出',
         progress: '本轮进度',
         seconds: '{n} 秒',
-        offline: '离开小院后，手里的活也会继续。',
+        cost: '耗时 {n} 秒',
       },
       desc: '拾柴、垂钓、做饭、打家具，关掉页面也慢慢攒',
       coins: '铜板',
@@ -2165,6 +2165,7 @@ export default {
       actionMissing: '还缺 {list}',
       queue: {
         title: '动作队列',
+        workTitle: '工作队列 · {n}',
         upNext: '接下来 {n} 项',
         slots: '{n}/{max} 格',
         expand: '加一格 · {n} 铜板',

@@ -20,67 +20,50 @@
       {{ $t('games.homestead.village.choose') }}
     </button>
 
-    <article v-if="activity" class="idle-work">
+    <article v-if="activity" class="idle-work" @click="$emit('enter')" v-a11y-click>
       <header class="hearth-job">
         <img v-if="skillArt[activity.skill]" class="idle-art" :src="skillArt[activity.skill]" alt="" width="112" height="112" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         <h3>{{ activity.name }}</h3>
-        <button type="button" class="hearth-primary" :disabled="busy" @click="$emit('stop')">
+        <button type="button" class="hearth-primary" :disabled="busy" @click.stop="$emit('stop')">
           <el-icon aria-hidden="true"><VideoPause /></el-icon>{{ $t('games.homestead.stop') }}
         </button>
       </header>
 
-      <dl class="hearth-detail">
-        <div>
-          <dt>{{ $t('games.homestead.village.cycle') }}</dt>
-          <dd>{{ $t('games.homestead.village.seconds', { n: activity.per }) }}</dd>
-        </div>
-        <div v-if="activity.yield">
-          <dt>{{ $t('games.homestead.village.output') }}</dt>
-          <dd>{{ activity.yield }}</dd>
-        </div>
-        <div v-if="activity.stock != null">
-          <dt>{{ $t('games.homestead.village.stock') }}</dt>
-          <dd>{{ activity.stock.toLocaleString($i18n.locale) }}</dd>
-        </div>
-      </dl>
+      <p class="idle-meta">
+        <span>{{ $t('games.homestead.village.cost', { n: activity.per }) }}</span>
+        <span v-if="activity.loadoutName" class="idle-loadout">
+          {{ $t('games.homestead.gear.loadouts') }} · {{ activity.loadoutName }}
+        </span>
+      </p>
 
-      <div v-if="!activity.paused" class="idle-cycle">
-        <div class="idle-clock">
-          <span
-            >{{ $t('games.homestead.village.progress') }} <b>{{ percent }}%</b></span
-          >
-          <span>{{ $t('games.homestead.remaining', { s: secondsLeft }) }}</span>
-        </div>
-        <div
-          class="hearth-progress"
-          role="progressbar"
-          :aria-label="$t('games.homestead.village.progress')"
-          :aria-valuenow="percent"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <i :style="{ transform: 'scaleX(' + ratio + ')' }" />
-        </div>
+      <div
+        class="hearth-progress"
+        role="progressbar"
+        :aria-label="$t('games.homestead.village.progress')"
+        :aria-valuenow="percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <i :key="barKey" class="hearth-progress-fill" :class="{ 'is-paused': paused }" :style="fillStyle" />
       </div>
-      <p v-else class="idle-note">{{ $t('games.homestead.materialsAuto') }}</p>
     </article>
 
     <article v-if="queueRows.length" class="idle-queue">
-      <h3>{{ $t('games.homestead.queue.upNext', { n: queueRows.length }) }}</h3>
+      <h3>{{ $t('games.homestead.queue.workTitle', { n: queueRows.length }) }}</h3>
       <ol class="idle-queue-list">
         <li v-for="(item, index) in queueRows" :key="item.index ?? index">
           <span class="idle-queue-order" aria-hidden="true">{{ index + 1 }}</span>
           <b class="idle-queue-name">{{ item.name }}</b>
+          <small v-if="item.loadoutName" class="idle-queue-loadout">
+            {{ $t('games.homestead.gear.loadouts') }} · {{ item.loadoutName }}
+          </small>
           <em class="idle-queue-meta">{{ queueText(item) }}</em>
         </li>
       </ol>
     </article>
 
     <footer class="village-foot">
-      <p>
-        <el-icon aria-hidden="true"><Clock /></el-icon>{{ $t('games.homestead.village.offline') }}
-      </p>
       <nav :aria-label="$t('games.homestead.workshop.yard')">
         <button type="button" @click="$emit('select', 'BAG')">
           <el-icon aria-hidden="true"><Handbag /></el-icon>{{ $t('games.homestead.tabBag') }}
@@ -94,9 +77,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, Clock, Handbag, Timer, VideoPause } from '@element-plus/icons-vue'
+import { ArrowRight, Handbag, Timer, VideoPause } from '@element-plus/icons-vue'
 import { skillArt } from './skillArt.js'
 
 const props = defineProps({
@@ -104,8 +87,14 @@ const props = defineProps({
   skillName: { type: Function, required: true },
   activity: Object,
   busy: Boolean,
-  progressRatio: Number,
-  secondsLeft: Number,
+  /** 当前这一件的单件时长(毫秒):进度条按这个时长循环走,不做每秒重绘 */
+  unitMs: Number,
+  /** 这一件已经走了多久(毫秒),用负 animation-delay 把动画对齐到这里的相位 */
+  elapsedMs: Number,
+  /** 材料断了:动画就地停住,等补齐材料由服务端快照重新对账 */
+  paused: Boolean,
+  /** 每次快照同步换一次:让进度条按新相位重新起跑(平时不重挂,保持连续) */
+  syncStamp: Number,
   /** 排在工作位后面等待的队列项(队头就是上面那张「当前工作」卡) */
   queueRows: { type: Array, default: () => [] },
 })
@@ -115,8 +104,24 @@ const status = computed(() => {
   if (props.activity) return t(props.activity.paused ? 'games.homestead.actionLack' : 'games.homestead.current')
   return t(props.choices.some((row) => row.state === 'READY') ? 'games.homestead.village.ready' : 'games.homestead.idle')
 })
-const ratio = computed(() => Math.max(0, Math.min(1, Number(props.progressRatio) || 0)))
-const percent = computed(() => Math.round(ratio.value * 100))
+const unit = computed(() => Math.max(0, Number(props.unitMs) || 0))
+const elapsed = computed(() => (props.paused ? 0 : Math.max(0, Number(props.elapsedMs) || 0)))
+const percent = computed(() => (unit.value > 0 ? Math.min(100, Math.round((elapsed.value / unit.value) * 100)) : 0))
+/** 快照同步/换活/单件时长变了才重挂元素,平时让 CSS 动画自己连续走 */
+const barKey = computed(() => `${props.syncStamp}:${props.activity?.skill || ''}:${props.activity?.name || ''}:${unit.value}`)
+// 相位只在重新对账的那一刻取一次:动画自己往前跑,别每秒改 animation-delay(会让进度条跳一下)
+const phaseMs = ref(0)
+watch(
+  barKey,
+  () => {
+    phaseMs.value = elapsed.value
+  },
+  { immediate: true, flush: 'sync' },
+)
+const fillStyle = computed(() => ({
+  animationDuration: Math.max(1, unit.value) + 'ms',
+  animationDelay: '-' + phaseMs.value + 'ms',
+}))
 /** 队列项的进度文案:战斗按场、服务按件、挂机动作按次;不限次数显示「一直做」 */
 function queueText(item) {
   if (!item?.times) return t('games.homestead.queue.endless')
@@ -150,10 +155,8 @@ function queueText(item) {
 }
 .idle-title,
 .hearth-job,
-.idle-clock,
 .village-foot,
 .village-foot nav,
-.village-foot p,
 .village-foot button,
 .hearth-primary {
   display: flex;
@@ -235,6 +238,11 @@ function queueText(item) {
   border: 1px solid var(--color-border);
   border-radius: 12px;
   background: var(--color-card);
+  cursor: pointer;
+}
+.idle-work:focus-visible {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -3px;
 }
 .hearth-job {
   gap: 10px;
@@ -256,43 +264,14 @@ function queueText(item) {
   color: var(--color-brand-text);
   font-weight: 700;
 }
-.hearth-detail {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  padding-top: 16px;
-  margin: 16px 0 0;
-  border-top: 1px solid var(--color-border);
-}
-.hearth-detail div + div {
-  border-inline-start: 1px solid var(--color-border);
-  padding-inline-start: clamp(7px, 3cqw, 24px);
-}
-.hearth-detail dt,
-.idle-clock,
-.village-foot p {
+.idle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 12px 0 14px;
   color: var(--color-text-secondary);
   font-size: 13px;
-}
-.hearth-detail dd {
-  margin: 4px 4px 0 0;
-  font-size: clamp(15px, 2.8cqw, 23px);
-  font-weight: 650;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-}
-.idle-cycle {
-  margin-top: 19px;
-}
-.idle-clock {
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.idle-clock b {
-  color: var(--color-text);
 }
 .hearth-progress {
   height: 7px;
@@ -305,11 +284,21 @@ function queueText(item) {
   height: 100%;
   background: var(--gs-accent);
   transform-origin: left center;
+  animation-name: hs-village-fill;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
 }
-.idle-note {
-  margin: 12px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+.hearth-progress i.is-paused {
+  animation-play-state: paused;
+}
+@keyframes hs-village-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 /* 队列里等待中的工作:当前工作卡下面只列「接下来」几件 */
 .idle-queue {
@@ -356,6 +345,11 @@ function queueText(item) {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.idle-queue-loadout {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
 .idle-queue-meta {
   flex: none;
   margin-inline-start: auto;
@@ -365,14 +359,9 @@ function queueText(item) {
 }
 .village-foot {
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0 8px;
   margin-top: 5px;
-}
-.village-foot p {
-  margin: 0;
-  min-height: 32px;
-  gap: 5px;
 }
 .village-foot nav {
   gap: 9px;

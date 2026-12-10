@@ -653,6 +653,13 @@ export function useHomestead() {
   )
 
   // ---------- 技能动作队列(队头就是正在做的那件) ----------
+  /** 队列格子记的配装序号 → 配装名(没选配装或那套已删就返回空,小院首页据此决定显不显示) */
+  function loadoutNameOf(index) {
+    const want = Number(index) || 0
+    if (!want) return ''
+    const row = (state.value?.loadouts || []).find((one) => Number(one.index) === want)
+    return row?.name || ''
+  }
   // 战斗任务没有动作码,靠 region(可空)+monster(可空=整区/副本整轮)识别;名字拼「对手 · 地图」
   const queueRows = computed(() =>
     (state.value?.player?.queue || []).map((row, index) => {
@@ -683,6 +690,7 @@ export function useHomestead() {
         monster: row.monster || null,
         difficulty: row.difficulty || null,
         loadout: row.loadout ?? null,
+        loadoutName: loadoutNameOf(row.loadout),
         name,
         // 服务任务没有次数上限的概念:qty 就是这一趟要做的件数
         times: service ? service.qty : Number(row.times) || 0,
@@ -2517,11 +2525,11 @@ export function useHomestead() {
     else ElMessage.info(text)
     return res
   }
-  /** 把动作排到队尾(队头=正在做);队满时服务端会拒绝并提示 */
-  const enqueueAction = async (code, times = 0) => {
+  /** 把动作排到队尾(队头=正在做);配装随这一格记下,轮到它时服务端自动换上 */
+  const enqueueAction = async (code, times = 0, loadoutIndex = null) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
-    return runOp((key) => homesteadApi.queue(code, times, key))
+    return runOp((key) => homesteadApi.queue(code, times, key, loadoutIndex))
   }
   /** 花铜板给队列加一格 */
   const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
@@ -3368,6 +3376,8 @@ export function useHomestead() {
     currentMaterialsOut,
     currentRunsText,
     remainingSec,
+    /** 进度相位锚点:小院首页用它当 CSS 动画的重新对账标记(每次快照同步换一次) */
+    anchorAt,
     progressStyle,
     serviceJob,
     serviceTargetName,

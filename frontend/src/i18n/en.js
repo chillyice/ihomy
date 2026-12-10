@@ -1766,7 +1766,7 @@ export default {
         output: 'Per cycle',
         progress: 'Cycle progress',
         seconds: '{n} s',
-        offline: 'Work continues while you’re away.',
+        cost: 'Takes {n} s',
       },
       desc: 'Gather, fish, cook and craft; progress keeps ticking while you are away',
       coins: 'Coins',
@@ -2211,6 +2211,7 @@ export default {
       actionMissing: 'Missing {list}',
       queue: {
         title: 'Action queue',
+        workTitle: 'Work queue · {n}',
         upNext: 'Up next · {n}',
         slots: '{n}/{max} slots',
         expand: 'Add slot · {n} coins',

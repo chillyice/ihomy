@@ -241,7 +241,8 @@ public class HomesteadService {
         if (allowOp(userId, opId)) {
             boolean changed = !action.code().equals(profile.player.getActionCode());
             if (loadoutIndex != null) applied = prepareLoadout(profile, userId, loadoutIndex);
-            pushToFront(profile, new QueueJob(action.code(), runs, 0));
+            // 配装随这一格记下:小院首页要显示「这活在用哪套配装」,刷新/换设备后也认
+            pushToFront(profile, new QueueJob(action.code(), runs, 0, null, null, null, loadoutIndex));
             if (changed) battleDrink(profile, userId, action);
             playerMapper.updateProgress(profile.player);
         }
@@ -259,6 +260,12 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> enqueueAction(Long userId, Long familyId, String actionCode, Integer times, String opId) {
+        return enqueueAction(userId, familyId, actionCode, times, null, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> enqueueAction(Long userId, Long familyId, String actionCode, Integer times,
+                                             Integer loadoutIndex, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         ActionDef action = content.action(actionCode);
@@ -271,7 +278,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
         }
         if (allowOp(userId, opId)) {
-            profile.queue.add(new QueueJob(action.code(), queueTimes(times), 0));
+            profile.queue.add(new QueueJob(action.code(), queueTimes(times), 0, null, null, null, loadoutIndex));
             // 只补位不抢位:空闲(含只有战斗队头)时才把队头点亮;正在做的活不受影响
             ensureQueueRunning(profile);
             saveQueue(profile);
@@ -472,6 +479,13 @@ public class HomesteadService {
             startQueueHead(profile);
             return;
         }
+        // 轮到这一格就换上它开工时选的配装(排队的活轮到时才生效,不抢正在做的那件)
+        if (head.loadout() != null && head.loadout() > 0) {
+            HomesteadLoadout row = findLoadout(profile, head.loadout());
+            if (row != null && row.getPayload() != null && !row.getPayload().isBlank()) {
+                applyLoadoutInternal(profile, profile.player.getUserId(), row, true);
+            }
+        }
         if (!action.code().equals(profile.player.getActionCode())) {
             profile.player.setActionCode(action.code());
             profile.player.setActionSeq(action.battle() == null ? 0L : nz(profile.player.getTotalBattles()));
@@ -565,19 +579,23 @@ public class HomesteadService {
     private void pushToFront(Profile profile, QueueJob job) {
         int existing = findQueueJob(profile, job);
         if (existing > 0) {
-            // 已经排在后面:把它攒下的件数/进度带上来,挪到队头继续
+            // 已经排在后面:把它攒下的件数/进度带上来,挪到队头继续(配装沿用这一格原选的)
             QueueJob old = profile.queue.remove(existing);
             job = job.advanced((int) old.done()).withProgress(old.progress());
+            if (job.loadout() == null && old.loadout() != null) {
+                job = new QueueJob(job.action(), job.times(), job.done(), null, null, null, old.loadout(),
+                        job.progressMs(), job.service());
+            }
         } else if (existing < 0 && profile.queue.size() >= profile.queueSlots) {
             throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
         }
         long nowMs = Instant.now().toEpochMilli();
         captureRunningHead(profile, nowMs);
         if (existing == 0 && !profile.queue.isEmpty()) {
-            // 同一格正在做:只按新次数重开这一格,进度不丢
+            // 同一格正在做:只按新次数重开这一格,进度不丢(这次选了新配装就换掉,没选沿用原来的)
             QueueJob head = profile.queue.get(0);
-            profile.queue.set(0, new QueueJob(job.action(), job.times(), head.done(), null, null, null, null,
-                    head.progress(), head.service()));
+            profile.queue.set(0, new QueueJob(job.action(), job.times(), head.done(), null, null, null,
+                    job.loadout() != null ? job.loadout() : head.loadout(), head.progress(), head.service()));
         } else {
             profile.queue.add(0, job);
         }

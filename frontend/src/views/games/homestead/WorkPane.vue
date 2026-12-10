@@ -329,7 +329,7 @@ async function perform(operation) {
   if (!code || props.busy) return
   let result
   if (operation === 'STOP') result = await props.stopAction()
-  else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value)
+  else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value, loadoutIndex.value)
   else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value, loadoutIndex.value)
   if (result && chosen.value === code) isOpen.value = false
 }

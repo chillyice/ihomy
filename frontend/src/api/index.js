@@ -466,8 +466,9 @@ export const homesteadApi = {
     request.post('/game/homestead/action/start', { actionCode, times, loadoutIndex }, homesteadOp(opId)),
   actionPreview: (code) => request.get('/game/homestead/action/preview', { params: { code } }),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
-  // 动作排到队尾:队头做完(或做满次数)自动接着做下一件
-  queue: (actionCode, times, opId) => request.post('/game/homestead/queue', { actionCode, times }, homesteadOp(opId)),
+  // 动作排到队尾:队头做完(或做满次数)自动接着做下一件;配装随这一格记下,轮到它时换上
+  queue: (actionCode, times, opId, loadoutIndex) =>
+    request.post('/game/homestead/queue', { actionCode, times, loadoutIndex }, homesteadOp(opId)),
   // 战斗排到队尾(monster 空 = 整区一轮):服务端到点自动开打结算,queueRan 说明本次打了几场
   queueBattle: (payload, opId) => request.post('/game/homestead/queue/battle', payload, homesteadOp(opId)),
   expandQueue: (opId) => request.post('/game/homestead/queue/expand', null, homesteadOp(opId)),
