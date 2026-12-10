@@ -190,6 +190,63 @@ class HomesteadLoadoutTest {
     }
 
     @Test
+    void applyingALoadoutThatDoesNotMentionTheHandKeepsTheWornTool() {
+        HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 1)));
+        HomesteadWear hand = wornTool("WEAPON", "T_SMITH");
+        HomesteadWear head = worn("HEAD", null);
+        when(wear.selectList(any())).thenReturn(List.of(hand, head));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertEquals("T_SMITH", hand.getToolCode(), "配装快照没写手部,工具是工作装备不跟着被卸");
+        assertNull(hand.getGearId());
+        assertEquals("HEAD", gearView(21L).get("wornSlot"));
+    }
+
+    @Test
+    void aTwoHandedWeaponStillClearsTheOffHandTool() {
+        HomesteadLoadout slot = loadout(1, "WEAPON:APPRENTICE_BOW");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of(gear(41L, "APPRENTICE_BOW", 0)));
+        HomesteadWear main = worn("WEAPON", null);
+        HomesteadWear off = wornTool("OFF_HAND", "T_FORAGE");
+        when(wear.selectList(any())).thenReturn(List.of(main, off));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertEquals("WEAPON", gearView(41L).get("wornSlot"));
+        assertNull(off.getToolCode(), "双手武器占住双手,副手工具照样让位");
+    }
+
+    @Test
+    void autoWearKeepsTheOffHandWorkToolWhenNothingFitsThere() {
+        HomesteadWear main = worn("WEAPON", null);
+        HomesteadWear off = wornTool("OFF_HAND", "T_FORAGE");
+        when(wear.selectList(any())).thenReturn(List.of(main, off));
+        when(gears.selectList(any())).thenReturn(List.of(gear(51L, "STONE_KNIFE", 0)));
+
+        service.autoWear(USER, 1L, "SPEED", null);
+
+        assertEquals(51L, main.getGearId(), "一键最优挑上的单手武器进主手");
+        assertEquals("T_FORAGE", off.getToolCode(), "副手没挑到装备,工作工具不被顺手脱掉");
+    }
+
+    @Test
+    void autoWearClearsTheOffHandToolForATwoHandedWeapon() {
+        HomesteadWear main = worn("WEAPON", null);
+        HomesteadWear off = wornTool("OFF_HAND", "T_FORAGE");
+        when(wear.selectList(any())).thenReturn(List.of(main, off));
+        when(gears.selectList(any())).thenReturn(List.of(gear(41L, "APPRENTICE_BOW", 0)));
+
+        service.autoWear(USER, 1L, "SPEED", null);
+
+        assertEquals(41L, main.getGearId());
+        assertNull(off.getToolCode(), "双手武器占住副手,副手工具让位");
+    }
+
+    @Test
     void savingStoresTheBlueprintCodeAndApplyingTakesTheBestEnhance() {
         HomesteadLoadout slot = loadout(1, "HEAD:STRAW_HAT");
         when(outfits.selectList(any())).thenReturn(List.of(slot));

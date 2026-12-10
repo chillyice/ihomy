@@ -1746,7 +1746,23 @@ public class HomesteadService {
             }
         }
         if (allowOp(userId, opId)) {
-            chosen.forEach((slot, gearId) -> setWear(profile, userId, slot, gearId));
+            Long mainId = chosen.get(HomesteadHands.MAIN);
+            HomesteadGear main = mainId == null ? null : gearById(profile, mainId);
+            boolean twoHand = main != null && HomesteadHands.twoHanded(content.gear(main.getGearCode()));
+            chosen.forEach((slot, gearId) -> {
+                if (gearId != null) {
+                    setWear(profile, userId, slot, gearId);
+                    return;
+                }
+                // 一键最优只挑武器:这一格没挑到装备时,身上的工作工具别跟着被脱掉
+                // (换上的双手武器占住副手,副手工具才让位)
+                HomesteadWear current = wearRow(profile, slot);
+                String tool = current == null ? null : current.getToolCode();
+                if (HomesteadHands.OFF.equals(slot) && twoHand) {
+                    tool = null;
+                }
+                setWear(profile, userId, slot, null, tool);
+            });
             profile.player.setActiveHand(activeHand(profile));
             playerMapper.updateProgress(profile.player);
         }
@@ -1873,12 +1889,17 @@ public class HomesteadService {
         for (String slot : HomesteadConst.GEAR_SLOTS) {
             HomesteadGear gear = resolved.get(slot);
             String tool = tools.get(slot);
-            if (keepMissing && gear == null && tool == null) {
+            // 快照没提这一格:自动换装(keepMissing)连装备一起留着;普通应用配装只留工具
+            boolean unlisted = !payload.containsKey(slot);
+            if (gear == null && tool == null && (keepMissing || unlisted)) {
                 HomesteadWear current = profile.wear.stream().filter(w -> slot.equals(w.getSlotCode())).findFirst().orElse(null);
-                if (current != null && current.getGearId() != null && used.add(current.getGearId())) {
-                    gear = gearById(profile, current.getGearId());
+                if (current != null && current.getGearId() != null) {
+                    if (keepMissing && used.add(current.getGearId())) {
+                        gear = gearById(profile, current.getGearId());
+                    }
                 } else if (current != null && current.getGearId() == null
                         && current.getToolCode() != null && !current.getToolCode().isBlank()) {
+                    // 工具是工作装备,不写进战斗配装:套一套配装不该把手上的工具卸掉(双手武器仍会把它挤掉)
                     tool = current.getToolCode();
                 }
             }
@@ -8508,6 +8529,8 @@ public class HomesteadService {
                 view.put("kind", effect.kind());
                 view.put("target", "ACTION");
                 view.put("bp", effect.bp());
+                // 工具效果按「从第几阶起算」叠加(与 HomesteadBonus 同口径),前端预估要用
+                view.put("minTier", effect.minTier());
                 view.put("hours", 0);
             } else if (raw instanceof EquipmentDef.EffectDef effect) {
                 view.put("kind", effect.kind());

@@ -255,6 +255,14 @@ export function useHomestead() {
     for (const row of state.value?.wear || []) out[row.slot] = row.gearId || null
     return out
   })
+  /** 手位穿着的工具编码(工具也是装备:同一格 gearId 为空、toolCode 有值) */
+  const wornToolCodes = computed(() => {
+    const out = {}
+    for (const row of state.value?.wear || []) {
+      if (row.toolCode) out[row.slot] = row.toolCode
+    }
+    return out
+  })
   const ownedByCode = computed(() => {
     const out = {}
     for (const row of state.value?.gear || []) out[row.code] = (out[row.code] || 0) + 1
@@ -297,10 +305,16 @@ export function useHomestead() {
     return def?.icon || '🌾'
   })
 
-  /** 某一门工作吃到的加成:从服务端给的总量里换掉「当前动作的工具」那一份 */
+  /**
+   * 某一门工作吃到的加成:从服务端给的总量里换掉「当前动作的工具」那一份。
+   * 服务端只把真正穿在主手的工具算进 bonus,没穿的工具这里也按 0 换,预览才和服务端同口径。
+   */
   const bonusOf = (actionCode) => {
     const tool = toolOf(actionMap.value[actionCode])
-    return actionBonus(bonus.value, currentTool.value, currentTier.value, tool, tool ? tierByTool.value[tool.code] || 0 : 0)
+    const main = wornToolCodes.value.WEAPON
+    const mine = currentTool.value && main === currentTool.value.code ? currentTier.value : 0
+    const own = tool && main === tool.code ? tierByTool.value[tool.code] || 0 : 0
+    return actionBonus(bonus.value, currentTool.value, mine, tool, own)
   }
   const xpText = (baseXp, xpBp) => {
     const base = Number(baseXp) || 0
@@ -1432,7 +1446,8 @@ export function useHomestead() {
         attackType: def.attackType,
         twoHanded: !!def.twoHanded,
         offBlocked: !!slotRows.value.find((slot) => slot.code === 'WEAPON')?.twoHanded,
-        mainBlocked: !!def.twoHanded && !!wornBySlot.value.OFF_HAND,
+        // 副手无论是武器还是工作工具,双手武器都穿不上(后端会顺手把副手工具卸掉)
+        mainBlocked: !!def.twoHanded && !!(wornBySlot.value.OFF_HAND || wornToolCodes.value.OFF_HAND),
         canEnhance: !pending && !!step && gap.ok,
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
@@ -2882,12 +2897,14 @@ export function useHomestead() {
         title: t('games.homestead.hands.title'),
         rows: [
           ...slotRows.value
-            .filter((row) => row.gear && row.attackType)
+            .filter((row) => row.tool || (row.gear && row.attackType))
             .map((row) => ({
-              text: [row.name, row.gear.name, styleName(row.attackType), row.active ? t('games.homestead.hands.selected') : '']
+              // 工具也是装备:穿在手上的工具要跟武器一样列出来,不能只剩空手
+              text: (row.tool ? [row.name, row.tool.name, row.tool.bonusText || ''] : [row.name, row.gear.name, styleName(row.attackType)])
+                .concat(row.active ? [t('games.homestead.hands.selected')] : [])
                 .filter(Boolean)
                 .join(' · '),
-              action: { type: 'attackHand', code: row.code },
+              action: row.gear && row.attackType ? { type: 'attackHand', code: row.code } : null,
             })),
           ...offhandRows.value.map((row) => ({
             text: [row.name, row.recipeEffect, row.pending || row.gate, row.cost].filter(Boolean).join(' · '),

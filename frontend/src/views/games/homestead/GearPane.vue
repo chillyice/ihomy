@@ -888,7 +888,10 @@ const candidates = computed(() => {
   const family = slotFamily(selectedSlot.value)
   return props.gearInstRows
     .filter((row) => row.family === family && !row.wornSlot && !row.pending)
-    .filter((row) => !row.twoHanded || (selectedSlot.value !== 'OFF_HAND' && !byCode.value.get('OFF_HAND')?.gear))
+    .filter(
+      (row) =>
+        !row.twoHanded || (selectedSlot.value !== 'OFF_HAND' && !byCode.value.get('OFF_HAND')?.gear && !byCode.value.get('OFF_HAND')?.tool),
+    )
     .sort((a, b) => b.power - a.power || a.id - b.id)
     .slice(0, 8)
 })

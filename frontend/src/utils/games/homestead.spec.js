@@ -121,6 +121,16 @@ describe('homestead display helpers', () => {
     expect(toolContribution(tool, 0)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 })
     expect(toolContribution(tool, 3)).toEqual({ speed: 900, xp: 0, yield: 0, rare: 300, efficiency: 0, save: 150 })
     expect(toolContribution(null, 5).speed).toBe(0)
+    // 效果从 min_tier 起才生效,按阶累加(与后端 HomesteadBonus 同口径)
+    const gated = {
+      effects: [
+        { kind: 'YIELD', bp: 50, minTier: 5 },
+        { kind: 'RARE', bp: 50, minTier: 7 },
+      ],
+    }
+    expect(toolContribution(gated, 4)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 })
+    expect(toolContribution(gated, 5).yield).toBe(50)
+    expect(toolContribution(gated, 9).rare).toBe(150)
   })
 
   it('action bonus swaps only the tool share of the folded total', () => {

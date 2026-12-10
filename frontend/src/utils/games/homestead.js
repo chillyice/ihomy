@@ -157,7 +157,10 @@ export function toolContribution(tool, tier) {
   if (!tool || level <= 0) return out
   for (const effect of tool.effects || []) {
     const key = String(effect?.kind || '').toLowerCase()
-    if (key in out) out[key] += Math.max(0, Number(effect.bp) || 0) * level
+    if (!(key in out)) continue
+    // 与后端 HomesteadBonus 同口径:从 min_tier 起按阶累加(如「5 阶起多收」不算前 4 阶)
+    const minTier = Math.max(1, Number(effect.minTier ?? effect.min_tier) || 1)
+    out[key] += Math.max(0, Number(effect.bp) || 0) * Math.max(0, level - minTier + 1)
   }
   return out
 }
