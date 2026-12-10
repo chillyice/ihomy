@@ -35,9 +35,9 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(610, CONTENT.items().size(),
-                "458 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
-        assertEquals(366 + 108, CONTENT.actions().size(), "工作动作 366 + 采集地区 108");
+        assertEquals(612, CONTENT.items().size(),
+                "460 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
+        assertEquals(367 + 108, CONTENT.actions().size(), "工作动作 367 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
         assertEquals(559, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件 + 第四轮 8 条工作线 40 件与补薄 6 件");
@@ -255,6 +255,40 @@ class HomesteadContentTest {
         assertEquals(HomesteadConst.TASK_SLOTS.size(), taskPerFamily.size(), "任务格应有对应蓝本");
         HomesteadConst.TASK_SLOTS.forEach(slot ->
                 assertEquals(1, taskPerFamily.getOrDefault(slot, 0), "任务格件数不符:" + slot));
+    }
+
+    /**
+     * 材质链试点(T5 银杏):同一档两条链(主材红杉 / 特产银杏),四条流派按
+     * COMMON→主材半成品、MAGIC→主材成品、MELEE→特产半成品、RANGED→特产成品 绑定。
+     */
+    @Test
+    void gearMaterialBindingSplitsFourSchoolsAcrossTwoChains() {
+        Map<String, String> expected = Map.of(
+                EquipmentDef.SCHOOL_COMMON, "REDWOOD_VENEER",
+                EquipmentDef.SCHOOL_MAGIC, "REDWOOD_CABINET",
+                EquipmentDef.SCHOOL_MELEE, "GINKGO_BOARD",
+                EquipmentDef.SCHOOL_RANGED, "GINKGO_CABINET");
+        Map<String, String> chainOf = Map.of(
+                EquipmentDef.SCHOOL_COMMON, "REDWOOD",
+                EquipmentDef.SCHOOL_MAGIC, "REDWOOD",
+                EquipmentDef.SCHOOL_MELEE, "GINKGO_WOOD",
+                EquipmentDef.SCHOOL_RANGED, "GINKGO_WOOD");
+        var tier5 = CONTENT.equipment().stream()
+                .filter(gear -> gear.craftable() && gear.requireLevel() == 50)
+                .toList();
+        assertEquals(55, tier5.size(), "T5 制造蓝本件数不符");
+        for (EquipmentDef gear : tier5) {
+            assertEquals(chainOf.get(gear.school()), gear.material(), "材质绑定不符:" + gear.code());
+            assertTrue(gear.craft().materials().stream().anyMatch(m -> expected.get(gear.school()).equals(m.item())),
+                    "缺少本链材质件:" + gear.code());
+            assertTrue(gear.craft().materials().stream().noneMatch(m -> "TIMBER_TRUSS".equals(m.item()) && m.qty() > 11),
+                    "木材件未按等值替换:" + gear.code());
+        }
+        // 两条链各自既有半成品与成品都有下游:半成品喂成品,成品进装备
+        assertNotNull(CONTENT.action("MAKE_GINKGO_CABINET"), "缺少银杏链成品动作");
+        assertEquals("GINKGO_BOARD", CONTENT.action("MAKE_GINKGO_CABINET").inputs().getFirst().item());
+        assertEquals("GINKGO_BOARD", CONTENT.action("CRAFT_ALT_T5").yields().getFirst().item(),
+                "地区特产必须产出本材质的独立半成品");
     }
 
     /**

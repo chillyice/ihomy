@@ -1707,6 +1707,13 @@
       "sell_price": 1695
     },
     {
+      "code": "GINKGO_CABINET",
+      "name": "银杏柜",
+      "name_en": "Ginkgo Cabinet",
+      "category": "PRODUCT",
+      "sell_price": 1695
+    },
+    {
       "code": "CARVED_SHELF",
       "name": "雕花架",
       "name_en": "Carved Shelf",
@@ -4637,6 +4644,13 @@
       "code": "REDWOOD_VENEER",
       "name": "红杉薄片",
       "name_en": "redwood veneer",
+      "category": "MATERIAL",
+      "sell_price": 944
+    },
+    {
+      "code": "GINKGO_BOARD",
+      "name": "银杏板",
+      "name_en": "Ginkgo Boards",
       "category": "MATERIAL",
       "sell_price": 944
     },

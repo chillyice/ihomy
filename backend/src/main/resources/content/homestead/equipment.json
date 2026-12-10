@@ -32768,7 +32768,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -32777,6 +32777,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -32987,7 +32991,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_HEAD_MELEE_50",
@@ -33027,7 +33032,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -33036,6 +33041,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -33246,7 +33255,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_HEAD_RANGED_50",
@@ -33286,7 +33296,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -33295,6 +33305,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -33505,7 +33519,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_HEAD_MAGIC_50",
@@ -33545,7 +33560,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -33554,6 +33569,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -33764,7 +33783,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_HEAD_COMMON_62",
@@ -41042,7 +41062,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -41051,6 +41071,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -41261,7 +41285,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_BODY_MELEE_50",
@@ -41301,7 +41326,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -41310,6 +41335,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -41520,7 +41549,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_BODY_RANGED_50",
@@ -41560,7 +41590,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -41569,6 +41599,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -41779,7 +41813,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_BODY_MAGIC_50",
@@ -41819,7 +41854,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -41828,6 +41863,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -42038,7 +42077,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_BODY_COMMON_62",
@@ -49316,7 +49356,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -49325,6 +49365,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -49535,7 +49579,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_SHOULDER_MELEE_50",
@@ -49575,7 +49620,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -49584,6 +49629,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -49794,7 +49843,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_SHOULDER_RANGED_50",
@@ -49834,7 +49884,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -49843,6 +49893,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -50053,7 +50107,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_SHOULDER_MAGIC_50",
@@ -50093,7 +50148,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -50102,6 +50157,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -50312,7 +50371,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_SHOULDER_COMMON_62",
@@ -57590,7 +57650,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -57599,6 +57659,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -57809,7 +57873,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_HANDS_MELEE_50",
@@ -57849,7 +57914,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -57858,6 +57923,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -58068,7 +58137,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_HANDS_RANGED_50",
@@ -58108,7 +58178,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -58117,6 +58187,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -58327,7 +58401,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_HANDS_MAGIC_50",
@@ -58367,7 +58442,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -58376,6 +58451,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -58586,7 +58665,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_HANDS_COMMON_62",
@@ -65864,7 +65944,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -65873,6 +65953,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -66083,7 +66167,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WAIST_MELEE_50",
@@ -66123,7 +66208,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -66132,6 +66217,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -66342,7 +66431,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_WAIST_RANGED_50",
@@ -66382,7 +66472,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -66391,6 +66481,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -66601,7 +66695,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_WAIST_MAGIC_50",
@@ -66641,7 +66736,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -66650,6 +66745,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -66860,7 +66959,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WAIST_COMMON_62",
@@ -74138,7 +74238,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -74147,6 +74247,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -74357,7 +74461,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_FEET_MELEE_50",
@@ -74397,7 +74502,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -74406,6 +74511,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -74616,7 +74725,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_FEET_RANGED_50",
@@ -74656,7 +74766,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -74665,6 +74775,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -74875,7 +74989,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_FEET_MAGIC_50",
@@ -74915,7 +75030,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -74924,6 +75039,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -75134,7 +75253,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_FEET_COMMON_62",
@@ -82412,7 +82532,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -82421,6 +82541,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -82631,7 +82755,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_CLOAK_MELEE_50",
@@ -82671,7 +82796,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -82680,6 +82805,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -82890,7 +83019,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_CLOAK_RANGED_50",
@@ -82930,7 +83060,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -82939,6 +83069,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -83149,7 +83283,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_CLOAK_MAGIC_50",
@@ -83189,7 +83324,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -83198,6 +83333,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -83408,7 +83547,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_CLOAK_COMMON_62",
@@ -90686,7 +90826,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -90695,6 +90835,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -90905,7 +91049,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_NECK_MELEE_50",
@@ -90945,7 +91090,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -90954,6 +91099,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -91164,7 +91313,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_NECK_RANGED_50",
@@ -91204,7 +91354,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -91213,6 +91363,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -91423,7 +91577,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_NECK_MAGIC_50",
@@ -91463,7 +91618,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -91472,6 +91627,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -91682,7 +91841,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_NECK_COMMON_62",
@@ -98960,7 +99120,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -98969,6 +99129,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -99179,7 +99343,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WRIST_MELEE_50",
@@ -99219,7 +99384,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -99228,6 +99393,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -99438,7 +99607,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_WRIST_RANGED_50",
@@ -99478,7 +99648,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -99487,6 +99657,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -99697,7 +99871,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_WRIST_MAGIC_50",
@@ -99737,7 +99912,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -99746,6 +99921,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -99956,7 +100135,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WRIST_COMMON_62",
@@ -107234,7 +107414,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -107243,6 +107423,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -107453,7 +107637,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_RING_MELEE_50",
@@ -107493,7 +107678,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -107502,6 +107687,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -107712,7 +107901,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_RING_RANGED_50",
@@ -107752,7 +107942,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -107761,6 +107951,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -107971,7 +108165,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_RING_MAGIC_50",
@@ -108011,7 +108206,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -108020,6 +108215,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -108230,7 +108429,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_RING_COMMON_62",
@@ -115508,7 +115708,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -115517,6 +115717,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_VENEER",
+            "qty": 2
           }
         ]
       },
@@ -115727,7 +115931,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_CHARM_MELEE_50",
@@ -115767,7 +115972,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -115776,6 +115981,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -115986,7 +116195,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_CHARM_RANGED_50",
@@ -116026,7 +116236,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -116035,6 +116245,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -116245,7 +116459,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_CHARM_MAGIC_50",
@@ -116285,7 +116500,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -116294,6 +116509,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -116504,7 +116723,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_CHARM_COMMON_62",
@@ -120713,7 +120933,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -120722,6 +120942,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -120932,7 +121156,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_THRUST_62",
@@ -121999,7 +122224,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -122008,6 +122233,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -122218,7 +122447,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_BASH_62",
@@ -123031,7 +123261,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 10
           },
           {
             "item": "IRON_BRACKET",
@@ -123040,6 +123270,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_BOARD",
+            "qty": 2
           }
         ]
       },
@@ -123250,7 +123484,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_SLASH_62",
@@ -124323,7 +124558,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -124332,6 +124567,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -124542,7 +124781,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_METAL_62",
@@ -125619,7 +125859,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -125628,6 +125868,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -125838,7 +126082,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WOOD_62",
@@ -126915,7 +127160,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -126924,6 +127169,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -127134,7 +127383,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_WATER_62",
@@ -128211,7 +128461,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -128220,6 +128470,10 @@
           {
             "item": "EXORCISE_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -128430,7 +128684,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_FIRE_62",
@@ -129507,7 +129762,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -129516,6 +129771,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "REDWOOD_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -129726,7 +129985,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "REDWOOD"
     },
     {
       "code": "G_EARTH_62",
@@ -130800,7 +131060,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -130809,6 +131069,10 @@
           {
             "item": "WARD_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -131019,7 +131283,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_BOW_62",
@@ -132093,7 +132358,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -132102,6 +132367,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -132312,7 +132581,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_CROSSBOW_62",
@@ -133386,7 +133656,7 @@
           },
           {
             "item": "TIMBER_TRUSS",
-            "qty": 16
+            "qty": 11
           },
           {
             "item": "IRON_BRACKET",
@@ -133395,6 +133665,10 @@
           {
             "item": "HUNT_SHARD_4",
             "qty": 4
+          },
+          {
+            "item": "GINKGO_CABINET",
+            "qty": 1
           }
         ]
       },
@@ -133605,7 +133879,8 @@
             }
           ]
         }
-      ]
+      ],
+      "material": "GINKGO_WOOD"
     },
     {
       "code": "G_THROW_62",

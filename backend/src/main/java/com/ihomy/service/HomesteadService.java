@@ -7538,6 +7538,7 @@ public class HomesteadService {
         view.put("power", carryGear ? 0 : HomesteadBonus.powerOf(content, List.of(worn(row))));
         view.put("stats", carryGear ? Map.of() : HomesteadBonus.statsOfInstance(content, worn(row)));
         view.put("school", def == null ? "" : def.school());
+        view.put("material", def == null || def.material() == null ? "" : def.material());
         view.put("refine", carryGear || row.getRefine() == null ? "" : row.getRefine());
         // 宝石槽:槽数与单槽上限按蓝本档位推导,行囊件/任务件为 0(前端据此画空槽/可镶/超阶禁用)
         int gearTier = def == null ? 0 : HomesteadTier.of(def.requireLevel());
@@ -8659,6 +8660,7 @@ public class HomesteadService {
             view.put("attackType", def.attackType());
             view.put("school", def.school());
             view.put("line", def.line());
+            view.put("material", def.material());
             view.put("stats", def.stats());
             view.put("twoHanded", HomesteadHands.twoHanded(def));
             view.put("set", def.set());

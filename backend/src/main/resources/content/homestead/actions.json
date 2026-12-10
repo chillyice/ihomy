@@ -2360,6 +2360,33 @@
       ]
     },
     {
+      "code": "MAKE_GINKGO_CABINET",
+      "skill": "CRAFT",
+      "name": "打银杏柜",
+      "name_en": "Build a Ginkgo Cabinet",
+      "level": 50,
+      "seconds": 22,
+      "xp": 88,
+      "inputs": [
+        {
+          "item": "GINKGO_BOARD",
+          "qty": 5
+        }
+      ],
+      "yields": [
+        {
+          "item": "GINKGO_CABINET",
+          "qty": 6
+        }
+      ],
+      "rares": [
+        {
+          "item": "LU_BAN_RULER",
+          "qty": 1
+        }
+      ]
+    },
+    {
       "code": "MAKE_FIR_PANEL",
       "skill": "CRAFT",
       "name": "制杉木拼板",
