@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestSellByCode, codexCounts, codexEntries, filterCodex, groupCodex, sellableGear } from './homesteadCodex.js'
+import { bestSellByCode, codexCounts, codexEntries, codexGearMaterials, filterCodex, groupCodex, sellableGear } from './homesteadCodex.js'
 
 const content = {
   items: [
@@ -9,7 +9,8 @@ const content = {
   ],
   tools: [{ code: 'T_WOOD', name: '拾柴斧', nameEn: 'Wood Axe', skill: 'WOOD' }],
   equipment: [
-    { code: 'STRAW_HAT', name: '草帽', nameEn: 'Straw Hat', slot: 'HEAD', requireLevel: 1 },
+    { code: 'STRAW_HAT', name: '草帽', nameEn: 'Straw Hat', slot: 'HEAD', requireLevel: 1, material: 'PINE_TWIG' },
+    { code: 'STRAW_HAT_ALT', name: '松针帽', nameEn: 'Needle Hat', slot: 'HEAD', requireLevel: 1, material: 'PINE_RESIN' },
     { code: 'IRON_SWORD', name: '铁剑', nameEn: 'Iron Sword', slot: 'WEAPON', requireLevel: 25 },
   ],
 }
@@ -34,6 +35,7 @@ describe('homestead codex entries', () => {
       'ITEM:BREAD',
       'TOOL:T_WOOD',
       'GEAR:STRAW_HAT',
+      'GEAR:STRAW_HAT_ALT',
       'GEAR:IRON_SWORD',
     ])
     const byCode = Object.fromEntries(rows.map((row) => [row.code, row]))
@@ -41,14 +43,26 @@ describe('homestead codex entries', () => {
     expect(byCode.BREAD).toMatchObject({ qty: 0, owned: false })
     expect(byCode.T_WOOD).toMatchObject({ kind: 'TOOL', category: 'TOOL', tier: 3, owned: true })
     expect(byCode.STRAW_HAT).toMatchObject({ kind: 'GEAR', category: 'GEAR', qty: 2, owned: true })
-    expect(byCode.IRON_SWORD).toMatchObject({ qty: 0, owned: false })
+    expect(byCode.STRAW_HAT).toMatchObject({ material: 'PINE_TWIG', materialName: '松枝' })
+    expect(byCode.STRAW_HAT_ALT).toMatchObject({ material: 'PINE_RESIN', materialName: '松脂', owned: false })
+    // 没有材质的旧蓝本留空,筛选时不会被任何材质命中
+    expect(byCode.IRON_SWORD).toMatchObject({ qty: 0, owned: false, material: '', materialName: '' })
+  })
+
+  it('lists gear materials present in the entries only', () => {
+    const rows = codexEntries(content, state)
+    expect(codexGearMaterials(rows)).toEqual([
+      { code: 'PINE_TWIG', name: '松枝' },
+      { code: 'PINE_RESIN', name: '松脂' },
+    ])
+    expect(codexGearMaterials([])).toEqual([])
   })
 
   it('counts totals and owned rows per kind', () => {
     expect(codexCounts(codexEntries(content, state))).toEqual({
       items: 3,
       tools: 1,
-      gears: 2,
+      gears: 3,
       ownedItems: 1,
       ownedTools: 1,
       ownedGears: 1,
@@ -58,16 +72,24 @@ describe('homestead codex entries', () => {
   it('filters by tab and keyword', () => {
     const rows = codexEntries(content, state)
     expect(filterCodex(rows, 'RARE').map((row) => row.code)).toEqual(['PINE_RESIN'])
-    expect(filterCodex(rows, 'GEAR').map((row) => row.code)).toEqual(['STRAW_HAT', 'IRON_SWORD'])
+    expect(filterCodex(rows, 'GEAR').map((row) => row.code)).toEqual(['STRAW_HAT', 'STRAW_HAT_ALT', 'IRON_SWORD'])
     expect(filterCodex(rows, 'ALL', 'pine').map((row) => row.code)).toEqual(['PINE_TWIG', 'PINE_RESIN'])
     expect(filterCodex(rows, 'ALL', '铁剑').map((row) => row.code)).toEqual(['IRON_SWORD'])
     expect(filterCodex(rows, 'TOOL', '松')).toEqual([])
   })
 
+  it('filters gear by material code', () => {
+    const rows = codexEntries(content, state)
+    expect(filterCodex(rows, 'GEAR', '', 'PINE_TWIG').map((row) => row.code)).toEqual(['STRAW_HAT'])
+    expect(filterCodex(rows, 'GEAR', '', 'PINE_RESIN').map((row) => row.code)).toEqual(['STRAW_HAT_ALT'])
+    // 材质条件只命中有该材质的装备,物品/工具即使编码相同也不会被筛进来
+    expect(filterCodex(rows, 'ALL', '', 'PINE_TWIG').map((row) => row.key)).toEqual(['GEAR:STRAW_HAT'])
+  })
+
   it('groups in category order with tools and gear last', () => {
     const groups = groupCodex(codexEntries(content, state))
     expect(groups.map((group) => group.category)).toEqual(['MATERIAL', 'RARE', 'FOOD', 'TOOL', 'GEAR'])
-    expect(groups.at(-1).rows).toHaveLength(2)
+    expect(groups.at(-1).rows).toHaveLength(3)
   })
 
   it('tolerates empty content and state', () => {

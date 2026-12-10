@@ -875,6 +875,7 @@ export function useHomestead() {
       ],
       stats: [
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
+        gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
         ...(gear.effects || []).map(effectText),
@@ -1486,6 +1487,9 @@ export function useHomestead() {
         nextCarryBonusBp: row.nextCarryBonusBp,
         ascendTier: row.ascendTier,
         slotName: weaponSlotName(def),
+        // 蓝本材质(主材版/特产版):背包筛选与详情展示用,旧蓝本没有该字段时留空
+        material: def.material || '',
+        materialName: def.material ? itemName(def.material) : '',
         quality: row.quality,
         qualityText: pickName(rarity, locale.value),
         power: Number(row.power) || 0,
@@ -1652,6 +1656,9 @@ export function useHomestead() {
           name: pickName(def, locale.value),
           slotName: weaponSlotName(def),
           power: Number(def.power) || 0,
+          // 材质是蓝本维度:同格两件(主材版/特产版)靠它区分,名称前缀也已不同
+          material: def.material || '',
+          materialName: def.material ? itemName(def.material) : '',
           setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
           effectText: effectsText(def.effects),
           craftable,

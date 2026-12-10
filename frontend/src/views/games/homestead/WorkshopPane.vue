@@ -64,6 +64,9 @@
       <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
         <template v-if="entry">
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.materialName" class="hs-inst-set">
+            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
+          </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
@@ -161,6 +164,9 @@
       <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
         <template v-if="entry">
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p v-if="entry.row.materialName" class="hs-inst-set">
+            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
+          </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>

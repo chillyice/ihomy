@@ -90,6 +90,9 @@
             </p>
             <p v-if="selectedWorn.attrsText" class="hs-inst-attrs">{{ selectedWorn.attrsText }}</p>
             <p v-if="selectedWorn.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: selectedWorn.setName }) }}</p>
+            <p v-if="selectedWorn.materialName" class="hs-inst-set">
+              {{ $t('games.homestead.codex.gearMaterial', { material: selectedWorn.materialName }) }}
+            </p>
             <div class="hs-recipe-line">
               <button type="button" class="hs-mini is-danger" :disabled="busy" @click="takeOff">
                 {{ $t('games.homestead.gear.takeOff') }}
@@ -275,14 +278,21 @@
                 {{ $t('games.homestead.school.' + school) }}
               </option>
             </select>
+            <!-- 材质筛选:同格主材版/特产版是两件独立蓝本,按材质挑能直接对比两版 -->
+            <select v-if="materialOptions.length" v-model="materialPick" :aria-label="$t('games.homestead.gear.material')">
+              <option value="ALL">{{ $t('games.homestead.gear.materialAll') }}</option>
+              <option v-for="option in materialOptions" :key="option.code" :value="option.code">{{ option.name }}</option>
+            </select>
           </header>
           <p v-if="sellTotal?.count" class="hs-stock-value" :title="$t('games.homestead.gear.sellTotalHint')">
             {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
           </p>
           <!-- 工具也是装备:和武器、各部位装备同在一张清单里,按穿戴槽分组 -->
-          <p v-if="!gearRows.length && !ownedTools.length" class="hs-empty">{{ $t('games.homestead.gear.mineEmpty') }}</p>
+          <p v-if="!inventoryGroups.length && (materialPick !== 'ALL' || !ownedTools.length)" class="hs-empty">
+            {{ $t(materialPick !== 'ALL' ? 'games.homestead.gear.materialEmpty' : 'games.homestead.gear.mineEmpty') }}
+          </p>
           <div v-else class="hs-stock-groups">
-            <section v-if="ownedTools.length">
+            <section v-if="ownedTools.length && materialPick === 'ALL'">
               <h4>
                 {{ $t('games.homestead.gear.tools') }}
                 <small>{{ ownedTools.length }}/{{ toolRows.length + offhandRows.length }}</small>
@@ -427,6 +437,9 @@
       <p v-if="inspected.affixText" class="hs-inst-affix">{{ inspected.affixText }}</p>
       <p v-if="inspected.attrsText" class="hs-inst-attrs">{{ inspected.attrsText }}</p>
       <p v-if="inspected.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: inspected.setName }) }}</p>
+      <p v-if="inspected.materialName" class="hs-inst-set">
+        {{ $t('games.homestead.codex.gearMaterial', { material: inspected.materialName }) }}
+      </p>
       <!-- 宝石槽:四阶起开口,空槽点开挑宝石(超阶不列),已镶的点一下取下 -->
       <div v-if="inspected.gemSlots" class="hs-gems">
         <span class="hs-gems-label">{{ $t('games.homestead.gem.slotTitle', { n: inspected.gemMaxTier }) }}</span>
@@ -725,7 +738,21 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'inspect', 'enhance'])
 
-const inventoryGroups = computed(() => groupGearBySlot(props.gearRows))
+const materialPick = ref('ALL')
+// 材质选项取全量实例(不受部位/流派筛选影响),选中后只筛下面的背包清单;行囊/任务件没有材质,自然不出现
+const materialOptions = computed(() => {
+  const names = new Map()
+  for (const row of props.gearInstRows) {
+    if (!row.material) continue
+    if (!names.has(row.material)) names.set(row.material, row.materialName || row.material)
+  }
+  return [...names]
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+})
+const inventoryGroups = computed(() =>
+  groupGearBySlot(materialPick.value === 'ALL' ? props.gearRows : props.gearRows.filter((row) => row.material === materialPick.value)),
+)
 const selectedSlot = ref('')
 const panel = ref('mine')
 const bagCode = ref('')
@@ -838,6 +865,7 @@ const slotRule = (piece) =>
 const pieceTitle = (piece) =>
   [
     piece.name,
+    piece.materialName,
     piece.qualityText,
     slotRule(piece),
     piece.carryTier ? 'T' + piece.carryTier : t('games.homestead.gear.powerShort', { n: piece.power }),
