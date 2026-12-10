@@ -1589,6 +1589,8 @@ public class HomesteadContent {
         Map<String, Set<String>> familyLines = new LinkedHashMap<>();
         Map<String, Set<String>> lineSlots = new LinkedHashMap<>();
         Map<String, Integer> lineDrops = new LinkedHashMap<>();
+        // 材质独立(第五轮):同一格(家族/流派/档,武器按攻击方式/档)最多两件不同材质版本
+        Map<String, Map<String, Set<String>>> cellMaterials = new LinkedHashMap<>();
         for (EquipmentDef gear : equipment) {
             String family = HomesteadConst.CARRY_SLOT_BAG.containsKey(gear.slot())
                     ? HomesteadConst.CARRY_FAMILY : gear.slot();
@@ -1606,6 +1608,25 @@ public class HomesteadContent {
             if (!task && !carry) {
                 schoolPerFamily.computeIfAbsent(family, key -> new LinkedHashMap<>())
                         .merge(gear.school(), 1, Integer::sum);
+                if (gear.material() != null) {
+                    // 材质版本:同一格只许两件,且必须不同材质(主材版 + 特产版);材质码本身要是已有物品
+                    if (!itemByCode.containsKey(gear.material())) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                                + " 材质未知 " + gear.material());
+                    }
+                    String cell = (gear.attackType() != null ? gear.attackType().name() : gear.school())
+                            + "@" + gear.requireLevel();
+                    Set<String> materials = cellMaterials.computeIfAbsent(family, key -> new LinkedHashMap<>())
+                            .computeIfAbsent(cell, key -> new LinkedHashSet<>());
+                    if (!materials.add(gear.material())) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                                + " 与同格装备材质重复 " + gear.material());
+                    }
+                    if (materials.size() > 2) {
+                        throw new IllegalStateException("homestead content 非法:装备 " + gear.code()
+                                + " 所在格超出两种材质 ");
+                    }
+                }
             }
             if (gear.attackType() != null) {
                 attackTypeCount.merge(gear.attackType().name(), 1, Integer::sum);
@@ -1786,10 +1807,14 @@ public class HomesteadContent {
             }
             int crafted = craftedPerFamily.getOrDefault(family, 0);
             Map<String, Integer> schools = schoolPerFamily.getOrDefault(family, Map.of());
+            // 材质分线净增的件数(每格第二材质 +1),与工作线、旧版备选一样在网格之外单算
+            int materialExtra = cellMaterials.getOrDefault(family, Map.of()).values().stream()
+                    .mapToInt(materials -> materials.size() - 1).sum();
             if ("WEAPON".equals(family)) {
                 int wantCrafted = AttackType.values().length * tiers;
-                if (crafted < wantCrafted || crafted > wantCrafted + 4) {
-                    throw new IllegalStateException("homestead content 非法:武器打造档数量应为 " + wantCrafted + "(+旧版备选)");
+                if (crafted < wantCrafted || crafted > wantCrafted + materialExtra + 4) {
+                    throw new IllegalStateException("homestead content 非法:武器打造档数量应为 " + wantCrafted
+                            + "(+材质版本" + materialExtra + ",+旧版备选)");
                 }
                 for (AttackType type : AttackType.values()) {
                     if (attackTypeCount.getOrDefault(type.name(), 0) < tiers) {
@@ -1801,9 +1826,9 @@ public class HomesteadContent {
             int wantCrafted = tiers * EquipmentDef.SCHOOLS.size();
             // 每条登记的工作线在网格之外净增最多 4 件打造(旧线占用 COMMON 档位,数量不涨)
             int workLines = familyLines.getOrDefault(family, Set.of()).size();
-            if (crafted < wantCrafted || crafted > wantCrafted + 2 + 4 * workLines) {
+            if (crafted < wantCrafted || crafted > wantCrafted + 2 + 4 * workLines + materialExtra) {
                 throw new IllegalStateException("homestead content 非法:家族 " + family + " 打造档数量应为 "
-                        + wantCrafted + "(+旧版备选,+" + workLines + " 条工作线)");
+                        + wantCrafted + "(+旧版备选,+" + workLines + " 条工作线,+材质版本" + materialExtra + ")");
             }
             for (String school : EquipmentDef.SCHOOLS) {
                 int n = schools.getOrDefault(school, 0);

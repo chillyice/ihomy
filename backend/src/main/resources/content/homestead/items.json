@@ -1721,8 +1721,22 @@
       "sell_price": 454
     },
     {
+      "code": "LINDEN_SHELF",
+      "name": "椴木架",
+      "name_en": "Linden Shelf",
+      "category": "PRODUCT",
+      "sell_price": 454
+    },
+    {
       "code": "SANDALWOOD_SCREEN",
-      "name": "紫檀屏",
+      "name": "黄杨木屏",
+      "name_en": "Boxwood Screen",
+      "category": "PRODUCT",
+      "sell_price": 9872
+    },
+    {
+      "code": "SANDAL_SCREEN",
+      "name": "檀木屏",
       "name_en": "Sandalwood Screen",
       "category": "PRODUCT",
       "sell_price": 9872
@@ -1735,9 +1749,23 @@
       "sell_price": 23102
     },
     {
+      "code": "GOLDEN_NANMU_BOX",
+      "name": "金丝楠匣",
+      "name_en": "Golden Nanmu Box",
+      "category": "PRODUCT",
+      "sell_price": 23102
+    },
+    {
       "code": "LU_BAN_LOCK",
       "name": "鲁班锁",
       "name_en": "Lu Ban Lock",
+      "category": "PRODUCT",
+      "sell_price": 51481
+    },
+    {
+      "code": "PURPLE_SANDAL_LOCK",
+      "name": "紫檀锁",
+      "name_en": "Zitan Lock",
       "category": "PRODUCT",
       "sell_price": 51481
     },
@@ -2531,6 +2559,13 @@
       "name": "梁架",
       "name_en": "Timber truss",
       "category": "MATERIAL",
+      "sell_price": 319
+    },
+    {
+      "code": "NANMU_SHELF",
+      "name": "楠木架",
+      "name_en": "Nanmu Frame",
+      "category": "PRODUCT",
       "sell_price": 319
     },
     {
@@ -4417,6 +4452,13 @@
       "sell_price": 37
     },
     {
+      "code": "JUJUBE_STRIP",
+      "name": "枣木条",
+      "name_en": "Jujube Strips",
+      "category": "MATERIAL",
+      "sell_price": 37
+    },
+    {
       "code": "COTTON_CLOTH",
       "name": "棉布",
       "name_en": "cotton cloth",
@@ -4483,6 +4525,13 @@
       "code": "BAMBOO_ROD",
       "name": "竹杆",
       "name_en": "bamboo rod",
+      "category": "MATERIAL",
+      "sell_price": 124
+    },
+    {
+      "code": "CYPRESS_ROD",
+      "name": "柏木杆",
+      "name_en": "Cypress Poles",
       "category": "MATERIAL",
       "sell_price": 124
     },
@@ -4574,6 +4623,13 @@
       "code": "CAMPHOR_BEAM",
       "name": "樟木方",
       "name_en": "camphor beam",
+      "category": "MATERIAL",
+      "sell_price": 354
+    },
+    {
+      "code": "NANMU_BEAM",
+      "name": "楠木方",
+      "name_en": "Nanmu Beams",
       "category": "MATERIAL",
       "sell_price": 354
     },
@@ -4746,6 +4802,13 @@
       "sell_price": 256
     },
     {
+      "code": "LINDEN_BOARD",
+      "name": "椴木板",
+      "name_en": "Linden Boards",
+      "category": "MATERIAL",
+      "sell_price": 256
+    },
+    {
       "code": "GHEE_CANDY",
       "name": "酥糖",
       "name_en": "ghee candy",
@@ -4777,6 +4840,13 @@
       "code": "BOXWOOD_DOWEL",
       "name": "黄杨木榫",
       "name_en": "boxwood dowel",
+      "category": "MATERIAL",
+      "sell_price": 5479
+    },
+    {
+      "code": "SANDAL_DOWEL",
+      "name": "檀木榫",
+      "name_en": "Sandalwood Dowels",
       "category": "MATERIAL",
       "sell_price": 5479
     },
@@ -4872,6 +4942,13 @@
       "sell_price": 12844
     },
     {
+      "code": "GOLDEN_NANMU_BOARD",
+      "name": "金丝楠板",
+      "name_en": "Golden Nanmu Boards",
+      "category": "MATERIAL",
+      "sell_price": 12844
+    },
+    {
       "code": "SADDLE_BAG",
       "name": "驮袋",
       "name_en": "saddle bag",
@@ -4959,6 +5036,13 @@
       "code": "ROSEWOOD_BLOCK",
       "name": "花梨木坯",
       "name_en": "rosewood block",
+      "category": "MATERIAL",
+      "sell_price": 28601
+    },
+    {
+      "code": "PURPLE_SANDAL_BLANK",
+      "name": "紫檀坯",
+      "name_en": "Zitan Blanks",
       "category": "MATERIAL",
       "sell_price": 28601
     },

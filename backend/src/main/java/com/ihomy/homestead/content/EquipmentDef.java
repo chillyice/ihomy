@@ -17,7 +17,9 @@ import java.util.Map;
  * stats 是战斗属性(键为 {@link CombatStat} 的 id),战力由属性折算,不再有 atk/def/hp 三维。
  * set 是旧家族套归属(已下线,保留字段读旧档);新套装按流派/槽位匹配,见 GearSetDef。
  * effects 仍是生活加成(采集/加工/经验等),与战斗属性互不重叠。
- * material 是材质链绑定(材质原料码,如 REDWOOD / GINKGO_WOOD),空表示通用;每个部位每档四条流派按两条链各分两条。
+ * material 是材质链绑定(材质原料码,如 REDWOOD / GINKGO_WOOD),空表示通用。
+ * 材质是装备的一个维度:同一格(部位/流派/档,武器按攻击方式/档)最多两件,主材版与特产版各一件,
+ * 两件成本等价、战力等价但属性维度不同(特产版把重击系换成加速系、经验换成铜钱);后续合并成第三件。
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EquipmentDef(

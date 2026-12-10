@@ -35,12 +35,13 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(612, CONTENT.items().size(),
-                "460 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
-        assertEquals(367 + 108, CONTENT.actions().size(), "工作动作 367 + 采集地区 108");
+        assertEquals(624, CONTENT.items().size(),
+                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子");
+        assertEquals(372 + 108, CONTENT.actions().size(), "工作动作 372 + 采集地区 108");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
-        assertEquals(559, CONTENT.equipment().size(), "九档 × 四流派 + 行囊/任务件 + 第四轮 8 条工作线 40 件与补薄 6 件");
+        assertEquals(647, CONTENT.equipment().size(),
+                "九档 × 四流派 + 行囊/任务件 + 工作线 40 件与补薄 6 件 + 木作材质分线 88 件");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
@@ -205,17 +206,18 @@ class HomesteadContentTest {
         assertEquals(HomesteadConst.GEAR_FAMILIES.size(), perFamily.size());
         // 11 个穿戴家族:基础 36 可打造 + 1 件掉落;第四轮新增 8 条工作线各 +4 可打造 +1 掉落,
         // 补薄 6 件落在 HEAD/BODY/RING。武器 100 可打造 + 1 件旧掉落。
+        // 第五轮木作材质分线:武器 +30、WRIST +29、CHARM +29(都是主材版之外的特产版,掉落不变)。
         Map<String, int[]> expected = Map.ofEntries(
-                Map.entry("WEAPON", new int[]{101, 100}),
+                Map.entry("WEAPON", new int[]{131, 130}),
                 Map.entry("HEAD", new int[]{44, 42}),
                 Map.entry("BODY", new int[]{39, 38}),
                 Map.entry("WAIST", new int[]{42, 40}),
                 Map.entry("SHOULDER", new int[]{42, 40}),
                 Map.entry("HANDS", new int[]{42, 40}),
                 Map.entry("FEET", new int[]{42, 40}),
-                Map.entry("WRIST", new int[]{42, 40}),
+                Map.entry("WRIST", new int[]{71, 69}),
                 Map.entry("RING", new int[]{44, 42}),
-                Map.entry("CHARM", new int[]{42, 40}),
+                Map.entry("CHARM", new int[]{71, 69}),
                 Map.entry("NECK", new int[]{37, 36}),
                 Map.entry("CLOAK", new int[]{37, 36}));
         perFamily.forEach((family, count) -> {
@@ -234,9 +236,9 @@ class HomesteadContentTest {
             assertEquals(new HashSet<>(HomesteadTier.LEVELS), levels, "档位不全:" + family);
             if (!"WEAPON".equals(family)) {
                 for (String school : List.of("MELEE", "RANGED", "MAGIC")) {
-                    assertEquals(9, CONTENT.equipment().stream()
+                    assertTrue(CONTENT.equipment().stream()
                             .filter(gear -> family.equals(gear.slot()) && school.equals(gear.school()))
-                            .count(), "流派件数不符:" + family + "/" + school);
+                            .count() >= 9, "流派件数不符:" + family + "/" + school);
                 }
             }
         });
@@ -258,37 +260,76 @@ class HomesteadContentTest {
     }
 
     /**
-     * 材质链试点(T5 银杏):同一档两条链(主材红杉 / 特产银杏),四条流派按
-     * COMMON→主材半成品、MAGIC→主材成品、MELEE→特产半成品、RANGED→特产成品 绑定。
+     * 材质分线(第五轮):同一格(部位/流派/档;武器按攻击方式/档)最多两件,主材版与特产版各一件。
+     * 两件成本等价、战力等价,但属性维度不同(特产版把重击系换成加速系、经验换成铜钱),
+     * 配方侧特产版吃本档特产链半成品,主材版不吃。后续由 P4 合并成第三件。
      */
     @Test
-    void gearMaterialBindingSplitsFourSchoolsAcrossTwoChains() {
-        Map<String, String> expected = Map.of(
-                EquipmentDef.SCHOOL_COMMON, "REDWOOD_VENEER",
-                EquipmentDef.SCHOOL_MAGIC, "REDWOOD_CABINET",
-                EquipmentDef.SCHOOL_MELEE, "GINKGO_BOARD",
-                EquipmentDef.SCHOOL_RANGED, "GINKGO_CABINET");
-        Map<String, String> chainOf = Map.of(
-                EquipmentDef.SCHOOL_COMMON, "REDWOOD",
-                EquipmentDef.SCHOOL_MAGIC, "REDWOOD",
-                EquipmentDef.SCHOOL_MELEE, "GINKGO_WOOD",
-                EquipmentDef.SCHOOL_RANGED, "GINKGO_WOOD");
-        var tier5 = CONTENT.equipment().stream()
-                .filter(gear -> gear.craftable() && gear.requireLevel() == 50)
-                .toList();
-        assertEquals(55, tier5.size(), "T5 制造蓝本件数不符");
-        for (EquipmentDef gear : tier5) {
-            assertEquals(chainOf.get(gear.school()), gear.material(), "材质绑定不符:" + gear.code());
-            assertTrue(gear.craft().materials().stream().anyMatch(m -> expected.get(gear.school()).equals(m.item())),
-                    "缺少本链材质件:" + gear.code());
-            assertTrue(gear.craft().materials().stream().noneMatch(m -> "TIMBER_TRUSS".equals(m.item()) && m.qty() > 11),
-                    "木材件未按等值替换:" + gear.code());
+    void gearMaterialVariantsPairUpWithinEachCell() {
+        Map<String, List<EquipmentDef>> cells = new java.util.LinkedHashMap<>();
+        for (EquipmentDef gear : CONTENT.equipment()) {
+            if (!gear.craftable() || gear.material() == null) {
+                continue;
+            }
+            assertNotNull(CONTENT.item(gear.material()), "材质码应是已有原料:" + gear.code());
+            String cell = gear.slot() + "|" + (gear.attackType() == null ? gear.school() : gear.attackType().name())
+                    + "|" + gear.requireLevel();
+            cells.computeIfAbsent(cell, key -> new java.util.ArrayList<>()).add(gear);
         }
+        assertFalse(cells.isEmpty(), "应有一批材质分线蓝本");
+        int paired = 0;
+        for (var entry : cells.entrySet()) {
+            List<EquipmentDef> defs = entry.getValue();
+            assertTrue(defs.size() <= 2, "同一格最多两件材质版本:" + entry.getKey());
+            assertEquals(defs.size(), defs.stream().map(EquipmentDef::material).distinct().count(),
+                    "同格材质必须各不相同:" + entry.getKey());
+            if (defs.size() < 2) {
+                continue;
+            }
+            paired++;
+            EquipmentDef main = defs.get(0);
+            EquipmentDef specialty = defs.get(1);
+            // 成本等价:铜钱 + 材料按卖价折算,误差 ≤1%
+            long mainValue = craftValue(main);
+            long specialtyValue = craftValue(specialty);
+            assertTrue(Math.abs(specialtyValue - mainValue) <= mainValue / 100 + 1,
+                    "两种材质成本应等价:" + specialty.code() + " " + specialtyValue + " vs " + mainValue);
+            // 战力等价(≤2%),但属性维度确实不同
+            assertTrue(Math.abs(specialty.statPower() - main.statPower()) <= main.statPower() / 50 + 1,
+                    "两种材质战力应等价:" + specialty.code());
+            assertNotEquals(main.stats(), specialty.stats(), "两种材质属性维度应不同:" + specialty.code());
+            assertNotEquals(main.name(), specialty.name(), "两种材质名称应不同:" + specialty.code());
+            assertTrue(specialty.stats().size() <= 8, "属性项不能超过 8:" + specialty.code());
+            // 配方侧:特产版吃本档特产链半成品,主材版不吃
+            int tier = HomesteadTier.LEVELS.indexOf(main.requireLevel()) + 1;
+            ActionDef altLine = CONTENT.action("CRAFT_ALT_T" + tier);
+            assertNotNull(altLine, "缺少本档特产链加工动作:T" + tier);
+            String semi = altLine.yields().getFirst().item();
+            assertTrue(contains(specialty, semi), "特产版配方缺少本档特产半成品:" + specialty.code());
+            assertFalse(contains(main, semi), "主材版不应吃特产半成品:" + main.code());
+        }
+        assertEquals(88, paired, "木作线 88 格应各有两种材质版本");
         // 两条链各自既有半成品与成品都有下游:半成品喂成品,成品进装备
         assertNotNull(CONTENT.action("MAKE_GINKGO_CABINET"), "缺少银杏链成品动作");
         assertEquals("GINKGO_BOARD", CONTENT.action("MAKE_GINKGO_CABINET").inputs().getFirst().item());
-        assertEquals("GINKGO_BOARD", CONTENT.action("CRAFT_ALT_T5").yields().getFirst().item(),
-                "地区特产必须产出本材质的独立半成品");
+        for (int tier = 2; tier <= 9; tier++) {
+            ActionDef altLine = CONTENT.action("CRAFT_ALT_T" + tier);
+            assertNotNull(altLine, "缺少特产链加工动作:T" + tier);
+            String semi = altLine.yields().getFirst().item();
+            assertEquals(ItemDef.CAT_MATERIAL, CONTENT.item(semi).category(), "特产半成品应是材料:T" + tier);
+        }
+    }
+
+    private static boolean contains(EquipmentDef gear, String item) {
+        return gear.craft().materials().stream().anyMatch(material -> item.equals(material.item()));
+    }
+
+    private static long craftValue(EquipmentDef gear) {
+        long value = gear.craft().coins();
+        for (ActionDef.ItemAmount material : gear.craft().materials()) {
+            value += material.qty() * CONTENT.item(material.item()).sellPrice();
+        }
+        return value;
     }
 
     /**
