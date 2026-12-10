@@ -4,13 +4,22 @@
     <!-- 分享落地:被分享家庭的封面门脸(自己家不挂) -->
     <FamilyCoverBanner v-if="showDoorSign" :family="appStore.family" class="gc-door-sign" />
     <div class="gc-main-head">
-      <div>
+      <!-- 问候语与副行同一行排布(省一行高度);副行末尾挂「提醒」入口,点击进用户提醒 -->
+      <div class="gc-head-line">
         <h2 class="gc-h2">{{ greeting }}</h2>
         <div class="gc-subline">
           {{ familyName }} · {{ $t('warm.members', { n: memberCount }) }}
           <router-link v-if="sunLight?.weather?.value?.temp != null" class="gc-weather-link" to="/weather">
             {{ weatherTemp }}° · {{ weatherText }}
           </router-link>
+          <button
+            v-if="userStore.isLoggedIn && !editMode"
+            class="gc-remind-link"
+            :title="$t('reminder.title')"
+            @click="$router.push('/reminder')"
+          >
+            🔔 {{ $t('warm.remindEntry') }}<span v-if="todayReminderCount" class="gc-remind-n">{{ todayReminderCount }}</span>
+          </button>
         </div>
       </div>
       <div class="gc-head-btns">
@@ -81,8 +90,7 @@
             <div v-if="styleMenuId === w.id" class="gc-style-menu" @click.stop>
               <div class="gc-style-tip">{{ $t('warm.switchStyle') }}</div>
               <button v-for="s in styleOptions(w)" :key="s.id" class="gc-style-item" @click.stop="switchStyle(w, s.id)">
-                <span class="gc-style-ic">{{ s.icon }}</span
-                >{{ $t(s.styleKey) }}
+                <span class="gc-style-ic">{{ s.icon }}</span>{{ $t(s.styleKey) }}
               </button>
             </div>
           </template>
@@ -385,8 +393,7 @@
       <div v-if="editMode && availableWidgets.length" class="gc-add-tray">
         <div class="gc-add-label">{{ $t('warm.addWidget') }}</div>
         <button v-for="w in availableWidgets" :key="w.id" class="gc-add-item" @click="addWidget(w.id)">
-          <span class="gc-add-icon">{{ w.icon }}</span
-          >{{ w.label }}<span v-if="w.suffix" class="gc-add-style">· {{ w.suffix }}</span>
+          <span class="gc-add-icon">{{ w.icon }}</span>{{ w.label }}<span v-if="w.suffix" class="gc-add-style">· {{ w.suffix }}</span>
         </button>
       </div>
     </Transition>
@@ -1257,9 +1264,18 @@ const holdingData = bindCard(hasCardStyle('finance'), () => financeApi.list(), f
 // 近半年趋势(记账·趋势样式):byMonth 补零交给 utils/bookTrend 的纯函数
 const ledgerData = ref({})
 const trendRows = computed(() => recentMonthRows(ledgerData.value?.byMonth))
+// 今日提醒:头部入口与「今日」卡共用一份数据(卡不在首页时也要拉,徽标才有数)
+const headRemindWanted = () => userStore.isLoggedIn
+const todayReminderCount = computed(() => reminders.value.filter((r) => r.kind === 'reminder').length)
 const cardData = {
   feed: bindCard(hasCard('feed'), fetchFeed, feeds, []),
-  reminder: bindCard(hasCard('reminder'), () => planApi.today(), reminders, [], buildAgenda),
+  reminder: bindCard(
+    () => hasCard('reminder')() || headRemindWanted(),
+    () => planApi.today(),
+    reminders,
+    [],
+    buildAgenda,
+  ),
   finance: bindCard(hasCardStyle('finance'), () => bookApi.summary(), bookSummary, {}),
   ledger: bindCard(hasCardStyle('finance:trend'), () => bookApi.ledger(), ledgerData, {}),
   wish: bindCard(hasCard('wish'), () => wishApi.list(), wishes, []),
@@ -1383,7 +1399,17 @@ html.theme-warm.dark .gc-home {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 20px;
+}
+/* 问候语 + 副行同排:baseline 对齐,窄屏允许整块换行 */
+.gc-head-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 2px;
+  min-width: 0;
 }
 /* 分享门脸:与下方问候标题同宽 16:9 横幅 */
 .gc-door-sign {
@@ -1394,11 +1420,11 @@ html.theme-warm.dark .gc-home {
   margin: 0;
   font-weight: 650;
   color: var(--color-text);
+  white-space: nowrap;
 }
 .gc-subline {
   font-size: 12.5px;
   color: var(--color-text-tertiary);
-  margin-top: 3px;
 }
 .gc-weather-link {
   margin-inline-start: 10px;
@@ -1406,6 +1432,36 @@ html.theme-warm.dark .gc-home {
   border-inline-start: 1px solid var(--color-line);
   color: var(--color-text-secondary);
   white-space: nowrap;
+}
+/* 提醒入口:与天气链接同款分隔线,数字徽标在文案后面 */
+.gc-remind-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 10px;
+  padding: 0 0 0 10px;
+  border: 0;
+  border-inline-start: 1px solid var(--color-line);
+  background: none;
+  font: inherit;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gc-remind-link:hover {
+  color: var(--color-accent);
+}
+.gc-remind-n {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--color-brand);
+  color: var(--color-brand-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
 }
 .gc-head-btns {
   display: flex;

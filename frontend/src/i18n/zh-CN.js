@@ -6418,6 +6418,7 @@ export default {
     addedBadge: '已在首页',
     me: '我',
     members: '{n} 位家人',
+    remindEntry: '提醒',
     editHome: '编辑首页',
     postSomething: '+ 发点什么',
     family: '家人',
