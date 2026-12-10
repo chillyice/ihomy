@@ -6514,6 +6514,7 @@ export default {
     addedBadge: 'On home',
     me: 'Me',
     members: '{n} members',
+    remindEntry: 'Reminders',
     editHome: 'Edit home',
     postSomething: '+ Post something',
     family: 'Family',
