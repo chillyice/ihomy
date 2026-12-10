@@ -13,7 +13,7 @@ it('illustrates all main and off-hand tools and references real equipment', () =
   for (const code of gearArt.keys()) expect(catalog.has(code), code).toBe(true)
 })
 
-it('fills all sixteen cells of each of the fifteen equipment sheets', () => {
+it('fills all sixteen cells of each of the twenty-five equipment sheets', () => {
   const sheets = new Map()
   for (const { backgroundImage, backgroundPosition } of gearArt.values()) {
     if (!sheets.has(backgroundImage)) sheets.set(backgroundImage, new Set())
@@ -21,7 +21,7 @@ it('fills all sixteen cells of each of the fifteen equipment sheets', () => {
   }
   const positions = [0, 100 / 3, 200 / 3, 100]
   const cells = new Set(positions.flatMap((x) => positions.map((y) => `${x}% ${y}%`)))
-  expect(sheets.size).toBe(15)
-  expect(gearArt.size).toBe(240)
+  expect(sheets.size).toBe(25)
+  expect(gearArt.size).toBe(400)
   for (const sheet of sheets.values()) expect(sheet).toEqual(cells)
 })

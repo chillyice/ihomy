@@ -1,3 +1,13 @@
+import shoulderHigh from '@/assets/games/homestead/gear-shoulder-high.webp'
+import handsLow from '@/assets/games/homestead/gear-hands-low.webp'
+import handsHigh from '@/assets/games/homestead/gear-hands-high.webp'
+import waistLow from '@/assets/games/homestead/gear-waist-low.webp'
+import waistHigh from '@/assets/games/homestead/gear-waist-high.webp'
+import feetLow from '@/assets/games/homestead/gear-feet-low.webp'
+import feetHigh from '@/assets/games/homestead/gear-feet-high.webp'
+import cloakLow from '@/assets/games/homestead/gear-cloak-low.webp'
+import cloakHigh from '@/assets/games/homestead/gear-cloak-high.webp'
+import neckLow from '@/assets/games/homestead/gear-neck-low.webp'
 import watchHeadwear from '@/assets/games/homestead/gear-watch-headwear.webp'
 import celestialHeadwear from '@/assets/games/homestead/gear-celestial-headwear.webp'
 import watchCoats from '@/assets/games/homestead/gear-watch-coats.webp'
@@ -127,4 +137,74 @@ registerSheet(watchPauldrons, [
   ['G_SHOULDER_MELEE_13', 'G_SHOULDER_RANGED_13', 'G_SHOULDER_MAGIC_13', 'G_SHOULDER_COMMON_25'],
   ['G_SHOULDER_MELEE_25', 'G_SHOULDER_RANGED_25', 'G_SHOULDER_MAGIC_25', 'G_SHOULDER_MELEE_37'],
   ['G_SHOULDER_RANGED_37', 'G_SHOULDER_MAGIC_37', 'G_SHOULDER_COMMON_50', 'G_SHOULDER_MELEE_50'],
+])
+
+registerSheet(shoulderHigh, [
+  ['G_SHOULDER_RANGED_50', 'G_SHOULDER_MAGIC_50', 'G_SHOULDER_COMMON_62', 'G_SHOULDER_MELEE_62'],
+  ['G_SHOULDER_RANGED_62', 'G_SHOULDER_MAGIC_62', 'G_SHOULDER_MELEE_75', 'G_SHOULDER_RANGED_75'],
+  ['G_SHOULDER_MAGIC_75', 'G_SHOULDER_COMMON_88', 'G_SHOULDER_MELEE_88', 'G_SHOULDER_RANGED_88'],
+  ['G_SHOULDER_MAGIC_88', 'G_SHOULDER_MELEE_100', 'G_SHOULDER_RANGED_100', 'G_SHOULDER_MAGIC_100'],
+])
+
+registerSheet(handsLow, [
+  ['G_HANDS_MELEE_1', 'G_HANDS_RANGED_1', 'G_HANDS_MAGIC_1', 'G_HANDS_COMMON_13'],
+  ['G_HANDS_MELEE_13', 'G_HANDS_RANGED_13', 'G_HANDS_MAGIC_13', 'G_HANDS_COMMON_25'],
+  ['G_HANDS_MELEE_25', 'G_HANDS_RANGED_25', 'G_HANDS_MAGIC_25', 'G_HANDS_MELEE_37'],
+  ['G_HANDS_RANGED_37', 'G_HANDS_MAGIC_37', 'G_HANDS_COMMON_50', 'G_HANDS_MELEE_50'],
+])
+
+registerSheet(handsHigh, [
+  ['G_HANDS_RANGED_50', 'G_HANDS_MAGIC_50', 'G_HANDS_COMMON_62', 'G_HANDS_MELEE_62'],
+  ['G_HANDS_RANGED_62', 'G_HANDS_MAGIC_62', 'G_HANDS_MELEE_75', 'G_HANDS_RANGED_75'],
+  ['G_HANDS_MAGIC_75', 'G_HANDS_COMMON_88', 'G_HANDS_MELEE_88', 'G_HANDS_RANGED_88'],
+  ['G_HANDS_MAGIC_88', 'G_HANDS_MELEE_100', 'G_HANDS_RANGED_100', 'G_HANDS_MAGIC_100'],
+])
+
+registerSheet(waistLow, [
+  ['G_WAIST_MELEE_1', 'G_WAIST_RANGED_1', 'G_WAIST_MAGIC_1', 'G_WAIST_COMMON_13'],
+  ['G_WAIST_MELEE_13', 'G_WAIST_RANGED_13', 'G_WAIST_MAGIC_13', 'G_WAIST_COMMON_25'],
+  ['G_WAIST_MELEE_25', 'G_WAIST_RANGED_25', 'G_WAIST_MAGIC_25', 'G_WAIST_MELEE_37'],
+  ['G_WAIST_RANGED_37', 'G_WAIST_MAGIC_37', 'G_WAIST_COMMON_50', 'G_WAIST_MELEE_50'],
+])
+
+registerSheet(waistHigh, [
+  ['G_WAIST_RANGED_50', 'G_WAIST_MAGIC_50', 'G_WAIST_COMMON_62', 'G_WAIST_MELEE_62'],
+  ['G_WAIST_RANGED_62', 'G_WAIST_MAGIC_62', 'G_WAIST_MELEE_75', 'G_WAIST_RANGED_75'],
+  ['G_WAIST_MAGIC_75', 'G_WAIST_COMMON_88', 'G_WAIST_MELEE_88', 'G_WAIST_RANGED_88'],
+  ['G_WAIST_MAGIC_88', 'G_WAIST_MELEE_100', 'G_WAIST_RANGED_100', 'G_WAIST_MAGIC_100'],
+])
+
+registerSheet(feetLow, [
+  ['G_FEET_MELEE_1', 'G_FEET_RANGED_1', 'G_FEET_MAGIC_1', 'G_FEET_COMMON_13'],
+  ['G_FEET_MELEE_13', 'G_FEET_RANGED_13', 'G_FEET_MAGIC_13', 'G_FEET_COMMON_25'],
+  ['G_FEET_MELEE_25', 'G_FEET_RANGED_25', 'G_FEET_MAGIC_25', 'G_FEET_MELEE_37'],
+  ['G_FEET_RANGED_37', 'G_FEET_MAGIC_37', 'G_FEET_COMMON_50', 'G_FEET_MELEE_50'],
+])
+
+registerSheet(feetHigh, [
+  ['G_FEET_RANGED_50', 'G_FEET_MAGIC_50', 'G_FEET_COMMON_62', 'G_FEET_MELEE_62'],
+  ['G_FEET_RANGED_62', 'G_FEET_MAGIC_62', 'G_FEET_MELEE_75', 'G_FEET_RANGED_75'],
+  ['G_FEET_MAGIC_75', 'G_FEET_COMMON_88', 'G_FEET_MELEE_88', 'G_FEET_RANGED_88'],
+  ['G_FEET_MAGIC_88', 'G_FEET_MELEE_100', 'G_FEET_RANGED_100', 'G_FEET_MAGIC_100'],
+])
+
+registerSheet(cloakLow, [
+  ['G_CLOAK_MELEE_1', 'G_CLOAK_RANGED_1', 'G_CLOAK_MAGIC_1', 'G_CLOAK_COMMON_13'],
+  ['G_CLOAK_MELEE_13', 'G_CLOAK_RANGED_13', 'G_CLOAK_MAGIC_13', 'G_CLOAK_COMMON_25'],
+  ['G_CLOAK_MELEE_25', 'G_CLOAK_RANGED_25', 'G_CLOAK_MAGIC_25', 'G_CLOAK_MELEE_37'],
+  ['G_CLOAK_RANGED_37', 'G_CLOAK_MAGIC_37', 'G_CLOAK_COMMON_50', 'G_CLOAK_MELEE_50'],
+])
+
+registerSheet(cloakHigh, [
+  ['G_CLOAK_RANGED_50', 'G_CLOAK_MAGIC_50', 'G_CLOAK_COMMON_62', 'G_CLOAK_MELEE_62'],
+  ['G_CLOAK_RANGED_62', 'G_CLOAK_MAGIC_62', 'G_CLOAK_MELEE_75', 'G_CLOAK_RANGED_75'],
+  ['G_CLOAK_MAGIC_75', 'G_CLOAK_COMMON_88', 'G_CLOAK_MELEE_88', 'G_CLOAK_RANGED_88'],
+  ['G_CLOAK_MAGIC_88', 'G_CLOAK_MELEE_100', 'G_CLOAK_RANGED_100', 'G_CLOAK_MAGIC_100'],
+])
+
+registerSheet(neckLow, [
+  ['G_NECK_MELEE_1', 'G_NECK_RANGED_1', 'G_NECK_MAGIC_1', 'G_NECK_COMMON_13'],
+  ['G_NECK_MELEE_13', 'G_NECK_RANGED_13', 'G_NECK_MAGIC_13', 'G_NECK_COMMON_25'],
+  ['G_NECK_MELEE_25', 'G_NECK_RANGED_25', 'G_NECK_MAGIC_25', 'G_NECK_MELEE_37'],
+  ['G_NECK_RANGED_37', 'G_NECK_MAGIC_37', 'G_NECK_COMMON_50', 'G_NECK_MELEE_50'],
 ])
