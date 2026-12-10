@@ -38,6 +38,14 @@ public class LikeController {
         return Result.success(likeService.toggle(user.getId(), user.getFamilyId(), contentType, contentId));
     }
 
+    @Operation(summary = "谁送了祝福(仅内容所属家庭)")
+    @GetMapping("/list")
+    public Result<java.util.List<Map<String, Object>>> list(@RequestParam String contentType,
+                                                            @RequestParam Long contentId) {
+        return Result.success(likeService.blessers(securityHelper.currentUser().getFamilyId(),
+                contentType, contentId));
+    }
+
     @Operation(summary = "点赞状态")
     @GetMapping("/state")
     public Result<Map<String, Object>> state(@RequestParam String contentType, @RequestParam Long contentId) {

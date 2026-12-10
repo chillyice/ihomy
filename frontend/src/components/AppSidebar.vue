@@ -405,6 +405,10 @@ const onNotifyClick = async (n) => {
   else if (n.contentType === 'diary') router.push('/diary')
   else if (n.contentType === 'photo' && n.contentId) router.push('/album')
   else if (n.contentType === 'item') router.push('/kitchen/ingredients')
+  // 祝福通知落到对方的纪念日详情(仅内容所属家庭能看)
+  else if (n.type === 'bless' && n.contentId) {
+    router.push({ path: '/plan', query: { kind: 'ANNIVERSARY', id: n.contentId } })
+  }
   // 提醒/纪念日通知统一落到日程提醒页并选中触发当天(通知无独立触发日字段,取创建日期兜底)
   else if (n.contentType === 'reminder' || n.contentType === 'anniversary') {
     const day = n.createdAt ? String(n.createdAt).slice(0, 10) : todayString()

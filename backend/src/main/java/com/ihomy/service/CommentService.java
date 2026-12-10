@@ -116,7 +116,7 @@ public class CommentService {
         comment.setAuthorId(user.getId());
         comment.setFamilyId(user.getFamilyId());
         commentMapper.insert(comment);
-        notifyTo(dto, user.getId(), comment.getId(), target);
+        notifyTo(dto, user.getId(), user.getFamilyId(), comment.getId(), target);
         return comment;
     }
 
@@ -190,20 +190,35 @@ public class CommentService {
     }
 
     /** 发送站内通知:回复优先通知被回复人,否则通知内容作者(自己评论自己不通知) */
-    private void notifyTo(CommentDTO dto, Long currentUserId, Long commentId, TargetContent target) {
-        if (target.authorId() != null && target.authorId().equals(currentUserId)) {
-            return;
-        }
+    private void notifyTo(CommentDTO dto, Long currentUserId, Long currentFamilyId, Long commentId,
+                          TargetContent target) {
         String type = dto.getParentId() != null ? "reply" : "comment";
         String snippet = truncate(dto.getContent(), 50);
         if (dto.getReplyToUserId() != null && !dto.getReplyToUserId().equals(currentUserId)) {
-            notificationService.createInFamily(dto.getReplyToUserId(), target.familyId(), "reply", "回复了你: " + snippet,
-                    commentId, dto.getContentType(), dto.getContentId());
-        } else if (target.authorId() != null) {
+            // 回复别人家分享来的内容:通知只落在内容所属家庭或回复者自家,
+            // 被回复人属于第三个家庭时不写,避免顺着回复链把通知扩散出去。
+            Long receiverFamilyId = notificationFamily(dto.getReplyToUserId(), target.familyId(), currentFamilyId);
+            if (receiverFamilyId != null) {
+                notificationService.createInFamily(dto.getReplyToUserId(), receiverFamilyId, "reply",
+                        "回复了你: " + snippet, commentId, dto.getContentType(), dto.getContentId());
+            }
+            return;
+        }
+        if (target.authorId() != null && !target.authorId().equals(currentUserId)) {
             notificationService.createInFamily(target.authorId(), target.familyId(), type,
                     (dto.getParentId() != null ? "回复了你的内容: " : "评论了你的内容: ") + snippet,
                     commentId, dto.getContentType(), dto.getContentId());
         }
+    }
+
+    /** 被回复人的通知落点:内容所属家庭优先,其次回复者自家;都不在则不发 */
+    private Long notificationFamily(Long receiverId, Long contentOwnerFamilyId, Long replierFamilyId) {
+        if (notificationService.isFamilyMember(receiverId, contentOwnerFamilyId)) return contentOwnerFamilyId;
+        if (replierFamilyId != null && !replierFamilyId.equals(contentOwnerFamilyId)
+                && notificationService.isFamilyMember(receiverId, replierFamilyId)) {
+            return replierFamilyId;
+        }
+        return null;
     }
 
     private String truncate(String s, int max) {

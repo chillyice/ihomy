@@ -877,6 +877,28 @@ export default {
     kindAnniversary: 'Anniversary',
     kindReminder: 'Reminder',
   },
+  // Shared with me: read-only received-shares page for circle families
+  shared: {
+    title: 'Shared with me',
+    entry: 'Shared with me',
+    hint: 'Content other families shared with your family through circles. It is read-only here; editing and revoking stay with the owning family.',
+    empty: 'Nothing has been shared with your family yet',
+    from: 'From {name}',
+    unknownFamily: 'Circle family',
+    untitled: 'Untitled',
+    typePhoto: 'Photo',
+    typeAlbum: 'Album',
+    typeBlog: 'Blog',
+    typeDiary: 'Diary',
+    typeVideo: 'Video',
+    typeWish: 'Wish',
+    typeBook: 'Book',
+    typeAnniversary: 'Anniversary',
+    typeReminder: 'Reminder',
+    typeGame: 'Game',
+    typeItem: 'Item',
+    typeOther: 'Content',
+  },
   // Four visibility tiers (shared by publish/edit dialogs; order is display order)
   visibility: {
     label: 'Visibility',
@@ -1318,6 +1340,7 @@ export default {
       bless: 'Send blessings',
       blessed: 'Blessed',
       blessCount: '{n} blessings',
+      noBless: 'No blessings yet',
       timeLabel: 'Time',
       edit: 'Edit',
       delete: 'Delete',
@@ -2540,6 +2563,7 @@ export default {
         BOOK: 'Manuals',
         TOOL: 'Tools',
         GEAR: 'Gear',
+        GEM: 'Gems',
       },
       codex: {
         title: 'Codex',
@@ -2745,6 +2769,13 @@ export default {
         MELEE: 'Melee',
         RANGED: 'Ranged',
         MAGIC: 'Magic',
+      },
+      gem: {
+        slotTitle: 'Gem slots · ≤T{n} each',
+        emptyHint: 'Tap to pick a gem from your bag, up to T{n}',
+        noGem: 'No gem in your bag fits this slot yet',
+        craftLine: 'Tier {n} gem',
+        combatHint: 'Combat gems count toward power only while the gear is worn',
       },
       gear: {
         title: 'Worn Gear',
@@ -6497,6 +6528,7 @@ export default {
     typeExpiry: 'Expiry Alert',
     typeReminder: 'Reminder',
     typeAnniversary: 'Anniversary',
+    typeBless: 'Blessing',
   },
   daily: {
     image: 'Daily image',

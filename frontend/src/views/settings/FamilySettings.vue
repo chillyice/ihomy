@@ -66,6 +66,7 @@
         <el-button size="small" @click="showJoinCircle = true">{{ t('circle.join') }}</el-button>
       </template>
       <span v-else class="share-tip">{{ t('circle.manageOnly') }}</span>
+      <el-button size="small" @click="$router.push('/shared')">{{ t('shared.entry') }}</el-button>
     </div>
 
     <div v-if="circles.length" class="circle-list">

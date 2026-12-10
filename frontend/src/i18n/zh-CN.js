@@ -845,6 +845,28 @@ export default {
     kindAnniversary: '纪念日',
     kindReminder: '提醒',
   },
+  // 分享给我的:亲友圈接收侧聚合页(只读浏览别人家分享来的内容)
+  shared: {
+    title: '分享给我的',
+    entry: '分享给我的',
+    hint: '亲友圈里别的家庭分享给你家的内容。这里只读浏览，编辑与撤回都在内容所属家庭。',
+    empty: '还没有人分享内容给你家',
+    from: '来自 {name}',
+    unknownFamily: '亲友家庭',
+    untitled: '未命名内容',
+    typePhoto: '照片',
+    typeAlbum: '相册',
+    typeBlog: '博客',
+    typeDiary: '日记',
+    typeVideo: '视频',
+    typeWish: '愿望',
+    typeBook: '图书',
+    typeAnniversary: '纪念日',
+    typeReminder: '提醒',
+    typeGame: '游戏',
+    typeItem: '物品',
+    typeOther: '内容',
+  },
   // 可见范围四档(发布/编辑共用;顺序即界面顺序)
   visibility: {
     label: '可见范围',
@@ -1279,6 +1301,7 @@ export default {
       bless: '送祝福',
       blessed: '已送祝福',
       blessCount: '共 {n} 条祝福',
+      noBless: '还没有人送祝福',
       timeLabel: '时间',
       edit: '编辑',
       delete: '删除',
@@ -2493,6 +2516,7 @@ export default {
         BOOK: '秘籍',
         TOOL: '工具',
         GEAR: '装备',
+        GEM: '宝石',
       },
       codex: {
         title: '图鉴',
@@ -2698,6 +2722,13 @@ export default {
         MELEE: '近战',
         RANGED: '远程',
         MAGIC: '法术',
+      },
+      gem: {
+        slotTitle: '宝石槽 · 单槽 ≤T{n}',
+        emptyHint: '点开从背包挑一颗，最高 {n} 阶',
+        noGem: '背包里还没有能镶进这个槽的宝石',
+        craftLine: '{n} 阶宝石',
+        combatHint: '战斗类宝石只在穿在身上时计入战力',
       },
       gear: {
         title: '穿戴',
@@ -6401,6 +6432,7 @@ export default {
     typeExpiry: '食材预警',
     typeReminder: '提醒',
     typeAnniversary: '纪念日',
+    typeBless: '祝福',
   },
   daily: {
     image: '每日一图',

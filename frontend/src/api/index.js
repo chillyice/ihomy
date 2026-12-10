@@ -213,6 +213,8 @@ export const photoApi = {
 export const likeApi = {
   toggle: (data) => request.post('/like/toggle', data),
   state: (contentType, contentId) => request.get('/like/state', { params: { contentType, contentId } }),
+  // 谁送了祝福:仅内容所属家庭可查,跨家庭只回家庭名/圈内称呼
+  list: (contentType, contentId) => request.get('/like/list', { params: { contentType, contentId } }),
 }
 
 // 统一评论(树形回复)
@@ -271,6 +273,12 @@ export const audienceApi = {
   get: (type, id) => request.get(`/${type}/${id}/audience`),
   save: (type, id, targetFamilyIds) => request.put(`/${type}/${id}/audience`, { targetFamilyIds }),
   revoke: (type, id) => request.delete(`/${type}/${id}/audience`),
+}
+
+// 分享给我的:接收家庭按类型浏览别人家分享来的内容(只读聚合,不做目录/搜索)
+export const shareApi = {
+  summary: () => request.get('/share/received/summary'),
+  received: (params) => request.get('/share/received', { params }),
 }
 
 // 天气 API 配置(和风天气凭证,家长可管理)
@@ -526,6 +534,11 @@ export const homesteadApi = {
   // 卖出:按阶层 × 品质 × 强化折铜板(价格由 /state 的 sellPrice 下发)
   sellGear: (gearId, opId) => request.post('/game/homestead/gear/sell', { gearId }, homesteadOp(opId)),
   lockGear: (gearId, locked, opId) => request.post('/game/homestead/gear/lock', { gearId, locked: !!locked }, homesteadOp(opId)),
+  // 宝石:合成是工作(按件读条、走队列),产物直接进背包;镶/取即时免费
+  craftGem: (gemCode, opId, qty = 1, queued) =>
+    request.post('/game/homestead/gear/gem/craft', { gemCode, qty }, homesteadQueued(opId, queued)),
+  socketGem: (gearId, gemCode, slot, opId) => request.post('/game/homestead/gear/gem', { gearId, gemCode, slot }, homesteadOp(opId)),
+  removeGem: (gearId, slot, opId) => request.post('/game/homestead/gear/gem/remove', { gearId, slot }, homesteadOp(opId)),
   rerollGear: (gearId, opId) => request.post('/game/homestead/gear/reroll', { gearId }, homesteadOp(opId)),
   // 洗练:重掷三维分配与战力档(95%–105%),不改品质/词缀/强化
   refineGear: (gearId, opId) => request.post('/game/homestead/gear/refine', { gearId }, homesteadOp(opId)),

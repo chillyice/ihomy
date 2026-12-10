@@ -90,7 +90,8 @@
             <div v-if="styleMenuId === w.id" class="gc-style-menu" @click.stop>
               <div class="gc-style-tip">{{ $t('warm.switchStyle') }}</div>
               <button v-for="s in styleOptions(w)" :key="s.id" class="gc-style-item" @click.stop="switchStyle(w, s.id)">
-                <span class="gc-style-ic">{{ s.icon }}</span>{{ $t(s.styleKey) }}
+                <span class="gc-style-ic">{{ s.icon }}</span
+                >{{ $t(s.styleKey) }}
               </button>
             </div>
           </template>
@@ -163,6 +164,7 @@
           <h3 class="gc-card-h3">{{ $t('warm.widget.anni') }}</h3>
           <template v-if="anniversaries.length">
             <div class="gc-val-lg">{{ anniversaries[0].label }}</div>
+            <div v-if="anniversaries[0].sharedFrom" class="gc-shared">{{ sharedFromText(anniversaries[0].sharedFrom) }}</div>
             <div class="gc-muted">
               {{ anniversaries[0].date }} · <span class="gc-days">{{ $t('warm.daysLeft', { n: anniversaries[0].days }) }}</span>
             </div>
@@ -170,6 +172,7 @@
             <div v-if="nAnni(w) > 1" class="gc-list gc-anni-more">
               <div v-for="(a, i) in anniversaries.slice(1, nAnni(w))" :key="i" class="gc-row">
                 <span class="gc-ic">🎂</span><span class="gc-val">{{ a.label }}</span
+                ><span v-if="a.sharedFrom" class="gc-shared">{{ sharedFromText(a.sharedFrom) }}</span
                 ><span class="gc-muted">{{ $t('warm.daysUnit', { n: a.days }) }}</span>
               </div>
             </div>
@@ -393,7 +396,8 @@
       <div v-if="editMode && availableWidgets.length" class="gc-add-tray">
         <div class="gc-add-label">{{ $t('warm.addWidget') }}</div>
         <button v-for="w in availableWidgets" :key="w.id" class="gc-add-item" @click="addWidget(w.id)">
-          <span class="gc-add-icon">{{ w.icon }}</span>{{ w.label }}<span v-if="w.suffix" class="gc-add-style">· {{ w.suffix }}</span>
+          <span class="gc-add-icon">{{ w.icon }}</span
+          >{{ w.label }}<span v-if="w.suffix" class="gc-add-style">· {{ w.suffix }}</span>
         </button>
       </div>
     </Transition>
@@ -459,6 +463,8 @@ const familyName = computed(() => appStore.familyName)
 const showDoorSign = computed(() => showCoverBanner(appStore.family, userStore.userInfo?.familyId))
 const memberCount = computed(() => appStore.stats.memberCount || 0)
 const anniversaries = computed(() => appStore.stats.upcomingEvents || [])
+// 亲友圈分享来的纪念日:角标标明来源,写侧仍在所属家庭
+const sharedFromText = (s) => t('audience.sharedFrom', { name: s.alias || s.familyName || '' })
 
 // ========== 组件注册表 + 布局(localStorage 持久化) ==========
 // 组件与样式定义全在 widgets/registry.js:一个功能(module)可挂多种样式,id 是布局身份
@@ -1638,6 +1644,14 @@ html.theme-warm.dark .gc-home {
 .gc-muted {
   font-size: 11.5px;
   color: var(--color-text-tertiary);
+}
+.gc-shared {
+  font-size: 10.5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-card-2);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
 }
 .gc-val-lg {
   font-size: 16px;

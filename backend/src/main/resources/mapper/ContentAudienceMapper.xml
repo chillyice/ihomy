@@ -80,4 +80,15 @@
         <if test="targetId != null">AND target_id = #{targetId}</if>
     </select>
 
+    <!-- 接收家庭视角的类型计数:只统计别人分享给我家的行,自家内容不进「分享给我的」 -->
+    <select id="countReceivedByType" resultType="java.util.Map">
+        SELECT content_type AS type, COUNT(*) AS count
+        FROM content_audience
+        WHERE target_type = 'FAMILY'
+          AND target_id = #{targetId}
+          AND owner_family_id &lt;&gt; #{targetId}
+        GROUP BY content_type
+        ORDER BY count DESC
+    </select>
+
 </mapper>

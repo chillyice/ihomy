@@ -10,6 +10,7 @@ import com.ihomy.mapper.AlbumMapper;
 import com.ihomy.mapper.ContentBookMapper;
 import com.ihomy.mapper.PhotoMapper;
 import com.ihomy.mapper.VideoMapper;
+import com.ihomy.service.access.ContentKind;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -47,6 +48,7 @@ public class RecycleService {
     private final FileService fileService;
     private final SignedUrlService signedUrlService;
     private final ThumbnailService thumbnailService;
+    private final AudienceService audienceService;
 
     /** 回收站列表:type=photo/album/video/book */
     public List<Map<String, Object>> list(Long familyId, String type) {
@@ -207,6 +209,7 @@ public class RecycleService {
     }
 
     private void purgePhoto(Photo p) {
+        audienceService.revokeContent(ContentKind.PHOTO, p.getId());
         photoMapper.deletePhysicalById(p.getId());
         fileService.deleteByUrl(p.getUrl());
         fileService.deleteByUrl(p.getLiveVideoUrl());
@@ -216,6 +219,9 @@ public class RecycleService {
     private void purgeAlbum(Long familyId, Album root) {
         List<Long> ids = subtreeIds(familyId, root.getId());
         List<Photo> photos = photoMapper.selectByAlbumIdsAny(ids);
+        // 相册删除时分享行应已在软删时收回;这里兜底清理历史遗留行(彻底删除后不能再出现)
+        audienceService.revokeContents(ContentKind.PHOTO, photos.stream().map(Photo::getId).toList());
+        audienceService.revokeContents(ContentKind.ALBUM, ids);
         for (Photo p : photos) {
             fileService.deleteByUrl(p.getUrl());
             fileService.deleteByUrl(p.getLiveVideoUrl());

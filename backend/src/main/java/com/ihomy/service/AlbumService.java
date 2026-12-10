@@ -303,8 +303,12 @@ public class AlbumService {
         List<Album> subtree = new ArrayList<>();
         collectSubtree(root, all, subtree);
         List<Long> ids = subtree.stream().map(Album::getId).toList();
+        List<Long> photoIds = photoMapper.selectByAlbumIdsAny(ids).stream().map(Photo::getId).toList();
         albumMapper.softDeleteByIds(ids);
         photoMapper.softDeleteByAlbumIds(ids);
+        // 删除即收回分享:接收方计数/卡片立刻消失,恢复相册后由用户重新分享(不自动恢复)
+        audienceService.revokeContents(ContentKind.PHOTO, photoIds);
+        audienceService.revokeContents(ContentKind.ALBUM, ids);
     }
 
     /** 添加照片:可见性随相册(公开→PUBLIC,亲友圈→CIRCLE,其余→FAMILY);首张自动成为相册封面 */
@@ -444,6 +448,7 @@ public class AlbumService {
     public void deletePhoto(Long photoId, SysUser user, boolean isOwner) {
         requirePhoto(photoId, user, isOwner);
         photoMapper.softDeleteById(photoId);
+        audienceService.revokeContent(ContentKind.PHOTO, photoId);
     }
 
     /**
