@@ -847,13 +847,14 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具已经升到顶了");
         }
         if (allowOp(userId, opId)) {
-            var cost = craftUnitCost(profile, step.coins(), step.materials(), useFind,
+            var cost = craftUnitCost(profile, tool.craftSkill(), step.coins(), step.materials(), useFind,
                     HomesteadServiceFind.SALVAGE, tier + 1);
             checkCost(profile, cost.coins(), cost.materials());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("useFind", useFind);
             submitService(profile, HomesteadServiceTime.TOOL, toolCode, 1,
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, tier + 1), extra, queued);
+                    craftPerMs(profile, HomesteadServiceTime.TOOL, tier + 1,
+                            HomesteadTier.LEVELS.get(tier), tool.craftSkill()), extra, queued);
         }
         return snapshot(profile, settle);
     }
@@ -884,13 +885,14 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有制造配方");
         }
         if (allowOp(userId, opId)) {
-            var cost = craftUnitCost(profile, step.coins(), step.materials(), useFind,
+            var cost = craftUnitCost(profile, def.craftSkill(), step.coins(), step.materials(), useFind,
                     HomesteadServiceFind.ENHANCE, HomesteadTier.of(def.requireLevel()));
             checkCost(profile, cost.coins(), cost.materials());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("useFind", useFind);
             submitService(profile, HomesteadServiceTime.GEAR, gearCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), extra, queued);
+                    craftPerMs(profile, HomesteadServiceTime.GEAR, band,
+                            HomesteadTier.LEVELS.get(band - 1), def.craftSkill()), extra, queued);
         }
         return snapshot(profile, settle);
     }
@@ -1356,6 +1358,26 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件工具还没做出来");
         }
         return hand == null ? HomesteadHands.MAIN : HomesteadHands.OFF;
+    }
+
+    /**
+     * 配装快照 token 是不是一件已经做出来、且正好落在这格上的工具:
+     * 技能工具落工作主手(WEAPON),三门手艺的副手工具落 OFF_HAND;其余部位与没做出来的都不算。
+     */
+    private String loadoutTool(Profile profile, String slot, String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        HomesteadWorkHand hand = HomesteadWorkHand.find(token);
+        if (hand == null && content.tool(token) == null) {
+            return null;
+        }
+        String want = hand == null ? HomesteadHands.MAIN : HomesteadHands.OFF;
+        if (!want.equals(slot)) {
+            return null;
+        }
+        HomesteadTool tool = toolRow(profile, token);
+        return tool != null && nzInt(tool.getTier()) > 0 ? token : null;
     }
 
     /** 分解实例:开工后按件计时,完成时返还蓝本材料 × 品质系数;锁定或穿在身上的不能分解 */
@@ -1837,15 +1859,27 @@ public class HomesteadService {
         Map<String, String> payload = parsePayload(raw);
         Set<Long> used = new HashSet<>();
         Map<String, HomesteadGear> resolved = new LinkedHashMap<>();
+        Map<String, String> tools = new LinkedHashMap<>();
         for (String slot : HomesteadConst.GEAR_SLOTS) {
-            resolved.put(slot, resolveInstance(profile, slot, payload.get(slot), used));
+            String token = payload.get(slot);
+            HomesteadGear gear = resolveInstance(profile, slot, token, used);
+            resolved.put(slot, gear);
+            // 工具也是装备:快照里存的是工具编码(toolCode),与武器同一格
+            String tool = gear == null ? loadoutTool(profile, slot, token) : null;
+            if (tool != null) {
+                tools.put(slot, tool);
+            }
         }
         for (String slot : HomesteadConst.GEAR_SLOTS) {
             HomesteadGear gear = resolved.get(slot);
-            if (keepMissing && gear == null) {
+            String tool = tools.get(slot);
+            if (keepMissing && gear == null && tool == null) {
                 HomesteadWear current = profile.wear.stream().filter(w -> slot.equals(w.getSlotCode())).findFirst().orElse(null);
                 if (current != null && current.getGearId() != null && used.add(current.getGearId())) {
                     gear = gearById(profile, current.getGearId());
+                } else if (current != null && current.getGearId() == null
+                        && current.getToolCode() != null && !current.getToolCode().isBlank()) {
+                    tool = current.getToolCode();
                 }
             }
             if (gear != null && HomesteadHands.OFF.equals(slot)) {
@@ -1855,7 +1889,12 @@ public class HomesteadService {
                     gear = null;
                 }
             }
-            setWear(profile, userId, slot, gear == null ? null : gear.getId());
+            // 副手工具同样让位给双手武器
+            if (tool != null && HomesteadHands.OFF.equals(slot)
+                    && HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+                tool = null;
+            }
+            setWear(profile, userId, slot, gear == null ? null : gear.getId(), tool);
         }
         if (!keepMissing || !payload.isEmpty()) profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
                 ? HomesteadHands.OFF : HomesteadHands.MAIN);
@@ -3834,6 +3873,72 @@ public class HomesteadService {
     }
 
     /**
+     * 制造类(工具升阶/装备打造/副手工具)的单件工期:基准表 × 这门手艺的等级与熟练,
+     * 再吃主手工具、装备、场地与 buff 的速度加成——制造同样占着唯一工作位,工具加成要在这里生效。
+     *
+     * @param gate 熟练门槛等级(工具按目标阶、装备按工艺档、副手按副手档位)
+     */
+    private long craftPerMs(Profile profile, String kind, int tier, int gate, String skill) {
+        int level = skill == null ? 1 : skillOf(profile, skill).getLevel();
+        int bonus = skill == null ? 0 : serviceBonus(profile, skill).speedBp();
+        return craftMsAt(kind, tier, gate, level, bonus);
+    }
+
+    /** 已算好等级与加成的制造工期(工期表一次算很多档,避免每档重算一遍加成) */
+    private static long craftMsAt(String kind, int tier, int gate, int level, int bonus) {
+        long base = HomesteadServiceTime.craftMs(kind, tier);
+        if (base <= 0L) {
+            return 1L;
+        }
+        return HomesteadEngine.msPerItem(base, Math.max(1, level), bonus, Math.max(1, gate), false);
+    }
+
+    /** 制造单件工期表(按手艺 × 类别),下发前端给工坊卡片显示真实读条时长 */
+    private Map<String, Object> craftTimesView(Profile profile) {
+        java.util.Set<String> skills = new java.util.LinkedHashSet<>();
+        content.tools().forEach(def -> {
+            if (def.craftSkill() != null && !def.craftSkill().isBlank()) skills.add(def.craftSkill());
+        });
+        content.equipment().forEach(def -> {
+            if (def.craftSkill() != null && !def.craftSkill().isBlank()) skills.add(def.craftSkill());
+        });
+        for (HomesteadWorkHand hand : HomesteadWorkHand.values()) {
+            skills.add(hand.trade);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String skill : skills) {
+            int level = skillOf(profile, skill).getLevel();
+            int bonus = serviceBonus(profile, skill).speedBp();
+            Map<String, Object> row = new LinkedHashMap<>();
+            List<Long> tools = new ArrayList<>(HomesteadTier.LEVELS.size());
+            for (int tier = 1; tier <= HomesteadTier.LEVELS.size(); tier++) {
+                tools.add(craftMsAt(HomesteadServiceTime.TOOL, tier, HomesteadTier.LEVELS.get(tier - 1),
+                        level, bonus));
+            }
+            row.put(HomesteadServiceTime.TOOL, tools);
+            // 装备按工艺档 1/3/5/7/9,表按档位下标对齐(其它下标留最近的档,前端只取 band − 1)
+            List<Long> gear = new ArrayList<>(java.util.Collections.nCopies(HomesteadTier.LEVELS.size(), 0L));
+            for (int index = 0; index < HomesteadTier.LEVELS.size(); index++) {
+                int band = HomesteadTier.equipmentBand(HomesteadTier.LEVELS.get(index));
+                gear.set(band - 1, craftMsAt(HomesteadServiceTime.GEAR, band,
+                        HomesteadTier.LEVELS.get(band - 1), level, bonus));
+            }
+            for (int index = 0; index < gear.size(); index++) {
+                if (gear.get(index) == 0L) gear.set(index, gear.get(Math.max(0, index - 1)));
+            }
+            row.put(HomesteadServiceTime.GEAR, gear);
+            List<Long> hands = new ArrayList<>(HomesteadWorkHand.LEVELS.size());
+            for (int rank = 0; rank < HomesteadWorkHand.LEVELS.size(); rank++) {
+                hands.add(craftMsAt(HomesteadServiceTime.HAND, rank + 1,
+                        HomesteadWorkHand.LEVELS.get(rank), level, bonus));
+            }
+            row.put(HomesteadServiceTime.HAND, hands);
+            out.put(skill, row);
+        }
+        return out;
+    }
+
+    /**
      * 服务开工:制造/强化/拆解/换物… 也是队列里的一格。
      * queued=false 是「立即执行」——插到队头,原来在做的活带进度退回队列,不丢;
      * queued=true 是「加入队列」——排到队尾,不影响正在做的活。
@@ -3908,15 +4013,33 @@ public class HomesteadService {
      * 单件制造配方:勾了「用发现的部件替换辅料」且手上正好有这一档部件时换成替换配方,
      * 部件用完就退回原配方(不再整趟中断)。
      */
-    private HomesteadServiceFind.Recipe craftUnitCost(Profile profile, long coins, List<ActionDef.ItemAmount> materials,
+    private HomesteadServiceFind.Recipe craftUnitCost(Profile profile, String skill, long coins,
+                                                      List<ActionDef.ItemAmount> materials,
                                                       boolean useFind, HomesteadServiceFind find, int tier) {
+        HomesteadServiceFind.Recipe base = new HomesteadServiceFind.Recipe(coins, materials);
         if (useFind) {
             var alternate = find.recipe(content, tier, coins, materials);
             if (alternate != null && itemQty(profile, find.code(tier)) > 0) {
-                return alternate;
+                base = alternate;
             }
         }
-        return new HomesteadServiceFind.Recipe(coins, materials);
+        return craftSaving(profile, skill, base.coins(), base.materials());
+    }
+
+    /** 制作技能的节约加成:与强化同一口径,铜板与每种材料按基点打折(向下取整) */
+    private HomesteadServiceFind.Recipe craftSaving(Profile profile, String skill, long coins,
+                                                    List<ActionDef.ItemAmount> materials) {
+        int saveBp = skill == null ? 0 : serviceBonus(profile, skill).saveBp();
+        if (saveBp <= 0) {
+            return new HomesteadServiceFind.Recipe(coins, materials);
+        }
+        long saved = coins * (HomesteadConst.BP_BASE - saveBp) / HomesteadConst.BP_BASE;
+        List<ActionDef.ItemAmount> mats = new ArrayList<>(materials.size());
+        for (ActionDef.ItemAmount m : materials) {
+            long qty = m.qty() - m.qty() * saveBp / HomesteadConst.BP_BASE;
+            mats.add(ActionDef.ItemAmount.of(m.item(), Math.max(0L, qty)));
+        }
+        return new HomesteadServiceFind.Recipe(saved, mats);
     }
 
     /** 一次开工最多排多少件(防止客户端传个天文数字把回执/循环撑爆) */
@@ -3981,9 +4104,10 @@ public class HomesteadService {
         }
         if (allowOp(profile.player.getUserId(), opId)) {
             var step = def.cost(content, rank);
-            checkCost(profile, step.coins(), step.materials());
+            var cost = craftSaving(profile, def.trade, step.coins(), step.materials());
+            checkCost(profile, cost.coins(), cost.materials());
             submitService(profile, HomesteadServiceTime.HAND, def.name(), 1,
-                    HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, rank + 1), Map.of(), queued);
+                    craftPerMs(profile, HomesteadServiceTime.HAND, rank + 1, level, def.trade), Map.of(), queued);
         }
         return snapshot(profile, settle);
     }
@@ -4004,12 +4128,13 @@ public class HomesteadService {
                 int level = HomesteadWorkHand.LEVELS.get(rank);
                 int required = workshopLevel(HomesteadTier.of(level));
                 String workshop = workshopOf(def.trade);
-                var cost = def.cost(content, rank);
+                var step = def.cost(content, rank);
+                var cost = craftSaving(profile, def.trade, step.coins(), step.materials());
                 view.put("level", level);
                 view.put("workshop", workshop);
                 view.put("workshopLevel", required);
                 view.put("days", HomesteadWorkHand.DAYS.get(rank));
-                view.put("perMs", HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, rank + 1));
+                view.put("perMs", craftPerMs(profile, HomesteadServiceTime.HAND, rank + 1, level, def.trade));
                 view.put("materials", amountViews(cost.materials()));
                 view.put("coins", cost.coins());
                 view.put("ready", skillOf(profile, def.trade).getLevel() >= level && buildingLevel(profile, workshop) >= required
@@ -4812,6 +4937,8 @@ public class HomesteadService {
         }
         view.put(HomesteadServiceTime.REDEEM, HomesteadServiceTime.baseMs(HomesteadServiceTime.REDEEM, 1));
         view.put(HomesteadServiceTime.EXCHANGE, HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 1));
+        // 制造类按手艺分开算(不同手艺的工具/等级不一样),前端按 craftSkill 取对应那张表
+        view.put("craft", craftTimesView(profile));
         return view;
     }
 
@@ -5471,7 +5598,7 @@ public class HomesteadService {
                 break;
             }
             int target = tier + 1;
-            var cost = craftUnitCost(profile, step.coins(), step.materials(), useFind,
+            var cost = craftUnitCost(profile, tool.craftSkill(), step.coins(), step.materials(), useFind,
                     HomesteadServiceFind.SALVAGE, target);
             String shortfall = serviceShortfall(profile, cost.coins(), cost.materials());
             if (shortfall != null) {
@@ -5517,7 +5644,7 @@ public class HomesteadService {
                 reason = "LOCKED";
                 break;
             }
-            var cost = craftUnitCost(profile, step.coins(), step.materials(), useFind,
+            var cost = craftUnitCost(profile, def.craftSkill(), step.coins(), step.materials(), useFind,
                     HomesteadServiceFind.ENHANCE, HomesteadTier.of(def.requireLevel()));
             String shortfall = serviceShortfall(profile, cost.coins(), cost.materials());
             if (shortfall != null) {
@@ -5561,13 +5688,14 @@ public class HomesteadService {
                 break;
             }
             var step = def.cost(content, rank);
-            String shortfall = serviceShortfall(profile, step.coins(), step.materials());
+            var cost = craftSaving(profile, def.trade, step.coins(), step.materials());
+            String shortfall = serviceShortfall(profile, cost.coins(), cost.materials());
             if (shortfall != null) {
                 reason = shortfall;
                 break;
             }
             int xpTier = HomesteadTier.of(HomesteadWorkHand.LEVELS.get(rank));
-            payWorkshop(profile, step.coins(), step.materials(), false, HomesteadServiceFind.SALVAGE, xpTier);
+            payWorkshop(profile, cost.coins(), cost.materials(), false, HomesteadServiceFind.SALVAGE, xpTier);
             HomesteadTool row = toolRow(profile, def.name());
             if (row == null) {
                 row = new HomesteadTool();
@@ -8574,19 +8702,31 @@ public class HomesteadService {
         return score;
     }
 
-    /** 当前穿戴 → 预设快照串(HEAD:RUNE_HELM,RING_A:15;存蓝本编码,同蓝本多件应用时自动挑强化最高的;空着的格子不写) */
+    /**
+     * 当前穿戴 → 预设快照串(WEAPON:T_SMITH,HEAD:RUNE_HELM,RING_A:15;存蓝本编码或工具编码,
+     * 同蓝本多件应用时自动挑强化最高的;空着的格子不写)。工具也是装备,只穿工具也算穿戴。
+     */
     private String payloadOf(Profile profile) {
         StringBuilder sb = new StringBuilder();
         for (String slot : HomesteadConst.GEAR_SLOTS) {
             HomesteadWear row = wearRow(profile, slot);
-            HomesteadGear gear = row == null || row.getGearId() == null ? null : gearById(profile, row.getGearId());
-            if (gear == null || gear.getGearCode() == null || gear.getGearCode().isBlank()) {
+            if (row == null) {
+                continue;
+            }
+            String token = null;
+            if (row.getGearId() != null) {
+                HomesteadGear gear = gearById(profile, row.getGearId());
+                token = gear == null ? null : gear.getGearCode();
+            } else {
+                token = row.getToolCode();
+            }
+            if (token == null || token.isBlank()) {
                 continue;
             }
             if (sb.length() > 0) {
                 sb.append(',');
             }
-            sb.append(slot).append(':').append(gear.getGearCode());
+            sb.append(slot).append(':').append(token);
         }
         if (HomesteadHands.OFF.equals(activeHand(profile))) sb.append(",ACTIVE_OFF");
         return sb.toString();

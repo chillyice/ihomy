@@ -303,7 +303,9 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, def.name(), 0, false, false, null);
         var job = currentServiceJob();
         assertEquals("HAND", job.kind());
-        assertEquals(30_000L, job.perMs(), "副手开工按一件的工期读条");
+        // 30 秒基准:50 级熟练刚好卡在门槛(50 级)没有精通加成 → 14900bp;
+        // 再吃染坊 9 级 PROCESS 提速 250×9=2250bp → 17150bp,约 17.5 秒
+        assertEquals(17_493L, job.perMs(), "30 秒基准按 50 级熟练 + 9 级染坊提速折成约 17.5 秒");
         assertEquals(0, basket.getTier(), "读条走完才算到手");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -489,7 +491,7 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var work = currentServiceJob();
         assertEquals("TOOL", work.kind());
-        assertEquals(15_000L, work.perMs(), "工具升阶按目标阶读一件的条");
+        assertEquals(13_393L, work.perMs(), "15 秒基准按 13 级(正好卡二阶门槛)留 12% 等级加成");
         assertEquals(1, tool.getTier(), "读条走完才升阶");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -498,6 +500,36 @@ class HomesteadConstructionTest {
         var receipt = completedReceipt(service.state(USER, 1L));
         assertEquals("TOOL", receipt.kind());
         assertEquals(2, receipt.runs().getFirst().to().intValue());
+    }
+
+    @Test
+    void theCraftToolsOwnBonusesShortenTheBarAndTheBill() {
+        // 精工工具穿在工作主手:制造同门工具时速度与节约都要生效
+        var stone = new com.ihomy.entity.HomesteadTool();
+        stone.setToolCode("T_STONE");
+        stone.setTier(1);
+        var hammer = new com.ihomy.entity.HomesteadTool();
+        hammer.setToolCode("T_SMITH");
+        hammer.setTier(5);
+        when(tools.selectList(any())).thenReturn(List.of(stone, hammer));
+        var smith = new HomesteadSkill();
+        smith.setSkillCode("SMITH");
+        smith.setLevel(13);
+        when(skills.selectList(any())).thenReturn(List.of(smith));
+        var hand = new HomesteadWear();
+        hand.setUserId(USER);
+        hand.setSlotCode("WEAPON");
+        hand.setToolCode("T_SMITH");
+        when(wear.selectList(any())).thenReturn(List.of(hand));
+        var recipe = content.tool("T_STONE").nextStep(1);
+        stock(recipe.materials());
+
+        service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
+        long plain = HomesteadEngine.msPerItem(15_000L, 13, 0, 13, false);
+        assertTrue(currentServiceJob().perMs() < plain, "五阶精工工具的速度加成要折进制造读条");
+        long before = player.getCoins();
+        finishServiceJob();
+        assertTrue(before - player.getCoins() < recipe.coins(), "工具自带的节约要少收铜板");
     }
 
     @ParameterizedTest
@@ -560,7 +592,7 @@ class HomesteadConstructionTest {
         service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
-        assertEquals(40_000L, order.perMs());
+        assertEquals(27_778L, order.perMs(), "40 秒基准按 45 级熟练(第五档门槛 50 级,未超额)折成约 28 秒");
         verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));
         finishServiceJob();
         verify(gears).insert(any(com.ihomy.entity.HomesteadGear.class));

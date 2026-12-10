@@ -10,6 +10,7 @@ import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadLoadout;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
+import com.ihomy.entity.HomesteadTool;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
@@ -143,6 +144,49 @@ class HomesteadLoadoutTest {
 
         BizException bare = assertThrows(BizException.class, () -> service.createLoadout(USER, 1L, null));
         assertEquals("身上还没穿戴，先穿上装备再新建配装", bare.getMessage());
+    }
+
+    @Test
+    void aWornToolAloneIsEnoughToCreateALoadout() {
+        when(outfits.selectList(any())).thenReturn(List.of());
+        when(gears.selectList(any())).thenReturn(List.of());
+        when(wear.selectList(any())).thenReturn(List.of(wornTool("WEAPON", "T_SMITH")));
+        when(tools.selectList(any())).thenReturn(List.of(tool("T_SMITH", 3)));
+
+        service.createLoadout(USER, 1L, null);
+
+        ArgumentCaptor<HomesteadLoadout> saved = ArgumentCaptor.forClass(HomesteadLoadout.class);
+        verify(outfits).insert(saved.capture());
+        assertEquals("WEAPON:T_SMITH", saved.getValue().getPayload(), "工具也是装备,只穿工具也算穿戴");
+    }
+
+    @Test
+    void applyingALoadoutPutsTheToolBackInItsHandSlot() {
+        HomesteadLoadout slot = loadout(1, "WEAPON:T_SMITH");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of());
+        HomesteadWear hand = worn("WEAPON", null);
+        when(wear.selectList(any())).thenReturn(List.of(hand));
+        when(tools.selectList(any())).thenReturn(List.of(tool("T_SMITH", 3)));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertEquals("T_SMITH", hand.getToolCode(), "快照里的工具编码换回工作主手");
+        assertNull(hand.getGearId());
+    }
+
+    @Test
+    void aToolThatWasNeverCraftedIsSkippedOnApply() {
+        HomesteadLoadout slot = loadout(1, "WEAPON:T_SMITH");
+        when(outfits.selectList(any())).thenReturn(List.of(slot));
+        when(gears.selectList(any())).thenReturn(List.of());
+        HomesteadWear hand = wornTool("WEAPON", "T_SMITH");
+        when(wear.selectList(any())).thenReturn(List.of(hand));
+        when(tools.selectList(any())).thenReturn(List.of(tool("T_SMITH", 0)));
+
+        service.applyLoadout(USER, 1L, 1, null);
+
+        assertNull(hand.getToolCode(), "还没做出来(tier 0)的工具跳过,不硬塞");
     }
 
     @Test
@@ -470,6 +514,21 @@ class HomesteadLoadoutTest {
         row.setUserId(USER);
         row.setSlotCode(slot);
         row.setGearId(gearId);
+        return row;
+    }
+
+    /** 工具也是装备:穿戴表里 gearId 为空、toolCode 有值 */
+    private static HomesteadWear wornTool(String slot, String toolCode) {
+        HomesteadWear row = worn(slot, null);
+        row.setToolCode(toolCode);
+        return row;
+    }
+
+    private static HomesteadTool tool(String code, int tier) {
+        var row = new HomesteadTool();
+        row.setUserId(USER);
+        row.setToolCode(code);
+        row.setTier(tier);
         return row;
     }
 }

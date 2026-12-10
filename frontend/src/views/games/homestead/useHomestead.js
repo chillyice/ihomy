@@ -353,6 +353,12 @@ export function useHomestead() {
   // 开工即占工作位,产出只在每件走完时入账;进度条与倒计时锚在服务端快照上按本地流逝插值。
   const serviceJob = computed(() => state.value?.serviceJob || null)
   const serviceTimes = computed(() => state.value?.serviceTimes || {})
+  /** 制造单件工期:服务端按本门手艺(等级/工具/装备/场地/buff)算好的表,按阶取;取不到返回 0,由调用方回落内容基准 */
+  const craftMs = (kind, skill, tier) => {
+    const rows = serviceTimes.value?.craft?.[skill]?.[kind]
+    const value = Array.isArray(rows) ? Number(rows[Math.max(0, (Number(tier) || 1) - 1)]) : 0
+    return Number.isFinite(value) && value > 0 ? value : 0
+  }
   const serviceProgress = computed(() => serviceJobProgress(serviceJob.value, elapsedMs.value))
   // 倒计时跟进度条同口径:都是「当前这一件」还剩多久,不是整批
   const serviceRemainingSec = computed(() => Math.max(1, Math.ceil(serviceProgress.value.unitRemainingMs / 1000)))
@@ -1108,6 +1114,8 @@ export function useHomestead() {
       // 保养件(磨刀石/护具油/炉膛灰):有库存时修具优先消耗它,修掉 1 级并挂 30 分钟磨损守卫
       const maintainItem = row.maintainItem || ''
       const maintainQty = Number(row.maintainQty) || 0
+      // 下一阶的单件读条时长:优先服务端按本门手艺加成算好的表,内容表里的基准值只作兜底
+      const perMs = craftMs('TOOL', tool.craftSkill, tier + 1) || Number(step?.perMs) || 0
       return {
         code: tool.code,
         skill: tool.skill,
@@ -1122,9 +1130,8 @@ export function useHomestead() {
         alternate: alternateCost(step?.alternate, levelOk && siteOk && !pending),
         pending,
         days: step?.days,
-        perMs: Number(step?.perMs) || 0,
-        // 单件读条时长(服务端按档位下发毫秒;老内容没有 perMs 时退回天数文本)
-        eta: step?.perMs ? etaText(step.perMs) : step?.days != null ? t('games.homestead.workshop.days', { n: step.days }) : '',
+        perMs,
+        eta: perMs ? etaText(perMs) : step?.days != null ? t('games.homestead.workshop.days', { n: step.days }) : '',
         gate:
           step?.workshopLevel > 0
             ? t('games.homestead.workshop.siteGate', {
@@ -1517,6 +1524,8 @@ export function useHomestead() {
         const craftable = !!def.craft
         const gap = costGap(def.craft, coins.value, inventory.value)
         const levelOk = levelOf(def.craftSkill) >= (Number(def.requireLevel) || 1)
+        // 单件读条时长:优先服务端按本门手艺加成算好的表,内容表里的基准值只作兜底
+        const perMs = craftMs('GEAR', def.craftSkill, Number(def.band) || 1) || Number(def.perMs) || 0
         return {
           code: def.code,
           craftSkill: def.craftSkill,
@@ -1538,9 +1547,9 @@ export function useHomestead() {
           pending,
           days: def.days,
           band: def.band || 1,
-          perMs: Number(def.perMs) || 0,
+          perMs,
           // 单件读条时长与服务端冻结的开工件数
-          eta: def.perMs ? etaText(def.perMs) : def.days != null ? t('games.homestead.workshop.days', { n: def.days }) : '',
+          eta: perMs ? etaText(perMs) : def.days != null ? t('games.homestead.workshop.days', { n: def.days }) : '',
           maxQty: craftMaxQty(def.craft, coins.value, inventory.value),
           gate: t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
           skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
