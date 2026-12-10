@@ -27,7 +27,7 @@
               @click="openDetail(bar[n - 1])"
             >
               <span class="cs-slot-index">{{ n }}</span>
-              <span class="cs-slot-icon" aria-hidden="true">{{ iconOf(bar[n - 1]) }}</span>
+              <CombatSkillIcon class="cs-slot-icon" :code="bar[n - 1]" :fallback="iconOf(bar[n - 1])" />
               <b class="cs-slot-name">{{ skillTitleOf(bar[n - 1]) }}</b>
             </button>
             <span v-else class="cs-slot-empty">{{ $t('games.homestead.battle.skillBoard.emptySlot') }}</span>
@@ -66,7 +66,7 @@
                 @dragend="dragEnd"
                 @click="openDetail(one.code)"
               >
-                <span class="cs-tile-icon" aria-hidden="true">{{ iconOf(one.code) }}</span>
+                <CombatSkillIcon class="cs-tile-icon" :code="one.code" :fallback="iconOf(one.code)" />
                 <b>{{ skillTitleOf(one.code) }}</b>
                 <small>{{ tileStatus(one) }}</small>
                 <span v-if="isInUse(one)" class="cs-tile-mark" aria-hidden="true">✓</span>
@@ -80,7 +80,7 @@
       <ActionDialog v-model="detailOpen" :title="$t('games.homestead.battle.skillBoard.detail')">
         <template v-if="detailSkill">
           <div class="cs-detail-head">
-            <span class="cs-detail-icon" aria-hidden="true">{{ iconOf(detailCode) }}</span>
+            <CombatSkillIcon class="cs-detail-icon" :code="detailCode" :fallback="iconOf(detailCode)" />
             <div>
               <b>{{ skillTitleOf(detailCode) }}</b>
               <small>
@@ -186,6 +186,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
+import CombatSkillIcon from './CombatSkillIcon.vue'
 import {
   ALWAYS,
   MAX_SLOTS,
