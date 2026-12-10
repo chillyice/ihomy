@@ -35,9 +35,10 @@ class HomesteadContentTest {
     void loadsAllSevenFiles() {
         assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
         assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(652, CONTENT.items().size(),
-                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子 + 缝纫/锻造特产 28");
-        assertEquals(372 + 108 + 12, CONTENT.actions().size(), "工作动作 372 + 采集地区 108 + 缝纫/锻造特产成品 12");
+        assertEquals(700, CONTENT.items().size(),
+                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子 + 缝纫/锻造特产 28 + 渔业/磨坊/乳品特产 48");
+        assertEquals(372 + 108 + 12 + 24, CONTENT.actions().size(),
+                "工作动作 372 + 采集地区 108 + 缝纫/锻造特产成品 12 + 渔业/磨坊/乳品特产成品 24");
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
         assertEquals(932, CONTENT.equipment().size(),
@@ -334,6 +335,47 @@ class HomesteadContentTest {
                 assertTrue(CONTENT.equipment().stream()
                                 .anyMatch(gear -> gear.code().endsWith("_ALT") && contains(gear, fin)),
                         "特产成品没有装备吃:" + fin);
+            }
+        }
+    }
+
+    /**
+     * 不出装备的三条加工线(渔业/磨坊/乳品):每档 ALT 产本档特产半成品,T2–T9 各有一条只吃它的特产成品动作,
+     * 成品带 XP 料理加成(目标为本线采集技能,乳品低档沿用主材的 ALL)。T1 与木作线一致保留通用件。
+     */
+    @Test
+    void foodLineMaterialChainsAreComplete() {
+        for (String line : java.util.List.of("FISHERY", "MILL", "DAIRY")) {
+            String gather = switch (line) {
+                case "FISHERY" -> "FISHING";
+                case "MILL" -> "FARM";
+                default -> "RANCH";
+            };
+            for (int tier = 2; tier <= 9; tier++) {
+                ActionDef altLine = CONTENT.action(line + "_ALT_T" + tier);
+                assertNotNull(altLine, "缺少特产链加工动作:" + line + " T" + tier);
+                String semi = altLine.yields().getFirst().item();
+                ItemDef semiItem = CONTENT.item(semi);
+                assertNotNull(semiItem, "缺少特产半成品:" + semi);
+                if ("DAIRY".equals(line)) {
+                    assertNotNull(semiItem.buff(), "乳品特产半成品应带料理加成:" + semi);
+                } else {
+                    assertEquals(ItemDef.CAT_MATERIAL, semiItem.category(), "特产半成品应是材料:" + semi);
+                }
+                int level = HomesteadTier.LEVELS.get(tier - 1);
+                ActionDef finAction = CONTENT.actions().stream()
+                        .filter(action -> line.equals(action.skill()) && action.level() == level
+                                && action.inputs().size() == 1 && semi.equals(action.inputs().getFirst().item())
+                                && action.yields().size() == 1)
+                        .findFirst().orElse(null);
+                assertNotNull(finAction, "缺少特产成品动作:" + line + " T" + tier + " 吃 " + semi);
+                ItemDef fin = CONTENT.item(finAction.yields().getFirst().item());
+                assertNotNull(fin, "缺少特产成品:" + finAction.code());
+                assertNotNull(fin.buff(), "特产成品应带料理加成:" + fin.code());
+                assertEquals("XP", fin.buff().kind(), "特产成品用经验维度:" + fin.code());
+                assertTrue(gather.equals(fin.buff().target()) || "ALL".equals(fin.buff().target()),
+                        "特产成品经验指向本线采集技能:" + fin.code());
+                assertTrue(fin.carryable(), "特产成品应可随身:" + fin.code());
             }
         }
     }

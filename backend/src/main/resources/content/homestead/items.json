@@ -5766,6 +5766,566 @@
       "name_en": "Bloodthirst Manual",
       "category": "BOOK",
       "sell_price": 0
+    },
+    {
+      "code": "CRUCIAN_PASTE",
+      "name": "鲫鱼酱",
+      "name_en": "Crucian Paste",
+      "category": "MATERIAL",
+      "sell_price": 49
+    },
+    {
+      "code": "CRUCIAN_FLOSS",
+      "name": "鲫鱼松",
+      "name_en": "Crucian Floss",
+      "category": "FOOD",
+      "sell_price": 100,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 450,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "MANDARIN_FILLET",
+      "name": "鳜鱼片",
+      "name_en": "Mandarin Fillet",
+      "category": "MATERIAL",
+      "sell_price": 168
+    },
+    {
+      "code": "MANDARIN_STRIPS",
+      "name": "炙鳜鱼条",
+      "name_en": "Grilled Mandarin Strips",
+      "category": "FOOD",
+      "sell_price": 344,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 550,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BLACK_CARP_SAUCE",
+      "name": "青鱼露",
+      "name_en": "Black Carp Sauce",
+      "category": "MATERIAL",
+      "sell_price": 477
+    },
+    {
+      "code": "BLACK_CARP_CRISPS",
+      "name": "青鱼酥",
+      "name_en": "Black Carp Crisps",
+      "category": "FOOD",
+      "sell_price": 973,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 650,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "COD_DRIED",
+      "name": "鳕鱼鲞",
+      "name_en": "Dried Cod",
+      "category": "MATERIAL",
+      "sell_price": 1261
+    },
+    {
+      "code": "COD_FLOSS",
+      "name": "鳕鱼松",
+      "name_en": "Cod Floss",
+      "category": "FOOD",
+      "sell_price": 2589,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 750,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BUTTERFLIED_SEA_BASS",
+      "name": "开背鲈鱼",
+      "name_en": "Split Sea Bass",
+      "category": "MATERIAL",
+      "sell_price": 3067
+    },
+    {
+      "code": "SEA_BASS_JELLY",
+      "name": "鲈鱼冻",
+      "name_en": "Sea Bass Jelly",
+      "category": "FOOD",
+      "sell_price": 6290,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 850,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "CURED_TUNA",
+      "name": "腌金枪",
+      "name_en": "Cured Tuna",
+      "category": "MATERIAL",
+      "sell_price": 7290
+    },
+    {
+      "code": "SMOKED_TUNA",
+      "name": "熏金枪脯",
+      "name_en": "Smoked Tuna",
+      "category": "FOOD",
+      "sell_price": 14941,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 950,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SAILFISH_FLAKES",
+      "name": "旗鱼丝",
+      "name_en": "Sailfish Flakes",
+      "category": "MATERIAL",
+      "sell_price": 17152
+    },
+    {
+      "code": "SAILFISH_WAFERS",
+      "name": "旗鱼薄脆",
+      "name_en": "Sailfish Wafers",
+      "category": "FOOD",
+      "sell_price": 35166,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 1050,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SPIRIT_EEL_ROE",
+      "name": "灵鳝籽",
+      "name_en": "Spirit Eel Roe",
+      "category": "MATERIAL",
+      "sell_price": 38157
+    },
+    {
+      "code": "CURED_SPIRIT_ROE",
+      "name": "盐渍灵鳝籽",
+      "name_en": "Salted Spirit Roe",
+      "category": "FOOD",
+      "sell_price": 78198,
+      "buff": {
+        "kind": "XP",
+        "target": "FISHING",
+        "bp": 1150,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "OAT_FLOUR",
+      "name": "燕麦粉",
+      "name_en": "Oat Flour",
+      "category": "MATERIAL",
+      "sell_price": 49
+    },
+    {
+      "code": "OAT_CRISP",
+      "name": "燕麦酥",
+      "name_en": "Oat Crisp",
+      "category": "FOOD",
+      "sell_price": 100,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 450,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SORGHUM_FLOUR",
+      "name": "高粱粉",
+      "name_en": "Sorghum Flour",
+      "category": "MATERIAL",
+      "sell_price": 168
+    },
+    {
+      "code": "SORGHUM_CRACKER",
+      "name": "高粱锅巴",
+      "name_en": "Sorghum Cracker",
+      "category": "FOOD",
+      "sell_price": 344,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 550,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "JOB_EARS_GRITS",
+      "name": "薏米糁",
+      "name_en": "Job's Tears Grits",
+      "category": "MATERIAL",
+      "sell_price": 477
+    },
+    {
+      "code": "JOB_EARS_TEA",
+      "name": "薏米茶",
+      "name_en": "Job's Tears Tea",
+      "category": "DRINK",
+      "sell_price": 973,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 650,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "GORGON_FLOUR",
+      "name": "芡实粉",
+      "name_en": "Gorgon Flour",
+      "category": "MATERIAL",
+      "sell_price": 1261
+    },
+    {
+      "code": "GORGON_CAKE",
+      "name": "芡实糕",
+      "name_en": "Gorgon Cake",
+      "category": "FOOD",
+      "sell_price": 2589,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 750,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "GLUTINOUS_FLOUR",
+      "name": "糯米粉",
+      "name_en": "Glutinous Rice Flour",
+      "category": "MATERIAL",
+      "sell_price": 3067
+    },
+    {
+      "code": "GLUTINOUS_BALL",
+      "name": "糯米团",
+      "name_en": "Glutinous Rice Ball",
+      "category": "FOOD",
+      "sell_price": 6290,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 850,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "PROSO_OIL",
+      "name": "黍米油",
+      "name_en": "Proso Millet Oil",
+      "category": "MATERIAL",
+      "sell_price": 7290
+    },
+    {
+      "code": "PROSO_PASTRY",
+      "name": "黍米酥",
+      "name_en": "Proso Pastry",
+      "category": "FOOD",
+      "sell_price": 14941,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 950,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "BLOOD_RICE_PASTE",
+      "name": "血糯酱",
+      "name_en": "Blood Rice Paste",
+      "category": "MATERIAL",
+      "sell_price": 17152
+    },
+    {
+      "code": "BLOOD_RICE_SOUP",
+      "name": "血糯糊",
+      "name_en": "Blood Rice Soup",
+      "category": "DRINK",
+      "sell_price": 35166,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 1050,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SPIRIT_RICE_FLOUR",
+      "name": "灵稻粉",
+      "name_en": "Spirit Rice Flour",
+      "category": "MATERIAL",
+      "sell_price": 38157
+    },
+    {
+      "code": "SPIRIT_RICE_CAKE",
+      "name": "灵稻饼",
+      "name_en": "Spirit Rice Cake",
+      "category": "FOOD",
+      "sell_price": 78198,
+      "buff": {
+        "kind": "XP",
+        "target": "FARM",
+        "bp": 1150,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "SHEEP_FAT_GHEE",
+      "name": "羊脂酥",
+      "name_en": "Sheep Fat Ghee",
+      "category": "FOOD",
+      "sell_price": 39,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 600,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "SHEEP_MILK_TEA",
+      "name": "羊脂奶茶",
+      "name_en": "Sheep Ghee Tea",
+      "category": "DRINK",
+      "sell_price": 83,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "ROE_MILK_CURD",
+      "name": "狍乳酪",
+      "name_en": "Roe Milk Curd",
+      "category": "FOOD",
+      "sell_price": 130,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 420,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "AGED_ROE_CHEESE",
+      "name": "狍乳熟酪",
+      "name_en": "Aged Roe Cheese",
+      "category": "FOOD",
+      "sell_price": 428,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "REINDEER_CHEESE",
+      "name": "驯鹿酪",
+      "name_en": "Reindeer Cheese",
+      "category": "FOOD",
+      "sell_price": 354,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 480,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "REINDEER_CAKE",
+      "name": "驯鹿奶糕",
+      "name_en": "Reindeer Milk Cake",
+      "category": "FOOD",
+      "sell_price": 1169,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 800,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "ALPACA_CHEESE",
+      "name": "羊驼酪",
+      "name_en": "Alpaca Cheese",
+      "category": "FOOD",
+      "sell_price": 935,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 1000,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "ALPACA_YOGURT",
+      "name": "羊驼酸酪",
+      "name_en": "Alpaca Yogurt",
+      "category": "FOOD",
+      "sell_price": 1996,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 540,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "CAMEL_GHEE",
+      "name": "驼脂酥",
+      "name_en": "Camel Ghee",
+      "category": "FOOD",
+      "sell_price": 2272,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 1200,
+        "minutes": 45
+      },
+      "carry": true
+    },
+    {
+      "code": "CAMEL_CANDY",
+      "name": "驼酥糖",
+      "name_en": "Camel Ghee Candy",
+      "category": "FOOD",
+      "sell_price": 4856,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 600,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "DEER_MARROW_CURD",
+      "name": "鹿髓酪",
+      "name_en": "Deer Marrow Curd",
+      "category": "FOOD",
+      "sell_price": 5479,
+      "buff": {
+        "kind": "SPEED",
+        "target": "RANCH",
+        "bp": 660,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "DEER_MARROW_TEA",
+      "name": "鹿髓奶茶",
+      "name_en": "Deer Marrow Tea",
+      "category": "DRINK",
+      "sell_price": 11683,
+      "buff": {
+        "kind": "XP",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "MINK_MILK_SKIN",
+      "name": "貂乳皮",
+      "name_en": "Mink Milk Skin",
+      "category": "FOOD",
+      "sell_price": 12762,
+      "buff": {
+        "kind": "YIELD",
+        "target": "ALL",
+        "bp": 900,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "MINK_MILK_ROLL",
+      "name": "貂乳奶卷",
+      "name_en": "Mink Milk Roll",
+      "category": "FOOD",
+      "sell_price": 27246,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 720,
+        "minutes": 20
+      },
+      "carry": true
+    },
+    {
+      "code": "PHOENIX_MARROW_MILK",
+      "name": "凤髓乳",
+      "name_en": "Phoenix Marrow Milk",
+      "category": "DRINK",
+      "sell_price": 28601,
+      "buff": {
+        "kind": "HEAL",
+        "target": "COMBAT",
+        "bp": 1000,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "PHOENIX_JADE_JELLY",
+      "name": "凤髓玉冻",
+      "name_en": "Phoenix Jade Jelly",
+      "category": "FOOD",
+      "sell_price": 61038,
+      "buff": {
+        "kind": "XP",
+        "target": "RANCH",
+        "bp": 780,
+        "minutes": 20
+      },
+      "carry": true
     }
   ],
   "_rebalance": 1
