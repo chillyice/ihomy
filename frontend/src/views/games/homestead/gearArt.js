@@ -1,3 +1,13 @@
+import martialHeirlooms from '@/assets/games/homestead/gear-martial-heirlooms.webp'
+import mysticHeirlooms from '@/assets/games/homestead/gear-mystic-heirlooms.webp'
+import hunterJewels from '@/assets/games/homestead/gear-hunter-jewels.webp'
+import guardJewels from '@/assets/games/homestead/gear-guard-jewels.webp'
+import wristCopper from '@/assets/games/homestead/gear-wrist-copper.webp'
+import wristCelestial from '@/assets/games/homestead/gear-wrist-celestial.webp'
+import ringsSilver from '@/assets/games/homestead/gear-rings-silver.webp'
+import ringsCelestial from '@/assets/games/homestead/gear-rings-celestial.webp'
+import charmSilver from '@/assets/games/homestead/gear-charm-silver.webp'
+import charmArmory from '@/assets/games/homestead/gear-charm-armory.webp'
 import shoulderHigh from '@/assets/games/homestead/gear-shoulder-high.webp'
 import handsLow from '@/assets/games/homestead/gear-hands-low.webp'
 import handsHigh from '@/assets/games/homestead/gear-hands-high.webp'
@@ -207,4 +217,74 @@ registerSheet(neckLow, [
   ['G_NECK_MELEE_13', 'G_NECK_RANGED_13', 'G_NECK_MAGIC_13', 'G_NECK_COMMON_25'],
   ['G_NECK_MELEE_25', 'G_NECK_RANGED_25', 'G_NECK_MAGIC_25', 'G_NECK_MELEE_37'],
   ['G_NECK_RANGED_37', 'G_NECK_MAGIC_37', 'G_NECK_COMMON_50', 'G_NECK_MELEE_50'],
+])
+
+registerSheet(martialHeirlooms, [
+  ['HONED_THRUST', 'MASTER_THRUST', 'HEIRLOOM_THRUST', 'HONED_BASH'],
+  ['MASTER_BASH', 'HEIRLOOM_BASH', 'HONED_SLASH', 'MASTER_SLASH'],
+  ['HEIRLOOM_SLASH', 'APPRENTICE_METAL', 'HONED_METAL', 'MASTER_METAL'],
+  ['HEIRLOOM_METAL', 'HONED_WOOD', 'MASTER_WOOD', 'HEIRLOOM_WOOD'],
+])
+
+registerSheet(mysticHeirlooms, [
+  ['APPRENTICE_WATER', 'HONED_WATER', 'MASTER_WATER', 'HEIRLOOM_WATER'],
+  ['APPRENTICE_FIRE', 'HONED_FIRE', 'MASTER_FIRE', 'HEIRLOOM_FIRE'],
+  ['APPRENTICE_EARTH', 'HONED_EARTH', 'MASTER_EARTH', 'HEIRLOOM_EARTH'],
+  ['HONED_BOW', 'MASTER_BOW', 'HEIRLOOM_BOW', 'HONED_CROSSBOW'],
+])
+
+registerSheet(hunterJewels, [
+  ['MASTER_CROSSBOW', 'HEIRLOOM_CROSSBOW', 'APPRENTICE_THROW', 'HONED_THROW'],
+  ['MASTER_THROW', 'HEIRLOOM_THROW', 'G_NECK_RANGED_50', 'G_NECK_MAGIC_50'],
+  ['G_NECK_COMMON_62', 'G_NECK_MELEE_62', 'G_NECK_RANGED_62', 'G_NECK_MAGIC_62'],
+  ['G_NECK_MELEE_75', 'G_NECK_RANGED_75', 'G_NECK_MAGIC_75', 'G_NECK_COMMON_88'],
+])
+
+registerSheet(guardJewels, [
+  ['G_NECK_MELEE_88', 'G_NECK_RANGED_88', 'G_NECK_MAGIC_88', 'G_NECK_MELEE_100'],
+  ['G_NECK_RANGED_100', 'G_NECK_MAGIC_100', 'G_WRIST_MELEE_1', 'G_WRIST_RANGED_1'],
+  ['G_WRIST_MAGIC_1', 'G_WRIST_COMMON_13', 'G_WRIST_MELEE_13', 'G_WRIST_RANGED_13'],
+  ['G_WRIST_MAGIC_13', 'G_WRIST_COMMON_25', 'G_WRIST_MELEE_25', 'G_WRIST_RANGED_25'],
+])
+
+registerSheet(wristCopper, [
+  ['G_WRIST_MAGIC_25', 'G_WRIST_MELEE_37', 'G_WRIST_RANGED_37', 'G_WRIST_MAGIC_37'],
+  ['G_WRIST_COMMON_50', 'G_WRIST_MELEE_50', 'G_WRIST_RANGED_50', 'G_WRIST_MAGIC_50'],
+  ['G_WRIST_COMMON_62', 'G_WRIST_MELEE_62', 'G_WRIST_RANGED_62', 'G_WRIST_MAGIC_62'],
+  ['G_WRIST_MELEE_75', 'G_WRIST_RANGED_75', 'G_WRIST_MAGIC_75', 'G_WRIST_COMMON_88'],
+])
+
+registerSheet(wristCelestial, [
+  ['G_WRIST_MELEE_88', 'G_WRIST_RANGED_88', 'G_WRIST_MAGIC_88', 'G_WRIST_MELEE_100'],
+  ['G_WRIST_RANGED_100', 'G_WRIST_MAGIC_100', 'G_RING_MELEE_1', 'G_RING_RANGED_1'],
+  ['G_RING_MAGIC_1', 'G_RING_COMMON_13', 'G_RING_MELEE_13', 'G_RING_RANGED_13'],
+  ['G_RING_MAGIC_13', 'G_RING_COMMON_25', 'G_RING_MELEE_25', 'G_RING_RANGED_25'],
+])
+
+registerSheet(ringsSilver, [
+  ['G_RING_MAGIC_25', 'G_RING_MELEE_37', 'G_RING_RANGED_37', 'G_RING_MAGIC_37'],
+  ['G_RING_COMMON_50', 'G_RING_MELEE_50', 'G_RING_RANGED_50', 'G_RING_MAGIC_50'],
+  ['G_RING_COMMON_62', 'G_RING_MELEE_62', 'G_RING_RANGED_62', 'G_RING_MAGIC_62'],
+  ['G_RING_MELEE_75', 'G_RING_RANGED_75', 'G_RING_MAGIC_75', 'G_RING_COMMON_88'],
+])
+
+registerSheet(ringsCelestial, [
+  ['G_RING_MELEE_88', 'G_RING_RANGED_88', 'G_RING_MAGIC_88', 'G_RING_MELEE_100'],
+  ['G_RING_RANGED_100', 'G_RING_MAGIC_100', 'G_CHARM_MELEE_1', 'G_CHARM_RANGED_1'],
+  ['G_CHARM_MAGIC_1', 'G_CHARM_COMMON_13', 'G_CHARM_MELEE_13', 'G_CHARM_RANGED_13'],
+  ['G_CHARM_MAGIC_13', 'G_CHARM_COMMON_25', 'G_CHARM_MELEE_25', 'G_CHARM_RANGED_25'],
+])
+
+registerSheet(charmSilver, [
+  ['G_CHARM_MAGIC_25', 'G_CHARM_MELEE_37', 'G_CHARM_RANGED_37', 'G_CHARM_MAGIC_37'],
+  ['G_CHARM_COMMON_50', 'G_CHARM_MELEE_50', 'G_CHARM_RANGED_50', 'G_CHARM_MAGIC_50'],
+  ['G_CHARM_COMMON_62', 'G_CHARM_MELEE_62', 'G_CHARM_RANGED_62', 'G_CHARM_MAGIC_62'],
+  ['G_CHARM_MELEE_75', 'G_CHARM_RANGED_75', 'G_CHARM_MAGIC_75', 'G_CHARM_COMMON_88'],
+])
+
+registerSheet(charmArmory, [
+  ['G_CHARM_MELEE_88', 'G_CHARM_RANGED_88', 'G_CHARM_MAGIC_88', 'G_CHARM_MELEE_100'],
+  ['G_CHARM_RANGED_100', 'G_CHARM_MAGIC_100', 'G_THRUST_13', 'G_THRUST_25'],
+  ['G_THRUST_50', 'G_THRUST_62', 'G_THRUST_88', 'G_BASH_13'],
+  ['G_BASH_25', 'G_BASH_50', 'G_BASH_62', 'G_BASH_88'],
 ])
