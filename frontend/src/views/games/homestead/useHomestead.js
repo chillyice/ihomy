@@ -138,7 +138,16 @@ export function useHomestead() {
   const itemMap = computed(() => byCode(content.value?.items))
   /** 工作动作与怪物分开下发(怪物不绑生活技能),界面按码取名字/战斗数据时共用一张索引 */
   const actionMap = computed(() => byCode([...(content.value?.actions || []), ...(content.value?.monsters || [])]))
-  const gearMap = computed(() => byCode(content.value?.equipment))
+  /** 装备索引:网格蓝本 + 合并蓝本(合并产物只出现在实例里,不进制作表/图鉴计数) */
+  const gearMap = computed(() => byCode([...(content.value?.equipment || []), ...(content.value?.merges || [])]))
+  /** 合并配方按输入蓝本反查:主材版与特产版都能找到自己那条配方 */
+  const mergeByFrom = computed(() => {
+    const out = {}
+    for (const recipe of content.value?.merges || []) {
+      for (const code of recipe.from || []) out[code] = recipe
+    }
+    return out
+  })
   const toolMap = computed(() => byCode(content.value?.tools))
   const buildingMap = computed(() => byCode(content.value?.buildings))
   const rarityMap = computed(() => byCode(content.value?.rarities))
@@ -1471,6 +1480,12 @@ export function useHomestead() {
       const ascendTop = bagTiers
         ? !row.ascendTier
         : qualityIndex < 0 || qualityIndex + 1 >= ascRarities.length || ascRarities[qualityIndex + 1]?.code === 'LEGENDARY'
+      // 合并(计划 §P4):同格主材版/特产版成对,产物是第三件蓝本;成本含配方材料与本线稀有
+      const mergeRecipe = def.code ? mergeByFrom.value[def.code] || null : null
+      const mergeCost = mergeRecipe
+        ? { coins: mergeRecipe.coins, materials: [...(mergeRecipe.materials || []), ...(mergeRecipe.advanced || [])] }
+        : null
+      const mergeGap = costGap(mergeCost, coins.value, inventory.value)
       return {
         tier: row.tier || 1,
         id: row.id,
@@ -1539,6 +1554,13 @@ export function useHomestead() {
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
         ascendTop,
         ascendBase: !pending && !ascendTop && !row.locked && !row.wornSlot,
+        // 合并:带词缀/锁定/穿戴中/升品中都不能合;成本与缺口同升品一样按内容表算
+        mergeRecipe,
+        mergeProductName: mergeRecipe ? pickName(gearMap.value[mergeRecipe.code], locale.value) || '' : '',
+        mergeCost,
+        mergeReady: !!mergeRecipe && mergeGap.ok,
+        mergeLack: mergeRecipe ? lackTextOf(mergeGap) : '',
+        canMerge: !!mergeRecipe && !row.locked && !row.wornSlot && !(row.affixes || []).length && !pending,
         // 宝石槽:槽数与单槽上限按蓝本档位由服务端推导;空槽只有 slot,已镶的带名称/阶位/效果
         gemSlots: Number(row.gemSlots) || 0,
         gemMaxTier: Number(row.gemMaxTier) || 0,
@@ -1605,6 +1627,38 @@ export function useHomestead() {
     ascendPanel.value = 0
     ascendPick.value = []
     runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
+  }
+
+  // 合并面板:一次只开一件,另一版从同蓝本对里挑一件(主材版/特产版各自一条配方)
+  const mergePanel = ref(0)
+  const mergePick = ref(0)
+  const mergePartners = computed(() => {
+    if (!mergePanel.value) return []
+    const base = gearInstRows.value.find((row) => row.id === mergePanel.value)
+    if (!base || !base.mergeRecipe) return []
+    const other = (base.mergeRecipe.from || []).find((code) => code !== base.code)
+    if (!other) return []
+    return gearInstRows.value
+      .filter(
+        (row) =>
+          row.id !== base.id && row.code === other && !row.wornSlot && !row.locked && !row.affixText && !row.pending,
+      )
+      .slice(0, 12)
+  })
+  function openMerge(row) {
+    mergePanel.value = mergePanel.value === row.id ? 0 : row.id
+    mergePick.value = 0
+  }
+  function toggleMergePartner(id) {
+    mergePick.value = mergePick.value === id ? 0 : id
+  }
+  function confirmMerge(row) {
+    const partner = mergePartners.value.find((one) => one.id === mergePick.value)
+    if (!row.canMerge || !row.mergeReady || !partner) return
+    const partnerId = partner.id
+    mergePanel.value = 0
+    mergePick.value = 0
+    runOp((key) => homesteadApi.mergeGear(row.id, partnerId, key))
   }
 
   /** 一次能排多少件:铜板与材料共同封顶(至少 1;服务端逐件扣料,断料会停在已做件数上) */
@@ -3541,6 +3595,12 @@ export function useHomestead() {
     togglePad,
     ascendCostText,
     confirmAscend,
+    mergePanel,
+    mergePick,
+    mergePartners,
+    openMerge,
+    toggleMergePartner,
+    confirmMerge,
     // 强化页的预选实例(任务装备条点「强化」时带过去,页内选中后当次用完即清)
     enhanceFocus,
     craftRows,

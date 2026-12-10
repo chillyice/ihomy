@@ -38,6 +38,7 @@ import com.ihomy.homestead.content.EffectKind;
 import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.EnhanceDef;
 import com.ihomy.homestead.content.ExpeditionDef;
+import com.ihomy.homestead.content.GearMergeDef;
 import com.ihomy.homestead.content.GearSetDef;
 import com.ihomy.homestead.content.GemDef;
 import com.ihomy.homestead.content.HomesteadContent;
@@ -66,6 +67,7 @@ import com.ihomy.homestead.core.HomesteadDungeon;
 import com.ihomy.homestead.core.HomesteadIndex;
 import com.ihomy.homestead.core.HomesteadLoot;
 import com.ihomy.homestead.core.HomesteadMarket;
+import com.ihomy.homestead.core.HomesteadMerge;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
@@ -1853,6 +1855,70 @@ public class HomesteadService {
                 profile.gear.remove(pad);
             }
             startProject(profile, "ASCEND", gearId.toString(), index + 1, cost.days());
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    /**
+     * 合并同格两件材质版(计划 §3.4.1):主材版 + 特产版 → 第三件独立蓝本(source=MERGE)。
+     * 确定性成功、不占排队;消耗两件实例与配方材料/铜钱,宝石退回背包,
+     * 品质取高、强化取较高一件的 70%(向下取整),词缀与精炼不继承。
+     * 产物蓝本不再参与合并(它只出现在配方产物侧,不构成配对键)。
+     */
+    @Transactional
+    public Map<String, Object> mergeGear(Long userId, Long familyId, Long gearId, Long withGearId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (gearId == null || withGearId == null || gearId.equals(withGearId)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "合并要选两件不同的装备");
+        }
+        List<HomesteadGear> inputs = new ArrayList<>();
+        for (Long id : List.of(gearId, withGearId)) {
+            HomesteadGear row = requireGear(profile, id);
+            if (nzInt(row.getLocked()) > 0) {
+                throw new BizException(ResultCode.BAD_REQUEST, "有装备锁着呢,先解锁再合并");
+            }
+            if (wornSlotOf(profile, row.getId()) != null) {
+                throw new BizException(ResultCode.BAD_REQUEST, "先把两件都脱下来再合并");
+            }
+            if (row.getAffixes() != null && !row.getAffixes().isBlank()) {
+                throw new BizException(ResultCode.BAD_REQUEST, "带词缀的装备不能合并,先重铸掉词缀");
+            }
+            inputs.add(row);
+        }
+        EquipmentDef left = requireGearDef(inputs.get(0));
+        EquipmentDef right = requireGearDef(inputs.get(1));
+        if (!HomesteadConst.SOURCE_CRAFT.equals(left.source()) || !HomesteadConst.SOURCE_CRAFT.equals(right.source())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "只有同格的主材版与特产版才能合并");
+        }
+        GearMergeDef recipe = content.mergeRecipeOfPair(left.code(), right.code());
+        if (recipe == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这两件不是同一格的主材版与特产版");
+        }
+        EquipmentDef product = content.gear(recipe.code());
+        if (product == null || !HomesteadConst.SOURCE_MERGE.equals(product.source())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "合并蓝图不在图鉴里");
+        }
+        List<ActionDef.ItemAmount> cost = new ArrayList<>(recipe.materials());
+        cost.addAll(recipe.advanced());
+        Map<String, Long> need = checkCost(profile, recipe.coins(), cost);
+        if (allowOp(userId, opId)) {
+            applyItems(profile, Map.of(), need);
+            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - recipe.coins()));
+            String quality = HomesteadMerge.higherQuality(qualityOf(inputs.get(0)), qualityOf(inputs.get(1)),
+                    content.rarities());
+            int enhance = HomesteadMerge.enhance(nzInt(inputs.get(0).getEnhance()), nzInt(inputs.get(1).getEnhance()));
+            for (HomesteadGear row : inputs) {
+                returnGems(profile, row);
+                gearMapper.deleteById(row.getId());
+                profile.gear.remove(row);
+            }
+            HomesteadGear made = insertGear(profile, userId, new HomesteadLoot.Instance(recipe.code(), quality, ""));
+            if (enhance > 0) {
+                made.setEnhance(enhance);
+                gearMapper.updateById(made);
+            }
             playerMapper.updateProgress(profile.player);
         }
         return snapshot(profile, settle);
@@ -8685,6 +8751,39 @@ public class HomesteadService {
             equipment.add(view);
         }
         out.put("equipment", equipment);
+
+        // 合并蓝本单独一段:产物蓝本(source=MERGE)不进装备网格与制作表,只给装备页的合并面板用
+        List<Map<String, Object>> merges = new ArrayList<>();
+        for (EquipmentDef def : content.mergedGear()) {
+            GearMergeDef recipe = content.mergeRecipe(def.code());
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("code", def.code());
+            view.put("slot", def.slot());
+            view.put("skill", def.skill());
+            view.put("craftSkill", def.craftSkill());
+            view.put("requireLevel", def.requireLevel());
+            view.put("source", def.source());
+            view.put("power", def.statPower());
+            view.put("attackType", def.attackType());
+            view.put("school", def.school());
+            view.put("line", def.line());
+            view.put("stats", def.stats());
+            view.put("twoHanded", HomesteadHands.twoHanded(def));
+            view.put("set", def.set());
+            view.put("name", def.name());
+            view.put("nameEn", def.nameEn());
+            view.put("desc", def.desc());
+            view.put("descEn", def.descEn());
+            view.put("effects", effectViews(def.effects()));
+            view.put("band", gearBand(def));
+            view.put("dismantle", amountViews(def.dismantle()));
+            view.put("from", recipe == null ? List.of() : recipe.from());
+            view.put("coins", recipe == null ? 0L : recipe.coins());
+            view.put("materials", amountViews(recipe == null ? List.of() : recipe.materials()));
+            view.put("advanced", amountViews(recipe == null ? List.of() : recipe.advanced()));
+            merges.add(view);
+        }
+        out.put("merges", merges);
 
         List<Map<String, Object>> rarities = new ArrayList<>();
         for (RarityDef def : content.rarities()) {

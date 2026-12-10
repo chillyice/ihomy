@@ -530,6 +530,8 @@ export const homesteadApi = {
   weeklyClaim: (skill, opId) => request.post('/game/homestead/weekly/claim', null, { ...homesteadOp(opId), params: { skill } }),
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
+  // 合并同格两件材质版(主材版 + 特产版 → 第三件独立蓝本),确定性即时完成
+  mergeGear: (gearId, withGearId, opId) => request.post('/game/homestead/gear/merge', { gearId, withGearId }, homesteadOp(opId)),
   dismantleGear: (gearId, opId, queued) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadQueued(opId, queued)),
   // 卖出:按阶层 × 品质 × 强化折铜板(价格由 /state 的 sellPrice 下发)
   sellGear: (gearId, opId) => request.post('/game/homestead/gear/sell', { gearId }, homesteadOp(opId)),

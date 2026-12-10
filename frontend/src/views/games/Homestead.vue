@@ -444,6 +444,7 @@
               carryables,
               compact,
               confirmAscend,
+              confirmMerge,
               craftWorkHand,
               crownMeta,
               crownSet,
@@ -463,8 +464,12 @@
               loadoutNames,
               loadoutNext,
               loadoutRows,
+              mergePanel,
+              mergePartners,
+              mergePick,
               offhandRows,
               openAscend,
+              openMerge,
               openGearStats,
               packCarry,
               power,
@@ -484,6 +489,7 @@
               statSheet,
               statsLoading,
               toggleLock,
+              toggleMergePartner,
               togglePad,
               toolRows,
               unpackCarry,
@@ -497,6 +503,7 @@
             v-model:filter-family="filterFamily"
             v-model:filter-school="filterSchool"
             v-model:ascend-panel="ascendPanel"
+            v-model:merge-panel="mergePanel"
             @enhance="openGearEnhance"
             @inspect="inspectItem"
           />
@@ -801,6 +808,12 @@ const {
   togglePad,
   ascendCostText,
   confirmAscend,
+  mergePanel,
+  mergePick,
+  mergePartners,
+  openMerge,
+  toggleMergePartner,
+  confirmMerge,
   enhanceFocus,
   craftRows,
   gemRows,

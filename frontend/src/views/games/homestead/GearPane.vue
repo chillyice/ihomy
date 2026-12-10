@@ -514,6 +514,16 @@
           }}
         </button>
         <button
+          v-if="inspected.mergeRecipe && !inspected.bagTiers"
+          type="button"
+          class="hs-mini"
+          :disabled="busy || !inspected.canMerge"
+          :title="$t('games.homestead.merge.hint')"
+          @click="openMerge && openMerge(inspected)"
+        >
+          {{ $t('games.homestead.merge.action') }}
+        </button>
+        <button
           type="button"
           class="hs-mini"
           :disabled="busy || (!inspected.wornSlot && (!inspected.canWear || inspected.mainBlocked))"
@@ -631,6 +641,53 @@
           </button>
         </div>
       </div>
+      <!-- 合并:同格主材版 + 特产版 → 第三件蓝本,属性取两版并集;产物不再参与合并 -->
+      <div v-if="mergePanel === inspected.id" class="hs-ascend">
+        <p class="hs-ascend-cost">
+          {{ $t('games.homestead.merge.product', { name: inspected.mergeProductName }) }}
+        </p>
+        <p class="hs-ascend-cost">
+          {{ $t('games.homestead.costCoins', { coins: compact(inspected.mergeCost?.coins || 0) }) }}
+        </p>
+        <button
+          v-for="m in inspected.mergeCost?.materials || []"
+          :key="m.item"
+          type="button"
+          class="hs-mini"
+          @click="$emit('inspect', m.item)"
+        >
+          {{ itemName(m.item) }} ×{{ m.qty }}
+        </button>
+        <p v-if="inspected.mergeLack" class="hs-short">{{ $t('games.homestead.costLack', { list: inspected.mergeLack }) }}</p>
+        <p>{{ $t('games.homestead.merge.hint') }}</p>
+        <p v-if="!mergePartners.length" class="hs-empty">{{ $t('games.homestead.merge.none') }}</p>
+        <div v-else class="hs-ascend-list">
+          <button
+            v-for="partner in mergePartners"
+            :key="partner.id"
+            type="button"
+            class="hs-filter-chip"
+            :class="{ 'is-on': mergePick === partner.id }"
+            :aria-pressed="mergePick === partner.id"
+            @click="toggleMergePartner && toggleMergePartner(partner.id)"
+          >
+            {{ partner.name }} · {{ partner.qualityText }} · +{{ partner.enhance }}
+          </button>
+        </div>
+        <div class="hs-ascend-acts">
+          <button
+            type="button"
+            class="hs-mini is-main"
+            :disabled="busy || !inspected.canMerge || !inspected.mergeReady || !mergePick"
+            @click="confirmMerge && confirmMerge(inspected)"
+          >
+            {{ $t('games.homestead.merge.confirm') }}
+          </button>
+          <button type="button" class="hs-mini" @click="$emit('update:mergePanel', 0)">
+            {{ $t('common.cancel') }}
+          </button>
+        </div>
+      </div>
     </article>
   </ActionDialog>
   <GearStatSheet
@@ -683,6 +740,7 @@ const props = defineProps({
   carryables: { type: Array, default: () => [] },
   compact: { type: Function, required: true },
   confirmAscend: Function,
+  confirmMerge: Function,
   craftWorkHand: Function,
   createLoadout: Function,
   crownMeta: { type: Object, default: () => ({}) },
@@ -706,8 +764,13 @@ const props = defineProps({
   loadoutNames: { type: Object, default: () => ({}) },
   loadoutNext: { type: Object, default: null },
   loadoutRows: { type: Array, default: () => [] },
+  /** 合并面板:当前打开哪件实例、选中的另一版、可选的同格对家 */
+  mergePanel: Number,
+  mergePick: { type: Number, default: 0 },
+  mergePartners: { type: Array, default: () => [] },
   offhandRows: { type: Array, default: () => [] },
   openAscend: Function,
+  openMerge: Function,
   openGearStats: Function,
   packCarry: Function,
   power: Number,
@@ -726,6 +789,7 @@ const props = defineProps({
   statSheet: Object,
   statsLoading: Boolean,
   toggleLock: Function,
+  toggleMergePartner: Function,
   togglePad: Function,
   toolRows: { type: Array, default: () => [] },
   unpackCarry: Function,
@@ -736,7 +800,7 @@ const props = defineProps({
   unwearTool: Function,
   workHands: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'inspect', 'enhance'])
+const emit = defineEmits(['update:filterFamily', 'update:filterSchool', 'update:ascendPanel', 'update:mergePanel', 'inspect', 'enhance'])
 
 const materialPick = ref('ALL')
 // 材质选项取全量实例(不受部位/流派筛选影响),选中后只筛下面的背包清单;行囊/任务件没有材质,自然不出现

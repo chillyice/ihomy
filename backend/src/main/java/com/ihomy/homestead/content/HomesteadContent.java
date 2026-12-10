@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadGems;
+import com.ihomy.homestead.core.HomesteadMerge;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
@@ -67,6 +68,10 @@ public class HomesteadContent {
     private final Map<String, List<ToolDef>> toolsBySkill;
     private final List<EquipmentDef> equipment;
     private final Map<String, EquipmentDef> equipmentByCode;
+    /** 合并蓝本(source=MERGE):同格两件材质版合成的第三件,不进装备网格、图鉴计数与掉落池 */
+    private final List<EquipmentDef> mergedGear;
+    private final Map<String, GearMergeDef> mergeRecipeByCode;
+    private final Map<String, GearMergeDef> mergeRecipeByPair;
     private final List<RarityDef> rarities;
     private final Map<String, RarityDef> rarityByCode;
     private final List<GearSetDef> gearSets;
@@ -208,7 +213,17 @@ public class HomesteadContent {
         this.actionByCode = Map.copyOf(everyAction);
         this.monsterByCode = index(monsters, ActionDef::code, "monster");
         this.toolByCode = index(tools, ToolDef::code, "tool");
-        this.equipmentByCode = index(equipment, EquipmentDef::code, "equipment");
+        // 合并蓝本是第三件独立蓝本:装备网格只认 slots,gear(code) 必须同时认得合并产物
+        Map<String, EquipmentDef> slotByCode = new LinkedHashMap<>(index(equipment, EquipmentDef::code, "equipment"));
+        MergedGear merged = buildMergedGear(slotByCode, equipmentFile.merges());
+        this.mergedGear = merged.gear();
+        this.mergeRecipeByCode = merged.byCode();
+        this.mergeRecipeByPair = merged.byPair();
+        Map<String, EquipmentDef> everyGear = new LinkedHashMap<>(slotByCode);
+        for (EquipmentDef def : mergedGear) {
+            everyGear.putIfAbsent(def.code(), def);
+        }
+        this.equipmentByCode = Map.copyOf(everyGear);
         this.rarityByCode = index(rarities, RarityDef::code, "rarity");
         this.gearSetByCode = index(gearSets, GearSetDef::code, "gear_set");
         this.buildingByCode = index(buildings, BuildingDef::code, "building");
@@ -313,13 +328,15 @@ public class HomesteadContent {
             @JsonProperty("slots") List<EquipmentDef> slots,
             @JsonProperty("rarities") List<RarityDef> rarities,
             @JsonProperty("sets") List<GearSetDef> sets,
-            @JsonProperty("affixes") List<AffixDef> affixes) {
+            @JsonProperty("affixes") List<AffixDef> affixes,
+            @JsonProperty("merges") List<GearMergeDef> merges) {
 
         EquipmentFile {
             slots = slots == null ? List.of() : slots;
             rarities = rarities == null ? List.of() : rarities;
             sets = sets == null ? List.of() : sets;
             affixes = affixes == null ? List.of() : affixes;
+            merges = merges == null ? List.of() : merges;
         }
     }
 
@@ -1575,6 +1592,106 @@ public class HomesteadContent {
     }
 
     /**
+     * 合并蓝本(计划 §3.4.1):同格两件材质版 → 第三件独立蓝本。装载时按「属性取并集、同名取高」
+     * 从两版蓝本派生,产物蓝本本身不带配方(不可打造,只由端点合成),强化步数/分解沿用主材版。
+     * 每一条 merges 只认一对主材版 + 特产版,且每件 ALT 都必须在 merges 里有归属。
+     */
+    private MergedGear buildMergedGear(Map<String, EquipmentDef> slots, List<GearMergeDef> recipes) {
+        List<EquipmentDef> gear = new ArrayList<>(recipes.size());
+        Map<String, GearMergeDef> byCode = new LinkedHashMap<>();
+        Map<String, GearMergeDef> byPair = new LinkedHashMap<>();
+        for (GearMergeDef recipe : recipes) {
+            if (recipe.code() == null || recipe.code().isBlank()) {
+                throw new IllegalStateException("homestead content 非法:合并配方缺少产物编码");
+            }
+            if (slots.containsKey(recipe.code())) {
+                throw new IllegalStateException("homestead content 非法:合并产物编码与主线蓝本重复 " + recipe.code());
+            }
+            if (byCode.putIfAbsent(recipe.code(), recipe) != null) {
+                throw new IllegalStateException("homestead content 非法:重复的合并配方 " + recipe.code());
+            }
+            if (recipe.from().size() != 2 || recipe.from().get(0).equals(recipe.from().get(1))) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code() + " 必须正好两件不同蓝本");
+            }
+            EquipmentDef left = slots.get(recipe.from().get(0));
+            EquipmentDef right = slots.get(recipe.from().get(1));
+            if (left == null || right == null) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code() + " 引用了未知蓝本");
+            }
+            boolean leftAlt = left.code().endsWith("_ALT");
+            boolean rightAlt = right.code().endsWith("_ALT");
+            if (leftAlt == rightAlt) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code()
+                        + " 必须一主材版一特产版");
+            }
+            if (left.material() == null || right.material() == null
+                    || left.material().equals(right.material())) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code()
+                        + " 的两版必须绑定不同材质");
+            }
+            if (!left.slot().equals(right.slot()) || left.requireLevel() != right.requireLevel()
+                    || !left.school().equals(right.school())
+                    || left.attackType() != right.attackType()) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code()
+                        + " 的两版不在同一格(部位/流派/档)");
+            }
+            if (!left.craftable() || !right.craftable()) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code()
+                        + " 只收可打造的材质版");
+            }
+            String pairKey = mergePairKey(left.code(), right.code());
+            if (byPair.putIfAbsent(pairKey, recipe) != null) {
+                throw new IllegalStateException("homestead content 非法:同一对蓝本重复登记合并 " + pairKey);
+            }
+            if (recipe.coins() < 0) {
+                throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code() + " 铜钱为负");
+            }
+            requireItems(recipe.materials(), "合并配方 " + recipe.code());
+            requireItems(recipe.advanced(), "合并配方 " + recipe.code());
+            for (ActionDef.ItemAmount need : recipe.advanced()) {
+                ItemDef rare = itemByCode.get(need.item());
+                if (rare == null || !ItemDef.CAT_RARE.equals(rare.category())) {
+                    throw new IllegalStateException("homestead content 非法:合并配方 " + recipe.code()
+                            + " 的高级物品必须是稀有物 " + need.item());
+                }
+            }
+            EquipmentDef base = leftAlt ? right : left;
+            EquipmentDef alt = leftAlt ? left : right;
+            Map<String, Integer> stats = HomesteadMerge.stats(base.stats(), alt.stats());
+            if (stats.isEmpty()) {
+                throw new IllegalStateException("homestead content 非法:合并产物 " + recipe.code() + " 没有属性");
+            }
+            EquipmentDef merged = new EquipmentDef(
+                    recipe.code(), base.slot(), base.skill(), base.craftSkill(), base.requireLevel(),
+                    HomesteadConst.SOURCE_MERGE, base.attackType(), base.school(), base.line(), null,
+                    stats, base.set(),
+                    recipe.name() == null || recipe.name().isBlank() ? base.name() : recipe.name(),
+                    recipe.nameEn() == null || recipe.nameEn().isBlank() ? base.nameEn() : recipe.nameEn(),
+                    recipe.desc() == null || recipe.desc().isBlank() ? base.desc() : recipe.desc(),
+                    recipe.descEn() == null || recipe.descEn().isBlank() ? base.descEn() : recipe.descEn(),
+                    HomesteadMerge.effects(base.effects(), alt.effects()),
+                    null, base.dismantle(), base.steps());
+            gear.add(merged);
+        }
+        for (EquipmentDef def : slots.values()) {
+            if (def.code().endsWith("_ALT")
+                    && !byPair.containsKey(mergePairKey(def.code().substring(0, def.code().length() - 4), def.code()))) {
+                throw new IllegalStateException("homestead content 非法:特产版 " + def.code() + " 没有合并配方");
+            }
+        }
+        return new MergedGear(List.copyOf(gear), Map.copyOf(byCode), Map.copyOf(byPair));
+    }
+
+    /** 合并可交换:一对蓝本的键与顺序无关 */
+    public static String mergePairKey(String a, String b) {
+        return a.compareTo(b) <= 0 ? a + "|" + b : b + "|" + a;
+    }
+
+    private record MergedGear(List<EquipmentDef> gear, Map<String, GearMergeDef> byCode,
+                              Map<String, GearMergeDef> byPair) {
+    }
+
+    /**
      * 装备规模:每个部位 9 档 × 4 条线(COMMON + 近战/远程/法术),武器 11 型 × 9 档;
      * 旧版每家族多出的 1 件 DROP 蓝本保留为同档备选,所以允许少量富余。
      */
@@ -2525,6 +2642,21 @@ public class HomesteadContent {
 
     public EquipmentDef gear(String code) {
         return code == null ? null : equipmentByCode.get(code);
+    }
+
+    /** 合并蓝本(source=MERGE):只由 gear/merge 端点产出,不进装备网格与掉落池 */
+    public List<EquipmentDef> mergedGear() {
+        return mergedGear;
+    }
+
+    /** 按产物蓝本码取合并配方(材料与铜钱) */
+    public GearMergeDef mergeRecipe(String code) {
+        return code == null ? null : mergeRecipeByCode.get(code);
+    }
+
+    /** 按一对输入蓝本取合并配方(与顺序无关);不是登记过的同格两版返回 null */
+    public GearMergeDef mergeRecipeOfPair(String a, String b) {
+        return a == null || b == null ? null : mergeRecipeByPair.get(mergePairKey(a, b));
     }
 
     /** 只能掉落获得的装备(探险区域池与宝箱用) */

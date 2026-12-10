@@ -2615,6 +2615,14 @@ export default {
         ascendTask: 'Upgrade',
         ascendTaskHint: 'Task gear is one of a kind: upgrading takes no pads, only whetstones and coins',
       },
+      // Merge (material-independence P4): main-material + specialty versions of one cell → a third twin-material blueprint
+      merge: {
+        action: 'Merge',
+        product: 'Merges into: {name}',
+        hint: 'Takes the main-material and specialty versions of the same cell; stats are the union with the higher value kept per name. Locked, worn, affixed or ascending gear cannot merge.',
+        none: 'No counterpart version of the same cell in the bag',
+        confirm: 'Forge twin-material gear',
+      },
       sell: 'Sell',
       use: 'Use',
       qtyHint: 'You have {n}',

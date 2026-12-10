@@ -2,6 +2,7 @@ package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadGems;
+import com.ihomy.homestead.core.HomesteadMerge;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
@@ -376,6 +377,61 @@ class HomesteadContentTest {
                 assertTrue(gather.equals(fin.buff().target()) || "ALL".equals(fin.buff().target()),
                         "特产成品经验指向本线采集技能:" + fin.code());
                 assertTrue(fin.carryable(), "特产成品应可随身:" + fin.code());
+            }
+        }
+    }
+
+    /**
+     * P4 合并蓝本:373 个 ALT 格各一条配方,产物是同格的第三件独立蓝本(source=MERGE)。
+     * 产物不进 equipment() 网格(图鉴计数/掉落池/制作表不变),属性取两版并集、同名取高;
+     * 配方收两种材质 + 本线稀有(T2/T3 没有可用稀有,只收铜钱与材质),产物不能再当合并输入。
+     */
+    @Test
+    void mergedBlueprintsUnionBothMaterialVersions() {
+        assertEquals(373, CONTENT.mergedGear().size(), "每个材质格一条合并配方");
+        Set<String> gridCodes = new HashSet<>();
+        CONTENT.equipment().forEach(gear -> gridCodes.add(gear.code()));
+        int coveredAlts = 0;
+        for (EquipmentDef merged : CONTENT.mergedGear()) {
+            GearMergeDef recipe = CONTENT.mergeRecipe(merged.code());
+            assertNotNull(recipe, "缺少合并配方:" + merged.code());
+            assertEquals(HomesteadConst.SOURCE_MERGE, merged.source());
+            assertFalse(gridCodes.contains(merged.code()), "合并蓝本不进装备网格:" + merged.code());
+            assertFalse(merged.craftable(), "合并蓝本不能直接打造:" + merged.code());
+            assertTrue(merged.requireLevel() > HomesteadTier.LEVELS.getFirst(), "一格没有两版,也就没有合并:" + merged.code());
+            assertEquals(2, recipe.from().size(), "配方必须成对:" + merged.code());
+            EquipmentDef a = CONTENT.gear(recipe.from().get(0));
+            EquipmentDef b = CONTENT.gear(recipe.from().get(1));
+            assertNotNull(a, merged.code() + " 的第一件输入不在图鉴里");
+            assertNotNull(b, merged.code() + " 的第二件输入不在图鉴里");
+            assertNotEquals(a.material(), b.material(), "两版材质必须不同:" + merged.code());
+            assertEquals(1, (a.code().endsWith("_ALT") ? 1 : 0) + (b.code().endsWith("_ALT") ? 1 : 0),
+                    "必须一主材一特产:" + merged.code());
+            assertEquals(a.slot(), merged.slot());
+            assertEquals(a.requireLevel(), merged.requireLevel());
+            assertEquals(HomesteadMerge.stats(a.stats(), b.stats()), merged.stats(), "属性并集同名取高:" + merged.code());
+            assertTrue(merged.stats().size() <= 8, "属性项不能超过 8:" + merged.code());
+            coveredAlts += (a.code().endsWith("_ALT") ? 1 : 0) + (b.code().endsWith("_ALT") ? 1 : 0);
+            // 配方成本:两种材质 + 本线稀有(低两档没有可用稀有);铜钱高于单版打造
+            assertEquals(2, recipe.materials().size(), "合并要收两种材质:" + merged.code());
+            assertTrue(recipe.materials().stream().anyMatch(m -> m.item().equals(a.material())), merged.code());
+            assertTrue(recipe.materials().stream().anyMatch(m -> m.item().equals(b.material())), merged.code());
+            int tier = HomesteadTier.of(merged.requireLevel());
+            if (tier <= 3) {
+                assertTrue(recipe.advanced().isEmpty(), "T2/T3 没有本线稀有可收:" + merged.code());
+            } else {
+                assertEquals(1, recipe.advanced().size(), "合并收一件本线稀有:" + merged.code());
+                ItemDef rare = CONTENT.item(recipe.advanced().getFirst().item());
+                assertNotNull(rare, merged.code() + " 收了不存在的稀有物");
+                assertEquals(ItemDef.CAT_RARE, rare.category(), "高级物品只从稀有里挑:" + merged.code());
+            }
+            assertTrue(recipe.coins() > 0, "合并要收铜钱:" + merged.code());
+        }
+        assertEquals(373, coveredAlts, "装备网格里每个特产版都要有合并去路");
+        // 产物不能再进合并:配方输入只能是两件原始蓝本(它们自己没有合并配方)
+        for (EquipmentDef merged : CONTENT.mergedGear()) {
+            for (String from : CONTENT.mergeRecipe(merged.code()).from()) {
+                assertNull(CONTENT.mergeRecipe(from), "输入侧只能是原始蓝本:" + from);
             }
         }
     }

@@ -13,6 +13,7 @@ import com.ihomy.dto.HomesteadConvertDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
 import com.ihomy.dto.HomesteadGearDTO;
 import com.ihomy.dto.HomesteadGearAscendDTO;
+import com.ihomy.dto.HomesteadGearMergeDTO;
 import com.ihomy.dto.HomesteadGearEnhanceDTO;
 import com.ihomy.dto.HomesteadGearIdDTO;
 import com.ihomy.dto.HomesteadGearLockDTO;
@@ -350,6 +351,16 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.ascendGear(
                 user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.getMaterialIds(), opId));
+    }
+
+    @Operation(summary = "合并同格的主材版与特产版(产物为第三件独立蓝本)")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "合并材质装备")
+    @PostMapping("/gear/merge")
+    public Result<Map<String, Object>> mergeGear(@RequestBody @Valid HomesteadGearMergeDTO dto,
+                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.mergeGear(
+                user.getUserId(), user.getFamilyId(), dto.getGearId(), dto.getWithGearId(), opId));
     }
 
     @Operation(summary = "分解装备换材料")

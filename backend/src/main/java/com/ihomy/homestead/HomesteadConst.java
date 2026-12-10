@@ -92,10 +92,11 @@ public final class HomesteadConst {
     public static final String RARE_SHARD_ITEM = "RARE_SHARD";
     public static final int RARE_SHARD_SYNTH_QTY = 5;
 
-    /** 装备来源:打造 / 探险与宝箱掉落 / 任务与兑换所(不打造,不进探险池) */
+    /** 装备来源:打造 / 探险与宝箱掉落 / 任务与兑换所(不打造,不进探险池) / 同格两版合并 */
     public static final String SOURCE_CRAFT = "CRAFT";
     public static final String SOURCE_DROP = "DROP";
     public static final String SOURCE_TASK = "TASK";
+    public static final String SOURCE_MERGE = "MERGE";
     /** 打造出来的装备固定品质 */
     public static final String QUALITY_COMMON = "COMMON";
     /** 传说品质只能掉落,升品到史诗也就是 EPIC 封顶 */
