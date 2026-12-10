@@ -6,10 +6,12 @@ import com.ihomy.common.BizException;
 import com.ihomy.common.DictConst;
 import com.ihomy.common.NotifyChannels;
 import com.ihomy.dto.ReminderDTO;
+import com.ihomy.entity.Family;
 import com.ihomy.entity.Notification;
 import com.ihomy.entity.Reminder;
 import com.ihomy.entity.ReminderCheck;
 import com.ihomy.entity.SysUser;
+import com.ihomy.mapper.FamilyMapper;
 import com.ihomy.mapper.NotificationMapper;
 import com.ihomy.mapper.ReminderCheckMapper;
 import com.ihomy.mapper.ReminderMapper;
@@ -52,11 +54,12 @@ class ReminderServiceTest {
     private final ReminderCheckMapper checkMapper = mock(ReminderCheckMapper.class);
     private final NotificationMapper notificationMapper = mock(NotificationMapper.class);
     private final SysUserMapper userMapper = mock(SysUserMapper.class);
+    private final FamilyMapper familyMapper = mock(FamilyMapper.class);
     private final NotificationService notificationService = mock(NotificationService.class);
     private final AudienceService audienceService = mock(AudienceService.class);
     private final ReminderMailService reminderMailService = mock(ReminderMailService.class);
     private final ReminderService service = new ReminderService(reminderMapper, checkMapper, notificationMapper,
-            userMapper, notificationService, audienceService, reminderMailService);
+            userMapper, familyMapper, notificationService, audienceService, reminderMailService);
 
     /** 单测没有 MyBatis-Plus 启动扫描,手动注册实体信息,否则 LambdaWrapper 的列名解析会报错 */
     @BeforeAll
@@ -65,6 +68,7 @@ class ReminderServiceTest {
         TableInfoHelper.initTableInfo(assistant, Reminder.class);
         TableInfoHelper.initTableInfo(assistant, ReminderCheck.class);
         TableInfoHelper.initTableInfo(assistant, Notification.class);
+        TableInfoHelper.initTableInfo(assistant, Family.class);
     }
 
     private Reminder reminder(String repeatType, LocalDate date, LocalTime time, int done) {
@@ -80,6 +84,13 @@ class ReminderServiceTest {
         r.setDone(done);
         r.setCreatedBy(USER);
         return r;
+    }
+
+    private Family family(Long id, int demo) {
+        Family f = new Family();
+        f.setId(id);
+        f.setIsDemo(demo);
+        return f;
     }
 
     private SysUser user(Long id, String email, int fake) {
@@ -267,6 +278,38 @@ class ReminderServiceTest {
 
         verify(notificationService, never()).create(anyLong(), anyString(), anyString(),
                 anyLong(), anyString(), any());
+    }
+
+    @Test
+    void notifySkipsDemoFamilyReminders() {
+        // 演示家庭(family 1)的样张提醒到点也不推通知,避免落进真实账号的通知中心
+        Reminder demo = reminder(DictConst.REPEAT_DAILY, TODAY, LocalTime.of(8, 0), 0);
+        demo.setFamilyId(1L);
+        when(familyMapper.selectList(any())).thenReturn(List.of(family(1L, 1)));
+        when(reminderMapper.selectList(any())).thenReturn(List.of(demo));
+        when(checkMapper.selectList(any())).thenReturn(List.of());
+
+        service.notifyDue(TODAY, LocalTime.of(8, 1));
+
+        verify(notificationService, never()).create(anyLong(), anyString(), anyString(),
+                anyLong(), anyString(), any());
+        verify(reminderMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    void notifyStillSendsToNormalFamilyWhenDemoFamiliesExist() {
+        when(familyMapper.selectList(any())).thenReturn(List.of(family(1L, 1)));
+        when(reminderMapper.selectList(any())).thenReturn(List.of(
+                reminder(DictConst.REPEAT_DAILY, TODAY, LocalTime.of(8, 0), 0)));
+        when(checkMapper.selectList(any())).thenReturn(List.of());
+        when(notificationMapper.selectCount(any())).thenReturn(0L);
+        when(reminderMapper.update(isNull(), any())).thenReturn(1);
+        when(userMapper.selectMembersByFamily(FAMILY)).thenReturn(List.of(Map.of("id", USER)));
+
+        service.notifyDue(TODAY, LocalTime.of(8, 1));
+
+        verify(notificationService).create(eq(USER), eq("reminder"), eq("提醒：吃药"),
+                eq(REMINDER_ID), eq("reminder"), isNull());
     }
 
     @Test

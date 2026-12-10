@@ -8,10 +8,12 @@ import com.ihomy.common.NotifyChannels;
 import com.ihomy.common.RepeatSchedule;
 import com.ihomy.common.ResultCode;
 import com.ihomy.dto.ReminderDTO;
+import com.ihomy.entity.Family;
 import com.ihomy.entity.Notification;
 import com.ihomy.entity.Reminder;
 import com.ihomy.entity.ReminderCheck;
 import com.ihomy.entity.SysUser;
+import com.ihomy.mapper.FamilyMapper;
 import com.ihomy.mapper.NotificationMapper;
 import com.ihomy.mapper.ReminderCheckMapper;
 import com.ihomy.mapper.ReminderMapper;
@@ -32,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 提醒事项业务:增删改查 + 定时触发(每 5 分钟检查一次,到点给全家庭发站内通知)。
@@ -54,6 +57,7 @@ public class ReminderService {
     private final ReminderCheckMapper reminderCheckMapper;
     private final NotificationMapper notificationMapper;
     private final SysUserMapper sysUserMapper;
+    private final FamilyMapper familyMapper;
     private final NotificationService notificationService;
     private final AudienceService audienceService;
     private final ReminderMailService reminderMailService;
@@ -199,8 +203,14 @@ public class ReminderService {
 
     /** 到点通知主流程(日期/时刻由调用方给,便于单测固定时间) */
     void notifyDue(LocalDate today, LocalTime now) {
+        // 演示家庭是游客展示用的固定样张:提醒照常展示,但不向成员推通知/邮件,
+        // 否则演示数据会落到真实账号(演示家庭常被维护者账号一并绑定)的通知里,像「别人家的提醒」。
+        Set<Long> demoFamilies = familyMapper.selectList(new LambdaQueryWrapper<Family>()
+                        .eq(Family::getIsDemo, 1)).stream()
+                .map(Family::getId).collect(Collectors.toSet());
         List<Reminder> candidates = reminderMapper.selectList(new LambdaQueryWrapper<Reminder>()
-                .eq(Reminder::getDone, 0));
+                        .eq(Reminder::getDone, 0)).stream()
+                .filter(r -> !demoFamilies.contains(r.getFamilyId())).toList();
         Set<Long> checkedReminderIds = checkedReminderIds(candidates, today);
         for (Reminder r : candidates) {
             try {
