@@ -65,6 +65,9 @@
               {{ itemName(m.item) }} ×{{ m.qty }}
             </button>
           </div>
+          <p v-if="entry.row.feedTier" :class="{ 'hs-short': !entry.row.feedReady }" role="status">
+            {{ entry.row.feedNeed }}
+          </p>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
           <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
           <p v-if="entry.row.gate">{{ entry.row.gate }}</p>

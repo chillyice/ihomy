@@ -332,6 +332,28 @@ class HomesteadConstructionTest {
         return rows;
     }
 
+    /** 一件已有的装备实例(传承料/垫子的口径都一样:id、蓝本、品质、强化) */
+    private HomesteadGear piece(long id, String code, String quality, int enhance) {
+        var row = new HomesteadGear();
+        row.setId(id);
+        row.setGearCode(code);
+        row.setQuality(quality);
+        row.setEnhance(enhance);
+        row.setAffixes("");
+        row.setLocked(0);
+        return row;
+    }
+
+    /** 把药农斗笠(四阶 HEAD)的打造条件备齐:缝纫 45 级、工艺 T5、材料各一份 */
+    private void readyForHerbHat() {
+        var sewing = new HomesteadSkill();
+        sewing.setSkillCode("SEWING");
+        sewing.setLevel(45);
+        when(skills.selectList(any())).thenReturn(List.of(sewing));
+        player.setGearCraftTier(5);
+        stock(content.gear("HERB_HAT").craft().materials());
+    }
+
     private HomesteadService.Project currentProject() {
         return new ObjectMapper().readValue(player.getWorkshopProjects(), HomesteadService.Project[].class)[0];
     }
@@ -537,14 +559,14 @@ class HomesteadConstructionTest {
     void starterCarryGearRequiresMaterialsAndArrivesOnCraft(String code) {
         var recipe = content.gear(code).craft();
         long balance = player.getCoins();
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, code, false, 1, false, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, code, false, 1, null, false, null));
         verify(gears, never()).insert(any(HomesteadGear.class));
         assertEquals(balance, player.getCoins());
 
         var materials = stock(recipe.materials());
         var stocked = materials.stream()
                 .collect(java.util.stream.Collectors.toMap(HomesteadItem::getItemCode, HomesteadItem::getQty));
-        service.craftGear(USER, 1L, code, false, 1, false, null);
+        service.craftGear(USER, 1L, code, false, 1, null, false, null);
         assertTrue(materials.stream().allMatch(row -> row.getQty() == stocked.get(row.getItemCode())), "开工不先扣料");
         assertEquals(balance, player.getCoins(), "开工不先扣料");
         verify(gears, never()).insert(any(HomesteadGear.class));
@@ -564,7 +586,7 @@ class HomesteadConstructionTest {
     void researchUnlocksCraftingThenBlueprintTakesItsOwnTime() {
         // 装备工艺台阶 1/3/5/7/9:37 级蓝本(四阶素材)要研习到 T5 才能造,中间还有一道 T3
         var blueprint = content.gear("HERB_HAT");
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null));
         var state = service.state(USER, 1L);
         var first = (HomesteadService.WorkCost)((Map<?,?>)state.get("player")).get("research");
         assertEquals(3, first.tier());
@@ -575,7 +597,7 @@ class HomesteadConstructionTest {
         assertEquals(10 * DAY, work.finishAt() - work.startedAt());
         finish(work);
         assertEquals(3, player.getGearCraftTier());
-        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null));
         var second = (HomesteadService.WorkCost)((Map<?,?>)service.state(USER, 1L).get("player")).get("research");
         assertEquals(5, second.tier());
         stock(second.materials());
@@ -589,7 +611,9 @@ class HomesteadConstructionTest {
         sewing.setLevel(45);
         when(skills.selectList(any())).thenReturn(List.of(sewing));
         stock(blueprint.craft().materials());
-        service.craftGear(USER, 1L, blueprint.code(), false, 1, false, null);
+        // 四阶起要吃一件同部位上一档的打造装,药农斗笠吃 T3 的铜冠
+        when(gears.selectList(any())).thenReturn(List.of(piece(9L, "G_HEAD_COMMON_25", "COMMON", 0)));
+        service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
         assertEquals(27_778L, order.perMs(), "40 秒基准按 45 级熟练(第五档门槛 50 级,未超额)折成约 28 秒");
@@ -614,8 +638,11 @@ class HomesteadConstructionTest {
             return row;
         }).toList();
         when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(materials));
+        // 传承料备两件:第三件先卡在材料上(校验顺序 工艺 → 材料 → 传承料)
+        when(gears.selectList(any())).thenReturn(List.of(
+                piece(91L, "G_HEAD_COMMON_25", "COMMON", 0), piece(92L, "G_HEAD_MELEE_25", "COMMON", 0)));
         long balance = player.getCoins();
-        service.craftGear(USER, 1L, "HERB_HAT", false, 3, false, null);
+        service.craftGear(USER, 1L, "HERB_HAT", false, 3, null, false, null);
         var job = currentServiceJob();
         assertEquals(3, job.qty());
         var receipt = completedReceipt(finishServiceJob());
@@ -626,6 +653,89 @@ class HomesteadConstructionTest {
         assertEquals(2, receipt.runs().size());
         assertEquals(balance - recipe.coins() * 2, player.getCoins());
         verify(gears, times(2)).insert(any(com.ihomy.entity.HomesteadGear.class));
+    }
+
+    @Test
+    void heritageFeedAutoPicksTheLeastEnhancedPiece() {
+        readyForHerbHat();
+        when(gears.selectList(any())).thenReturn(List.of(
+                piece(1L, "G_HEAD_COMMON_25", "FINE", 20), piece(2L, "G_HEAD_MELEE_25", "COMMON", 4)));
+        service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null);
+        finishServiceJob();
+        // 传承料在到件结算时才吃,自动挑强化最低的那件
+        verify(gears).deleteById(2L);
+        verify(gears, never()).deleteById(1L);
+        verify(gears).insert(argThat((HomesteadGear row) -> "HERB_HAT".equals(row.getGearCode())
+                && "COMMON".equals(row.getQuality())));
+        verify(gears).updateById(argThat((HomesteadGear row) -> row.getEnhance() != null && row.getEnhance() == 2));
+    }
+
+    @Test
+    void heritageFeedKeepsTheChosenPieceAtSeventyPercentEnhanceAndQuality() {
+        readyForHerbHat();
+        when(gears.selectList(any())).thenReturn(List.of(
+                piece(1L, "G_HEAD_COMMON_25", "FINE", 20), piece(2L, "G_HEAD_MELEE_25", "COMMON", 4)));
+        service.craftGear(USER, 1L, "HERB_HAT", false, 1, List.of(1L), false, null);
+        finishServiceJob();
+        verify(gears).deleteById(1L);
+        verify(gears, never()).deleteById(2L);
+        verify(gears).insert(argThat((HomesteadGear row) -> "FINE".equals(row.getQuality())));
+        verify(gears).updateById(argThat((HomesteadGear row) -> row.getEnhance() != null && row.getEnhance() == 14));
+    }
+
+    @Test
+    void heritageFeedRejectsLockedWornOrUnfitPieces() {
+        readyForHerbHat();
+        var locked = piece(1L, "G_HEAD_COMMON_25", "COMMON", 0);
+        locked.setLocked(1);
+        when(gears.selectList(any())).thenReturn(List.of(locked));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null));
+
+        var affixed = piece(2L, "G_HEAD_COMMON_25", "COMMON", 0);
+        affixed.setAffixes("SPEED:FORAGE:100");
+        when(gears.selectList(any())).thenReturn(List.of(affixed));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null));
+
+        // 档位不对(本草帽是 T1)也不能当四阶的传承料
+        when(gears.selectList(any())).thenReturn(List.of(piece(3L, "STRAW_HAT", "COMMON", 0)));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null));
+
+        var worn = piece(4L, "G_HEAD_COMMON_25", "COMMON", 0);
+        when(gears.selectList(any())).thenReturn(List.of(worn));
+        var slot = new HomesteadWear();
+        slot.setUserId(USER);
+        slot.setSlotCode("HEAD");
+        slot.setGearId(4L);
+        when(wear.selectList(any())).thenReturn(List.of(slot));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null));
+        verify(gears, never()).deleteById(any(Long.class));
+    }
+
+    @Test
+    void heritageFeedRunsOutMidBatchAndStopsWithFeedReason() {
+        var sewing = new HomesteadSkill();
+        sewing.setSkillCode("SEWING");
+        sewing.setLevel(45);
+        when(skills.selectList(any())).thenReturn(List.of(sewing));
+        player.setGearCraftTier(5);
+        var materials = content.gear("HERB_HAT").craft().materials().stream().map(amount -> {
+            HomesteadItem row = new HomesteadItem();
+            row.setItemCode(amount.item());
+            row.setQty(amount.qty() * 2);
+            return row;
+        }).toList();
+        when(items.selectList(any())).thenReturn(new java.util.ArrayList<>(materials));
+        when(gears.selectList(any())).thenReturn(List.of(piece(1L, "G_HEAD_COMMON_25", "COMMON", 0)));
+        service.craftGear(USER, 1L, "HERB_HAT", false, 2, null, false, null);
+        var receipt = completedReceipt(finishServiceJob());
+        assertEquals(1, receipt.done(), "材料够两件、传承料只有一件,第二件要停下");
+        assertTrue(receipt.stopped());
+        assertEquals("FEED", receipt.reason());
+        verify(gears, times(1)).deleteById(1L);
     }
 
     @Test

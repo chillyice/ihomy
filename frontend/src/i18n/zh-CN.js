@@ -2706,6 +2706,7 @@ export default {
         requireLevel: '要 {n} 级',
         powerNow: '当前战力 {n}',
         powerShort: '战力 {n}',
+        feedNeed: '传承料：T{tier} 同部位打造装 ×1（可喂 {n} 件）',
         slotsHint: '点已经穿上的格就脱下，点空格按那个部位筛选下面的装备',
         takeOffHint: '脱下{name}',
         filterHint: '点一下按这个部位筛选',

@@ -493,8 +493,9 @@ export const homesteadApi = {
     request.post('/game/homestead/tool', { toolCode, expectedTier, useFind }, homesteadQueued(opId, queued)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
-  craftGear: (gearCode, opId, useFind, qty = 1, queued) =>
-    request.post('/game/homestead/gear', { gearCode, useFind, qty }, homesteadQueued(opId, queued)),
+  // 传承料 feedIds 可不传:服务端按「强化最低 → id 最小」自动挑同部位上一档打造装
+  craftGear: (gearCode, opId, useFind, qty = 1, queued, feedIds) =>
+    request.post('/game/homestead/gear', { gearCode, useFind, qty, feedIds }, homesteadQueued(opId, queued)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
   enhanceGear: (gearId, charm, opId, materials = [], minProtectLevel = 0, queued) =>
     request.post(

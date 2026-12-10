@@ -891,10 +891,13 @@ public class HomesteadService {
     /**
      * 打造装备:产出「实例」(固定普通品质、无词缀、0 级强化),同一蓝本可以反复打造、
      * 造多了可以分解换材料;只能打造的蓝本(source=DROP)不在这里出现。
-     * 一次开工可排多件(qty),按件读条、每件完成才扣料入账,材料不够就停在已做完的件数上。
+     * 四阶起要吃一件同部位上一档的打造装当传承料(规则派生,见 feedTier),
+     * 产物继承它 70% 的强化与更高的品质;feedIds 是玩家指定的取件顺序,没指定就按池子自动挑。
+     * 一次开工可排多件(qty),按件读条、每件完成才扣料入账,材料或传承料不够就停在已做完的件数上。
      */
     @Transactional
-    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, boolean useFind, int qty, boolean queued, String opId) {
+    public Map<String, Object> craftGear(Long userId, Long familyId, String gearCode, boolean useFind, int qty,
+                                         List<Long> feedIds, boolean queued, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         EquipmentDef def = content.gear(gearCode);
@@ -913,12 +916,30 @@ public class HomesteadService {
         if (step == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备没有制造配方");
         }
+        List<Long> feeds = new ArrayList<>();
+        Set<Long> seenFeeds = new HashSet<>();
+        for (Long feedId : feedIds == null ? List.<Long>of() : feedIds) {
+            HomesteadGear row = feedId == null ? null : gearById(profile, feedId);
+            if (row == null || !feedEligible(profile, def, row)) {
+                throw new BizException(ResultCode.BAD_REQUEST, feedRuleText(def));
+            }
+            if (!seenFeeds.add(feedId)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "同一件传承料不能重复选");
+            }
+            feeds.add(feedId);
+        }
+        // 提交时至少保证第一件喂得动:材料先判、传承料后判,与按件结算同序;
+        // 多件批次照材料的口径逐件停(先用完就先停下)
         if (allowOp(userId, opId)) {
             var cost = craftUnitCost(profile, def.craftSkill(), step.coins(), step.materials(), useFind,
                     HomesteadServiceFind.ENHANCE, HomesteadTier.of(def.requireLevel()));
             checkCost(profile, cost.coins(), cost.materials());
+            if (feedTier(def) > 0 && feeds.isEmpty() && feedPool(profile, def).isEmpty()) {
+                throw new BizException(ResultCode.BAD_REQUEST, feedRuleText(def));
+            }
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("useFind", useFind);
+            if (!feeds.isEmpty()) extra.put("feedIds", feeds);
             submitService(profile, HomesteadServiceTime.GEAR, gearCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
                     craftPerMs(profile, HomesteadServiceTime.GEAR, band,
                             HomesteadTier.LEVELS.get(band - 1), def.craftSkill()), extra, queued);
@@ -4114,6 +4135,11 @@ public class HomesteadService {
     /** 一次开工最多排多少件(防止客户端传个天文数字把回执/循环撑爆) */
     private static final int MAX_CRAFT_QTY = 999;
 
+    /** 传承:四阶起高阶打造要吃同部位上一档的打造装(与宝石开槽同一道门槛) */
+    private static final int FEED_MIN_TIER = 4;
+    /** 传承继承强化:floor(输入强化 × 70%) */
+    private static final int FEED_INHERIT_BP = 7000;
+
     private static void addSummaryNumber(Map<String, Object> summary, String key, long value) {
         if (value == 0) {
             return;
@@ -5696,7 +5722,7 @@ public class HomesteadService {
         return new JobOutcome(applied, reason != null, reason, summary, runs);
     }
 
-    /** 装备打造:一件一实例,按件扣料并入包;工艺没解锁或缺料即停 */
+    /** 装备打造:一件一实例,按件扣料并入包;工艺没解锁、缺料或缺传承料即停 */
     private JobOutcome craftGearUnits(Profile profile, ServiceJob job, int units, Map<String, Object> summary) {
         String gearCode = job.target();
         EquipmentDef def = content.gear(gearCode);
@@ -5723,10 +5749,27 @@ public class HomesteadService {
                 reason = shortfall;
                 break;
             }
+            HomesteadGear feed = pickFeed(profile, def, job);
+            if (feedTier(def) > 0 && feed == null) {
+                reason = "FEED";
+                break;
+            }
+            int inherit = feed == null ? 0 : nzInt(feed.getEnhance()) * FEED_INHERIT_BP / 10000;
+            String quality = feed == null ? HomesteadConst.QUALITY_COMMON : inheritedQuality(feed);
             payWorkshop(profile, cost.coins(), cost.materials(), false, HomesteadServiceFind.ENHANCE,
                     HomesteadTier.of(def.requireLevel()));
-            insertGear(profile, profile.player.getUserId(),
-                    new HomesteadLoot.Instance(gearCode, HomesteadConst.QUALITY_COMMON, ""));
+            if (feed != null) {
+                // 传承:喂掉的旧装备不退还,产物拿它 70% 的强化与更高的品质
+                gearMapper.deleteById(feed.getId());
+                profile.gear.remove(feed);
+                summary.put("feed", feed.getGearCode());
+            }
+            HomesteadGear made = insertGear(profile, profile.player.getUserId(),
+                    new HomesteadLoot.Instance(gearCode, quality, ""));
+            if (inherit > 0) {
+                made.setEnhance(inherit);
+                gearMapper.updateById(made);
+            }
             applied++;
             xp += content.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, band), band);
             runs.add(ServiceRun.of(base + applied, true, Map.of(gearCode, 1L)));
@@ -8320,6 +8363,7 @@ public class HomesteadService {
             if (def.craft() != null) view.put("alternate", HomesteadServiceFind.ENHANCE.recipe(content,
                     HomesteadTier.of(def.requireLevel()), def.craft().coins(), def.craft().materials()));
             view.put("band", gearBand(def));
+            view.put("feedTier", feedTier(def));
             view.put("days", craftDays(gearBand(def)));
             view.put("perMs", HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, gearBand(def)));
             view.put("dismantle", amountViews(def.dismantle()));
@@ -8647,6 +8691,76 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "这件装备已经不在图鉴里了");
         }
         return def;
+    }
+
+    /** 传承档位:四阶起吃上一档同部位打造装,低阶返回 0 表示这件蓝图不收传承料 */
+    private int feedTier(EquipmentDef def) {
+        if (def == null || !def.craftable()) {
+            return 0;
+        }
+        int tier = HomesteadTier.of(def.requireLevel());
+        return tier >= FEED_MIN_TIER ? tier - 1 : 0;
+    }
+
+    private String feedRuleText(EquipmentDef def) {
+        return "造这件装备要拿一件 T" + feedTier(def) + " 的同部位打造装当传承料(未锁定、没穿在身上、没词缀)";
+    }
+
+    /** 这件实例能不能当 def 的传承料:同部位、正好低一档、可打造、无词缀、未锁未穿 */
+    private boolean feedEligible(Profile profile, EquipmentDef def, HomesteadGear row) {
+        int want = feedTier(def);
+        if (want <= 0 || row == null || nzInt(row.getLocked()) > 0) {
+            return false;
+        }
+        if (row.getAffixes() != null && !row.getAffixes().isBlank()) {
+            return false;
+        }
+        EquipmentDef src = content.gear(row.getGearCode());
+        if (src == null || !src.craftable() || !def.slot().equals(src.slot())) {
+            return false;
+        }
+        if (HomesteadTier.of(src.requireLevel()) != want) {
+            return false;
+        }
+        return wornSlotOf(profile, row.getId()) == null;
+    }
+
+    /** 可喂件按「强化最低 → id 最小」排,默认先吃没强过的那件,别把强满的当柴烧 */
+    private List<HomesteadGear> feedPool(Profile profile, EquipmentDef def) {
+        List<HomesteadGear> rows = new ArrayList<>();
+        for (HomesteadGear row : profile.gear) {
+            if (feedEligible(profile, def, row)) {
+                rows.add(row);
+            }
+        }
+        rows.sort(Comparator.comparingInt((HomesteadGear row) -> nzInt(row.getEnhance()))
+                .thenComparing(HomesteadGear::getId, Comparator.nullsLast(Long::compareTo)));
+        return rows;
+    }
+
+    /** 传承取件:先按玩家指定顺序(已被喂掉/状态变了的跳过),再从池子里自动挑;没有就 null */
+    private HomesteadGear pickFeed(Profile profile, EquipmentDef def, ServiceJob job) {
+        if (feedTier(def) <= 0) {
+            return null;
+        }
+        Object raw = job.extra() == null ? null : job.extra().get("feedIds");
+        if (raw instanceof List<?> list) {
+            for (Object one : list) {
+                HomesteadGear row = gearById(profile, asLong(one));
+                if (feedEligible(profile, def, row)) {
+                    return row;
+                }
+            }
+        }
+        List<HomesteadGear> pool = feedPool(profile, def);
+        return pool.isEmpty() ? null : pool.getFirst();
+    }
+
+    /** 传承继承的品质:只保底不降级(打造产物本来是普通品质) */
+    private String inheritedQuality(HomesteadGear feed) {
+        String quality = qualityOf(feed);
+        return rarityIndex(content.rarities(), quality) > rarityIndex(content.rarities(), HomesteadConst.QUALITY_COMMON)
+                ? quality : HomesteadConst.QUALITY_COMMON;
     }
 
     private HomesteadGear insertGear(Profile profile, Long userId, HomesteadLoot.Instance inst) {

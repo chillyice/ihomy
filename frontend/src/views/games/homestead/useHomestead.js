@@ -1585,6 +1585,23 @@ export function useHomestead() {
         const craftable = !!def.craft
         const gap = costGap(def.craft, coins.value, inventory.value)
         const levelOk = levelOf(def.craftSkill) >= (Number(def.requireLevel) || 1)
+        // 传承料:四阶起要吃同部位上一档的打造装(规则派生,后端 feedTier);没指定具体件时按池子自动挑
+        const feedTier = Number(def.feedTier) || 0
+        const feedReady = feedTier
+          ? gearInstRows.value.filter((row) => {
+              const src = gearMap.value[row.code]
+              return (
+                src &&
+                src.source === 'CRAFT' &&
+                row.tier === feedTier &&
+                row.family === def.slot &&
+                !row.locked &&
+                !row.wornSlot &&
+                !row.affixText &&
+                !row.pending
+              )
+            }).length
+          : 0
         // 单件读条时长:优先服务端按本门手艺加成算好的表,内容表里的基准值只作兜底
         const perMs = craftMs('GEAR', def.craftSkill, Number(def.band) || 1) || Number(def.perMs) || 0
         return {
@@ -1612,9 +1629,12 @@ export function useHomestead() {
           // 单件读条时长与服务端冻结的开工件数
           eta: perMs ? etaText(perMs) : def.days != null ? t('games.homestead.workshop.days', { n: def.days }) : '',
           maxQty: craftMaxQty(def.craft, coins.value, inventory.value),
+          feedTier,
+          feedReady,
+          feedNeed: feedTier ? t('games.homestead.gear.feedNeed', { tier: feedTier, n: feedReady }) : '',
           gate: t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
           skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
-          ok: craftable && gap.ok && levelOk && !pending && bandOk,
+          ok: craftable && gap.ok && levelOk && !pending && bandOk && (!feedTier || feedReady > 0),
           alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
         }
       }),

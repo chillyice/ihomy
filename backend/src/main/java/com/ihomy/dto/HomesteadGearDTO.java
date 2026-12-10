@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /** 小院慢生活:制造 / 强化装备。花费与材料由服务端按内容表扣;qty = 一次开工连做几件。 */
 @Data
 public class HomesteadGearDTO {
@@ -14,4 +16,6 @@ public class HomesteadGearDTO {
     @jakarta.validation.constraints.Min(1)
     @jakarta.validation.constraints.Max(999)
     private int qty = 1;
+    /** 传承料(装备实例 id)的取件顺序;空 = 服务端按「强化最低 → id 最小」自动挑 */
+    private List<Long> feedIds;
 }

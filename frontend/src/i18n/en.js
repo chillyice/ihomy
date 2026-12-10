@@ -2753,6 +2753,7 @@ export default {
         requireLevel: 'Needs Lv.{n}',
         powerNow: 'Power {n}',
         powerShort: 'Power {n}',
+        feedNeed: 'Heritage feed: one tier-{tier} crafted piece for this slot (have {n})',
         slotsHint: 'Tap a filled slot to take it off, or an empty one to filter the list by that slot',
         takeOffHint: 'Take off {name}',
         filterHint: 'Tap to filter by this slot',

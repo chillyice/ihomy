@@ -307,7 +307,8 @@ public class HomesteadController {
                                                  @RequestParam(defaultValue = "false") boolean queued) {
         LoginUser user = current();
         return Result.success(homesteadService.craftGear(
-                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), dto.getQty(), queued, opId));
+                user.getUserId(), user.getFamilyId(), dto.getGearCode(), dto.isUseFind(), dto.getQty(),
+                dto.getFeedIds(), queued, opId));
     }
 
     @Operation(summary = "强化装备(概率,失败归零)")
