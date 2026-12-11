@@ -30190,8 +30190,8 @@
         "CDR": 144
       },
       "effects": [],
-      "name": "黄麻·青护额",
-      "name_en": "Jute Green Headwear",
+      "name": "褐织护额",
+      "name_en": "Russet Headwear",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -30704,8 +30704,8 @@
         "CDR": 140
       },
       "effects": [],
-      "name": "黄麻·铁卫青护额",
-      "name_en": "Jute Green Vanguard Headwear",
+      "name": "铁卫褐织护额",
+      "name_en": "Russet Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -31218,8 +31218,8 @@
         "CDR": 144
       },
       "effects": [],
-      "name": "黄麻·羽行青护额",
-      "name_en": "Jute Green Ranger Headwear",
+      "name": "羽行褐织护额",
+      "name_en": "Russet Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -31732,8 +31732,8 @@
         "CDR": 160
       },
       "effects": [],
-      "name": "黄麻·灵犀青护额",
-      "name_en": "Jute Green Arcane Headwear",
+      "name": "灵犀褐织护额",
+      "name_en": "Russet Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -32242,8 +32242,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "构皮·铜冠",
-      "name_en": "Kozo Copper Headwear",
+      "name": "素楮冠",
+      "name_en": "Parchment Headwear",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -32756,8 +32756,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "构皮·铁卫铜冠",
-      "name_en": "Kozo Copper Vanguard Headwear",
+      "name": "铁卫素楮冠",
+      "name_en": "Parchment Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -33270,8 +33270,8 @@
         "CDR": 232
       },
       "effects": [],
-      "name": "构皮·羽行铜冠",
-      "name_en": "Kozo Copper Ranger Headwear",
+      "name": "羽行素楮冠",
+      "name_en": "Parchment Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -33784,8 +33784,8 @@
         "CDR": 260
       },
       "effects": [],
-      "name": "构皮·灵犀铜冠",
-      "name_en": "Kozo Copper Arcane Headwear",
+      "name": "灵犀素楮冠",
+      "name_en": "Parchment Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -34302,8 +34302,8 @@
         "CDR": 356
       },
       "effects": [],
-      "name": "剑麻·铁卫铁头巾",
-      "name_en": "Sisal Iron Vanguard Headwear",
+      "name": "铁卫锐芒头巾",
+      "name_en": "Barbed Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -34828,8 +34828,8 @@
         "CDR": 364
       },
       "effects": [],
-      "name": "剑麻·羽行铁头巾",
-      "name_en": "Sisal Iron Ranger Headwear",
+      "name": "羽行锐芒头巾",
+      "name_en": "Barbed Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -35354,8 +35354,8 @@
         "CDR": 404
       },
       "effects": [],
-      "name": "剑麻·灵犀铁头巾",
-      "name_en": "Sisal Iron Arcane Headwear",
+      "name": "灵犀锐芒头巾",
+      "name_en": "Barbed Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -35876,8 +35876,8 @@
         "CDR": 548
       },
       "effects": [],
-      "name": "龙须草·钢护额",
-      "name_en": "Dragon-beard Steel Headwear",
+      "name": "垂露护额",
+      "name_en": "Dewgrass Headwear",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -36402,8 +36402,8 @@
         "CDR": 548
       },
       "effects": [],
-      "name": "龙须草·铁卫钢护额",
-      "name_en": "Dragon-beard Steel Vanguard Headwear",
+      "name": "铁卫垂露护额",
+      "name_en": "Dewgrass Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -36928,8 +36928,8 @@
         "CDR": 560
       },
       "effects": [],
-      "name": "龙须草·羽行钢护额",
-      "name_en": "Dragon-beard Steel Ranger Headwear",
+      "name": "羽行垂露护额",
+      "name_en": "Dewgrass Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -37454,8 +37454,8 @@
         "CDR": 620
       },
       "effects": [],
-      "name": "龙须草·灵犀钢护额",
-      "name_en": "Dragon-beard Steel Arcane Headwear",
+      "name": "灵犀垂露护额",
+      "name_en": "Dewgrass Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -37980,8 +37980,8 @@
         "CDR": 796
       },
       "effects": [],
-      "name": "苘麻·银冠",
-      "name_en": "Qingma Silver Headwear",
+      "name": "素苘冠",
+      "name_en": "Flaxen Headwear",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -38514,8 +38514,8 @@
         "CDR": 792
       },
       "effects": [],
-      "name": "苘麻·铁卫银冠",
-      "name_en": "Qingma Silver Vanguard Headwear",
+      "name": "铁卫素苘冠",
+      "name_en": "Flaxen Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -39048,8 +39048,8 @@
         "CDR": 808
       },
       "effects": [],
-      "name": "苘麻·羽行银冠",
-      "name_en": "Qingma Silver Ranger Headwear",
+      "name": "羽行素苘冠",
+      "name_en": "Flaxen Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -39582,8 +39582,8 @@
         "CDR": 896
       },
       "effects": [],
-      "name": "苘麻·灵犀银冠",
-      "name_en": "Qingma Silver Arcane Headwear",
+      "name": "灵犀素苘冠",
+      "name_en": "Flaxen Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -40116,8 +40116,8 @@
         "CDR": 1124
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏头巾",
-      "name_en": "Spider Silk Gilded Vanguard Headwear",
+      "name": "铁卫游丝头巾",
+      "name_en": "Gossamer Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -40650,8 +40650,8 @@
         "CDR": 1148
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏头巾",
-      "name_en": "Spider Silk Gilded Ranger Headwear",
+      "name": "羽行游丝头巾",
+      "name_en": "Gossamer Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -41184,8 +41184,8 @@
         "CDR": 1272
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏头巾",
-      "name_en": "Spider Silk Gilded Arcane Headwear",
+      "name": "灵犀游丝头巾",
+      "name_en": "Gossamer Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -41710,8 +41710,8 @@
         "CDR": 1564
       },
       "effects": [],
-      "name": "冰蚕丝·玄护额",
-      "name_en": "Ice Silk Mystic Headwear",
+      "name": "霜纨护额",
+      "name_en": "Frostspun Headwear",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -42236,8 +42236,8 @@
         "CDR": 1556
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄护额",
-      "name_en": "Ice Silk Mystic Vanguard Headwear",
+      "name": "铁卫霜纨护额",
+      "name_en": "Frostspun Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -42762,8 +42762,8 @@
         "CDR": 1592
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄护额",
-      "name_en": "Ice Silk Mystic Ranger Headwear",
+      "name": "羽行霜纨护额",
+      "name_en": "Frostspun Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -43288,8 +43288,8 @@
         "CDR": 1764
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄护额",
-      "name_en": "Ice Silk Mystic Arcane Headwear",
+      "name": "灵犀霜纨护额",
+      "name_en": "Frostspun Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -43818,8 +43818,8 @@
         "CDR": 2160
       },
       "effects": [],
-      "name": "九霄丝·铁卫天冠",
-      "name_en": "Nine-heaven Heaven Vanguard Headwear",
+      "name": "铁卫云锦冠",
+      "name_en": "Cloudweave Vanguard Headwear",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -44352,8 +44352,8 @@
         "CDR": 2208
       },
       "effects": [],
-      "name": "九霄丝·羽行天冠",
-      "name_en": "Nine-heaven Heaven Ranger Headwear",
+      "name": "羽行云锦冠",
+      "name_en": "Cloudweave Ranger Headwear",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -44886,8 +44886,8 @@
         "CDR": 2448
       },
       "effects": [],
-      "name": "九霄丝·灵犀天冠",
-      "name_en": "Nine-heaven Heaven Arcane Headwear",
+      "name": "灵犀云锦冠",
+      "name_en": "Cloudweave Arcane Headwear",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -46173,8 +46173,8 @@
         "CDR": 160
       },
       "effects": [],
-      "name": "黄麻·青长衣",
-      "name_en": "Jute Green Robe",
+      "name": "褐织长衣",
+      "name_en": "Russet Robe",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -46687,8 +46687,8 @@
         "CDR": 144
       },
       "effects": [],
-      "name": "黄麻·铁卫青长衣",
-      "name_en": "Jute Green Vanguard Robe",
+      "name": "铁卫褐织长衣",
+      "name_en": "Russet Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -47201,8 +47201,8 @@
         "CDR": 164
       },
       "effects": [],
-      "name": "黄麻·羽行青长衣",
-      "name_en": "Jute Green Ranger Robe",
+      "name": "羽行褐织长衣",
+      "name_en": "Russet Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -47715,8 +47715,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "黄麻·灵犀青长衣",
-      "name_en": "Jute Green Arcane Robe",
+      "name": "灵犀褐织长衣",
+      "name_en": "Russet Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -48225,8 +48225,8 @@
         "CDR": 256
       },
       "effects": [],
-      "name": "构皮·铜战袍",
-      "name_en": "Kozo Copper Robe",
+      "name": "素楮战袍",
+      "name_en": "Parchment Robe",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -48739,8 +48739,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "构皮·铁卫铜战袍",
-      "name_en": "Kozo Copper Vanguard Robe",
+      "name": "铁卫素楮战袍",
+      "name_en": "Parchment Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -49253,8 +49253,8 @@
         "CDR": 260
       },
       "effects": [],
-      "name": "构皮·羽行铜战袍",
-      "name_en": "Kozo Copper Ranger Robe",
+      "name": "羽行素楮战袍",
+      "name_en": "Parchment Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -49767,8 +49767,8 @@
         "CDR": 288
       },
       "effects": [],
-      "name": "构皮·灵犀铜战袍",
-      "name_en": "Kozo Copper Arcane Robe",
+      "name": "灵犀素楮战袍",
+      "name_en": "Parchment Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -50285,8 +50285,8 @@
         "CDR": 360
       },
       "effects": [],
-      "name": "剑麻·铁卫铁短褐",
-      "name_en": "Sisal Iron Vanguard Robe",
+      "name": "铁卫锐芒短褐",
+      "name_en": "Barbed Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -50811,8 +50811,8 @@
         "CDR": 412
       },
       "effects": [],
-      "name": "剑麻·羽行铁短褐",
-      "name_en": "Sisal Iron Ranger Robe",
+      "name": "羽行锐芒短褐",
+      "name_en": "Barbed Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -51337,8 +51337,8 @@
         "CDR": 452
       },
       "effects": [],
-      "name": "剑麻·灵犀铁短褐",
-      "name_en": "Sisal Iron Arcane Robe",
+      "name": "灵犀锐芒短褐",
+      "name_en": "Barbed Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -51859,8 +51859,8 @@
         "CDR": 616
       },
       "effects": [],
-      "name": "龙须草·钢长衣",
-      "name_en": "Dragon-beard Steel Robe",
+      "name": "垂露长衣",
+      "name_en": "Dewgrass Robe",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -52385,8 +52385,8 @@
         "CDR": 548
       },
       "effects": [],
-      "name": "龙须草·铁卫钢长衣",
-      "name_en": "Dragon-beard Steel Vanguard Robe",
+      "name": "铁卫垂露长衣",
+      "name_en": "Dewgrass Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -52911,8 +52911,8 @@
         "CDR": 628
       },
       "effects": [],
-      "name": "龙须草·羽行钢长衣",
-      "name_en": "Dragon-beard Steel Ranger Robe",
+      "name": "羽行垂露长衣",
+      "name_en": "Dewgrass Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -53437,8 +53437,8 @@
         "CDR": 688
       },
       "effects": [],
-      "name": "龙须草·灵犀钢长衣",
-      "name_en": "Dragon-beard Steel Arcane Robe",
+      "name": "灵犀垂露长衣",
+      "name_en": "Dewgrass Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -53963,8 +53963,8 @@
         "CDR": 892
       },
       "effects": [],
-      "name": "苘麻·银战袍",
-      "name_en": "Qingma Silver Robe",
+      "name": "素苘战袍",
+      "name_en": "Flaxen Robe",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -54497,8 +54497,8 @@
         "CDR": 788
       },
       "effects": [],
-      "name": "苘麻·铁卫银战袍",
-      "name_en": "Qingma Silver Vanguard Robe",
+      "name": "铁卫素苘战袍",
+      "name_en": "Flaxen Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -55031,8 +55031,8 @@
         "CDR": 904
       },
       "effects": [],
-      "name": "苘麻·羽行银战袍",
-      "name_en": "Qingma Silver Ranger Robe",
+      "name": "羽行素苘战袍",
+      "name_en": "Flaxen Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -55565,8 +55565,8 @@
         "CDR": 992
       },
       "effects": [],
-      "name": "苘麻·灵犀银战袍",
-      "name_en": "Qingma Silver Arcane Robe",
+      "name": "灵犀素苘战袍",
+      "name_en": "Flaxen Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -56099,8 +56099,8 @@
         "CDR": 1124
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏短褐",
-      "name_en": "Spider Silk Gilded Vanguard Robe",
+      "name": "铁卫游丝短褐",
+      "name_en": "Gossamer Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -56633,8 +56633,8 @@
         "CDR": 1284
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏短褐",
-      "name_en": "Spider Silk Gilded Ranger Robe",
+      "name": "羽行游丝短褐",
+      "name_en": "Gossamer Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -57167,8 +57167,8 @@
         "CDR": 1412
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏短褐",
-      "name_en": "Spider Silk Gilded Arcane Robe",
+      "name": "灵犀游丝短褐",
+      "name_en": "Gossamer Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -57693,8 +57693,8 @@
         "CDR": 1752
       },
       "effects": [],
-      "name": "冰蚕丝·玄长衣",
-      "name_en": "Ice Silk Mystic Robe",
+      "name": "霜纨长衣",
+      "name_en": "Frostspun Robe",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -58219,8 +58219,8 @@
         "CDR": 1556
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄长衣",
-      "name_en": "Ice Silk Mystic Vanguard Robe",
+      "name": "铁卫霜纨长衣",
+      "name_en": "Frostspun Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -58745,8 +58745,8 @@
         "CDR": 1780
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄长衣",
-      "name_en": "Ice Silk Mystic Ranger Robe",
+      "name": "羽行霜纨长衣",
+      "name_en": "Frostspun Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -59271,8 +59271,8 @@
         "CDR": 1952
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄长衣",
-      "name_en": "Ice Silk Mystic Arcane Robe",
+      "name": "灵犀霜纨长衣",
+      "name_en": "Frostspun Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -59801,8 +59801,8 @@
         "CDR": 2160
       },
       "effects": [],
-      "name": "九霄丝·铁卫天战袍",
-      "name_en": "Nine-heaven Heaven Vanguard Robe",
+      "name": "铁卫云锦战袍",
+      "name_en": "Cloudweave Vanguard Robe",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -60335,8 +60335,8 @@
         "CDR": 2472
       },
       "effects": [],
-      "name": "九霄丝·羽行天战袍",
-      "name_en": "Nine-heaven Heaven Ranger Robe",
+      "name": "羽行云锦战袍",
+      "name_en": "Cloudweave Ranger Robe",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -60869,8 +60869,8 @@
         "CDR": 2712
       },
       "effects": [],
-      "name": "九霄丝·灵犀天战袍",
-      "name_en": "Nine-heaven Heaven Arcane Robe",
+      "name": "灵犀云锦战袍",
+      "name_en": "Cloudweave Arcane Robe",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -62156,8 +62156,8 @@
         "CDR": 144
       },
       "effects": [],
-      "name": "石墨·青披膊",
-      "name_en": "Graphite Green Pauldrons",
+      "name": "墨沉披膊",
+      "name_en": "Inkvein Pauldrons",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（石墨料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -62670,8 +62670,8 @@
         "CDR": 144
       },
       "effects": [],
-      "name": "石墨·铁卫青披膊",
-      "name_en": "Graphite Green Vanguard Pauldrons",
+      "name": "铁卫墨沉披膊",
+      "name_en": "Inkvein Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（石墨料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -63184,8 +63184,8 @@
         "CDR": 148
       },
       "effects": [],
-      "name": "石墨·羽行青披膊",
-      "name_en": "Graphite Green Ranger Pauldrons",
+      "name": "羽行墨沉披膊",
+      "name_en": "Inkvein Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（石墨料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -63698,8 +63698,8 @@
         "CDR": 164
       },
       "effects": [],
-      "name": "石墨·灵犀青披膊",
-      "name_en": "Graphite Green Arcane Pauldrons",
+      "name": "灵犀墨沉披膊",
+      "name_en": "Inkvein Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（石墨料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -64208,8 +64208,8 @@
         "CDR": 232
       },
       "effects": [],
-      "name": "白云石·铜护肩",
-      "name_en": "Dolomite Copper Pauldrons",
+      "name": "云岩护肩",
+      "name_en": "Cloudstone Pauldrons",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（白云石料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -64722,8 +64722,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "白云石·铁卫铜护肩",
-      "name_en": "Dolomite Copper Vanguard Pauldrons",
+      "name": "铁卫云岩护肩",
+      "name_en": "Cloudstone Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（白云石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -65236,8 +65236,8 @@
         "CDR": 232
       },
       "effects": [],
-      "name": "白云石·羽行铜护肩",
-      "name_en": "Dolomite Copper Ranger Pauldrons",
+      "name": "羽行云岩护肩",
+      "name_en": "Cloudstone Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（白云石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -65750,8 +65750,8 @@
         "CDR": 260
       },
       "effects": [],
-      "name": "白云石·灵犀铜护肩",
-      "name_en": "Dolomite Copper Arcane Pauldrons",
+      "name": "灵犀云岩护肩",
+      "name_en": "Cloudstone Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（白云石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -66268,8 +66268,8 @@
         "CDR": 360
       },
       "effects": [],
-      "name": "蛋白石·铁卫铁披膊",
-      "name_en": "Opal Iron Vanguard Pauldrons",
+      "name": "铁卫虹彩披膊",
+      "name_en": "Iridescent Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛋白石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -66794,8 +66794,8 @@
         "CDR": 368
       },
       "effects": [],
-      "name": "蛋白石·羽行铁披膊",
-      "name_en": "Opal Iron Ranger Pauldrons",
+      "name": "羽行虹彩披膊",
+      "name_en": "Iridescent Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛋白石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -67320,8 +67320,8 @@
         "CDR": 408
       },
       "effects": [],
-      "name": "蛋白石·灵犀铁披膊",
-      "name_en": "Opal Iron Arcane Pauldrons",
+      "name": "灵犀虹彩披膊",
+      "name_en": "Iridescent Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛋白石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -67842,8 +67842,8 @@
         "CDR": 552
       },
       "effects": [],
-      "name": "萤石·钢护肩",
-      "name_en": "Fluorite Steel Pauldrons",
+      "name": "萤光护肩",
+      "name_en": "Glimmer Pauldrons",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（萤石料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -68364,8 +68364,8 @@
         "CDR": 548
       },
       "effects": [],
-      "name": "萤石·铁卫钢护肩",
-      "name_en": "Fluorite Steel Vanguard Pauldrons",
+      "name": "铁卫萤光护肩",
+      "name_en": "Glimmer Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（萤石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -68886,8 +68886,8 @@
         "CDR": 564
       },
       "effects": [],
-      "name": "萤石·羽行钢护肩",
-      "name_en": "Fluorite Steel Ranger Pauldrons",
+      "name": "羽行萤光护肩",
+      "name_en": "Glimmer Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（萤石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -69408,8 +69408,8 @@
         "CDR": 624
       },
       "effects": [],
-      "name": "萤石·灵犀钢护肩",
-      "name_en": "Fluorite Steel Arcane Pauldrons",
+      "name": "灵犀萤光护肩",
+      "name_en": "Glimmer Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（萤石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -69930,8 +69930,8 @@
         "CDR": 800
       },
       "effects": [],
-      "name": "碧玺·银披膊",
-      "name_en": "Tourmaline Silver Pauldrons",
+      "name": "碧霞披膊",
+      "name_en": "Prism Pauldrons",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（碧玺料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -70460,8 +70460,8 @@
         "CDR": 788
       },
       "effects": [],
-      "name": "碧玺·铁卫银披膊",
-      "name_en": "Tourmaline Silver Vanguard Pauldrons",
+      "name": "铁卫碧霞披膊",
+      "name_en": "Prism Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（碧玺料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -70990,8 +70990,8 @@
         "CDR": 812
       },
       "effects": [],
-      "name": "碧玺·羽行银披膊",
-      "name_en": "Tourmaline Silver Ranger Pauldrons",
+      "name": "羽行碧霞披膊",
+      "name_en": "Prism Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（碧玺料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -71520,8 +71520,8 @@
         "CDR": 900
       },
       "effects": [],
-      "name": "碧玺·灵犀银披膊",
-      "name_en": "Tourmaline Silver Arcane Pauldrons",
+      "name": "灵犀碧霞披膊",
+      "name_en": "Prism Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（碧玺料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -72050,8 +72050,8 @@
         "CDR": 1124
       },
       "effects": [],
-      "name": "黑曜石·铁卫鎏护肩",
-      "name_en": "Obsidian Gilded Vanguard Pauldrons",
+      "name": "铁卫曜黑护肩",
+      "name_en": "Nightglass Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黑曜石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -72580,8 +72580,8 @@
         "CDR": 1156
       },
       "effects": [],
-      "name": "黑曜石·羽行鎏护肩",
-      "name_en": "Obsidian Gilded Ranger Pauldrons",
+      "name": "羽行曜黑护肩",
+      "name_en": "Nightglass Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黑曜石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -73110,8 +73110,8 @@
         "CDR": 1280
       },
       "effects": [],
-      "name": "黑曜石·灵犀鎏护肩",
-      "name_en": "Obsidian Gilded Arcane Pauldrons",
+      "name": "灵犀曜黑护肩",
+      "name_en": "Nightglass Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黑曜石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -73632,8 +73632,8 @@
         "CDR": 1572
       },
       "effects": [],
-      "name": "寒玉·玄披膊",
-      "name_en": "Frost Jade Mystic Pauldrons",
+      "name": "凝玉披膊",
+      "name_en": "Rimejade Pauldrons",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（寒玉料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -74154,8 +74154,8 @@
         "CDR": 1556
       },
       "effects": [],
-      "name": "寒玉·铁卫玄披膊",
-      "name_en": "Frost Jade Mystic Vanguard Pauldrons",
+      "name": "铁卫凝玉披膊",
+      "name_en": "Rimejade Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（寒玉料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -74676,8 +74676,8 @@
         "CDR": 1600
       },
       "effects": [],
-      "name": "寒玉·羽行玄披膊",
-      "name_en": "Frost Jade Mystic Ranger Pauldrons",
+      "name": "羽行凝玉披膊",
+      "name_en": "Rimejade Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（寒玉料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -75198,8 +75198,8 @@
         "CDR": 1772
       },
       "effects": [],
-      "name": "寒玉·灵犀玄披膊",
-      "name_en": "Frost Jade Mystic Arcane Pauldrons",
+      "name": "灵犀凝玉披膊",
+      "name_en": "Rimejade Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（寒玉料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -75724,8 +75724,8 @@
         "CDR": 2160
       },
       "effects": [],
-      "name": "太初石·铁卫天护肩",
-      "name_en": "Primordial Heaven Vanguard Pauldrons",
+      "name": "铁卫元初护肩",
+      "name_en": "Primordial Vanguard Pauldrons",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（太初石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -76254,8 +76254,8 @@
         "CDR": 2220
       },
       "effects": [],
-      "name": "太初石·羽行天护肩",
-      "name_en": "Primordial Heaven Ranger Pauldrons",
+      "name": "羽行元初护肩",
+      "name_en": "Primordial Ranger Pauldrons",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（太初石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -76784,8 +76784,8 @@
         "CDR": 2460
       },
       "effects": [],
-      "name": "太初石·灵犀天护肩",
-      "name_en": "Primordial Heaven Arcane Pauldrons",
+      "name": "灵犀元初护肩",
+      "name_en": "Primordial Arcane Pauldrons",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（太初石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -78066,8 +78066,8 @@
         "CDR": 92
       },
       "effects": [],
-      "name": "黄麻·青护手",
-      "name_en": "Jute Green Gloves",
+      "name": "褐织护手",
+      "name_en": "Russet Gloves",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -78579,8 +78579,8 @@
         "CDR": 68
       },
       "effects": [],
-      "name": "黄麻·铁卫青护手",
-      "name_en": "Jute Green Vanguard Gloves",
+      "name": "铁卫褐织护手",
+      "name_en": "Russet Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -79092,8 +79092,8 @@
         "CDR": 64
       },
       "effects": [],
-      "name": "黄麻·羽行青护手",
-      "name_en": "Jute Green Ranger Gloves",
+      "name": "羽行褐织护手",
+      "name_en": "Russet Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -79605,8 +79605,8 @@
         "CDR": 84
       },
       "effects": [],
-      "name": "黄麻·灵犀青护手",
-      "name_en": "Jute Green Arcane Gloves",
+      "name": "灵犀褐织护手",
+      "name_en": "Russet Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -80114,8 +80114,8 @@
         "CDR": 148
       },
       "effects": [],
-      "name": "构皮·铜手套",
-      "name_en": "Kozo Copper Gloves",
+      "name": "素楮手套",
+      "name_en": "Parchment Gloves",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -80627,8 +80627,8 @@
         "CDR": 104
       },
       "effects": [],
-      "name": "构皮·铁卫铜手套",
-      "name_en": "Kozo Copper Vanguard Gloves",
+      "name": "铁卫素楮手套",
+      "name_en": "Parchment Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -81140,8 +81140,8 @@
         "CDR": 104
       },
       "effects": [],
-      "name": "构皮·羽行铜手套",
-      "name_en": "Kozo Copper Ranger Gloves",
+      "name": "羽行素楮手套",
+      "name_en": "Parchment Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -81653,8 +81653,8 @@
         "CDR": 136
       },
       "effects": [],
-      "name": "构皮·灵犀铜手套",
-      "name_en": "Kozo Copper Arcane Gloves",
+      "name": "灵犀素楮手套",
+      "name_en": "Parchment Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -82170,8 +82170,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "剑麻·铁卫铁护手",
-      "name_en": "Sisal Iron Vanguard Gloves",
+      "name": "铁卫锐芒护手",
+      "name_en": "Barbed Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -82695,8 +82695,8 @@
         "CDR": 164
       },
       "effects": [],
-      "name": "剑麻·羽行铁护手",
-      "name_en": "Sisal Iron Ranger Gloves",
+      "name": "羽行锐芒护手",
+      "name_en": "Barbed Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -83220,8 +83220,8 @@
         "CDR": 216
       },
       "effects": [],
-      "name": "剑麻·灵犀铁护手",
-      "name_en": "Sisal Iron Arcane Gloves",
+      "name": "灵犀锐芒护手",
+      "name_en": "Barbed Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -83741,8 +83741,8 @@
         "CDR": 352
       },
       "effects": [],
-      "name": "龙须草·钢手套",
-      "name_en": "Dragon-beard Steel Gloves",
+      "name": "垂露手套",
+      "name_en": "Dewgrass Gloves",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -84266,8 +84266,8 @@
         "CDR": 260
       },
       "effects": [],
-      "name": "龙须草·铁卫钢手套",
-      "name_en": "Dragon-beard Steel Vanguard Gloves",
+      "name": "铁卫垂露手套",
+      "name_en": "Dewgrass Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -84791,8 +84791,8 @@
         "CDR": 252
       },
       "effects": [],
-      "name": "龙须草·羽行钢手套",
-      "name_en": "Dragon-beard Steel Ranger Gloves",
+      "name": "羽行垂露手套",
+      "name_en": "Dewgrass Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -85316,8 +85316,8 @@
         "CDR": 332
       },
       "effects": [],
-      "name": "龙须草·灵犀钢手套",
-      "name_en": "Dragon-beard Steel Arcane Gloves",
+      "name": "灵犀垂露手套",
+      "name_en": "Dewgrass Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -85841,8 +85841,8 @@
         "CDR": 508
       },
       "effects": [],
-      "name": "苘麻·银护手",
-      "name_en": "Qingma Silver Gloves",
+      "name": "素苘护手",
+      "name_en": "Flaxen Gloves",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -86374,8 +86374,8 @@
         "CDR": 372
       },
       "effects": [],
-      "name": "苘麻·铁卫银护手",
-      "name_en": "Qingma Silver Vanguard Gloves",
+      "name": "铁卫素苘护手",
+      "name_en": "Flaxen Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -86907,8 +86907,8 @@
         "CDR": 364
       },
       "effects": [],
-      "name": "苘麻·羽行银护手",
-      "name_en": "Qingma Silver Ranger Gloves",
+      "name": "羽行素苘护手",
+      "name_en": "Flaxen Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -87440,8 +87440,8 @@
         "CDR": 476
       },
       "effects": [],
-      "name": "苘麻·灵犀银护手",
-      "name_en": "Qingma Silver Arcane Gloves",
+      "name": "灵犀素苘护手",
+      "name_en": "Flaxen Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -87973,8 +87973,8 @@
         "CDR": 532
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏手套",
-      "name_en": "Spider Silk Gilded Vanguard Gloves",
+      "name": "铁卫游丝手套",
+      "name_en": "Gossamer Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -88506,8 +88506,8 @@
         "CDR": 520
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏手套",
-      "name_en": "Spider Silk Gilded Ranger Gloves",
+      "name": "羽行游丝手套",
+      "name_en": "Gossamer Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -89039,8 +89039,8 @@
         "CDR": 680
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏手套",
-      "name_en": "Spider Silk Gilded Arcane Gloves",
+      "name": "灵犀游丝手套",
+      "name_en": "Gossamer Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -89564,8 +89564,8 @@
         "CDR": 1000
       },
       "effects": [],
-      "name": "冰蚕丝·玄护手",
-      "name_en": "Ice Silk Mystic Gloves",
+      "name": "霜纨护手",
+      "name_en": "Frostspun Gloves",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -90089,8 +90089,8 @@
         "CDR": 736
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄护手",
-      "name_en": "Ice Silk Mystic Vanguard Gloves",
+      "name": "铁卫霜纨护手",
+      "name_en": "Frostspun Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -90614,8 +90614,8 @@
         "CDR": 720
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄护手",
-      "name_en": "Ice Silk Mystic Ranger Gloves",
+      "name": "羽行霜纨护手",
+      "name_en": "Frostspun Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -91139,8 +91139,8 @@
         "CDR": 940
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄护手",
-      "name_en": "Ice Silk Mystic Arcane Gloves",
+      "name": "灵犀霜纨护手",
+      "name_en": "Frostspun Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -91668,8 +91668,8 @@
         "CDR": 1020
       },
       "effects": [],
-      "name": "九霄丝·铁卫天手套",
-      "name_en": "Nine-heaven Heaven Vanguard Gloves",
+      "name": "铁卫云锦手套",
+      "name_en": "Cloudweave Vanguard Gloves",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -92201,8 +92201,8 @@
         "CDR": 1000
       },
       "effects": [],
-      "name": "九霄丝·羽行天手套",
-      "name_en": "Nine-heaven Heaven Ranger Gloves",
+      "name": "羽行云锦手套",
+      "name_en": "Cloudweave Ranger Gloves",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -92734,8 +92734,8 @@
         "CDR": 1308
       },
       "effects": [],
-      "name": "九霄丝·灵犀天手套",
-      "name_en": "Nine-heaven Heaven Arcane Gloves",
+      "name": "灵犀云锦手套",
+      "name_en": "Cloudweave Arcane Gloves",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -94021,8 +94021,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "黄麻·青束带",
-      "name_en": "Jute Green Belt",
+      "name": "褐织束带",
+      "name_en": "Russet Belt",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -94535,8 +94535,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "黄麻·铁卫青束带",
-      "name_en": "Jute Green Vanguard Belt",
+      "name": "铁卫褐织束带",
+      "name_en": "Russet Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -95049,8 +95049,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "黄麻·羽行青束带",
-      "name_en": "Jute Green Ranger Belt",
+      "name": "羽行褐织束带",
+      "name_en": "Russet Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -95563,8 +95563,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "黄麻·灵犀青束带",
-      "name_en": "Jute Green Arcane Belt",
+      "name": "灵犀褐织束带",
+      "name_en": "Russet Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -96073,8 +96073,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "构皮·铜腰带",
-      "name_en": "Kozo Copper Belt",
+      "name": "素楮腰带",
+      "name_en": "Parchment Belt",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -96587,8 +96587,8 @@
         "CDR": 268
       },
       "effects": [],
-      "name": "构皮·铁卫铜腰带",
-      "name_en": "Kozo Copper Vanguard Belt",
+      "name": "铁卫素楮腰带",
+      "name_en": "Parchment Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -97101,8 +97101,8 @@
         "CDR": 268
       },
       "effects": [],
-      "name": "构皮·羽行铜腰带",
-      "name_en": "Kozo Copper Ranger Belt",
+      "name": "羽行素楮腰带",
+      "name_en": "Parchment Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -97615,8 +97615,8 @@
         "CDR": 268
       },
       "effects": [],
-      "name": "构皮·灵犀铜腰带",
-      "name_en": "Kozo Copper Arcane Belt",
+      "name": "灵犀素楮腰带",
+      "name_en": "Parchment Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -98133,8 +98133,8 @@
         "CDR": 420
       },
       "effects": [],
-      "name": "剑麻·铁卫铁束带",
-      "name_en": "Sisal Iron Vanguard Belt",
+      "name": "铁卫锐芒束带",
+      "name_en": "Barbed Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -98659,8 +98659,8 @@
         "CDR": 420
       },
       "effects": [],
-      "name": "剑麻·羽行铁束带",
-      "name_en": "Sisal Iron Ranger Belt",
+      "name": "羽行锐芒束带",
+      "name_en": "Barbed Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -99185,8 +99185,8 @@
         "CDR": 420
       },
       "effects": [],
-      "name": "剑麻·灵犀铁束带",
-      "name_en": "Sisal Iron Arcane Belt",
+      "name": "灵犀锐芒束带",
+      "name_en": "Barbed Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -99707,8 +99707,8 @@
         "CDR": 448
       },
       "effects": [],
-      "name": "龙须草·钢腰带",
-      "name_en": "Dragon-beard Steel Belt",
+      "name": "垂露腰带",
+      "name_en": "Dewgrass Belt",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -100233,8 +100233,8 @@
         "CDR": 640
       },
       "effects": [],
-      "name": "龙须草·铁卫钢腰带",
-      "name_en": "Dragon-beard Steel Vanguard Belt",
+      "name": "铁卫垂露腰带",
+      "name_en": "Dewgrass Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -100759,8 +100759,8 @@
         "CDR": 640
       },
       "effects": [],
-      "name": "龙须草·羽行钢腰带",
-      "name_en": "Dragon-beard Steel Ranger Belt",
+      "name": "羽行垂露腰带",
+      "name_en": "Dewgrass Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -101285,8 +101285,8 @@
         "CDR": 640
       },
       "effects": [],
-      "name": "龙须草·灵犀钢腰带",
-      "name_en": "Dragon-beard Steel Arcane Belt",
+      "name": "灵犀垂露腰带",
+      "name_en": "Dewgrass Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -101811,8 +101811,8 @@
         "CDR": 652
       },
       "effects": [],
-      "name": "苘麻·银束带",
-      "name_en": "Qingma Silver Belt",
+      "name": "素苘束带",
+      "name_en": "Flaxen Belt",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -102345,8 +102345,8 @@
         "CDR": 928
       },
       "effects": [],
-      "name": "苘麻·铁卫银束带",
-      "name_en": "Qingma Silver Vanguard Belt",
+      "name": "铁卫素苘束带",
+      "name_en": "Flaxen Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -102879,8 +102879,8 @@
         "CDR": 928
       },
       "effects": [],
-      "name": "苘麻·羽行银束带",
-      "name_en": "Qingma Silver Ranger Belt",
+      "name": "羽行素苘束带",
+      "name_en": "Flaxen Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -103413,8 +103413,8 @@
         "CDR": 928
       },
       "effects": [],
-      "name": "苘麻·灵犀银束带",
-      "name_en": "Qingma Silver Arcane Belt",
+      "name": "灵犀素苘束带",
+      "name_en": "Flaxen Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -103947,8 +103947,8 @@
         "CDR": 1320
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏腰带",
-      "name_en": "Spider Silk Gilded Vanguard Belt",
+      "name": "铁卫游丝腰带",
+      "name_en": "Gossamer Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -104481,8 +104481,8 @@
         "CDR": 1320
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏腰带",
-      "name_en": "Spider Silk Gilded Ranger Belt",
+      "name": "羽行游丝腰带",
+      "name_en": "Gossamer Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -105015,8 +105015,8 @@
         "CDR": 1320
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏腰带",
-      "name_en": "Spider Silk Gilded Arcane Belt",
+      "name": "灵犀游丝腰带",
+      "name_en": "Gossamer Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -105541,8 +105541,8 @@
         "CDR": 1280
       },
       "effects": [],
-      "name": "冰蚕丝·玄束带",
-      "name_en": "Ice Silk Mystic Belt",
+      "name": "霜纨束带",
+      "name_en": "Frostspun Belt",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -106067,8 +106067,8 @@
         "CDR": 1828
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄束带",
-      "name_en": "Ice Silk Mystic Vanguard Belt",
+      "name": "铁卫霜纨束带",
+      "name_en": "Frostspun Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -106593,8 +106593,8 @@
         "CDR": 1828
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄束带",
-      "name_en": "Ice Silk Mystic Ranger Belt",
+      "name": "羽行霜纨束带",
+      "name_en": "Frostspun Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -107119,8 +107119,8 @@
         "CDR": 1828
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄束带",
-      "name_en": "Ice Silk Mystic Arcane Belt",
+      "name": "灵犀霜纨束带",
+      "name_en": "Frostspun Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -107649,8 +107649,8 @@
         "CDR": 2536
       },
       "effects": [],
-      "name": "九霄丝·铁卫天腰带",
-      "name_en": "Nine-heaven Heaven Vanguard Belt",
+      "name": "铁卫云锦腰带",
+      "name_en": "Cloudweave Vanguard Belt",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -108183,8 +108183,8 @@
         "CDR": 2536
       },
       "effects": [],
-      "name": "九霄丝·羽行天腰带",
-      "name_en": "Nine-heaven Heaven Ranger Belt",
+      "name": "羽行云锦腰带",
+      "name_en": "Cloudweave Ranger Belt",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -108717,8 +108717,8 @@
         "CDR": 2536
       },
       "effects": [],
-      "name": "九霄丝·灵犀天腰带",
-      "name_en": "Nine-heaven Heaven Arcane Belt",
+      "name": "灵犀云锦腰带",
+      "name_en": "Cloudweave Arcane Belt",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -110003,8 +110003,8 @@
         "CDR": 84
       },
       "effects": [],
-      "name": "黄麻·青行靴",
-      "name_en": "Jute Green Boots",
+      "name": "褐织行靴",
+      "name_en": "Russet Boots",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -110516,8 +110516,8 @@
         "CDR": 136
       },
       "effects": [],
-      "name": "黄麻·铁卫青行靴",
-      "name_en": "Jute Green Vanguard Boots",
+      "name": "铁卫褐织行靴",
+      "name_en": "Russet Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -111029,8 +111029,8 @@
         "CDR": 136
       },
       "effects": [],
-      "name": "黄麻·羽行青行靴",
-      "name_en": "Jute Green Ranger Boots",
+      "name": "羽行褐织行靴",
+      "name_en": "Russet Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -111542,8 +111542,8 @@
         "CDR": 136
       },
       "effects": [],
-      "name": "黄麻·灵犀青行靴",
-      "name_en": "Jute Green Arcane Boots",
+      "name": "灵犀褐织行靴",
+      "name_en": "Russet Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -112051,8 +112051,8 @@
         "CDR": 136
       },
       "effects": [],
-      "name": "构皮·铜软靴",
-      "name_en": "Kozo Copper Boots",
+      "name": "素楮软靴",
+      "name_en": "Parchment Boots",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -112564,8 +112564,8 @@
         "CDR": 216
       },
       "effects": [],
-      "name": "构皮·铁卫铜软靴",
-      "name_en": "Kozo Copper Vanguard Boots",
+      "name": "铁卫素楮软靴",
+      "name_en": "Parchment Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -113077,8 +113077,8 @@
         "CDR": 216
       },
       "effects": [],
-      "name": "构皮·羽行铜软靴",
-      "name_en": "Kozo Copper Ranger Boots",
+      "name": "羽行素楮软靴",
+      "name_en": "Parchment Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -113590,8 +113590,8 @@
         "CDR": 216
       },
       "effects": [],
-      "name": "构皮·灵犀铜软靴",
-      "name_en": "Kozo Copper Arcane Boots",
+      "name": "灵犀素楮软靴",
+      "name_en": "Parchment Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -114107,8 +114107,8 @@
         "CDR": 344
       },
       "effects": [],
-      "name": "剑麻·铁卫铁行靴",
-      "name_en": "Sisal Iron Vanguard Boots",
+      "name": "铁卫锐芒行靴",
+      "name_en": "Barbed Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -114632,8 +114632,8 @@
         "CDR": 344
       },
       "effects": [],
-      "name": "剑麻·羽行铁行靴",
-      "name_en": "Sisal Iron Ranger Boots",
+      "name": "羽行锐芒行靴",
+      "name_en": "Barbed Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -115157,8 +115157,8 @@
         "CDR": 344
       },
       "effects": [],
-      "name": "剑麻·灵犀铁行靴",
-      "name_en": "Sisal Iron Arcane Boots",
+      "name": "灵犀锐芒行靴",
+      "name_en": "Barbed Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -115678,8 +115678,8 @@
         "CDR": 328
       },
       "effects": [],
-      "name": "龙须草·钢软靴",
-      "name_en": "Dragon-beard Steel Boots",
+      "name": "垂露软靴",
+      "name_en": "Dewgrass Boots",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -116203,8 +116203,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "龙须草·铁卫钢软靴",
-      "name_en": "Dragon-beard Steel Vanguard Boots",
+      "name": "铁卫垂露软靴",
+      "name_en": "Dewgrass Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -116728,8 +116728,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "龙须草·羽行钢软靴",
-      "name_en": "Dragon-beard Steel Ranger Boots",
+      "name": "羽行垂露软靴",
+      "name_en": "Dewgrass Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -117253,8 +117253,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "龙须草·灵犀钢软靴",
-      "name_en": "Dragon-beard Steel Arcane Boots",
+      "name": "灵犀垂露软靴",
+      "name_en": "Dewgrass Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -117778,8 +117778,8 @@
         "CDR": 476
       },
       "effects": [],
-      "name": "苘麻·银行靴",
-      "name_en": "Qingma Silver Boots",
+      "name": "素苘行靴",
+      "name_en": "Flaxen Boots",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -118311,8 +118311,8 @@
         "CDR": 756
       },
       "effects": [],
-      "name": "苘麻·铁卫银行靴",
-      "name_en": "Qingma Silver Vanguard Boots",
+      "name": "铁卫素苘行靴",
+      "name_en": "Flaxen Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -118844,8 +118844,8 @@
         "CDR": 756
       },
       "effects": [],
-      "name": "苘麻·羽行银行靴",
-      "name_en": "Qingma Silver Ranger Boots",
+      "name": "羽行素苘行靴",
+      "name_en": "Flaxen Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -119377,8 +119377,8 @@
         "CDR": 756
       },
       "effects": [],
-      "name": "苘麻·灵犀银行靴",
-      "name_en": "Qingma Silver Arcane Boots",
+      "name": "灵犀素苘行靴",
+      "name_en": "Flaxen Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -119910,8 +119910,8 @@
         "CDR": 1072
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏软靴",
-      "name_en": "Spider Silk Gilded Vanguard Boots",
+      "name": "铁卫游丝软靴",
+      "name_en": "Gossamer Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -120443,8 +120443,8 @@
         "CDR": 1072
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏软靴",
-      "name_en": "Spider Silk Gilded Ranger Boots",
+      "name": "羽行游丝软靴",
+      "name_en": "Gossamer Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -120976,8 +120976,8 @@
         "CDR": 1072
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏软靴",
-      "name_en": "Spider Silk Gilded Arcane Boots",
+      "name": "灵犀游丝软靴",
+      "name_en": "Gossamer Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -121501,8 +121501,8 @@
         "CDR": 940
       },
       "effects": [],
-      "name": "冰蚕丝·玄行靴",
-      "name_en": "Ice Silk Mystic Boots",
+      "name": "霜纨行靴",
+      "name_en": "Frostspun Boots",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -122026,8 +122026,8 @@
         "CDR": 1484
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄行靴",
-      "name_en": "Ice Silk Mystic Vanguard Boots",
+      "name": "铁卫霜纨行靴",
+      "name_en": "Frostspun Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -122551,8 +122551,8 @@
         "CDR": 1484
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄行靴",
-      "name_en": "Ice Silk Mystic Ranger Boots",
+      "name": "羽行霜纨行靴",
+      "name_en": "Frostspun Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -123076,8 +123076,8 @@
         "CDR": 1484
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄行靴",
-      "name_en": "Ice Silk Mystic Arcane Boots",
+      "name": "灵犀霜纨行靴",
+      "name_en": "Frostspun Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -123605,8 +123605,8 @@
         "CDR": 2064
       },
       "effects": [],
-      "name": "九霄丝·铁卫天软靴",
-      "name_en": "Nine-heaven Heaven Vanguard Boots",
+      "name": "铁卫云锦软靴",
+      "name_en": "Cloudweave Vanguard Boots",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -124138,8 +124138,8 @@
         "CDR": 2064
       },
       "effects": [],
-      "name": "九霄丝·羽行天软靴",
-      "name_en": "Nine-heaven Heaven Ranger Boots",
+      "name": "羽行云锦软靴",
+      "name_en": "Cloudweave Ranger Boots",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -124671,8 +124671,8 @@
         "CDR": 2064
       },
       "effects": [],
-      "name": "九霄丝·灵犀天软靴",
-      "name_en": "Nine-heaven Heaven Arcane Boots",
+      "name": "灵犀云锦软靴",
+      "name_en": "Cloudweave Arcane Boots",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -125958,8 +125958,8 @@
         "CDR": 60
       },
       "effects": [],
-      "name": "黄麻·青斗篷",
-      "name_en": "Jute Green Cloak",
+      "name": "褐织斗篷",
+      "name_en": "Russet Cloak",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（黄麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -126472,8 +126472,8 @@
         "CDR": 108
       },
       "effects": [],
-      "name": "黄麻·铁卫青斗篷",
-      "name_en": "Jute Green Vanguard Cloak",
+      "name": "铁卫褐织斗篷",
+      "name_en": "Russet Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黄麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -126986,8 +126986,8 @@
         "CDR": 108
       },
       "effects": [],
-      "name": "黄麻·羽行青斗篷",
-      "name_en": "Jute Green Ranger Cloak",
+      "name": "羽行褐织斗篷",
+      "name_en": "Russet Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黄麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -127499,8 +127499,8 @@
         "CDR": 88
       },
       "effects": [],
-      "name": "黄麻·灵犀青斗篷",
-      "name_en": "Jute Green Arcane Cloak",
+      "name": "灵犀褐织斗篷",
+      "name_en": "Russet Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黄麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -128009,8 +128009,8 @@
         "CDR": 92
       },
       "effects": [],
-      "name": "构皮·铜披风",
-      "name_en": "Kozo Copper Cloak",
+      "name": "素楮披风",
+      "name_en": "Parchment Cloak",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（构皮料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -128523,8 +128523,8 @@
         "CDR": 172
       },
       "effects": [],
-      "name": "构皮·铁卫铜披风",
-      "name_en": "Kozo Copper Vanguard Cloak",
+      "name": "铁卫素楮披风",
+      "name_en": "Parchment Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（构皮料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -129037,8 +129037,8 @@
         "CDR": 172
       },
       "effects": [],
-      "name": "构皮·羽行铜披风",
-      "name_en": "Kozo Copper Ranger Cloak",
+      "name": "羽行素楮披风",
+      "name_en": "Parchment Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（构皮料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -129550,8 +129550,8 @@
         "CDR": 140
       },
       "effects": [],
-      "name": "构皮·灵犀铜披风",
-      "name_en": "Kozo Copper Arcane Cloak",
+      "name": "灵犀素楮披风",
+      "name_en": "Parchment Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（构皮料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -130068,8 +130068,8 @@
         "CDR": 276
       },
       "effects": [],
-      "name": "剑麻·铁卫铁斗篷",
-      "name_en": "Sisal Iron Vanguard Cloak",
+      "name": "铁卫锐芒斗篷",
+      "name_en": "Barbed Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（剑麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -130594,8 +130594,8 @@
         "CDR": 276
       },
       "effects": [],
-      "name": "剑麻·羽行铁斗篷",
-      "name_en": "Sisal Iron Ranger Cloak",
+      "name": "羽行锐芒斗篷",
+      "name_en": "Barbed Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（剑麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -131119,8 +131119,8 @@
         "CDR": 220
       },
       "effects": [],
-      "name": "剑麻·灵犀铁斗篷",
-      "name_en": "Sisal Iron Arcane Cloak",
+      "name": "灵犀锐芒斗篷",
+      "name_en": "Barbed Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（剑麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -131641,8 +131641,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "龙须草·钢披风",
-      "name_en": "Dragon-beard Steel Cloak",
+      "name": "垂露披风",
+      "name_en": "Dewgrass Cloak",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（龙须草料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -132167,8 +132167,8 @@
         "CDR": 420
       },
       "effects": [],
-      "name": "龙须草·铁卫钢披风",
-      "name_en": "Dragon-beard Steel Vanguard Cloak",
+      "name": "铁卫垂露披风",
+      "name_en": "Dewgrass Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（龙须草料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -132693,8 +132693,8 @@
         "CDR": 420
       },
       "effects": [],
-      "name": "龙须草·羽行钢披风",
-      "name_en": "Dragon-beard Steel Ranger Cloak",
+      "name": "羽行垂露披风",
+      "name_en": "Dewgrass Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（龙须草料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -133218,8 +133218,8 @@
         "CDR": 336
       },
       "effects": [],
-      "name": "龙须草·灵犀钢披风",
-      "name_en": "Dragon-beard Steel Arcane Cloak",
+      "name": "灵犀垂露披风",
+      "name_en": "Dewgrass Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（龙须草料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -133744,8 +133744,8 @@
         "CDR": 328
       },
       "effects": [],
-      "name": "苘麻·银斗篷",
-      "name_en": "Qingma Silver Cloak",
+      "name": "素苘斗篷",
+      "name_en": "Flaxen Cloak",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（苘麻料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -134278,8 +134278,8 @@
         "CDR": 604
       },
       "effects": [],
-      "name": "苘麻·铁卫银斗篷",
-      "name_en": "Qingma Silver Vanguard Cloak",
+      "name": "铁卫素苘斗篷",
+      "name_en": "Flaxen Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（苘麻料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -134812,8 +134812,8 @@
         "CDR": 604
       },
       "effects": [],
-      "name": "苘麻·羽行银斗篷",
-      "name_en": "Qingma Silver Ranger Cloak",
+      "name": "羽行素苘斗篷",
+      "name_en": "Flaxen Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（苘麻料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -135345,8 +135345,8 @@
         "CDR": 488
       },
       "effects": [],
-      "name": "苘麻·灵犀银斗篷",
-      "name_en": "Qingma Silver Arcane Cloak",
+      "name": "灵犀素苘斗篷",
+      "name_en": "Flaxen Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（苘麻料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -135879,8 +135879,8 @@
         "CDR": 860
       },
       "effects": [],
-      "name": "蛛丝·铁卫鎏披风",
-      "name_en": "Spider Silk Gilded Vanguard Cloak",
+      "name": "铁卫游丝披风",
+      "name_en": "Gossamer Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛛丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -136413,8 +136413,8 @@
         "CDR": 860
       },
       "effects": [],
-      "name": "蛛丝·羽行鎏披风",
-      "name_en": "Spider Silk Gilded Ranger Cloak",
+      "name": "羽行游丝披风",
+      "name_en": "Gossamer Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛛丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -136946,8 +136946,8 @@
         "CDR": 692
       },
       "effects": [],
-      "name": "蛛丝·灵犀鎏披风",
-      "name_en": "Spider Silk Gilded Arcane Cloak",
+      "name": "灵犀游丝披风",
+      "name_en": "Gossamer Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛛丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -137472,8 +137472,8 @@
         "CDR": 648
       },
       "effects": [],
-      "name": "冰蚕丝·玄斗篷",
-      "name_en": "Ice Silk Mystic Cloak",
+      "name": "霜纨斗篷",
+      "name_en": "Frostspun Cloak",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -137998,8 +137998,8 @@
         "CDR": 1192
       },
       "effects": [],
-      "name": "冰蚕丝·铁卫玄斗篷",
-      "name_en": "Ice Silk Mystic Vanguard Cloak",
+      "name": "铁卫霜纨斗篷",
+      "name_en": "Frostspun Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -138524,8 +138524,8 @@
         "CDR": 1192
       },
       "effects": [],
-      "name": "冰蚕丝·羽行玄斗篷",
-      "name_en": "Ice Silk Mystic Ranger Cloak",
+      "name": "羽行霜纨斗篷",
+      "name_en": "Frostspun Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -139049,8 +139049,8 @@
         "CDR": 960
       },
       "effects": [],
-      "name": "冰蚕丝·灵犀玄斗篷",
-      "name_en": "Ice Silk Mystic Arcane Cloak",
+      "name": "灵犀霜纨斗篷",
+      "name_en": "Frostspun Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（冰蚕丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -139579,8 +139579,8 @@
         "CDR": 1656
       },
       "effects": [],
-      "name": "九霄丝·铁卫天披风",
-      "name_en": "Nine-heaven Heaven Vanguard Cloak",
+      "name": "铁卫云锦披风",
+      "name_en": "Cloudweave Vanguard Cloak",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（九霄丝料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -140113,8 +140113,8 @@
         "CDR": 1656
       },
       "effects": [],
-      "name": "九霄丝·羽行天披风",
-      "name_en": "Nine-heaven Heaven Ranger Cloak",
+      "name": "羽行云锦披风",
+      "name_en": "Cloudweave Ranger Cloak",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（九霄丝料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -140646,8 +140646,8 @@
         "CDR": 1332
       },
       "effects": [],
-      "name": "九霄丝·灵犀天披风",
-      "name_en": "Nine-heaven Heaven Arcane Cloak",
+      "name": "灵犀云锦披风",
+      "name_en": "Cloudweave Arcane Cloak",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（九霄丝料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -141933,8 +141933,8 @@
         "CDR": 20
       },
       "effects": [],
-      "name": "石墨·青颈饰",
-      "name_en": "Graphite Green Necklace",
+      "name": "墨沉颈饰",
+      "name_en": "Inkvein Necklace",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（石墨料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -142447,8 +142447,8 @@
         "CDR": 72
       },
       "effects": [],
-      "name": "石墨·铁卫青颈饰",
-      "name_en": "Graphite Green Vanguard Necklace",
+      "name": "铁卫墨沉颈饰",
+      "name_en": "Inkvein Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（石墨料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -142961,8 +142961,8 @@
         "CDR": 72
       },
       "effects": [],
-      "name": "石墨·羽行青颈饰",
-      "name_en": "Graphite Green Ranger Necklace",
+      "name": "羽行墨沉颈饰",
+      "name_en": "Inkvein Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（石墨料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -143475,8 +143475,8 @@
         "CDR": 72
       },
       "effects": [],
-      "name": "石墨·灵犀青颈饰",
-      "name_en": "Graphite Green Arcane Necklace",
+      "name": "灵犀墨沉颈饰",
+      "name_en": "Inkvein Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（石墨料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -143985,8 +143985,8 @@
         "CDR": 32
       },
       "effects": [],
-      "name": "白云石·铜项链",
-      "name_en": "Dolomite Copper Necklace",
+      "name": "云岩项链",
+      "name_en": "Cloudstone Necklace",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（白云石料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -144499,8 +144499,8 @@
         "CDR": 112
       },
       "effects": [],
-      "name": "白云石·铁卫铜项链",
-      "name_en": "Dolomite Copper Vanguard Necklace",
+      "name": "铁卫云岩项链",
+      "name_en": "Cloudstone Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（白云石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -145013,8 +145013,8 @@
         "CDR": 112
       },
       "effects": [],
-      "name": "白云石·羽行铜项链",
-      "name_en": "Dolomite Copper Ranger Necklace",
+      "name": "羽行云岩项链",
+      "name_en": "Cloudstone Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（白云石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -145527,8 +145527,8 @@
         "CDR": 112
       },
       "effects": [],
-      "name": "白云石·灵犀铜项链",
-      "name_en": "Dolomite Copper Arcane Necklace",
+      "name": "灵犀云岩项链",
+      "name_en": "Cloudstone Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（白云石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -146045,8 +146045,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "蛋白石·铁卫铁颈饰",
-      "name_en": "Opal Iron Vanguard Necklace",
+      "name": "铁卫虹彩颈饰",
+      "name_en": "Iridescent Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛋白石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -146571,8 +146571,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "蛋白石·羽行铁颈饰",
-      "name_en": "Opal Iron Ranger Necklace",
+      "name": "羽行虹彩颈饰",
+      "name_en": "Iridescent Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛋白石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -147097,8 +147097,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "蛋白石·灵犀铁颈饰",
-      "name_en": "Opal Iron Arcane Necklace",
+      "name": "灵犀虹彩颈饰",
+      "name_en": "Iridescent Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛋白石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -147619,8 +147619,8 @@
         "CDR": 84
       },
       "effects": [],
-      "name": "萤石·钢项链",
-      "name_en": "Fluorite Steel Necklace",
+      "name": "萤光项链",
+      "name_en": "Glimmer Necklace",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（萤石料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -148141,8 +148141,8 @@
         "CDR": 276
       },
       "effects": [],
-      "name": "萤石·铁卫钢项链",
-      "name_en": "Fluorite Steel Vanguard Necklace",
+      "name": "铁卫萤光项链",
+      "name_en": "Glimmer Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（萤石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -148663,8 +148663,8 @@
         "CDR": 276
       },
       "effects": [],
-      "name": "萤石·羽行钢项链",
-      "name_en": "Fluorite Steel Ranger Necklace",
+      "name": "羽行萤光项链",
+      "name_en": "Glimmer Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（萤石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -149185,8 +149185,8 @@
         "CDR": 276
       },
       "effects": [],
-      "name": "萤石·灵犀钢项链",
-      "name_en": "Fluorite Steel Arcane Necklace",
+      "name": "灵犀萤光项链",
+      "name_en": "Glimmer Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（萤石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -149707,8 +149707,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "碧玺·银颈饰",
-      "name_en": "Tourmaline Silver Necklace",
+      "name": "碧霞颈饰",
+      "name_en": "Prism Necklace",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（碧玺料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -150237,8 +150237,8 @@
         "CDR": 396
       },
       "effects": [],
-      "name": "碧玺·铁卫银颈饰",
-      "name_en": "Tourmaline Silver Vanguard Necklace",
+      "name": "铁卫碧霞颈饰",
+      "name_en": "Prism Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（碧玺料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -150767,8 +150767,8 @@
         "CDR": 396
       },
       "effects": [],
-      "name": "碧玺·羽行银颈饰",
-      "name_en": "Tourmaline Silver Ranger Necklace",
+      "name": "羽行碧霞颈饰",
+      "name_en": "Prism Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（碧玺料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -151297,8 +151297,8 @@
         "CDR": 396
       },
       "effects": [],
-      "name": "碧玺·灵犀银颈饰",
-      "name_en": "Tourmaline Silver Arcane Necklace",
+      "name": "灵犀碧霞颈饰",
+      "name_en": "Prism Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（碧玺料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -151827,8 +151827,8 @@
         "CDR": 564
       },
       "effects": [],
-      "name": "黑曜石·铁卫鎏项链",
-      "name_en": "Obsidian Gilded Vanguard Necklace",
+      "name": "铁卫曜黑项链",
+      "name_en": "Nightglass Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黑曜石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -152357,8 +152357,8 @@
         "CDR": 564
       },
       "effects": [],
-      "name": "黑曜石·羽行鎏项链",
-      "name_en": "Obsidian Gilded Ranger Necklace",
+      "name": "羽行曜黑项链",
+      "name_en": "Nightglass Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黑曜石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -152887,8 +152887,8 @@
         "CDR": 564
       },
       "effects": [],
-      "name": "黑曜石·灵犀鎏项链",
-      "name_en": "Obsidian Gilded Arcane Necklace",
+      "name": "灵犀曜黑项链",
+      "name_en": "Nightglass Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黑曜石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -153409,8 +153409,8 @@
         "CDR": 236
       },
       "effects": [],
-      "name": "寒玉·玄颈饰",
-      "name_en": "Frost Jade Mystic Necklace",
+      "name": "凝玉颈饰",
+      "name_en": "Rimejade Necklace",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（寒玉料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -153931,8 +153931,8 @@
         "CDR": 784
       },
       "effects": [],
-      "name": "寒玉·铁卫玄颈饰",
-      "name_en": "Frost Jade Mystic Vanguard Necklace",
+      "name": "铁卫凝玉颈饰",
+      "name_en": "Rimejade Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（寒玉料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -154453,8 +154453,8 @@
         "CDR": 784
       },
       "effects": [],
-      "name": "寒玉·羽行玄颈饰",
-      "name_en": "Frost Jade Mystic Ranger Necklace",
+      "name": "羽行凝玉颈饰",
+      "name_en": "Rimejade Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（寒玉料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -154975,8 +154975,8 @@
         "CDR": 784
       },
       "effects": [],
-      "name": "寒玉·灵犀玄颈饰",
-      "name_en": "Frost Jade Mystic Arcane Necklace",
+      "name": "灵犀凝玉颈饰",
+      "name_en": "Rimejade Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（寒玉料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -155501,8 +155501,8 @@
         "CDR": 1088
       },
       "effects": [],
-      "name": "太初石·铁卫天项链",
-      "name_en": "Primordial Heaven Vanguard Necklace",
+      "name": "铁卫元初项链",
+      "name_en": "Primordial Vanguard Necklace",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（太初石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -156031,8 +156031,8 @@
         "CDR": 1088
       },
       "effects": [],
-      "name": "太初石·羽行天项链",
-      "name_en": "Primordial Heaven Ranger Necklace",
+      "name": "羽行元初项链",
+      "name_en": "Primordial Ranger Necklace",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（太初石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -156561,8 +156561,8 @@
         "CDR": 1088
       },
       "effects": [],
-      "name": "太初石·灵犀天项链",
-      "name_en": "Primordial Heaven Arcane Necklace",
+      "name": "灵犀元初项链",
+      "name_en": "Primordial Arcane Necklace",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（太初石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -157844,8 +157844,8 @@
         "CDR": 32
       },
       "effects": [],
-      "name": "枣木·青腕绳",
-      "name_en": "Jujube Green Wristbands",
+      "name": "赤枣腕绳",
+      "name_en": "Cinnabar Wristbands",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（枣木料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -158361,8 +158361,8 @@
         "CDR": 80
       },
       "effects": [],
-      "name": "枣木·铁卫青腕绳",
-      "name_en": "Jujube Green Vanguard Wristbands",
+      "name": "铁卫赤枣腕绳",
+      "name_en": "Cinnabar Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（枣木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -158878,8 +158878,8 @@
         "CDR": 80
       },
       "effects": [],
-      "name": "枣木·羽行青腕绳",
-      "name_en": "Jujube Green Ranger Wristbands",
+      "name": "羽行赤枣腕绳",
+      "name_en": "Cinnabar Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（枣木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -159395,8 +159395,8 @@
         "CDR": 80
       },
       "effects": [],
-      "name": "枣木·灵犀青腕绳",
-      "name_en": "Jujube Green Arcane Wristbands",
+      "name": "灵犀赤枣腕绳",
+      "name_en": "Cinnabar Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（枣木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -159908,8 +159908,8 @@
         "CDR": 52
       },
       "effects": [],
-      "name": "柏木·铜护腕",
-      "name_en": "Cypress Copper Wristbands",
+      "name": "苍柏护腕",
+      "name_en": "Evergreen Wristbands",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（柏木料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -160421,8 +160421,8 @@
         "CDR": 132
       },
       "effects": [],
-      "name": "柏木·铁卫铜护腕",
-      "name_en": "Cypress Copper Vanguard Wristbands",
+      "name": "铁卫苍柏护腕",
+      "name_en": "Evergreen Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（柏木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -160934,8 +160934,8 @@
         "CDR": 132
       },
       "effects": [],
-      "name": "柏木·羽行铜护腕",
-      "name_en": "Cypress Copper Ranger Wristbands",
+      "name": "羽行苍柏护腕",
+      "name_en": "Evergreen Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（柏木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -161447,8 +161447,8 @@
         "CDR": 132
       },
       "effects": [],
-      "name": "柏木·灵犀铜护腕",
-      "name_en": "Cypress Copper Arcane Wristbands",
+      "name": "灵犀苍柏护腕",
+      "name_en": "Evergreen Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（柏木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -161964,8 +161964,8 @@
         "CDR": 204
       },
       "effects": [],
-      "name": "楠木·铁卫铁腕绳",
-      "name_en": "Nanmu Iron Vanguard Wristbands",
+      "name": "铁卫温楠腕绳",
+      "name_en": "Warmgrain Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（楠木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -162485,8 +162485,8 @@
         "CDR": 204
       },
       "effects": [],
-      "name": "楠木·羽行铁腕绳",
-      "name_en": "Nanmu Iron Ranger Wristbands",
+      "name": "羽行温楠腕绳",
+      "name_en": "Warmgrain Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（楠木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -163006,8 +163006,8 @@
         "CDR": 204
       },
       "effects": [],
-      "name": "楠木·灵犀铁腕绳",
-      "name_en": "Nanmu Iron Arcane Wristbands",
+      "name": "灵犀温楠腕绳",
+      "name_en": "Warmgrain Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（楠木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -163523,8 +163523,8 @@
         "CDR": 124
       },
       "effects": [],
-      "name": "银杏·钢护腕",
-      "name_en": "Ginkgo Steel Wristbands",
+      "name": "秋杏护腕",
+      "name_en": "Aureate Wristbands",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（银杏料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -164044,8 +164044,8 @@
         "CDR": 316
       },
       "effects": [],
-      "name": "银杏·铁卫钢护腕",
-      "name_en": "Ginkgo Steel Vanguard Wristbands",
+      "name": "铁卫秋杏护腕",
+      "name_en": "Aureate Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（银杏料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -164565,8 +164565,8 @@
         "CDR": 316
       },
       "effects": [],
-      "name": "银杏·羽行钢护腕",
-      "name_en": "Ginkgo Steel Ranger Wristbands",
+      "name": "羽行秋杏护腕",
+      "name_en": "Aureate Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（银杏料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -165086,8 +165086,8 @@
         "CDR": 316
       },
       "effects": [],
-      "name": "银杏·灵犀钢护腕",
-      "name_en": "Ginkgo Steel Arcane Wristbands",
+      "name": "灵犀秋杏护腕",
+      "name_en": "Aureate Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（银杏料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -165607,8 +165607,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "椴木·银腕绳",
-      "name_en": "Linden Silver Wristbands",
+      "name": "素椴腕绳",
+      "name_en": "Bleached Wristbands",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（椴木料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Linden build: speed over heavy hits)",
       "craft": {
@@ -166136,8 +166136,8 @@
         "CDR": 456
       },
       "effects": [],
-      "name": "椴木·铁卫银腕绳",
-      "name_en": "Linden Silver Vanguard Wristbands",
+      "name": "铁卫素椴腕绳",
+      "name_en": "Bleached Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（椴木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Linden build: speed over heavy hits)",
       "craft": {
@@ -166665,8 +166665,8 @@
         "CDR": 456
       },
       "effects": [],
-      "name": "椴木·羽行银腕绳",
-      "name_en": "Linden Silver Ranger Wristbands",
+      "name": "羽行素椴腕绳",
+      "name_en": "Bleached Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（椴木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Linden build: speed over heavy hits)",
       "craft": {
@@ -167194,8 +167194,8 @@
         "CDR": 456
       },
       "effects": [],
-      "name": "椴木·灵犀银腕绳",
-      "name_en": "Linden Silver Arcane Wristbands",
+      "name": "灵犀素椴腕绳",
+      "name_en": "Bleached Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（椴木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Linden build: speed over heavy hits)",
       "craft": {
@@ -167723,8 +167723,8 @@
         "CDR": 648
       },
       "effects": [],
-      "name": "檀木·铁卫鎏护腕",
-      "name_en": "Sandalwood Gilded Vanguard Wristbands",
+      "name": "铁卫沉檀护腕",
+      "name_en": "Incensewood Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（檀木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -168252,8 +168252,8 @@
         "CDR": 648
       },
       "effects": [],
-      "name": "檀木·羽行鎏护腕",
-      "name_en": "Sandalwood Gilded Ranger Wristbands",
+      "name": "羽行沉檀护腕",
+      "name_en": "Incensewood Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（檀木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -168781,8 +168781,8 @@
         "CDR": 648
       },
       "effects": [],
-      "name": "檀木·灵犀鎏护腕",
-      "name_en": "Sandalwood Gilded Arcane Wristbands",
+      "name": "灵犀沉檀护腕",
+      "name_en": "Incensewood Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（檀木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -169302,8 +169302,8 @@
         "CDR": 352
       },
       "effects": [],
-      "name": "金丝楠·玄腕绳",
-      "name_en": "Golden Nanmu Mystic Wristbands",
+      "name": "织金腕绳",
+      "name_en": "Goldvein Wristbands",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（金丝楠料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -169823,8 +169823,8 @@
         "CDR": 900
       },
       "effects": [],
-      "name": "金丝楠·铁卫玄腕绳",
-      "name_en": "Golden Nanmu Mystic Vanguard Wristbands",
+      "name": "铁卫织金腕绳",
+      "name_en": "Goldvein Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（金丝楠料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -170344,8 +170344,8 @@
         "CDR": 900
       },
       "effects": [],
-      "name": "金丝楠·羽行玄腕绳",
-      "name_en": "Golden Nanmu Mystic Ranger Wristbands",
+      "name": "羽行织金腕绳",
+      "name_en": "Goldvein Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（金丝楠料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -170865,8 +170865,8 @@
         "CDR": 900
       },
       "effects": [],
-      "name": "金丝楠·灵犀玄腕绳",
-      "name_en": "Golden Nanmu Mystic Arcane Wristbands",
+      "name": "灵犀织金腕绳",
+      "name_en": "Goldvein Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（金丝楠料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -171390,8 +171390,8 @@
         "CDR": 1248
       },
       "effects": [],
-      "name": "紫檀·铁卫天护腕",
-      "name_en": "Zitan Heaven Vanguard Wristbands",
+      "name": "铁卫紫光护腕",
+      "name_en": "Violetgrain Vanguard Wristbands",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（紫檀料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -171919,8 +171919,8 @@
         "CDR": 1248
       },
       "effects": [],
-      "name": "紫檀·羽行天护腕",
-      "name_en": "Zitan Heaven Ranger Wristbands",
+      "name": "羽行紫光护腕",
+      "name_en": "Violetgrain Ranger Wristbands",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（紫檀料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -172448,8 +172448,8 @@
         "CDR": 1248
       },
       "effects": [],
-      "name": "紫檀·灵犀天护腕",
-      "name_en": "Zitan Heaven Arcane Wristbands",
+      "name": "灵犀紫光护腕",
+      "name_en": "Violetgrain Arcane Wristbands",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（紫檀料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -173729,8 +173729,8 @@
         "CDR": 16
       },
       "effects": [],
-      "name": "石墨·青戒指",
-      "name_en": "Graphite Green Ring",
+      "name": "墨沉戒指",
+      "name_en": "Inkvein Ring",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（石墨料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -174242,8 +174242,8 @@
         "CDR": 64
       },
       "effects": [],
-      "name": "石墨·铁卫青戒指",
-      "name_en": "Graphite Green Vanguard Ring",
+      "name": "铁卫墨沉戒指",
+      "name_en": "Inkvein Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（石墨料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -174755,8 +174755,8 @@
         "CDR": 64
       },
       "effects": [],
-      "name": "石墨·羽行青戒指",
-      "name_en": "Graphite Green Ranger Ring",
+      "name": "羽行墨沉戒指",
+      "name_en": "Inkvein Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（石墨料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -175268,8 +175268,8 @@
         "CDR": 64
       },
       "effects": [],
-      "name": "石墨·灵犀青戒指",
-      "name_en": "Graphite Green Arcane Ring",
+      "name": "灵犀墨沉戒指",
+      "name_en": "Inkvein Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（石墨料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -175777,8 +175777,8 @@
         "CDR": 24
       },
       "effects": [],
-      "name": "白云石·铜指环",
-      "name_en": "Dolomite Copper Ring",
+      "name": "云岩指环",
+      "name_en": "Cloudstone Ring",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（白云石料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -176290,8 +176290,8 @@
         "CDR": 104
       },
       "effects": [],
-      "name": "白云石·铁卫铜指环",
-      "name_en": "Dolomite Copper Vanguard Ring",
+      "name": "铁卫云岩指环",
+      "name_en": "Cloudstone Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（白云石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -176803,8 +176803,8 @@
         "CDR": 104
       },
       "effects": [],
-      "name": "白云石·羽行铜指环",
-      "name_en": "Dolomite Copper Ranger Ring",
+      "name": "羽行云岩指环",
+      "name_en": "Cloudstone Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（白云石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -177316,8 +177316,8 @@
         "CDR": 104
       },
       "effects": [],
-      "name": "白云石·灵犀铜指环",
-      "name_en": "Dolomite Copper Arcane Ring",
+      "name": "灵犀云岩指环",
+      "name_en": "Cloudstone Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（白云石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -177833,8 +177833,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "蛋白石·铁卫铁戒指",
-      "name_en": "Opal Iron Vanguard Ring",
+      "name": "铁卫虹彩戒指",
+      "name_en": "Iridescent Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（蛋白石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -178358,8 +178358,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "蛋白石·羽行铁戒指",
-      "name_en": "Opal Iron Ranger Ring",
+      "name": "羽行虹彩戒指",
+      "name_en": "Iridescent Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（蛋白石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -178883,8 +178883,8 @@
         "CDR": 168
       },
       "effects": [],
-      "name": "蛋白石·灵犀铁戒指",
-      "name_en": "Opal Iron Arcane Ring",
+      "name": "灵犀虹彩戒指",
+      "name_en": "Iridescent Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（蛋白石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -179404,8 +179404,8 @@
         "CDR": 60
       },
       "effects": [],
-      "name": "萤石·钢指环",
-      "name_en": "Fluorite Steel Ring",
+      "name": "萤光指环",
+      "name_en": "Glimmer Ring",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（萤石料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -179925,8 +179925,8 @@
         "CDR": 256
       },
       "effects": [],
-      "name": "萤石·铁卫钢指环",
-      "name_en": "Fluorite Steel Vanguard Ring",
+      "name": "铁卫萤光指环",
+      "name_en": "Glimmer Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（萤石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -180446,8 +180446,8 @@
         "CDR": 256
       },
       "effects": [],
-      "name": "萤石·羽行钢指环",
-      "name_en": "Fluorite Steel Ranger Ring",
+      "name": "羽行萤光指环",
+      "name_en": "Glimmer Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（萤石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -180967,8 +180967,8 @@
         "CDR": 256
       },
       "effects": [],
-      "name": "萤石·灵犀钢指环",
-      "name_en": "Fluorite Steel Arcane Ring",
+      "name": "灵犀萤光指环",
+      "name_en": "Glimmer Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（萤石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -181488,8 +181488,8 @@
         "CDR": 92
       },
       "effects": [],
-      "name": "碧玺·银戒指",
-      "name_en": "Tourmaline Silver Ring",
+      "name": "碧霞戒指",
+      "name_en": "Prism Ring",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（碧玺料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -182017,8 +182017,8 @@
         "CDR": 368
       },
       "effects": [],
-      "name": "碧玺·铁卫银戒指",
-      "name_en": "Tourmaline Silver Vanguard Ring",
+      "name": "铁卫碧霞戒指",
+      "name_en": "Prism Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（碧玺料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -182546,8 +182546,8 @@
         "CDR": 368
       },
       "effects": [],
-      "name": "碧玺·羽行银戒指",
-      "name_en": "Tourmaline Silver Ranger Ring",
+      "name": "羽行碧霞戒指",
+      "name_en": "Prism Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（碧玺料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -183075,8 +183075,8 @@
         "CDR": 368
       },
       "effects": [],
-      "name": "碧玺·灵犀银戒指",
-      "name_en": "Tourmaline Silver Arcane Ring",
+      "name": "灵犀碧霞戒指",
+      "name_en": "Prism Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（碧玺料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -183604,8 +183604,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "黑曜石·铁卫鎏指环",
-      "name_en": "Obsidian Gilded Vanguard Ring",
+      "name": "铁卫曜黑指环",
+      "name_en": "Nightglass Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（黑曜石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -184133,8 +184133,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "黑曜石·羽行鎏指环",
-      "name_en": "Obsidian Gilded Ranger Ring",
+      "name": "羽行曜黑指环",
+      "name_en": "Nightglass Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（黑曜石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -184662,8 +184662,8 @@
         "CDR": 524
       },
       "effects": [],
-      "name": "黑曜石·灵犀鎏指环",
-      "name_en": "Obsidian Gilded Arcane Ring",
+      "name": "灵犀曜黑指环",
+      "name_en": "Nightglass Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（黑曜石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -185183,8 +185183,8 @@
         "CDR": 180
       },
       "effects": [],
-      "name": "寒玉·玄戒指",
-      "name_en": "Frost Jade Mystic Ring",
+      "name": "凝玉戒指",
+      "name_en": "Rimejade Ring",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（寒玉料版本：重击改为加速）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans.",
       "craft": {
@@ -185704,8 +185704,8 @@
         "CDR": 724
       },
       "effects": [],
-      "name": "寒玉·铁卫玄戒指",
-      "name_en": "Frost Jade Mystic Vanguard Ring",
+      "name": "铁卫凝玉戒指",
+      "name_en": "Rimejade Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（寒玉料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -186225,8 +186225,8 @@
         "CDR": 724
       },
       "effects": [],
-      "name": "寒玉·羽行玄戒指",
-      "name_en": "Frost Jade Mystic Ranger Ring",
+      "name": "羽行凝玉戒指",
+      "name_en": "Rimejade Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（寒玉料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -186746,8 +186746,8 @@
         "CDR": 724
       },
       "effects": [],
-      "name": "寒玉·灵犀玄戒指",
-      "name_en": "Frost Jade Mystic Arcane Ring",
+      "name": "灵犀凝玉戒指",
+      "name_en": "Rimejade Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（寒玉料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -187271,8 +187271,8 @@
         "CDR": 1008
       },
       "effects": [],
-      "name": "太初石·铁卫天指环",
-      "name_en": "Primordial Heaven Vanguard Ring",
+      "name": "铁卫元初指环",
+      "name_en": "Primordial Vanguard Ring",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（太初石料版本：防御改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades.",
       "craft": {
@@ -187800,8 +187800,8 @@
         "CDR": 1008
       },
       "effects": [],
-      "name": "太初石·羽行天指环",
-      "name_en": "Primordial Heaven Ranger Ring",
+      "name": "羽行元初指环",
+      "name_en": "Primordial Ranger Ring",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（太初石料版本：防御改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands.",
       "craft": {
@@ -188329,8 +188329,8 @@
         "CDR": 1008
       },
       "effects": [],
-      "name": "太初石·灵犀天指环",
-      "name_en": "Primordial Heaven Arcane Ring",
+      "name": "灵犀元初指环",
+      "name_en": "Primordial Arcane Ring",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（太初石料版本：防御改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast.",
       "craft": {
@@ -189611,8 +189611,8 @@
         "CDR": 60
       },
       "effects": [],
-      "name": "枣木·青护符",
-      "name_en": "Jujube Green Charm",
+      "name": "赤枣护符",
+      "name_en": "Cinnabar Charm",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（枣木料版本：经验改为铜钱）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Jujube build: coins over experience)",
       "craft": {
@@ -190128,8 +190128,8 @@
         "ATK_SPEED": 60
       },
       "effects": [],
-      "name": "枣木·铁卫青护符",
-      "name_en": "Jujube Green Vanguard Charm",
+      "name": "铁卫赤枣护符",
+      "name_en": "Cinnabar Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（枣木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -190645,8 +190645,8 @@
         "ATK_SPEED": 60
       },
       "effects": [],
-      "name": "枣木·羽行青护符",
-      "name_en": "Jujube Green Ranger Charm",
+      "name": "羽行赤枣护符",
+      "name_en": "Cinnabar Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（枣木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -191162,8 +191162,8 @@
         "ATK_SPEED": 60
       },
       "effects": [],
-      "name": "枣木·灵犀青护符",
-      "name_en": "Jujube Green Arcane Charm",
+      "name": "灵犀赤枣护符",
+      "name_en": "Cinnabar Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（枣木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -191674,8 +191674,8 @@
         "CDR": 96
       },
       "effects": [],
-      "name": "柏木·铜挂坠",
-      "name_en": "Cypress Copper Charm",
+      "name": "苍柏挂坠",
+      "name_en": "Evergreen Charm",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（柏木料版本：经验改为铜钱）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Cypress build: coins over experience)",
       "craft": {
@@ -192187,8 +192187,8 @@
         "ATK_SPEED": 92
       },
       "effects": [],
-      "name": "柏木·铁卫铜挂坠",
-      "name_en": "Cypress Copper Vanguard Charm",
+      "name": "铁卫苍柏挂坠",
+      "name_en": "Evergreen Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（柏木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -192700,8 +192700,8 @@
         "ATK_SPEED": 92
       },
       "effects": [],
-      "name": "柏木·羽行铜挂坠",
-      "name_en": "Cypress Copper Ranger Charm",
+      "name": "羽行苍柏挂坠",
+      "name_en": "Evergreen Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（柏木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -193213,8 +193213,8 @@
         "ATK_SPEED": 92
       },
       "effects": [],
-      "name": "柏木·灵犀铜挂坠",
-      "name_en": "Cypress Copper Arcane Charm",
+      "name": "灵犀苍柏挂坠",
+      "name_en": "Evergreen Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（柏木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -193730,8 +193730,8 @@
         "ATK_SPEED": 148
       },
       "effects": [],
-      "name": "楠木·铁卫铁护符",
-      "name_en": "Nanmu Iron Vanguard Charm",
+      "name": "铁卫温楠护符",
+      "name_en": "Warmgrain Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（楠木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -194251,8 +194251,8 @@
         "ATK_SPEED": 148
       },
       "effects": [],
-      "name": "楠木·羽行铁护符",
-      "name_en": "Nanmu Iron Ranger Charm",
+      "name": "羽行温楠护符",
+      "name_en": "Warmgrain Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（楠木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -194772,8 +194772,8 @@
         "ATK_SPEED": 148
       },
       "effects": [],
-      "name": "楠木·灵犀铁护符",
-      "name_en": "Nanmu Iron Arcane Charm",
+      "name": "灵犀温楠护符",
+      "name_en": "Warmgrain Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（楠木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Nanmu build: speed over heavy hits)",
       "craft": {
@@ -195288,8 +195288,8 @@
         "CDR": 228
       },
       "effects": [],
-      "name": "银杏·钢挂坠",
-      "name_en": "Ginkgo Steel Charm",
+      "name": "秋杏挂坠",
+      "name_en": "Aureate Charm",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（银杏料版本：经验改为铜钱）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Ginkgo build: coins over experience)",
       "craft": {
@@ -195809,8 +195809,8 @@
         "ATK_SPEED": 228
       },
       "effects": [],
-      "name": "银杏·铁卫钢挂坠",
-      "name_en": "Ginkgo Steel Vanguard Charm",
+      "name": "铁卫秋杏挂坠",
+      "name_en": "Aureate Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（银杏料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -196330,8 +196330,8 @@
         "ATK_SPEED": 228
       },
       "effects": [],
-      "name": "银杏·羽行钢挂坠",
-      "name_en": "Ginkgo Steel Ranger Charm",
+      "name": "羽行秋杏挂坠",
+      "name_en": "Aureate Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（银杏料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -196851,8 +196851,8 @@
         "ATK_SPEED": 228
       },
       "effects": [],
-      "name": "银杏·灵犀钢挂坠",
-      "name_en": "Ginkgo Steel Arcane Charm",
+      "name": "灵犀秋杏挂坠",
+      "name_en": "Aureate Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（银杏料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -197371,8 +197371,8 @@
         "CDR": 330
       },
       "effects": [],
-      "name": "椴木·银护符",
-      "name_en": "Linden Silver Charm",
+      "name": "素椴护符",
+      "name_en": "Bleached Charm",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（椴木料版本：经验改为铜钱）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Linden build: coins over experience)",
       "craft": {
@@ -197900,8 +197900,8 @@
         "ATK_SPEED": 332
       },
       "effects": [],
-      "name": "椴木·铁卫银护符",
-      "name_en": "Linden Silver Vanguard Charm",
+      "name": "铁卫素椴护符",
+      "name_en": "Bleached Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（椴木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Linden build: speed over heavy hits)",
       "craft": {
@@ -198429,8 +198429,8 @@
         "ATK_SPEED": 332
       },
       "effects": [],
-      "name": "椴木·羽行银护符",
-      "name_en": "Linden Silver Ranger Charm",
+      "name": "羽行素椴护符",
+      "name_en": "Bleached Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（椴木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Linden build: speed over heavy hits)",
       "craft": {
@@ -198958,8 +198958,8 @@
         "ATK_SPEED": 332
       },
       "effects": [],
-      "name": "椴木·灵犀银护符",
-      "name_en": "Linden Silver Arcane Charm",
+      "name": "灵犀素椴护符",
+      "name_en": "Bleached Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（椴木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Linden build: speed over heavy hits)",
       "craft": {
@@ -199487,8 +199487,8 @@
         "ATK_SPEED": 472
       },
       "effects": [],
-      "name": "檀木·铁卫鎏挂坠",
-      "name_en": "Sandalwood Gilded Vanguard Charm",
+      "name": "铁卫沉檀挂坠",
+      "name_en": "Incensewood Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（檀木料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -200016,8 +200016,8 @@
         "ATK_SPEED": 472
       },
       "effects": [],
-      "name": "檀木·羽行鎏挂坠",
-      "name_en": "Sandalwood Gilded Ranger Charm",
+      "name": "羽行沉檀挂坠",
+      "name_en": "Incensewood Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（檀木料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -200545,8 +200545,8 @@
         "ATK_SPEED": 472
       },
       "effects": [],
-      "name": "檀木·灵犀鎏挂坠",
-      "name_en": "Sandalwood Gilded Arcane Charm",
+      "name": "灵犀沉檀挂坠",
+      "name_en": "Incensewood Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（檀木料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Sandalwood build: speed over heavy hits)",
       "craft": {
@@ -201065,8 +201065,8 @@
         "CDR": 648
       },
       "effects": [],
-      "name": "金丝楠·玄护符",
-      "name_en": "Golden Nanmu Mystic Charm",
+      "name": "织金护符",
+      "name_en": "Goldvein Charm",
       "desc": "按九档工坊图纸打造的均衡护具,四项属性可自由搭配。（金丝楠料版本：经验改为铜钱）",
       "desc_en": "Balanced armour cut from the nine-tier workshop plans. (Golden Nanmu build: coins over experience)",
       "craft": {
@@ -201586,8 +201586,8 @@
         "ATK_SPEED": 652
       },
       "effects": [],
-      "name": "金丝楠·铁卫玄护符",
-      "name_en": "Golden Nanmu Mystic Vanguard Charm",
+      "name": "铁卫织金护符",
+      "name_en": "Goldvein Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（金丝楠料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -202107,8 +202107,8 @@
         "ATK_SPEED": 652
       },
       "effects": [],
-      "name": "金丝楠·羽行玄护符",
-      "name_en": "Golden Nanmu Mystic Ranger Charm",
+      "name": "羽行织金护符",
+      "name_en": "Goldvein Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（金丝楠料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -202628,8 +202628,8 @@
         "ATK_SPEED": 652
       },
       "effects": [],
-      "name": "金丝楠·灵犀玄护符",
-      "name_en": "Golden Nanmu Mystic Arcane Charm",
+      "name": "灵犀织金护符",
+      "name_en": "Goldvein Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（金丝楠料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -203153,8 +203153,8 @@
         "ATK_SPEED": 904
       },
       "effects": [],
-      "name": "紫檀·铁卫天挂坠",
-      "name_en": "Zitan Heaven Vanguard Charm",
+      "name": "铁卫紫光挂坠",
+      "name_en": "Violetgrain Vanguard Charm",
       "desc": "近战流的护具:厚料护住要害,近身时更敢换血。（紫檀料版本：重击改为加速）",
       "desc_en": "Vanguard armour: heavy padding for close-quarter trades. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -203682,8 +203682,8 @@
         "ATK_SPEED": 904
       },
       "effects": [],
-      "name": "紫檀·羽行天挂坠",
-      "name_en": "Zitan Heaven Ranger Charm",
+      "name": "羽行紫光挂坠",
+      "name_en": "Violetgrain Ranger Charm",
       "desc": "远程流的护具:轻便合身,出手更快、箭不虚发。（紫檀料版本：重击改为加速）",
       "desc_en": "Ranger armour: light and quick, made for steady hands. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -204211,8 +204211,8 @@
         "ATK_SPEED": 904
       },
       "effects": [],
-      "name": "紫檀·灵犀天挂坠",
-      "name_en": "Zitan Heaven Arcane Charm",
+      "name": "灵犀紫光挂坠",
+      "name_en": "Violetgrain Arcane Charm",
       "desc": "法术流的护具:灵纹引气,读条更短、五行更顺。（紫檀料版本：重击改为加速）",
       "desc_en": "Arcane armour: spirit-veined, shortening every cast. (Zitan build: speed over heavy hits)",
       "craft": {
@@ -204730,8 +204730,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "石墨·青短矛",
-      "name_en": "Graphite Green Spear",
+      "name": "墨沉短矛",
+      "name_en": "Inkvein Spear",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（石墨料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -205242,8 +205242,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "白云石·铜短矛",
-      "name_en": "Dolomite Copper Spear",
+      "name": "云岩短矛",
+      "name_en": "Cloudstone Spear",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（白云石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -205758,8 +205758,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "萤石·钢短矛",
-      "name_en": "Fluorite Steel Spear",
+      "name": "萤光短矛",
+      "name_en": "Glimmer Spear",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（萤石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -206282,8 +206282,8 @@
         "CDR": 660
       },
       "effects": [],
-      "name": "碧玺·银短矛",
-      "name_en": "Tourmaline Silver Spear",
+      "name": "碧霞短矛",
+      "name_en": "Prism Spear",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（碧玺料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -206806,8 +206806,8 @@
         "CDR": 1296
       },
       "effects": [],
-      "name": "寒玉·玄短矛",
-      "name_en": "Frost Jade Mystic Spear",
+      "name": "凝玉短矛",
+      "name_en": "Rimejade Spear",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（寒玉料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -207323,8 +207323,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "枣木·青圆盾",
-      "name_en": "Jujube Green Shield",
+      "name": "赤枣圆盾",
+      "name_en": "Cinnabar Shield",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -207839,8 +207839,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "柏木·铜圆盾",
-      "name_en": "Cypress Copper Shield",
+      "name": "苍柏圆盾",
+      "name_en": "Evergreen Shield",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -208355,8 +208355,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "银杏·钢圆盾",
-      "name_en": "Ginkgo Steel Shield",
+      "name": "秋杏圆盾",
+      "name_en": "Aureate Shield",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -208879,8 +208879,8 @@
         "CDR": 660
       },
       "effects": [],
-      "name": "椴木·银圆盾",
-      "name_en": "Linden Silver Shield",
+      "name": "素椴圆盾",
+      "name_en": "Bleached Shield",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -209403,8 +209403,8 @@
         "CDR": 1296
       },
       "effects": [],
-      "name": "金丝楠·玄圆盾",
-      "name_en": "Golden Nanmu Mystic Shield",
+      "name": "织金圆盾",
+      "name_en": "Goldvein Shield",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -209918,8 +209918,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "白云石·铜长刀",
-      "name_en": "Dolomite Copper Sabre",
+      "name": "云岩长刀",
+      "name_en": "Cloudstone Sabre",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（白云石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -210434,8 +210434,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "萤石·钢长刀",
-      "name_en": "Fluorite Steel Sabre",
+      "name": "萤光长刀",
+      "name_en": "Glimmer Sabre",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（萤石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -210958,8 +210958,8 @@
         "CDR": 660
       },
       "effects": [],
-      "name": "碧玺·银长刀",
-      "name_en": "Tourmaline Silver Sabre",
+      "name": "碧霞长刀",
+      "name_en": "Prism Sabre",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（碧玺料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -211482,8 +211482,8 @@
         "CDR": 1296
       },
       "effects": [],
-      "name": "寒玉·玄长刀",
-      "name_en": "Frost Jade Mystic Sabre",
+      "name": "凝玉长刀",
+      "name_en": "Rimejade Sabre",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（寒玉料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -212001,8 +212001,8 @@
         "CDR": 152
       },
       "effects": [],
-      "name": "石墨·青鸣金铃",
-      "name_en": "Graphite Green Metal chime",
+      "name": "墨沉鸣金铃",
+      "name_en": "Inkvein Metal chime",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（石墨料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -212516,8 +212516,8 @@
         "CDR": 244
       },
       "effects": [],
-      "name": "白云石·铜鸣金铃",
-      "name_en": "Dolomite Copper Metal chime",
+      "name": "云岩鸣金铃",
+      "name_en": "Cloudstone Metal chime",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（白云石料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -213035,8 +213035,8 @@
         "CDR": 588
       },
       "effects": [],
-      "name": "萤石·钢鸣金铃",
-      "name_en": "Fluorite Steel Metal chime",
+      "name": "萤光鸣金铃",
+      "name_en": "Glimmer Metal chime",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（萤石料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -213562,8 +213562,8 @@
         "CDR": 840
       },
       "effects": [],
-      "name": "碧玺·银鸣金铃",
-      "name_en": "Tourmaline Silver Metal chime",
+      "name": "碧霞鸣金铃",
+      "name_en": "Prism Metal chime",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（碧玺料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -214089,8 +214089,8 @@
         "CDR": 1652
       },
       "effects": [],
-      "name": "寒玉·玄鸣金铃",
-      "name_en": "Frost Jade Mystic Metal chime",
+      "name": "凝玉鸣金铃",
+      "name_en": "Rimejade Metal chime",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（寒玉料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -214609,8 +214609,8 @@
         "CDR": 152
       },
       "effects": [],
-      "name": "枣木·青青枝杖",
-      "name_en": "Jujube Green Wood staff",
+      "name": "赤枣青枝杖",
+      "name_en": "Cinnabar Wood staff",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -215128,8 +215128,8 @@
         "CDR": 244
       },
       "effects": [],
-      "name": "柏木·铜青枝杖",
-      "name_en": "Cypress Copper Wood staff",
+      "name": "苍柏青枝杖",
+      "name_en": "Evergreen Wood staff",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -215647,8 +215647,8 @@
         "CDR": 588
       },
       "effects": [],
-      "name": "银杏·钢青枝杖",
-      "name_en": "Ginkgo Steel Wood staff",
+      "name": "秋杏青枝杖",
+      "name_en": "Aureate Wood staff",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -216174,8 +216174,8 @@
         "CDR": 840
       },
       "effects": [],
-      "name": "椴木·银青枝杖",
-      "name_en": "Linden Silver Wood staff",
+      "name": "素椴青枝杖",
+      "name_en": "Bleached Wood staff",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -216701,8 +216701,8 @@
         "CDR": 1652
       },
       "effects": [],
-      "name": "金丝楠·玄青枝杖",
-      "name_en": "Golden Nanmu Mystic Wood staff",
+      "name": "织金青枝杖",
+      "name_en": "Goldvein Wood staff",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -217219,8 +217219,8 @@
         "CDR": 152
       },
       "effects": [],
-      "name": "黄麻·青潮纹珠",
-      "name_en": "Jute Green Tide pearl",
+      "name": "褐织潮纹珠",
+      "name_en": "Russet Tide pearl",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（黄麻料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -217734,8 +217734,8 @@
         "CDR": 244
       },
       "effects": [],
-      "name": "构皮·铜潮纹珠",
-      "name_en": "Kozo Copper Tide pearl",
+      "name": "素楮潮纹珠",
+      "name_en": "Parchment Tide pearl",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（构皮料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -218253,8 +218253,8 @@
         "CDR": 588
       },
       "effects": [],
-      "name": "龙须草·钢潮纹珠",
-      "name_en": "Dragon-beard Steel Tide pearl",
+      "name": "垂露潮纹珠",
+      "name_en": "Dewgrass Tide pearl",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（龙须草料版本：防御改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -218784,8 +218784,8 @@
         "CDR": 840
       },
       "effects": [],
-      "name": "苘麻·银潮纹珠",
-      "name_en": "Qingma Silver Tide pearl",
+      "name": "素苘潮纹珠",
+      "name_en": "Flaxen Tide pearl",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（苘麻料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -219315,8 +219315,8 @@
         "CDR": 1652
       },
       "effects": [],
-      "name": "冰蚕丝·玄潮纹珠",
-      "name_en": "Ice Silk Mystic Tide pearl",
+      "name": "霜纨潮纹珠",
+      "name_en": "Frostspun Tide pearl",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（冰蚕丝料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -219839,8 +219839,8 @@
         "CDR": 152
       },
       "effects": [],
-      "name": "枣木·青引火符",
-      "name_en": "Jujube Green Ember talisman",
+      "name": "赤枣引火符",
+      "name_en": "Cinnabar Ember talisman",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -220358,8 +220358,8 @@
         "CDR": 244
       },
       "effects": [],
-      "name": "柏木·铜引火符",
-      "name_en": "Cypress Copper Ember talisman",
+      "name": "苍柏引火符",
+      "name_en": "Evergreen Ember talisman",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -220877,8 +220877,8 @@
         "CDR": 588
       },
       "effects": [],
-      "name": "银杏·钢引火符",
-      "name_en": "Ginkgo Steel Ember talisman",
+      "name": "秋杏引火符",
+      "name_en": "Aureate Ember talisman",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -221404,8 +221404,8 @@
         "CDR": 840
       },
       "effects": [],
-      "name": "椴木·银引火符",
-      "name_en": "Linden Silver Ember talisman",
+      "name": "素椴引火符",
+      "name_en": "Bleached Ember talisman",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -221931,8 +221931,8 @@
         "CDR": 1652
       },
       "effects": [],
-      "name": "金丝楠·玄引火符",
-      "name_en": "Golden Nanmu Mystic Ember talisman",
+      "name": "织金引火符",
+      "name_en": "Goldvein Ember talisman",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -222450,8 +222450,8 @@
         "CDR": 152
       },
       "effects": [],
-      "name": "枣木·青镇土印",
-      "name_en": "Jujube Green Earth seal",
+      "name": "赤枣镇土印",
+      "name_en": "Cinnabar Earth seal",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -222969,8 +222969,8 @@
         "CDR": 244
       },
       "effects": [],
-      "name": "柏木·铜镇土印",
-      "name_en": "Cypress Copper Earth seal",
+      "name": "苍柏镇土印",
+      "name_en": "Evergreen Earth seal",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -223488,8 +223488,8 @@
         "CDR": 588
       },
       "effects": [],
-      "name": "银杏·钢镇土印",
-      "name_en": "Ginkgo Steel Earth seal",
+      "name": "秋杏镇土印",
+      "name_en": "Aureate Earth seal",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -224015,8 +224015,8 @@
         "CDR": 840
       },
       "effects": [],
-      "name": "椴木·银镇土印",
-      "name_en": "Linden Silver Earth seal",
+      "name": "素椴镇土印",
+      "name_en": "Bleached Earth seal",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -224542,8 +224542,8 @@
         "CDR": 1652
       },
       "effects": [],
-      "name": "金丝楠·玄镇土印",
-      "name_en": "Golden Nanmu Mystic Earth seal",
+      "name": "织金镇土印",
+      "name_en": "Goldvein Earth seal",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -225059,8 +225059,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "枣木·青竹背弓",
-      "name_en": "Jujube Green Bamboo bow",
+      "name": "赤枣竹背弓",
+      "name_en": "Cinnabar Bamboo bow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -225576,8 +225576,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "柏木·铜竹背弓",
-      "name_en": "Cypress Copper Bamboo bow",
+      "name": "苍柏竹背弓",
+      "name_en": "Evergreen Bamboo bow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -226093,8 +226093,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "银杏·钢竹背弓",
-      "name_en": "Ginkgo Steel Bamboo bow",
+      "name": "秋杏竹背弓",
+      "name_en": "Aureate Bamboo bow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -226620,8 +226620,8 @@
         "CDR": 704
       },
       "effects": [],
-      "name": "椴木·银竹背弓",
-      "name_en": "Linden Silver Bamboo bow",
+      "name": "素椴竹背弓",
+      "name_en": "Bleached Bamboo bow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -227147,8 +227147,8 @@
         "CDR": 1380
       },
       "effects": [],
-      "name": "金丝楠·玄竹背弓",
-      "name_en": "Golden Nanmu Mystic Bamboo bow",
+      "name": "织金竹背弓",
+      "name_en": "Goldvein Bamboo bow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -227664,8 +227664,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "枣木·青机弩",
-      "name_en": "Jujube Green Crossbow",
+      "name": "赤枣机弩",
+      "name_en": "Cinnabar Crossbow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（枣木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Jujube build: speed over heavy hits)",
       "craft": {
@@ -228181,8 +228181,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "柏木·铜机弩",
-      "name_en": "Cypress Copper Crossbow",
+      "name": "苍柏机弩",
+      "name_en": "Evergreen Crossbow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（柏木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Cypress build: speed over heavy hits)",
       "craft": {
@@ -228698,8 +228698,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "银杏·钢机弩",
-      "name_en": "Ginkgo Steel Crossbow",
+      "name": "秋杏机弩",
+      "name_en": "Aureate Crossbow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（银杏料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Ginkgo build: speed over heavy hits)",
       "craft": {
@@ -229225,8 +229225,8 @@
         "CDR": 704
       },
       "effects": [],
-      "name": "椴木·银机弩",
-      "name_en": "Linden Silver Crossbow",
+      "name": "素椴机弩",
+      "name_en": "Bleached Crossbow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（椴木料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Linden build: speed over heavy hits)",
       "craft": {
@@ -229752,8 +229752,8 @@
         "CDR": 1380
       },
       "effects": [],
-      "name": "金丝楠·玄机弩",
-      "name_en": "Golden Nanmu Mystic Crossbow",
+      "name": "织金机弩",
+      "name_en": "Goldvein Crossbow",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（金丝楠料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats. (Golden Nanmu build: speed over heavy hits)",
       "craft": {
@@ -230268,8 +230268,8 @@
         "CDR": 120
       },
       "effects": [],
-      "name": "石墨·青飞环",
-      "name_en": "Graphite Green Throwing ring",
+      "name": "墨沉飞环",
+      "name_en": "Inkvein Throwing ring",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（石墨料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -230781,8 +230781,8 @@
         "CDR": 192
       },
       "effects": [],
-      "name": "白云石·铜飞环",
-      "name_en": "Dolomite Copper Throwing ring",
+      "name": "云岩飞环",
+      "name_en": "Cloudstone Throwing ring",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（白云石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -231298,8 +231298,8 @@
         "CDR": 460
       },
       "effects": [],
-      "name": "萤石·钢飞环",
-      "name_en": "Fluorite Steel Throwing ring",
+      "name": "萤光飞环",
+      "name_en": "Glimmer Throwing ring",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（萤石料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -231825,8 +231825,8 @@
         "CDR": 704
       },
       "effects": [],
-      "name": "碧玺·银飞环",
-      "name_en": "Tourmaline Silver Throwing ring",
+      "name": "碧霞飞环",
+      "name_en": "Prism Throwing ring",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（碧玺料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
@@ -232352,8 +232352,8 @@
         "CDR": 1380
       },
       "effects": [],
-      "name": "寒玉·玄飞环",
-      "name_en": "Frost Jade Mystic Throwing ring",
+      "name": "凝玉飞环",
+      "name_en": "Rimejade Throwing ring",
       "desc": "按攻击方式与档位打造的武器,附带该流派的核心战斗属性。（寒玉料版本：重击改为加速）",
       "desc_en": "A weapon cut for one attack style and tier, carrying its core combat stats.",
       "craft": {
