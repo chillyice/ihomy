@@ -1,9 +1,9 @@
 <template>
-  <g stroke="#594738" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <g :transform="`scale(${toolScale[skill] ?? 1.4})`" stroke="#594738" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     <template v-if="['SMITH', 'ENHANCE', 'CRAFT', 'SALVAGE'].includes(skill)">
       <path d="M-5 5 L30 -38" stroke-width="8" stroke="#906b46" />
-      <path d="M12 -43 l9 -10 28 20 -8 12Z" fill="#77817e" />
-      <path d="M16 -43 l6 -6 22 17" stroke="#b3bab0" fill="none" />
+      <path d="M9 -44 l12 -16 8 4 1 4 18 12 4 0 7 6 -12 17 -8 -6 0 -4 -18 -12 -5 1Z" fill="#77817e" />
+      <path d="M14 -45 l8 -10 m13 12 13 9" stroke="#b3bab0" fill="none" />
     </template>
     <template v-else-if="skill === 'SEWING'">
       <path d="M-3 3 L33 -30" stroke="#929b97" />
@@ -24,9 +24,10 @@
     <template v-else-if="['WOOD', 'STONE', 'FARM'].includes(skill)">
       <path d="M-10 12 L39 -47" stroke-width="9" />
       <path d="M-10 12 L39 -47" stroke="#b48b60" stroke-width="5" />
-      <path v-if="skill === 'WOOD'" d="M27 -44 L38 -54 Q46 -44 58 -42 Q56 -30 46 -23 Q41 -35 29 -37Z" fill="#929c96" />
-      <path v-else-if="skill === 'STONE'" d="M11 -57 Q34 -58 51 -43 Q64 -31 67 -19 Q52 -34 39 -39 L31 -42Z" fill="#88928d" />
+      <path v-if="skill === 'WOOD'" d="M23 -48 L36 -59 Q46 -49 64 -46 Q68 -35 51 -17 Q47 -29 38 -34 L28 -37Z" fill="#929c96" />
+      <path v-else-if="skill === 'STONE'" d="M1 -61 Q27 -64 48 -49 Q69 -33 75 -13 Q57 -33 39 -39 Q25 -49 1 -61Z" fill="#88928d" />
       <path v-else d="M26 -53 L48 -40 L41 -21 L30 -24 L36 -38 L23 -46Z" fill="#89918a" />
+      <path v-if="skill === 'WOOD'" d="M63 -43 Q63 -33 52 -22" fill="none" stroke="#d7dfd6" stroke-width="3" />
     </template>
     <template v-else-if="skill === 'FISHING'">
       <path d="M-9 12 Q23 -29 59 -57 Q78 -71 90 -70" stroke="#94734e" fill="none" stroke-width="5" />
@@ -50,5 +51,18 @@
 </template>
 
 <script setup>
+// Scale about the palm at (0, 0). Fine tools keep a smaller silhouette than striking tools.
+const toolScale = {
+  WOOD: 1.8,
+  STONE: 1.8,
+  FARM: 1.75,
+  SMITH: 1.7,
+  ENHANCE: 1.7,
+  CRAFT: 1.6,
+  SALVAGE: 1.6,
+  FISHERY: 1.55,
+  SEWING: 1.2,
+  TRADE: 1.2,
+}
 defineProps({ skill: { type: String, required: true } })
 </script>

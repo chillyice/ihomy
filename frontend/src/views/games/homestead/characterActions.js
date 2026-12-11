@@ -74,12 +74,12 @@ export function weaponMount(tile) {
   const code = tile?.artCode || ''
   const type = tile?.attackType || tile?.gear?.attackType || code.split('_').find((part) => part in combatActions)
   if (type === 'SLASH' || ['STONE_KNIFE', 'IRON_SWORD', 'STEEL_SWORD', 'STAR_SABRE'].includes(code))
-    return { x: 0.76, y: 0.22, size: 148, turn: 180 }
-  if (type === 'BOW') return { x: 0.41, y: 0.52, size: 157, turn: 0, flip: true }
-  if (type === 'CROSSBOW') return { x: 0.39, y: 0.64, size: 128, turn: 0 }
-  if (type === 'BASH') return { x: 0.49, y: 0.53, size: 92, turn: 0 }
-  if (type === 'METAL') return { x: 0.57, y: 0.21, size: 75, turn: 0 }
-  if (['WATER', 'EARTH', 'FIRE', 'THROW'].includes(type)) return { x: 0.48, y: 0.65, size: 56, turn: 0 }
-  if (type === 'THRUST' || type === 'WOOD') return { x: 28 / 199, y: 176 / 199, size: 199, turn: 0 }
-  return { x: 0.5, y: 0.55, size: 82, turn: 0 }
+    return { x: 0.76, y: 0.22, size: 175, turn: 180 }
+  if (type === 'BOW') return { x: 0.41, y: 0.52, size: 185, turn: 0, flip: true }
+  if (type === 'CROSSBOW') return { x: 0.39, y: 0.64, size: 152, turn: 0 }
+  if (type === 'BASH') return { x: 0.49, y: 0.53, size: 110, turn: 0 }
+  if (type === 'METAL') return { x: 0.57, y: 0.21, size: 88, turn: 0 }
+  if (['WATER', 'EARTH', 'FIRE', 'THROW'].includes(type)) return { x: 0.48, y: 0.65, size: 66, turn: 0 }
+  if (type === 'THRUST' || type === 'WOOD') return { x: 28 / 199, y: 176 / 199, size: 226, turn: 0 }
+  return { x: 0.5, y: 0.55, size: 96, turn: 0 }
 }
