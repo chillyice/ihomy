@@ -22,7 +22,7 @@
 
     <article v-if="activity" class="idle-work" @click="$emit('enter')" v-a11y-click>
       <header class="hearth-job">
-        <img v-if="skillArt[activity.skill]" class="idle-art" :src="skillArt[activity.skill]" alt="" width="112" height="112" />
+        <WorkIllustration v-if="skillArt[activity.skill]" class="idle-art" :skill="activity.skill" :paused="activity.paused || paused" />
         <el-icon v-else class="idle-fallback" aria-hidden="true"><Timer /></el-icon>
         <h3>{{ activity.name }}</h3>
         <button type="button" class="hearth-primary" :disabled="busy" @click.stop="$emit('stop')">
@@ -80,6 +80,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Handbag, Timer, VideoPause } from '@element-plus/icons-vue'
+import WorkIllustration from './WorkIllustration.vue'
 import { skillArt } from './skillArt.js'
 
 const props = defineProps({

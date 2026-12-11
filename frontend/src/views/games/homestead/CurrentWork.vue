@@ -1,7 +1,7 @@
 <template>
   <header class="hs-now" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
     <div class="hs-now-top">
-      <img v-if="art" :src="art" alt="" width="40" height="40" />
+      <WorkIllustration v-if="skillArt[workSkill]" :skill="workSkill" :paused="currentMaterialsOut" />
       <span v-else class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
       <div class="hs-now-text">
         <b class="hs-now-title">
@@ -159,6 +159,7 @@
 </template>
 <script setup>
 import { computed, ref } from 'vue'
+import WorkIllustration from './WorkIllustration.vue'
 import ActionDialog from './ActionDialog.vue'
 import { skillArt } from './skillArt.js'
 const props = defineProps({
@@ -202,7 +203,7 @@ const props = defineProps({
   serviceRunText: null,
   stopAction: null,
 })
-const art = computed(() => skillArt[props.currentAction?.skill ?? props.serviceJob?.kind])
+const workSkill = computed(() => props.currentAction?.skill ?? props.serviceJob?.kind)
 const details = ref(false)
 const view = ref('summary')
 const serviceRuns = computed(() => props.serviceRunRows?.runs || [])
