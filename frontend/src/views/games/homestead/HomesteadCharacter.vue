@@ -22,15 +22,22 @@
           stroke="#503e38"
           stroke-width="4"
         />
-        <path d="M135 392 L249 391 L249 408 Q198 418 132 403Z" fill="#455458" />
+        <path d="M139 382 Q191 369 244 382 L246 414 Q226 428 199 424 Q168 427 133 415Z" fill="#455458" />
         <g v-for="leg in legs" :key="leg.part" :transform="joint(leg.pose, leg.x, 406)">
+          <ellipse :cx="leg.x" cy="404" :rx="leg.part === 'nearLeg' ? 30 : 26" ry="25" fill="#48585c" />
           <CharacterPart :name="leg.part" />
           <path v-if="worn.FEET" :d="leg.boot" fill="#835b43" stroke="#4e4138" stroke-width="3" />
         </g>
         <g class="breathing action-joint" :style="jointMotion(clip, 'torso')">
           <CharacterArm :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" />
           <!-- Continue the cloth under the shoulder so its cut edge stays covered as the arm turns. -->
-          <path d="M153 254 Q165 247 174 258 L177 280 L147 380 L133 394 L143 339Z" fill="#8d9c8a" :class="{ dyed: worn.BODY }" />
+          <path
+            d="M181 226 Q162 229 149 250 Q143 269 149 293 L151 323 Q148 354 133 391 Q156 405 194 406 Q226 407 253 396 Q246 364 244 336 Q252 293 243 263 Q239 246 216 234Z"
+            fill="#91a08e"
+            stroke="#514b40"
+            stroke-width="3"
+            :class="{ dyed: worn.BODY }"
+          />
           <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
           <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
           <path
