@@ -9,9 +9,39 @@
         <div class="hs-loadout-preview">
           <div class="hs-loadout-character">
             <CharacterEditor />
-            <HomesteadCharacter :tiles="tiles" />
+            <HomesteadCharacter :tiles="previewTiles" />
           </div>
-          <div class="hs-doll-board">
+          <section v-if="trialPiece" ref="trialPanel" class="hs-trial-panel" tabindex="-1" :aria-label="$t('games.homestead.gear.tryOn')">
+            <b>{{ $t('games.homestead.gear.tryOn') }} · {{ trialPiece.name }}</b>
+            <select v-if="trialSlots.length > 1" v-model="trialSlot" :aria-label="$t('games.homestead.gear.trialSlot')">
+              <option v-for="slot in trialSlots" :key="slot" :value="slot">{{ slotName(slot) }}</option>
+            </select>
+            <span>{{
+              $t('games.homestead.gear.trialAgainst', {
+                slot: slotName(trialSlot),
+                item: trialCurrent?.name || trialTile?.tool?.name || $t('games.homestead.slotEmpty'),
+              })
+            }}</span>
+            <div aria-live="polite">
+              <b>{{ $t('games.homestead.gear.powerShort', { n: signed(trialPiece.power - (trialCurrent?.power || 0)) }) }}</b>
+              <div v-for="stat in trialChanges" :key="stat.id">{{ $t(statKey(stat.id)) }} {{ stat.text }}</div>
+            </div>
+            <div class="hs-filter">
+              <button
+                type="button"
+                class="hs-mini"
+                :disabled="busy || !trialPiece.canWear || !trialSlots.includes(trialSlot)"
+                @click="confirmTrial"
+              >
+                {{ $t('games.homestead.gear.confirmTrial') }}
+              </button>
+              <button type="button" class="hs-mini" :disabled="busy" @click="endTrial">{{ $t('common.cancel') }}</button>
+              <button type="button" class="hs-mini" @click="inspectId = trialPiece.id">
+                {{ $t('games.homestead.gear.trialDetails') }}
+              </button>
+            </div>
+          </section>
+          <div v-else class="hs-doll-board">
             <button
               v-for="slot in tiles"
               :key="slot.code"
@@ -149,8 +179,8 @@
                 :key="row.id"
                 type="button"
                 class="hs-filter-chip"
-                :disabled="busy || !row.canWear"
-                @click="wearCandidate(row)"
+                :disabled="busy"
+                @click="startTrial(row, selectedSlot, $event)"
               >
                 {{ row.name }} · +{{ row.enhance }} · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}
               </button>
@@ -338,9 +368,9 @@
                   :key="piece.id"
                   type="button"
                   class="hs-doll-slot is-filled"
-                  aria-haspopup="dialog"
+                  :aria-haspopup="availableTrialSlots(piece).length ? undefined : 'dialog'"
                   :title="pieceTitle(piece)"
-                  @click="inspectId = piece.id"
+                  @click="startTrial(piece, '', $event)"
                 >
                   <b v-if="piece.carryTier" class="hs-doll-level">T{{ piece.carryTier }}</b>
                   <b v-else-if="piece.enhance" class="hs-doll-level">+{{ piece.enhance }}</b>
@@ -536,6 +566,7 @@
         <button
           type="button"
           class="hs-mini"
+          v-if="trialPiece?.id !== inspected.id"
           :disabled="busy || (!inspected.wornSlot && (!inspected.canWear || inspected.mainBlocked))"
           @click="inspected.wornSlot ? unwearInstance(inspected) : wearGear(inspected)"
         >
@@ -548,7 +579,7 @@
           }}
         </button>
         <button
-          v-if="inspected.weapon && !inspected.twoHanded && inspected.wornSlot !== 'OFF_HAND'"
+          v-if="trialPiece?.id !== inspected.id && inspected.weapon && !inspected.twoHanded && inspected.wornSlot !== 'OFF_HAND'"
           type="button"
           class="hs-mini"
           :disabled="busy || !inspected.canWear || inspected.offBlocked"
@@ -716,7 +747,7 @@
 <script setup>
 // 装备页:纸娃娃 14 格、选中格详情、随身行囊、
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
@@ -726,6 +757,7 @@ import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'
+import { COMBAT_STATS, statKey, statValueText } from '@/utils/games/homesteadStats'
 import { slotFamily } from '@/utils/games/homestead'
 
 const { t, te } = useI18n()
@@ -1092,9 +1124,76 @@ function takeOff() {
   if (row) props.unwearInstance(row)
 }
 
-function wearCandidate(row) {
-  props.wearGear(row, selectedSlot.value)
-  selectedSlot.value = ''
+const trialId = ref(0)
+const trialSlot = ref('')
+const trialPanel = ref(null)
+let trialTrigger
+const trialPiece = computed(() => props.gearInstRows.find((row) => row.id === trialId.value && !row.wornSlot && !row.pending))
+function availableTrialSlots(piece) {
+  if (!piece || piece.wornSlot || piece.pending || piece.bagTiers) return []
+  return tiles.value
+    .filter(
+      (tile) =>
+        slotFamily(tile.code) === piece.family &&
+        !tile.reserved &&
+        (tile.code !== 'OFF_HAND' || (!piece.twoHanded && !piece.offBlocked)) &&
+        (tile.code !== 'WEAPON' || !piece.mainBlocked),
+    )
+    .map((tile) => tile.code)
+}
+const trialSlots = computed(() => availableTrialSlots(trialPiece.value))
+const trialTile = computed(() => tiles.value.find((tile) => tile.code === trialSlot.value))
+const trialCurrent = computed(() => props.gearInstRows.find((row) => row.wornSlot === trialSlot.value && trialSlot.value))
+const previewTiles = computed(() =>
+  !trialPiece.value
+    ? tiles.value
+    : tiles.value.map((tile) =>
+        tile.code === trialSlot.value
+          ? {
+              ...tile,
+              item: trialPiece.value.name,
+              artCode: trialPiece.value.code,
+              quality: trialPiece.value.quality,
+              enhance: trialPiece.value.enhance,
+              attackType: trialPiece.value.attackType,
+              tool: null,
+            }
+          : tile,
+      ),
+)
+const signed = (value) => (value > 0 ? '+' + value : String(value))
+const trialChanges = computed(() =>
+  COMBAT_STATS.flatMap(({ id }) => {
+    const change = (trialPiece.value?.stats?.[id] || 0) - (trialCurrent.value?.stats?.[id] || 0)
+    return change ? [{ id, text: (change > 0 ? '+' : '') + statValueText(id, change) }] : []
+  }),
+)
+async function startTrial(piece, preferred, event) {
+  const slots = availableTrialSlots(piece)
+  if (!slots.length) {
+    inspectId.value = piece.id
+    return
+  }
+  trialTrigger = event?.currentTarget
+  const defaultSlot = piece.family === 'RING' ? slots.find((slot) => !byCode.value.get(slot)?.gear) : slots[0]
+  trialSlot.value = slots.includes(preferred) ? preferred : defaultSlot || slots[0]
+  trialId.value = piece.id
+  await nextTick()
+  trialPanel.value?.focus()
+}
+function endTrial() {
+  trialId.value = 0
+  nextTick(() => trialTrigger?.focus())
+}
+watch(trialSlots, (slots) => {
+  if (!trialId.value) return
+  if (!slots.length) endTrial()
+  else if (!slots.includes(trialSlot.value)) trialSlot.value = slots[0]
+})
+async function confirmTrial() {
+  if (props.busy || !trialPiece.value?.canWear || !trialSlots.value.includes(trialSlot.value)) return
+  const id = trialPiece.value.id
+  if ((await props.wearGear(trialPiece.value, trialSlot.value)) && trialId.value === id) endTrial()
 }
 
 // 配装列表只出现建好的那几套;下一条的位置与价格由服务端算好

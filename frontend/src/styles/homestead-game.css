@@ -722,6 +722,14 @@ html .hs-shell .hs-upgrade-card,
   align-items: center;
   gap: 6px;
 }
+.hs-trial-panel {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
 .hs-loadout-character {
   display: grid;
   align-content: center;

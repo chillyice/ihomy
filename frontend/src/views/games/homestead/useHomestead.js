@@ -1542,6 +1542,7 @@ export function useHomestead() {
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
         affixText: bagTiers ? '' : (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
+        stats: row.stats,
         attrsText: bagTiers ? '' : attrsTextOf(row.stats),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
