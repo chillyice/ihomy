@@ -30,6 +30,20 @@
     </div>
     <div class="share-tip">{{ $t('settings.ai.photoCaptionHint') }}</div>
 
+    <!-- 博客 AI 封面:默认关闭;开启后编辑页封面上传框右侧出现 AI 生图入口 -->
+    <div class="ai-feature-row assistant-setting">
+      <label id="blog-ai-cover-label" for="blog-ai-cover">{{ $t('settings.ai.blogCoverSwitch') }}</label>
+      <el-switch
+        id="blog-ai-cover"
+        aria-labelledby="blog-ai-cover-label"
+        :model-value="blogAiCoverEnabled === true"
+        :disabled="blogAiCoverEnabled === null || blogAiCoverSaving"
+        :loading="blogAiCoverSaving"
+        @change="setBlogAiCover"
+      />
+    </div>
+    <div class="share-tip">{{ $t('settings.ai.blogCoverHint') }}</div>
+
     <div class="ai-sub-label">{{ $t('settings.ai.models') }}</div>
     <div class="ai-toolbar">
       <el-button type="primary" plain @click="openAiModel()">{{ $t('settings.ai.addModel') }}</el-button>
@@ -169,7 +183,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { aiApi, assistantApi, photoApi } from '@/api'
+import { aiApi, assistantApi, blogApi, photoApi } from '@/api'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CircleCheck, CircleClose, Edit, Delete } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
@@ -201,6 +215,21 @@ const assistantEnabled = ref(null)
 const assistantSaving = ref(false)
 const photoCaptionEnabled = ref(null)
 const photoCaptionSaving = ref(false)
+const blogAiCoverEnabled = ref(null)
+const blogAiCoverSaving = ref(false)
+
+async function setBlogAiCover(enabled) {
+  if (blogAiCoverSaving.value) return
+  blogAiCoverSaving.value = true
+  try {
+    await blogApi.setAiCover(enabled)
+    blogAiCoverEnabled.value = enabled
+  } catch {
+    // The request interceptor displays the server error.
+  } finally {
+    blogAiCoverSaving.value = false
+  }
+}
 
 async function setPhotoCaptionEnabled(enabled) {
   if (photoCaptionSaving.value) return
@@ -244,14 +273,16 @@ const loadAiConfig = async () => {
   if (!userStore.isLoggedIn || !canManageAi.value) return
   aiLoading.value = true
   try {
-    const [models, features, status, photoCaption] = await Promise.all([
+    const [models, features, status, photoCaption, blogCover] = await Promise.all([
       aiApi.models(),
       aiApi.features(),
       assistantApi.status(),
       photoApi.aiCaptionStatus(),
+      blogApi.aiCoverStatus(),
     ])
     assistantEnabled.value = status.enabled
     photoCaptionEnabled.value = !!photoCaption?.enabled
+    blogAiCoverEnabled.value = !!blogCover?.enabled
     aiModels.value = models || []
     aiFeatures.value = (features || []).map((f) => ({ ...f, modelId: f.modelId ?? null, fallbackModelId: f.fallbackModelId ?? null }))
   } catch (e) {

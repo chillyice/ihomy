@@ -165,6 +165,7 @@ CREATE TABLE `sys_family_info` (
   `circle_enabled` TINYINT      NOT NULL DEFAULT 1 COMMENT '0=本家庭不参与亲友圈(加入也不生效)',
   `assistant_enabled` TINYINT NOT NULL DEFAULT 1 COMMENT '本家庭助手总开关',
   `photo_ai_caption_enabled` TINYINT NOT NULL DEFAULT 0 COMMENT '照片 AI 标题描述总开关(0=关闭;开启后新上传照片自动生成)',
+  `blog_ai_cover_enabled` TINYINT NOT NULL DEFAULT 0 COMMENT '博客 AI 封面总开关(0=关闭;开启后编辑页显示 AI 生图入口)',
   `share_policy`   VARCHAR(20)  NOT NULL DEFAULT 'SELF_ONLY' COMMENT '外分享策略: SELF_ONLY只能分享自己创建的/OWNER_ONLY家长可分享家庭共有内容/OFF禁止外分享',
   `music_url`      VARCHAR(500) DEFAULT NULL COMMENT '家庭背景音乐 URL（旧字段,保留兼容）',
   `music_title`    VARCHAR(100) DEFAULT NULL COMMENT '背景音乐名称（旧字段,保留兼容）',

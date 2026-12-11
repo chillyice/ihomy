@@ -645,6 +645,9 @@ export default {
     familyVisible: 'Family visible',
     publicVisible: 'Public',
     uploadCover: 'Upload cover',
+    aiCover: 'Generate a cover with AI',
+    aiCoverGenerating: 'Generating cover…',
+    aiCoverDone: 'Cover generated',
     inputTitle: 'Please enter a title',
     category: 'Category',
     categoryPlaceholder: 'Select category',
@@ -5477,6 +5480,9 @@ export default {
       photoCaptionSwitch: 'Auto-caption newly uploaded photos',
       photoCaptionHint:
         'When enabled, AI reads each newly uploaded photo and fills in its title and description. You can also generate them for a single photo from the album. Pick a language model that accepts image input for "Photo vision" under Feature bindings below.',
+      blogCoverSwitch: 'Allow AI-generated covers for blog posts',
+      blogCoverHint:
+        'When enabled, an AI button appears next to the cover uploader in the blog editor and generates a landscape cover from the title and content. Pick an image model for "Image generation" under Feature bindings below.',
       available: 'Available',
       unconfigured: 'Not configured',
       baseUrl: 'Base URL (OpenAI-compatible, no path)',

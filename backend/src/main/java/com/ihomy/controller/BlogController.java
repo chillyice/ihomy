@@ -10,6 +10,7 @@ import com.ihomy.dto.BlogDTO;
 import com.ihomy.entity.Blog;
 import com.ihomy.entity.SysUser;
 import com.ihomy.security.SecurityHelper;
+import com.ihomy.service.BlogAiCoverService;
 import com.ihomy.service.BlogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ import java.util.Map;
 public class BlogController {
 
     private final BlogService blogService;
+    private final BlogAiCoverService blogAiCoverService;
     private final SecurityHelper securityHelper;
     private final com.ihomy.service.access.ViewerScopeResolver viewerScopeResolver;
 
@@ -118,5 +120,42 @@ public class BlogController {
         blogService.delete(id, securityHelper.currentUserId(), securityHelper.currentUser().getFamilyId(),
                 securityHelper.isOwner());
         return Result.success();
+    }
+
+    // ========== AI 封面:按标题与正文出图,落盘后回填封面地址 ==========
+
+    public record AiCoverSetting(@jakarta.validation.constraints.NotNull Boolean enabled) {}
+
+    /** 家庭开关与图片模型可用状态:available=false 时编辑页不显示 AI 入口 */
+    @Operation(summary = "博客 AI 封面配置状态")
+    @GetMapping("/ai-cover")
+    public Result<Map<String, Object>> aiCoverStatus() {
+        SysUser user = securityHelper.currentUser();
+        if (user == null) throw new BizException(ResultCode.UNAUTHORIZED);
+        return Result.success(blogAiCoverService.status(user.getFamilyId()));
+    }
+
+    /** 总开关(家长):开启后编辑页封面上传框右侧出现 AI 生图入口 */
+    @Operation(summary = "设置博客 AI 封面总开关")
+    @OperationLog(module = "BLOG", operationType = "UPDATE", description = "设置博客 AI 封面开关")
+    @RequirePermission("family:manage")
+    @PutMapping("/ai-cover/settings")
+    public Result<Void> setAiCover(@Valid @RequestBody AiCoverSetting body) {
+        SysUser user = securityHelper.currentUser();
+        if (user == null) throw new BizException(ResultCode.UNAUTHORIZED);
+        blogAiCoverService.setEnabled(user.getFamilyId(), body.enabled());
+        return Result.success();
+    }
+
+    /** 生成封面:按标题+正文出图并落盘,返回 { url } */
+    @Operation(summary = "AI 生成博客封面")
+    @OperationLog(module = "BLOG", operationType = "CREATE", description = "AI 生成博客封面", saveArgs = false)
+    @PostMapping("/ai-cover")
+    public Result<Map<String, Object>> aiCover(@RequestBody Map<String, Object> body) {
+        SysUser user = securityHelper.currentUser();
+        if (user == null) throw new BizException(ResultCode.UNAUTHORIZED);
+        String title = body.get("title") == null ? null : String.valueOf(body.get("title"));
+        String content = body.get("content") == null ? null : String.valueOf(body.get("content"));
+        return Result.success(blogAiCoverService.generate(user.getFamilyId(), title, content));
     }
 }

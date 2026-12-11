@@ -14,4 +14,9 @@ public interface FamilyMapper extends BaseMapper<Family> {
     Boolean photoCaptionEnabled(@Param("fid") long familyId);
 
     int setPhotoCaptionEnabled(@Param("fid") long familyId, @Param("enabled") boolean enabled);
+
+    /** 博客 AI 封面总开关(家庭级,默认关闭) */
+    Boolean blogAiCoverEnabled(@Param("fid") long familyId);
+
+    int setBlogAiCoverEnabled(@Param("fid") long familyId, @Param("enabled") boolean enabled);
 }

@@ -614,6 +614,9 @@ export default {
     familyVisible: '家庭可见',
     publicVisible: '公开',
     uploadCover: '上传封面',
+    aiCover: 'AI 生成封面',
+    aiCoverGenerating: '正在生成封面…',
+    aiCoverDone: '封面已生成',
     inputTitle: '请输入标题',
     category: '分类',
     categoryPlaceholder: '选择分类',
@@ -5233,6 +5236,9 @@ export default {
       photoCaptionSwitch: '为新上传照片自动生成标题描述',
       photoCaptionHint:
         '开启后，新上传的照片会由 AI 看图补上标题和描述；单张照片也可以在相册里手动生成。需要先在下方「功能绑定」里给「照片看图」选一个支持图片输入的语言模型。',
+      blogCoverSwitch: '允许博客使用 AI 生成封面',
+      blogCoverHint:
+        '开启后，博客编辑页的封面上传框右侧会出现 AI 生图按钮，按标题与正文生成一张横版封面。需要先在下方「功能绑定」里为「图片生成」选好图片模型。',
       available: '可用',
       unconfigured: '未配置',
       baseUrl: '服务地址(OpenAI 兼容,不含路径)',

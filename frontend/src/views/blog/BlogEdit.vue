@@ -9,10 +9,18 @@
         </el-form-item>
         <el-form-item :label="$t('blog.coverImage')">
           <div class="cover-uploader">
-            <el-upload :show-file-list="false" :before-upload="onUpload" accept="image/*">
-              <img v-if="form.coverImage" :src="form.coverImage" class="cover-preview" :alt="$t('blog.coverImage')" />
-              <div v-else class="cover-uploader-btn">{{ $t('blog.uploadCover') }}</div>
-            </el-upload>
+            <div class="cover-box" v-loading="aiCoverLoading" :element-loading-text="$t('blog.aiCoverGenerating')">
+              <el-upload :show-file-list="false" :before-upload="onUpload" accept="image/*">
+                <img v-if="form.coverImage" :src="form.coverImage" class="cover-preview" :alt="$t('blog.coverImage')" />
+                <div v-else class="cover-uploader-btn">{{ $t('blog.uploadCover') }}</div>
+              </el-upload>
+            </div>
+            <!-- AI 生图:按标题+正文出横版封面,生成期间上传区显示加载态 -->
+            <el-tooltip v-if="aiCover.available" :content="$t('blog.aiCover')" placement="top" :show-after="300">
+              <el-button class="ai-cover-btn" :loading="aiCoverLoading" :aria-label="$t('blog.aiCover')" circle @click="generateCover">
+                <el-icon v-if="!aiCoverLoading"><MagicStick /></el-icon>
+              </el-button>
+            </el-tooltip>
             <el-button v-if="form.coverImage" link type="danger" @click="form.coverImage = ''">{{ $t('common.remove') }}</el-button>
           </div>
         </el-form-item>
@@ -86,6 +94,7 @@ import { blogApi, audienceApi, fileApi } from '@/api'
 import { useAudience } from '@/composables/useAudience'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import { MagicStick } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import VisibilityPicker from '@/components/common/VisibilityPicker.vue'
 import AudiencePicker from '@/components/common/AudiencePicker.vue'
@@ -111,6 +120,9 @@ const showCategoryDialog = ref(false)
 const newCatName = ref('')
 const newCatParent = ref(null)
 const savingCategory = ref(false)
+// AI 封面:家庭开关开启且图片模型可用时才显示生图入口
+const aiCover = reactive({ enabled: false, available: false })
+const aiCoverLoading = ref(false)
 
 const categoryChoices = computed(() => blogCategoryChoices(categories.value, legacyCategory.value))
 
@@ -150,6 +162,31 @@ const onUpload = async (file) => {
   const data = await fileApi.upload(file)
   form.coverImage = data.url
   return false
+}
+
+// AI 封面配置状态:失败时静默,不显示入口(不阻塞编辑)
+const loadAiCover = async () => {
+  try {
+    Object.assign(aiCover, (await blogApi.aiCoverStatus()) || {})
+  } catch {}
+}
+
+// 按标题与正文生成封面,成功回填;标题为空先提示(提示词主要靠标题定主题)
+const generateCover = async () => {
+  if (aiCoverLoading.value) return
+  if (!form.title.trim()) return ElMessage.warning(t('blog.inputTitle'))
+  aiCoverLoading.value = true
+  try {
+    const res = await blogApi.aiCover({ title: form.title, content: form.content })
+    if (res?.url) {
+      form.coverImage = res.url
+      ElMessage.success(t('blog.aiCoverDone'))
+    }
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    aiCoverLoading.value = false
+  }
 }
 
 // 保存:编辑走 update,新增走 create,成功后回列表页
@@ -201,6 +238,7 @@ onMounted(async () => {
     })
   }
   loadCategories()
+  loadAiCover()
   loadAudience(isEdit.value ? route.params.id : null, 'blog', { applyDefaults: !isEdit.value })
 })
 </script>
@@ -229,8 +267,17 @@ onMounted(async () => {
 }
 .cover-uploader {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px;
+}
+/* 上传框容器:AI 生图期间 v-loading 覆盖这一块,保持 180×100 尺寸不被加载层撑开 */
+.cover-box {
+  display: inline-flex;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ai-cover-btn {
+  flex-shrink: 0;
 }
 .cover-preview {
   width: 180px;

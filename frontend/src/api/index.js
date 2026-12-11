@@ -78,6 +78,11 @@ export const blogApi = {
   addCategory: (name, parentId) => request.post('/blog/categories', { name, parentId }),
   renameCategory: (id, name, parentId) => request.put('/blog/categories', { id, name, parentId }),
   deleteCategory: (id, mode) => request.delete('/blog/categories', { params: { id, mode } }),
+  /** AI 封面:家庭开关 + 图片模型可用状态(available=false 时不显示入口) */
+  aiCoverStatus: () => request.get('/blog/ai-cover'),
+  setAiCover: (enabled) => request.put('/blog/ai-cover/settings', { enabled }),
+  /** 按标题+正文生成封面并落盘;生图通常超过默认 15s 超时 */
+  aiCover: (data) => request.post('/blog/ai-cover', data, { timeout: 180000 }),
 }
 
 // 日记

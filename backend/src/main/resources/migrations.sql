@@ -4967,3 +4967,16 @@ SET @add_homestead_gear_gems := (
 PREPARE add_homestead_gear_gems_stmt FROM @add_homestead_gear_gems;
 EXECUTE add_homestead_gear_gems_stmt;
 DEALLOCATE PREPARE add_homestead_gear_gems_stmt;
+
+-- 2026-12-11: 博客 AI 封面总开关。家庭级默认关闭;开启后博客编辑页在封面上传框右侧显示 AI 生图入口,
+-- 复用「图片生成(IMAGE)」功能绑定的模型。幂等补列。
+SET @add_blog_ai_cover := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `sys_family_info` ADD COLUMN `blog_ai_cover_enabled` TINYINT NOT NULL DEFAULT 0 COMMENT ''博客 AI 封面总开关(0=关闭;开启后编辑页显示 AI 生图入口)'' AFTER `photo_ai_caption_enabled`',
+    'SELECT ''skip: blog ai cover already exists'' AS msg')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_family_info' AND COLUMN_NAME = 'blog_ai_cover_enabled'
+);
+PREPARE add_blog_ai_cover_stmt FROM @add_blog_ai_cover;
+EXECUTE add_blog_ai_cover_stmt;
+DEALLOCATE PREPARE add_blog_ai_cover_stmt;
