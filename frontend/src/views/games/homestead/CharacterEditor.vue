@@ -119,7 +119,8 @@ async function save() {
   margin-top: 12px;
 }
 .edit-look {
-  justify-self: center;
+  justify-self: end;
+  max-width: 100%;
 }
 .face-preview {
   display: flex;

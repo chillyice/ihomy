@@ -716,8 +716,20 @@ html .hs-shell .hs-upgrade-card,
   color: var(--color-text-secondary);
   font-size: 10px;
 }
+.hs-loadout-preview {
+  display: grid;
+  grid-template-columns: minmax(0, min(36%, 172px)) minmax(0, 236px);
+  align-items: center;
+  gap: 6px;
+}
+.hs-loadout-character {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: 2px;
+}
 .hs-doll-board {
-  width: min(100%, 236px);
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
@@ -782,35 +794,13 @@ html .hs-shell .hs-upgrade-card,
   color: var(--color-text-secondary);
 }
 /* 食盒/水囊没穿上时与其它空槽一样是虚线格,穿上了才由 .is-filled 变成实框 */
-@container (min-width: 500px) {
+@container (min-width: 670px) {
   .hs-gear-layout {
-    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 414px) minmax(0, 1fr);
   }
   .hs-gear-storage {
     padding-inline-start: 12px;
     border-inline-start: 1px solid var(--hs-line-soft);
-  }
-}
-@container (min-width: 315px) and (max-width: 499px) {
-  .hs-gear-equipped {
-    grid-template-columns: minmax(0, 212px) minmax(0, 1fr);
-  }
-  .hs-gear-equipped > * {
-    grid-column: 1 / -1;
-  }
-  .hs-gear-equipped .hs-doll-board {
-    grid-column: 1;
-    grid-row: 2 / span 2;
-  }
-  .hs-gear-equipped .hs-gear-power {
-    grid-column: 2;
-    grid-row: 2;
-    align-content: end;
-  }
-  .hs-gear-equipped .hs-auto {
-    grid-column: 2;
-    grid-row: 3;
-    align-content: start;
   }
 }
 .hs-doll-slot {

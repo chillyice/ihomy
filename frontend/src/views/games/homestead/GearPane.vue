@@ -6,50 +6,56 @@
           <h2 class="hs-doll-title">{{ $t('games.homestead.hands.title') }}</h2>
           <button type="button" class="hs-mini" @click="openSheet">{{ $t('games.homestead.gear.statsOpen') }}</button>
         </header>
-        <div class="hs-doll-board">
-          <button
-            v-for="slot in tiles"
-            :key="slot.code"
-            type="button"
-            class="hs-doll-slot"
-            :class="{ 'is-filled': slot.item || slot.tool, 'is-reserved': slot.reserved }"
-            :style="{ gridRow: slot.row, gridColumn: slot.col }"
-            :aria-pressed="selectedSlot === slot.code"
-            :aria-label="slot.description"
-            :title="slot.description"
-            @click="selectedSlot = slot.code"
-          >
-            <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
-            <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
-            <GearIcon
-              v-if="slot.item || slot.reserved || slot.tool"
-              class="hs-doll-icon"
-              :code="slot.artCode"
-              :fallback="slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon"
-            />
-            <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
-          </button>
+        <div class="hs-loadout-preview">
+          <div class="hs-loadout-character">
+            <CharacterEditor />
+            <HomesteadCharacter :tiles="tiles" />
+          </div>
+          <div class="hs-doll-board">
+            <button
+              v-for="slot in tiles"
+              :key="slot.code"
+              type="button"
+              class="hs-doll-slot"
+              :class="{ 'is-filled': slot.item || slot.tool, 'is-reserved': slot.reserved }"
+              :style="{ gridRow: slot.row, gridColumn: slot.col }"
+              :aria-pressed="selectedSlot === slot.code"
+              :aria-label="slot.description"
+              :title="slot.description"
+              @click="selectedSlot = slot.code"
+            >
+              <b v-if="slot.enhance > 0" class="hs-doll-level">+{{ slot.enhance }}</b>
+              <span v-if="slot.active" class="hs-doll-active" aria-hidden="true">◆</span>
+              <GearIcon
+                v-if="slot.item || slot.reserved || slot.tool"
+                class="hs-doll-icon"
+                :code="slot.artCode"
+                :fallback="slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon"
+              />
+              <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
+            </button>
 
-          <!-- 食盒/水囊是装备:没穿上时纸娃娃只留虚线空槽,穿上了才显示袋子的图标与格数 -->
-          <button
-            v-for="bag in bagTiles"
-            :key="bag.bag"
-            type="button"
-            class="hs-doll-slot hs-bag-tile"
-            :class="{ 'is-filled': bag.cap > 0 }"
-            :style="{ gridRow: bag.row, gridColumn: bag.col }"
-            :aria-label="
-              bag.label +
-              ' · ' +
-              (bag.cap ? $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) : $t('games.homestead.slotEmpty'))
-            "
-            aria-haspopup="dialog"
-            @click="bagCode = bag.bag"
-          >
-            <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
-            <GearIcon v-if="bag.cap" class="hs-doll-icon" :code="bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'" :fallback="bag.icon" />
-            <span class="hs-doll-name">{{ bag.label }}</span>
-          </button>
+            <!-- 食盒/水囊是装备:没穿上时纸娃娃只留虚线空槽,穿上了才显示袋子的图标与格数 -->
+            <button
+              v-for="bag in bagTiles"
+              :key="bag.bag"
+              type="button"
+              class="hs-doll-slot hs-bag-tile"
+              :class="{ 'is-filled': bag.cap > 0 }"
+              :style="{ gridRow: bag.row, gridColumn: bag.col }"
+              :aria-label="
+                bag.label +
+                ' · ' +
+                (bag.cap ? $t('games.homestead.carry.slots', { n: bag.slots.length, max: bag.cap }) : $t('games.homestead.slotEmpty'))
+              "
+              aria-haspopup="dialog"
+              @click="bagCode = bag.bag"
+            >
+              <small v-if="bag.cap" class="hs-bag-count">{{ bag.slots.length + '/' + bag.cap }}</small>
+              <GearIcon v-if="bag.cap" class="hs-doll-icon" :code="bag.bag === 'DRINK' ? 'WATER_SKIN' : 'LUNCHBOX'" :fallback="bag.icon" />
+              <span class="hs-doll-name">{{ bag.label }}</span>
+            </button>
+          </div>
         </div>
         <div class="hs-gear-power">
           <b>{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
@@ -73,8 +79,6 @@
           </button>
         </div>
 
-        <HomesteadCharacter :tiles="tiles" />
-        <CharacterEditor />
         <section v-if="selectedSlot" class="hs-doll-detail">
           <header class="hs-doll-detail-head">
             <b>{{ selectedTile?.name }}</b>
