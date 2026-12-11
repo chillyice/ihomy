@@ -4,7 +4,7 @@
     <!-- 分享落地:被分享家庭的封面门脸(自己家不挂) -->
     <FamilyCoverBanner v-if="showDoorSign" :family="appStore.family" class="gc-door-sign" />
     <div class="gc-main-head">
-      <!-- 问候语与副行同一行排布(省一行高度);副行末尾挂「提醒」入口,点击进用户提醒 -->
+      <!-- 问候语与副行同一行排布(省一行高度);副行末尾挂「提醒」入口,点击进消息通知页 -->
       <div class="gc-head-line">
         <h2 class="gc-h2">{{ greeting }}</h2>
         <div class="gc-subline">
@@ -15,10 +15,10 @@
           <button
             v-if="userStore.isLoggedIn && !editMode"
             class="gc-remind-link"
-            :title="$t('reminder.title')"
-            @click="$router.push('/reminder')"
+            :title="$t('nav.notifications')"
+            @click="$router.push('/notification')"
           >
-            🔔 {{ $t('warm.remindEntry') }}<span v-if="todayReminderCount" class="gc-remind-n">{{ todayReminderCount }}</span>
+            🔔 {{ $t('warm.remindEntry') }}<span v-if="notifyUnread" class="gc-remind-n">{{ notifyUnread }}</span>
           </button>
         </div>
       </div>
@@ -419,7 +419,7 @@ import { useWarmCardReorder } from '@/composables/useWarmCardReorder'
 import { pickInsertIndex } from '@/utils/dragInsert'
 import { addedCodes } from '@/utils/warmHomeShared'
 import { cardPaper } from '@/utils/warmMaterials'
-import { bookApi, financeApi, itemApi, taskApi, wishApi, planApi, aiApi } from '@/api'
+import { bookApi, financeApi, itemApi, taskApi, wishApi, planApi, aiApi, notificationApi } from '@/api'
 import { useVoiceRecorder } from '@/composables/useVoiceRecorder'
 import { useDaily } from '@/composables/useDaily'
 import { buildAgenda } from '@/utils/agenda'
@@ -1270,18 +1270,17 @@ const holdingData = bindCard(hasCardStyle('finance'), () => financeApi.list(), f
 // 近半年趋势(记账·趋势样式):byMonth 补零交给 utils/bookTrend 的纯函数
 const ledgerData = ref({})
 const trendRows = computed(() => recentMonthRows(ledgerData.value?.byMonth))
-// 今日提醒:头部入口与「今日」卡共用一份数据(卡不在首页时也要拉,徽标才有数)
-const headRemindWanted = () => userStore.isLoggedIn
-const todayReminderCount = computed(() => reminders.value.filter((r) => r.kind === 'reminder').length)
+// 头部「提醒」入口进消息通知页,徽标取账号级未读数(与侧栏通知气泡同源)
+const notifyUnread = ref(0)
+const loadNotifyUnread = async () => {
+  if (!userStore.isLoggedIn) return
+  try {
+    notifyUnread.value = (await notificationApi.unreadCount()) || 0
+  } catch (e) {}
+}
 const cardData = {
   feed: bindCard(hasCard('feed'), fetchFeed, feeds, []),
-  reminder: bindCard(
-    () => hasCard('reminder')() || headRemindWanted(),
-    () => planApi.today(),
-    reminders,
-    [],
-    buildAgenda,
-  ),
+  reminder: bindCard(hasCard('reminder'), () => planApi.today(), reminders, [], buildAgenda),
   finance: bindCard(hasCardStyle('finance'), () => bookApi.summary(), bookSummary, {}),
   ledger: bindCard(hasCardStyle('finance:trend'), () => bookApi.ledger(), ledgerData, {}),
   wish: bindCard(hasCard('wish'), () => wishApi.list(), wishes, []),
@@ -1336,6 +1335,7 @@ onMounted(() => {
     })
   }
   window.addEventListener('online', retryCards)
+  loadNotifyUnread()
   clockTimer = setInterval(() => {
     now.value = new Date()
   }, 60000)
