@@ -25,55 +25,63 @@
           <path v-if="worn.CHARM" d="M91 112 Q99 118 94 124 M94 123 l4 5 -4 5 -4 -5Z" fill="#8eb39e" />
           <path d="M74 67 L86 67 L87 77 L80 84 L73 77Z" fill="#da9e78" />
           <path v-if="worn.NECK" d="M70 78 Q80 99 90 78 M80 87 l3 4 -3 4 -3 -4Z" fill="#e1b870" />
-          <g v-for="limb in limbs" :key="limb.hand" :transform="limb.frame">
+          <g v-for="limb in limbs" :key="limb.hand" :transform="limb.frame" :class="{ loaded: worn[limb.hand] }">
             <g :transform="joint(limb.side + 'Arm', 64, 84)">
-              <path d="M64 79 Q56 78 53 89 L49 103 L61 109 L69 89" :fill="coat" />
-              <path v-if="worn.SHOULDER" d="M66 79 Q54 75 50 91 L62 94 L69 84Z" fill="#9a8364" />
-              <g :transform="joint(limb.side + 'Forearm', 55, 103)">
-                <path d="M50 101 L61 105 L57 119 L45 115Z" :fill="coat" />
-                <path d="M46 111 L59 115 L57 119 L45 116Z" :fill="worn.WRIST ? '#be9859' : '#e1d0aa'" />
-                <g :transform="joint(limb.side + 'Hand', 51, 117)">
-                  <foreignObject v-if="worn[limb.hand]" x="30" y="95" width="32" height="32" class="held-item">
-                    <GearIcon :code="worn[limb.hand].artCode" :fallback="worn[limb.hand].tool?.icon || worn[limb.hand].icon" />
-                  </foreignObject>
-                  <path d="M47 116 Q43 120 46 125 Q50 130 54 125 L57 119Z" :fill="worn.HANDS ? '#845f48' : '#edbc95'" />
-                  <path v-if="worn[limb.ring]" d="M46 123 l4 2" stroke="#e9bd64" stroke-width="2.5" />
+              <g class="idle-joint shoulder">
+                <path d="M64 79 Q56 78 53 89 L49 103 L61 109 L69 89" :fill="coat" />
+                <path v-if="worn.SHOULDER" d="M66 79 Q54 75 50 91 L62 94 L69 84Z" fill="#9a8364" />
+                <g :transform="joint(limb.side + 'Forearm', 55, 103)">
+                  <g class="idle-joint elbow">
+                    <path d="M50 101 L61 105 L57 119 L45 115Z" :fill="coat" />
+                    <path d="M46 111 L59 115 L57 119 L45 116Z" :fill="worn.WRIST ? '#be9859' : '#e1d0aa'" />
+                    <g :transform="joint(limb.side + 'Hand', 51, 117)">
+                      <g class="idle-joint wrist">
+                        <foreignObject v-if="worn[limb.hand]" x="30" y="95" width="32" height="32" class="held-item">
+                          <GearIcon :code="worn[limb.hand].artCode" :fallback="worn[limb.hand].tool?.icon || worn[limb.hand].icon" />
+                        </foreignObject>
+                        <path d="M47 116 Q43 120 46 125 Q50 130 54 125 L57 119Z" :fill="worn.HANDS ? '#845f48' : '#edbc95'" />
+                        <path v-if="worn[limb.ring]" d="M46 123 l4 2" stroke="#e9bd64" stroke-width="2.5" />
+                      </g>
+                    </g>
+                  </g>
                 </g>
               </g>
             </g>
           </g>
           <g :transform="joint('head', 80, 74)">
-            <path
-              v-if="appearance.hair === 'bob'"
-              d="M58 44 Q52 62 55 76 L66 72 L69 49 M102 44 Q108 64 105 76 L94 72 L92 48"
-              fill="#403733"
-            />
-            <g v-for="limb in limbs" :key="limb.side" :transform="limb.frame">
-              <ellipse cx="59" cy="55" :rx="appearance.ears === 'round' ? 5 : 3.5" ry="5.5" fill="#e2a883" />
-            </g>
-            <path d="M58 46 Q57 27 79 26 Q101 25 103 45 L100 60 Q96 70 84 74 Q80 76 74 73 Q61 67 59 58Z" fill="#f1c8a4" />
-            <path d="M64 61 l5 1 M91 62 l5 -1" stroke="#dfa181" stroke-width="3" />
-            <g v-for="limb in limbs" :key="limb.hand" :transform="limb.frame">
-              <path :d="appearance.brows === 'straight' ? 'M65 48 L74 48' : 'M65 49 Q69 46 74 48'" fill="none" stroke-width="2" />
-              <path :d="appearance.eyes === 'almond' ? 'M65 54 Q69 50 74 54 Q70 58 65 54Z' : 'M66 53 Q69 51 73 53'" fill="#fff3dc" />
-              <ellipse cx="70" cy="54" rx="1.9" :ry="appearance.eyes === 'almond' ? 1.6 : 2.7" fill="#413633" stroke="none" />
-            </g>
-            <path :d="appearance.nose === 'angular' ? 'M80 54 l-2 6 4 0' : 'M78 59 Q80 61 82 59'" stroke="#c18a68" fill="none" />
-            <path :d="appearance.mouth === 'neutral' ? 'M76 65 Q80 64 84 65' : 'M75 64 Q80 69 85 64'" stroke="#935e50" fill="none" />
-            <ellipse v-if="appearance.hair !== 'bob' && !worn.HEAD" cx="82" cy="24" rx="12" ry="10" fill="#423935" />
-            <path d="M72 27 Q82 23 92 28" stroke="#ac7252" stroke-width="4" fill="none" />
-            <path
-              :d="
-                appearance.hair === 'bob'
-                  ? 'M57 55 Q50 24 78 24 Q106 20 104 56 L97 45 L91 39 L89 45 L82 39 Q72 47 60 46Z'
-                  : 'M57 56 Q51 30 71 26 Q93 17 102 37 Q107 44 101 55 L96 45 Q89 41 85 35 Q78 44 64 45Z'
-              "
-              fill="#423935"
-            />
-            <path d="M61 39 Q69 29 79 29 M90 30 Q96 33 99 39" stroke="#736054" fill="none" />
-            <g v-if="worn.HEAD">
-              <path d="M55 41 Q59 23 79 20 Q101 21 106 41Z" fill="#b9955d" />
-              <path d="M48 43 Q79 29 112 43 Q105 48 94 44 Q76 39 61 46Z" fill="#d7b977" />
+            <g class="idle-joint neck">
+              <path
+                v-if="appearance.hair === 'bob'"
+                d="M58 44 Q52 62 55 76 L66 72 L69 49 M102 44 Q108 64 105 76 L94 72 L92 48"
+                fill="#403733"
+              />
+              <g v-for="limb in limbs" :key="limb.side" :transform="limb.frame">
+                <ellipse cx="59" cy="55" :rx="appearance.ears === 'round' ? 5 : 3.5" ry="5.5" fill="#e2a883" />
+              </g>
+              <path d="M58 46 Q57 27 79 26 Q101 25 103 45 L100 60 Q96 70 84 74 Q80 76 74 73 Q61 67 59 58Z" fill="#f1c8a4" />
+              <path d="M64 61 l5 1 M91 62 l5 -1" stroke="#dfa181" stroke-width="3" />
+              <g v-for="limb in limbs" :key="limb.hand" :transform="limb.frame">
+                <path :d="appearance.brows === 'straight' ? 'M65 48 L74 48' : 'M65 49 Q69 46 74 48'" fill="none" stroke-width="2" />
+                <path :d="appearance.eyes === 'almond' ? 'M65 54 Q69 50 74 54 Q70 58 65 54Z' : 'M66 53 Q69 51 73 53'" fill="#fff3dc" />
+                <ellipse cx="70" cy="54" rx="1.9" :ry="appearance.eyes === 'almond' ? 1.6 : 2.7" fill="#413633" stroke="none" />
+              </g>
+              <path :d="appearance.nose === 'angular' ? 'M80 54 l-2 6 4 0' : 'M78 59 Q80 61 82 59'" stroke="#c18a68" fill="none" />
+              <path :d="appearance.mouth === 'neutral' ? 'M76 65 Q80 64 84 65' : 'M75 64 Q80 69 85 64'" stroke="#935e50" fill="none" />
+              <ellipse v-if="appearance.hair !== 'bob' && !worn.HEAD" cx="82" cy="24" rx="12" ry="10" fill="#423935" />
+              <path d="M72 27 Q82 23 92 28" stroke="#ac7252" stroke-width="4" fill="none" />
+              <path
+                :d="
+                  appearance.hair === 'bob'
+                    ? 'M57 55 Q50 24 78 24 Q106 20 104 56 L97 45 L91 39 L89 45 L82 39 Q72 47 60 46Z'
+                    : 'M57 56 Q51 30 71 26 Q93 17 102 37 Q107 44 101 55 L96 45 Q89 41 85 35 Q78 44 64 45Z'
+                "
+                fill="#423935"
+              />
+              <path d="M61 39 Q69 29 79 29 M90 30 Q96 33 99 39" stroke="#736054" fill="none" />
+              <g v-if="worn.HEAD">
+                <path d="M55 41 Q59 23 79 20 Q101 21 106 41Z" fill="#b9955d" />
+                <path d="M48 43 Q79 29 112 43 Q105 48 94 44 Q76 39 61 46Z" fill="#d7b977" />
+              </g>
             </g>
           </g>
         </g>
@@ -114,10 +122,47 @@ function joint(name, x, y) {
   height: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .idle-joint {
+    transform-box: view-box;
+    animation: idle-pivot 4.4s ease-in-out infinite;
+    animation-delay: var(--lag);
+  }
+  .shoulder {
+    transform-origin: 64px 84px;
+    --angle: 3.8deg;
+    --lag: 0s;
+  }
+  .loaded .shoulder {
+    --angle: 2.7deg;
+  }
+  .elbow {
+    transform-origin: 55px 103px;
+    --angle: -2.2deg;
+    --lag: 0.13s;
+  }
+  .wrist {
+    transform-origin: 51px 117px;
+    --angle: 1.8deg;
+    --lag: 0.25s;
+  }
+  .neck {
+    transform-origin: 80px 74px;
+    --angle: -1.35deg;
+    --lag: 0.1s;
+  }
   .breathing {
     transform-box: view-box;
     transform-origin: 80px 125px;
     animation: homestead-breath 4.4s ease-in-out infinite;
+  }
+}
+@keyframes idle-pivot {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  42% {
+    transform: rotate(var(--angle));
   }
 }
 @keyframes homestead-breath {
@@ -126,7 +171,7 @@ function joint(name, x, y) {
     transform: none;
   }
   42% {
-    transform: translateY(-0.45px) scale(1.012, 1.016);
+    transform: translateY(-0.8px) rotate(0.65deg);
   }
 }
 .held-item {
