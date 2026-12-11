@@ -12,6 +12,7 @@
     </g>
     <ellipse cx="187" cy="524" rx="109" ry="13" fill="#806e59" opacity=".2" />
     <g :transform="look.gender === 'female' ? 'translate(12 0) scale(.94 1)' : undefined">
+      <WorkImpactScene v-if="workImpactPoints[workSkill]" :skill="workSkill" :point="workImpactPoints[workSkill]" :active="!!clip" />
       <g :transform="joint('body', 196, 388)">
         <path
           v-if="worn.CLOAK"
@@ -83,7 +84,8 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { characterKey } from './characterProfile'
-import { jointMotion } from './characterActions'
+import WorkImpactScene from './WorkImpactScene.vue'
+import { jointMotion, workImpactPoints } from './characterActions'
 import CharacterPart from './CharacterPart.vue'
 import CharacterFace from './CharacterFace.vue'
 import CharacterArm from './CharacterArm.vue'

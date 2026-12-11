@@ -44,8 +44,8 @@ const fine = {
 }
 export const workActions = {
   WOOD: chop,
-  STONE: { ...chop, wrist: [-35, 12] },
-  SMITH: { ...chop, elbow: [-55, -8] },
+  STONE: { ...chop, wrist: [-35, 12], implement: [-48, 42] },
+  SMITH: { ...chop, elbow: [-55, -8], implement: [-48, 54] },
   FORAGE: gather,
   FARM: { ...gather, arm: [-35, -8] },
   RANCH: { ...gather, torso: [1, 7], wrist: [0, -17] },
@@ -83,3 +83,6 @@ export function weaponMount(tile) {
   if (type === 'THRUST' || type === 'WOOD') return { x: 28 / 199, y: 176 / 199, size: 226, turn: 0 }
   return { x: 0.5, y: 0.55, size: 96, turn: 0 }
 }
+
+// Stage coordinates of the cutting edge, pick tip and hammer face at the 58% contact pose.
+export const workImpactPoints = { WOOD: [399, 464], STONE: [410, 453], SMITH: [379, 428] }

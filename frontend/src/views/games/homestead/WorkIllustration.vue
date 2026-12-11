@@ -1,5 +1,5 @@
 <template>
-  <span v-if="motion" :key="skill" class="work-scene">
+  <span v-if="motion" :key="skill" class="work-scene" :class="{ 'has-impact': workImpactPoints[skill] }">
     <HomesteadCharacter
       class="worker"
       :work-skill="skill"
@@ -8,7 +8,7 @@
       repeat
       :paused="paused"
     />
-    <span class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
+    <span v-if="motion.sheet" class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
       <img :src="motion.sheet" :style="{ animationDuration: motion.period }" alt="" />
     </span>
   </span>
@@ -18,15 +18,12 @@
 <script setup>
 import { computed } from 'vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
-import { workActions } from './characterActions'
+import { workActions, workImpactPoints } from './characterActions'
 import { skillArt } from './skillArt'
-import wood from '@/assets/games/homestead/work-wood.webp'
 import forage from '@/assets/games/homestead/work-forage.webp'
 import ranch from '@/assets/games/homestead/work-ranch.webp'
 import farm from '@/assets/games/homestead/work-farm.webp'
 import fishing from '@/assets/games/homestead/work-fishing.webp'
-import stone from '@/assets/games/homestead/work-stone.webp'
-import smith from '@/assets/games/homestead/work-smith.webp'
 import brewing from '@/assets/games/homestead/work-brewing.webp'
 import dairy from '@/assets/games/homestead/work-dairy.webp'
 import fishery from '@/assets/games/homestead/work-fishery.webp'
@@ -42,13 +39,13 @@ import cooking from '@/assets/games/homestead/work-cooking.webp'
 
 const props = defineProps({ skill: { type: String, required: true }, paused: Boolean })
 const motions = {
-  WOOD: { sheet: wood, period: '1.6s' },
+  WOOD: { period: '1.6s' },
   FORAGE: { sheet: forage, period: '2s' },
   RANCH: { sheet: ranch, period: '2.4s' },
   FARM: { sheet: farm, period: '2s' },
   FISHING: { sheet: fishing, period: '2.4s' },
-  STONE: { sheet: stone, period: '1.4s' },
-  SMITH: { sheet: smith, period: '1.1s' },
+  STONE: { period: '1.4s' },
+  SMITH: { period: '1.1s' },
   COOKING: { sheet: cooking, period: '1.8s' },
   BREWING: { sheet: brewing, period: '2.2s' },
   DAIRY: { sheet: dairy, period: '1.4s' },
@@ -76,6 +73,9 @@ const motion = computed(() => motions[props.skill])
 .work-scene > .worker {
   width: 68%;
   height: 100%;
+}
+.work-scene.has-impact > .worker {
+  width: 100%;
 }
 .work-scene > .work-motion {
   width: 40%;
