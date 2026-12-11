@@ -141,6 +141,11 @@
       >
         <template v-if="guide">
           <p class="hs-guide-head">
+            <span class="hs-guide-icon" aria-hidden="true">
+              <GearIcon v-if="gearArt.has(guide.code)" :code="guide.code" :fallback="guide.icon" />
+              <MaterialIcon v-else-if="materialArt[guide.code]" :code="guide.code" />
+              <span v-else class="hs-guide-glyph">{{ guide.icon }}</span>
+            </span>
             <span class="hs-guide-kind">{{ $t('games.homestead.category.' + guide.category) }}</span>
             <span v-if="guide.nameEn" class="hs-guide-en">{{ guide.nameEn }}</span>
             <span v-if="guide.owned" class="hs-guide-owned">{{ guide.owned }}</span>
@@ -158,10 +163,10 @@
               <li v-for="line in guide.stats" :key="line">{{ line }}</li>
             </ul>
           </template>
-          <template v-if="guide.uses.length">
-            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.uses') }}</h3>
+          <template v-if="guide.sources.length">
+            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.sources') }}</h3>
             <ul class="hs-guide-list">
-              <li v-for="line in guide.uses" :key="line.text">
+              <li v-for="line in guide.sources" :key="line.text">
                 <button
                   v-if="line.target"
                   type="button"
@@ -175,10 +180,10 @@
               </li>
             </ul>
           </template>
-          <template v-if="guide.sources.length">
-            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.sources') }}</h3>
+          <template v-if="guide.uses.length">
+            <h3 class="hs-guide-title">{{ $t('games.homestead.guide.uses') }}</h3>
             <ul class="hs-guide-list">
-              <li v-for="line in guide.sources" :key="line.text">
+              <li v-for="line in guide.uses" :key="line.text">
                 <button
                   v-if="line.target"
                   type="button"
@@ -663,6 +668,10 @@ import { useHomestead } from './homestead/useHomestead.js'
 import SkillRail from './homestead/SkillRail.vue'
 import IdlePanel from './homestead/IdlePanel.vue'
 import { skillArt } from './homestead/skillArt.js'
+import GearIcon from './homestead/GearIcon.vue'
+import MaterialIcon from './homestead/MaterialIcon.vue'
+import { gearArt } from './homestead/gearArt'
+import { materialArt } from './homestead/materialArt'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
@@ -1790,6 +1799,27 @@ watch([activeSkill, pane, textMode], () => {
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 8px;
+}
+/* 详情抬头的大图标:装备/工具用拼贴图,物品用材料图,都没有时退回品类符号 */
+.hs-guide-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card-2);
+  --hs-material-size: 34px;
+  font-size: 26px;
+  line-height: 1;
+}
+.hs-guide-icon .hs-material-icon {
+  --hs-material-size: 34px;
+}
+.hs-guide-glyph {
+  font-size: 24px;
 }
 .hs-guide-kind {
   padding: 1px 8px;

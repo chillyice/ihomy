@@ -647,6 +647,8 @@ export function useHomestead() {
           : [],
         missingText: missing.map((need) => `${itemName(need.item)} ×${need.qty - (inventory.value[need.item] || 0)}`).join(listSep.value),
         toolText: tool ? toolName(tool, tier) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
+        // 工作弹窗里点这行工具名能打开它的完整详情(图标/描述/属性/来源用途)
+        toolCode: tool?.code || '',
         battleText: battle
           ? [
               pickName(battle, locale.value),
@@ -803,6 +805,40 @@ export function useHomestead() {
   }
   const effectText = (effect) => formatGearEffect(effect, t, te, targetLabel)
   const effectsText = (list) => (list || []).map(effectText).filter(Boolean).join(listSep.value)
+  /** 详情弹窗图标:装备/工具有拼贴图,物品有材料图,都没有时退回品类符号 */
+  const GUIDE_GLYPHS = {
+    MATERIAL: '📦',
+    PRODUCT: '🧺',
+    FOOD: '🍲',
+    DRINK: '🍵',
+    RARE: '💎',
+    SUPPLY: '🎒',
+    BOOSTER: '🧪',
+    REPAIR: '🔧',
+    BOOK: '📖',
+    TOOL: '🛠️',
+    GEAR: '🛡️',
+  }
+  const guideGlyph = (code = '', category = '') => {
+    if (code.startsWith('GEM_')) return '💎'
+    if (code.startsWith('ESSENCE_')) return '✨'
+    return GUIDE_GLYPHS[category] || '📦'
+  }
+  /**
+   * 工具效果实际数值:与 HomesteadBonus 同口径,按「当前阶 − min_tier + 1」线性叠加,
+   * 再乘强化倍率(multiplierBp);还没到起始阶的只报解锁阶数,免得把未生效的数值当现值。
+   */
+  const toolEffectLines = (tool, tier, multiplierBp = 10000) => {
+    const shown = Math.max(1, Number(tier) || 0)
+    return (tool.effects || [])
+      .map((effect) => {
+        const minTier = Number(effect.minTier) || 1
+        if (shown < minTier) return t('games.homestead.guide.toolEffectLocked', { text: effectText(effect), n: minTier })
+        const bp = Math.round(((Number(effect.bp) || 0) * (shown - minTier + 1) * multiplierBp) / 10000)
+        return effectText({ ...effect, bp })
+      })
+      .filter(Boolean)
+  }
   /** 宝石:内容表一份、按 code 索引;战斗族走属性目录文本,工作族复用装备效果文案 */
   const gemMap = computed(() => Object.fromEntries((content.value?.gems || []).map((gem) => [gem.code, gem])))
   const gemEffectText = (gem) =>
@@ -824,12 +860,17 @@ export function useHomestead() {
       .filter((row) => row.code)
     return rows.length ? [{ label: t('games.homestead.guide.materials'), rows }] : []
   }
-  /** 工具详情:来源是「哪个工坊制造升阶」,用途是「给哪门技能用」,效果按阶累加 */
+  /** 工具详情:来源是「哪个工坊制造升阶」,用途是「给哪门技能用」,效果按当前阶与强化倍率算实值 */
   const toolGuide = (tool) => {
     const tier = tierByTool.value[tool.code] || 0
     const steps = tool.steps || []
     const step = steps[Math.max(tier - 1, 0)]
+    const owned = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
+    const enhance = Number(owned.enhance) || 0
+    const multiplierBp = 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)
     return {
+      code: tool.code,
+      icon: '🛠️',
       name: toolName(tool, tier),
       nameEn: tool.nameEn || '',
       kind: 'TOOL',
@@ -846,7 +887,10 @@ export function useHomestead() {
       stats: [
         t('games.homestead.codex.toolSkill', { skill: skillName(tool.skill) }),
         t('games.homestead.codex.toolTiers', { n: steps.length }),
-        ...(tool.effects || []).map(effectText),
+        enhance > 0 && tier > 0
+          ? t('games.homestead.guide.toolEnhanceNote', { n: enhance, x: Number((multiplierBp / 10000).toFixed(2)) })
+          : '',
+        ...toolEffectLines(tool, tier, multiplierBp),
       ].filter(Boolean),
       sources: [
         {
@@ -869,6 +913,8 @@ export function useHomestead() {
     const setName = gear.set ? pickName(setMap.value[gear.set], locale.value) : ''
     const craftSkill = gear.craftSkill || gear.craft?.skill
     return {
+      code: gear.code,
+      icon: '🛡️',
       name: pickName(gear, locale.value),
       nameEn: gear.nameEn || '',
       kind: 'GEAR',
@@ -1010,12 +1056,16 @@ export function useHomestead() {
       value: price > 0 ? t('games.homestead.guide.priceValue', { n: compact(price) }) : t('games.homestead.guide.noPrice'),
     })
     const dedupe = (rows) => rows.filter((row, index) => rows.findIndex((one) => one.text === row.text) === index)
+    // 材料/食材这类物品内容表里没有单独的描述,按品类给一句通用说明,保证详情四段齐全
+    const descKey = 'games.homestead.guide.itemDesc.' + def.category
     return {
+      code: def.code,
+      icon: guideGlyph(def.code, def.category),
       name: itemName(def.code),
       nameEn: def.nameEn || '',
       kind: 'ITEM',
       category: def.category,
-      desc: '',
+      desc: pickDesc(def, locale.value) || (te(descKey) ? t(descKey) : ''),
       owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
       meta,
       stats,
@@ -1240,7 +1290,7 @@ export function useHomestead() {
         lackText: lackTextOf(gap),
         levelOk,
         requireLevel: step?.requireLevel || Number(tool.requireLevel) || 1,
-        effectText: effectsText(tool.effects),
+        effectText: toolEffectLines(tool, tier, 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)).join(listSep.value),
         enhance,
         maxEnhance,
         enhanceRate: rate,

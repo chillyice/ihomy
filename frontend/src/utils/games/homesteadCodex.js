@@ -87,14 +87,15 @@ export function codexGearMaterials(entries) {
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
 }
 
-/** 按页签 + 关键词(编码/中英名称,不分大小写)过滤;material 只筛装备(材质码) */
+/** 按页签 + 关键词(编码/中英名称,不分大小写)过滤;material 只筛装备(材质码),'ALL' 表示不筛 */
 export function filterCodex(entries, tab = 'ALL', keyword = '', material = '') {
   const needle = String(keyword || '')
     .trim()
     .toLowerCase()
+  const materialCode = material === 'ALL' ? '' : material
   return (entries || []).filter((entry) => {
     if (tab !== 'ALL' && entry.category !== tab) return false
-    if (material && (entry.kind !== 'GEAR' || entry.material !== material)) return false
+    if (materialCode && (entry.kind !== 'GEAR' || entry.material !== materialCode)) return false
     if (!needle) return true
     return [entry.code, entry.name, entry.nameEn].some((value) =>
       String(value || '')

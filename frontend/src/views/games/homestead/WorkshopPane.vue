@@ -71,6 +71,9 @@
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
           <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
+          <p>
+            <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
+          </p>
           <div v-if="cost" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
@@ -171,6 +174,9 @@
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
           <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
+          <p>
+            <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
+          </p>
           <div v-if="cost" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
@@ -298,7 +304,7 @@ const props = defineProps({
   // 强化页预选实例(任务装备条跳过来时带的那件)
   focus: { type: [Number, String], default: 0 },
 })
-defineEmits(['inspect'])
+const emit = defineEmits(['inspect'])
 const { t, te } = useI18n()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
 const bandName = (tier) => {
@@ -383,6 +389,10 @@ const craftOpen = ref(false)
 function pickCraft(key) {
   chosen.value = key
   craftOpen.value = true
+}
+/** 图纸/强化面板里点「完整详情」:交给页面那份物品详情(图标、描述、实值属性、来源用途) */
+function openGuide() {
+  if (entry.value?.code) emit('inspect', entry.value.code)
 }
 /** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
 /** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */

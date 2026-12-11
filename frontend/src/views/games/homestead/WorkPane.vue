@@ -167,7 +167,10 @@
         <ul v-if="bonusRows.length" class="work-bonus-list">
           <li v-for="entry in bonusRows" :key="entry.key">
             <small>{{ entry.label }}</small>
-            <span>{{ entry.value }}</span>
+            <button v-if="entry.code" type="button" class="work-bonus-link" @click="$emit('inspect', entry.code)">
+              {{ entry.value }}
+            </button>
+            <span v-else>{{ entry.value }}</span>
           </li>
         </ul>
       </template>
@@ -411,7 +414,8 @@ const gainRows = computed(() => {
 })
 const bonusRows = computed(() => {
   const entries = []
-  if (row.value?.toolText) entries.push({ key: 'tool', label: t('games.homestead.preparation.TOOL'), value: row.value.toolText })
+  if (row.value?.toolText)
+    entries.push({ key: 'tool', code: row.value.toolCode || '', label: t('games.homestead.preparation.TOOL'), value: row.value.toolText })
   for (const [source, stats] of Object.entries(preview.value?.bonusRows || {})) {
     for (const [stat, name] of Object.entries(bonusLabels)) {
       if (!(stats[stat] > 0)) continue
@@ -689,6 +693,20 @@ p.work-level {
 .work-bonus-list span {
   flex: none;
   font-variant-numeric: tabular-nums;
+}
+/* 工具那行可点开完整详情:和正文同字号,只加虚线下划提示可跳转 */
+.work-bonus-link {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  font: inherit;
+  color: var(--gs-accent);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.work-bonus-link:hover {
+  border-bottom-style: solid;
 }
 .work-queue,
 .work-retry {

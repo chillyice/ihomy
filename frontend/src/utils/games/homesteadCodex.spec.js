@@ -82,6 +82,8 @@ describe('homestead codex entries', () => {
     const rows = codexEntries(content, state)
     expect(filterCodex(rows, 'GEAR', '', 'PINE_TWIG').map((row) => row.code)).toEqual(['STRAW_HAT'])
     expect(filterCodex(rows, 'GEAR', '', 'PINE_RESIN').map((row) => row.code)).toEqual(['STRAW_HAT_ALT'])
+    // 材质选「全部」时不过滤,装备页签仍列全量(下拉默认值就是 ALL)
+    expect(filterCodex(rows, 'GEAR', '', 'ALL').map((row) => row.code)).toEqual(['STRAW_HAT', 'STRAW_HAT_ALT', 'IRON_SWORD'])
     // 材质条件只命中有该材质的装备,物品/工具即使编码相同也不会被筛进来
     expect(filterCodex(rows, 'ALL', '', 'PINE_TWIG').map((row) => row.key)).toEqual(['GEAR:STRAW_HAT'])
   })
