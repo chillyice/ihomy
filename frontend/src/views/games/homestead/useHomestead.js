@@ -3542,6 +3542,7 @@ export function useHomestead() {
     guideCode,
     guide,
     codex,
+    content,
     inspectItem,
     serviceFinds,
     gearInstRows,

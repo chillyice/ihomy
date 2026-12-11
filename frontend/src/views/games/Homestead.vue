@@ -208,6 +208,11 @@
               </div>
             </div>
           </template>
+          <div v-if="guideHasChain" class="hs-guide-chain">
+            <button type="button" class="hs-mini" @click="openChain(guide.code)">
+              {{ $t('games.homestead.chain.open') }}
+            </button>
+          </div>
         </template>
       </el-dialog>
     </template>
@@ -428,6 +433,14 @@
             @inspect="inspectItem"
           />
           <CodexPane v-else-if="pane === 'CODEX'" :entries="codex" @inspect="inspectItem" />
+          <ChainPane
+            v-else-if="pane === 'CHAIN'"
+            v-model:focus="chainCode"
+            :content="content"
+            :entries="codex"
+            @inspect="inspectItem"
+            @jump="jumpFromChain"
+          />
           <GearPane
             v-else-if="pane === 'GEAR'"
             :item-name="itemName"
@@ -675,6 +688,7 @@ import { materialArt } from './homestead/materialArt'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
+import ChainPane from './homestead/ChainPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
@@ -724,6 +738,7 @@ const {
   guideCode,
   guide,
   codex,
+  content,
   inspectItem,
   serviceFinds,
   gearInstRows,
@@ -986,6 +1001,10 @@ const villageProgress = computed(() => {
   return { unitMs: 0, elapsedMs: 0, paused: false }
 })
 const actionLayer = ref(null)
+/** 工料谱当前聚焦的物品:从物品详情跳过来时先落在这里,换页回来还在 */
+const chainCode = ref('')
+/** 工料谱只覆盖物品:工具与装备的详情不挂「查看完整链路」入口 */
+const guideHasChain = computed(() => !!content.value?.items?.some((def) => def.code === guideCode.value))
 /** 调试面板开关(仅测试环境按钮可见) */
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
@@ -1134,6 +1153,17 @@ function guideJump(target) {
   }
   guideCode.value = ''
   navigate(target.code)
+}
+/** 物品详情 → 工料谱:关掉详情,把当前物品带过去当起点 */
+function openChain(code) {
+  if (!code) return
+  chainCode.value = code
+  guideCode.value = ''
+  navigate('CHAIN')
+}
+/** 工料谱里点工序:跳到那门手艺的工作页,链路焦点保留 */
+function jumpFromChain(target) {
+  if (target?.code) navigate(target.code)
 }
 /** 从装备详情打开强化页并选中这件装备。 */
 function openGearEnhance(gearId) {
@@ -1887,6 +1917,13 @@ watch([activeSkill, pane, textMode], () => {
   margin: 0 0 4px;
   font-size: 12px;
   color: var(--color-text-tertiary);
+}
+.hs-guide-chain {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--hs-line-soft);
 }
 .hs-item-acts {
   display: flex;

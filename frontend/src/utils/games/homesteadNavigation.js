@@ -39,4 +39,5 @@ export const yardPages = {
   APPRENTICE: 'tabApprentice',
   SHOP: 'tabShop',
   CODEX: 'tabCodex',
+  CHAIN: 'tabChain',
 }
