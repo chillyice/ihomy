@@ -74,6 +74,7 @@
         </div>
 
         <HomesteadCharacter :tiles="tiles" />
+        <CharacterEditor />
         <section v-if="selectedSlot" class="hs-doll-detail">
           <header class="hs-doll-detail-head">
             <b>{{ selectedTile?.name }}</b>
@@ -717,6 +718,7 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import GearIcon from './GearIcon.vue'
+import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'

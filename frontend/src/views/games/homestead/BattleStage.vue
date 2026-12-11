@@ -12,17 +12,28 @@
       </div>
     </header>
     <div class="bs-arena">
-      <BattleBar
-        tone="you"
-        :name="$t('games.homestead.battle.you')"
-        :hp="you.hp"
-        :hp-max="Number(wave?.hpMax) || 0"
-        :mp="you.mp"
-        :mp-max="Number(wave?.mpMax) || 0"
-        :casting="!!current?.casting[0]"
-        :bar="barFor(0)"
-        :paused="!playing"
-      />
+      <div class="bs-player">
+        <HomesteadCharacter
+          :key="strike"
+          class="bs-character"
+          :tiles="battleTiles"
+          :attack="weapon"
+          :clip="strike && !finished ? combatActions[weapon] : undefined"
+          :paused="!playing"
+          :duration="650"
+        />
+        <BattleBar
+          tone="you"
+          :name="$t('games.homestead.battle.you')"
+          :hp="you.hp"
+          :hp-max="Number(wave?.hpMax) || 0"
+          :mp="you.mp"
+          :mp-max="Number(wave?.mpMax) || 0"
+          :casting="!!current?.casting[0]"
+          :bar="barFor(0)"
+          :paused="!playing"
+        />
+      </div>
       <span class="bs-vs" aria-hidden="true">VS</span>
       <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
       <BattleFormation
@@ -104,10 +115,13 @@
   </section>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFoes, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
+import HomesteadCharacter from './HomesteadCharacter.vue'
+import { characterKey } from './characterProfile'
+import { combatActions } from './characterActions'
 import BattleBar from './BattleBar.vue'
 import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
@@ -136,6 +150,22 @@ let doneId = ''
 const wave = computed(() => waves.value[cursor.wave] || null)
 const frames = computed(() => waveFrames(wave.value, props.table))
 const current = computed(() => frames.value[cursor.step] || null)
+const shared = inject(characterKey, null)
+const battleTiles = computed(() => {
+  const live = shared?.tiles.value || []
+  if (!props.battle?.attackType) return live
+  const armor = live.filter((tile) => tile.code !== 'WEAPON' && tile.code !== 'OFF_HAND')
+  if (props.battle.weaponCode)
+    armor.push({ code: props.battle.attackHand || 'WEAPON', active: true, item: true, artCode: props.battle.weaponCode })
+  return armor
+})
+const weapon = computed(() => {
+  if (props.battle?.attackType) return props.battle.attackType
+  const tiles = shared?.tiles.value || []
+  const hand = tiles.find((tile) => tile.active) || tiles.find((tile) => tile.code === 'WEAPON')
+  return hand?.attackType || 'UNARMED'
+})
+const strike = ref(0)
 const shown = current
 // 双方各自连续读条:段由回放帧给出(施法开始 → 动作完成 → 下一个触发),开场从 0 读起
 const bars = computed(() => current.value?.bars || waveStartBars(wave.value))
@@ -305,6 +335,13 @@ function clearTimer() {
 /** 开始播放第 index 帧:要先读条的就停在 cast,即时结算的直接落到 settle */
 function beginFrame(index) {
   cursor.step = index
+  const frame = frames.value[index]
+  if (
+    frame.actor === 0 &&
+    (frame.kind === EVENT_KIND.BASIC ||
+      (frame.kind === EVENT_KIND.SKILL && (!props.table?.get(frame.skill) || props.table.get(frame.skill).type === 'ATTACK')))
+  )
+    strike.value++
   schedule(frameDuration(frames.value[index], frames.value[index + 1]))
 }
 
@@ -317,6 +354,7 @@ function tick() {
     return
   }
   if (cursor.wave + 1 < waves.value.length) {
+    strike.value = 0
     cursor.wave++
     cursor.step = -1
     schedule(frames.value[0]?.atMs || 0)
@@ -351,6 +389,7 @@ function restart() {
   clearTimer()
   detailOpen.value = false
   resumeAfterDetails = false
+  strike.value = 0
   cursor.wave = 0
   cursor.step = -1
   finished.value = !waves.value.length
@@ -386,6 +425,13 @@ onMounted(restart)
 onBeforeUnmount(clearTimer)
 </script>
 <style scoped>
+.bs-player {
+  min-width: 0;
+}
+.bs-character {
+  width: min(100%, 112px);
+  margin-inline: auto;
+}
 .bs-stage {
   --bs-mp: #5b7fb9;
   display: grid;

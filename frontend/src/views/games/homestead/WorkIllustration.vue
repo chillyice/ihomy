@@ -1,12 +1,24 @@
 <template>
-  <span v-if="motion" :key="skill" class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
-    <img :src="motion.sheet" :style="{ animationDuration: motion.period }" alt="" />
+  <span v-if="motion" :key="skill" class="work-scene">
+    <HomesteadCharacter
+      class="worker"
+      :work-skill="skill"
+      :clip="workActions[skill]"
+      :duration="parseFloat(motion.period) * 1000"
+      repeat
+      :paused="paused"
+    />
+    <span class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
+      <img :src="motion.sheet" :style="{ animationDuration: motion.period }" alt="" />
+    </span>
   </span>
   <img v-else :src="skillArt[skill]" alt="" width="40" height="40" />
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import HomesteadCharacter from './HomesteadCharacter.vue'
+import { workActions } from './characterActions'
 import { skillArt } from './skillArt'
 import wood from '@/assets/games/homestead/work-wood.webp'
 import forage from '@/assets/games/homestead/work-forage.webp'
@@ -54,6 +66,23 @@ const motion = computed(() => motions[props.skill])
 </script>
 
 <style scoped>
+.work-scene {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  width: 86px;
+  height: 64px;
+}
+.work-scene > .worker {
+  width: 68%;
+  height: 100%;
+}
+.work-scene > .work-motion {
+  width: 40%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline-start: -8%;
+}
 :where(.work-motion) {
   width: 40px;
   height: 40px;

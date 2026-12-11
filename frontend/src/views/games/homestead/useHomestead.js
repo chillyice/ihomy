@@ -1319,6 +1319,7 @@ export function useHomestead() {
         gear: inst
           ? {
               id: inst.id,
+              code: inst.code,
               name: pickName(def, locale.value),
               quality: inst.quality,
               enhance: Number(inst.enhance) || 0,
@@ -1639,10 +1640,7 @@ export function useHomestead() {
     const other = (base.mergeRecipe.from || []).find((code) => code !== base.code)
     if (!other) return []
     return gearInstRows.value
-      .filter(
-        (row) =>
-          row.id !== base.id && row.code === other && !row.wornSlot && !row.locked && !row.affixText && !row.pending,
-      )
+      .filter((row) => row.id !== base.id && row.code === other && !row.wornSlot && !row.locked && !row.affixText && !row.pending)
       .slice(0, 12)
   })
   function openMerge(row) {

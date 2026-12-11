@@ -669,6 +669,7 @@ import CodexPane from './homestead/CodexPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
+import { provideCharacter } from './homestead/characterProfile'
 import GearPane from './homestead/GearPane.vue'
 import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
@@ -1000,6 +1001,7 @@ const section = ref('work')
 const focusMap = ref('')
 const focusProfession = ref('')
 const user = useUserStore()
+provideCharacter(user, slotRows, skillName)
 watch(
   [() => professions.value?.migrated, pane, () => user.userInfo?.id],
   ([migrated, currentPane, userId]) => {

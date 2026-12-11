@@ -6923,6 +6923,11 @@ public class HomesteadService {
         log.put("region", region);
         log.put("monster", monster);
         log.put("school", school);
+        String hand = activeHand(profile);
+        EquipmentDef weapon = heldGear(profile, hand);
+        log.put("attackType", weapon == null || weapon.attackType() == null ? "UNARMED" : weapon.attackType().name());
+        log.put("attackHand", hand);
+        if (weapon != null) log.put("weaponCode", weapon.code());
         profile.battleWaves = new ArrayList<>();
         log.put("waves", profile.battleWaves);
         profile.battle = log;

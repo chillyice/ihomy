@@ -1,0 +1,45 @@
+// Angles at anticipation and contact. Negative turns reach forward in the C-facing rig.
+// Each arm inherits the shoulder, elbow and wrist rotations of its own chain.
+export const combatActions = {
+  UNARMED: { torso: [-4, 6], arm: [14, -48], elbow: [-52, -12], support: [-20, 6] },
+  THRUST: { torso: [-4, 5], arm: [12, -42], elbow: [-38, -18], wrist: [41, 98], support: [-15, 8] },
+  SLASH: { torso: [-7, 9], arm: [-58, -16], elbow: [-34, -8], wrist: [-35, 38], support: [4, -15] },
+  BASH: { torso: [-5, 10], arm: [-42, -18], elbow: [-65, -12], wrist: [-16, 20], support: [-23, -35] },
+  BOW: { torso: [2, -4], arm: [-53, -56], elbow: [-17, -19], wrist: [45, 50], support: [-65, -44], supportElbow: [-48, -87] },
+  CROSSBOW: { torso: [5, -2], arm: [-29, -23], elbow: [-46, -51], wrist: [23, 18], support: [-42, -37], supportElbow: [-21, -28] },
+  THROW: { torso: [-8, 8], arm: [22, -63], elbow: [-83, -10], wrist: [-28, 27], support: [-22, 10] },
+  METAL: { torso: [-3, 5], arm: [-48, -35], elbow: [-29, -12], wrist: [-28, 24] },
+  WOOD: { torso: [5, -2], arm: [-12, -42], elbow: [-16, -40], support: [-8, -31] },
+  WATER: { torso: [-4, 4], arm: [-31, -22], elbow: [-44, -15], wrist: [-40, 35] },
+  FIRE: { torso: [-6, 7], arm: [7, -48], elbow: [-60, -11], wrist: [-23, 19] },
+  EARTH: { torso: [-3, 8], arm: [-44, -9], elbow: [-46, -7], support: [-30, -9] },
+}
+const chop = { torso: [-5, 9], arm: [-46, -9], elbow: [-39, -10], wrist: [-24, 21], support: [-26, -8] }
+const gather = { torso: [2, 15], arm: [-7, -37], elbow: [-34, -6], support: [-14, -20] }
+const stir = { torso: [2, 5], arm: [-18, -30], elbow: [-31, -14], wrist: [-26, 22], support: [-13, -16] }
+const fine = { torso: [4, 7], arm: [-12, -21], elbow: [-40, -30], wrist: [-13, 14], support: [-24, -23], supportElbow: [-28, -34] }
+export const workActions = {
+  WOOD: chop,
+  STONE: { ...chop, wrist: [-35, 12] },
+  SMITH: { ...chop, elbow: [-55, -8] },
+  FORAGE: gather,
+  FARM: { ...gather, arm: [-35, -8] },
+  RANCH: { ...gather, torso: [1, 7], wrist: [0, -17] },
+  FISHING: { torso: [-4, 3], arm: [-52, -20], elbow: [-28, -10], wrist: [-20, 24] },
+  FISHERY: { ...gather, support: [-32, -5] },
+  DAIRY: { ...fine, supportElbow: [-10, -42] },
+  MILL: { ...stir, torso: [-3, 7], arm: [-38, -10] },
+  COOKING: stir,
+  BREWING: { ...stir, wrist: [24, -34] },
+  ALCHEMY: { ...stir, elbow: [-49, -27] },
+  CONVERT: { ...stir, support: [-30, -12] },
+  CRAFT: fine,
+  SEWING: { ...fine, elbow: [-58, -20] },
+  SALVAGE: { ...fine, wrist: [-30, 30] },
+  TRADE: { ...fine, arm: [2, -32], support: [-28, 4] },
+  ENHANCE: { ...chop, arm: [-24, -8], elbow: [-43, -20] },
+}
+export function jointMotion(clip, joint) {
+  const [ready, contact] = clip?.[joint] || [0, 0]
+  return { '--ready': ready + 'deg', '--contact': contact + 'deg' }
+}
