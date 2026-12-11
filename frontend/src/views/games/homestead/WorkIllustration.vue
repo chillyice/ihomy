@@ -15,6 +15,17 @@ import farm from '@/assets/games/homestead/work-farm.webp'
 import fishing from '@/assets/games/homestead/work-fishing.webp'
 import stone from '@/assets/games/homestead/work-stone.webp'
 import smith from '@/assets/games/homestead/work-smith.webp'
+import brewing from '@/assets/games/homestead/work-brewing.webp'
+import dairy from '@/assets/games/homestead/work-dairy.webp'
+import fishery from '@/assets/games/homestead/work-fishery.webp'
+import mill from '@/assets/games/homestead/work-mill.webp'
+import sewing from '@/assets/games/homestead/work-sewing.webp'
+import craft from '@/assets/games/homestead/work-craft.webp'
+import alchemy from '@/assets/games/homestead/work-alchemy.webp'
+import salvage from '@/assets/games/homestead/work-salvage.webp'
+import convert from '@/assets/games/homestead/work-convert.webp'
+import trade from '@/assets/games/homestead/work-trade.webp'
+import enhance from '@/assets/games/homestead/work-enhance.webp'
 import cooking from '@/assets/games/homestead/work-cooking.webp'
 
 const props = defineProps({ skill: { type: String, required: true }, paused: Boolean })
@@ -27,6 +38,17 @@ const motions = {
   STONE: { sheet: stone, period: '1.4s' },
   SMITH: { sheet: smith, period: '1.1s' },
   COOKING: { sheet: cooking, period: '1.8s' },
+  BREWING: { sheet: brewing, period: '2.2s' },
+  DAIRY: { sheet: dairy, period: '1.4s' },
+  FISHERY: { sheet: fishery, period: '2s' },
+  MILL: { sheet: mill, period: '1.8s' },
+  SEWING: { sheet: sewing, period: '1.4s' },
+  CRAFT: { sheet: craft, period: '1.6s' },
+  ALCHEMY: { sheet: alchemy, period: '2.4s' },
+  SALVAGE: { sheet: salvage, period: '1.8s' },
+  CONVERT: { sheet: convert, period: '2.4s' },
+  TRADE: { sheet: trade, period: '2.2s' },
+  ENHANCE: { sheet: enhance, period: '2s' },
 }
 const motion = computed(() => motions[props.skill])
 </script>
