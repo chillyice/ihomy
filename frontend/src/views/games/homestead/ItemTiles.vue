@@ -17,8 +17,11 @@
     >
       <slot :row="row">
         <GearIcon v-if="gearArt.has(row.code)" class="hs-tile-icon" :code="row.code" :fallback="row.icon" />
+        <template v-else-if="materialArt[row.code || row.key]">
+          <MaterialIcon :code="row.code || row.key" />
+          <span v-if="row.icon" class="hs-tile-icon hs-text-glyph" aria-hidden="true">{{ row.icon }}</span>
+        </template>
         <span v-else-if="row.icon" class="hs-tile-icon" aria-hidden="true">{{ row.icon }}</span>
-        <MaterialIcon v-else-if="materialArt[row.code || row.key]" :code="row.code || row.key" />
         <span class="hs-tile-name">{{ row.name }}</span>
         <small v-if="row.badge != null" class="hs-tile-count">{{ row.badge }}</small>
       </slot>
@@ -114,6 +117,9 @@ async function select(row, event) {
 .hs-tile-icon {
   font-size: 22px;
   line-height: 1;
+}
+html:not(.ht-mode) .hs-text-glyph {
+  display: none;
 }
 html:not(.ht-mode) .hs-tile:has(> .hs-material-icon) {
   align-content: center;

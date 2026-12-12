@@ -124,14 +124,14 @@
       <!-- 宝石:点一颗弹窗看配方(精华或低一阶宝石 + 常规素材),开工后产物直接进背包 -->
       <ActionDialog v-if="!enhancing" v-model="gemOpen" :title="gemEntry?.name || ''">
         <template v-if="gemEntry">
-          <p>{{ $t('games.homestead.gem.craftLine', { n: gemEntry.tier }) }}</p>
+          <p><MaterialIcon :code="gemEntry.code" /> {{ $t('games.homestead.gem.craftLine', { n: gemEntry.tier }) }}</p>
           <p v-if="gemEntry.effectText">{{ gemEntry.effectText }}</p>
           <p v-if="gemEntry.combat">{{ $t('games.homestead.gem.combatHint') }}</p>
           <div class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: gemEntry.craft.coins }) }}</span>
             <button v-for="m in gemEntry.craft.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
-              {{ itemName(m.item) }} ×{{ m.qty }}
+              <MaterialIcon :code="m.item" /> {{ itemName(m.item) }} ×{{ m.qty }}
             </button>
           </div>
           <p v-if="gemEntry.pending" role="status">{{ gemEntry.pending }}</p>

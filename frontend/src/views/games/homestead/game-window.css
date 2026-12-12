@@ -49,6 +49,9 @@ html.theme-warm .page.game-shell.hs-shell {
   flex: 0 0 auto;
   order: 1;
 }
+html.ht-mode .hs-yard-page-art {
+  display: none;
+}
 #homestead-nav-dock {
   display: none;
 }
@@ -69,6 +72,14 @@ html.theme-warm .page.game-shell.hs-shell {
     color: var(--color-text);
     font: inherit;
     font-size: 13px;
+  }
+  #homestead-nav-dock .hs-nav-select.has-yard-art {
+    --yard-page-art: none;
+    padding-inline-start: 32px;
+    background-image: var(--yard-page-art);
+    background-size: 24px 24px;
+    background-position: left 5px center;
+    background-repeat: no-repeat;
   }
   .hs-shell .hs-grid > .hs-navigation {
     display: none;

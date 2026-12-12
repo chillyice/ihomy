@@ -13,6 +13,12 @@ describe('homestead material art', () => {
     expect(Object.keys(materialArt).sort()).toEqual(itemCodes.sort())
   })
 
+  it('illustrates every skill essence and every gem tier', () => {
+    const essences = load('skills.json').skills.map(({ code }) => 'ESSENCE_' + code)
+    const gems = load('gems.json').gems.map(({ code }) => code)
+    for (const code of [...essences, ...gems]) expect(materialArt[code], code).toBeDefined()
+  })
+
   it('covers ordinary yields from all nine gathering tiers', () => {
     const gatheringSkills = new Set(zones.zones.map((zone) => zone.skill))
     const yields = [...actions, ...zones.gather_actions]

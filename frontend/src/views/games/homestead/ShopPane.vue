@@ -1,7 +1,7 @@
 <template>
   <header class="hs-now">
     <div class="hs-now-top">
-      <span class="hs-now-icon" aria-hidden="true">🏪</span>
+      <img class="hs-yard-page-art" :src="yardPageArt.SHOP" alt="" width="36" height="36" />
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.shop.title') }}</b>
       </div>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { yardPageArt } from './yardPageArt'
 // 集市:只放「一次买断、所有技能通用」的永久升级与探险积分兑换,单件加工/洗练/加冕仍留在各个页面
 import QtyPicker from '@/components/games/QtyPicker.vue'
 

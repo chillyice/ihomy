@@ -33,6 +33,10 @@ import martialLibrary from '@/assets/games/homestead/materials-martial-library.w
 import spiritLibrary from '@/assets/games/homestead/materials-spirit-library.webp'
 import warriorLibrary from '@/assets/games/homestead/materials-warrior-library.webp'
 
+import skillEssences from '@/assets/games/homestead/materials-skill-essences.webp'
+import cutGems from '@/assets/games/homestead/materials-cut-gems.webp'
+import wardGemsAndEssences from '@/assets/games/homestead/materials-ward-gems-and-essences.webp'
+
 // Each line matches one row of the painted 4 × 4 sheet.
 // prettier-ignore
 const sheets = [
@@ -239,6 +243,22 @@ const sheets = [
     'BOOK_MELEE_TRIP', 'BOOK_MELEE_TAUNT', 'BOOK_MELEE_BLADE', 'BOOK_MELEE_WHIRL',
     'BOOK_MELEE_EXECUTE', 'BOOK_PASSIVE_IRONBODY', 'BOOK_PASSIVE_KEEN', 'BOOK_PASSIVE_SWIFT',
     'BOOK_PASSIVE_CRUEL', 'BOOK_PASSIVE_BLOOD', 'ENHANCE_RUSH', 'SALVAGE_RUSH',
+  ]],
+  [skillEssences, [
+    'ESSENCE_WOOD', 'ESSENCE_FORAGE', 'ESSENCE_FISHING', 'ESSENCE_STONE',
+    'ESSENCE_RANCH', 'ESSENCE_FARM', 'ESSENCE_COOKING', 'ESSENCE_BREWING',
+    'ESSENCE_DAIRY', 'ESSENCE_FISHERY', 'ESSENCE_MILL', 'ESSENCE_SEWING',
+    'ESSENCE_CRAFT', 'ESSENCE_ALCHEMY', 'ESSENCE_SMITH', 'ESSENCE_SALVAGE',
+  ]],
+  [cutGems, [
+    'GEM_XP_T1', 'GEM_XP_T2', 'GEM_XP_T3', 'GEM_XP_T4',
+    'GEM_WEALTH_T1', 'GEM_WEALTH_T2', 'GEM_WEALTH_T3', 'GEM_WEALTH_T4',
+    'GEM_SPEED_T1', 'GEM_SPEED_T2', 'GEM_SPEED_T3', 'GEM_SPEED_T4',
+    'GEM_ATK_T1', 'GEM_ATK_T2', 'GEM_ATK_T3', 'GEM_ATK_T4',
+  ]],
+  [wardGemsAndEssences, [
+    'GEM_DEF_T1', 'GEM_DEF_T2', 'GEM_DEF_T3', 'GEM_DEF_T4',
+    'ESSENCE_CONVERT', 'ESSENCE_TRADE', 'ESSENCE_ENHANCE',
   ]],
 ]
 

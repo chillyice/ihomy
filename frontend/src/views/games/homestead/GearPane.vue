@@ -494,6 +494,7 @@
           @click="slot.code ? removeGem && removeGem(inspected, slot.slot) : toggleGemPick(inspected, slot.slot)"
         >
           <template v-if="slot.code">
+            <MaterialIcon :code="slot.code" />
             <i>{{ slot.name }}</i>
             <small>T{{ slot.tier }}</small>
           </template>
@@ -520,7 +521,7 @@
           :title="gem.effectText"
           @click="pickGem(gem)"
         >
-          {{ gem.name }} ×{{ gem.have }}
+          <MaterialIcon :code="gem.code" /> {{ gem.name }} ×{{ gem.have }}
         </button>
       </div>
       <p v-if="inspected.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
@@ -753,6 +754,7 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import GearIcon from './GearIcon.vue'
+import MaterialIcon from './MaterialIcon.vue'
 import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'

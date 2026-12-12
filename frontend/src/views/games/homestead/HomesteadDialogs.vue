@@ -8,10 +8,11 @@
     :title="$t('games.homestead.offline.title')"
     :lock-scroll="false"
   >
-    <!-- 明细自上而下:离线时长 → 收集物品 → 各工作经验;行首方块是图标位,后续换真图标,先放符号/技能图标占位 -->
     <div v-if="offlineInfo" class="hs-settle">
       <div class="hs-settle-row is-lead">
-        <span class="hs-settle-icon" aria-hidden="true">⏱</span>
+        <span class="hs-settle-icon" aria-hidden="true"
+          ><el-icon><Timer /></el-icon
+        ></span>
         <span class="hs-settle-label">{{ $t('games.homestead.offline.durationLabel') }}</span>
         <b class="hs-settle-value">{{ offlineTime }}</b>
       </div>
@@ -23,7 +24,11 @@
         <h4 class="hs-settle-title">{{ $t('games.homestead.offline.itemsLabel') }}</h4>
         <ul class="hs-settle-list">
           <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row">
-            <span class="hs-settle-icon" aria-hidden="true">🎒</span>
+            <span class="hs-settle-icon" aria-hidden="true">
+              <MaterialIcon v-if="materialArt[row.code]" :code="row.code" />
+              <GearIcon v-else-if="gearArt.has(row.code)" :code="row.code" />
+              <el-icon v-else><Handbag /></el-icon>
+            </span>
             <span class="hs-settle-name">{{ row.name }}</span>
             <b class="hs-settle-value">×{{ compact(row.qty) }}</b>
           </li>
@@ -34,7 +39,11 @@
         <h4 class="hs-settle-title">{{ $t('games.homestead.offline.xpLabel') }}</h4>
         <ul class="hs-settle-list">
           <li v-for="row in offlineXpRows" :key="row.skill" class="hs-settle-row">
-            <span class="hs-settle-icon" aria-hidden="true">{{ row.icon }}</span>
+            <span class="hs-settle-icon" aria-hidden="true">
+              <img v-if="skillArt[row.skill]" :src="skillArt[row.skill]" alt="" width="22" height="22" />
+              <PlaceArt v-else-if="placeArt[row.skill]" :code="row.skill" :size="22" />
+              <span v-else>{{ row.icon }}</span>
+            </span>
             <span class="hs-settle-name">{{ row.name }}</span>
             <em v-if="row.levelUps > 0" class="hs-settle-up">
               {{ $t('games.homestead.offline.levels', { n: row.levelUps }) }}
@@ -122,6 +131,15 @@
 </template>
 
 <script setup>
+import { Handbag, Timer } from '@element-plus/icons-vue'
+import GearIcon from './GearIcon.vue'
+import MaterialIcon from './MaterialIcon.vue'
+import PlaceArt from './PlaceArt.vue'
+import { gearArt } from './gearArt'
+import { materialArt } from './materialArt'
+import { placeArt } from './placeArt'
+import { skillArt } from './skillArt'
+
 // 页面级弹窗:离线结算 / 探险手记 / 开箱结果 / 家庭小院指数榜。
 // 开关状态由页面持有(update:* 事件写回),弹窗只负责展示。
 defineEmits(['update:offlineOpen', 'update:reportOpen', 'update:openedOpen'])
@@ -147,3 +165,15 @@ defineProps({
   reportSteps: null,
 })
 </script>
+
+<style scoped>
+.hs-settle-icon {
+  --hs-material-size: 22px;
+}
+.hs-settle-icon .gear-icon {
+  font-size: 19px;
+}
+html.ht-mode .hs-settle-icon {
+  display: none;
+}
+</style>

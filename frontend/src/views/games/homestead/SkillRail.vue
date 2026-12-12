@@ -3,6 +3,8 @@
     <Teleport to="#homestead-nav-dock">
       <select
         class="hs-nav-select"
+        :style="selectedArt && { '--yard-page-art': `url('${selectedArt}')` }"
+        :class="{ 'has-yard-art': selectedArt }"
         :value="selected"
         :aria-label="$t('games.homestead.workshop.navigation')"
         @change="$emit('select', $event.target.value)"
@@ -43,9 +45,17 @@
             @click="$emit('select', entry.code)"
           >
             <img v-if="showVillage && skillArt[entry.code]" class="hs-rail-art" :src="skillArt[entry.code]" alt="" width="28" height="28" />
+            <img
+              v-else-if="showVillage && yardPageArt[entry.code]"
+              class="hs-rail-art"
+              :src="yardPageArt[entry.code]"
+              alt=""
+              width="28"
+              height="28"
+            />
             <PlaceArt v-else-if="showVillage && entry.profession" :code="entry.profession" :size="28" />
-            <el-icon v-else-if="showVillage && placeIcons[entry.code]" aria-hidden="true">
-              <component :is="placeIcons[entry.code]" />
+            <el-icon v-else-if="showVillage && entry.code === 'EXPLORE'" aria-hidden="true">
+              <Compass />
             </el-icon>
             <span>{{ entry.name }}</span
             ><em v-if="entry.code === workingSkill" :title="$t('games.homestead.current')">●</em>
@@ -60,23 +70,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  ArrowDown,
-  Calendar,
-  Compass,
-  Connection,
-  Flag,
-  House,
-  MagicStick,
-  OfficeBuilding,
-  Reading,
-  SetUp,
-  Shop,
-  Suitcase,
-  User,
-} from '@element-plus/icons-vue'
+import { ArrowDown, Compass, House } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
+import { yardPageArt } from './yardPageArt'
 import PlaceArt from './PlaceArt.vue'
 const props = defineProps({
   skillRows: Array,
@@ -87,19 +84,7 @@ const props = defineProps({
 })
 defineEmits(['select'])
 const { t } = useI18n()
-const placeIcons = {
-  YARD: OfficeBuilding,
-  BAG: Suitcase,
-  CODEX: Reading,
-  CHAIN: Connection,
-  GEAR: SetUp,
-  SKILLS: MagicStick,
-  SHOP: Shop,
-  QUEST: Flag,
-  WEEKLY: Calendar,
-  APPRENTICE: User,
-  EXPLORE: Compass,
-}
+const selectedArt = computed(() => props.showVillage && yardPageArt[props.selected])
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
 const xpPercent = (entry) => {
   const value = Number(entry.percent)

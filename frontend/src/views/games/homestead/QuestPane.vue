@@ -1,7 +1,7 @@
 <template>
   <header class="hs-now">
     <div class="hs-now-top">
-      <span class="hs-now-icon" aria-hidden="true">📜</span>
+      <img class="hs-yard-page-art" :src="yardPageArt.QUEST" alt="" width="36" height="36" />
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.quest.title') }}</b>
         <span class="hs-now-sub">
@@ -160,6 +160,7 @@
 </template>
 
 <script setup>
+import { yardPageArt } from './yardPageArt'
 // 任务页:任务板、任务装备、访客、凭证兑换。委托内容不落库,只落每格状态。
 import FindRedemption from './FindRedemption.vue'
 import TaskGearStrip from './TaskGearStrip.vue'
