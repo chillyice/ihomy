@@ -1,8 +1,19 @@
 <template>
   <svg
+    ref="stage"
     class="homestead-character"
-    :viewBox="portrait ? '104 43 171 201' : attack ? '-28 -12 655 555' : workSkill ? '-46 -12 580 555' : '0 20 450 520'"
-    :class="{ 'in-action': clip, 'motion-paused': paused }"
+    :viewBox="
+      portrait
+        ? '104 43 171 201'
+        : attack
+          ? '-28 -12 655 555'
+          : workSkill === 'WOOD'
+            ? '0 -12 595 555'
+            : workSkill
+              ? '-46 -12 580 555'
+              : '0 20 450 520'
+    "
+    :class="{ 'in-action': clip, 'motion-paused': paused, articulated: advanced }"
     :style="{ '--action-period': duration + 'ms', '--action-repeat': repeat ? 'infinite' : 1 }"
     aria-hidden="true"
   >
@@ -13,81 +24,85 @@
     <ellipse cx="187" cy="524" rx="109" ry="13" fill="#806e59" opacity=".2" />
     <g :transform="look.gender === 'female' ? 'translate(12 0) scale(.94 1)' : undefined">
       <WorkImpactScene v-if="workImpactPoints[workSkill]" :skill="workSkill" :point="workImpactPoints[workSkill]" :active="!!clip" />
-      <g :transform="joint('body', 196, 388)">
-        <path
-          v-if="worn.CLOAK"
-          class="breathing action-joint"
-          :style="jointMotion(clip, 'torso')"
-          d="M165 246 Q132 253 120 334 L104 414 Q138 428 182 417 Q230 430 280 407 Q268 316 239 254Z"
-          fill="#805c52"
-          stroke="#503e38"
-          stroke-width="4"
-        />
-        <path d="M139 382 Q191 369 244 382 L246 414 Q226 428 199 424 Q168 427 133 415Z" fill="#455458" />
-        <g v-for="leg in legs" :key="leg.part" :transform="joint(leg.pose, leg.x, 406)">
-          <ellipse :cx="leg.x" cy="404" :rx="leg.part === 'nearLeg' ? 30 : 26" ry="25" fill="#48585c" />
-          <CharacterPart :name="leg.part" />
-          <path v-if="worn.FEET" :d="leg.boot" fill="#835b43" stroke="#4e4138" stroke-width="3" />
-        </g>
-        <g class="breathing action-joint" :style="jointMotion(clip, 'torso')">
-          <CharacterArm :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" />
-          <!-- Continue the cloth under the shoulder so its cut edge stays covered as the arm turns. -->
+      <CharacterBow v-if="activeBow" :tile="attackTile" />
+      <g data-rig="weight">
+        <g :transform="joint('body', 196, 388)">
           <path
-            d="M181 226 Q162 229 149 250 Q143 269 149 293 L151 323 Q148 354 133 391 Q156 405 194 406 Q226 407 253 396 Q246 364 244 336 Q252 293 243 263 Q239 246 216 234Z"
-            fill="#91a08e"
-            stroke="#514b40"
-            stroke-width="3"
-            :class="{ dyed: worn.BODY }"
+            v-if="worn.CLOAK"
+            data-rig="torso"
+            class="breathing action-joint"
+            :style="jointMotion(clip, 'torso')"
+            d="M165 246 Q132 253 120 334 L104 414 Q138 428 182 417 Q230 430 280 407 Q268 316 239 254Z"
+            fill="#805c52"
+            stroke="#503e38"
+            stroke-width="4"
           />
-          <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
-          <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
-          <path
-            v-if="look.gender === 'female'"
-            d="M157 344 Q193 353 237 341 M235 345 Q249 366 231 383 L236 364 L228 353Z"
-            fill="#98755c"
-            stroke="#675040"
-            stroke-width="2.5"
-          />
-          <path v-if="worn.BODY" d="M146 389 Q195 404 246 388 M151 391 l3 -7 4 9 5 -6" fill="none" stroke="#d4bf93" stroke-width="3" />
-          <path
-            v-if="worn.WAIST"
-            d="M157 326 Q200 337 242 325 L244 346 Q196 362 153 348Z"
-            fill="#8f694c"
-            stroke="#574435"
-            stroke-width="3"
-          />
-          <rect v-if="worn.WAIST" x="202" y="336" width="17" height="12" rx="2" fill="#d0af69" stroke="#79623c" stroke-width="2.5" />
-          <g v-if="worn.CHARM" stroke="#66563c" stroke-width="2.5">
-            <path d="M233 343 q17 16 8 30" fill="none" />
-            <path d="M241 367 l7 9 -7 11 -7 -11Z" fill="#83ad9a" />
-            <path d="M241 385 l-3 10 m4 -10 2 10" stroke="#af7654" />
+          <path d="M139 382 Q191 369 244 382 L246 414 Q226 428 199 424 Q168 427 133 415Z" fill="#455458" />
+          <g v-for="leg in legs" :key="leg.part" :transform="joint(leg.pose, leg.x, 406)">
+            <g :data-rig="leg.part === 'nearLeg' ? 'frontLeg' : 'backLeg'" :style="{ transformOrigin: leg.x + 'px 406px' }">
+              <ellipse :cx="leg.x" cy="404" :rx="leg.part === 'nearLeg' ? 30 : 26" ry="25" fill="#48585c" />
+              <CharacterPart :name="leg.part" />
+              <path v-if="worn.FEET" :d="leg.boot" fill="#835b43" stroke="#4e4138" stroke-width="3" />
+            </g>
           </g>
-          <path v-if="worn.NECK" d="M172 238 Q193 267 216 244 M197 256 l6 7 -5 7 -6 -7Z" stroke="#ac8a50" stroke-width="3" fill="none" />
-          <CharacterArm near :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" />
-          <g :transform="joint('head', 195, 226)">
-            <g class="neck">
-              <g :transform="faceFrame"><CharacterFace :appearance="look" :hat="!portrait && !!worn.HEAD" /></g>
+          <g data-rig="torso" class="breathing action-joint" :style="jointMotion(clip, 'torso')">
+            <CharacterArm :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" :paired="paired" :draw-bow="activeBow" />
+            <!-- Continue the cloth under the shoulder so its cut edge stays covered as the arm turns. -->
+            <path
+              d="M181 226 Q162 229 149 250 Q143 269 149 293 L151 323 Q148 354 133 391 Q156 405 194 406 Q226 407 253 396 Q246 364 244 336 Q252 293 243 263 Q239 246 216 234Z"
+              fill="#91a08e"
+              stroke="#514b40"
+              stroke-width="3"
+              :class="{ dyed: worn.BODY }"
+            />
+            <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
+            <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
+            <path
+              v-if="look.gender === 'female'"
+              d="M157 344 Q193 353 237 341 M235 345 Q249 366 231 383 L236 364 L228 353Z"
+              fill="#98755c"
+              stroke="#675040"
+              stroke-width="2.5"
+            />
+            <path v-if="worn.BODY" d="M146 389 Q195 404 246 388 M151 391 l3 -7 4 9 5 -6" fill="none" stroke="#d4bf93" stroke-width="3" />
+            <path
+              v-if="worn.WAIST"
+              d="M157 326 Q200 337 242 325 L244 346 Q196 362 153 348Z"
+              fill="#8f694c"
+              stroke="#574435"
+              stroke-width="3"
+            />
+            <rect v-if="worn.WAIST" x="202" y="336" width="17" height="12" rx="2" fill="#d0af69" stroke="#79623c" stroke-width="2.5" />
+            <g v-if="worn.CHARM" stroke="#66563c" stroke-width="2.5">
+              <path d="M233 343 q17 16 8 30" fill="none" />
+              <path d="M241 367 l7 9 -7 11 -7 -11Z" fill="#83ad9a" />
+              <path d="M241 385 l-3 10 m4 -10 2 10" stroke="#af7654" />
+            </g>
+            <path v-if="worn.NECK" d="M172 238 Q193 267 216 244 M197 256 l6 7 -5 7 -6 -7Z" stroke="#ac8a50" stroke-width="3" fill="none" />
+            <CharacterArm near :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" :paired="paired" :draw-bow="activeBow" />
+            <g :transform="joint('head', 195, 226)">
+              <g class="neck" data-rig="neck">
+                <g :transform="faceFrame"><CharacterFace :appearance="look" :hat="!portrait && !!worn.HEAD" /></g>
+              </g>
             </g>
           </g>
         </g>
       </g>
-    </g>
-    <g v-if="clip && attack && (bolts[attack] || elements[attack])" class="release" aria-hidden="true">
-      <path v-if="bolts[attack]" :d="bolts[attack]" stroke="#805e42" fill="#bd9865" stroke-width="3" />
-      <g v-else :fill="elements[attack].color" stroke="#fff1d2" stroke-width="2">
-        <path :d="elements[attack].path" />
-      </g>
+      <CharacterRelease v-if="attack && clip && !activeBow" :attack="attack" :clip="clip" :near-lead="offActive" :tile="attackTile" />
     </g>
   </svg>
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { actionFrames, articulated } from './characterRig'
 import { characterKey } from './characterProfile'
 import WorkImpactScene from './WorkImpactScene.vue'
 import { jointMotion, workImpactPoints } from './characterActions'
 import CharacterPart from './CharacterPart.vue'
 import CharacterFace from './CharacterFace.vue'
+import CharacterBow from './CharacterBow.vue'
+import CharacterRelease from './CharacterRelease.vue'
 import CharacterArm from './CharacterArm.vue'
 
 const props = defineProps({
@@ -103,18 +118,6 @@ const props = defineProps({
   pose: { type: Object, default: () => ({}) },
 })
 const shared = inject(characterKey, null)
-const bolts = {
-  BOW: 'M317 280 l51 -5 -8 -4 15 3 -12 7 5 -6',
-  CROSSBOW: 'M328 280 l36 -2 -5 -3 13 3 -10 6 3 -5',
-  THROW: 'M341 273 l12 4 9 -5 -5 11 4 8 -11 -4 -9 5 4 -11Z',
-}
-const elements = {
-  METAL: { color: '#c6b367', path: 'M339 272 l25 -8 -16 22Z' },
-  WOOD: { color: '#81ab75', path: 'M338 285 Q336 264 363 263 Q361 282 338 285Z' },
-  WATER: { color: '#74b6ce', path: 'M355 263 Q360 282 347 284 Q332 280 355 263Z' },
-  FIRE: { color: '#dc8b55', path: 'M339 283 Q335 273 350 261 L349 271 L359 263 Q365 284 339 283Z' },
-  EARTH: { color: '#b7986d', path: 'M339 280 l4 -13 14 -3 9 10 -7 10Z' },
-}
 const look = computed(() => props.appearance ?? shared?.appearance.value ?? {})
 const faceFrame = computed(() => {
   const scale = { oval: 0.94, roundFace: 1.06 }[look.value.shape] || 1
@@ -130,7 +133,8 @@ const worn = computed(() => {
   if (props.workSkill) {
     // The activity illustration shows the tool used for the job, including the basic unowned tool.
     result.WEAPON = { tool: true, workSkill: props.workSkill }
-    delete result.OFF_HAND
+    if (props.clip?.supportTool) result.OFF_HAND = { tool: true, workSkill: props.clip.supportTool }
+    else delete result.OFF_HAND
   } else if (props.attack) {
     const slot = result.OFF_HAND?.active ? 'OFF_HAND' : 'WEAPON'
     if (result[slot]) result[slot] = { ...result[slot], attackType: props.attack }
@@ -138,6 +142,88 @@ const worn = computed(() => {
   return result
 })
 const offActive = computed(() => !!worn.value.OFF_HAND?.active && !props.workSkill)
+const attackTile = computed(() => worn.value[offActive.value ? 'OFF_HAND' : 'WEAPON'])
+const activeBow = computed(
+  () => !!props.clip && props.attack === 'BOW' && !!attackTile.value && !worn.value[offActive.value ? 'WEAPON' : 'OFF_HAND'],
+)
+const paired = computed(() => !!props.clip?.supportGrip && !offActive.value && !worn.value.OFF_HAND)
+const advanced = computed(() => !!articulated(props.clip))
+const stage = ref(null)
+let stopMotion, stopPause, preference
+const reduce = ref(false)
+const updateMotionPreference = () => {
+  reduce.value = preference.matches
+}
+let jointAnimations = []
+onMounted(() => {
+  preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+  updateMotionPreference()
+  preference.addEventListener('change', updateMotionPreference)
+  stopMotion = watch(
+    [
+      advanced,
+      () => props.clip,
+      () => props.duration,
+      () => props.repeat,
+      paired,
+      activeBow,
+      offActive,
+      reduce,
+      () => Object.keys(worn.value).sort().join(','),
+    ],
+    (_, __, cleanup) => {
+      if (!advanced.value) return
+      const frames = actionFrames(props.clip, offActive.value, paired.value, activeBow.value)
+      const nodes = stage.value.querySelectorAll('[data-rig]')
+      const animations = []
+      for (const node of nodes) {
+        const channel = node.dataset.rig
+        if (!frames[0].transforms[channel]) continue
+        if (reduce.value) {
+          node.style.transform = frames[0].transforms[channel]
+          continue
+        }
+        const animation = node.animate(
+          frames.map(({ offset, transforms }) => ({ offset, transform: transforms[channel] })),
+          { duration: props.duration, iterations: props.repeat ? Infinity : 1, fill: 'both' },
+        )
+        animations.push(animation)
+      }
+      // Synchronize particles/projectiles already animated by CSS to the same contact frame.
+      const effects = stage.value
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect.target?.matches('.fragment,.release-effect,.working-canopy'))
+      jointAnimations = [...animations, ...effects]
+      for (const anim of jointAnimations) {
+        if (props.paused) {
+          anim.pause()
+          anim.currentTime = 0
+        } else anim.startTime = document.timeline.currentTime
+      }
+      cleanup(() => {
+        for (const a of animations) a.cancel()
+        for (const node of nodes) node.style.removeProperty('transform')
+        jointAnimations = []
+      })
+    },
+    { immediate: true, flush: 'post' },
+  )
+  stopPause = watch(
+    () => props.paused,
+    (paused) => {
+      for (const a of jointAnimations) {
+        if (paused) a.pause()
+        else a.play()
+      }
+    },
+    { flush: 'post' },
+  )
+})
+onBeforeUnmount(() => {
+  stopMotion?.()
+  stopPause?.()
+  preference?.removeEventListener('change', updateMotionPreference)
+})
 function joint(name, x, y) {
   const angle = props.pose[name]
   return Number.isFinite(angle) ? `rotate(${angle} ${x} ${y})` : undefined
@@ -172,39 +258,22 @@ function joint(name, x, y) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .in-action :deep(.action-joint) {
+  .in-action:not(.articulated) :deep(.action-joint) {
     animation: character-action var(--action-period) ease-in-out var(--action-repeat) both;
   }
   .motion-paused :deep(*) {
     animation-play-state: paused !important;
   }
 }
-.release {
-  opacity: 0;
+.articulated :deep([data-rig]) {
+  animation-name: none;
+  transform-box: view-box;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .in-action .release {
-    animation: release var(--action-period) linear var(--action-repeat) both;
-  }
-  .motion-paused .release {
-    animation-play-state: paused;
-  }
+[data-rig='torso'] {
+  transform-origin: 196px 388px;
 }
-@keyframes release {
-  0%,
-  48% {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  54% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  82%,
-  100% {
-    opacity: 0;
-    transform: translateX(116px);
-  }
+[data-rig='neck'] {
+  transform-origin: 195px 226px;
 }
 @keyframes character-action {
   0%,

@@ -1,6 +1,11 @@
 <template>
   <g :transform="joint('Arm', shoulder)">
-    <g class="pivot shoulder action-joint" :class="{ loaded: held }" :style="pivot(shoulder, lead ? 'arm' : 'support')">
+    <g
+      class="pivot shoulder action-joint"
+      :data-rig="lead ? 'arm' : 'support'"
+      :class="{ loaded: held }"
+      :style="pivot(shoulder, lead ? 'arm' : 'support')"
+    >
       <path
         :d="
           near
@@ -14,7 +19,11 @@
       />
       <CharacterPart :name="side + 'Arm'" :class="{ dyed: worn.BODY }" />
       <g :transform="joint('Forearm', elbow)">
-        <g class="pivot elbow action-joint" :style="pivot(elbow, lead ? 'elbow' : 'supportElbow')">
+        <g
+          class="pivot elbow action-joint"
+          :data-rig="lead ? 'elbow' : 'supportElbow'"
+          :style="pivot(elbow, lead ? 'elbow' : 'supportElbow')"
+        >
           <path
             :d="
               near
@@ -46,12 +55,22 @@
             stroke-width="2.5"
           />
           <g :transform="joint('Hand', wrist)">
-            <g class="pivot wrist action-joint" :style="pivot(wrist, lead ? 'wrist' : 'supportWrist')">
+            <g
+              class="pivot wrist action-joint"
+              :data-rig="lead ? 'wrist' : 'supportWrist'"
+              :style="pivot(wrist, lead ? 'wrist' : 'supportWrist')"
+            >
               <g v-if="held" :transform="`translate(${palm.join(' ')})`">
-                <g class="action-joint" :style="implementMotion">
+                <g class="action-joint" :data-rig="lead ? 'implement' : 'supportImplement'" :style="implementMotion">
                   <CharacterWorkTool v-if="workTool" :skill="workTool" />
-                  <g v-else :transform="`rotate(${mount.turn}) scale(${mount.flip ? -1 : 1} 1)`">
-                    <CharacterGearArt :tile="held" :size="mount.size" :x="-mount.x * mount.size" :y="-mount.y * mount.size" />
+                  <g v-else :transform="`translate(${gripShift}) rotate(${mount.turn}) scale(${mount.flip ? -1 : 1} 1)`">
+                    <CharacterGearArt
+                      v-if="!drawBow || !lead"
+                      :tile="held"
+                      :size="mount.size"
+                      :x="-mount.x * mount.size"
+                      :y="-mount.y * mount.size"
+                    />
                   </g>
                 </g>
               </g>
@@ -59,7 +78,7 @@
                 <CharacterPart :name="side + 'Hand'" :class="{ gloved: worn.HANDS }" />
               </g>
               <path
-                v-if="held"
+                v-if="held || ((paired || drawBow) && !lead)"
                 :d="near ? 'M118 374 q2 -6 8 -4 l9 4 q4 4 0 7 q-3 2 -8 -1 l-5 -2' : 'M257 374 q1 -6 6 -6 l9 2 q5 2 3 6 q-2 3 -7 2 l-6 -1'"
                 fill="#f3c9a5"
                 stroke="#765a46"
@@ -85,6 +104,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { arms } from './characterRig'
 import { jointMotion, weaponMount } from './characterActions'
 import CharacterGearArt from './CharacterGearArt.vue'
 import CharacterWorkTool from './CharacterWorkTool.vue'
@@ -92,17 +112,22 @@ import CharacterPart from './CharacterPart.vue'
 
 const props = defineProps({
   near: Boolean,
+  drawBow: Boolean,
+  paired: Boolean,
   clip: Object,
   offActive: Boolean,
   worn: { type: Object, required: true },
   pose: { type: Object, required: true },
 })
 const side = computed(() => (props.near ? 'near' : 'far'))
-const shoulder = computed(() => (props.near ? [155, 253] : [232, 256]))
-const elbow = computed(() => (props.near ? [137, 320] : [251, 317]))
-const wrist = computed(() => (props.near ? [128, 362] : [263, 362]))
+const shoulder = computed(() => arms[side.value].shoulder)
+const elbow = computed(() => arms[side.value].elbow)
+const wrist = computed(() => arms[side.value].wrist)
 const held = computed(() => props.worn[props.near ? 'OFF_HAND' : 'WEAPON'])
-const palm = computed(() => (props.near ? [126, 379] : [267, 375]))
+const palm = computed(() => arms[side.value].palm)
+const gripShift = computed(() =>
+  props.paired && lead.value && props.clip?.gripOffset ? props.clip.gripOffset.map((n) => -n).join(' ') : '0 0',
+)
 const workTool = computed(() => held.value?.workSkill || (held.value?.tool && held.value.artCode?.match(/^T_(.+)$/)?.[1]))
 const mount = computed(() => weaponMount(held.value))
 const lead = computed(() => props.near === props.offActive)

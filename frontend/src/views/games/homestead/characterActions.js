@@ -1,35 +1,6 @@
-// Angles at anticipation and contact. Negative turns reach forward in the C-facing rig.
-// Each arm inherits the shoulder, elbow and wrist rotations of its own chain.
-export const combatActions = {
-  UNARMED: { torso: [-4, 6], arm: [14, -48], elbow: [-52, -12], support: [-20, 6] },
-  THRUST: { torso: [-4, 5], arm: [12, -42], elbow: [-38, -18], wrist: [8, 17], implement: [20, 44], support: [-15, 8] },
-  SLASH: { torso: [-7, 9], arm: [-58, -16], elbow: [-34, -8], wrist: [-12, 16], implement: [-52, 70], support: [4, -15] },
-  BASH: { torso: [-5, 10], arm: [-42, -18], elbow: [-65, -12], wrist: [-16, 20], support: [-23, -35] },
-  BOW: {
-    torso: [2, -4],
-    arm: [-53, -56],
-    elbow: [-17, -19],
-    wrist: [10, 14],
-    implement: [24, 29],
-    support: [-65, -44],
-    supportElbow: [-48, -87],
-  },
-  CROSSBOW: {
-    torso: [5, -2],
-    arm: [-29, -23],
-    elbow: [-46, -51],
-    wrist: [9, 12],
-    implement: [32, 38],
-    support: [-42, -37],
-    supportElbow: [-21, -28],
-  },
-  THROW: { torso: [-8, 8], arm: [22, -63], elbow: [-83, -10], wrist: [-28, 27], support: [-22, 10] },
-  METAL: { torso: [-3, 5], arm: [-48, -35], elbow: [-29, -12], wrist: [-28, 24] },
-  WOOD: { torso: [5, -2], arm: [-12, -42], elbow: [-16, -40], support: [-8, -31] },
-  WATER: { torso: [-4, 4], arm: [-31, -22], elbow: [-44, -15], wrist: [-40, 35] },
-  FIRE: { torso: [-6, 7], arm: [7, -48], elbow: [-60, -11], wrist: [-23, 19] },
-  EARTH: { torso: [-3, 8], arm: [-44, -9], elbow: [-46, -7], support: [-30, -9] },
-}
+import { combatActions } from './characterCombatActions'
+
+export { combatActions }
 const chop = { torso: [-5, 9], arm: [-46, -9], elbow: [-39, -10], wrist: [-12, 18], implement: [-48, 69], support: [-26, -8] }
 const gather = { torso: [2, 15], arm: [-7, -37], elbow: [-34, -6], implement: [-12, 20], support: [-14, -20] }
 const stir = { torso: [2, 5], arm: [-18, -30], elbow: [-31, -14], wrist: [-8, 10], implement: [-16, 18], support: [-13, -16] }
@@ -43,9 +14,49 @@ const fine = {
   supportElbow: [-28, -34],
 }
 export const workActions = {
-  WOOD: chop,
-  STONE: { ...chop, wrist: [-35, 12], implement: [-48, 42] },
-  SMITH: { ...chop, elbow: [-55, -8], implement: [-48, 54] },
+  WOOD: {
+    supportGrip: [-28, 34],
+    rest: { torso: -2, arm: 55, elbow: -123, wrist: -3, implement: 19, weightX: -2, weightY: 3 },
+    torso: [-10, 8, 7, 2],
+    arm: [-104, 38, 54, 59],
+    elbow: [-161, -138, -140, -132],
+    wrist: [-5, 1, -3, 0],
+    implement: [-130, 50, 56, 38],
+    weightX: [-8, 5, -3, -1],
+    weightY: [6, 8, 9, 6],
+    frontLeg: [6, -6, -5, 2],
+    backLeg: [-8, 8, 6, -3],
+    neck: [5, -7, -4, -1],
+  },
+  STONE: {
+    supportGrip: [-28, 34],
+    rest: { torso: 1, arm: 60, elbow: -121, wrist: 0, implement: 25, weightX: -1, weightY: 2 },
+    torso: [-11, 11, 12, 4],
+    arm: [-70, 26, 34, 56],
+    elbow: [-115, -100, -113, -127],
+    wrist: [-4, 0, 1, 0],
+    implement: [-46, 67, 70, 40],
+    weightX: [-8, 8, 6, 2],
+    weightY: [4, 7, 9, 5],
+    frontLeg: [5, -4, -3, 1],
+    backLeg: [-5, 6, 3, -2],
+    neck: [4, -6, -3, 1],
+  },
+  SMITH: {
+    supportTool: 'TONGS',
+    supportStation: [235, 332],
+    rest: { torso: -2, arm: 60, elbow: -125, wrist: 0, implement: 3, weightX: -2, weightY: 3 },
+    torso: [-7, 9, 8, 4],
+    arm: [-51, 19, 21, 46],
+    elbow: [-130, -124, -129, -132],
+    wrist: [0, 0, 0, 0],
+    implement: [-30, 54, 48, 36],
+    weightX: [-6, 8, 5, 2],
+    weightY: [5, 7, 7, 4],
+    frontLeg: [5, -4, -3, 1],
+    backLeg: [-5, 6, 3, -2],
+    neck: [4, -6, -3, 1],
+  },
   FORAGE: gather,
   FARM: { ...gather, arm: [-35, -8] },
   RANCH: { ...gather, torso: [1, 7], wrist: [0, -17] },
@@ -85,4 +96,4 @@ export function weaponMount(tile) {
 }
 
 // Stage coordinates of the cutting edge, pick tip and hammer face at the 58% contact pose.
-export const workImpactPoints = { WOOD: [399, 464], STONE: [410, 453], SMITH: [379, 428] }
+export const workImpactPoints = { WOOD: [450, 335], STONE: [376, 460], SMITH: [392, 359] }

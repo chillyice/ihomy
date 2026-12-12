@@ -1,6 +1,15 @@
 <template>
   <g :transform="`scale(${toolScale[skill] ?? 1.4})`" stroke="#594738" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <template v-if="['SMITH', 'ENHANCE', 'CRAFT', 'SALVAGE'].includes(skill)">
+    <g v-if="skill === 'TONGS'" transform="rotate(2.4)">
+      <path
+        d="M-11 -5 Q21 0 57 8 L108 20 Q120 25 128 23 L136 20 M-11 5 Q26 5 57 8 L110 16 Q120 13 130 14 L136 17"
+        fill="none"
+        stroke="#424c4e"
+        stroke-width="5.5"
+      />
+      <circle cx="57" cy="8" r="3.3" stroke-width="1.5" fill="#b8b8a5" />
+    </g>
+    <template v-else-if="['SMITH', 'ENHANCE', 'CRAFT', 'SALVAGE'].includes(skill)">
       <path d="M-5 5 L30 -38" stroke-width="8" stroke="#906b46" />
       <path d="M9 -44 l12 -16 8 4 1 4 18 12 4 0 7 6 -12 17 -8 -6 0 -4 -18 -12 -5 1Z" fill="#77817e" />
       <path d="M14 -45 l8 -10 m13 12 13 9" stroke="#b3bab0" fill="none" />
@@ -22,12 +31,16 @@
       <path d="M32 -46 l14 14 m-2 -20 17 15 m-25 2 17 -17" stroke-width="1.5" fill="none" />
     </template>
     <template v-else-if="['WOOD', 'STONE', 'FARM'].includes(skill)">
-      <path d="M-10 12 L39 -47" stroke-width="9" />
-      <path d="M-10 12 L39 -47" stroke="#b48b60" stroke-width="5" />
-      <path v-if="skill === 'WOOD'" d="M23 -48 L36 -59 Q46 -49 64 -46 Q68 -35 51 -17 Q47 -29 38 -34 L28 -37Z" fill="#929c96" />
+      <path :d="skill === 'FARM' ? 'M-10 12 L39 -47' : 'M-28 34 Q0 0 39 -47'" stroke-width="9" />
+      <path :d="skill === 'FARM' ? 'M-10 12 L39 -47' : 'M-28 34 Q0 0 39 -47'" stroke="#b48b60" stroke-width="5" />
+      <path
+        v-if="skill === 'WOOD'"
+        d="M24 -46 L32 -56 41 -53 Q50 -60 58 -69 Q74 -65 79 -50 Q63 -48 51 -36 L41 -33 32 -39Z"
+        fill="#929c96"
+      />
       <path v-else-if="skill === 'STONE'" d="M1 -61 Q27 -64 48 -49 Q69 -33 75 -13 Q57 -33 39 -39 Q25 -49 1 -61Z" fill="#88928d" />
       <path v-else d="M26 -53 L48 -40 L41 -21 L30 -24 L36 -38 L23 -46Z" fill="#89918a" />
-      <path v-if="skill === 'WOOD'" d="M63 -43 Q63 -33 52 -22" fill="none" stroke="#d7dfd6" stroke-width="3" />
+      <path v-if="skill === 'WOOD'" d="M58 -66 Q69 -62 75 -52" fill="none" stroke="#d7dfd6" stroke-width="3" />
     </template>
     <template v-else-if="skill === 'FISHING'">
       <path d="M-9 12 Q23 -29 59 -57 Q78 -71 90 -70" stroke="#94734e" fill="none" stroke-width="5" />
@@ -53,6 +66,7 @@
 <script setup>
 // Scale about the palm at (0, 0). Fine tools keep a smaller silhouette than striking tools.
 const toolScale = {
+  TONGS: 1.06,
   WOOD: 1.8,
   STONE: 1.8,
   FARM: 1.75,
