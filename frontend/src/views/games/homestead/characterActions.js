@@ -15,13 +15,13 @@ const fine = {
 }
 export const workActions = {
   WOOD: {
-    supportGrip: [-28, 34],
-    rest: { torso: -2, arm: 55, elbow: -123, wrist: -3, implement: 19, weightX: -2, weightY: 3 },
+    supportGrip: [-24.48, 36.72],
+    rest: { torso: -2, arm: 55, elbow: -123, wrist: -3, implement: 8.2, weightX: -2, weightY: 3 },
     torso: [-10, 8, 7, 2],
-    arm: [-104, 38, 54, 59],
-    elbow: [-161, -138, -140, -132],
+    arm: [-80, 38, 54, 59],
+    elbow: [-97, -138, -140, -132],
     wrist: [-5, 1, -3, 0],
-    implement: [-130, 50, 56, 38],
+    implement: [-40, 39.2, 45.2, 27.2],
     weightX: [-8, 5, -3, -1],
     weightY: [6, 8, 9, 6],
     frontLeg: [6, -6, -5, 2],

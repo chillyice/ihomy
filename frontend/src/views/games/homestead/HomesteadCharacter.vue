@@ -8,7 +8,7 @@
         : attack
           ? '-28 -12 655 555'
           : workSkill === 'WOOD'
-            ? '0 -12 595 555'
+            ? '-32 -12 627 555'
             : workSkill
               ? '-46 -12 580 555'
               : '0 20 450 520'
@@ -22,63 +22,73 @@
       <circle cx="191" cy="254" r="184" fill="none" stroke="#b8996d" stroke-width="1.5" opacity=".45" />
     </g>
     <ellipse cx="187" cy="524" rx="109" ry="13" fill="#806e59" opacity=".2" />
-    <g :transform="look.gender === 'female' ? 'translate(12 0) scale(.94 1)' : undefined">
+    <g>
       <WorkImpactScene v-if="workImpactPoints[workSkill]" :skill="workSkill" :point="workImpactPoints[workSkill]" :active="!!clip" />
       <CharacterBow v-if="activeBow" :tile="attackTile" />
       <g data-rig="weight">
         <g :transform="joint('body', 196, 388)">
-          <path
-            v-if="worn.CLOAK"
-            data-rig="torso"
-            class="breathing action-joint"
-            :style="jointMotion(clip, 'torso')"
-            d="M165 246 Q132 253 120 334 L104 414 Q138 428 182 417 Q230 430 280 407 Q268 316 239 254Z"
-            fill="#805c52"
-            stroke="#503e38"
-            stroke-width="4"
-          />
-          <path d="M139 382 Q191 369 244 382 L246 414 Q226 428 199 424 Q168 427 133 415Z" fill="#455458" />
-          <g v-for="leg in legs" :key="leg.part" :transform="joint(leg.pose, leg.x, 406)">
-            <g :data-rig="leg.part === 'nearLeg' ? 'frontLeg' : 'backLeg'" :style="{ transformOrigin: leg.x + 'px 406px' }">
-              <ellipse :cx="leg.x" cy="404" :rx="leg.part === 'nearLeg' ? 30 : 26" ry="25" fill="#48585c" />
-              <CharacterPart :name="leg.part" />
-              <path v-if="worn.FEET" :d="leg.boot" fill="#835b43" stroke="#4e4138" stroke-width="3" />
+          <g :transform="bodyWidth">
+            <path
+              v-if="worn.CLOAK"
+              data-rig="torso"
+              class="breathing action-joint"
+              :style="jointMotion(clip, 'torso')"
+              d="M165 246 Q132 253 120 334 L104 414 Q138 428 182 417 Q230 430 280 407 Q268 316 239 254Z"
+              fill="#805c52"
+              stroke="#503e38"
+              stroke-width="4"
+            />
+            <path d="M139 382 Q191 369 244 382 L246 414 Q226 428 199 424 Q168 427 133 415Z" fill="#455458" />
+            <g v-for="leg in legs" :key="leg.part" :transform="joint(leg.pose, leg.x, 406)">
+              <g :data-rig="leg.part === 'nearLeg' ? 'frontLeg' : 'backLeg'" :style="{ transformOrigin: leg.x + 'px 406px' }">
+                <ellipse :cx="leg.x" cy="404" :rx="leg.part === 'nearLeg' ? 30 : 26" ry="25" fill="#48585c" />
+                <CharacterPart :name="leg.part" />
+                <path v-if="worn.FEET" :d="leg.boot" fill="#835b43" stroke="#4e4138" stroke-width="3" />
+              </g>
             </g>
           </g>
           <g data-rig="torso" class="breathing action-joint" :style="jointMotion(clip, 'torso')">
             <CharacterArm :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" :paired="paired" :draw-bow="activeBow" />
-            <!-- Continue the cloth under the shoulder so its cut edge stays covered as the arm turns. -->
-            <path
-              d="M181 226 Q162 229 149 250 Q143 269 149 293 L151 323 Q148 354 133 391 Q156 405 194 406 Q226 407 253 396 Q246 364 244 336 Q252 293 243 263 Q239 246 216 234Z"
-              fill="#91a08e"
-              stroke="#514b40"
-              stroke-width="3"
-              :class="{ dyed: worn.BODY }"
-            />
-            <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
-            <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
-            <path
-              v-if="look.gender === 'female'"
-              d="M157 344 Q193 353 237 341 M235 345 Q249 366 231 383 L236 364 L228 353Z"
-              fill="#98755c"
-              stroke="#675040"
-              stroke-width="2.5"
-            />
-            <path v-if="worn.BODY" d="M146 389 Q195 404 246 388 M151 391 l3 -7 4 9 5 -6" fill="none" stroke="#d4bf93" stroke-width="3" />
-            <path
-              v-if="worn.WAIST"
-              d="M157 326 Q200 337 242 325 L244 346 Q196 362 153 348Z"
-              fill="#8f694c"
-              stroke="#574435"
-              stroke-width="3"
-            />
-            <rect v-if="worn.WAIST" x="202" y="336" width="17" height="12" rx="2" fill="#d0af69" stroke="#79623c" stroke-width="2.5" />
-            <g v-if="worn.CHARM" stroke="#66563c" stroke-width="2.5">
-              <path d="M233 343 q17 16 8 30" fill="none" />
-              <path d="M241 367 l7 9 -7 11 -7 -11Z" fill="#83ad9a" />
-              <path d="M241 385 l-3 10 m4 -10 2 10" stroke="#af7654" />
+            <g :transform="bodyWidth">
+              <!-- Continue the cloth under the shoulder so its cut edge stays covered as the arm turns. -->
+              <path
+                d="M181 226 Q162 229 149 250 Q143 269 149 293 L151 323 Q148 354 133 391 Q156 405 194 406 Q226 407 253 396 Q246 364 244 336 Q252 293 243 263 Q239 246 216 234Z"
+                fill="#91a08e"
+                stroke="#514b40"
+                stroke-width="3"
+                :class="{ dyed: worn.BODY }"
+              />
+              <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
+              <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
+              <path
+                v-if="look.gender === 'female'"
+                d="M157 344 Q193 353 237 341 M235 345 Q249 366 231 383 L236 364 L228 353Z"
+                fill="#98755c"
+                stroke="#675040"
+                stroke-width="2.5"
+              />
+              <path v-if="worn.BODY" d="M146 389 Q195 404 246 388 M151 391 l3 -7 4 9 5 -6" fill="none" stroke="#d4bf93" stroke-width="3" />
+              <path
+                v-if="worn.WAIST"
+                d="M157 326 Q200 337 242 325 L244 346 Q196 362 153 348Z"
+                fill="#8f694c"
+                stroke="#574435"
+                stroke-width="3"
+              />
+              <rect v-if="worn.WAIST" x="202" y="336" width="17" height="12" rx="2" fill="#d0af69" stroke="#79623c" stroke-width="2.5" />
+              <g v-if="worn.CHARM" stroke="#66563c" stroke-width="2.5">
+                <path d="M233 343 q17 16 8 30" fill="none" />
+                <path d="M241 367 l7 9 -7 11 -7 -11Z" fill="#83ad9a" />
+                <path d="M241 385 l-3 10 m4 -10 2 10" stroke="#af7654" />
+              </g>
+              <path
+                v-if="worn.NECK"
+                d="M172 238 Q193 267 216 244 M197 256 l6 7 -5 7 -6 -7Z"
+                stroke="#ac8a50"
+                stroke-width="3"
+                fill="none"
+              />
             </g>
-            <path v-if="worn.NECK" d="M172 238 Q193 267 216 244 M197 256 l6 7 -5 7 -6 -7Z" stroke="#ac8a50" stroke-width="3" fill="none" />
             <CharacterArm near :worn="worn" :pose="pose" :clip="clip" :off-active="offActive" :paired="paired" :draw-bow="activeBow" />
             <g :transform="joint('head', 195, 226)">
               <g class="neck" data-rig="neck">
@@ -119,9 +129,11 @@ const props = defineProps({
 })
 const shared = inject(characterKey, null)
 const look = computed(() => props.appearance ?? shared?.appearance.value ?? {})
+// Narrow the drawing around its center. The arm rig, held items and work site share an unscaled coordinate system.
+const bodyWidth = computed(() => (look.value.gender === 'female' ? 'translate(12 0) scale(.94 1)' : undefined))
 const faceFrame = computed(() => {
   const scale = { oval: 0.94, roundFace: 1.06 }[look.value.shape] || 1
-  return `translate(${195 * (1 - scale)} 0) scale(${scale} 1)`
+  return `${bodyWidth.value ?? ''} translate(${195 * (1 - scale)} 0) scale(${scale} 1)`.trim()
 })
 const legs = [
   { part: 'farLeg', pose: 'rightLeg', x: 222, boot: 'M197 465 L247 461 L245 493 Q268 503 265 516 Q235 526 198 519Z' },

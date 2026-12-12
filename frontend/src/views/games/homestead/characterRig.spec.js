@@ -41,7 +41,7 @@ it.each([
 
 // Local cutting edge / tip / hammer face from CharacterWorkTool, including its art scale.
 it.each([
-  ['WOOD', [71.25, -62.25], 1.8],
+  ['WOOD', [48, -28], 3.06],
   ['STONE', [75, -13], 1.8],
   ['SMITH', [53, -25.5], 1.7],
 ])('lands the %s tool on the particle source at contact', (skill, point, scale) => {
@@ -66,14 +66,22 @@ it('holds the tong hand and its jaw still against the billet as the body rocks',
   }
 })
 
-it('clears the face silhouette with the axe blade at full wind-up', () => {
-  const { x, angle } = stageGrip(workActions.WOOD, false, 0)
-  // The leftmost hair contour is near x=80 in this pose; the tooth and heel must both read outside it.
-  for (const point of [
-    [58, -69],
-    [79, -50],
-  ]) {
-    const [offset] = turn(point, [0, 0], angle, 1.8)
-    expect(x + offset).toBeLessThan(80)
+it('raises the axe outside the head and keeps its cutting edge visible throughout the swing', () => {
+  const frames = actionFrames(workActions.WOOD, false, true)
+  const tooth = [48 * 3.06, -28 * 3.06]
+  const heel = [31 * 3.06, -2 * 3.06]
+  const ready = frames.find((frame) => frame.offset === 0.32)
+  expect(stagePoint(ready.transforms, false, tooth)[1]).toBeLessThan(51)
+  for (const { transforms } of frames) {
+    // Both right corners of the head atlas cell move with the neck and torso.
+    const dx = Number(transforms.weight.match(/translate\(([^,]+)px/)[1])
+    const headRight = Math.max(
+      ...[51, 234].map((y) => {
+        const corner = applyJoint([266, y], [195, 226], transforms.neck)
+        return applyJoint(corner, [196, 388], transforms.torso)[0] + dx
+      }),
+    )
+    expect(stagePoint(transforms, false, tooth)[0]).toBeGreaterThan(headRight)
+    expect(stagePoint(transforms, false, heel)[0]).toBeGreaterThan(headRight)
   }
 })

@@ -30,17 +30,15 @@
       <ellipse cx="48" cy="-42" rx="22" ry="12" fill="#baceb8" />
       <path d="M32 -46 l14 14 m-2 -20 17 15 m-25 2 17 -17" stroke-width="1.5" fill="none" />
     </template>
-    <template v-else-if="['WOOD', 'STONE', 'FARM'].includes(skill)">
+    <!-- T_WOOD is the first 80px atlas cell. The palm is at (25,48) on the handle. -->
+    <svg v-else-if="skill === 'WOOD'" x="-25" y="-48" width="80" height="80" viewBox="0 0 80 80" overflow="hidden">
+      <image :href="toolAtlas" width="320" height="320" />
+    </svg>
+    <template v-else-if="['STONE', 'FARM'].includes(skill)">
       <path :d="skill === 'FARM' ? 'M-10 12 L39 -47' : 'M-28 34 Q0 0 39 -47'" stroke-width="9" />
       <path :d="skill === 'FARM' ? 'M-10 12 L39 -47' : 'M-28 34 Q0 0 39 -47'" stroke="#b48b60" stroke-width="5" />
-      <path
-        v-if="skill === 'WOOD'"
-        d="M24 -46 L32 -56 41 -53 Q50 -60 58 -69 Q74 -65 79 -50 Q63 -48 51 -36 L41 -33 32 -39Z"
-        fill="#929c96"
-      />
-      <path v-else-if="skill === 'STONE'" d="M1 -61 Q27 -64 48 -49 Q69 -33 75 -13 Q57 -33 39 -39 Q25 -49 1 -61Z" fill="#88928d" />
+      <path v-if="skill === 'STONE'" d="M1 -61 Q27 -64 48 -49 Q69 -33 75 -13 Q57 -33 39 -39 Q25 -49 1 -61Z" fill="#88928d" />
       <path v-else d="M26 -53 L48 -40 L41 -21 L30 -24 L36 -38 L23 -46Z" fill="#89918a" />
-      <path v-if="skill === 'WOOD'" d="M58 -66 Q69 -62 75 -52" fill="none" stroke="#d7dfd6" stroke-width="3" />
     </template>
     <template v-else-if="skill === 'FISHING'">
       <path d="M-9 12 Q23 -29 59 -57 Q78 -71 90 -70" stroke="#94734e" fill="none" stroke-width="5" />
@@ -64,10 +62,12 @@
 </template>
 
 <script setup>
+import toolAtlas from '@/assets/games/homestead/gear-tools.webp'
+
 // Scale about the palm at (0, 0). Fine tools keep a smaller silhouette than striking tools.
 const toolScale = {
   TONGS: 1.06,
-  WOOD: 1.8,
+  WOOD: 3.06,
   STONE: 1.8,
   FARM: 1.75,
   SMITH: 1.7,
