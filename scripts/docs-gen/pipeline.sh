@@ -11,7 +11,6 @@ S="${DOCX_SKILL_SCRIPTS:-$HOME/.zcode/cli/plugins/cache/zcode-plugins-official/d
 # LibreOffice + poppler, only needed for the render/audit step
 SO="${SOFFICE:-/c/Users/chill/AppData/Local/Temp/lo-root/LibreOffice/program/soffice.exe}"
 P="${POPPLER:-/d/Program Files/poppler-24.07.0/Library/bin}"
-RENDER="${RENDER_DIR:-/c/Users/chill/AppData/Local/Temp/render}"
 
 # Windows consoles default to GBK and crash on the CJK/emoji output of the helpers
 export PYTHONIOENCODING=utf-8
@@ -51,13 +50,20 @@ if [ ! -x "$SO" ] && [ ! -f "$SO" ]; then
 fi
 
 echo "===== render ====="
-taskkill //F //IM soffice.exe //IM soffice.bin >/dev/null 2>&1 || true
-sleep 2
-rm -rf "$RENDER"; mkdir -p "$RENDER/png"
+# RENDER_DIR 是输出父目录。每次单独创建子目录，保留已有结果及用户文件。
+RENDER_BASE="$(cygpath -au "${RENDER_DIR:-${TEMP:-/tmp}/render}")"
+mkdir -p -- "$RENDER_BASE"
+RENDER="$(mktemp -d "$RENDER_BASE/ihomy-XXXXXXXX")"
+mkdir "$RENDER/png"
+RENDER_DIR="$(cygpath -aw "$RENDER")"
+POPPLER="$(cygpath -aw "$P")"
+export RENDER_DIR POPPLER
+PROFILE="$(python -c 'from pathlib import Path; import os; print((Path(os.environ["RENDER_DIR"]) / "lo-profile").as_uri())')"
+echo "Render output: $RENDER_DIR"
 cd "$DOCS"
 "$SO" --headless --norestore \
-  -env:UserInstallation=file:///C:/Users/chill/AppData/Local/Temp/lo-profile \
-  --convert-to pdf --outdir "C:\Users\chill\AppData\Local\Temp\render" \
+  "-env:UserInstallation=$PROFILE" \
+  --convert-to pdf --outdir "$RENDER_DIR" \
   "ihomy数据库结构文档.docx" "ihomy接口文档.docx" "ihomy用户手册.docx" >/dev/null 2>&1
 
 cd "$RENDER"

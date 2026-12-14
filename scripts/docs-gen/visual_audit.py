@@ -14,13 +14,15 @@ Known-intended exceptions, not reported as failures:
   * the footer page number sits inside the bottom margin
   * table-of-contents pages place their page numbers at a wider right tab stop
 """
+import os
 import re
+import tempfile
 import sys
 from pathlib import Path
 
 from PIL import Image
 
-RENDER = Path(r"C:\Users\chill\AppData\Local\Temp\render")
+RENDER = Path(os.environ.get("RENDER_DIR", Path(tempfile.gettempdir()) / "render"))
 DOCS = {
     "ihomy数据库结构文档": "DS-1",
     "ihomy接口文档": "DM-1",

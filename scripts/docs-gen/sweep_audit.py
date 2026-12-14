@@ -3,16 +3,17 @@
 blank pages and ink clipping at the page edges. Also verify that the printed
 table of contents page numbers match where the headings actually land."""
 import math
+import os
 import re
+import tempfile
 import subprocess
 import sys
 from pathlib import Path
 
 from PIL import Image
 
-RENDER = Path(r"C:\Users\chill\AppData\Local\Temp\render")
-SWEEP = Path(r"C:\Users\chill\AppData\Local\Temp\sweep")
-POPPLER = Path(r"D:\Program Files\poppler-24.07.0\Library\bin")
+RENDER = Path(os.environ.get("RENDER_DIR", Path(tempfile.gettempdir()) / "render"))
+POPPLER = Path(os.environ.get("POPPLER", r"D:\Program Files\poppler-24.07.0\Library\bin"))
 DPI = 72
 PAGE_PT_W, PAGE_PT_H = 595.304, 841.89
 GUARD_CM = 0.7
@@ -24,11 +25,7 @@ DOCS = {
 }
 
 
-def sweep(name):
-    out = SWEEP / name
-    out.mkdir(parents=True, exist_ok=True)
-    for f in out.glob("*.png"):
-        f.unlink()
+def sweep(name, out):
     subprocess.run(
         [str(POPPLER / "pdftoppm.exe"), "-png", "-r", str(DPI),
          str(RENDER / (name + ".pdf")), str(out / "p")],
@@ -37,11 +34,13 @@ def sweep(name):
     return sorted(out.glob("*.png"))
 
 
-def main():
+def main(scratch):
     guard = int(GUARD_CM / 2.54 * DPI)
     problems = []
     for name in DOCS:
-        pages = sweep(name)
+        out = Path(scratch) / name
+        out.mkdir()
+        pages = sweep(name, out)
         W = int(PAGE_PT_W / 72 * DPI)
         H = int(PAGE_PT_H / 72 * DPI)
         blank, clipped = [], []
@@ -122,4 +121,5 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    with tempfile.TemporaryDirectory(prefix="ihomy-sweep-") as scratch:
+        sys.exit(main(scratch))

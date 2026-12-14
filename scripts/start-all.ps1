@@ -115,12 +115,11 @@ if (-not $FrontendOnly) {
     $javaExe = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
       Join-Path $env:JAVA_HOME 'bin\java.exe'
     } else { (Get-Command java).Source }
-    Start-Process -FilePath $javaExe -ArgumentList "-jar", $jar.FullName -WorkingDirectory $Backend
+    Start-Process -FilePath $javaExe -ArgumentList "-jar `"$($jar.FullName)`"" -WorkingDirectory $Backend
     Write-Ok "后端已启动（java -jar $($jar.Name)），端口 8080，外挂配置: $ExternalConfig"
   } else {
     $env:IHOMY_CONFIG_PATH = $ExternalConfig
-    Start-Process -FilePath 'powershell' -ArgumentList '-NoProfile','-NoExit','-Command',
-      "`$env:IHOMY_CONFIG_PATH='$ExternalConfig'; Set-Location '$Backend'; & '.\mvnw.cmd' spring-boot:run"
+    Start-Process -FilePath 'powershell' -WorkingDirectory $Backend -ArgumentList '-NoProfile','-Command','.\mvnw.cmd spring-boot:run'
     Write-Ok "后端已在新窗口启动（mvnw spring-boot:run），端口 8080，外挂配置: $ExternalConfig"
   }
 }
@@ -140,12 +139,10 @@ if (-not $BackendOnly) {
     & npm run build --prefix $Frontend
     if ($LASTEXITCODE -ne 0) { Die '前端构建失败' }
     Write-Ok '前端构建完成，产物在 frontend\dist（可用 Nginx 托管）'
-    Start-Process -FilePath 'powershell' -ArgumentList '-NoProfile','-NoExit','-Command',
-      "Set-Location '$Frontend'; npx vite preview --host"
+    Start-Process -FilePath 'powershell' -WorkingDirectory $Frontend -ArgumentList '-NoProfile','-Command','npx vite preview --host'
     Write-Ok '前端预览已启动（vite preview）'
   } else {
-    Start-Process -FilePath 'powershell' -ArgumentList '-NoProfile','-NoExit','-Command',
-      "Set-Location '$Frontend'; npm run dev"
+    Start-Process -FilePath 'powershell' -WorkingDirectory $Frontend -ArgumentList '-NoProfile','-Command','npm run dev'
     Write-Ok '前端已在新窗口启动（npm run dev），端口 5173'
   }
 }

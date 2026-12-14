@@ -968,20 +968,20 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
 
 ### 8·补.3 脚本做了什么
 
-1. **前置检查**：JAVA_HOME、ssh/scp 可用、tar 固定用 Windows 自带 bsdtar（从 Git Bash 调起时 PATH 里 GNU tar 优先，会把 `C:\` 路径的冒号解析成远程主机名导致打包失败）、SSH 免密连通。
-2. **本地构建**：`mvnw clean package` 打 jar（jar 内嵌 application.yml 为共同基线）；`npm run build` 出 dist；dist 打成 tar.gz 单文件传输（比 `scp -r` 快很多）。
-3. **上传外挂配置（仅 `-UploadExternal` 时；默认不上传，避免覆盖生产配置）**：scp 上传到 `/opt/ihomy/config/external.yml.new` → 备份服务器旧文件为 `external.yml.bak` → 原子替换并 `chmod 640`；若 systemd unit 尚无 `IHOMY_CONFIG_PATH` 环境变量，自动补写并 `daemon-reload`。
-4. **数据库迁移**：`backend/src/main/resources/migrations.sql` 存在可执行语句时，自动上传并经 `mysql --default-character-set=utf8mb4` 执行（含中文数据，不带此参数会写乱码）。
-5. **后端部署**：scp 上传 jar 到 `.new` → 清理早期部署遗留的 `target/application.yml` 外部覆盖（差异项统一走 external.yml）→ 备份旧 jar → 原子替换 → `systemctl restart` → 轮询 `is-active` 确认启动（最多 30 秒，Spring Boot 在 2GB 服务器约需 30 秒）。启动失败自动回滚到 `.bak`。
-6. **前端部署**：scp 上传 tar.gz → 远程解压到 `dist.new` → 旧 `dist` 改名 `dist.bak` → `dist.new` 改名 `dist` → `nginx -t && systemctl reload nginx`。失败自动回滚。
-7. **健康检查**：`curl https://ihomy.top/api/public/home` 期望 200，最多重试 12 次（约 60 秒，覆盖 Spring Boot ~30 秒启动），失败自动拉取后端日志尾部 40 行。
+1. **前置检查**。前后端单独部署选项互斥。仅前端部署不能覆盖后端外挂配置。远程目录使用绝对路径，不允许空格、跳级或链接重定向。
+2. **本地产物**。后端用 `mvnw clean package`，前端用 `npm run build`，Windows 自带 bsdtar 打包。复用产物时核查后端目录与 jar，网页必须含非空 `index.html` 和 `sw.js`。本地检查通过后再连接 SSH。
+3. **外挂配置**。仅明确授权并指定 `-UploadExternal` 时上传。按本次标识暂存，旧配置备份到 `external.yml.bak`，新配置设置 ihomy 属主和 640 权限后替换。必要时给 systemd 添加 `IHOMY_CONFIG_PATH` 并执行 `daemon-reload`。
+4. **数据库迁移**。后端部署发现可执行的 `migrations.sql` 时，以 `utf8mb4` 执行。MySQL 非零退出、出现 ERROR 或未取得完成标记都会阻止后续部署。先核对迁移实际状态再决定是否重试。
+5. **后端**。按运行标识暂存 jar 与 VERSION。切换前备份旧文件，遗留的 `target/application.yml` 改名保留。重启后轮询 `is-active` 最多 30 秒。切换失败且存在本次旧 jar 时尝试一起恢复原 jar、版本文件和改名的旧配置并重启。
+6. **前端**。在 `dist.new-<标识>` 内解压并校验网页，`nginx -t` 通过后才将旧目录移到 `dist.bak-<标识>`，切换新版并重新加载 nginx。切换阶段失败且有本次备份时尝试恢复，已切换的新目录改名保留。
+7. **健康检查**。`GET /api/public/health` 必须返回 HTTP 200 且 `data.status` 为 `UP`。最多检查 12 次，间隔 5 秒。失败时只展示日志中的异常类型统计，保留本次备份供核对，不自动回滚。
 
 ### 8·补.4 注意事项
 
 - **配置分层**：jar 内嵌 application.yml 是共同基线（端口/URL/mybatis/jwt/logging）；测试/生产差异配置（MySQL/Redis 密码、上传路径、验证码、天气凭证）全部放外挂文件 external.yml，`IHOMY_CONFIG_PATH` 指向，`ExternalConfigLoader` 以最高优先级加载。**首次部署或配置变更时用 `-UploadExternal` 上传**（本地从 `external.yml.template` 复制填写）。
 - **不替代首次部署**：服务器需已按前文第三节完成首次部署（源码克隆 + 建库建表 + systemd 配置 + nginx 配置 + external.yml 就位）。本脚本只做「更新」。
 - **数据库变更**：结构性变更写进 `migrations.sql`（幂等段），部署时自动执行；临时修复也可手动 `mysql -uroot -p ihomy < 增量.sql`。
-- **回滚**：失败时脚本自动回滚 jar/dist。若需手动回滚，登录服务器 `mv ihomy-backend.jar.bak ihomy-backend.jar && systemctl restart ihomy-backend`。
+- **回滚范围**。仅对失败的切换阶段尝试恢复。前端失败不会撤销已完成的后端切换，数据库迁移和外挂配置也不会自动撤销。最终健康检查成功后仅清理本次已部署组件的 `ihomy-backend.jar.bak-<标识>`、`VERSION.bak-<标识>` 或 `dist.bak-<标识>`。人工恢复前核实授权、备份、版本兼容性及线上实际状态，恢复后重新验收。
 
 ### 8·补.5 多端发版:网页 / Android / iOS 各给谁发
 
@@ -1001,7 +1001,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
    powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1
    ```
 
-   脚本会:读仓库根 `VERSION` → `npm run app:sync`(`--mode app` 构建 + cap sync)→ `gradlew :app:assembleRelease` → `aapt2` 校验 `versionName` 与 `VERSION` 一致 → `apksigner` 校验证书指纹(覆盖安装必须同一签名,当前 `93634d1b24e4a1ec1d9f4b8863f5feb8134d3a2233b9ffd276cf573ea4dd1c98`)→ scp 上传为 `{upload-dir}/app/ihomy-V<版本>.apk`(`chown ihomy:ihomy` + 644)→ 回验接口与直链 → 重新 `npm run build` 复原网页 dist。已构建过只想重传:`-SkipBuild`。
+   脚本依次读仓库根 `VERSION` → `npm run app:sync`(`--mode app` 构建 + cap sync)→ `gradlew :app:assembleRelease` → 重新 `npm run build` 恢复网页 dist → `aapt2` 校验 `versionName` 与 `VERSION` 一致 → `apksigner` 校验证书指纹(覆盖安装必须同一签名,当前 `93634d1b24e4a1ec1d9f4b8863f5feb8134d3a2233b9ffd276cf573ea4dd1c98`)→ 上传临时包并校验远程大小 → 切换为 `{upload-dir}/app/ihomy-V<版本>.apk`（属主 ihomy，权限 644）→ 回验接口与直链。即使壳构建失败也会尝试恢复网页。缓存最多等待 13 次查询，间隔 5 秒。只读复查用 `-VerifyOnly`，需要本机同版本 APK 与签名校验工具。`-SkipBuild` 会重新上传。
 
 2. **改更新说明(可选)**:生产 `/opt/ihomy/config/external.yml` 的 `app.android.latest-notes` 只描述「配置里 `latest-version` 那一版」——磁盘版本比配置高时接口不返回旧文案,所以**想给用户看这次更新说明,才需要**改配置并 `systemctl restart ihomy-backend`(外挂配置只在启动时加载)。`min-supported-version` 是强制更新下限,一般不动。**该文件含生产 DB/Redis 密码,别用 `-UploadExternal` 拿本地文件覆盖**;改完 `chown ihomy:ihomy` + `chmod 640`。
 

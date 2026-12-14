@@ -3,8 +3,8 @@
   ihomy 重新构建并重启(Windows):重建前后端,只重启后端。
 .DESCRIPTION
   一条命令走完「停旧 → 重建 → 起后端」:
-    1. 停旧服务:结束占用 8080(后端) 的 java 进程;同时清理历史遗留的 vite dev/preview
-       服务及其外壳窗口(5173/4173),重启结束后桌面上只留后端一个窗口。
+    1. 只停止已确认属于本工作树的后端(8080)和 Vite(5173/4173)监听进程。
+       不清扫其他 Java 进程、父终端或 IDE。后端归属不明时中止，前端归属不明时跳过。
     2. 构建:后端 mvnw clean package -DskipTests;前端 npm run build。
     3. 启动:后端 java -jar target/ihomy-backend.jar(带外挂配置 IHOMY_CONFIG_PATH)
        在独立窗口运行,轮询到端口就绪后做一次接口冒烟。
@@ -55,128 +55,102 @@ Write-Ok "工作目录: $Root"
 Write-Ok "外挂配置: $ExternalConfig"
 
 # ---------- 停旧服务 ----------
-# 只结束「确实是本项目的」进程：按端口反查属主，且进程名符合预期(java / node / shell)，
-# 或命令行里带本仓库路径 / ihomy-backend.jar。避免误杀别的 Java/Node 程序。
-# 注意两套名字口径：Get-Process 的 ProcessName 不带扩展名(java/node)，
-# Win32_Process 的 Name 带扩展名(java.exe/node.exe)，混用会让「本项目的进程」被误判成别人的而跳过不杀。
-function Get-NodeNames    { @('node', 'cmd', 'powershell', 'pwsh') }                 # ProcessName 口径
-function Get-NodeExeNames { @('node.exe', 'cmd.exe', 'powershell.exe', 'pwsh.exe') } # Win32_Process.Name 口径
-
-function Get-PortOwnerPid([int]$Port) {
-  $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-          Select-Object -First 1
-  if ($conn) { return [int]$conn.OwningProcess }
-  return $null
+function Get-ListenerIds([int]$Port) {
+  # 查询失败必须中止，不能把错误当成端口空闲。IPv4/IPv6 的同一 PID 只返回一次。
+  Get-NetTCPConnection -State Listen -ErrorAction Stop |
+    Where-Object { $_.LocalPort -eq $Port } |
+    Select-Object -ExpandProperty OwningProcess -Unique
 }
 
-function Get-ProcessNameSafe([int]$ProcId) {
-  # 注意：参数名不能叫 $Pid——那是 PowerShell 只读自动变量，绑定时会抛「无法覆盖变量」
-  $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
-  if ($p) { return $p.ProcessName }
-  return ''
+function Test-ProjectPath([string]$Argument, [string]$Expected) {
+  if ($Argument -notmatch '^[A-Za-z]:[\\/]') { return $false }
+  try { return [IO.Path]::GetFullPath($Argument) -ieq $Expected }
+  catch { return $false }
 }
 
-function Stop-ProcessTree([int]$ProcId) {
-  # 结束进程及其子孙(外壳窗口 + npx + vite 一整条链)
-  if (-not (Get-Process -Id $ProcId -ErrorAction SilentlyContinue)) { return $false }
-  # PS 5.1 下原生命令写 stderr 会生成 ErrorRecord，遇到 $ErrorActionPreference='Stop' 直接中断；
-  # 而 taskkill 对「刚随父进程一起被杀掉的 PID」必然报此错，故经 cmd 层 2>nul 吞掉，失败不影响流程
-  $null = cmd /c "taskkill /F /T /PID $ProcId 2>nul"
-  return $true
-}
+function Test-ProjectListener($ProcessInfo, [int]$Port) {
+  $line = $ProcessInfo.CommandLine
+  if (-not $line -or $line -match 'JetBrains|IntelliJ|idea_rt|jdwp|javaagent') { return $false }
 
-function Get-SelfChainIds {
-  # 本脚本自身的进程链(含调用它的终端/咔哒外壳)：清扫遗留窗口时绝不碰它们
-  $ids = New-Object System.Collections.Generic.List[int]
-  $cur = $PID
-  while ($cur) {
-    $ids.Add([int]$cur)
-    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$cur" -ErrorAction SilentlyContinue
-    if (-not $p) { break }
-    $parent = [int]$p.ParentProcessId
-    if (-not $parent -or $parent -eq $cur) { break }
-    $cur = $parent
+  # 仅识别已知的启动形式。拒绝复杂引号、参数文件、相对路径或把目标路径作为业务参数的进程。
+  if ($line -notmatch '^\s*(?:"[^"]+"|[^\s"]+)(?:\s+(?:"[^"]*"|[^\s"]+))*\s*$') { return $false }
+  $argv = @([regex]::Matches($line, '"([^"]*)"|[^\s"]+') | ForEach-Object { $_.Value.Trim('"') })
+  if ($argv.Count -lt 2) { return $false }
+  if ($Port -in $LegacyFrontendPorts) {
+    return ($ProcessInfo.Name -eq 'node.exe' -and
+      (Test-ProjectPath $argv[1] (Join-Path $Frontend 'node_modules\vite\bin\vite.js')))
   }
-  return $ids
+  if ($Port -ne $BackendPort -or $ProcessInfo.Name -notin 'java.exe','javaw.exe') { return $false }
+  $classes = Join-Path $Backend 'target\classes'
+  $hasClasses = $false
+  for ($i = 1; $i -lt $argv.Count; $i++) {
+    $arg = $argv[$i]
+    if ($arg -ceq '-jar') {
+      return ($i + 1 -lt $argv.Count -and (Test-ProjectPath $argv[$i + 1] $jar))
+    }
+    if ($arg -cin '-cp','-classpath','--class-path') {
+      $i++
+      if ($i -ge $argv.Count) { return $false }
+      # spring-boot:run 的第一个类路径条目必须属于此工作树。
+      $hasClasses = Test-ProjectPath ($argv[$i].Split(';')[0].TrimEnd('\','/')) $classes
+      continue
+    }
+    if ($arg -cmatch '^-(D|X|ea$|enableassertions$)') { continue }
+    return ($hasClasses -and $arg -ceq 'com.ihomy.IhomyApplication')
+  }
+  return $false
 }
 
-function Stop-PortOwner([int]$Port, [string[]]$ExpectNames, [string]$Label, [switch]$Required) {
-  $pid2 = Get-PortOwnerPid $Port
-  if (-not $pid2) { Write-Ok "$Label 未在运行(端口 $Port 空闲)"; return }
-
-  $name = Get-ProcessNameSafe $pid2
-  if ($ExpectNames -notcontains $name) {
-    $cmdline = (Get-CimInstance Win32_Process -Filter "ProcessId=$pid2" -ErrorAction SilentlyContinue).CommandLine
-    if ($Required) {
-      Die "端口 $Port 被 $name (PID $pid2) 占用，不像 ihomy 的进程，已中止以免误杀。请自行确认：`n      $cmdline"
-    }
-    Write-Warn "$Label 端口 $Port 被 $name (PID $pid2) 占用，非本项目进程，跳过不杀"
+function Stop-ProjectListener([int]$Port, [switch]$Required) {
+  $owners = @(Get-ListenerIds $Port)
+  if (-not $owners.Count) { return }
+  if ($owners.Count -ne 1 -or $owners[0] -le 0 -or $owners[0] -eq $PID) {
+    if ($Required) { Die "端口 $Port 无法唯一确认属主，已中止" }
+    Write-Warn "端口 $Port 无法唯一确认属主，跳过"
     return
   }
 
-  Write-Host "    停止 $Label ($name, PID $pid2)..." -ForegroundColor Gray
-  $null = Stop-ProcessTree $pid2
-
-  # 等端口真正释放，否则紧接着的构建/启动仍会撞锁
-  for ($i = 0; $i -lt 20; $i++) {
-    if (-not (Get-PortOwnerPid $Port)) { Write-Ok "$Label 已停止，端口 $Port 已释放"; return }
-    Start-Sleep -Milliseconds 500
-  }
-  Die "$Label (PID $pid2) 已发出结束指令但端口 $Port 仍被占用，请手动处理后再重试"
-}
-
-function Stop-LegacyFrontend {
-  # 旧版脚本(以及 start-all.ps1)用 `powershell -NoExit -Command "… npx vite preview"` 起前端：
-  # 只按端口杀 node 会留下那个空壳窗口，越重启越多。故先从端口属主顺着进程链往上找到链条
-  # 顶端的同伙，一次性 /T 带走整条链(外壳窗口 + npx + vite)。
-  foreach ($port in $LegacyFrontendPorts) {
-    $owner = Get-PortOwnerPid $port
-    if (-not $owner) { continue }
-    if ((Get-NodeNames) -notcontains (Get-ProcessNameSafe $owner)) {
-      Write-Warn "端口 $port 被 $(Get-ProcessNameSafe $owner) (PID $owner) 占用，不像前端服务进程，跳过不杀"
-      continue
-    }
-    $top = $owner
-    while ($true) {
-      $p = Get-CimInstance Win32_Process -Filter "ProcessId=$top" -ErrorAction SilentlyContinue
-      if (-not $p) { break }
-      $parent = [int]$p.ParentProcessId
-      if (-not $parent -or $parent -eq $top -or $SelfChain -contains $parent) { break }
-      $pp = Get-CimInstance Win32_Process -Filter "ProcessId=$parent" -ErrorAction SilentlyContinue
-      if (-not $pp -or (Get-NodeExeNames) -notcontains $pp.Name) { break }
-      if (-not ($pp.CommandLine -match 'vite|npm')) { break }
-      $top = $parent
-    }
-    Write-Host "    停止遗留前端服务 (PID $top，端口 $port)..." -ForegroundColor Gray
-    if (Stop-ProcessTree $top) { Write-Ok "遗留前端服务已清理(端口 $port)" }
-  }
-
-  # 服务已停但 -NoExit 窗口还挂着的空壳(命令行仍指向本仓库前端且带 vite/npm)
-  $shells = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    $_.CommandLine -and
-    (Get-NodeExeNames) -contains $_.Name -and
-    $_.CommandLine -like "*$Frontend*" -and
-    $_.CommandLine -match 'vite|npm' -and
-    $SelfChain -notcontains [int]$_.ProcessId
-  }
-  foreach ($s in $shells) {
-    Write-Host "    关闭遗留前端窗口 ($($s.Name), PID $($s.ProcessId))..." -ForegroundColor Gray
-    $null = Stop-ProcessTree $s.ProcessId
+  $procId = [int]$owners[0]
+  $process = $null
+  try {
+    # 先持有进程句柄，再查命令行并复核监听者，避免 PID 回收后停止另一个进程。
+    $process = Get-Process -Id $procId -ErrorAction Stop
+    $null = $process.Handle
+    $info = Get-CimInstance Win32_Process -Filter "ProcessId=$procId" -ErrorAction Stop
+    if (-not (Test-ProjectListener $info $Port)) { throw '归属不明确' }
+    $now = @(Get-ListenerIds $Port)
+    if ($now.Count -ne 1 -or $now[0] -ne $procId -or $process.HasExited) { throw '监听者已变化' }
+    Stop-Process -InputObject $process -Force -ErrorAction Stop
+    if (-not $process.WaitForExit(10000)) { throw '停止超时' }
+    Write-Ok "已停止本项目进程 PID $procId（端口 $Port）"
+  } catch {
+    $msg = "端口 $Port 的 PID $procId 无法确认属于本项目或未能安全停止"
+    if ($Required) { Die "$msg，已中止。请核对启动命令和端口归属" }
+    Write-Warn "$msg，跳过"
+  } finally {
+    if ($process) { $process.Dispose() }
   }
 }
 
-$SelfChain = Get-SelfChainIds
+function Assert-BackendPortFree {
+  if (@(Get-ListenerIds $BackendPort).Count) { Die "端口 $BackendPort 仍有监听进程，已中止" }
+}
+
+$jar = Join-Path $Backend 'target\ihomy-backend.jar'
+# 先检查目录和可复用的 jar，避免停服后才发现路径不安全或缺少产物。
+& (Join-Path $PSScriptRoot 'clean-build-target.ps1') -CheckOnly
+if ($LASTEXITCODE -ne 0) { Die '后端构建目录检查失败，旧服务未停止' }
+if ($SkipBuild -and (-not (Test-Path -LiteralPath $jar -PathType Leaf) -or (Get-Item -LiteralPath $jar).Length -eq 0)) {
+  Die "未找到后端 jar：$jar，旧服务未停止"
+}
+$javaExe = if ($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
+  Join-Path $env:JAVA_HOME 'bin\java.exe'
+} else { (Get-Command java -CommandType Application -ErrorAction Stop).Source }
 
 Write-Step '停止旧服务'
-Stop-PortOwner $BackendPort @('java', 'javaw') '后端' -Required
-Stop-LegacyFrontend
-
-# 端口都空但仍残留的本项目后端(启动中被杀、端口尚未绑定等)：按命令行精确匹配再补一刀
-$stragglers = Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -and ($_.CommandLine -like "*ihomy-backend.jar*" -or $_.CommandLine -like "*$Root*") }
-foreach ($p in $stragglers) {
-  if (Stop-ProcessTree $p.ProcessId) { Write-Warn "补杀残留后端进程 PID $($p.ProcessId)" }
-}
+Stop-ProjectListener $BackendPort -Required
+Assert-BackendPortFree
+foreach ($port in $LegacyFrontendPorts) { Stop-ProjectListener $port }
 
 # ---------- 构建 ----------
 if ($SkipBuild) {
@@ -215,31 +189,26 @@ if ($SkipBuild) {
 
 # ---------- 启动后端 ----------
 Write-Step '启动后端 (Spring Boot)'
-$jar = Join-Path $Backend 'target\ihomy-backend.jar'
-if (-not (Test-Path $jar)) { Die "未找到后端 jar：$jar（先去掉 -SkipBuild 构建一次）" }
-
-# 用完整路径启动，避免 javapath launcher 与 JDK 双实例分流 8080 请求(偶发 401/404/500)
-$javaExe = if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
-  Join-Path $env:JAVA_HOME 'bin\java.exe'
-} else { (Get-Command java).Source }
-
+if (-not (Test-Path -LiteralPath $jar -PathType Leaf)) { Die "未找到后端 jar：$jar" }
+Assert-BackendPortFree
 $env:IHOMY_CONFIG_PATH = $ExternalConfig
-Start-Process -FilePath $javaExe -ArgumentList @('-jar', $jar) -WorkingDirectory $Backend
+$started = Start-Process -FilePath $javaExe -ArgumentList "-jar `"$jar`"" -WorkingDirectory $Backend -PassThru
 Write-Ok "已启动 java -jar $($jar | Split-Path -Leaf)，端口 $BackendPort（独立窗口，日志同时落盘）"
 
-# 等端口就绪(最多 90 秒)；就绪后再打一次 HTTP 冒烟，只看能不能连上，不判业务码
+# 只对刚启动的进程做冒烟，防止启动失败后误验另一个程序。
 $ready = $false
 for ($i = 0; $i -lt 90; $i++) {
-  try {
-    $client = New-Object System.Net.Sockets.TcpClient
-    $client.Connect('127.0.0.1', $BackendPort)
-    $client.Close()
+  if ($started.HasExited) { Die "后端进程已退出，退出码 $($started.ExitCode)" }
+  $listeners = @(Get-ListenerIds $BackendPort)
+  if ($listeners.Count) {
+    if ($listeners.Count -ne 1 -or $listeners[0] -ne $started.Id) { Die '后端端口已被其他进程占用' }
     $ready = $true
     break
-  } catch { Start-Sleep -Seconds 1 }
+  }
+  Start-Sleep -Seconds 1
 }
-if (-not $ready) { Die "后端 $BackendPort 端口 90 秒内未就绪，请看后端窗口/日志(日志目录见 external.yml 的 logging.file.path)" }
-Write-Ok "后端端口就绪(约 $i 秒)"
+if (-not $ready) { Die "后端 $BackendPort 端口未就绪，请检查后端日志" }
+Write-Ok "后端端口就绪，PID $($started.Id)"
 
 # 按外挂配置实际连接的 MySQL / Redis 判定就绪，远端服务和本机容器走同一路径。
 try {
@@ -259,14 +228,12 @@ try {
 
 # ---------- 前端静态托管检查(nginx 由用户自行常驻，这里只核对是否在监听) ----------
 Write-Step "检查前端静态托管 (nginx，端口 $WebPort)"
-$webOwner = Get-PortOwnerPid $WebPort
-$webIsNginx = $webOwner -and (Get-ProcessNameSafe $webOwner) -eq 'nginx'
+$webOwners = @(Get-ListenerIds $WebPort)
+$webIsNginx = $webOwners.Count -eq 1 -and (Get-Process -Id $webOwners[0] -ErrorAction SilentlyContinue).ProcessName -eq 'nginx'
 if ($webIsNginx) {
-  Write-Ok "nginx (PID $webOwner) 在监听 $WebPort，托管 $Frontend\dist 并反代 /api/"
-} elseif ($webOwner) {
-  Write-Warn "端口 $WebPort 被 $(Get-ProcessNameSafe $webOwner) (PID $webOwner) 占用，不是 nginx：前端页面可能打不开"
+  Write-Ok "nginx (PID $($webOwners[0])) 在监听 $WebPort，托管 $Frontend\dist 并反代 /api/"
 } else {
-  Write-Warn "nginx 未监听 $WebPort：前端页面打不开，请启动本机 nginx(静态根须指向 $Frontend\dist)"
+  Write-Warn "未能确认 nginx 正在监听 $WebPort，请核对本机静态托管与端口归属"
 }
 
 # ---------- 打开浏览器 ----------
