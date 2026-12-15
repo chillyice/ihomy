@@ -63,9 +63,10 @@ describe('homestead gathering zones', () => {
       const currentItem = production.materials.find((row) => row.legacyItem === item.code)?.item
       const target = production.actions.find((row) => row.code === production.legacyGather[making.code])
       expect(currentItem).toBeTruthy()
-      expect(target?.yields).toEqual([{ item: currentItem, qty: 4 }])
-      expect(target.rares ?? []).toHaveLength(0)
       const tier = tierOf(making.level)
+      const [min, max] = tier <= 3 ? [2, 6] : tier <= 6 ? [4, 8] : [5, 10]
+      expect(target?.yields).toEqual([{ item: currentItem, qty: min, qty_max: max }])
+      expect(target.rares ?? []).toHaveLength(0)
       expect(tier).toBeGreaterThanOrEqual(1)
       expect(zones.zones.some((zone) => zone.skill === making.skill && zone.tier === tier)).toBe(true)
       // 稀有按界段挂:1/13/25 不出,37 起一份稀有,75 起再加 EPIC(与工作动作同一张稀有表)

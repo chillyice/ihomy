@@ -149,7 +149,7 @@
           <li v-for="entry in bonusRows" :key="entry.key">
             <small>{{ entry.label }}</small>
             <button v-if="entry.code" type="button" class="work-bonus-link" @click="$emit('inspect', entry.code)">
-              {{ entry.value }}
+              <GearIcon :code="entry.code" /> {{ entry.value }}
             </button>
             <span v-else>{{ entry.value }}</span>
           </li>
@@ -190,6 +190,7 @@ import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
 import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
+import GearIcon from './GearIcon.vue'
 import { itemArt } from './productionArt'
 import ActionDialog from './ActionDialog.vue'
 import ItemPicker from './ItemPicker.vue'

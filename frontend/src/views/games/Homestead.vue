@@ -160,7 +160,7 @@
         <template v-if="guide">
           <p class="hs-guide-head">
             <span class="hs-guide-icon" aria-hidden="true">
-              <GearIcon v-if="gearArt.has(guide.code)" :code="guide.code" :fallback="guide.icon" />
+              <GearIcon v-if="guide.category === 'TOOL' || gearArt.has(guide.code)" :code="guide.code" :fallback="guide.icon" />
               <MaterialIcon v-else-if="itemArt(guide.code)" :code="guide.code" />
               <span v-else class="hs-guide-glyph">{{ guide.icon }}</span>
             </span>
@@ -168,6 +168,7 @@
             <span v-if="guide.nameEn" class="hs-guide-en">{{ guide.nameEn }}</span>
             <span v-if="guide.owned" class="hs-guide-owned">{{ guide.owned }}</span>
           </p>
+          <ToolGallery v-if="guide.category === 'TOOL'" :code="guide.code" />
           <p v-if="guide.desc" class="hs-guide-desc">{{ guide.desc }}</p>
           <dl v-if="guide.meta?.length" class="hs-guide-meta">
             <div v-for="row in guide.meta" :key="row.label">
@@ -267,7 +268,13 @@
             @stop="stopAction"
             @select="navigate"
             @enter="enterGame"
-          />
+          >
+            <template #guide
+              ><JourneyGuide
+                v-bind="{ content, inventory, coins, toolRows, buildingRows, riverRevision, trailRevision, victories, campaign, itemName }"
+                @go="followGoal"
+            /></template>
+          </IdlePanel>
           <details v-if="pane !== 'VILLAGE' && serviceFinds.length" class="hs-inspector">
             <summary>{{ $t('games.homestead.services.findGuide') }}</summary>
             <p>{{ $t('games.homestead.services.findTrigger.' + serviceFinds[0].serviceSkill, { n: serviceFinds[0].interval }) }}</p>
@@ -848,7 +855,13 @@
             }"
             @inspect="inspectItem"
           />
-          <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
+          <YardPane
+            v-else-if="pane === 'YARD'"
+            v-bind="{ buildingRows, busy, upgradeBuilding, itemName, textMode, inventory }"
+            :initial-code="yardFocus"
+            @gather="openChain"
+            @inspect="inspectItem"
+          />
           <ApprenticePane
             v-else-if="pane === 'APPRENTICE'"
             :jobs="content?.production?.gatheringJobs || []"
@@ -918,7 +931,9 @@ import GearPane from './homestead/GearPane.vue'
 import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
-import YardPane from './homestead/YardPane.vue'
+import { provideToolGrowth } from './homestead/toolGrowth'
+import ToolGallery from './homestead/ToolGallery.vue'
+import JourneyGuide from './homestead/JourneyGuide.vue'
 import WeeklyPane from './homestead/WeeklyPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
@@ -929,6 +944,7 @@ import { useUserStore } from '@/stores/user'
 const ExplorePane = defineAsyncComponent(() => import('./homestead/ExplorePane.vue'))
 const QuestPane = defineAsyncComponent(() => import('./homestead/QuestPane.vue'))
 const ApprenticePane = defineAsyncComponent(() => import('./homestead/ApprenticePane.vue'))
+const YardPane = defineAsyncComponent(() => import('./homestead/YardPane.vue'))
 const RiverPane = defineAsyncComponent(() => import('./homestead/RiverPane.vue'))
 const TrailPane = defineAsyncComponent(() => import('./homestead/TrailPane.vue'))
 const WildAdventure = defineAsyncComponent(() => import('./homestead/WildAdventure.vue'))
@@ -974,6 +990,7 @@ const {
   trailSupply,
   trailRevision,
   riverRevision,
+  victories,
   riverBenefits,
   campaign,
   professions,
@@ -1238,6 +1255,8 @@ const {
   devGrantGear,
   devReset,
 } = useHomestead((before, after) => sound.reward(before, after))
+provideToolGrowth(toolRows, content)
+const yardFocus = ref('')
 
 const { t } = useI18n()
 watch(textMode, (on) => {
@@ -1383,6 +1402,12 @@ watch(
   },
   { immediate: true },
 )
+function followGoal(goal) {
+  if (goal.action) return prepareVillageWork(goal)
+  if (goal.craft) return openBlueprintCraft({ workshop: goal.craft, output: goal.tool })
+  navigate(goal.pane)
+  if (goal.site) yardFocus.value = goal.site
+}
 function prepareVillageWork(row) {
   pendingRuns.value = 0
   pendingSeq.value += 1
@@ -1426,6 +1451,7 @@ function pickText(action) {
   onTextPick(action)
 }
 function navigate(code) {
+  yardFocus.value = ''
   wildExplore.value = ''
   if (code === 'WILD') wildFocus.value = { key: wildFocus.value.key + 1 }
   bookFocus.value = ''

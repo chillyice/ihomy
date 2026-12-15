@@ -82,7 +82,7 @@
               </button>
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
-                  <GearIcon v-if="gearArt.has(row.code)" :code="row.code" />
+                  <GearIcon v-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
@@ -111,7 +111,7 @@
 
       <section class="hs-chain-self">
         <span class="hs-chain-self-art" aria-hidden="true">
-          <GearIcon v-if="gearArt.has(view.code)" :code="view.code" />
+          <GearIcon v-if="isTieredTool(view.code) || gearArt.has(view.code)" :code="view.code" />
           <MaterialIcon v-else-if="itemArt(view.code)" :code="view.code" />
           <span v-else class="hs-chain-glyph is-big">{{ glyph(view.code) }}</span>
         </span>
@@ -197,7 +197,7 @@
               </button>
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
-                  <GearIcon v-if="gearArt.has(row.code)" :code="row.code" />
+                  <GearIcon v-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
@@ -249,6 +249,7 @@ import { CODEX_ITEM_CATEGORIES, filterCodex } from '@/utils/games/homesteadCodex
 import { chainIndex, chainView, roundQty } from '@/utils/games/homesteadChain.js'
 import ItemTiles from './ItemTiles.vue'
 import GearIcon from './GearIcon.vue'
+import { isTieredTool } from './ToolArt'
 import MaterialIcon from './MaterialIcon.vue'
 import { gearArt } from './gearArt'
 import { itemArt } from './productionArt'

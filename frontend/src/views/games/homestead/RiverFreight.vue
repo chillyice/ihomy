@@ -124,6 +124,7 @@ const maxCrates = computed(() => Math.min(remaining.value, Math.floor(stock(curr
 const count = computed(() => (Number.isInteger(crates.value) && crates.value > 0 && crates.value <= maxCrates.value ? crates.value : 0))
 const valid = computed(() => count.value > 0)
 function choose(code, focus) {
+  confirm.value = false
   skill.value = code
   const best =
     port.value.cargo.find((row) => row.item === focus) ||
@@ -132,6 +133,7 @@ function choose(code, focus) {
   tier.value = best.tier
   selected.value = best.item
 }
+defineExpose({ choose })
 function pickTier() {
   selected.value = (options.value.find((row) => stock(row) >= row.size) || options.value.find((row) => row.wanted)).item
 }

@@ -7,6 +7,7 @@
     <button v-if="failed" class="hs-mini" type="button" @click="load">{{ t('common.retry') }}</button>
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
+      <RiverPath :river="river" :inventory="inventory" :item-name="itemName" :busy="pending" @go="follow" @chain="$emit('chain', $event)" />
       <nav class="tabs" :aria-label="t('games.homestead.tabRiver')">
         <button v-for="name in tabs" :key="name" type="button" :aria-pressed="tab === name" :disabled="pending" @click="showTab(name)">
           {{ label(name) }}
@@ -34,7 +35,7 @@
             ><small>{{ site.level }}/4</small>
           </button>
         </div>
-        <div class="site">
+        <div ref="sitePanel" class="site" tabindex="-1">
           <header class="row">
             <img v-if="!textMode" :src="skillArt[place.skill]" alt="" width="42" height="42" />
             <div>
@@ -93,7 +94,7 @@
             <button v-if="place.level >= 3" type="button" class="hs-mini" @click="showTab('cargo')">{{ label('cargo') }}</button>
           </div>
         </div>
-        <details :open="river.quay.total === 24" class="fair">
+        <details ref="fairPanel" :open="river.quay.total === 24" class="fair" tabindex="-1">
           <summary>{{ label('fair') }} · {{ label('progress', { n: river.quay.total }) }}</summary>
           <p>{{ fair.claimed ? local(fair, 'message') : river.quay.total < 24 ? label('fairWait') : '' }}</p>
           <RiverCargo :items="fair.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
@@ -110,6 +111,8 @@
       </template>
       <RiverVoyage
         v-else-if="tab === 'voyage'"
+        ref="voyagePanel"
+        tabindex="-1"
         :voyage="river.voyage"
         :busy="pending"
         :inventory="inventory"
@@ -119,6 +122,8 @@
       />
       <RiverFreight
         v-else-if="tab === 'cargo'"
+        ref="freightPanel"
+        tabindex="-1"
         :river="river"
         :busy="pending"
         :inventory="inventory"
@@ -133,7 +138,14 @@
       <template v-else-if="tab === 'stamps'">
         <p>{{ label('pages', { n: river.pages }) }} · {{ label('oneStamp') }}</p>
         <div class="stamps">
-          <article v-for="(seal, index) in seals" :key="seal.skill" :class="{ active: seal.active }">
+          <article
+            v-for="(seal, index) in seals"
+            :key="seal.skill"
+            ref="sealPanels"
+            :data-skill="seal.skill"
+            tabindex="-1"
+            :class="{ active: seal.active }"
+          >
             <header class="row">
               <span
                 v-if="!textMode"
@@ -166,18 +178,27 @@
           </article>
         </div>
       </template>
-      <RiverWaterway v-show="tab === 'water'" :key="river.day" :board="river.water" :busy="pending" @act="act" />
+      <RiverWaterway
+        v-show="tab === 'water'"
+        :key="river.day"
+        ref="waterPanel"
+        tabindex="-1"
+        :board="river.water"
+        :busy="pending"
+        @act="act"
+      />
     </template>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { skillArt } from './skillArt'
 import street from '@/assets/games/homestead/river-market.webp'
 import MaterialIcon from './MaterialIcon.vue'
+import RiverPath from './RiverPath.vue'
 import RiverCargo from './RiverCargo.vue'
 import RiverVoyage from './RiverVoyage.vue'
 import RiverFreight from './RiverFreight.vue'
@@ -236,6 +257,33 @@ function showTab(name) {
 function restoreSite(skill) {
   showTab('quay')
   choose({ skill })
+}
+const sitePanel = ref(null)
+const fairPanel = ref(null)
+const voyagePanel = ref(null)
+const freightPanel = ref(null)
+const waterPanel = ref(null)
+const sealPanels = ref([])
+async function follow(plan) {
+  if (pending.value) return
+  showTab(plan.tab)
+  if (plan.action === 'repair') choose(plan.site)
+  await nextTick()
+  let destination
+  if (plan.tab === 'quay') {
+    if (plan.action === 'fair') fairPanel.value.open = true
+    destination = plan.action === 'fair' ? fairPanel.value : sitePanel.value
+  } else if (plan.tab === 'voyage') {
+    voyagePanel.value.selectRoute(plan.route.code)
+    destination = voyagePanel.value.$el
+  } else if (plan.tab === 'cargo') {
+    freightPanel.value.choose(plan.site.skill, plan.cargo.item)
+    destination = freightPanel.value.$el
+  } else if (plan.tab === 'water') destination = waterPanel.value.$el
+  else destination = sealPanels.value.find((row) => row.dataset.skill === (plan.stamp?.skill || river.value.active)) || sealPanels.value[0]
+  await nextTick()
+  destination?.focus({ preventScroll: true })
+  destination?.scrollIntoView({ block: 'nearest' })
 }
 async function load() {
   if (fetching.value || sending.value) return

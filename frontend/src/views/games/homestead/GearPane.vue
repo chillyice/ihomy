@@ -60,6 +60,7 @@
                 v-if="slot.item || slot.reserved || slot.tool"
                 class="hs-doll-icon"
                 :code="slot.artCode"
+                :tier="slot.tool?.tier"
                 :fallback="slot.reserved ? '🔒' : slot.item ? slot.icon : slot.tool.icon"
               />
               <span class="hs-doll-name" :class="slot.quality && 'is-' + slot.quality.toLowerCase()">{{ slot.name }}</span>
@@ -186,7 +187,7 @@
                 :disabled="busy || !(tool.tier || tool.rank)"
                 @click="wearToolCandidate(tool)"
               >
-                <GearIcon :code="tool.code" :fallback="toolIcon(tool)" /> {{ tool.name }} ·
+                <GearIcon :code="tool.code" :tier="tool.tier" :fallback="toolIcon(tool)" /> {{ tool.name }} ·
                 {{ $t('games.homestead.toolTier', { n: tool.tier || tool.rank, max: tool.tier ? tool.max : 3 }) }}
               </button>
             </div>
@@ -373,7 +374,7 @@
                     :aria-label="$t('games.homestead.gear.wornIn', { slot: toolSlotName(tool) })"
                     >✓</span
                   >
-                  <GearIcon class="hs-doll-icon" :code="tool.code" :fallback="tool.icon" />
+                  <GearIcon class="hs-doll-icon" :code="tool.code" :tier="tool.tier" :fallback="tool.icon" />
                   <span class="hs-stock-name hs-doll-name">{{ tool.name }}</span>
                 </button>
               </div>
@@ -432,13 +433,14 @@
   >
     <article v-if="selectedTool" class="hs-tool-card">
       <header class="hs-inst-head">
-        <GearIcon :code="selectedTool.code" :fallback="selectedTool.icon" />
+        <GearIcon :code="selectedTool.code" :tier="selectedTool.tier" :fallback="selectedTool.icon" />
         <span>{{ $t('games.homestead.toolTier', { n: selectedTool.tier, max: selectedTool.max }) }}</span>
       </header>
       <p class="hs-inst-meta">
         {{ $t('games.homestead.gear.slotOnly', { slot: toolSlotName(selectedTool) }) }}
       </p>
       <template v-if="selectedTool.tool">
+        <ToolGallery :code="selectedTool.code" :tier="selectedTool.tier" />
         <p v-if="selectedTool.tool.subText">{{ selectedTool.tool.subText }}</p>
         <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.tool.skillName }) }}</p>
         <p v-if="selectedTool.tool.effectText">{{ selectedTool.tool.effectText }}</p>
@@ -808,6 +810,7 @@ import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
 import GearIcon from './GearIcon.vue'
+import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'

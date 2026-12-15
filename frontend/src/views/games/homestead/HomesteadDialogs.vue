@@ -26,7 +26,7 @@
           <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row">
             <span class="hs-settle-icon" aria-hidden="true">
               <MaterialIcon v-if="itemArt(row.code)" :code="row.code" />
-              <GearIcon v-else-if="gearArt.has(row.code)" :code="row.code" />
+              <GearIcon v-else-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
               <el-icon v-else><Handbag /></el-icon>
             </span>
             <span class="hs-settle-name">{{ row.name }}</span>
@@ -134,6 +134,7 @@
 <script setup>
 import { Handbag, Timer } from '@element-plus/icons-vue'
 import GearIcon from './GearIcon.vue'
+import { isTieredTool } from './ToolArt'
 import MaterialIcon from './MaterialIcon.vue'
 import PlaceArt from './PlaceArt.vue'
 import { gearArt } from './gearArt'

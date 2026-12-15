@@ -16,7 +16,13 @@
       @click="select(row, $event)"
     >
       <slot :row="row">
-        <GearIcon v-if="gearArt.has(row.code)" class="hs-tile-icon" :code="row.code" :fallback="row.icon" />
+        <GearIcon
+          v-if="isTieredTool(row.code) || gearArt.has(row.code)"
+          class="hs-tile-icon"
+          :code="row.code"
+          :tier="row.tier"
+          :fallback="row.icon"
+        />
         <template v-else-if="itemArt(row.code || row.key)">
           <MaterialIcon :code="row.code || row.key" />
           <span v-if="row.icon" class="hs-tile-icon hs-text-glyph" aria-hidden="true">{{ row.icon }}</span>
@@ -32,6 +38,7 @@
 import { nextTick } from 'vue'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
+import { isTieredTool } from './ToolArt'
 import { gearArt } from './gearArt'
 import { itemArt } from './productionArt'
 defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })

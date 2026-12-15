@@ -1,15 +1,20 @@
 <template>
   <span aria-hidden="true" class="gear-icon">
-    <span v-if="art" class="gear-art" :style="art" />
-    <span :class="{ 'gear-glyph': art }">{{ fallback }}</span>
+    <ToolArt v-if="tool" class="gear-art" :code="code" :tier="tier" :crowned="crowned" />
+    <span v-else-if="art" class="gear-art" :style="art" />
+    <span :class="{ 'gear-glyph': art || tool }">{{ fallback || (tool ? '🛠️' : '') }}</span>
   </span>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { gearArt } from './gearArt'
+import ToolArt, { isTieredTool } from './ToolArt'
+import { useToolGrowth } from './toolGrowth'
 
-const props = defineProps({ code: String, fallback: String })
+const props = defineProps({ code: String, fallback: String, tier: Number })
+const tool = computed(() => isTieredTool(props.code))
+const { tier, crowned } = useToolGrowth(props)
 const art = computed(() => gearArt.get(props.code))
 </script>
 

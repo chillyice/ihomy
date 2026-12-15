@@ -3,6 +3,10 @@ import { createI18n } from 'vue-i18n'
 import '@/styles/main.css'
 import '@/styles/homestead-game.css'
 import RiverVoyage from '@/views/games/homestead/RiverVoyage.vue'
+import RiverPane from '@/views/games/homestead/RiverPane.vue'
+import { homesteadApi } from '@/api'
+import zh from '@/i18n/zh-CN'
+import en from '@/i18n/en'
 
 const routes = [
   { code: 'REEDS', name: '芦湾拾灯', nameEn: 'Reed Bay', steps: 3, required: 0 },
@@ -39,15 +43,37 @@ const trip = {
 const voyage = { routes, crew, pages: [page], remaining: 3, limit: 3, stages: 0, sailed: 0, finished: 0, trip: null, last: null }
 const state = reactive({ voyage, busy: false, inventory: { PINE_TWIG: 4 } })
 const calls = []
-const i18n = createI18n({ legacy: false, locale: 'zh-CN' })
+const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh, en } })
 const names = { PINE_TWIG: ['松枝', 'Pine twig'], MINT: ['薄荷', 'Mint'], STREAM_FISH: ['溪鱼', 'Fish'] }
+const itemName = (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0]
+const places = crew.map(({code, name, nameEn}, index) => ({
+  skill: code, resident: name, residentEn: nameEn, level: 0,
+  name: index ? '石桥' : '乌篷船坞', nameEn: index ? 'Stone Bridge' : 'Black Awning Boatyard',
+  stages: [1, 2, 3, 4].map(level => ({
+    level, name: '修缮', nameEn: 'Restore', request: '备料', requestEn: 'Prepare',
+    cost: { PINE_TWIG: 5 }, reward: { MINT: 1 },
+  })),
+}))
+const river = reactive({
+  day: 1, version: 1, tickets: 0, pages: 0, collected: [], active: '', goods: [],
+  quay: { places, total: 0, fair: { claimed: false, reward: { MINT: 2 } } },
+  voyage: { ...voyage, routes, pages: [page], trip: null, last: null, remaining: 3 },
+  water: { start: 0, stops: [5, 6], end: 9, rocks: [1], lights: [10, 11, 12], maxSteps: 14, best: -1, clears: 0 },
+  wharves: places.map(({skill}) => ({ skill, limit: 0, sent: 0, cargo: [{ item: 'MINT', size: 12, tier: 1, wanted: true, price: 3 }] })),
+  stamps: [{ skill: 'WOOD', name: '风满篷', nameEn: 'Full Sail', price: 6, pages: 0, kind: 'GATHER', effect: 'SPEED', bp: 400 }],
+})
+homesteadApi.river = async () => river
 const app = createApp({
-  render: () => h(RiverVoyage, {
+  render: () => state.guide ? h(RiverPane, {
+    itemName, inventory: state.inventory, textMode: state.textMode, busy: state.busy,
+    skillName: (code) => code, onChain: (code) => calls.push(code),
+    visitRiver: async (payload) => { calls.push(payload) },
+  }) : h(RiverVoyage, {
     ...state,
-    itemName: (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0],
+    itemName,
     onInspect: (item) => calls.push(item),
     onAct: (payload) => calls.push(payload),
   }),
 })
-Object.assign(window, { state, calls, trip, changeLocale: (locale) => { i18n.global.locale.value = locale } })
+Object.assign(window, { state, river, calls, trip, changeLocale: (locale) => { i18n.global.locale.value = locale } })
 app.use(i18n).mount('#app')

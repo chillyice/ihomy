@@ -63,6 +63,7 @@
       <!-- 制作装备:点图纸弹窗看配方(消耗、产出、开工),页内只留图纸列表 -->
       <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
         <template v-if="entry">
+          <ToolGallery v-if="entry.tool" crafting :code="entry.code" :tier="entry.row.tier" />
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
           <p v-if="entry.row.materialName" class="hs-inst-set">
             {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
@@ -179,6 +180,7 @@
       <!-- 强化:点虚线方框里的工具/装备弹窗看强化面板(消耗、成功率、保护料、开工),页内只留选物区 -->
       <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
         <template v-if="entry">
+          <ToolGallery v-if="entry.tool" :code="entry.code" :tier="entry.row.tier" />
           <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
           <p v-if="entry.row.materialName" class="hs-inst-set">
             {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
@@ -286,6 +288,7 @@ import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
 import CarryTiers from './CarryTiers.vue'
+import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CraftSelection from './CraftSelection.vue'
 import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
@@ -337,6 +340,7 @@ const toolEntries = computed(() =>
     .map((row) => ({
       key: row.code,
       code: row.code,
+      tier: row.tier,
       name: row.name,
       icon: row.icon,
       badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
@@ -475,6 +479,8 @@ const pickerGroups = computed(() =>
       name: t('games.homestead.category.TOOL'),
       rows: toolEntries.value.map((row) => ({
         key: String(row.key),
+        code: row.code,
+        tier: row.tier,
         name: row.name,
         icon: row.icon,
         badge: '+' + row.row.enhance,

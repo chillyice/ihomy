@@ -205,6 +205,10 @@ const crewName = (code, level) => {
 }
 
 const selectedRoute = ref('')
+function selectRoute(code) {
+  if (!props.voyage.trip && routeOf(code)) selectedRoute.value = code
+}
+defineExpose({ selectRoute })
 const scene = ref(null)
 const crewCode = ref('SOLO')
 const chosen = ref('')

@@ -1924,6 +1924,7 @@ export function useHomestead(onSettlement) {
         icon: def.icon || '🏠',
         /** YARD=可升级场地,DECOR=1 级工坊摆件 */
         group: def.group || 'YARD',
+        skill: def.skill,
         level,
         maxLevel,
         maxed,
@@ -3654,6 +3655,7 @@ export function useHomestead(onSettlement) {
     trailRevision: computed(() => state.value?.trailRevision),
     trailSupply: computed(() => state.value?.trailSupply),
     trailSpeeds,
+    victories: computed(() => Number(player.value.totalWins) || 0),
     riverRevision: computed(() => state.value?.riverRevision),
     riverBenefits,
     visitStars: (route) => runOp((key) => homesteadApi.visitStars(route, key)),

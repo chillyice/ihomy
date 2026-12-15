@@ -4,6 +4,7 @@
       <h2>{{ $t('games.homestead.village.map') }}</h2>
       <span class="idle-status" :class="{ 'is-running': activity && !activity.paused }">{{ status }}</span>
     </header>
+    <slot name="guide" />
 
     <div v-if="!activity && choices.length" class="idle-skills" role="group" :aria-label="$t('games.homestead.village.choose')">
       <button v-for="row in choices" :key="row.skill" type="button" aria-haspopup="dialog" @click="$emit('prepare', row)">
