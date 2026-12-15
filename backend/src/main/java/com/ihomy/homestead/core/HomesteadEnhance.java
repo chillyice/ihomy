@@ -111,6 +111,14 @@ public final class HomesteadEnhance {
         return target > after ? target : 0;
     }
 
+    /** 按全院动作序号折算防磨，在线逐件对账和离线整批结算累计相同。 */
+    public static int guardedWear(long previousActions, long completions, int guardBp) {
+        long count = Math.clamp(completions, 0L, Integer.MAX_VALUE);
+        long phase = Math.floorMod(previousActions, 10_000L);
+        int retained = 10_000 - Math.clamp(guardBp, 0, 10_000);
+        return (int) (((phase + count) * retained) / 10_000 - phase * retained / 10_000);
+    }
+
     /**
      * 磨损推进:每完成 1 次相关动作 +1,攒到阈值就掉 1 级强化、欠账记掉级前的等级、计数清零。
      * 已掉到 +0 不再累计;一次结算完成很多次时可能连掉多级(循环到阈值以下)。

@@ -69,12 +69,22 @@
           </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
+          <CraftSelection
+            v-if="quoteEnabled && craftOpen"
+            :key="entry.key"
+            v-model="selections"
+            :code="entry.code"
+            :tool="entry.tool"
+            :item-name="itemName"
+            @quoted="quote = $event"
+            @inspect="$emit('inspect', $event)"
+          />
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
           <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
           <p>
             <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
           </p>
-          <div v-if="cost" class="hs-recipe-line">
+          <div v-if="cost && !quoteEnabled" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
             <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
             <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
@@ -87,28 +97,30 @@
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
           <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
           <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
-          <p v-if="entry.row.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: entry.row.lackText }) }}</p>
+          <p v-if="!quoteEnabled && entry.row.lackText" class="hs-short">
+            {{ t('games.homestead.costLack', { list: entry.row.lackText }) }}
+          </p>
           <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
-          <label v-if="!entry.tool && !entry.row.pending && entry.row.maxQty > 1">
+          <label v-if="!entry.tool && !entry.row.pending && craftMax > 1">
             {{ t('games.homestead.workshop.qtyLabel') }}
-            <input v-model.number="craftQty" type="number" min="1" :max="entry.row.maxQty" :disabled="busy" />
+            <input v-model.number="craftQty" type="number" min="1" :max="craftMax" :disabled="busy" />
           </label>
           <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
             {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
           </p>
           <div class="hs-recipe-line">
-            <button class="hs-card-go" :disabled="busy || !entry.row.ok" @click="startCraft(false)">
+            <button class="hs-card-go" :disabled="busy || !canCraft" @click="startCraft(false)">
               {{
                 entry.tool && entry.row.tier
                   ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
                   : $t('games.homestead.gear.craft')
               }}
             </button>
-            <button class="hs-mini" :disabled="busy || queueFull || !entry.row.ok" @click="startCraft(false, true)">
+            <button class="hs-mini" :disabled="busy || queueFull || !canCraft" @click="startCraft(false, true)">
               {{ $t('games.homestead.queue.add') }}
             </button>
           </div>
-          <template v-if="entry.row.alternate">
+          <template v-if="entry.row.alternate && !Object.keys(selections).length">
             <p>{{ entry.row.alternate.text }}</p>
             <div class="hs-recipe-line">
               <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
@@ -126,6 +138,7 @@
         <template v-if="gemEntry">
           <p><MaterialIcon :code="gemEntry.code" /> {{ $t('games.homestead.gem.craftLine', { n: gemEntry.tier }) }}</p>
           <p v-if="gemEntry.effectText">{{ gemEntry.effectText }}</p>
+          <p v-if="gemEntry.levelOk === false" class="hs-short">{{ $t('games.homestead.actionLocked', { n: gemEntry.requireLevel }) }}</p>
           <p v-if="gemEntry.combat">{{ $t('games.homestead.gem.combatHint') }}</p>
           <div class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
@@ -155,7 +168,7 @@
         </template>
       </ActionDialog>
       <!-- 强化页留一张常驻卡:没选东西时按钮也在原位;弹窗关掉后可从这张卡再打开 -->
-      <article v-if="!entry || enhancing" class="hs-inspector is-idle">
+      <article v-if="enhancing" class="hs-inspector is-idle">
         <h3>{{ entry ? entry.name : $t('games.homestead.picker.enhanceIdle') }}</h3>
         <p class="hs-empty">{{ $t('games.homestead.picker.enhanceHint') }}</p>
         <button v-if="entry" class="hs-card-go" :disabled="busy" @click="enhanceOpen = true">
@@ -274,11 +287,13 @@ import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
 import CarryTiers from './CarryTiers.vue'
 import MaterialIcon from './MaterialIcon.vue'
+import CraftSelection from './CraftSelection.vue'
 import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
 const props = defineProps({
   itemName: Function,
   enhancing: Boolean,
+  customCraft: Boolean,
   tools: Array,
   gear: Array,
   busy: Boolean,
@@ -386,7 +401,13 @@ const chosen = ref(null)
 const enhanceOpen = ref(false)
 // 制作装备点图纸同样弹窗看配方
 const craftOpen = ref(false)
+const selections = ref({})
+const quote = ref(null)
+const quoteEnabled = computed(() => props.customCraft && entry.value && !entry.value.row.maxed && !entry.value.code.startsWith('OFF_'))
+const canCraft = computed(() => (quoteEnabled.value ? quote.value?.ready && quote.value.unlocked : entry.value?.row?.ok))
 function pickCraft(key) {
+  selections.value = {}
+  quote.value = null
   chosen.value = key
   craftOpen.value = true
 }
@@ -397,9 +418,12 @@ function openGuide() {
 /** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
 /** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */
 async function startCraft(useFind, queued = false) {
-  if (!entry.value || props.busy) return
+  if (!entry.value || props.busy || (!useFind && !canCraft.value)) return
   const { tool, row } = entry.value
-  const res = await (tool ? props.craftTool(row.code, useFind, queued) : props.craftGear(row.code, useFind, craftCount.value, queued))
+  const selected = Object.keys(selections.value).length ? selections.value : undefined
+  const res = await (tool
+    ? props.craftTool(row.code, useFind, queued, selected)
+    : props.craftGear(row.code, useFind, craftCount.value, queued, selected))
   if (res) craftOpen.value = false
 }
 // 任务装备条点「强化」过来时预选那件(列表里没有就保持原状),顺手把强化面板弹出来
@@ -407,8 +431,10 @@ watch(
   () => props.focus,
   (id) => {
     if (!id || !entries.value.some((r) => String(r.key) === String(id))) return
-    chosen.value = id
-    if (props.enhancing) enhanceOpen.value = true
+    if (props.enhancing) {
+      chosen.value = id
+      enhanceOpen.value = true
+    } else pickCraft(id)
   },
   { immediate: true },
 )
@@ -431,10 +457,10 @@ const entry = computed(
 )
 // 装备打造可一次排多件:件数默认 1,切换蓝本时归位;上限由铜板与材料共同封顶
 const craftQty = ref(1)
+const craftMax = computed(() => Number(quoteEnabled.value ? quote.value?.maxQty : entry.value?.row?.maxQty) || 1)
 const craftCount = computed(() => {
-  const max = Number(entry.value?.row?.maxQty) || 1
   const n = Math.floor(Number(craftQty.value) || 1)
-  return Math.min(max, Math.max(1, n))
+  return Math.min(craftMax.value, Math.max(1, n))
 })
 watch(
   () => entry.value?.key,

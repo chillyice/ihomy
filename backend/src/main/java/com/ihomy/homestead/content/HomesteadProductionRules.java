@@ -12,6 +12,11 @@ import java.util.stream.Collectors;
 
 /** Checks workshop ownership, material uses and progression across the work grid. */
 final class HomesteadProductionRules {
+    private static final Map<String, Set<String>> MATERIAL_LINES = Map.of(
+            "WOOD", Set.of("MAIN", "A", "B"), "STONE", Set.of("MAIN", "C", "D"),
+            "RANCH", Set.of("MAIN", "E", "G"), "FORAGE", Set.of("MAIN", "F", "H"),
+            "FISHING", Set.of("MAIN", "I", "J"), "FARM", Set.of("MAIN", "K", "L"));
+
     private HomesteadProductionRules() {}
 
     static void validate(HomesteadContent content) {
@@ -24,6 +29,7 @@ final class HomesteadProductionRules {
         }
         validateWorkshopLines(content, lines);
         validateDungeons(content);
+        validateProductionCatalog(content);
 
         Set<String> raw = new HashSet<>();
         Set<String> prepared = new HashSet<>();
@@ -32,6 +38,7 @@ final class HomesteadProductionRules {
         Set<String> crafted = new HashSet<>();
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, "FORGE_CHARM", QuestDef.TASK_CRYSTAL));
+        used.addAll(HomesteadStarRoutes.providedItemCodes());
         // 保养件/加急券的用途在服务端(修具入口与服务加急),不进任何动作配方
         used.addAll(HomesteadConst.MAINTENANCE_CODES);
         used.addAll(HomesteadConst.RUSH_CODES);
@@ -57,7 +64,7 @@ final class HomesteadProductionRules {
             collect(used, monster.inputs());
         }
         for (String skill : List.of("COOKING", "BREWING", "ALCHEMY")) {
-            var jobs = content.actionsOf(skill);
+            var jobs = content.actionsOf(skill).stream().filter(action -> content.production().action(action.code()) == null).toList();
             long mixed = jobs.stream().filter(a -> contains(a.inputs(), raw) && contains(a.inputs(), prepared)).count();
             if (mixed * 3 < jobs.size()) throw new IllegalStateException("混用配方不足: " + skill);
         }
@@ -104,6 +111,107 @@ final class HomesteadProductionRules {
         HomesteadDungeon.all().forEach(r -> trophies.add(r.shard()));
         trophies.removeIf(code -> household.contains(code) && crafted.contains(code));
         if (!trophies.isEmpty()) throw new IllegalStateException("怪物素材缺少生活或装备配方: " + trophies);
+    }
+
+    /** Check the public work grid separately from persisted compatibility action aliases. */
+    private static void validateProductionCatalog(HomesteadContent content) {
+        var catalog = content.production();
+        if (catalog.version() != 2 || catalog.gatheringJobs().size() != 108 || catalog.materials().size() != 162
+                || catalog.foodChains().size() != 36 || catalog.legacyFood().size() != 111) {
+            throw new IllegalStateException("新版生产目录数量有误");
+        }
+        Set<String> allTargets = new HashSet<>();
+        for (String skill : MATERIAL_LINES.keySet()) {
+            for (int level : HomesteadTier.LEVELS) {
+                List<HomesteadProductionCatalog.GatheringJob> jobs = catalog.gatheringJobs().stream()
+                        .filter(job -> skill.equals(job.skill()) && job.level() == level).toList();
+                if (!jobs.stream().map(job -> job.targets().size()).sorted().toList().equals(List.of(1, 2))) {
+                    throw new IllegalStateException("采集工作需要定向主料和两种辅材: " + skill + " Lv." + level);
+                }
+                Set<String> lines = new HashSet<>();
+                for (var job : jobs) {
+                    for (var target : job.targets()) {
+                        var material = catalog.material(target.item());
+                        ActionDef action = content.action(target.action());
+                        if (material == null || !skill.equals(material.skill()) || material.tier() != HomesteadTier.of(level)
+                                || ("MAIN".equals(material.line()) != (job.targets().size() == 1))
+                                || !lines.add(material.line()) || !allTargets.add(target.item())
+                                || action == null || !skill.equals(action.skill()) || action.level() != level
+                                || !action.inputs().isEmpty() || !action.rares().isEmpty() || action.byproduct() != null
+                                || action.yields().size() != 1 || !action.yields().getFirst().item().equals(target.item())
+                                || !ItemDef.CAT_MATERIAL.equals(content.item(target.item()).category())) {
+                            throw new IllegalStateException("采集产出与材料线不符: " + job.code() + " / " + target.item());
+                        }
+                    }
+                }
+                if (!MATERIAL_LINES.get(skill).equals(lines)) {
+                    throw new IllegalStateException("辅材增益线跨阶变化: " + skill + " Lv." + level);
+                }
+            }
+        }
+        Map<String, Set<String>> purposes = new java.util.HashMap<>();
+        for (var usage : catalog.usages()) {
+            ActionDef action = catalog.action(usage.action());
+            if (action == null || !content.item(action.yields().getFirst().item()).consumable()) {
+                throw new IllegalStateException("材料用途没有对应的可消耗成品: " + usage.action());
+            }
+            for (var item : action.inputs()) {
+                purposes.computeIfAbsent(item.item(), ignored -> new HashSet<>()).add(usage.purpose());
+            }
+        }
+        for (var material : catalog.materials()) {
+            if (purposes.getOrDefault(material.item(), Set.of()).size() < 3) {
+                throw new IllegalStateException("材料缺少三种可重复用途: " + material.item());
+            }
+        }
+        validateFoodChains(content, catalog);
+    }
+
+    private static void validateFoodChains(HomesteadContent content, HomesteadProductionCatalog catalog) {
+        Set<String> outputItems = new HashSet<>();
+        for (var chain : catalog.foodChains()) {
+            String category = switch (chain.skill()) {
+                case "COOKING" -> ItemDef.CAT_FOOD;
+                case "BREWING" -> ItemDef.CAT_DRINK;
+                default -> throw new IllegalStateException("食饮工坊有误: " + chain.skill());
+            };
+            if (chain.actions().size() != 2 + (chain.tier() - 1) / 3 || !outputItems.add(chain.item())) {
+                throw new IllegalStateException("食饮成品工序数或编码有误: " + chain.item());
+            }
+            String previous = null;
+            Set<String> outputs = new HashSet<>();
+            for (String code : chain.actions()) {
+                var action = catalog.action(code);
+                if (action == null || !chain.skill().equals(action.skill()) || HomesteadTier.of(action.level()) != chain.tier()
+                        || action.inputs().isEmpty() || action.yields().size() != 1
+                        || (previous != null && !contains(action.inputs(), Set.of(previous)))
+                        || !outputs.add(action.yields().getFirst().item())) {
+                    throw new IllegalStateException("食饮工序无法串联: " + chain.item() + " / " + code);
+                }
+                previous = action.yields().getFirst().item();
+            }
+            if (!chain.item().equals(previous) || !category.equals(content.item(previous).category())
+                    || !content.item(previous).carryable()) {
+                throw new IllegalStateException("食饮末道工序不出对应的随身成品: " + chain.item());
+            }
+        }
+        Set<String> legacyCodes = new HashSet<>();
+        for (var entry : catalog.legacyFood()) {
+            var old = content.action(entry.legacyAction());
+            var chain = catalog.foodChain(entry.recipe());
+            if (old == null || !entry.legacySkill().equals(old.skill()) || chain == null
+                    || !entry.station().equals(chain.skill()) || entry.tier() != chain.tier()
+                    || !legacyCodes.add(entry.legacyAction()) || entry.step() < 1 || entry.step() > chain.actions().size()
+                    || !chain.actions().get(entry.step() - 1).equals(entry.action())) {
+                throw new IllegalStateException("旧食品工作缺少有效映射: " + entry.legacyAction());
+            }
+        }
+        for (String skill : List.of("FISHERY", "DAIRY", "MILL")) {
+            var old = content.actionsOf(skill);
+            if (old.size() != 37 || old.stream().anyMatch(action -> !legacyCodes.contains(action.code()))) {
+                throw new IllegalStateException("旧食品工坊未完整映射: " + skill);
+            }
+        }
     }
 
     private static void validateWorkshopLines(HomesteadContent content, Map<String, String> lines) {

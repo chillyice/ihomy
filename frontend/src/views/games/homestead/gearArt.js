@@ -58,16 +58,29 @@ import workwear from '@/assets/games/homestead/gear-workwear.webp'
 import travellers from '@/assets/games/homestead/gear-travellers.webp'
 import guildwear from '@/assets/games/homestead/gear-guildwear.webp'
 import fieldgear from '@/assets/games/homestead/gear-fieldgear.webp'
+import trailGear from '@/assets/games/homestead/trail-gear.webp'
 
 export const gearArt = new Map()
 
-function registerSheet(sheet, rows) {
+function registerSheet(sheet, rows, columns = 4, height = 4) {
   rows.forEach((row, y) => {
     row.forEach((code, x) => {
-      gearArt.set(code, { backgroundImage: `url('${sheet}')`, backgroundPosition: `${(x * 100) / 3}% ${(y * 100) / 3}%` })
+      gearArt.set(code, {
+        backgroundImage: `url('${sheet}')`,
+        backgroundPosition: `${(x * 100) / (columns - 1)}% ${(y * 100) / (height - 1)}%`,
+        backgroundSize: `${columns * 100}% ${height * 100}%`,
+      })
     })
   })
 }
+
+const trailTrades = ['WOOD', 'STONE', 'RANCH', 'FORAGE', 'FISHING', 'FARM']
+registerSheet(
+  trailGear,
+  ['A', 'B', 'PAIR'].map((part) => trailTrades.map((trade) => `TRAIL_${trade}_${part}`)),
+  6,
+  3,
+)
 
 registerSheet(tools, [
   ['T_WOOD', 'T_FORAGE', 'T_FISHING', 'T_STONE'],

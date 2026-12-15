@@ -11,6 +11,10 @@
         </button>
       </div>
     </header>
+    <small v-if="wave?.supply">
+      {{ $t('games.homestead.trailLink.used', { name: $t('games.homestead.trailLink.kits.' + wave.supply.skill), n: wave.supply.left }) }}
+      <strong v-if="wave.supply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
+    </small>
     <div class="bs-arena">
       <div class="bs-player">
         <HomesteadCharacter

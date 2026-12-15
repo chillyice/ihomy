@@ -34,14 +34,15 @@ class HomesteadContentTest {
 
     @Test
     void loadsAllSevenFiles() {
-        assertEquals(19, CONTENT.skills().size(), "19 门生活技能(战斗已解绑)");
-        assertEquals(4, CONTENT.skills().stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
-        assertEquals(700, CONTENT.items().size(),
-                "472 主表 + 46 技能书 + 54 地区特产 + 19 技能精华 + 20 宝石 + 任务水晶 + 12 稀有引子 + 缝纫/锻造特产 28 + 渔业/磨坊/乳品特产 48");
-        assertEquals(372 + 108 + 12 + 24, CONTENT.actions().size(),
-                "工作动作 372 + 采集地区 108 + 缝纫/锻造特产成品 12 + 渔业/磨坊/乳品特产成品 24");
+        var activeSkills = CONTENT.skills().stream().filter(skill -> CONTENT.activeSkill(skill.code())).toList();
+        assertEquals(16, activeSkills.size(), "六项采集、六项工艺、交易整备与观星琢石");
+        assertEquals(4, activeSkills.stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
+        assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
+                .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(700 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size(), CONTENT.items().size());
+        assertEquals(516 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
-        assertEquals(19, CONTENT.tools().size(), "16 门有工作的技能各一件 + 3 门服务技能各一件");
+        assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
         assertEquals(932, CONTENT.equipment().size(),
                 "九档 × 四流派 + 行囊/任务件 + 工作线 40 件与补薄 6 件 + 木作/缝纫/锻造特产版 373 件");
         assertEquals(5, CONTENT.rarities().size());
@@ -146,10 +147,16 @@ class HomesteadContentTest {
         CONTENT.equipment().forEach(gear -> {
             assertTrue(codes.add(gear.code()), "装备编码重复:" + gear.code());
             if (HomesteadConst.TASK_SLOTS.contains(gear.slot())) {
-                // 任务件:只挂任务三格,不打造、无技能/套装/战力,只给 TASK_SPEED / TASK_DAMAGE
+                // 任务护腕由任务解锁图样后缝制；腰牌和令旗仍为任务直接授予的凭证。
                 assertEquals(HomesteadConst.SOURCE_TASK, gear.source(), "任务件来源非法:" + gear.code());
                 assertEquals(HomesteadConst.MAX_GEAR_TIER, gear.steps().size(), "强化档数不符:" + gear.code());
-                assertNull(gear.craft(), "任务件不打造:" + gear.code());
+                if ("TASK_BRACER".equals(gear.code())) {
+                    assertEquals("SEWING", gear.craftSkill());
+                    assertNotNull(gear.craft());
+                    assertTrue(gear.craft().materials().stream().anyMatch(material -> "LINEN_CLOTH".equals(material.item())));
+                } else {
+                    assertNull(gear.craft(), "任务凭证从任务领取:" + gear.code());
+                }
                 assertNull(gear.skill(), "任务件不挂技能:" + gear.code());
                 assertNull(gear.set(), "任务件不属套装:" + gear.code());
                 assertEquals(0, gear.power(), "任务件不给战力:" + gear.code());
@@ -600,7 +607,9 @@ class HomesteadContentTest {
                 .forEach(a -> a.yields().forEach(m -> starters.add(m.item())));
         Map<String, Long> shops = CONTENT.tools().stream().collect(java.util.stream.Collectors.groupingBy(
                 ToolDef::craftSkill, java.util.stream.Collectors.counting()));
-        assertEquals(Map.of("CRAFT", 7L, "SMITH", 7L, "SEWING", 3L, "ALCHEMY", 2L), shops);
+        assertEquals(Map.of("CRAFT", 7L, "SMITH", 9L, "SEWING", 3L, "ALCHEMY", 2L), shops);
+        assertEquals(Set.of("CRAFT", "SMITH", "SEWING"), CONTENT.tools().stream()
+                .map(HomesteadCrafting::toolWorkshop).collect(java.util.stream.Collectors.toSet()));
         for (ToolDef tool : CONTENT.tools()) {
             var first = tool.nextStep(0).materials();
             assertEquals(2, first.size());
@@ -655,7 +664,11 @@ class HomesteadContentTest {
                 assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "服务技能应有 1 件工具:" + skill.code());
                 continue;
             }
-            assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
+            if (HomesteadStarRoutes.SKILL.equals(skill.code())) {
+                assertEquals(3, CONTENT.actionsOf(skill.code()).size(), "三个星野均可排队观测");
+            } else {
+                assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
+            }
             assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "每技能应有 1 件工具:" + skill.code());
         }
         for (ActionDef action : CONTENT.actions()) {
@@ -688,6 +701,8 @@ class HomesteadContentTest {
                     if (!action.needsBuilding()) {
                         assertTrue(action.inputs().isEmpty(), "野外采集动作不应耗材:" + action.code());
                     }
+                } else if (HomesteadStarRoutes.SKILL.equals(skill.code())) {
+                    assertTrue(action.inputs().isEmpty(), "观测占用工作时间并产出记录:" + action.code());
                 } else {
                     assertTrue(action.consumesMaterials(), "加工动作应耗材:" + action.code());
                 }
@@ -909,6 +924,12 @@ class HomesteadContentTest {
         Set<String> used = new HashSet<>(Set.of(HomesteadConst.ITEM_REPAIR_STONE, HomesteadConst.RARE_SHARD_ITEM,
                 HomesteadConst.REFINE_ITEM, HomesteadConst.ASCEND_ITEM, QuestDef.TASK_CRYSTAL, "FORGE_CHARM"));
         used.addAll(serviceFinds);
+        for (var route : HomesteadStarRoutes.routes()) {
+            assertTrue(reachable.contains(route.sky().recordItem()), route.code());
+            reachable.add(route.mapItem());
+            used.add(route.sky().recordItem());
+            used.add(route.mapItem());
+        }
         // 保养件在修复工具时吃、加急券在服务加急端点吃,都不挂在工作动作 inputs 上
         used.addAll(HomesteadConst.MAINTENANCE_CODES);
         used.addAll(HomesteadConst.RUSH_CODES);
@@ -954,8 +975,17 @@ class HomesteadContentTest {
         }
         prepared.add("BERRY_MASH");
         for (String trade : Set.of("COOKING", "BREWING")) {
-            CONTENT.actionsOf(trade).stream().filter(action -> !"PRESS_BERRIES".equals(action.code())).forEach(action -> assertTrue(
+            CONTENT.actionsOf(trade).stream().filter(action -> CONTENT.production().action(action.code()) == null)
+                    .filter(action -> !"PRESS_BERRIES".equals(action.code())).forEach(action -> assertTrue(
                     action.inputs().stream().anyMatch(m -> prepared.contains(m.item())), action.code()));
+        }
+        for (var chain : CONTENT.production().foodChains()) {
+            var steps = chain.actions();
+            assertEquals(chain.tier() <= 3 ? 2 : chain.tier() <= 6 ? 3 : 4, steps.size(), chain.item());
+            for (int i = 1; i < steps.size(); i++) {
+                String previous = CONTENT.action(steps.get(i - 1)).yields().getFirst().item();
+                assertTrue(CONTENT.action(steps.get(i)).inputs().stream().anyMatch(m -> previous.equals(m.item())), chain.item());
+            }
         }
     }
 

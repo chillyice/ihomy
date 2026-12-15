@@ -1,11 +1,18 @@
 package com.ihomy.service;
 
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadQuestMeta;
 import com.ihomy.entity.HomesteadQuestState;
+import com.ihomy.dto.HomesteadRiverDTO;
+import com.ihomy.dto.HomesteadTrailDTO;
+import com.ihomy.homestead.core.HomesteadCampaign;
+import com.ihomy.homestead.core.HomesteadTrail;
+import com.ihomy.homestead.core.HomesteadTrailBook;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.core.QuestBoard;
+import com.ihomy.homestead.core.HomesteadVoyage;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +50,7 @@ class HomesteadQuestFlowTest {
             mock(HomesteadApprenticeMapper.class), mock(HomesteadWeeklyMapper.class), mock(StringRedisTemplate.class),
             mock(PointsService.class), new ObjectMapper());
     private final HomesteadPlayer player = new HomesteadPlayer();
+    private final List<HomesteadItem> items = new ArrayList<>();
     private final List<HomesteadQuestState> rows = new ArrayList<>();
     private final List<HomesteadQuestMeta> meta = new ArrayList<>();
 
@@ -54,8 +62,148 @@ class HomesteadQuestFlowTest {
         when(players.selectByUserForUpdate(USER)).thenReturn(player);
         when(players.settlementRows(eq(USER), any())).thenAnswer(call ->
                 new HomesteadPlayerMapper.SettlementRows(
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), items, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         rows, meta, List.of(), List.of()));
+    }
+
+    @Test
+    void workAndBattleOpenOnlyTheEarnedTrailPatternAndNeverSpendTwiceOnReplay() {
+        var saved = metaRow(currentEpoch());
+        saved.setUpgrades("{\"PARALLEL\":1,\"QUAY_WOOD\":1}");
+        for (String code : List.of("SMALL_TIMBER", "RABBIT_FUR", "P2_WOOD_T1_FIELD_ITEM", "P2_DRINK_T1_1",
+                "P2_WOOD_T1_WORK_ITEM", "P2_FORAGE_T1_CARE_ITEM")) {
+            var item = new HomesteadItem();
+            item.setUserId(USER);
+            item.setItemCode(code);
+            item.setQty("SMALL_TIMBER".equals(code) ? 0L : 3L);
+            items.add(item);
+        }
+        service.startAction(USER, 1L, "G2_WOOD_T1_MAIN", 6, null);
+        player.setLastSettleAt(LocalDateTime.now().minusMinutes(10));
+        var state = service.state(USER, 1L);
+        assertTrue(items.getFirst().getQty() >= 4);
+        var request = new HomesteadTrailDTO((int) state.get("trailRevision"), "TRAIL_PACK", "WOOD_1", 1);
+        var packed = service.visitTrail(USER, 1L, request, null);
+        assertNotNull(packed.get("trailReceipt"));
+        assertFalse(service.visitTrail(USER, 1L, request, null).containsKey("trailReceipt"));
+        assertEquals(2L, items.get(2).getQty());
+        assertEquals(2L, items.get(3).getQty());
+        var equipped = service.visitTrail(USER, 1L,
+                new HomesteadTrailDTO((int) packed.get("trailRevision"), "TRAIL_EQUIP", "WOOD", 1), null);
+        assertEquals(4, ((HomesteadTrail.Supply) equipped.get("trailSupply")).charges());
+        var duel = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        var report = (HomesteadCampaign.Report) duel.get("battleReport");
+        assertTrue(report.won());
+        assertEquals("WOOD", report.waves().getFirst().supply().skill());
+        assertEquals(3, report.waves().getFirst().supply().left());
+        var replay = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        assertEquals(3, ((HomesteadTrail.Supply) replay.get("trailSupply")).charges());
+        assertEquals(report, replay.get("battleReport"));
+        var claim = new HomesteadTrailDTO((int) replay.get("trailRevision"), "TRAIL_CLAIM", "WOOD", 1);
+        var paid = service.visitTrail(USER, 1L, claim, null);
+        assertEquals("BP_TRAIL_WOOD_A", ((HomesteadTrailBook.Prize) paid.get("trailReceipt")).blueprint());
+        assertEquals(3L, items.get(2).getQty());
+        assertFalse(service.visitTrail(USER, 1L, claim, null).containsKey("trailReceipt"));
+        var learned = (java.util.Set<?>) service.blueprints(USER, 1L).get("learned");
+        assertTrue(learned.contains("BP_TRAIL_WOOD_A"));
+        assertFalse(learned.contains("BP_TRAIL_WOOD_B"));
+        assertFalse(learned.contains("BP_TRAIL_STONE_A"));
+        var test = new HomesteadTrailDTO((int) paid.get("trailRevision"), "TRAIL_STUDY", "WOOD", 1);
+        var trained = service.visitTrail(USER, 1L, test, null);
+        assertEquals(1, ((HomesteadTrail.Supply) trained.get("trailSupply")).rank());
+        var wood = ((List<?>) trained.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "WOOD".equals(row.get("code"))).findFirst().orElseThrow();
+        assertEquals(50, wood.get("trailSpeedBp"));
+        assertEquals(50, ((Map<?, ?>) wood.get("riverBonus")).get("speedBp"));
+        assertEquals(1, new ObjectMapper().readTree(saved.getUpgrades()).get("PARALLEL").asInt());
+        assertEquals(2L, items.get(4).getQty());
+        assertEquals(2L, items.get(5).getQty());
+        var build = new HomesteadTrailDTO((int) trained.get("trailRevision"), "TRAIL_BUILD", "TRADE", 1);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.visitTrail(USER, 1L, build, null));
+        assertFalse(saved.getUpgrades().contains("TRAIL_CAMP_TRADE"));
+        assertEquals(2L, items.get(4).getQty());
+        items.get(4).setQty(8L);
+        var ticket = new HomesteadItem();
+        ticket.setUserId(USER);
+        ticket.setItemCode("TRADE_RUSH");
+        ticket.setQty(2L);
+        items.add(ticket);
+        var built = service.visitTrail(USER, 1L, build, null);
+        assertNotNull(built.get("trailReceipt"));
+        assertTrue(saved.getUpgrades().contains("TRAIL_CAMP_TRADE"));
+        assertFalse(service.visitTrail(USER, 1L, build, null).containsKey("trailReceipt"));
+        assertEquals(1L, ticket.getQty());
+        assertEquals(2L, items.get(4).getQty());
+    }
+
+    @Test
+    void restoringAndSailingShareTheLockedInventoryWithoutOverwritingQuestUpgrades() {
+        var saved = metaRow(currentEpoch());
+        saved.setUpgrades("{\"PARALLEL\":1}");
+        Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L, "P2_WOOD_T1_FIELD_ITEM", 0L).forEach((code, qty) -> {
+            var item = new HomesteadItem();
+            item.setUserId(USER);
+            item.setQty(qty);
+            item.setItemCode(code);
+            items.add(item);
+        });
+        var river = service.river(USER, 1L);
+        int day = (int) river.get("day");
+        var restore = new HomesteadRiverDTO(0, day, "QUAY_RESTORE", "WOOD", 1);
+        var result = service.visitRiver(USER, 1L, restore, null);
+        assertEquals(1, result.get("riverRevision"));
+        assertNotNull(result.get("riverReceipt"));
+        var boosted = ((List<?>) result.get("skills")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> row.containsKey("riverBonus")).toList();
+        assertEquals(1, boosted.size());
+        assertEquals("WOOD", boosted.getFirst().get("code"));
+        assertEquals(50, ((Map<?, ?>) boosted.getFirst().get("riverBonus")).get("speedBp"));
+        assertFalse(service.visitRiver(USER, 1L, restore, null).containsKey("riverReceipt"));
+        assertEquals(4L, items.stream().filter(item -> item.getItemCode().equals("SMALL_TIMBER")).findFirst().orElseThrow().getQty());
+        var sail = new HomesteadRiverDTO(1, day, "VOY_SAIL", "REEDS:WOOD", 1);
+        service.visitRiver(USER, 1L, sail, null);
+        assertEquals(1L, items.stream().mapToLong(HomesteadItem::getQty).sum());
+        var reloaded = service.river(USER, 1L);
+        var trip = (HomesteadVoyage.Trip) ((Map<?, ?>) reloaded.get("voyage")).get("trip");
+        assertEquals("WOOD", trip.crew());
+        assertEquals(1, trip.crewLevel());
+        assertEquals(2, reloaded.get("version"));
+        var progress = new ObjectMapper().readTree(saved.getUpgrades());
+        assertEquals(1, progress.get("PARALLEL").asInt());
+        assertEquals(1, progress.get("QUAY_WOOD").asInt());
+    }
+
+    @Test
+    void purposeOrderShowsAndSpendsOnlyMatchingItemsOnce() {
+        long epoch = currentEpoch();
+        metaRow(epoch);
+        var quest = idleRow(0, epoch, 0);
+        quest.setState(QuestDef.STATE_ACTIVE);
+        quest.setType(QuestDef.TYPE_DELIVER);
+        quest.setQuestCode("Q_DELIVER_C");
+        quest.setRarity(QuestBoard.RARITY_COMMON);
+        quest.setTargetCode("CRAFT");
+        quest.setActionCode("P2_WOOD_T1_FIELD");
+        quest.setItemCode("P2_WOOD_T1_FIELD_ITEM");
+        quest.setTarget(3);
+        var group = content.production().deliveryGroup(quest.getItemCode());
+        var codes = List.of(group.items().get(0), group.items().get(1), "P2_WOOD_T1_WORK_ITEM", "P2_WOOD_T2_FIELD_ITEM");
+        for (String code : codes) {
+            var item = new HomesteadItem();
+            item.setUserId(USER);
+            item.setItemCode(code);
+            item.setQty(2L);
+            items.add(item);
+        }
+        var board = (Map<?, ?>) service.state(USER, 1L).get("quest");
+        var slot = (Map<?, ?>) ((List<?>) board.get("slots")).getFirst();
+        var offer = (Map<?, ?>) slot.get("quest");
+        assertEquals(true, offer.get("claimable"));
+        assertEquals("FIELD_SUPPLY", offer.get("purpose"));
+        assertEquals(Map.of(codes.get(0), 2L, codes.get(1), 1L), offer.get("deliverySpend"));
+        service.claimQuest(USER, 1L, 0, null);
+        assertEquals(List.of(0L, 1L, 2L, 2L), items.stream().filter(it -> codes.contains(it.getItemCode())).map(HomesteadItem::getQty).toList());
+        verify(questStates).delete(any());
     }
 
     private static long currentEpoch() {

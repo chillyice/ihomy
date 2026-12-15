@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 const dir = new URL('../../../../../backend/src/main/resources/content/homestead/', import.meta.url)
 const load = (name) => JSON.parse(readFileSync(new URL(name, dir), 'utf8'))
 const zones = load('zones.json')
+const production = load('production-v2.json')
 const actions = load('actions.json').actions
 const items = load('items.json').items
 
@@ -57,7 +58,13 @@ describe('homestead gathering zones', () => {
       expect(GATHER).toContain(making.skill)
       expect(making.inputs ?? []).toHaveLength(0)
       expect(making.yields).toHaveLength(1)
-      expect(making.yields[0].qty).toBe(1)
+      expect(making.yields[0].qty).toBeGreaterThan(0)
+      expect(making.yields[0].qty_max).toBeGreaterThanOrEqual(making.yields[0].qty)
+      const currentItem = production.materials.find((row) => row.legacyItem === item.code)?.item
+      const target = production.actions.find((row) => row.code === production.legacyGather[making.code])
+      expect(currentItem).toBeTruthy()
+      expect(target?.yields).toEqual([{ item: currentItem, qty: 4 }])
+      expect(target.rares ?? []).toHaveLength(0)
       const tier = tierOf(making.level)
       expect(tier).toBeGreaterThanOrEqual(1)
       expect(zones.zones.some((zone) => zone.skill === making.skill && zone.tier === tier)).toBe(true)

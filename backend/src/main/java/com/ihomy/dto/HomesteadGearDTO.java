@@ -18,4 +18,6 @@ public class HomesteadGearDTO {
     private int qty = 1;
     /** 传承料(装备实例 id)的取件顺序;空 = 服务端按「强化最低 → id 最小」自动挑 */
     private List<Long> feedIds;
+    @jakarta.validation.Valid
+    private HomesteadCraftSelections selections;
 }

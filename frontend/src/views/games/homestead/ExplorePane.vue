@@ -43,13 +43,22 @@
         {{ $t('games.homestead.explore.expectScore', { n: row.expectScore }) }}
       </p>
       <p class="hs-region-line">{{ row.feeText }}</p>
+      <label v-if="row.fieldSupplies?.length" class="hs-region-line">
+        {{ $t('games.homestead.explore.fieldKit') }}
+        <select :value="selectedKit(row)" :disabled="busy" @change="kits[row.code] = $event.target.value">
+          <option value="">{{ $t('games.homestead.explore.noFieldKit') }}</option>
+          <option v-for="kit in row.fieldSupplies" :key="kit.item" :value="kit.item">
+            {{ $t('games.homestead.explore.fieldChoice', { name: kit.name, qty: kit.qty, event: kit.event, n: kit.score }) }}
+          </option>
+        </select>
+      </label>
       <p class="hs-region-line">{{ $t('games.homestead.explore.gearHint', { q: row.qualityName, list: row.gearNames }) }}</p>
       <div class="hs-region-events">
         <span v-for="ev in row.events" :key="ev.key" class="hs-ev"> {{ ev.label }} {{ ev.difficulty }} </span>
       </div>
       <div class="hs-region-foot">
         <span v-if="row.reason" class="hs-region-reason">{{ row.reason }}</span>
-        <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="dispatch(row)">
+        <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="dispatch(row, selectedKit(row))">
           {{ $t('games.homestead.explore.dispatch') }}
         </button>
       </div>
@@ -84,7 +93,11 @@
 </template>
 
 <script setup>
+import { reactive } from 'vue'
 import PlaceArt from './PlaceArt.vue'
+
+const kits = reactive({})
+const selectedKit = (row) => (row.fieldSupplies?.some((kit) => kit.item === kits[row.code]) ? kits[row.code] : '')
 
 // 探险页:区域、手记历史;兑换所挪到集市,这里只留入口。
 defineEmits(['gotoShop'])

@@ -60,7 +60,7 @@ class HomesteadServiceQueueTest {
     @Test
     void startingWithTimesRunsThatManyThenFreesTheWorkSlot() {
         service.startAction(USER, 1L, "PICK_TWIG", 3, null);
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
         assertEquals(1, queue().size());
         assertEquals(3, queue().get(0).times(), "输入框的次数要落在队头");
 
@@ -132,8 +132,39 @@ class HomesteadServiceQueueTest {
         service.startAction(USER, 1L, "COOK_RICE", 5, null);
         rewind(10_000);
         service.state(USER, 1L);
-        assertEquals("COOK_RICE", player.getActionCode(), "队列只剩这一件时保持选中,补上材料接着做");
+        assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode(), "队列只剩这一件时保持选中,补上材料接着做");
         assertEquals(1, queue().size());
+    }
+
+    @Test
+    void aFoodBatchKeepsItsPreparedStockAndResumesTheMissingFinalStage() {
+        var beans = new HomesteadItem();
+        beans.setItemCode("BEAN");
+        beans.setQty(2L);
+        var peas = new HomesteadItem();
+        peas.setItemCode("PEA");
+        peas.setQty(0L);
+        java.util.List<HomesteadItem> pantry = new java.util.ArrayList<>(List.of(beans, peas));
+        when(items.selectList(any())).thenAnswer(call -> List.copyOf(pantry));
+        when(items.insert(any(HomesteadItem.class))).thenAnswer(call -> {
+            pantry.add(call.getArgument(0));
+            return 1;
+        });
+        service.enqueueFoodBatch(USER, 1L, "P2_FOOD_T1_1", 1, null);
+        assertEquals(1, queue().size());
+        rewind(60_000);
+        service.state(USER, 1L);
+        assertEquals(1, queue().getFirst().foodOrder().stage());
+        assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode());
+        assertEquals(0L, beans.getQty());
+        assertEquals(4L, pantry.stream().filter(row -> "P2_FOOD_T1_BASE".equals(row.getItemCode())).findFirst().orElseThrow().getQty());
+        peas.setQty(1L);
+        rewind(60_000);
+        service.state(USER, 1L);
+        assertNull(player.getActionCode());
+        assertTrue(queue().isEmpty());
+        assertEquals(3L, pantry.stream().filter(row -> "P2_FOOD_T1_1".equals(row.getItemCode())).findFirst().orElseThrow().getQty());
+        assertEquals(0L, peas.getQty());
     }
 
     /** 整区排队:空闲加入当场打一场,扣门票、推序号、出队,不占工作位。 */
@@ -210,11 +241,11 @@ class HomesteadServiceQueueTest {
         // 走 4 秒:3 秒一件,做满 1 件,第 2 件走了 1 秒
         rewind(4_000);
         service.moveQueue(USER, 1L, 1, 0, null);
-        assertEquals("COOK_RICE", player.getActionCode(), "立即执行的那件当场开工");
+        assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode(), "立即执行的那件当场开工");
         var rows = queue();
         assertEquals(2, rows.size());
-        assertEquals("COOK_RICE", rows.get(0).action());
-        assertEquals("PICK_TWIG", rows.get(1).action());
+        assertEquals("P2_FOOD_T1_FINISH_1", rows.get(0).action());
+        assertEquals("G2_WOOD_T1_A", rows.get(1).action());
         assertEquals(1, rows.get(1).done(), "做满的那件记在它自己身上");
         long kept = rows.get(1).progress();
         assertTrue(kept >= 1_000L && kept < 2_000L, "半件进度跟着这件一起退回队列");
@@ -222,9 +253,9 @@ class HomesteadServiceQueueTest {
 
         // 再把队头挪回后面:原队头轮回来时接着上次的半件做
         service.moveQueue(USER, 1L, 0, 1, null);
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
         assertEquals(kept, player.getActionProgressMs(), "轮回来接着上次的半件");
-        assertEquals("PICK_TWIG", queue().get(0).action());
+        assertEquals("G2_WOOD_T1_A", queue().get(0).action());
     }
 
     /** 队满时「开工」不再被拦:新件当场开工,原来在做的退回队列,挤不下的队尾那件静默丢弃。 */
@@ -237,12 +268,12 @@ class HomesteadServiceQueueTest {
         service.startAction(USER, 1L, "CATCH_MINNOW", 4, null);
         var rows = queue();
         assertEquals(2, rows.size(), "格数不变:新件 + 被顶下来的在做的活");
-        assertEquals("CATCH_MINNOW", rows.get(0).action(), "新件插到队头立即开工");
+        assertEquals("G2_FISHING_T1_MAIN", rows.get(0).action(), "新件插到队头立即开工");
         assertEquals(4, rows.get(0).times(), "次数落在这一格");
-        assertEquals("PICK_TWIG", rows.get(1).action(), "正在做的那件退回队列,不丢");
-        assertTrue(rows.stream().noneMatch(one -> "COOK_RICE".equals(one.action())),
+        assertEquals("G2_WOOD_T1_A", rows.get(1).action(), "正在做的那件退回队列,不丢");
+        assertTrue(rows.stream().noneMatch(one -> "P2_FOOD_T1_FINISH_1".equals(one.action())),
                 "队尾等待的 COOK_RICE 被挤掉");
-        assertEquals("CATCH_MINNOW", player.getActionCode());
+        assertEquals("G2_FISHING_T1_MAIN", player.getActionCode());
     }
 
     /** 队满时「立即执行」一件制造:同一口径腾位开工,挤掉队尾等待的采集。 */
@@ -256,8 +287,8 @@ class HomesteadServiceQueueTest {
         var rows = queue();
         assertEquals(2, rows.size());
         assertTrue(rows.get(0).isService(), "立即执行的制造插到队头开工");
-        assertEquals("PICK_TWIG", rows.get(1).action(), "在做的采集退回队列,不丢");
-        assertTrue(rows.stream().noneMatch(one -> "COOK_RICE".equals(one.action())),
+        assertEquals("G2_WOOD_T1_A", rows.get(1).action(), "在做的采集退回队列,不丢");
+        assertTrue(rows.stream().noneMatch(one -> "P2_FOOD_T1_FINISH_1".equals(one.action())),
                 "队尾等待的 COOK_RICE 被挤掉");
     }
 
@@ -271,10 +302,10 @@ class HomesteadServiceQueueTest {
 
         service.moveQueue(USER, 1L, 1, 2, null);
         var rows = queue();
-        assertEquals("PICK_TWIG", rows.get(0).action(), "正在做的队头不挪");
+        assertEquals("G2_WOOD_T1_A", rows.get(0).action(), "正在做的队头不挪");
         assertEquals(7, rows.get(1).times());
         assertEquals(5, rows.get(2).times());
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
     }
 
     /** 队列在两次请求之间变短时,旧序号必须打回而不是挪错一件。 */
@@ -295,8 +326,8 @@ class HomesteadServiceQueueTest {
         service.removeQueue(USER, 1L, 1, null);
         var rows = queue();
         assertEquals(1, rows.size(), "删掉的就是排第二的那格");
-        assertEquals("PICK_TWIG", rows.get(0).action());
-        assertEquals("PICK_TWIG", player.getActionCode(), "正在做的活不被打断");
+        assertEquals("G2_WOOD_T1_A", rows.get(0).action());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode(), "正在做的活不被打断");
     }
 
     /** 删队头:正在做的那件连同半截进度一起取消,下一格顶上开工。 */
@@ -307,11 +338,11 @@ class HomesteadServiceQueueTest {
         rewind(4_000);
 
         service.removeQueue(USER, 1L, 0, null);
-        assertEquals("COOK_RICE", player.getActionCode(), "下一格顶上开工");
+        assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode(), "下一格顶上开工");
         assertEquals(0L, player.getActionProgressMs(), "新队头从零开始");
         var rows = queue();
         assertEquals(1, rows.size());
-        assertEquals("COOK_RICE", rows.get(0).action());
+        assertEquals("P2_FOOD_T1_FINISH_1", rows.get(0).action());
     }
 
     /** 删服务队头:运行态(service_job)一并丢掉,后面的采集接着做。 */
@@ -323,10 +354,10 @@ class HomesteadServiceQueueTest {
         assertTrue(queue().get(0).isService(), "立即执行的制造占着队头");
 
         service.removeQueue(USER, 1L, 0, null);
-        assertEquals("PICK_TWIG", player.getActionCode(), "被顶下去的采集顶上继续");
+        assertEquals("G2_WOOD_T1_A", player.getActionCode(), "被顶下去的采集顶上继续");
         var rows = queue();
         assertEquals(1, rows.size());
-        assertEquals("PICK_TWIG", rows.get(0).action());
+        assertEquals("G2_WOOD_T1_A", rows.get(0).action());
         String slotJson = player.getServiceJob();
         if (slotJson != null && !slotJson.isBlank()) {
             var slot = new ObjectMapper().readValue(slotJson, HomesteadService.ServiceSlot.class);
@@ -359,10 +390,10 @@ class HomesteadServiceQueueTest {
         service.craftTool(USER, 1L, "T_STONE", 1, false, true, null);
         var rows = queue();
         assertEquals(2, rows.size());
-        assertEquals("PICK_TWIG", rows.get(0).action(), "正在做的采集不被打断");
+        assertEquals("G2_WOOD_T1_A", rows.get(0).action(), "正在做的采集不被打断");
         assertTrue(rows.get(1).isService(), "制造排在采集后面");
         assertEquals("TOOL", rows.get(1).service().kind());
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
     }
 
     /** 「立即执行」一件制造:采集退回队列并带着半件进度,轮回来接着做;制造也能再挪回去。 */
@@ -376,17 +407,17 @@ class HomesteadServiceQueueTest {
         assertEquals(2, rows.size());
         assertTrue(rows.get(0).isService(), "立即执行的制造插到队头开工");
         assertNull(player.getActionCode(), "服务任务不占挂机动作位");
-        assertEquals("PICK_TWIG", rows.get(1).action());
+        assertEquals("G2_WOOD_T1_A", rows.get(1).action());
         assertEquals(1, rows.get(1).done(), "做满的那件记在它自己身上");
         long kept = rows.get(1).progress();
         assertTrue(kept >= 1_000L && kept < 2_000L, "半件进度跟着采集退回队列");
 
         // 采集挪回队头:制造让位,采集接着上次的半件做
         service.moveQueue(USER, 1L, 1, 0, null);
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
         assertEquals(kept, player.getActionProgressMs(), "轮回来接着上次的半件");
         var back = queue();
-        assertEquals("PICK_TWIG", back.get(0).action());
+        assertEquals("G2_WOOD_T1_A", back.get(0).action());
         assertTrue(back.get(1).isService(), "制造退到后面继续排队,进度不丢");
     }
 

@@ -15,6 +15,10 @@
         $t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 })
       }}</strong>
     </p>
+    <div v-if="advice" class="report-summary">
+      <span>{{ $t('games.homestead.trailLink.hints.' + advice) }}</span>
+      <button type="button" class="hs-mini" @click="$emit('trail', advice)">{{ $t('games.homestead.trailLink.kits.' + advice) }} ↗</button>
+    </div>
     <div class="report-choices">
       <button v-if="waves.length" type="button" class="hs-mini" aria-haspopup="dialog" @click="show('WAVES')">
         {{ $t('games.homestead.arena.waves') }} ({{ waves.length }})
@@ -35,6 +39,19 @@
           </select>
         </label>
         <strong v-if="wave.result.attackType">{{ styleName(wave.result.attackType) }}</strong>
+        <p v-if="wave.supply">
+          {{
+            $t('games.homestead.trailLink.used', { name: $t('games.homestead.trailLink.kits.' + wave.supply.skill), n: wave.supply.left })
+          }}
+          <strong v-if="wave.supply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
+          <strong v-if="wave.supply.recovered"> · {{ $t('games.homestead.trailLink.recovered') }}</strong>
+        </p>
+        <p v-if="wave.supply?.triggered">
+          <strong>{{
+            $t('games.homestead.trailLink.usedTactic', { name: $t('games.homestead.trailLink.tacticNames.' + wave.supply.skill) })
+          }}</strong>
+          · {{ $t('games.homestead.trailLink.tactics.' + wave.supply.skill) }}
+        </p>
         <p>
           {{
             $t('games.homestead.arena.wave', {
@@ -87,7 +104,7 @@ const props = defineProps({
   regionName: { type: Function, required: true },
   styleName: { type: Function, required: true },
 })
-defineEmits(['inspect'])
+defineEmits(['inspect', 'trail'])
 const { locale, t } = useI18n()
 const selection = ref('')
 const entries = computed(() =>
@@ -101,6 +118,17 @@ const entries = computed(() =>
 const chosen = computed(() => entries.value.find((entry) => entry.key === selection.value) || entries.value[0])
 const report = computed(() => chosen.value?.report)
 const waves = computed(() => report.value?.waves || [])
+const advice = computed(() => {
+  const last = waves.value.at(-1)
+  const result = last?.result
+  if (!result) return ''
+  if (result.swings >= 4 && result.hits * 4 < result.swings * 3) return 'WOOD'
+  if (result.meals > 0) return 'RANCH'
+  if (!result.won && result.damageTaken > 0) return 'STONE'
+  if (last.boss) return 'FARM'
+  if (result.hits >= 6 && result.crits === 0) return 'FISHING'
+  return ''
+})
 const rewards = computed(() => {
   const result = report.value
   if (!result) return []
@@ -112,6 +140,11 @@ const rewards = computed(() => {
       value: '×' + qty,
     })),
     ...(result.gear ? [{ key: 'gear', name: props.gearName(result.gear), value: '×1' }] : []),
+    ...(result.blueprints || []).map((code) => ({
+      key: code,
+      name: t('games.homestead.remake.learnedPattern', { name: props.gearName(code.replace(/^BP_/, '')) || code }),
+      value: '',
+    })),
     ...Object.entries(result.professionXp || {}).map(([code, xp]) => ({
       key: 'profession:' + code,
       profession: code,
@@ -202,7 +235,7 @@ watch(
     gap: 5px;
   }
   .report-summary {
-    grid-area: 2/1 / auto/-1;
+    grid-column: 1 / -1;
   }
   .report-choices {
     grid-area: 1/2;

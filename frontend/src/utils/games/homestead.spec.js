@@ -13,6 +13,8 @@ import {
   buffRemainingMs,
   chancePercent,
   costGap,
+  ingredientBill,
+  ingredientRuns,
   countdownParts,
   buildingProject,
   elapsedText,
@@ -272,6 +274,18 @@ describe('homestead display helpers', () => {
     expect(poor.missingCoins).toBe(20)
     expect(poor.missingItems).toEqual([{ item: 'DRY_WOOD', qty: 4 }])
     expect(costGap(step, 30, { DRY_WOOD: 4 }).ok).toBe(true)
+    const materials = [
+      { item: 'BASE', qty: 6, legacyItem: 'OLD', legacyQty: 2 },
+      { item: 'BASE', qty: 1 },
+    ]
+    const stock = { BASE: 4, OLD: 1 }
+    expect(ingredientBill(materials, stock)).toEqual([
+      { item: 'OLD', qty: 1 },
+      { item: 'BASE', qty: 4 },
+    ])
+    expect(actionState({ inputs: materials }, 1, stock)).toBe('READY')
+    expect(costGap({ materials }, 0, { BASE: 3, OLD: 1 }).ok).toBe(false)
+    expect(ingredientRuns(materials, { BASE: 11, OLD: 1 })).toBe(2)
     // 到顶(没有下一级 step)按 maxed 处理,前端据此显示「已到顶」
     expect(costGap(null, 9999, {})).toEqual({ ok: false, maxed: true, missingCoins: 0, missingItems: [] })
   })

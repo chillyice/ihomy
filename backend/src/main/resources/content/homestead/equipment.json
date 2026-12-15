@@ -14309,6 +14309,11 @@
       "code": "TASK_BRACER",
       "slot": "TASK_BRACER",
       "skill": null,
+      "craft_skill": "SEWING",
+      "craft": {
+        "coins": 15,
+        "materials": [{"item": "FLAX", "qty": 3}, {"item": "LINEN_CLOTH", "qty": 1}]
+      },
       "require_level": 1,
       "source": "TASK",
       "set": null,

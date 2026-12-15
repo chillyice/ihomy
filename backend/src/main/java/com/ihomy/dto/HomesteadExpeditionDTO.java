@@ -10,4 +10,7 @@ public class HomesteadExpeditionDTO {
     @NotBlank(message = "探险区域不能为空")
     @Size(max = 24, message = "区域编码过长")
     private String regionCode;
+
+    @Size(max = 48, message = "行囊补给编码过长")
+    private String fieldItem;
 }

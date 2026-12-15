@@ -4,6 +4,7 @@ import com.ihomy.common.BizException;
 import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.mapper.*;
@@ -71,7 +72,9 @@ class HomesteadGearMergeTest {
         HomesteadGear alt = gear(22L, ALT, "FINE", 10);
         when(gears.selectList(any())).thenReturn(List.of(main, alt));
 
-        Map<String, Object> state = service.mergeGear(USER, 1L, 21L, 22L, "op-merge-1");
+        service.mergeGear(USER, 1L, 21L, 22L, "op-merge-1");
+        verify(gears, never()).deleteById(anyLong());
+        Map<String, Object> state = finishMerge();
 
         verify(gears).deleteById(21L);
         verify(gears).deleteById(22L);
@@ -149,6 +152,136 @@ class HomesteadGearMergeTest {
         assertTrue(error.getMessage().contains("铜板"));
         verify(gears, never()).deleteById(anyLong());
         assertEquals(100L, player.getCoins());
+    }
+
+    @Test
+    void trailPatternsRequireTheirOwnUnlocksAndCarryChoicesThroughRealJobs() {
+        var json = new ObjectMapper();
+        var a = content.crafting().blueprint("BP_TRAIL_WOOD_A");
+        var b = content.crafting().blueprint("BP_TRAIL_WOOD_B");
+        var pair = content.crafting().blueprint("BP_TRAIL_WOOD_PAIR");
+        var workshop = new HomesteadSkill();
+        workshop.setUserId(USER);
+        workshop.setSkillCode("CRAFT");
+        workshop.setLevel(25);
+        workshop.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(workshop));
+        player.setGearCraftTier(3);
+        var costs = new java.util.LinkedHashMap<String, Long>();
+        for (var pattern : List.of(a, b, pair)) {
+            pattern.materials().forEach(mat -> costs.merge(mat.item(), mat.qty(), Long::sum));
+        }
+        String wood = content.crafting().options(content.gear(a.output()), null, 1)
+                .get("process").stream().filter(m -> m.line().equals("A")).findFirst().orElseThrow().item();
+        String branch = content.crafting().options(content.gear(b.output()), null, 2)
+                .get("structure").stream().filter(m -> m.line().equals("B") && m.tier() == 2).findFirst().orElseThrow().item();
+        costs.merge(wood, 1L, Long::sum);
+        costs.merge(branch, 1L, Long::sum);
+        var stock = costs.entrySet().stream().map(entry -> item(entry.getKey(), entry.getValue())).toList();
+        when(items.selectList(any())).thenReturn(stock);
+        var inventory = new java.util.ArrayList<HomesteadGear>();
+        when(gears.selectList(any())).thenAnswer(call -> List.copyOf(inventory));
+        when(gears.insert(any(HomesteadGear.class))).thenAnswer(call -> {
+            HomesteadGear made = call.getArgument(0);
+            made.setId(71L + inventory.size());
+            inventory.add(made);
+            return 1;
+        });
+        var process = new com.ihomy.dto.HomesteadCraftSelections(null, wood);
+        var structure = new com.ihomy.dto.HomesteadCraftSelections(branch, null);
+        player.setCraftBlueprints(json.writeValueAsString(Map.of("BP_BLADE_FOLD", "BATTLE_CHALLENGE")));
+        assertEquals(false, service.quoteCraft(USER, 1L, a.output(), false, false, process).get("unlocked"));
+        assertThrows(BizException.class, () -> service.craftGear(USER, 1L, a.output(), false, 1, List.of(), process, false, null));
+        player.setCraftBlueprints(json.writeValueAsString(Map.of(a.code(), "TRAIL", b.code(), "TRAIL")));
+        assertEquals(true, service.quoteCraft(USER, 1L, a.output(), false, false, process).get("ready"));
+        service.craftGear(USER, 1L, a.output(), false, 1, List.of(), process, false, null);
+        finishMerge();
+        service.craftGear(USER, 1L, b.output(), false, 1, List.of(), structure, false, null);
+        finishMerge();
+        assertEquals(2, inventory.size());
+        assertThrows(BizException.class, () -> service.mergeGear(USER, 1L, 71L, 72L, null));
+        assertThrows(BizException.class, () -> service.mergeGear(USER, 1L, 71L, 72L, pair.code(), false, null));
+        player.setCraftBlueprints(json.writeValueAsString(Map.of(a.code(), "TRAIL", b.code(), "TRAIL", pair.code(), "TRAIL")));
+        service.mergeGear(USER, 1L, 72L, 71L, pair.code(), false, null);
+        finishMerge();
+        verify(gears).deleteById(71L);
+        verify(gears).deleteById(72L);
+        assertEquals(0L, stock.stream().mapToLong(HomesteadItem::getQty).sum());
+        var result = inventory.getLast();
+        assertEquals(pair.output(), result.getGearCode());
+        var before = json.readValue(result.getCraftSpec(), com.ihomy.homestead.content.HomesteadCrafting.Spec.class);
+        assertEquals("PATROL", before.stance());
+        assertEquals(process.materials(), before.stances().get("PATROL").selections());
+        inventory.removeIf(item -> item != result);
+        assertThrows(BizException.class, () -> service.gearStance(USER, 1L, result.getId(), "FAST", null));
+        service.gearStance(USER, 1L, result.getId(), "HARVEST", null);
+        var after = json.readValue(result.getCraftSpec(), com.ihomy.homestead.content.HomesteadCrafting.Spec.class);
+        assertEquals("HARVEST", after.stance());
+        assertEquals(structure.materials(), after.stances().get("HARVEST").selections());
+        assertEquals(2_000L - a.coins() - b.coins() - pair.coins(), player.getCoins());
+    }
+
+    @Test
+    void learnedMergeQueuesAndReservesTheSelectedInstances() {
+        var blueprint = content.crafting().blueprint("BP_BLADE_FOLD");
+        var json = new ObjectMapper();
+        player.setGearCraftTier(9);
+        player.setCraftBlueprints(json.writeValueAsString(Map.of(blueprint.code(), "BATTLE_CHALLENGE")));
+        var smith = new HomesteadSkill();
+        smith.setUserId(USER);
+        smith.setSkillCode("SMITH");
+        smith.setLevel(50);
+        smith.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(smith));
+        HomesteadGear first = gear(61L, "BLADE_OPEN", "COMMON", 4);
+        HomesteadGear second = gear(62L, "BLADE_GUARD", "FINE", 10);
+        first.setCraftSpec(json.writeValueAsString(content.crafting().resolve(content.gear("BLADE_OPEN"), null, 4, Map.of())));
+        second.setCraftSpec(json.writeValueAsString(content.crafting().resolve(content.gear("BLADE_GUARD"), null, 4, Map.of())));
+        when(gears.selectList(any())).thenReturn(List.of(first, second));
+        when(items.selectList(any())).thenReturn(blueprint.materials().stream().map(m -> item(m.item(), m.qty())).toList());
+
+        var saved = new com.ihomy.entity.HomesteadLoadout();
+        saved.setSlotIndex(1);
+        saved.setPayload("WEAPON:61");
+        when(outfits.selectList(any())).thenReturn(List.of(saved));
+        var inLoadout = assertThrows(BizException.class,
+                () -> service.mergeGear(USER, 1L, 62L, 61L, blueprint.code(), false, null));
+        assertTrue(inLoadout.getMessage().contains("配装"));
+        when(outfits.selectList(any())).thenReturn(List.of());
+        service.mergeGear(USER, 1L, 62L, 61L, blueprint.code(), false, null);
+
+        assertTrue(player.getActionQueue().contains("BLADE_FOLD"));
+        assertTrue(player.getActionQueue().contains("mergeIds"));
+        verify(gears, never()).deleteById(anyLong());
+        var reserved = assertThrows(BizException.class, () -> service.sellGear(USER, 1L, 61L, null));
+        assertTrue(reserved.getMessage().contains("预留"));
+        service.removeQueue(USER, 1L, 0, null);
+        verify(gears, never()).deleteById(anyLong());
+        assertEquals(2_000L, player.getCoins());
+        service.mergeGear(USER, 1L, 61L, 62L, blueprint.code(), false, null);
+        finishMerge();
+        verify(gears).deleteById(61L);
+        verify(gears).deleteById(62L);
+        var result = ArgumentCaptor.forClass(HomesteadGear.class);
+        verify(gears).insert(result.capture());
+        assertEquals("FINE", result.getValue().getQuality());
+        assertEquals(7, result.getValue().getEnhance());
+        var snapshot = json.readValue(result.getValue().getCraftSpec(), com.ihomy.homestead.content.HomesteadCrafting.Spec.class);
+        assertEquals("FAST", snapshot.stance());
+        assertEquals(200, snapshot.activeStats().get("ATK_SPEED"));
+        assertEquals(200, snapshot.withStance("PIERCE").activeStats().get("PIERCE"));
+        assertEquals(2_000L - blueprint.coins(), player.getCoins());
+    }
+
+    private Map<String, Object> finishMerge() {
+        var json = new ObjectMapper();
+        var slot = json.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        var job = slot.job();
+        long start = System.currentTimeMillis() - job.perMs() - 2_000L;
+        var finished = new HomesteadService.ServiceJob(job.id(), job.kind(), job.target(), job.qty(), job.done(),
+                job.perMs(), start, start + job.perMs(), job.extra(), job.summary());
+        player.setServiceJob(json.writeValueAsString(new HomesteadService.ServiceSlot(finished, slot.last())));
+        return service.state(USER, 1L);
     }
 
     private static HomesteadItem item(String code, long qty) {

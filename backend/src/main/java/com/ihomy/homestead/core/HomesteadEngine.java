@@ -3,9 +3,11 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.HomesteadCrafting;
 import com.ihomy.homestead.content.SkillDef;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -246,9 +248,14 @@ public final class HomesteadEngine {
             }
         });
         Map<String, Long> consumed = new LinkedHashMap<>();
+        HomesteadCrafting crafting = content.crafting();
+        boolean usesLegacyInput = crafting != null && action.inputs().stream()
+                .anyMatch(input -> !crafting.replacementIngredient(input).item().equals(input.item()));
         Map<String, Long> gained = new LinkedHashMap<>();
         Map<String, Long> zonePicks = new LinkedHashMap<>();
         Map<String, Long> rareSince = new HashMap<>(in.rareSince());
+        var production = content.production();
+        boolean gatheringDiscovery = production != null && production.gatheringAction(action.code());
 
         // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
         String skillKind = action.battle() != null ? SkillDef.KIND_COMBAT : skillKindOf(content, action.skill());
@@ -280,7 +287,7 @@ public final class HomesteadEngine {
             // 节约:每条输入各掷一次,整除必省 + 余数掷点(计划 §5.6)
             List<ActionDef.ItemAmount> inputs = action.inputs();
             if (!inputs.isEmpty()
-                    && !consumeRep(action, stock, consumed, eff.saveBp(), baseRoll)) {
+                    && !consumeRep(action, stock, consumed, eff.saveBp(), baseRoll, usesLegacyInput ? crafting : null)) {
                 stopReason = HomesteadConst.STOP_MATERIALS;
                 break;
             }
@@ -310,7 +317,8 @@ public final class HomesteadEngine {
                     : 0;
             for (int rep = 1; rep <= extraWork; rep++) {
                 if (!inputs.isEmpty()
-                        && !consumeRep(action, stock, consumed, eff.saveBp(), derived(baseRoll, SALT_WORK, rep))) {
+                        && !consumeRep(action, stock, consumed, eff.saveBp(), derived(baseRoll, SALT_WORK, rep),
+                                usesLegacyInput ? crafting : null)) {
                     extraWork = rep - 1;
                     break;
                 }
@@ -342,6 +350,9 @@ public final class HomesteadEngine {
                     // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底。
                     // 八维 RARE 是概率乘数(+50% 封顶);稀有引子(RARE_GUARANTEE)生效时仍按 100% 掷。
                     boolean rareGuaranteed = HomesteadBonus.guaranteesRare(in.buffs(), action.skill(), skillKind, cursor);
+                    if (gatheringDiscovery) {
+                        production.addDiscoveryProgress(rareSince, action.code(), 1, eff.rareBp(), eff.essenceBp(), rareGuaranteed);
+                    }
                     for (ActionDef.RareDrop rare : action.rares()) {
                         if (rare == null || rare.item() == null || rare.item().isBlank()) {
                             continue;
@@ -366,7 +377,7 @@ public final class HomesteadEngine {
 
                     // 技能精华:每次完成独立掷一次(与稀有不共用通道),每次固定 1 件;
                     // ESSENCE 只放大概率(与 RARE 同公式,封顶 +50%),不改变件数。
-                    String essenceCode = content.essenceItem(action.skill());
+                    String essenceCode = gatheringDiscovery ? null : content.essenceItem(action.skill());
                     if (essenceCode != null) {
                         int ppm = scaledPpm(content.essencePpm(action.skill(),
                                 HomesteadTier.of(action.level()), action.baseMs()), eff.essenceBp());
@@ -526,8 +537,23 @@ public final class HomesteadEngine {
      * 基础一次与效率额外做的每一次都各调一次,序号不同、节约掷点也不同。
      */
     private static boolean consumeRep(ActionDef action, Map<String, Long> stock, Map<String, Long> consumed,
-                                      int saveBp, long repRoll) {
+                                      int saveBp, long repRoll, HomesteadCrafting ingredientCatalog) {
         List<ActionDef.ItemAmount> inputs = action.inputs();
+        if (ingredientCatalog != null) {
+            List<ActionDef.ItemAmount> needed = new ArrayList<>();
+            for (int i = 0; i < inputs.size(); i++) {
+                var input = inputs.get(i);
+                long use = input.qty() - extraUnits(input.qty(), saveBp, repRoll, SALT_SAVE, i);
+                if (use > 0) needed.add(ActionDef.ItemAmount.of(input.item(), use));
+            }
+            var cost = ingredientCatalog.ingredientCosts(stock, needed, 1);
+            if (cost.entrySet().stream().anyMatch(e -> stock.getOrDefault(e.getKey(), 0L) < e.getValue())) return false;
+            cost.forEach((code, amount) -> {
+                stock.merge(code, -amount, Long::sum);
+                consumed.merge(code, amount, Long::sum);
+            });
+            return true;
+        }
         for (int i = 0; i < inputs.size(); i++) {
             ActionDef.ItemAmount input = inputs.get(i);
             long saved = extraUnits(input.qty(), saveBp, repRoll, SALT_SAVE, i);

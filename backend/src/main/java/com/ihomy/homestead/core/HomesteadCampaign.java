@@ -31,10 +31,15 @@ public final class HomesteadCampaign {
     public long bossKills;
     public List<Report> reports = new ArrayList<>();
 
-    public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {}
+    public record TrailUse(String skill, int rank, int left, boolean resonance, boolean triggered, boolean recovered) {}
+    public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result, TrailUse supply) {
+        public Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {
+            this(monster, boss, result, null);
+        }
+    }
     public record Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
                          Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp,
-                         String difficulty, Integer loadoutApplied, Map<String,Long> consumed) {
+                         String difficulty, Integer loadoutApplied, Map<String,Long> consumed, List<String> blueprints) {
         @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
         public long durationMs() {
             return waves == null ? 0 : waves.stream().mapToLong(wave -> wave.result().durationMs()).sum();
@@ -44,6 +49,13 @@ public final class HomesteadCampaign {
             professionXp = professionXp == null ? Map.of() : Map.copyOf(professionXp);
             difficulty = difficulty == null ? "NORMAL" : difficulty;
             consumed = consumed == null ? Map.of() : Map.copyOf(consumed);
+            blueprints = blueprints == null ? List.of() : List.copyOf(blueprints);
+        }
+
+        public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
+                      Map<String,Long> loot, String gear, long coins, long xp, Map<String,Long> professionXp,
+                      String difficulty, Integer loadoutApplied, Map<String,Long> consumed) {
+            this(region, target, sequence, at, won, waves, loot, gear, coins, xp, professionXp, difficulty, loadoutApplied, consumed, List.of());
         }
 
         public Report(String region, String target, long sequence, long at, boolean won, List<Wave> waves,
@@ -64,7 +76,7 @@ public final class HomesteadCampaign {
     }
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
-    @JsonPropertyOrder({"monster", "boss", "result"})
+    @JsonPropertyOrder({"monster", "boss", "result", "supply"})
     private interface StoredWave {}
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)

@@ -1,0 +1,53 @@
+import { createApp, h, reactive } from 'vue'
+import { createI18n } from 'vue-i18n'
+import '@/styles/main.css'
+import '@/styles/homestead-game.css'
+import RiverVoyage from '@/views/games/homestead/RiverVoyage.vue'
+
+const routes = [
+  { code: 'REEDS', name: '芦湾拾灯', nameEn: 'Reed Bay', steps: 3, required: 0 },
+  { code: 'KILN', name: '回声窑峡', nameEn: 'Echo Gorge', steps: 4, required: 3 },
+  { code: 'STARS', name: '星潮外海', nameEn: 'Starlit Sea', steps: 5, required: 8 },
+].map((route) => ({
+  ...route,
+  desc: '灯影在水面碎成一片，赶在潮头掠过滩涂前把河灯捞回来。',
+  descEn: 'Follow the drifting lanterns before the tide rises.',
+  finished: 0,
+  cost: { PINE_TWIG: 5 },
+  item: 'STREAM_FISH',
+  reward: { MINT: 1 },
+}))
+const crew = [
+  { code: 'WOOD', name: '木匠', nameEn: 'Carpenter', level: 2, desc: '多装两件货。', descEn: 'Two more cargo slots.' },
+  { code: 'STONE', name: '石匠', nameEn: 'Mason', level: 0 },
+]
+const page = {
+  code: 'LAMP', route: 'REEDS', unlocked: false, name: '水上灯火', nameEn: 'River lights',
+  hint: '沿着灯影行舟。', hintEn: 'Follow the lights.', text: '灯下有封信。', textEn: 'A letter was tucked inside.',
+}
+const trip = {
+  route: 'REEDS', step: 3, steps: 3, crew: 'WOOD', crewLevel: 2, weather: '东风', weatherEn: 'East wind',
+  title: '河灯入湾', titleEn: 'Lights in the bay', text: '船头的河灯顺着水势漂去。', textEn: 'Lights drift past the bow.',
+  item: 'STREAM_FISH', cargo: 2, capacity: 5, loot: { STREAM_FISH: 2 },
+  history: [{ text: '顺流而下。', textEn: 'Drifting downstream.' }, { text: '收起两尾鱼。', textEn: 'Caught two fish.' }],
+  choices: [
+    { code: 'SLOW', name: '贴岸缓行', nameEn: 'Hug the bank', desc: '沿浅滩慢慢驶过。', descEn: 'Pass by the shallows.', gain: 1, risk: 0, loss: 0, cost: {} },
+    { code: '3:2:1', name: '追逐河灯', nameEn: 'Chase the lights', desc: '错了水道就要落货。', descEn: 'The current may wash away cargo.', gain: 3, risk: 35, loss: 2, cost: {}, page: 'LAMP' },
+    { code: 'KIT', name: '借桨捞灯', nameEn: 'Reach with the oar', desc: '备好一束松枝。', descEn: 'Bundle up some pine twigs.', gain: 3, risk: 0, loss: 0, cost: { PINE_TWIG: 3 } },
+  ],
+}
+const voyage = { routes, crew, pages: [page], remaining: 3, limit: 3, stages: 0, sailed: 0, finished: 0, trip: null, last: null }
+const state = reactive({ voyage, busy: false, inventory: { PINE_TWIG: 4 } })
+const calls = []
+const i18n = createI18n({ legacy: false, locale: 'zh-CN' })
+const names = { PINE_TWIG: ['松枝', 'Pine twig'], MINT: ['薄荷', 'Mint'], STREAM_FISH: ['溪鱼', 'Fish'] }
+const app = createApp({
+  render: () => h(RiverVoyage, {
+    ...state,
+    itemName: (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0],
+    onInspect: (item) => calls.push(item),
+    onAct: (payload) => calls.push(payload),
+  }),
+})
+Object.assign(window, { state, calls, trip, changeLocale: (locale) => { i18n.global.locale.value = locale } })
+app.use(i18n).mount('#app')

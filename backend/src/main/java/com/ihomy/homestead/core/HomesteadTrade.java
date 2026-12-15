@@ -35,6 +35,24 @@ public final class HomesteadTrade {
         return (long) tier * tier * 20;
     }
 
+    public static String sharedServiceSkill(String code) {
+        if (CONVERT.equals(code)) return TRADE;
+        if ("SALVAGE".equals(code)) return ENHANCE;
+        return code;
+    }
+
+    /** 每批确定性换入两件。同价交三件，价差按基础价值向上取整。 */
+    public static DirectedOffer directedOffer(String targetItemCode, long sourcePrice, long targetPrice, int tier) {
+        long sourceQty = Math.max(3L, Math.ceilDiv(3L * targetPrice, sourcePrice));
+        return new DirectedOffer(targetItemCode, sourceQty, 2, swapFee(tier));
+    }
+
+    public record DirectedOffer(String targetItemCode, long sourceQty, int targetQty, long coins, boolean legacy) {
+        public DirectedOffer(String targetItemCode, long sourceQty, int targetQty, long coins) {
+            this(targetItemCode, sourceQty, targetQty, coins, false);
+        }
+    }
+
     public static Swap swap(long userId, long previousSeq, int level, int tier, int quantity, List<String> pool) {
         return swap(userId, previousSeq, level, tier, quantity, pool, 0);
     }

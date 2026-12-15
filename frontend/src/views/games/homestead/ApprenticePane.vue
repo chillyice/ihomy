@@ -16,6 +16,14 @@
       </p>
       <p v-else class="hs-tool-desc">{{ $t('games.homestead.apprentice.ineligible') }}</p>
       <template v-if="row.hired">
+        <label v-if="targets[row.skill]?.length" class="hs-recipe-line">
+          {{ $t('games.homestead.remake.apprenticeTarget') }}
+          <select :value="row.action" :disabled="busy" @change="$emit('assign', row.skill, $event.target.value)">
+            <option v-for="target in targets[row.skill]" :key="target.action" :value="target.action">
+              T{{ target.tier }} · {{ itemName(target.item) }}
+            </option>
+          </select>
+        </label>
         <p class="hs-tool-desc">
           {{ row.pending?.length ? pendingText(row) : $t('games.homestead.apprentice.notYet') }}
         </p>
@@ -43,14 +51,25 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineEmits(['hire', 'collect', 'dismiss'])
+defineEmits(['hire', 'collect', 'dismiss', 'assign'])
 const props = defineProps({
   apprentice: { type: Object, required: true },
   busy: Boolean,
+  jobs: { type: Array, default: () => [] },
+  skills: { type: Array, default: () => [] },
   skillName: { type: Function, required: true },
   itemName: { type: Function, required: true },
 })
 const { t } = useI18n()
+const targets = computed(() => {
+  const result = {}
+  const levels = Object.fromEntries(props.skills.map((row) => [row.code, row.level]))
+  for (const job of props.jobs) {
+    if (job.level > (levels[job.skill] || 1)) continue
+    ;(result[job.skill] ||= []).push(...job.targets.map((target) => ({ ...target, tier: job.tier })))
+  }
+  return result
+})
 const rows = computed(() => props.apprentice?.rows || [])
 const perSec = (ms) => Math.max(1, Math.round((Number(ms) || 0) / 100)) / 10
 const statusText = (row) =>

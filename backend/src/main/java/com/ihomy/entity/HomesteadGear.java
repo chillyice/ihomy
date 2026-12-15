@@ -39,6 +39,8 @@ public class HomesteadGear {
     private String refine;
     /** 已镶宝石(GEM_&lt;家族&gt;_T&lt;阶&gt; 逗号分隔,空位留空;槽数与单槽上限按蓝本档位推导) */
     private String gems;
+    /** 制造时确定的用料和属性，独立于掉落词缀。 */
+    private String craftSpec;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

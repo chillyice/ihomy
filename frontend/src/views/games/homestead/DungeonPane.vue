@@ -23,6 +23,16 @@
         <small v-if="wait">{{ $t('games.homestead.arena.revive', { s: wait }) }}</small>
       </header>
 
+      <div v-if="phase === 'PREP'" class="arena-supply">
+        <button type="button" class="hs-mini" @click="$emit('trail')">{{ $t('games.homestead.trailLink.prepare') }} ↗</button>
+        <span v-if="trailSupply">
+          {{ pickName(trailSupply, locale) }} · {{ $t('games.homestead.trailLink.left', { n: trailSupply.charges }) }} ·
+          {{ $t('games.homestead.trailLink.' + (trailSupply.bossOnly ? 'boss' : 'all')) }}
+          <strong v-if="trailSupply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
+        </span>
+        <span v-else>{{ $t('games.homestead.trailLink.empty') }}</span>
+      </div>
+
       <article v-if="phase === 'PREP'" class="arena-prep">
         <nav class="hs-place-list arena-maps" :aria-label="$t('games.homestead.arena.chooseMap')">
           <button
@@ -88,6 +98,16 @@
           </nav>
 
           <template v-if="prepTab === prepViews[0]">
+            <p v-if="trailSupply" class="arena-note">
+              {{ pickName(trailSupply, locale) }} ·
+              {{
+                !trailSupply.charges
+                  ? $t('games.homestead.trailLink.depleted')
+                  : trailSupply.bossOnly && mode === 'ONE'
+                    ? $t('games.homestead.trailLink.skip')
+                    : $t('games.homestead.trailLink.' + (trailSupply.bossOnly ? 'boss' : 'all'))
+              }}
+            </p>
             <div class="action-fields arena-fields">
               <label>
                 <span>{{ $t('games.homestead.preparation.difficulty') }}</span>
@@ -272,6 +292,7 @@
     <BattleReport
       v-else-if="tab === 'LOG'"
       :reports="campaign.reports || []"
+      @trail="$emit('trail', $event)"
       :item-name="itemName"
       :monster-name="monsterName"
       :style-name="styleName"
@@ -360,6 +381,7 @@ import ProfessionSheet from './ProfessionSheet.vue'
 import ActionDialog from './ActionDialog.vue'
 const props = defineProps({
   campaign: Object,
+  trailSupply: Object,
   loadouts: Array,
   professions: Object,
   dungeons: { type: Array, default: () => [] },
@@ -390,7 +412,7 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab', 'prepared'])
+const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
@@ -762,6 +784,15 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
+.arena-supply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
 /* 地图目录:左列竖排地图(图标 + 名称),右侧摆这一图的对手 */
 .arena-prep {
   display: grid;

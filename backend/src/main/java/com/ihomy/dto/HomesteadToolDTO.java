@@ -14,4 +14,6 @@ public class HomesteadToolDTO {
     @jakarta.validation.constraints.Max(9)
     private Integer expectedTier;
     private boolean useFind;
+    @jakarta.validation.Valid
+    private HomesteadCraftSelections selections;
 }

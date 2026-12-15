@@ -130,6 +130,22 @@ public final class QuestBoard {
         return Math.max(1L, quest.coins() * rewardBp / HomesteadConst.BP_BASE);
     }
 
+    /** Stock is spent in the displayed order, stopping as soon as the order is filled. */
+    public static Map<String, Long> deliverySpend(List<String> alternatives, int target,
+                                                   java.util.function.ToLongFunction<String> stock) {
+        Map<String, Long> spend = new LinkedHashMap<>();
+        long remaining = target;
+        for (String item : alternatives) {
+            if (remaining <= 0) break;
+            long take = Math.min(remaining, stock.applyAsLong(item));
+            if (take > 0) {
+                spend.put(item, take);
+                remaining -= take;
+            }
+        }
+        return spend;
+    }
+
     /** Same weekly draw for the same account, offer and purchase count. */
     public static Map<String, Long> openPack(QuestDef.Exchange def, List<ItemDef> pool,
                                               long userId, int used, String week) {
@@ -187,6 +203,17 @@ public final class QuestBoard {
             String grade = rarities.get(rank);
             var template = pickTemplate(quests, type, grade);
             if (template == null) continue;
+            if (QuestDef.TYPE_DELIVER.equals(type) && content.production() != null && (seed >>> 52) % 3 == 0) {
+                var recipes = access.supplyRecipes(content, template.minLevel(), blocked ? blockedCode : null);
+                if (!recipes.isEmpty()) {
+                    ActionDef recipe = recipes.get((int) ((seed >>> 20) % recipes.size()));
+                    String item = recipe.yields().getFirst().item();
+                    int tier = content.production().deliveryGroup(item).tier();
+                    int target = Math.clamp((template.minutes() + 4L) / 5, 1, DELIVER_MAX_QTY);
+                    return new Quest(template.code(), type, grade, recipe.skill(), recipe.code(), item,
+                            target, 0, template.minutes(), (long) target * tier, template.tokens(), template.materials());
+                }
+            }
             for (int i = 0; i < family.size(); i++) {
                 var skill = family.get((start + i) % family.size());
                 if (blocked && !skill.code().equals(blockedCode)) continue;

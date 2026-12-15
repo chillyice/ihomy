@@ -51,6 +51,21 @@ const content = {
 }
 
 describe('chain index', () => {
+  it('links each auxiliary material only to the harvest target that actually drops it', () => {
+    const targets = ['A', 'B'].map((item) => ({ item, action: 'G2_WOOD_T1_' + item }))
+    const actions = targets.map((target) => ({ code: target.action, skill: 'WOOD', yields: [{ item: target.item, qty: 4 }] }))
+    const index = chainIndex({
+      items: targets.map(({ item }) => ({ code: item, category: 'MATERIAL' })),
+      actions: [{ code: 'AUX', skill: 'WOOD', yields: actions.flatMap((action) => action.yields) }],
+      production: { gatheringJobs: [{ code: 'AUX', targets }], compatibilityActions: actions },
+    })
+    for (const target of targets) {
+      const [source] = index.producers.get(target.item)
+      expect(source.code).toBe(target.action)
+      expect(source.outputs.map((output) => output.item)).toEqual([target.item])
+    }
+  })
+
   it('keeps both recipe directions and adds gems, essences, swaps and redeems', () => {
     const withExtras = {
       ...content,

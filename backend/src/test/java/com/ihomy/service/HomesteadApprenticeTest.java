@@ -93,8 +93,8 @@ class HomesteadApprenticeTest {
         service.state(USER, 1L);
 
         Map<String, Long> pending = readPending(row);
-        // 12 小时 × 40% = 1728 万毫秒,除以捡松枝 3 秒 = 5760 次;每次按区间 1–3 的均值 2 件记料
-        assertEquals(11_520L, pending.get("PINE_TWIG"));
+        // 12 小时 × 40%，每 3 秒收 4 份定向主木。
+        assertEquals(Map.of("SMALL_TIMBER", 23_040L), pending);
         assertTrue(row.getLastSettleAt().isAfter(LocalDateTime.now().minusMinutes(1)),
                 "锚点推进到此刻,溢出的时长不再补发");
         verify(apprentices).updateById(row);
@@ -106,10 +106,10 @@ class HomesteadApprenticeTest {
         when(apprentices.selectList(any())).thenReturn(List.of(row));
 
         service.state(USER, 1L);
-        long first = readPending(row).get("PINE_TWIG");
+        long first = readPending(row).get("SMALL_TIMBER");
         service.state(USER, 1L);
 
-        assertEquals(first, readPending(row).get("PINE_TWIG"), "重复进入不重复发");
+        assertEquals(first, readPending(row).get("SMALL_TIMBER"), "重复进入不重复发");
     }
 
     @Test
@@ -125,7 +125,7 @@ class HomesteadApprenticeTest {
         var twig = captor.getAllValues().stream()
                 .filter(item -> "PINE_TWIG".equals(item.getItemCode())).findFirst().orElseThrow();
         assertEquals(12L, twig.getQty());
-        assertNull(row.getPending());
+        assertTrue(readPending(row).isEmpty());
         verify(apprentices).updateById(row);
         @SuppressWarnings("unchecked")
         var receipt = (Map<String, Object>) out.get("apprenticeCollect");
@@ -148,19 +148,37 @@ class HomesteadApprenticeTest {
     }
 
     @Test
+    void changingTheTargetKeepsExistingStockAndCollectingKeepsTheAssignment() {
+        var hired = apprentice("WOOD", LocalDateTime.now());
+        hired.setPending("{\"PINE_TWIG\":2}");
+        when(apprentices.selectList(any())).thenReturn(List.of(hired));
+        service.assignApprentice(USER, 1L, "WOOD", "G2_WOOD_T1_B", null);
+        hired.setLastSettleAt(LocalDateTime.now().minusMinutes(1));
+        service.state(USER, 1L);
+        var pending = mapper.readTree(hired.getPending());
+        assertEquals(2, pending.path("items").path("PINE_TWIG").asInt());
+        assertTrue(pending.path("items").path("MULBERRY_BRANCH").asInt() >= 4);
+        service.collectApprentice(USER, 1L, "WOOD", null);
+        var cleared = mapper.readTree(hired.getPending());
+        assertEquals("G2_WOOD_T1_B", cleared.path("action").asText());
+        assertTrue(cleared.path("items").isEmpty());
+    }
+
+    @Test
     void snapshotListsEverySkillWithEligibility() {
         var view = (Map<?, ?>) service.state(USER, 1L).get("apprentice");
         @SuppressWarnings("unchecked")
         var rows = (List<Map<String, Object>>) view.get("rows");
-        assertEquals(19, rows.size());
+        assertEquals(16, rows.size());
         assertEquals(600L, view.get("hireCoins"));
         assertEquals(4000, view.get("keepBp"));
         assertEquals(12, view.get("capHours"));
-        var convert = rows.stream().filter(row -> "CONVERT".equals(row.get("skill"))).findFirst().orElseThrow();
-        assertFalse((Boolean) convert.get("eligible"), "即时服务不能雇学徒");
+        assertFalse(rows.stream().anyMatch(row -> "CONVERT".equals(row.get("skill"))));
+        var trade = rows.stream().filter(row -> "TRADE".equals(row.get("skill"))).findFirst().orElseThrow();
+        assertFalse((Boolean) trade.get("eligible"), "即时服务不能雇学徒");
         var wood = rows.stream().filter(row -> "WOOD".equals(row.get("skill"))).findFirst().orElseThrow();
         assertTrue((Boolean) wood.get("eligible"));
-        assertEquals("PICK_TWIG", wood.get("action"));
+        assertEquals("G2_WOOD_T1_MAIN", wood.get("action"));
     }
 
     private HomesteadApprentice apprentice(String skill, LocalDateTime lastSettleAt) {

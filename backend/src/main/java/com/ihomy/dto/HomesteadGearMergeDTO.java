@@ -13,4 +13,6 @@ public class HomesteadGearMergeDTO {
     /** 同格的另一版实例(主材版或特产版,与 gearId 成对) */
     @NotNull(message = "要选另一件装备")
     private Long withGearId;
+    @jakarta.validation.constraints.Size(max = 40)
+    private String blueprintCode;
 }

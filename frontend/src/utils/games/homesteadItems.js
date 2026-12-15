@@ -9,7 +9,20 @@ export function itemRoutes(content) {
       }
     }
   }
-  for (const action of content?.actions || []) {
+  const jobs = new Map((content?.production?.gatheringJobs || []).map((job) => [job.code, job]))
+  const byAction = new Map(
+    [...(content?.production?.compatibilityActions || []), ...(content?.actions || [])].map((row) => [row.code, row]),
+  )
+  for (const listed of content?.actions || []) {
+    const job = jobs.get(listed.code)
+    if (job?.targets.length > 1) {
+      for (const target of job.targets) {
+        const action = byAction.get(target.action)
+        if (action) link(action.yields, 'sources', 'action', action)
+      }
+      continue
+    }
+    const action = listed
     link(action.yields, 'sources', 'action', action)
     link(action.rares, 'sources', 'rare', action)
     link(action.inputs, 'uses', 'action', action)
@@ -84,6 +97,7 @@ export function guideTarget(entry) {
   switch (entry.kind) {
     case 'action':
     case 'rare':
+      if (entry.def?.skill && entry.def.code?.startsWith('G2_')) return { type: 'skill', code: entry.def.skill, action: entry.def.code }
       return skill(entry.def?.skill)
     case 'craft':
     case 'tool':

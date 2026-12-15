@@ -3,6 +3,7 @@ package com.ihomy.homestead.core;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ExpeditionDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.HomesteadProductionCatalog.FieldSupply;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,7 +33,16 @@ public final class HomesteadExpedition {
                        int points,
                        String item,
                        long qty,
-                       HomesteadLoot.Instance gear) {
+                       HomesteadLoot.Instance gear,
+                       int supplyScore) {
+        public Step(int index, String kind, String skill, int difficulty, int score, boolean passed,
+                    int points, String item, long qty, HomesteadLoot.Instance gear) {
+            this(index, kind, skill, difficulty, score, passed, points, item, qty, gear, 0);
+        }
+
+        public Step afterBlueprintAward() {
+            return gear == null ? this : new Step(index, kind, skill, difficulty, score, passed, points, item, qty, null, supplyScore);
+        }
     }
 
     /** 一趟探险的报告(落库为紧凑 JSON,前端渲染成「探险手记」) */
@@ -43,12 +53,19 @@ public final class HomesteadExpedition {
                          List<Step> steps,
                          int points,
                          Map<String, Long> items,
-                         List<HomesteadLoot.Instance> gear) {
+                         List<HomesteadLoot.Instance> gear,
+                         List<String> blueprints) {
+
+        public Report(String region, String regionName, String regionNameEn, int power, List<Step> steps,
+                      int points, Map<String, Long> items, List<HomesteadLoot.Instance> gear) {
+            this(region, regionName, regionNameEn, power, steps, points, items, gear, List.of());
+        }
 
         public Report {
             steps = steps == null ? List.of() : List.copyOf(steps);
             items = items == null ? Map.of() : Map.copyOf(items);
             gear = gear == null ? List.of() : List.copyOf(gear);
+            blueprints = blueprints == null ? List.of() : List.copyOf(blueprints);
         }
 
         public int passedCount() {
@@ -76,12 +93,18 @@ public final class HomesteadExpedition {
                                  long tripId,
                                  Map<String, Integer> skillLevels,
                                  List<HomesteadBonus.WornGear> worn) {
+        return resolve(content, region, seed, tripId, skillLevels, worn, null);
+    }
+
+    public static Report resolve(HomesteadContent content, ExpeditionDef.Region region, long seed, long tripId,
+                                 Map<String, Integer> skillLevels, List<HomesteadBonus.WornGear> worn, FieldSupply supply) {
         int power = HomesteadBonus.powerOf(content, worn);
         String salt = region.code() + "#" + tripId;
         Map<String, Long> items = new LinkedHashMap<>();
         List<HomesteadLoot.Instance> gear = new ArrayList<>();
         List<Step> steps = new ArrayList<>();
         int totalPoints = 0;
+        boolean usedSupply = false;
 
         List<ExpeditionDef.Event> events = region.events();
         for (int i = 0; i < events.size(); i++) {
@@ -92,6 +115,12 @@ public final class HomesteadExpedition {
             int jitterBp = (int) Long.remainderUnsigned(jitterRoll >>> 13,
                     2L * HomesteadConst.EXPEDITION_JITTER_BP + 1) - HomesteadConst.EXPEDITION_JITTER_BP;
             int score = (int) ((long) base * (HomesteadConst.BP_BASE + jitterBp) / HomesteadConst.BP_BASE);
+            int supplyScore = 0;
+            if (!usedSupply && supply != null && event.kind().equals(supply.eventKind())) {
+                supplyScore = Math.clamp(supply.score(), 0, 18);
+                score += supplyScore;
+                usedSupply = true;
+            }
             boolean passed = score >= event.difficulty();
 
             int points = 0;
@@ -121,7 +150,7 @@ public final class HomesteadExpedition {
             }
             totalPoints += points;
             steps.add(new Step(i, event.kind(), event.skill(), event.difficulty(), score, passed,
-                    points, item, qty, dropped));
+                    points, item, qty, dropped, supplyScore));
         }
         // 修具石:每趟固定产出(低区 2–4、50 级以上区域 5–8),确定性掷点
         boolean deep = region.requireLevel() >= 50;

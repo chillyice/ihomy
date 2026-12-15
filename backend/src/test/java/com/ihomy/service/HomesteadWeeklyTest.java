@@ -71,8 +71,9 @@ class HomesteadWeeklyTest {
         assertEquals(2, view.get("crystal"));
         @SuppressWarnings("unchecked")
         var rows = (List<Map<String, Object>>) view.get("rows");
-        assertEquals(19, rows.size());
-        verify(weeks, times(19)).insert(any(HomesteadWeekly.class));
+        assertEquals(16, rows.size());
+        assertTrue(rows.stream().allMatch(row -> content.activeSkill((String) row.get("skill"))));
+        verify(weeks, times(16)).insert(any(HomesteadWeekly.class));
         var wood = row(rows, "WOOD");
         assertEquals(60, wood.get("target"));
         assertEquals(0, wood.get("progress"));
@@ -145,8 +146,10 @@ class HomesteadWeeklyTest {
         wood.setLevel(62);
         wood.setXp(0L);
         when(skills.selectList(any())).thenReturn(List.of(wood));
-        assertEquals(114, content.timedXpAt("WOOD", 62), "62 级解锁的砍木动作单件 114 经验");
-        long want = 60L * 114L * 3;
+        long perAction = content.action("G2_WOOD_T6_MAIN").xp();
+        assertEquals(114 * 8, perAction, "六阶定向采集按本阶倍率给经验");
+        assertEquals(perAction, content.timedXpAt("WOOD", 62), "周常读取当前阶位的动作经验");
+        long want = 60L * perAction * 3;
 
         var view = weeklyView(service.state(USER, 1L));
         @SuppressWarnings("unchecked")

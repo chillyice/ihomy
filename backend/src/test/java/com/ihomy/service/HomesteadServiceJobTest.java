@@ -1,6 +1,9 @@
 package com.ihomy.service;
 
 import com.ihomy.entity.HomesteadItem;
+import com.ihomy.entity.HomesteadGear;
+import com.ihomy.entity.HomesteadWear;
+import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.HomesteadEngine;
@@ -61,7 +64,7 @@ class HomesteadServiceJobTest {
         wood.setQty(10L);
         when(items.selectList(any())).thenReturn(List.of(wood));
         service.startAction(USER, 1L, "PICK_TWIG", null);
-        assertEquals("PICK_TWIG", player.getActionCode());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode(), "旧采集入口继续转到同阶同物料的新工作");
         service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
         assertNull(player.getActionCode(), "服务工作要独占工作位");
         var job = slot().job();
@@ -71,6 +74,156 @@ class HomesteadServiceJobTest {
         assertTrue(job.finishAt() > job.startedAt());
         service.startAction(USER, 1L, "PICK_TWIG", null);
         assertNull(player.getServiceJob(), "开工挂机要丢掉没做完的服务工作");
+    }
+
+    @Test
+    void directedTradeOnlyConsumesCompletedBatchesAndPaysTheQuotedItems() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        long stock = 100L;
+        wood.setQty(stock);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        String target = "IRON_ORE";
+        assertTrue(content.swapPool(wood.getItemCode()).contains(target));
+        var quote = com.ihomy.homestead.core.HomesteadTrade.directedOffer(target,
+                content.item(wood.getItemCode()).sellPrice(), content.item(target).sellPrice(), 1);
+        service.convert(USER, 1L, wood.getItemCode(), target, 2, false, null);
+        assertEquals(stock, wood.getQty());
+        var job = slot().job();
+        rewind(job.perMs() + job.perMs() / 2);
+        var state = service.state(USER, 1L);
+        var live = (Map<?, ?>) state.get("serviceJob");
+        assertEquals(1, live.get("done"));
+        assertEquals(stock - quote.sourceQty(), wood.getQty());
+        assertEquals(2_000_000L - quote.coins(), player.getCoins());
+    }
+
+    @Test
+    void legacyServicesCarryOnlyTheHigherSkillProgress() {
+        var converted = new HomesteadSkill();
+        converted.setSkillCode("CONVERT");
+        converted.setLevel(35);
+        converted.setXp(42L);
+        var trade = new HomesteadSkill();
+        trade.setSkillCode("TRADE");
+        trade.setLevel(28);
+        trade.setXp(62L);
+        when(skills.selectList(any())).thenReturn(List.of(converted, trade));
+
+        service.state(USER, 1L);
+        assertEquals(35, trade.getLevel());
+        assertEquals(42L, trade.getXp());
+        assertEquals(35, converted.getLevel());
+        service.state(USER, 1L);
+        assertEquals(42L, trade.getXp());
+    }
+
+    @Test
+    void regionsStarRoutesAndNewGemJobsQuoteObtainableIngredientsWithCreditForOldStock() {
+        var oldMeal = new HomesteadItem();
+        oldMeal.setItemCode("RICE_MEAL");
+        oldMeal.setQty(1L);
+        when(items.selectList(any())).thenReturn(List.of(oldMeal));
+        var state = service.state(USER, 1L);
+        var replacementMeal = content.crafting().replacementIngredient(
+                com.ihomy.homestead.content.ActionDef.ItemAmount.of("RICE_MEAL", 1));
+        assertNotEquals("RICE_MEAL", replacementMeal.item());
+        var expectedMeals = List.of(Map.of("item", "RICE_MEAL", "qty", 1L),
+                Map.of("item", replacementMeal.item(), "qty", replacementMeal.qty()));
+        var expedition = (Map<?, ?>) state.get("expedition");
+        assertEquals(expectedMeals, ((Map<?, ?>) expedition.get("suppliesByRegion")).get("HILL_PATH"));
+        var routes = (List<?>) state.get("starRoutes");
+        assertTrue(routes.stream().anyMatch(row -> row instanceof Map<?, ?> route
+                && "HILLSIDE".equals(route.get("code")) && route.get("needed") instanceof Map<?, ?> need
+                && Long.valueOf(1).equals(need.get("RICE_MEAL"))
+                && Long.valueOf(replacementMeal.qty()).equals(need.get(replacementMeal.item()))));
+
+        var replacementMalt = content.crafting().replacementIngredient(
+                com.ihomy.homestead.content.ActionDef.ItemAmount.of("MALT", 6));
+        assertNotEquals("MALT", replacementMalt.item());
+        assertEquals(List.of(Map.of("item", replacementMalt.item(), "qty", replacementMalt.qty()),
+                        Map.of("item", "GEM_XP_T1", "qty", 3L)),
+                ((Map<?, ?>) state.get("gemMaterials")).get("GEM_XP_T2"));
+    }
+
+    @Test
+    void expeditionPaysForItsOptionalKitAtDepartureAndKeepsQuotaOnShortfall() {
+        var gatherer = new HomesteadSkill();
+        gatherer.setSkillCode("FORAGE");
+        gatherer.setLevel(20);
+        gatherer.setXp(0L);
+        when(skills.selectList(any())).thenReturn(List.of(gatherer));
+        var crown = new HomesteadGear();
+        crown.setId(5L);
+        crown.setGearCode("FOREST_CROWN");
+        crown.setEnhance(9);
+        crown.setQuality("LEGENDARY");
+        var hat = new HomesteadWear();
+        hat.setGearId(crown.getId());
+        hat.setSlotCode("HEAD");
+        when(gears.selectList(any())).thenReturn(List.of(crown));
+        when(wear.selectList(any())).thenReturn(List.of(hat));
+        var food = new HomesteadItem();
+        food.setItemCode("RICE_MEAL");
+        food.setQty(2L);
+        var kit = new HomesteadItem();
+        kit.setItemCode("P2_WOOD_T1_FIELD_ITEM");
+        kit.setQty(0L);
+        when(items.selectList(any())).thenReturn(List.of(food, kit));
+
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.startExpedition(USER, 1L, "HILL_PATH", kit.getItemCode(), null));
+        assertEquals(2L, food.getQty());
+        assertEquals(2_000_000L, player.getCoins());
+        assertNull(player.getExpeditionDate());
+        kit.setQty(1L);
+        service.startExpedition(USER, 1L, "HILL_PATH", kit.getItemCode(), null);
+        assertEquals(0L, kit.getQty());
+        assertEquals(0L, food.getQty());
+        assertEquals(1_999_400L, player.getCoins());
+        assertEquals(1, player.getExpeditionUsed());
+    }
+
+    @Test
+    void aStarMapDoesNotSkipTheExpeditionGateOrPayEarly() {
+        var map = new HomesteadItem();
+        map.setItemCode("STAR_HILLSIDE_MAP");
+        map.setQty(1L);
+        when(items.selectList(any())).thenReturn(List.of(map));
+
+        assertThrows(com.ihomy.common.BizException.class, () -> service.visitStars(USER, 1L, "HILLSIDE", null));
+        assertEquals(1L, map.getQty());
+        assertEquals(2_000_000L, player.getCoins());
+        assertNull(player.getExpeditionDate());
+    }
+
+    @Test
+    void aCompletedObservationCanOnlyBecomeTheChosenChart() {
+        var log = new HomesteadItem();
+        log.setItemCode("STAR_WILD_LOG");
+        log.setQty(1L);
+        when(items.selectList(any())).thenReturn(List.of(log));
+
+        var state = service.readStars(USER, 1L, "HILLSIDE", null);
+
+        assertEquals(0L, log.getQty());
+        var routes = (List<?>) state.get("starRoutes");
+        assertTrue(routes.stream().anyMatch(row -> row instanceof Map<?, ?> view
+                && "HILLSIDE".equals(view.get("code")) && Long.valueOf(1).equals(view.get("maps"))));
+        assertTrue(routes.stream().anyMatch(row -> row instanceof Map<?, ?> view
+                && "WETLAND".equals(view.get("code")) && Long.valueOf(0).equals(view.get("maps"))));
+    }
+
+    @Test
+    void provenOldGemTierRemainsAvailableAfterStockChanges() {
+        var gem = new HomesteadItem();
+        gem.setItemCode("GEM_XP_T3");
+        gem.setQty(1L);
+        when(items.selectList(any())).thenReturn(List.of(gem));
+
+        assertEquals(3, service.state(USER, 1L).get("gemLegacyTier"));
+        when(items.selectList(any())).thenReturn(List.of());
+        assertEquals(3, service.state(USER, 1L).get("gemLegacyTier"));
     }
 
     @Test

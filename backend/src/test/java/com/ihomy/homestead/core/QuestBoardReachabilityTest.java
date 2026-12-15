@@ -60,9 +60,16 @@ class QuestBoardReachabilityTest {
                         var template = CONTENT.questContent().templates().stream().filter(t -> t.code().equals(q.code())).findFirst().orElseThrow();
                         assertTrue(template.minLevel() <= level);
                         if (QuestDef.TYPE_DELIVER.equals(q.type())) {
-                            assertEquals(Math.clamp((q.minutes() * 36L + action.seconds() - 1) / action.seconds(),1,40),q.target());
                             assertTrue(obtainable.contains(q.item()), q.item());
-                            if (HomesteadTier.of(level) < 3) assertEquals(SkillDef.KIND_GATHER, skill.kind());
+                            var group = CONTENT.production().deliveryGroup(q.item());
+                            if (group == null) {
+                                assertEquals(Math.clamp((q.minutes() * 36L + action.seconds() - 1) / action.seconds(),1,40),q.target());
+                                if (HomesteadTier.of(level) < 3) assertEquals(SkillDef.KIND_GATHER, skill.kind());
+                            } else {
+                                assertEquals(6, group.items().size());
+                                assertEquals(Math.clamp((q.minutes() + 4L) / 5, 1, 40), q.target());
+                                assertTrue(group.items().contains(action.yields().getFirst().item()));
+                            }
                         }
                         kinds.add(q.type());
                     }

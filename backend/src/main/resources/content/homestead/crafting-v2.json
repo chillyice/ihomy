@@ -1,0 +1,143 @@
+{
+  "version": 2,
+  "workwear": [
+    {"skill":"WOOD","slot":"BODY","workshop":"SEWING","name":"樵作坎肩","nameEn":"Woodcutting Vest","base":"SPEED","lines":["A","B"]},
+    {"skill":"FORAGE","slot":"HEAD","workshop":"SEWING","name":"采撷斗笠","nameEn":"Forager's Hat","base":"SPEED","lines":["A","H"]},
+    {"skill":"FISHING","slot":"FEET","workshop":"SEWING","name":"涉水靴","nameEn":"Wading Boots","base":"SPEED","lines":["A","H"]},
+    {"skill":"STONE","slot":"SHOULDER","workshop":"SMITH","name":"掘石护肩","nameEn":"Mining Pauldron","base":"SPEED","lines":["C","B"]},
+    {"skill":"RANCH","slot":"CLOAK","workshop":"SEWING","name":"牧场披风","nameEn":"Ranch Cloak","base":"SPEED","lines":["A","B"]},
+    {"skill":"FARM","slot":"WAIST","workshop":"SEWING","name":"田作腰围","nameEn":"Field Sash","base":"SPEED","lines":["A","B"]},
+    {"skill":"CRAFT","slot":"WRIST","workshop":"CRAFT","name":"刨工护腕","nameEn":"Joiner's Bracer","base":"SPEED","lines":["A","F"]},
+    {"skill":"SMITH","slot":"SHOULDER","workshop":"SMITH","name":"锻工护肩","nameEn":"Smith's Pauldron","base":"SPEED","lines":["A","F"]},
+    {"skill":"SEWING","slot":"HANDS","workshop":"SEWING","name":"缝纫指套","nameEn":"Sewing Finger Guards","base":"SPEED","lines":["A","F"]},
+    {"skill":"COOKING","slot":"BODY","workshop":"SEWING","name":"厨工围裙","nameEn":"Cook's Apron","base":"SPEED","lines":["A","F"]},
+    {"skill":"BREWING","slot":"WAIST","workshop":"SEWING","name":"酿坊束带","nameEn":"Brewer's Belt","base":"SPEED","lines":["A","F"]},
+    {"skill":"ALCHEMY","slot":"HEAD","workshop":"SEWING","name":"药师头巾","nameEn":"Alchemist's Headcloth","base":"SPEED","lines":["A","F"]},
+    {"skill":"TRADE","slot":"RING","workshop":"CRAFT","name":"商号指环","nameEn":"Merchant's Ring","base":"SPEED","lines":["A","L"]},
+    {"skill":"ENHANCE","slot":"WRIST","workshop":"SMITH","name":"整备护腕","nameEn":"Maintenance Bracer","base":"SPEED","lines":["A","F"]},
+    {"skill":"STARGAZING","slot":"CHARM","workshop":"CRAFT","name":"观星木牌","nameEn":"Stargazer's Charm","base":"SPEED","lines":["A","H"]},
+    {"skill":"GEMCUTTING","slot":"HANDS","workshop":"SMITH","name":"琢玉护指","nameEn":"Lapidary's Gloves","base":"SPEED","lines":["A","F"]}
+  ],
+  "trail": [
+    {
+      "skill": "WOOD", "slot": "WRIST", "workshop": "CRAFT", "tier": 1,
+      "process": ["A", "B", "F"], "joinLine": "B",
+      "a": {
+        "name": "踏风腕箍", "nameEn": "Windstep Cuff",
+        "desc": "竹片随手腕开合，挥击轻快，收柴也快。", "descEn": "Flexible slats quicken both attacks and wood gathering.",
+        "stats": {"ATK_SPEED": 108, "ACCURACY": 60, "MP": 18}, "effect": "SPEED", "bp": 140
+      },
+      "b": {
+        "name": "量枝腕尺", "nameEn": "Forester’s Gauge",
+        "desc": "尺背刻着分枝的记号，出手更准，捆柴少漏细枝。", "descEn": "Notches on the gauge steady your aim and help you bundle every last twig.",
+        "stats": {"ACCURACY": 100, "MP": 45, "MP_REGEN": 1}, "effect": "YIELD", "bp": 300
+      },
+      "pair": {
+        "name": "逐风双环", "nameEn": "Twin Wind Rings",
+        "desc": "巡猎用踏风腕箍加快出手，归作展开腕尺，多收一捆柴。", "descEn": "Patrol with the cuff for attack speed or unfold the gauge for extra timber.",
+        "stats": {"ACCURACY": 140, "MP": 80, "MP_REGEN": 2}, "effect": "SPEED", "bp": 200
+      },
+      "patrolStat": "ATK_SPEED", "patrolBp": 260, "harvestBp": 440
+    },
+    {
+      "skill": "STONE", "slot": "SHOULDER", "workshop": "SMITH", "tier": 1,
+      "process": ["C", "D", "E"], "joinLine": "D",
+      "a": {
+        "name": "守岩肩甲", "nameEn": "Stoneguard Pauldrons",
+        "desc": "叠片分散冲击，能挡住横来的碎石。", "descEn": "Layered plates spread the force of a glancing blow.",
+        "stats": {"DEF": 10, "HP": 35, "BLOCK": 88}, "effect": "XP", "bp": 260
+      },
+      "b": {
+        "name": "听脉护肩", "nameEn": "Veinseeker Mantle",
+        "desc": "空心铜片能接住山腹的回声，帮你辨认矿脉。", "descEn": "Hollow copper catches echoes that reveal rare seams.",
+        "stats": {"DEF": 12, "HP": 60, "TENACITY": 72}, "effect": "RARE", "bp": 340
+      },
+      "pair": {
+        "name": "镇岳双肩", "nameEn": "Mountain Bastion",
+        "desc": "巡猎时合拢肩甲格挡，归作时分开铜片听辨稀有矿脉。", "descEn": "Close the plates to block in combat or open them to listen for rare seams.",
+        "stats": {"DEF": 25, "HP": 120, "TENACITY": 105}, "effect": "YIELD", "bp": 190
+      },
+      "patrolStat": "BLOCK", "patrolBp": 235, "harvestBp": 520
+    },
+    {
+      "skill": "RANCH", "slot": "CLOAK", "workshop": "SEWING", "tier": 2,
+      "process": ["E", "G", "I"], "joinLine": "E",
+      "a": {
+        "name": "逐狼披风", "nameEn": "Wolfwatch Cape",
+        "desc": "厚绒披风护住后背，遭遇狼群仍能稳住脚步。", "descEn": "Dense fleece keeps you steady when the pack closes in.",
+        "stats": {"TENACITY": 150, "CRIT_RESIST": 65, "DEF_MELEE": 10}, "effect": "SPEED", "bp": 170
+      },
+      "b": {
+        "name": "护羔斗篷", "nameEn": "Lambkeeper’s Cloak",
+        "desc": "斗篷内衬藏着一只暖袋，照料幼畜时腾得出双手。", "descEn": "A warm sling leaves both hands free while you tend the young.",
+        "stats": {"HP": 110, "RES_FIRE": 134, "HEAL_BONUS": 85}, "effect": "EFFICIENCY", "bp": 245
+      },
+      "pair": {
+        "name": "牧野长氅", "nameEn": "High Pasture Mantle",
+        "desc": "巡猎时系紧披风抵御控制，归作时翻出暖袋加快牧养。", "descEn": "Fasten the cape to resist control or unfold the sling for more ranch work per shift.",
+        "stats": {"HP": 170, "RES_FIRE": 190, "CRIT_RESIST": 165}, "effect": "SPEED", "bp": 235
+      },
+      "patrolStat": "TENACITY", "patrolBp": 355, "harvestBp": 380
+    },
+    {
+      "skill": "FORAGE", "slot": "CHARM", "workshop": "CRAFT", "tier": 2,
+      "process": ["F", "H", "J"], "joinLine": "H",
+      "a": {
+        "name": "鸣泉木符", "nameEn": "Springwood Charm",
+        "desc": "泉响一声，调息便快一分。", "descEn": "The sound of a spring shortens the wait between skills.",
+        "stats": {"CDR": 122, "MP": 38, "CAST_SPEED": 62}, "effect": "RARE", "bp": 175
+      },
+      "b": {
+        "name": "闻香药牌", "nameEn": "Scentfinder Token",
+        "desc": "朝露浸过的药牌，闻香就能认出草丛里的嫩芽。", "descEn": "A dew-steeped token helps you pick out fresh shoots by scent.",
+        "stats": {"MP_REGEN": 2, "MP_COST": 100, "RES_WOOD": 90}, "effect": "SPEED", "bp": 330
+      },
+      "pair": {
+        "name": "百草合璧", "nameEn": "Herbalist’s Medallion",
+        "desc": "巡猎时听泉缩短招式冷却，归作时循香加快采撷。", "descEn": "Follow the spring for shorter cooldowns or the scent of herbs for faster foraging.",
+        "stats": {"MP": 115, "CAST_SPEED": 170, "MP_REGEN": 3}, "effect": "RARE", "bp": 265
+      },
+      "patrolStat": "CDR", "patrolBp": 305, "harvestBp": 460
+    },
+    {
+      "skill": "FISHING", "slot": "NECK", "workshop": "SMITH", "tier": 3,
+      "process": ["I", "J", "C"], "joinLine": "I",
+      "a": {
+        "name": "逐鳞颈环", "nameEn": "Scalechaser Torque",
+        "desc": "银鳞一闪，正是抓住破绽的时机。", "descEn": "A flicker of silver marks the perfect opening for a critical hit.",
+        "stats": {"CRIT": 195, "CRIT_DMG": 220, "BOSS_DMG": 88}, "effect": "YIELD", "bp": 195
+      },
+      "b": {
+        "name": "听潮坠", "nameEn": "Tidecall Pendant",
+        "desc": "贝片记录潮汐起落，每次下钩都多一分心得。", "descEn": "Etched tide marks let you learn more with every cast.",
+        "stats": {"RES_WATER": 255, "MP_COST": 170, "SKILL_DMG": 130}, "effect": "XP", "bp": 500
+      },
+      "pair": {
+        "name": "澄波连珠", "nameEn": "Stillwater Beads",
+        "desc": "巡猎时翻出银鳞增加暴击，归作时听潮积累垂钓经验。", "descEn": "Turn out the scales for critical hits or read the tide marks for fishing experience.",
+        "stats": {"CRIT_DMG": 515, "BOSS_DMG": 220, "SKILL_DMG": 195}, "effect": "YIELD", "bp": 260
+      },
+      "patrolStat": "CRIT", "patrolBp": 465, "harvestBp": 740
+    },
+    {
+      "skill": "FARM", "slot": "WAIST", "workshop": "SEWING", "tier": 3,
+      "process": ["K", "L", "G"], "joinLine": "K",
+      "a": {
+        "name": "守穗束带", "nameEn": "Wheatwatch Sash",
+        "desc": "束带绣满麦穗，交锋时能汲取生机。", "descEn": "Embroidered wheat ears draw life from successful attacks.",
+        "stats": {"LIFESTEAL": 125, "HP": 135, "HP_REGEN": 2}, "effect": "XP", "bp": 300
+      },
+      "b": {
+        "name": "藏种腰包", "nameEn": "Seedkeeper’s Pouch",
+        "desc": "六个小袋分装谷种，收成时一粒也不漏。", "descEn": "Six little pockets keep the grain sorted and catch loose kernels at harvest.",
+        "stats": {"HP": 170, "HEAL_BONUS": 175, "MP": 85}, "effect": "YIELD", "bp": 345
+      },
+      "pair": {
+        "name": "丰年锦带", "nameEn": "Bountiful Brocade",
+        "desc": "巡猎时收紧束带汲取生命，归作时解开种袋增加产量。", "descEn": "Cinch the sash for life steal or open the seed pockets for greater crop yields.",
+        "stats": {"HP": 315, "HP_REGEN": 4, "HEAL_BONUS": 245}, "effect": "XP", "bp": 410
+      },
+      "patrolStat": "LIFESTEAL", "patrolBp": 280, "harvestBp": 500
+    }
+  ]
+}

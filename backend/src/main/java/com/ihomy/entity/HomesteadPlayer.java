@@ -49,6 +49,8 @@ public class HomesteadPlayer {
     /** 已加冕的套装编码(逗号分隔;加冕后档位 3/6/9、效果 ×1.5、磨损阈值 ×2) */
     private String crownedSets;
     private String workshopProjects;
+    /** 已习得的图样与首次来源。 */
+    private String craftBlueprints;
     private String combatJournal;
     /** 在途服务类工作与最近一次完成回执(JSON 信封:job + last;与 action_code 共用唯一工作位) */
     private String serviceJob;
@@ -63,6 +65,8 @@ public class HomesteadPlayer {
     private String battleLog;
     private String activeHand;
     private Integer gearCraftTier;
+    /** 琢石上线时继承的旧宝石最高制作档；NULL 表示尚未回填。 */
+    private Integer gemLegacyTier;
     private String contentVersion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

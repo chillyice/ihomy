@@ -64,7 +64,7 @@
           <template #default="{ row: job }">
             <span class="work-mark" aria-hidden="true">
               <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
-              <MaterialIcon v-else-if="materialArt[job.outputItem]" :code="job.outputItem" />
+              <MaterialIcon v-else-if="itemArt(job.outputItem)" :code="job.outputItem" />
               <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
               <el-icon v-else><Box /></el-icon>
             </span>
@@ -125,7 +125,7 @@
               @click="$emit('inspect', need.item)"
             >
               <span class="work-res-art" aria-hidden="true">
-                <MaterialIcon v-if="materialArt[need.item]" :code="need.item" />
+                <MaterialIcon v-if="itemArt(need.item)" :code="need.item" />
                 <el-icon v-else><Box /></el-icon>
               </span>
               <span class="work-res-name">{{ need.name }}</span>
@@ -143,7 +143,7 @@
               @click="$emit('inspect', gain.item)"
             >
               <span class="work-res-art" aria-hidden="true">
-                <MaterialIcon v-if="materialArt[gain.item]" :code="gain.item" />
+                <MaterialIcon v-if="itemArt(gain.item)" :code="gain.item" />
                 <el-icon v-else><Box /></el-icon>
               </span>
               <span class="work-res-name">{{ gain.name }}</span>
@@ -209,7 +209,7 @@ import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
 import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
-import { materialArt } from './materialArt'
+import { itemArt } from './productionArt'
 import ActionDialog from './ActionDialog.vue'
 import ItemPicker from './ItemPicker.vue'
 import { buildRegions } from './workRegions'

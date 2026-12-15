@@ -25,7 +25,7 @@
         <ul class="hs-settle-list">
           <li v-for="row in offlineItemRows" :key="row.code" class="hs-settle-row">
             <span class="hs-settle-icon" aria-hidden="true">
-              <MaterialIcon v-if="materialArt[row.code]" :code="row.code" />
+              <MaterialIcon v-if="itemArt(row.code)" :code="row.code" />
               <GearIcon v-else-if="gearArt.has(row.code)" :code="row.code" />
               <el-icon v-else><Handbag /></el-icon>
             </span>
@@ -92,6 +92,7 @@
         </li>
       </ol>
       <p class="hs-dialog-note">{{ $t('games.homestead.explore.reportPoints', { n: reportInfo.points }) }}</p>
+      <p v-for="name in reportBlueprints" :key="name" class="hs-report-gain">{{ $t('games.homestead.remake.learnedPattern', { name }) }}</p>
       <ul v-if="reportItems.length" class="hs-offline-list">
         <li v-for="row in reportItems" :key="row.code">
           {{ $t('games.homestead.explore.reportItem', { name: row.name, n: row.qty }) }}
@@ -136,7 +137,7 @@ import GearIcon from './GearIcon.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import PlaceArt from './PlaceArt.vue'
 import { gearArt } from './gearArt'
-import { materialArt } from './materialArt'
+import { itemArt } from './productionArt'
 import { placeArt } from './placeArt'
 import { skillArt } from './skillArt'
 
@@ -158,6 +159,7 @@ defineProps({
   points: null,
   power: null,
   reportGear: null,
+  reportBlueprints: Array,
   reportInfo: null,
   reportItems: null,
   reportName: null,

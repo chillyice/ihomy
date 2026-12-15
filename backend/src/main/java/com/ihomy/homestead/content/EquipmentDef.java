@@ -112,7 +112,7 @@ public record EquipmentDef(
     }
 
     public boolean craftable() {
-        return "CRAFT".equals(source);
+        return "CRAFT".equals(source) || ("TASK".equals(source) && craft != null);
     }
 
     /** 旧三维战力(只读兼容:面板/测试的历史口径,新内容一律看 stats) */

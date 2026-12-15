@@ -1,0 +1,168 @@
+package com.ihomy.homestead.core;
+
+import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadRiver.Change;
+import com.ihomy.homestead.core.HomesteadRiver.Context;
+import com.ihomy.homestead.core.HomesteadVoyage.Last;
+import com.ihomy.homestead.core.HomesteadVoyage.Trip;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class HomesteadVoyageTest {
+    private static final HomesteadContent CONTENT = new HomesteadContent();
+
+    @Test
+    void firstLaunchAndChoicesArePaidOnceAndCannotSkipOrReplayALeg() {
+        var ctx = context(5);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO"));
+        ctx.stock().put("SMALL_TIMBER", 4L);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:WOOD"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "KILN:SOLO"));
+        assertTrue(ctx.progress().isEmpty());
+        assertEquals(Map.of("SMALL_TIMBER", 4L), act(ctx, "VOY_SAIL", "REEDS:SOLO").cost());
+        assertEquals(0L, ctx.count("SMALL_TIMBER"));
+        Trip first = trip(ctx);
+        assertEquals(3, first.steps());
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CHOOSE", "1:3:0"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CHOOSE", first.choices().getLast().code()));
+        assertEquals(first, trip(ctx));
+        ctx.stock().put("P2_FOOD_T1_1", 1L);
+        String selection = first.choices().getLast().code();
+        assertTrue(act(ctx, "VOY_CHOOSE", selection).reward().isEmpty());
+        assertEquals(0L, ctx.count("P2_FOOD_T1_1"));
+        assertEquals("倒着走的桥", trip(ctx).title());
+        assertEquals(3, trip(ctx).cargo());
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CHOOSE", selection));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_LAND", "KILN"));
+        assertEquals(Map.of(first.item(), 3L), act(ctx, "VOY_LAND", "REEDS").reward());
+        assertFalse(last(ctx).finished());
+        assertEquals(0, ctx.value("VOY_PAGES"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_LAND", "REEDS"));
+    }
+
+    @Test
+    void aTripKeepsItsWeatherCargoAndCrewAtMidnightEvenIfTheQuayHasImproved() {
+        var ctx = context(15);
+        ctx.progress().put("QUAY_WOOD", 1);
+        ctx.stock().put("SMALL_TIMBER", 16L);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            act(ctx, "VOY_SAIL", "REEDS:SOLO");
+            act(ctx, "VOY_LAND", "REEDS");
+        }
+        act(ctx, "VOY_SAIL", "REEDS:WOOD");
+        act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+        assertEquals(0, HomesteadVoyage.view(ctx).get("remaining"));
+        Trip saved = trip(ctx);
+        assertEquals(1, saved.crewLevel());
+        assertEquals(8, saved.capacity());
+        ctx.progress().put("QUAY_WOOD", 4);
+        var next = new Context(CONTENT, new HashMap<>(ctx.progress()), ctx.stock(), ctx.userId(), ctx.day() + 1);
+        assertEquals(saved, trip(next));
+        assertEquals(3, HomesteadVoyage.view(next).get("remaining"));
+        act(ctx, "VOY_LAND", "REEDS");
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:WOOD"));
+        act(next, "VOY_LAND", "REEDS");
+        act(next, "VOY_SAIL", "REEDS:WOOD");
+        assertEquals(4, trip(next).crewLevel());
+        assertEquals(2, HomesteadVoyage.view(next).get("remaining"));
+    }
+
+    @Test
+    void allRoutesForkAndAllNineJournalPagesAreObtainableWithoutDuplicateCredit() {
+        var ctx = context(91);
+        for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
+        Set<String> earned = new HashSet<>();
+        for (var route : HomesteadVoyageAtlas.ROUTES) {
+            Set<String> forks = new HashSet<>();
+            for (int index = 0; index < 3; index++) {
+                String page = route.pages().get(index).code();
+                for (int attempt = 0; attempt < 20 && !earned.contains(page); attempt++) {
+                    ctx = new Context(CONTENT, ctx.progress(), ctx.stock(), ctx.userId(), ctx.day() + 1);
+                    ctx.stock().putAll(route.cost());
+                    act(ctx, "VOY_SAIL", route.code() + ":FISHING");
+                    for (int step = 1; step <= route.steps(); step++) {
+                        Trip snapshot = trip(ctx);
+                        assertEquals(step, snapshot.step());
+                        if (step == 2) forks.add(snapshot.title());
+                        var choice = snapshot.choices().get(index);
+                        choice.cost().forEach((item, qty) -> assertNotNull(CONTENT.item(item)));
+                        ctx.stock().putAll(choice.cost());
+                        Change change = act(ctx, "VOY_CHOOSE", choice.code());
+                        if (step < route.steps()) assertTrue(change.reward().isEmpty());
+                        else assertEquals(last(ctx).loot(), change.reward());
+                    }
+                    Last result = last(ctx);
+                    assertTrue(result.finished());
+                    assertEquals(route.steps(), result.history().size());
+                    assertTrue(result.loot().entrySet().containsAll(route.reward().entrySet()));
+                    result.loot().keySet().forEach(item -> assertEquals(0, CONTENT.item(item).sellPrice()));
+                    if (!result.page().isEmpty()) {
+                        assertEquals(page, result.page());
+                        earned.add(page);
+                    }
+                }
+                assertTrue(earned.contains(page));
+            }
+            assertEquals(3, forks.size());
+            assertEquals(0, CONTENT.item(route.item()).sellPrice());
+        }
+        assertEquals(9, ctx.value("VOY_PAGES"));
+        ctx.stock().put("SMALL_TIMBER", 4L);
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        for (int step = 0; step < 3; step++) act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+        assertEquals("", last(ctx).page());
+        assertEquals(9, ctx.value("VOY_PAGES"));
+    }
+
+    @Test
+    void weatherAndCompanionsChangeThePreviewAndFailureIsBoundedByCargo() {
+        Set<String> weather = new HashSet<>();
+        Set<Integer> deltas = new HashSet<>();
+        for (int user = 1; user <= 32; user++) {
+            var ctx = context(user);
+            ctx.progress().put("QUAY_FARM", 1);
+            ctx.stock().put("SMALL_TIMBER", 4L);
+            act(ctx, "VOY_SAIL", "REEDS:FARM");
+            var meal = trip(ctx).choices().getLast();
+            assertTrue(meal.cost().isEmpty());
+            act(ctx, "VOY_CHOOSE", meal.code());
+            Trip snapshot = trip(ctx);
+            assertFalse(snapshot.choices().getLast().cost().isEmpty());
+            weather.add(snapshot.weather());
+            var risk = snapshot.choices().get(1);
+            assertTrue(risk.loss() <= snapshot.cargo());
+            act(ctx, "VOY_CHOOSE", risk.code());
+            int delta = trip(ctx).cargo() - snapshot.cargo();
+            assertTrue(delta == risk.gain() || delta == -risk.loss());
+            deltas.add(Integer.signum(delta));
+        }
+        assertEquals(3, weather.size());
+        assertEquals(Set.of(-1, 1), deltas);
+    }
+
+    private static Context context(long user) {
+        return new Context(CONTENT, new HashMap<>(), new HashMap<>(), user, 20000);
+    }
+
+    private static Trip trip(Context ctx) {
+        return (Trip) HomesteadVoyage.view(ctx).get("trip");
+    }
+
+    private static Last last(Context ctx) {
+        return (Last) HomesteadVoyage.view(ctx).get("last");
+    }
+
+    private static Change act(Context ctx, String action, String target) {
+        Change change = HomesteadRiver.act(ctx, HomesteadRiver.revision(ctx.progress()), ctx.day(), action, target, 1);
+        change.cost().forEach((item, qty) -> ctx.stock().merge(item, -qty, Long::sum));
+        change.reward().forEach((item, qty) -> ctx.stock().merge(item, qty, Long::sum));
+        return change;
+    }
+}

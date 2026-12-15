@@ -4980,3 +4980,39 @@ SET @add_blog_ai_cover := (
 PREPARE add_blog_ai_cover_stmt FROM @add_blog_ai_cover;
 EXECUTE add_blog_ai_cover_stmt;
 DEALLOCATE PREPARE add_blog_ai_cover_stmt;
+
+-- 瓦舍炊烟个人蓝图与成品工艺
+SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_player' AND column_name = 'craft_blueprints'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN craft_blueprints JSON DEFAULT NULL');
+PREPARE hs_craft_stmt FROM @hs_craft_column;
+EXECUTE hs_craft_stmt;
+DEALLOCATE PREPARE hs_craft_stmt;
+
+SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_tool' AND column_name = 'craft_spec'), 'SELECT 1',
+  'ALTER TABLE game_homestead_tool ADD COLUMN craft_spec JSON DEFAULT NULL');
+PREPARE hs_craft_stmt FROM @hs_craft_column;
+EXECUTE hs_craft_stmt;
+DEALLOCATE PREPARE hs_craft_stmt;
+
+SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_gear' AND column_name = 'craft_spec'), 'SELECT 1',
+  'ALTER TABLE game_homestead_gear ADD COLUMN craft_spec JSON DEFAULT NULL');
+PREPARE hs_craft_stmt FROM @hs_craft_column;
+EXECUTE hs_craft_stmt;
+DEALLOCATE PREPARE hs_craft_stmt;
+
+SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_player' AND column_name = 'gem_legacy_tier'), 'SELECT 1',
+  'ALTER TABLE game_homestead_player ADD COLUMN gem_legacy_tier TINYINT DEFAULT NULL');
+PREPARE hs_craft_stmt FROM @hs_craft_column;
+EXECUTE hs_craft_stmt;
+DEALLOCATE PREPARE hs_craft_stmt;
+
+SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
+  WHERE table_schema = DATABASE() AND table_name = 'game_homestead_expedition' AND column_name = 'star_route'), 'SELECT 1',
+  'ALTER TABLE game_homestead_expedition ADD COLUMN star_route VARCHAR(24) DEFAULT NULL');
+PREPARE hs_craft_stmt FROM @hs_craft_column;
+EXECUTE hs_craft_stmt;
+DEALLOCATE PREPARE hs_craft_stmt;

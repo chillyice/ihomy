@@ -53,7 +53,7 @@
         </h3>
         <article v-for="(block, index) in view.up.blocks" :key="'u' + index" class="hs-chain-card">
           <header class="hs-chain-card-head">
-            <button type="button" class="hs-chain-recipe-head" @click="jumpSkill(block.process.skill)">
+            <button type="button" class="hs-chain-recipe-head" @click="jumpSkill(block.process.skill, block.process.code)">
               <span class="hs-chain-skill">{{ skillName(block.process.skill) }}</span>
               <b>{{ pickName(block.process, locale) }}</b>
               <small v-if="block.process.level">{{ $t('games.homestead.level', { n: block.process.level }) }}</small>
@@ -74,7 +74,7 @@
                 type="button"
                 class="hs-chain-recipe"
                 :title="$t('games.homestead.chain.jumpSkill')"
-                @click="jumpSkill(row.process.skill)"
+                @click="jumpSkill(row.process.skill, row.process.code)"
               >
                 <span class="hs-chain-skill">{{ skillName(row.process.skill) }}</span>
                 <span class="hs-chain-action">{{ pickName(row.process, locale) }}</span>
@@ -83,7 +83,7 @@
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
                   <GearIcon v-if="gearArt.has(row.code)" :code="row.code" />
-                  <MaterialIcon v-else-if="materialArt[row.code]" :code="row.code" />
+                  <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
                 <span class="hs-chain-name">{{ itemName(row.code) }}</span>
@@ -112,10 +112,11 @@
       <section class="hs-chain-self">
         <span class="hs-chain-self-art" aria-hidden="true">
           <GearIcon v-if="gearArt.has(view.code)" :code="view.code" />
-          <MaterialIcon v-else-if="materialArt[view.code]" :code="view.code" />
+          <MaterialIcon v-else-if="itemArt(view.code)" :code="view.code" />
           <span v-else class="hs-chain-glyph is-big">{{ glyph(view.code) }}</span>
         </span>
         <h3 class="hs-chain-self-name">{{ itemName(view.code) }}</h3>
+        <p v-if="material">{{ $t('games.homestead.remake.lines.' + material.line) }}</p>
         <p v-if="view.item?.nameEn" class="hs-chain-self-en">{{ view.item.nameEn }}</p>
         <div class="hs-chain-self-meta">
           <span v-if="view.tier" class="hs-chain-tier" :style="tierStyle">T{{ view.tier }}</span>
@@ -142,13 +143,34 @@
       </section>
 
       <section class="hs-chain-col is-down">
+        <div v-if="material && crafts.length" class="hs-chain-card">
+          <label
+            >{{ $t('games.homestead.remake.compatibleCrafts') }}
+            <select v-model="craftChoice">
+              <option v-for="row in crafts" :key="row.code" :value="row.code">
+                {{ pickName(row, locale) }} ·
+                {{ row.isTool ? $t('games.homestead.remake.toolMaterialFrom', { n: material.tier }) : 'T' + row.materialTier }}
+              </option>
+            </select>
+          </label>
+          <div v-if="chosenCraft" class="hs-recipe-line">
+            <span v-for="slot in materialSlots" :key="slot">{{ $t('games.homestead.remake.' + slot) }}</span>
+            <button
+              type="button"
+              class="hs-mini"
+              @click="$emit('craft-gear', { workshop: chosenCraft.craftSkill, output: chosenCraft.code })"
+            >
+              {{ skillName(chosenCraft.craftSkill) }}
+            </button>
+          </div>
+        </div>
         <h3 class="hs-chain-col-title">
           {{ $t('games.homestead.chain.down') }}
           <em>{{ $t('games.homestead.chain.countDown', { n: view.down.blocks.length + downExtras.length }) }}</em>
         </h3>
         <article v-for="(block, index) in view.down.blocks" :key="'d' + index" class="hs-chain-card">
           <header class="hs-chain-card-head">
-            <button type="button" class="hs-chain-recipe-head" @click="jumpSkill(block.process.skill)">
+            <button type="button" class="hs-chain-recipe-head" @click="jumpSkill(block.process.skill, block.process.code)">
               <span class="hs-chain-skill">{{ skillName(block.process.skill) }}</span>
               <b>{{ pickName(block.process, locale) }}</b>
               <small v-if="block.process.level">{{ $t('games.homestead.level', { n: block.process.level }) }}</small>
@@ -163,7 +185,12 @@
               :class="{ 'is-recipe': row.type === 'recipe', 'is-deep': row.depth > 5 }"
               :style="{ paddingInlineStart: indentOf(row) }"
             >
-              <button v-if="row.type === 'recipe'" type="button" class="hs-chain-recipe" @click="jumpSkill(row.process.skill)">
+              <button
+                v-if="row.type === 'recipe'"
+                type="button"
+                class="hs-chain-recipe"
+                @click="jumpSkill(row.process.skill, row.process.code)"
+              >
                 <span class="hs-chain-skill">{{ skillName(row.process.skill) }}</span>
                 <span class="hs-chain-action">{{ pickName(row.process, locale) }}</span>
                 <small>{{ $t('games.homestead.chain.perRun', { n: row.produceQty }) }}</small>
@@ -171,7 +198,7 @@
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
                   <GearIcon v-if="gearArt.has(row.code)" :code="row.code" />
-                  <MaterialIcon v-else-if="materialArt[row.code]" :code="row.code" />
+                  <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
                 <span class="hs-chain-name">{{ itemName(row.code) }}</span>
@@ -224,14 +251,14 @@ import ItemTiles from './ItemTiles.vue'
 import GearIcon from './GearIcon.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { gearArt } from './gearArt'
-import { materialArt } from './materialArt'
+import { itemArt } from './productionArt'
 
 const props = defineProps({
   content: { type: Object, default: null },
   entries: { type: Array, default: () => [] },
   focus: { type: String, default: '' },
 })
-const emit = defineEmits(['inspect', 'jump', 'update:focus'])
+const emit = defineEmits(['inspect', 'jump', 'craft-gear', 'update:focus'])
 const { t, locale } = useI18n()
 
 const PICK_LIMIT = 120
@@ -252,6 +279,27 @@ const keyword = ref('')
 const category = ref('ALL')
 const ownedOnly = ref(false)
 const selected = ref('')
+const material = computed(() => props.content?.production?.materials?.find((row) => row.item === selected.value))
+const crafts = computed(() => {
+  const raw = material.value
+  if (!raw || raw.line === 'MAIN') return []
+  const tools = (props.content?.tools || []).map((row) => ({ ...row, isTool: true }))
+  return [...(props.content?.equipment || []), ...tools].filter(
+    (row) => row.materialTier >= raw.tier && Object.values(row.craftLines || {}).some((lines) => lines.includes(raw.line)),
+  )
+})
+const craftChoice = ref('')
+const chosenCraft = computed(() => crafts.value.find((row) => row.code === craftChoice.value))
+const materialSlots = computed(() =>
+  Object.keys(chosenCraft.value?.craftLines || {}).filter((slot) => chosenCraft.value.craftLines[slot].includes(material.value.line)),
+)
+watch(
+  crafts,
+  (rows) => {
+    craftChoice.value = rows[0]?.code || ''
+  },
+  { immediate: true },
+)
 watch(
   () => props.focus,
   (code) => {
@@ -310,9 +358,9 @@ function center(code) {
   selected.value = code || ''
   emit('update:focus', selected.value)
 }
-function jumpSkill(code) {
+function jumpSkill(code, action) {
   if (!code) return
-  emit('jump', { type: 'skill', code })
+  emit('jump', { type: 'skill', code, action })
 }
 
 /** 终点链接:itemRoutes 的其余几类 + 服务寻物/兑换/食用/收购 */

@@ -2,6 +2,7 @@ package com.ihomy.homestead.core;
 
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.HomesteadCrafting;
 import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.SkillDef;
 
@@ -15,6 +16,7 @@ import java.util.function.ToIntFunction;
 /** One player's renewable inputs and viable opponents, shared by all slots in a board snapshot. */
 public final class QuestAccess {
     private final Map<String,Integer> levels;
+    private final HomesteadCrafting crafting;
     private final Set<String> reachable = new HashSet<>();
     private final List<ActionDef> unlocked;
     private final Map<String, Integer> winDamage = new HashMap<>();
@@ -25,10 +27,13 @@ public final class QuestAccess {
     public QuestAccess(HomesteadContent content, Map<String,Integer> levels, Map<String,Integer> buildings,
                        HomesteadDuel.Loadout gear, ToIntFunction<ActionDef> powerBp) {
         this.levels = Map.copyOf(levels);
+        this.crafting = content.crafting();
         this.gear = gear.atLevel(levels.values().stream().mapToInt(Integer::intValue).max().orElse(1));
         this.powerBp = powerBp;
         this.maxHp = HomesteadDuel.maxHp(this.gear);
+        var catalog = content.production();
         unlocked = content.actions().stream()
+                .filter(a -> catalog == null || catalog.availableForNewWork(a))
                 .filter(a -> a.level() <= this.levels.getOrDefault(a.skill(), 1))
                 .filter(a -> !a.needsBuilding() || buildings.getOrDefault(a.requireBuilding(), 0) >= a.requireBuildingLevel())
                 .toList();
@@ -46,13 +51,23 @@ public final class QuestAccess {
         return levels.getOrDefault(skill, 1);
     }
 
+    public List<ActionDef> supplyRecipes(HomesteadContent content, int minLevel, String skill) {
+        return unlocked.stream()
+                .filter(a -> skill == null || skill.equals(a.skill()))
+                .filter(a -> level(a.skill()) >= minLevel && HomesteadTier.of(a.level()) >= HomesteadTier.of(level(a.skill())) - 1)
+                .filter(a -> !a.yields().isEmpty() && content.production().deliveryGroup(a.yields().getFirst().item()) != null)
+                .filter(this::hasInputs)
+                .toList();
+    }
+
     /** 战斗等级:七维聚合(含七维场地的等级加成),讨伐委托与怪物胜率都按它算 */
     public int combatLevel() {
         return Math.max(1, gear.professions().combatLevel());
     }
 
     private boolean hasInputs(ActionDef action) {
-        return action.inputs().stream().allMatch(input -> reachable.contains(input.item()));
+        return action.inputs().stream().allMatch(input -> reachable.contains(input.item())
+                || crafting != null && reachable.contains(crafting.replacementIngredient(input).item()));
     }
 
     /** The same three seeds are used for every board slot, independent of the slot's reroll. */

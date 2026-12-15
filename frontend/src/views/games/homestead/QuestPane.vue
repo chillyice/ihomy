@@ -65,6 +65,11 @@
         </span>
       </header>
       <p class="hs-quest-target">{{ row.targetText }}</p>
+      <details v-if="row.acceptedItems" class="hs-inspector">
+        <summary>{{ $t('games.homestead.remake.deliveryOptions') }}</summary>
+        <p>{{ row.acceptedItems }}</p>
+        <p v-if="row.spendText">{{ $t('games.homestead.remake.deliverySpend', { items: row.spendText }) }}</p>
+      </details>
       <p v-if="row.rewardText" class="hs-quest-line">{{ row.rewardText }}</p>
       <p v-if="row.materialText" class="hs-quest-line">{{ row.materialText }}</p>
       <div v-if="row.total > 0" class="hs-quest-bar">

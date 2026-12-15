@@ -9,10 +9,10 @@
 
 <script setup>
 import { computed } from 'vue'
-import { materialArt } from './materialArt'
+import { itemArt } from './productionArt'
 
 const props = defineProps({ code: { type: String, default: '' } })
-const art = computed(() => materialArt[props.code])
+const art = computed(() => itemArt(props.code))
 </script>
 
 <style scoped>

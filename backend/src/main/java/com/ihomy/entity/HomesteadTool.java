@@ -28,6 +28,8 @@ public class HomesteadTool {
     private Integer wornLevel;
     /** 1 = 已加冕(满阶后一次性,+2% 速度、磨损阈值 ×2) */
     private Integer crowned;
+    /** 最近一次配置的制作工艺。 */
+    private String craftSpec;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

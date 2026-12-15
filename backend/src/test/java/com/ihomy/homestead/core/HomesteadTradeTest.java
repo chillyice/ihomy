@@ -11,6 +11,47 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomesteadTradeTest {
     @Test
+    void directedOfferUsesThreeForTwoAndRoundsThePriceDifferenceUp() {
+        var equal = HomesteadTrade.directedOffer("TARGET", 10, 10, 1);
+        assertEquals(3, equal.sourceQty());
+        assertEquals(2, equal.targetQty());
+        assertEquals(20, equal.coins());
+        assertEquals(5, HomesteadTrade.directedOffer("TARGET", 10, 15, 2).sourceQty());
+    }
+
+    @Test
+    void swappingForASaleAndRecyclingACraftedPauldronBothSpendValue() {
+        var content = new HomesteadContent();
+        long twig = content.item("PINE_TWIG").sellPrice();
+        long ore = content.item("IRON_ORE").sellPrice();
+        long flax = content.item("FLAX").sellPrice();
+        assertTrue(content.swapPool("PINE_TWIG").contains("IRON_ORE"));
+        assertTrue(content.swapPool("IRON_ORE").contains("PINE_TWIG"));
+        var toOre = HomesteadTrade.directedOffer("IRON_ORE", twig, ore, 1);
+        var toWood = HomesteadTrade.directedOffer("PINE_TWIG", ore, twig, 1);
+        var sale = HomesteadTrade.bargain(7, 0, 1, 1, toOre.targetQty(), ore);
+        assertEquals(-20L, sale.coins() - toOre.sourceQty() * twig - toOre.coins());
+
+        var frame = content.gear("WORK_STONE_1");
+        var material = new java.util.HashMap<String, Long>();
+        frame.craft().materials().forEach(row -> material.merge(row.item(), row.qty(), Long::sum));
+        long inputValue = 3 * toOre.sourceQty() * twig + material.get("FLAX") * flax
+                + 3 * toOre.coins() + frame.craft().coins() + toWood.coins();
+        long unspentOre = 3L * toOre.targetQty() - material.get("IRON_ORE");
+        var recycled = HomesteadLoot.dismantle(content, frame.code(), "COMMON");
+        assertEquals(List.of("IRON_ORE"), recycled.stream().map(row -> row.item()).toList());
+        long leftoverOre = unspentOre + recycled.getFirst().qty() - toWood.sourceQty();
+        assertTrue(leftoverOre >= 0);
+        assertEquals(-141L, leftoverOre * ore + toWood.targetQty() * twig - inputValue);
+    }
+
+    @Test
+    void legacyOperationsShareProgressWithoutChangingTheirCodes() {
+        assertEquals(HomesteadTrade.TRADE, HomesteadTrade.sharedServiceSkill(HomesteadTrade.CONVERT));
+        assertEquals(HomesteadTrade.ENHANCE, HomesteadTrade.sharedServiceSkill("SALVAGE"));
+        assertEquals("WOOD", HomesteadTrade.sharedServiceSkill("WOOD"));
+    }
+    @Test
     void serviceFindsAreStableWhenWorkIsSplitBetweenRequests() {
         for (var find : HomesteadServiceFind.values()) {
             for (int tier = 1; tier <= 9; tier++) {

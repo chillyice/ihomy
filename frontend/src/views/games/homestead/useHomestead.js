@@ -35,6 +35,8 @@ import {
   expeditionScore,
   formatCompact,
   formatGearEffect,
+  ingredientBill,
+  ingredientRuns,
   msPerItem,
   pickDesc,
   pickName,
@@ -137,7 +139,13 @@ export function useHomestead() {
   const skillMap = computed(() => byCode(content.value?.skills))
   const itemMap = computed(() => byCode(content.value?.items))
   /** 工作动作与怪物分开下发(怪物不绑生活技能),界面按码取名字/战斗数据时共用一张索引 */
-  const actionMap = computed(() => byCode([...(content.value?.actions || []), ...(content.value?.monsters || [])]))
+  const actionMap = computed(() =>
+    byCode([
+      ...(content.value?.production?.compatibilityActions || []),
+      ...(content.value?.actions || []),
+      ...(content.value?.monsters || []),
+    ]),
+  )
   /** 装备索引:网格蓝本 + 合并蓝本(合并产物只出现在实例里,不进制作表/图鉴计数) */
   const gearMap = computed(() => byCode([...(content.value?.equipment || []), ...(content.value?.merges || [])]))
   /** 合并配方按输入蓝本反查:主材版与特产版都能找到自己那条配方 */
@@ -293,6 +301,15 @@ export function useHomestead() {
   const buildingLevel = (code) => (code ? levelByBuilding.value[code] || 0 : 0)
   /** 服务端折叠好的当前动作加成(工具 + 穿戴 + 场地 + 生效 buff) */
   const bonus = computed(() => state.value?.bonus || {})
+  const riverBonuses = computed(() => Object.fromEntries((state.value?.skills || []).map((row) => [row.code, row.riverBonus || {}])))
+  const trailSpeeds = computed(() => Object.fromEntries((state.value?.skills || []).map((row) => [row.code, row.trailSpeedBp || 0])))
+  const riverBenefits = computed(() => {
+    const kinds = { speedBp: 'SPEED', xpBp: 'XP', yieldBp: 'YIELD', saveBp: 'SAVE' }
+    return Object.entries(riverBonuses.value[activeSkill.value] || {})
+      .filter(([, value]) => value > 0)
+      .map(([key, value]) => t('games.homestead.river.' + kinds[key]) + ' +' + bpToPercent(value) + '%')
+      .join(' · ')
+  })
 
   const skills = computed(() =>
     (state.value?.skills || []).map((row) => {
@@ -312,7 +329,8 @@ export function useHomestead() {
       }
     }),
   )
-  const skillRows = skills
+  const retiredSkills = new Set(['MILL', 'FISHERY', 'DAIRY', 'CONVERT', 'SALVAGE'])
+  const skillRows = computed(() => (content.value?.production ? skills.value.filter((row) => !retiredSkills.has(row.code)) : skills.value))
 
   const currentAction = computed(() => (currentCode.value ? actionMap.value[currentCode.value] || null : null))
   const currentTool = computed(() => toolOf(currentAction.value))
@@ -333,8 +351,15 @@ export function useHomestead() {
     const main = wornToolCodes.value.WEAPON
     const mine = currentTool.value && main === currentTool.value.code ? currentTier.value : 0
     const own = tool && main === tool.code ? tierByTool.value[tool.code] || 0 : 0
+    const preview = { ...bonus.value }
+    const origin = riverBonuses.value[currentAction.value?.skill]
+    const target = riverBonuses.value[actionMap.value[actionCode]?.skill]
+    for (const key of ['speedBp', 'xpBp', 'yieldBp', 'saveBp']) {
+      preview[key] = (preview[key] || 0) - (origin?.[key] || 0) + (target?.[key] || 0)
+    }
+    preview.speedBp += (trailSpeeds.value[actionMap.value[actionCode]?.skill] || 0) - (trailSpeeds.value[currentAction.value?.skill] || 0)
     return actionBonus(
-      bonus.value,
+      preview,
       currentTool.value,
       mine,
       tool,
@@ -584,7 +609,7 @@ export function useHomestead() {
       const level = levelOf(def.skill)
       const own = bonusOf(def.code)
       const perItem = msPerItem(def, level, own.speedBp)
-      const inputs = def.inputs || []
+      const inputs = ingredientBill(def.inputs, inventory.value)
       const missing = inputs.filter((need) => (inventory.value[need.item] || 0) < need.qty)
       const amountText = (need) => `${itemName(need.item)} ${qtyText(need)}`
       const state_ = stateOfAction(def)
@@ -668,13 +693,27 @@ export function useHomestead() {
           .join(listSep.value),
       }
     })
-  const actionRows = computed(() => buildActionRows(activeActions.value))
+  const gatheringJobs = computed(() => (content.value?.production?.gatheringJobs || []).filter((row) => row.skill === activeSkill.value))
+  const gatheringRows = computed(() =>
+    buildActionRows([
+      ...gatheringJobs.value.flatMap((row) => row.targets.map((target) => actionMap.value[target.action]).filter(Boolean)),
+      ...activeActions.value.filter((def) => def.level > 100 && !def.zone),
+    ]),
+  )
+  const actionRows = computed(() => (gatheringJobs.value.length ? gatheringRows.value : buildActionRows(activeActions.value)))
+  const salvageRows = computed(() =>
+    pane.value === 'ENHANCE' ? buildActionRows((content.value?.actions || []).filter((row) => row.skill === 'SALVAGE')) : [],
+  )
 
   // 首页每处只摆一件可开工的入门工作；目录按等级排好，库存与场地变化只重新挑选。
   const idleCandidates = computed(() =>
-    ['WOOD', 'FISHING', 'COOKING', 'FARM'].map((skill) =>
-      (content.value?.actions || []).filter((def) => def.skill === skill && !def.zone && !def.battle).sort((a, b) => a.level - b.level),
-    ),
+    ['WOOD', 'FISHING', 'COOKING', 'FARM'].map((skill) => {
+      const jobs = content.value?.production?.gatheringJobs?.filter((row) => row.skill === skill)
+      if (jobs?.length) return jobs.map((row) => actionMap.value[row.targets[0].action]).filter(Boolean)
+      return (content.value?.actions || [])
+        .filter((def) => def.skill === skill && !def.zone && !def.battle)
+        .sort((a, b) => a.level - b.level)
+    }),
   )
   const idleChoices = computed(() =>
     buildActionRows(idleCandidates.value.map((group) => group.find((def) => stateOfAction(def) === 'READY') || group[0]).filter(Boolean)),
@@ -698,17 +737,25 @@ export function useHomestead() {
       const map = battle ? dungeonLabelMap.value[row.region] : null
       const foe = battle && row.monster ? pickName(actionMap.value[row.monster]?.battle, locale.value) : ''
       const mapName = map ? pickName(map, locale.value) : row.region
+      const foodOrder = row.foodOrder
       const name = battle
         ? foe
           ? `${foe} · ${mapName}`
           : mapName
         : service
           ? `${serviceKindText(service.kind)} · ${serviceTargetLabel(service.kind, service.target)}`
-          : def
-            ? pickName(def, locale.value)
-            : row.action
+          : foodOrder
+            ? t('games.homestead.remake.batchProgress', {
+                name: itemName(foodOrder.item),
+                step: foodOrder.stage + 1,
+                total: foodOrder.stages.length,
+              })
+            : def
+              ? pickName(def, locale.value)
+              : row.action
       return {
         action: row.action,
+        foodOrder,
         index: Number.isFinite(Number(row.index)) ? Number(row.index) : index,
         battle,
         service,
@@ -746,11 +793,7 @@ export function useHomestead() {
       const inputs = currentAction.value.inputs || []
       let material = 0
       if (inputs.length) {
-        material = inputs.reduce(
-          (min, input) => Math.min(min, Math.floor((inventory.value[input.item] || 0) / Math.max(1, input.qty))),
-          Number.POSITIVE_INFINITY,
-        )
-        if (!Number.isFinite(material) || material < 0) material = 0
+        material = ingredientRuns(inputs, inventory.value)
       }
       if (batchLeft && material) {
         return material < batchLeft
@@ -1006,6 +1049,12 @@ export function useHomestead() {
       )
     if (Number(def.expectedHours) > 0) stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
     if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
+    for (const link of content.value?.trailUses?.[def.code] || []) {
+      uses.push({
+        text: t('games.homestead.trailLink.' + link.tab, { skill: skillName(link.skill), n: link.step, qty: link.quantity }),
+        target: { type: 'trail', ...link },
+      })
+    }
     if (def.category === 'BOOK') {
       sources.push({ text: t('games.homestead.guide.dungeon'), target: { type: 'pane', code: 'DUNGEON' } })
       uses.push({ text: t('games.homestead.guide.learnBook'), target: { type: 'pane', code: 'SKILLS' } })
@@ -1101,6 +1150,7 @@ export function useHomestead() {
             tier: def.tier || 0,
             swapFee: def.swapFee || 0,
             swapNames: (def.swapPool || []).map(itemName),
+            directedSwap: (def.directedSwap || []).map((offer) => ({ ...offer, name: itemName(offer.targetItemCode) })),
             conversionRateBp: row.conversionRateBp,
             bargainRateBp: row.bargainRateBp,
             consumable: !!buff && def.category !== 'REPAIR',
@@ -1195,7 +1245,7 @@ export function useHomestead() {
   /** 花费文案 + 缺口文案(工具/装备/场地共用) */
   function costTextOf(step) {
     if (!step) return ''
-    const mats = (step.materials || []).map((need) => `${itemName(need.item)} ×${need.qty}`)
+    const mats = ingredientBill(step.materials, inventory.value).map((need) => `${itemName(need.item)} ×${need.qty}`)
     return mats.length
       ? t('games.homestead.costItems', { coins: compact(step.coins), items: mats.join(listSep.value) })
       : t('games.homestead.costCoins', { coins: compact(step.coins) })
@@ -1503,7 +1553,11 @@ export function useHomestead() {
       const rarity = rarityMap.value[row.quality] || {}
       const bagTiers = tiersForBag(def.slot)
       const bagTier = bagTiers?.find((one) => one.tier === row.carryTier)
-      const max = bagTiers ? Number(bagTier?.maxEnhance) || 0 : (def.steps || []).length
+      const max = bagTiers
+        ? Number(bagTier?.maxEnhance) || 0
+        : def.blueprintType
+          ? enhanceMeta.value.levels.length
+          : (def.steps || []).length
       const enhance = bagTiers && !max ? 0 : Number(row.enhance) || 0
       const wornLevel = bagTiers && !max ? 0 : Number(row.wornLevel) || 0
       const wornDown = Math.max(0, wornLevel - enhance)
@@ -1541,6 +1595,9 @@ export function useHomestead() {
         tier: row.tier || 1,
         id: row.id,
         code: row.code,
+        craftSpec: row.craftSpec,
+        reservedForMerge: row.reservedForMerge,
+        inSavedLoadout: row.inSavedLoadout,
         name: pickName(def, locale.value),
         family: def.slot,
         school: row.school || def.school || 'COMMON',
@@ -1612,7 +1669,7 @@ export function useHomestead() {
         mergeCost,
         mergeReady: !!mergeRecipe && mergeGap.ok,
         mergeLack: mergeRecipe ? lackTextOf(mergeGap) : '',
-        canMerge: !!mergeRecipe && !row.locked && !row.wornSlot && !(row.affixes || []).length && !pending,
+        canMerge: !!mergeRecipe && !row.locked && !row.wornSlot && !row.reservedForMerge && !(row.affixes || []).length && !pending,
         // 宝石槽:槽数与单槽上限按蓝本档位由服务端推导;空槽只有 slot,已镶的带名称/阶位/效果
         gemSlots: Number(row.gemSlots) || 0,
         gemMaxTier: Number(row.gemMaxTier) || 0,
@@ -1690,9 +1747,7 @@ export function useHomestead() {
     if (!base || !base.mergeRecipe) return []
     const other = (base.mergeRecipe.from || []).find((code) => code !== base.code)
     if (!other) return []
-    return gearInstRows.value
-      .filter((row) => row.id !== base.id && row.code === other && !row.wornSlot && !row.locked && !row.affixText && !row.pending)
-      .slice(0, 12)
+    return gearInstRows.value.filter((row) => row.id !== base.id && row.code === other && row.canMerge).slice(0, 12)
   })
   function openMerge(row) {
     mergePanel.value = mergePanel.value === row.id ? 0 : row.id
@@ -1701,13 +1756,14 @@ export function useHomestead() {
   function toggleMergePartner(id) {
     mergePick.value = mergePick.value === id ? 0 : id
   }
-  function confirmMerge(row) {
+  async function confirmMerge(row) {
     const partner = mergePartners.value.find((one) => one.id === mergePick.value)
     if (!row.canMerge || !row.mergeReady || !partner) return
     const partnerId = partner.id
     mergePanel.value = 0
     mergePick.value = 0
-    runOp((key) => homesteadApi.mergeGear(row.id, partnerId, key))
+    const res = await runOp((key) => homesteadApi.mergeGear(row.id, partnerId, key))
+    if (res) noticeStarted('GEAR', row.mergeProductName, startedEta(res), false)
   }
 
   /** 一次能排多少件:铜板与材料共同封顶(至少 1;服务端逐件扣料,断料会停在已做件数上) */
@@ -1795,11 +1851,15 @@ export function useHomestead() {
       const craft = gem.craft || {}
       const band = Number(craft.band) || Math.max(1, 2 * (Number(gem.tier) || 1) - 1)
       // 低阶宝石按物品扣,与常规素材同列进配方,方便复用现有的缺料文案与最大件数
-      const materials = [...(craft.materials || []), ...(craft.gems || []).map((input) => ({ item: input.code, qty: input.qty }))]
+      const materials = state.value?.gemMaterials?.[gem.code] || [
+        ...(craft.materials || []),
+        ...(craft.gems || []).map((input) => ({ item: input.code, qty: input.qty })),
+      ]
       const step = { coins: Number(craft.coins) || 0, materials }
+      const levelOk = levelOf(craft.skill) >= (gem.requireLevel || 1) || (state.value?.gemLegacyTier || 0) >= gem.tier
       const gap = costGap(step, coins.value, inventory.value)
       const pending = servicePendingText('GEAR', gem.code)
-      const perMs = Number(craft.perMs) || craftMs('GEAR', craft.skill || 'CRAFT', band) || 0
+      const perMs = craftMs('GEAR', craft.skill || 'CRAFT', band) || Number(craft.perMs) || 0
       return {
         code: gem.code,
         name: pickName(gem, locale.value),
@@ -1807,6 +1867,8 @@ export function useHomestead() {
         family: gem.family,
         combat: !!gem.combat,
         have: Number(inventory.value[gem.code]) || 0,
+        requireLevel: gem.requireLevel || 1,
+        levelOk,
         effectText: gemEffectText(gem),
         craft: step,
         craftCost: step,
@@ -1814,10 +1876,10 @@ export function useHomestead() {
         band,
         perMs,
         eta: perMs ? etaText(perMs) : '',
-        maxQty: craftMaxQty(step, coins.value, inventory.value),
+        maxQty: state.value?.gemMaxQty?.[gem.code] ?? craftMaxQty(step, coins.value, inventory.value),
         lackText: lackTextOf(gap),
         pending,
-        ok: gap.ok && !pending,
+        ok: gap.ok && levelOk && !pending,
       }
     }),
   )
@@ -1928,6 +1990,16 @@ export function useHomestead() {
   function questTargetText(quest) {
     const minutes = t('games.homestead.quest.minutes', { n: Number(quest.minutes) || 0 })
     if (quest.type === 'DELIVER') {
+      if (quest.purpose)
+        return (
+          t('games.homestead.remake.purposeOrder', {
+            tier: quest.deliveryTier,
+            purpose: t('games.homestead.remake.purposes.' + quest.purpose),
+            n: quest.target,
+          }) +
+          ' · ' +
+          minutes
+        )
       return t('games.homestead.quest.targetDeliver', { name: itemName(quest.item), n: quest.target }) + ' · ' + minutes
     }
     if (quest.type === 'HUNT') {
@@ -1991,6 +2063,12 @@ export function useHomestead() {
       row.goable = row.state === 'ACTIVE' && !row.claimable && !!row.action
       row.tone = row.state === 'IDLE' ? 'idle' : row.claimable ? 'claim' : 'active'
       row.targetText = questTargetText(quest)
+      if (quest.deliveryItems?.length) {
+        row.acceptedItems = quest.deliveryItems.map(itemName).join(listSep.value)
+        row.spendText = Object.entries(quest.deliverySpend || {})
+          .map(([item, qty]) => itemName(item) + ' ×' + qty)
+          .join(listSep.value)
+      }
       row.rewardText = t('games.homestead.quest.rewardLine', {
         coins: compact(quest.coins),
         tokens: quest.tokens,
@@ -2053,6 +2131,7 @@ export function useHomestead() {
       }
       let name = row.kind === 'PACK' ? t('games.homestead.quest.packs.' + row.pool) : t('games.homestead.quest.kinds.' + row.kind)
       if (gearDef || itemDef) name = pickName(gearDef || itemDef, locale.value)
+      if (row.blueprint) name += ' · ' + t('games.homestead.remake.manufacture')
       let desc = t('games.homestead.quest.fixedDesc', { name: itemName(row.item), qty: row.qty })
       if (row.kind === 'PACK') desc = t('games.homestead.quest.packDesc', { n: row.materials })
       else if (row.kind === 'SYNTH') {
@@ -2164,8 +2243,9 @@ export function useHomestead() {
       const powerOk = power.value >= (Number(def.powerFloor) || 0)
       const quotaOk = expedition.value.used < expedition.value.limit
       const idleOk = !activeTrip.value
-      const feeGap = costGap({ coins: def.feeCoins, materials: def.supplies }, coins.value, inventory.value)
-      const supplies = (def.supplies || []).map((need) => `${itemName(need.item)} ×${need.qty}`)
+      const provisions = expedition.value?.suppliesByRegion?.[def.code] || def.supplies || []
+      const feeGap = costGap({ coins: def.feeCoins, materials: provisions }, coins.value, inventory.value)
+      const supplies = provisions.map((need) => `${itemName(need.item)} ×${need.qty}`)
       let reason = ''
       if (!quotaOk) reason = t('games.homestead.explore.noQuota')
       else if (!idleOk) reason = t('games.homestead.explore.busy')
@@ -2181,6 +2261,9 @@ export function useHomestead() {
         requireLevel: Number(def.requireLevel) || 1,
         powerFloor: Number(def.powerFloor) || 0,
         expectScore: expeditionScore(levelOf(def.skill), power.value),
+        fieldSupplies: (expedition.value.fieldSupplies || [])
+          .filter((kit) => def.events?.some((event) => event.kind === kit.eventKind))
+          .map((kit) => ({ ...kit, name: itemName(kit.item), event: eventKindLabel(kit.eventKind) })),
         qualityName: rarityNameOf(def.gearQualityFloor) || rarityNameOf('COMMON'),
         gearNames: (def.gearPool || [])
           .slice(0, 3)
@@ -2258,6 +2341,7 @@ export function useHomestead() {
   const reportSteps = computed(() =>
     (reportInfo.value?.steps || []).map((step) => {
       const gains = []
+      if (step.supplyScore > 0) gains.push(t('games.homestead.explore.fieldScore', { n: step.supplyScore }))
       if (step.item) gains.push(t('games.homestead.explore.reportItem', { name: itemName(step.item), n: step.qty }))
       if (step.gear) {
         gains.push(
@@ -2293,6 +2377,8 @@ export function useHomestead() {
       affixText: affixTextOf(row.affixes),
     })),
   )
+  const blueprintName = (code) => pickName(gearMap.value[code.replace(/^BP_/, '')], locale.value) || code
+  const reportBlueprints = computed(() => (reportInfo.value?.blueprints || []).map(blueprintName))
   const openedRows = computed(() => {
     const info = openedInfo.value
     if (!info) return []
@@ -2300,6 +2386,9 @@ export function useHomestead() {
       key: 'i-' + code,
       text: t('games.homestead.explore.reportItem', { name: itemName(code), n: qty }),
     }))
+    for (const code of info.blueprints || []) {
+      rows.push({ key: code, text: t('games.homestead.remake.learnedPattern', { name: blueprintName(code) }) })
+    }
     ;(info.gear || []).forEach((row, i) => {
       const affix = affixTextOf(row.affixes)
       rows.push({
@@ -2353,6 +2442,15 @@ export function useHomestead() {
 
   function applyState(res, sent, received) {
     if (!res) return
+    if (prevSnapshot?.player?.blueprints && res.player?.blueprints) {
+      const previous = new Set(prevSnapshot.player.blueprints)
+      const learned = res.player.blueprints.filter((code) => !previous.has(code)).map(blueprintName)
+      if (learned.length) {
+        const message = t('games.homestead.remake.learnedPattern', { name: learned.join(listSep.value) })
+        if (textMode.value) pushTextLog({ text: message, tone: 'rare' })
+        else ElMessage.success(message)
+      }
+    }
     // 挂机动作的稀有挂点:服务类工作的发现随完成回执下发(见 serviceReceiptText)
     const finds = new Map()
     for (const [code, qty] of Object.entries(res.workFinds || {})) finds.set(code, (finds.get(code) || 0) + qty)
@@ -2382,7 +2480,9 @@ export function useHomestead() {
     if (content.value && res.contentVersion !== content.value.version) loadContent(true)
     if (!selectedSkill.value) {
       const skills = content.value?.skills || []
-      selectedSkill.value = res.player?.actionCode ? actionMap.value[res.player.actionCode]?.skill || '' : skills[0]?.code || ''
+      const active = res.player?.actionCode
+      const current = content.value?.production?.workAliases?.[active] || active
+      selectedSkill.value = actionMap.value[current]?.skill || skills[0]?.code || ''
     }
     syncLoadoutNames(res.loadouts)
     if (res.offline && res.offline.completions > 0) {
@@ -2771,7 +2871,9 @@ export function useHomestead() {
       qtyPanel.value = null
       return
     }
-    qtyPanel.value = { code: item.code, mode }
+    const offers = mode === 'CONVERT' ? item.directedSwap || [] : []
+    const offer = offers.find((row) => row.sourceQty <= item.qty && row.coins <= coins.value) || offers[0]
+    qtyPanel.value = { code: item.code, mode, targetItemCode: offer?.targetItemCode }
     qtyValue.value = 1
   }
   /** 卖最多全卖,用最多一次 99 份(服务端口径一致) */
@@ -2779,11 +2881,11 @@ export function useHomestead() {
     const panel = qtyPanel.value
     if (!panel) return 1
     const row = (state.value?.items || []).find((one) => one.code === panel.code)
-    const have = Math.max(1, Number(row?.qty) || 1)
+    const have = Math.max(0, Number(row?.qty) || 0)
     if (panel.mode === 'USE') return Math.min(have, USE_MAX)
     if (panel.mode === 'CONVERT') {
-      const fee = itemMap.value[panel.code]?.swapFee || 0
-      return fee > 0 ? Math.min(have, Math.floor(coins.value / fee), 9999) : 0
+      const offer = itemMap.value[panel.code]?.directedSwap?.find((row) => row.targetItemCode === panel.targetItemCode)
+      return offer ? Math.min(9999, Math.floor(have / offer.sourceQty), offer.coins > 0 ? Math.floor(coins.value / offer.coins) : 9999) : 0
     }
     return Math.min(have, 9999)
   })
@@ -2804,9 +2906,9 @@ export function useHomestead() {
     const tier = Number(itemMap.value[panel.code]?.tier) || 1
     const res =
       panel.mode === 'CONVERT'
-        ? await runOp((key) => homesteadApi.convert(panel.code, count, key, queued))
+        ? await runOp((key) => homesteadApi.convert(panel.code, count, key, queued, panel.targetItemCode))
         : await runOp((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN', queued))
-    if (res) noticeStarted(kind, itemName(panel.code), serviceEtaMs(kind, tier, count), queued)
+    if (res) noticeStarted(kind, itemName(panel.targetItemCode || panel.code), serviceEtaMs(kind, tier, count), queued)
   }
 
   function openShopQty(row) {
@@ -2828,9 +2930,9 @@ export function useHomestead() {
     if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1), queued)
   }
   // 制造都要读条:开工只占工作位,每做完一件才扣料入账;工具/副手一件一阶,装备可一次排多件
-  const craftTool = async (code, useFind = false, queued = false) => {
+  const craftTool = async (code, useFind = false, queued = false, selections) => {
     const tier = tierByTool.value[code] || 0
-    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind, queued))
+    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind, queued, selections))
     if (res) {
       const name = toolRows.value.find((row) => row.code === code)?.name || code
       noticeStarted('TOOL', name, startedEta(res), queued)
@@ -2843,8 +2945,8 @@ export function useHomestead() {
   }
 
   // ---------- 装备 ----------
-  const craftGear = async (code, useFind = false, qty = 1, queued = false) => {
-    const res = await runOp((key) => homesteadApi.craftGear(code, key, useFind, qty, queued))
+  const craftGear = async (code, useFind = false, qty = 1, queued = false, selections) => {
+    const res = await runOp((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, undefined, selections))
     if (res) noticeStarted('GEAR', pickName(gearMap.value[code], locale.value) || code, startedEta(res), queued)
     return res
   }
@@ -2969,7 +3071,7 @@ export function useHomestead() {
   }
 
   // ---------- 探险 ----------
-  const dispatch = (row) => runOp((key) => homesteadApi.startExpedition(row.code, key))
+  const dispatch = (row, fieldItem) => runOp((key) => homesteadApi.startExpedition(row.code, key, fieldItem))
   function openReport(report) {
     if (!report) return
     reportInfo.value = report
@@ -3515,6 +3617,25 @@ export function useHomestead() {
 
   return {
     AUTO_FOCUS,
+    gatheringRows,
+    gatheringJobs,
+    salvageRows,
+    starProgress: computed(() => state.value?.starRoutes || []),
+    discoveryRows: computed(() => state.value?.gatheringDiscoveries || []),
+    claimDiscoveries: () => runOp((key) => homesteadApi.claimDiscoveries(key)),
+    foodBatch: (item, times) => runOp((key) => homesteadApi.foodBatch(item, times, key)),
+    readStars: (route) => runOp((key) => homesteadApi.readStars(route, key)),
+    visitRiver: (data) => runOp((key) => homesteadApi.visitRiver(data, key)),
+    visitTrail: (data) => runOp((key) => homesteadApi.visitTrail(data, key)),
+    trailRevision: computed(() => state.value?.trailRevision),
+    trailSupply: computed(() => state.value?.trailSupply),
+    trailSpeeds,
+    riverRevision: computed(() => state.value?.riverRevision),
+    riverBenefits,
+    visitStars: (route) => runOp((key) => homesteadApi.visitStars(route, key)),
+    mergeBlueprint: (code, first, second, queued = false) => runOp((key) => homesteadApi.mergeGear(first, second, key, code, queued)),
+    assignApprentice: (skill, action) => runOp((key) => homesteadApi.assignApprentice(skill, action, key)),
+    changeStance: (gearId, stance) => runOp((key) => homesteadApi.gearStance(gearId, stance, key)),
     snapshotTime: computed(() => state.value?.serverNow),
     campaign,
     professions,
@@ -3693,6 +3814,7 @@ export function useHomestead() {
     reportSteps,
     reportItems,
     reportGear,
+    reportBlueprints,
     openedRows,
     offlineTime,
     offlineItemRows,

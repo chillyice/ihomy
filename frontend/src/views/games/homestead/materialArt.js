@@ -27,6 +27,15 @@ import treasures from '@/assets/games/homestead/materials-treasures.webp'
 import tradeTokens from '@/assets/games/homestead/materials-trade-tokens.webp'
 import foundryTreasures from '@/assets/games/homestead/materials-foundry-treasures.webp'
 import keepsakes from '@/assets/games/homestead/materials-keepsakes.webp'
+import trailSupplies from '@/assets/games/homestead/materials-trail-supplies.webp'
+import summitGifts from '@/assets/games/homestead/materials-summit-gifts.webp'
+import masterWorks from '@/assets/games/homestead/materials-master-works.webp'
+import silkRoad from '@/assets/games/homestead/materials-silk-road.webp'
+import guides from '@/assets/games/homestead/materials-guides.webp'
+import netKitchen from '@/assets/games/homestead/materials-net-kitchen.webp'
+import millKitchen from '@/assets/games/homestead/materials-mill-kitchen.webp'
+import pastureKitchen from '@/assets/games/homestead/materials-pasture-kitchen.webp'
+import fieldKits from '@/assets/games/homestead/materials-field-kits.webp'
 import workshopCharms from '@/assets/games/homestead/materials-workshop-charms.webp'
 import travellersCharms from '@/assets/games/homestead/materials-travellers-charms.webp'
 import martialLibrary from '@/assets/games/homestead/materials-martial-library.webp'
@@ -122,7 +131,7 @@ const sheets = [
     'QILIN_MILK', 'QILIN_HORN', 'PHOENIX_MARROW', 'JADE_MILK',
     'COLD_RICE', 'IMMORTAL_PEACH', 'SPIRIT_RICE', 'FINE_RICE_FLOUR',
     'WILLOW_STRIP', 'COTTON_CLOTH', 'SHRIMP_PASTE', 'IRON_SAND',
-    'BUTTER', 'WHEAT_FLOUR', 'GRINDSTONE', 'GEAR_OIL',
+    'BUTTER', 'WHEAT_FLOUR',
   ]],
   [hearth, [
     'RICE_MEAL', 'FISH_SOUP', 'MUSHROOM_STEW', 'HONEY_FRUIT',
@@ -146,7 +155,7 @@ const sheets = [
     'IMMORTAL_BREW', 'BRAVE_WINE', 'FIRE_BREW', 'MILK_TEA',
     'BUTTER_TEA', 'BARLEY_TEA', 'SESAME_SOUP', 'HOP_ALE',
     'GINGER_ALE', 'PLUM_WINE', 'HERB_ALE', 'LOTUS_WINE',
-    'DATE_LIQUEUR', 'PEACH_SPIRIT', 'HEARTH_ASH', 'CONVERT_RUSH',
+    'DATE_LIQUEUR', 'PEACH_SPIRIT',
   ]],
   [huntingLodge, [
     'RABBIT_FUR', 'PHEASANT_FEATHER', 'DEER_ANTLER', 'WOLF_FANG',
@@ -211,8 +220,58 @@ const sheets = [
   [keepsakes, [
     'INTACT_PART_6', 'INTACT_PART_7', 'INTACT_PART_8', 'INTACT_PART_9',
     'WARD_SHARD_1', 'WARD_SHARD_4', 'WARD_SHARD_7', 'EXORCISE_SHARD_1',
-    'EXORCISE_SHARD_4', 'EXORCISE_SHARD_7', 'MILL_WIND_WHISTLE', 'FISHERY_SALT_JAR',
-    'CONVERT_TOKEN_DIE', 'TRADE_ABACUS_RULER', 'ENHANCE_QUENCH_POWDER', 'TRADE_RUSH',
+    'EXORCISE_SHARD_4', 'EXORCISE_SHARD_7',
+  ]],
+  [summitGifts, [
+    'MILLENNIUM_EBONY', 'JADE_LOTUS', 'DRAGON_SINEW', 'SKY_PATCH_STONE',
+    'QILIN_HORN_HEART', 'AUSPICIOUS_GRAIN', 'FLAVOR_CRYSTAL', 'CENTURY_WINE_HEART',
+    'JADE_MILK_DEW', 'STURGEON_ROE_CRYSTAL', 'MERMAID_TEAR', 'GOLDEN_WHEAT_EAR',
+    'NINE_TURN_WHEAT', 'FROST_CORE', 'PRIMORDIAL_HEAVEN', 'HEAVEN_DAMASK',
+  ]],
+  [masterWorks, [
+    'GINKGO_CABINET', 'LINDEN_SHELF', 'SANDAL_SCREEN', 'GOLDEN_NANMU_BOX',
+    'PURPLE_SANDAL_LOCK', 'MASTER_WORK_BOX', 'NANMU_SHELF', 'OPAL_CLASP',
+    'GRAPHITE_SAND', 'DOLOMITE_OIL', 'OPAL_PASTE', 'FLUORITE_STEEL',
+    'TOURMALINE_IRON', 'OBSIDIAN_IRON', 'TOURMALINE_STONE', 'QINGMA_PAPER',
+  ]],
+  [silkRoad, [
+    'KOZO_SILK', 'SISAL_SHIRT', 'DRAGON_BROCADE', 'QINGMA_SILK',
+    'SPIDER_GAUZE', 'ICE_SATIN', 'HEAVEN_ROBE', 'PEACOCK_THREAD',
+    'JUTE_CLOTH', 'SISAL_CLOTH', 'DRAGON_HOOD', 'SPIDER_CAPE',
+    'ICE_SADDLE_BAG', 'FROST_LAMP', 'PRIMORDIAL_BEARING',
+  ]],
+  [guides, [
+    'WOOD_RARE_PRIMER', 'FORAGE_RARE_PRIMER', 'FISHING_RARE_PRIMER', 'STONE_RARE_PRIMER',
+    'RANCH_RARE_PRIMER', 'FARM_RARE_PRIMER', 'COOKING_RARE_PRIMER', 'BREWING_RARE_PRIMER',
+    'DAIRY_RARE_PRIMER', 'FISHERY_RARE_PRIMER', 'MILL_RARE_PRIMER', 'SEWING_RARE_PRIMER',
+    'JUJUBE_STRIP', 'CYPRESS_ROD', 'NANMU_BEAM', 'GINKGO_BOARD',
+  ]],
+  [netKitchen, [
+    'CRUCIAN_PASTE', 'CRUCIAN_FLOSS', 'MANDARIN_FILLET', 'MANDARIN_STRIPS',
+    'BLACK_CARP_SAUCE', 'BLACK_CARP_CRISPS', 'COD_DRIED', 'COD_FLOSS',
+    'BUTTERFLIED_SEA_BASS', 'SEA_BASS_JELLY', 'CURED_TUNA', 'SMOKED_TUNA',
+    'SAILFISH_FLAKES', 'SAILFISH_WAFERS', 'SPIRIT_EEL_ROE', 'CURED_SPIRIT_ROE',
+  ]],
+  [millKitchen, [
+    'OAT_FLOUR', 'OAT_CRISP', 'SORGHUM_FLOUR', 'SORGHUM_CRACKER',
+    'JOB_EARS_GRITS', 'JOB_EARS_TEA', 'GORGON_FLOUR', 'GORGON_CAKE',
+    'GLUTINOUS_FLOUR', 'GLUTINOUS_BALL', 'PROSO_OIL', 'PROSO_PASTRY',
+    'BLOOD_RICE_PASTE', 'BLOOD_RICE_SOUP', 'SPIRIT_RICE_FLOUR', 'SPIRIT_RICE_CAKE',
+  ]],
+  [pastureKitchen, [
+    'SHEEP_FAT_GHEE', 'SHEEP_MILK_TEA', 'ROE_MILK_CURD', 'AGED_ROE_CHEESE',
+    'REINDEER_CHEESE', 'REINDEER_CAKE', 'ALPACA_CHEESE', 'ALPACA_YOGURT',
+    'CAMEL_GHEE', 'CAMEL_CANDY', 'DEER_MARROW_CURD', 'DEER_MARROW_TEA',
+    'MINK_MILK_SKIN', 'MINK_MILK_ROLL', 'PHOENIX_MARROW_MILK', 'PHOENIX_JADE_JELLY',
+  ]],
+  [fieldKits, [
+    'FLUORITE_GOUGE', 'LINDEN_BOARD', 'SANDAL_DOWEL', 'OBSIDIAN_CHISEL',
+    'GOLDEN_NANMU_BOARD', 'PURPLE_SANDAL_BLANK',
+  ]],
+  [trailSupplies, [
+    'GRINDSTONE', 'GEAR_OIL', 'HEARTH_ASH', 'CONVERT_RUSH',
+    'MILL_WIND_WHISTLE', 'FISHERY_SALT_JAR', 'CONVERT_TOKEN_DIE', 'TRADE_ABACUS_RULER',
+    'ENHANCE_QUENCH_POWDER', 'TRADE_RUSH', 'ENHANCE_RUSH', 'SALVAGE_RUSH',
   ]],
   [workshopCharms, [
     'WOOD_RESIN_INCENSE', 'FORAGE_HERB_SACHET', 'FISHING_BAIT_BOX', 'STONE_SALT_CHARM',
@@ -242,7 +301,7 @@ const sheets = [
     'BOOK_EXORCISE_STUN', 'BOOK_MELEE_CLEAVE', 'BOOK_MELEE_RUPTURE', 'BOOK_MELEE_BLEED',
     'BOOK_MELEE_TRIP', 'BOOK_MELEE_TAUNT', 'BOOK_MELEE_BLADE', 'BOOK_MELEE_WHIRL',
     'BOOK_MELEE_EXECUTE', 'BOOK_PASSIVE_IRONBODY', 'BOOK_PASSIVE_KEEN', 'BOOK_PASSIVE_SWIFT',
-    'BOOK_PASSIVE_CRUEL', 'BOOK_PASSIVE_BLOOD', 'ENHANCE_RUSH', 'SALVAGE_RUSH',
+    'BOOK_PASSIVE_CRUEL', 'BOOK_PASSIVE_BLOOD',
   ]],
   [skillEssences, [
     'ESSENCE_WOOD', 'ESSENCE_FORAGE', 'ESSENCE_FISHING', 'ESSENCE_STONE',
@@ -263,10 +322,19 @@ const sheets = [
 ]
 
 export const materialArt = Object.create(null)
+function materialCell(src, index) {
+  const x = ((index % 4) * 100) / 3
+  const y = (Math.floor(index / 4) * 100) / 3
+  return { src, position: `${x}% ${y}%` }
+}
 for (const [src, codes] of sheets) {
   codes.forEach((code, index) => {
-    const x = ((index % 4) * 100) / 3
-    const y = (Math.floor(index / 4) * 100) / 3
-    materialArt[code] = { src, position: `${x}% ${y}%` }
+    materialArt[code] = materialCell(src, index)
   })
 }
+
+// 同名出行用品各阶共用一格，品阶由物品名称展示。
+export const fieldArt = Object.fromEntries(
+  ['WOOD', 'STONE', 'RANCH', 'FORAGE', 'FISHING', 'FARM'].map((skill, i) => [skill, materialCell(fieldKits, 6 + i)]),
+)
+export const observationArt = Object.fromEntries(['WILD', 'CRAFT', 'TRAVEL'].map((kind, i) => [kind, materialCell(fieldKits, 12 + i)]))

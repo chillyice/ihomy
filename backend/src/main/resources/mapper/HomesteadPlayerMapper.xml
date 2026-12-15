@@ -12,6 +12,8 @@
         `expedition_date` AS `expeditionDate`, `expedition_used` AS `expeditionUsed`,
         `shop_seq` AS `shopSeq`, `task_token` AS `taskToken`, `quest_points` AS `questPoints`, `gift_seq` AS `giftSeq`,
         `crowned_sets` AS `crownedSets`, `workshop_projects` AS `workshopProjects`, `gear_craft_tier` AS `gearCraftTier`,
+        `craft_blueprints` AS `craftBlueprints`,
+        `gem_legacy_tier` AS `gemLegacyTier`,
         `combat_journal` AS `combatJournal`, `active_hand` AS `activeHand`,
         `service_job` AS `serviceJob`,
         `queue_slots` AS `queueSlots`, `action_queue` AS `actionQueue`,
@@ -40,7 +42,8 @@
             'tools', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'toolCode', `tool_code`,
                     'tier', `tier`, 'enhance', `enhance`, 'wear', `wear`,
-                    'wornLevel', `worn_level`, 'crowned', `crowned`))
+                    'wornLevel', `worn_level`, 'crowned', `crowned`,
+                    'craftSpec', CAST(`craft_spec` AS CHAR CHARACTER SET utf8mb4)))
                 FROM game_homestead_tool WHERE user_id = #{userId}), JSON_ARRAY()),
             'wear', COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT(
                     'id', `id`, 'userId', `user_id`, 'slotCode', `slot_code`,
@@ -120,7 +123,9 @@
             `gift_seq`           = #{giftSeq},
             `crowned_sets`       = #{crownedSets},
             `workshop_projects`  = #{workshopProjects},
+            `craft_blueprints`    = #{craftBlueprints},
             `gear_craft_tier`    = #{gearCraftTier},
+            `gem_legacy_tier`    = #{gemLegacyTier},
             `combat_journal`     = #{combatJournal},
             `service_job`        = #{serviceJob},
             `queue_slots`        = COALESCE(#{queueSlots}, 2),

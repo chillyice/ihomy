@@ -9,6 +9,7 @@ import com.ihomy.homestead.content.EquipmentDef;
 import com.ihomy.homestead.content.GemDef;
 import com.ihomy.homestead.content.GearSetDef;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.content.HomesteadCrafting;
 import com.ihomy.homestead.content.RarityDef;
 import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.content.ToolDef;
@@ -189,6 +190,12 @@ public final class HomesteadBonus {
             }
             out[stat.ordinal()] += value;
         }
+        if (wornGear.craftSpec() != null) {
+            wornGear.craftSpec().activeStats().forEach((key, value) -> {
+                CombatStat stat = CombatStat.of(key);
+                if (stat != null && value > 0) out[stat.ordinal()] += value;
+            });
+        }
         for (Affix affix : wornGear.affixes()) {
             if (affix == null || !"COMBAT".equals(affix.target())) {
                 continue;
@@ -333,7 +340,12 @@ public final class HomesteadBonus {
      * gems 是镶上的宝石 code(空位为空串,不吃强化倍率)。
      */
     public record WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine,
-                           int legacyEnhance, List<String> gems) {
+                           int legacyEnhance, List<String> gems, HomesteadCrafting.Spec craftSpec) {
+
+        public WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine,
+                        int legacyEnhance, List<String> gems) {
+            this(code, quality, enhance, affixes, refine, legacyEnhance, gems, null);
+        }
 
         public WornGear(String code, String quality, int enhance, List<Affix> affixes, String refine, int legacyEnhance) {
             this(code, quality, enhance, affixes, refine, legacyEnhance, List.of());
@@ -453,6 +465,12 @@ public final class HomesteadBonus {
 
     public static Bonus resolve(HomesteadContent content, ActionDef action, int toolTier, int toolEnhance,
                                 List<WornGear> worn, Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
+        ToolDef tool = content == null || action == null ? null : content.toolForAction(action);
+        return resolve(content, action, tool, toolTier, toolEnhance, worn, buildingLevels, crownedSets);
+    }
+
+    public static Bonus resolve(HomesteadContent content, ActionDef action, ToolDef tool, int toolTier, int toolEnhance,
+                                List<WornGear> worn, Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
         if (content == null) {
             return NONE;
         }
@@ -463,8 +481,8 @@ public final class HomesteadBonus {
         String kind = skill == null
                 ? (action != null && action.battle() != null ? EffectKind.TARGET_COMBAT : EffectKind.TARGET_ALL)
                 : skill.kind();
-        ToolDef tool = action == null ? null : content.toolForAction(action);
-        return resolveInternal(content, skillCode, kind, tool, toolTier, toolEnhance, worn, buildingLevels, crownedSets);
+        return resolveInternal(content, skillCode, kind, HomesteadCrafting.workTarget(action),
+                tool, toolTier, toolEnhance, worn, buildingLevels, crownedSets);
     }
 
     /**
@@ -474,6 +492,14 @@ public final class HomesteadBonus {
     public static Bonus resolveForSkill(HomesteadContent content, String skillCode, int toolTier, int toolEnhance,
                                         List<WornGear> worn, Map<String, Integer> buildingLevels,
                                         java.util.Set<String> crownedSets) {
+        ToolDef tool = content == null || skillCode == null ? null : content.toolsOfSkill(skillCode).stream()
+                .filter(ToolDef::perSkill).findFirst().orElse(null);
+        return resolveForSkill(content, skillCode, tool, toolTier, toolEnhance, worn, buildingLevels, crownedSets);
+    }
+
+    public static Bonus resolveForSkill(HomesteadContent content, String skillCode, ToolDef tool,
+                                        int toolTier, int toolEnhance, List<WornGear> worn,
+                                        Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
         if (content == null || skillCode == null) {
             return NONE;
         }
@@ -481,12 +507,11 @@ public final class HomesteadBonus {
         if (skill == null) {
             return NONE;
         }
-        ToolDef tool = content.toolsOfSkill(skillCode).stream().filter(ToolDef::perSkill).findFirst().orElse(null);
-        return resolveInternal(content, skill.code(), skill.kind(), tool, toolTier, toolEnhance,
+        return resolveInternal(content, skill.code(), skill.kind(), null, tool, toolTier, toolEnhance,
                 worn, buildingLevels, crownedSets);
     }
 
-    private static Bonus resolveInternal(HomesteadContent content, String skillCode, String kind, ToolDef tool,
+    private static Bonus resolveInternal(HomesteadContent content, String skillCode, String kind, String stage, ToolDef tool,
                                          int toolTier, int toolEnhance, List<WornGear> worn,
                                          Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
         int speed = 0;
@@ -501,6 +526,7 @@ public final class HomesteadBonus {
         int taskDamage = 0;
         long sell = 0L;
         int capHours = 0;
+        Bonus crafted = NONE;
 
         // 1) 工具:一技能一件(新模型)或一动作一件(旧模型),min_tier 起按阶累加
         if (tool != null && toolTier > 0) {
@@ -535,8 +561,10 @@ public final class HomesteadBonus {
                 }
                 int multiplier = multiplierOf(content, gear, wornGear);
                 int qualityBp = qualityBp(content, wornGear.quality());
+                crafted = crafted.plus(craftEffects(wornGear.craftSpec(), skillCode, kind, stage));
                 for (EquipmentDef.EffectDef effect : gear.effects()) {
-                    if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
+                    if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())
+                            && !HomesteadCrafting.matchesRetiredStage(effect.target(), stage)) {
                         continue;
                     }
                     int value = scaled(effect.bp(), qualityBp, multiplier);
@@ -559,7 +587,8 @@ public final class HomesteadBonus {
                     }
                 }
                 for (Affix affix : wornGear.affixes()) {
-                    if (affix == null || (!matches(affix.target(), skillCode, kind) && !isGlobal(affix.kind()))) {
+                    if (affix == null || (!matches(affix.target(), skillCode, kind) && !isGlobal(affix.kind())
+                            && !HomesteadCrafting.matchesRetiredStage(affix.target(), stage))) {
                         continue;
                     }
                     int value = Math.max(0, affix.bp());
@@ -668,7 +697,32 @@ public final class HomesteadBonus {
         rare += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
 
         return new Bonus(speed, xp, yield, rare, efficiency, save, sell, capHours,
-                power, taskSpeed, taskDamage, essence).capped();
+                power, taskSpeed, taskDamage, essence).plus(crafted).capped();
+    }
+
+    public static Bonus craftEffects(HomesteadCrafting.Spec spec, String skill, String kind) {
+        return craftEffects(spec, skill, kind, null);
+    }
+
+    public static Bonus craftEffects(HomesteadCrafting.Spec spec, String skill, String kind, String stage) {
+        if (spec == null) return NONE;
+        int speed = 0, xp = 0, yield = 0, rare = 0, save = 0, efficiency = 0;
+        long sell = 0;
+        for (EquipmentDef.EffectDef effect : spec.activeEffects()) {
+            if (!matches(effect.target(), skill, kind) && !effect.target().equals(stage)) continue;
+            int amount = Math.max(0, effect.bp());
+            switch (effect.kind()) {
+                case EffectKind.SPEED -> speed += amount;
+                case EffectKind.XP -> xp += amount;
+                case EffectKind.YIELD -> yield += amount;
+                case EffectKind.RARE -> rare += amount;
+                case EffectKind.SAVE -> save += amount;
+                case EffectKind.EFFICIENCY -> efficiency += amount;
+                case EffectKind.SELL_BONUS -> sell += amount;
+                default -> { }
+            }
+        }
+        return new Bonus(speed, xp, yield, rare, efficiency, save, sell, 0);
     }
 
     /** 所有场地等级之和(不含未建/越界的行) */
@@ -929,7 +983,7 @@ public final class HomesteadBonus {
                 || EffectKind.TARGET_SERVICE.equals(target)) {
             return target.equals(skillKind);
         }
-        return target.equals(skillCode);
+        return HomesteadTrade.sharedServiceSkill(target).equals(HomesteadTrade.sharedServiceSkill(skillCode));
     }
 
     /** 离线上限不区分技能类别;卖价按 target 定向(ALL 才通吃,CONVERT/TRADE 挂饰只作用于对应服务) */

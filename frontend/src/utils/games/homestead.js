@@ -274,10 +274,43 @@ export function serviceEta(times, kind, tier = 1, qty = 1) {
   return Math.max(0, Math.round(perMs * Math.max(1, Number(qty) || 1)))
 }
 
+/** Use the same old-stock-first bill as the workshop, including shared replacement stacks. */
+export function ingredientBill(inputs, inventory, units = 1) {
+  const bill = new Map()
+  for (const need of inputs || []) {
+    let remaining = need.qty * units
+    if (need.legacyItem && need.legacyQty > 0) {
+      const available = Math.max(0, (inventory?.[need.legacyItem] || 0) - (bill.get(need.legacyItem) || 0))
+      const old = Math.min(available, need.legacyQty * units)
+      if (old) bill.set(need.legacyItem, (bill.get(need.legacyItem) || 0) + old)
+      remaining -= old * (need.qty / need.legacyQty)
+    }
+    if (remaining > 0) bill.set(need.item, (bill.get(need.item) || 0) + remaining)
+  }
+  return Array.from(bill, ([item, qty]) => ({ item, qty }))
+}
+
+export function ingredientRuns(inputs, inventory) {
+  if (!inputs?.length) return 0
+  let high = Math.min(
+    ...inputs.map((need) => {
+      const old = need.legacyQty ? (inventory?.[need.legacyItem] || 0) * (need.qty / need.legacyQty) : 0
+      return Math.floor(((inventory?.[need.item] || 0) + old) / need.qty)
+    }),
+  )
+  let low = 0
+  while (low < high) {
+    const runs = Math.ceil((low + high) / 2)
+    if (ingredientBill(inputs, inventory, runs).every((need) => (inventory?.[need.item] || 0) >= need.qty)) low = runs
+    else high = runs - 1
+  }
+  return low
+}
+
 /** 材料够不够看(action.inputs 全部满足) */
 export function hasMaterials(action, inventory) {
   if (!action?.inputs?.length) return true
-  return action.inputs.every((need) => (inventory?.[need.item] || 0) >= need.qty)
+  return ingredientBill(action.inputs, inventory).every((need) => (inventory?.[need.item] || 0) >= need.qty)
 }
 
 /**
@@ -301,7 +334,7 @@ export function actionState(action, skillLevel, inventory, buildingLevel = 0) {
 export function costGap(step, coins, inventory) {
   if (!step) return { ok: false, maxed: true, missingCoins: 0, missingItems: [] }
   const missingCoins = Math.max(0, (Number(step.coins) || 0) - (Number(coins) || 0))
-  const missingItems = (step.materials || []).filter((need) => (inventory?.[need.item] || 0) < need.qty)
+  const missingItems = ingredientBill(step.materials, inventory).filter((need) => (inventory?.[need.item] || 0) < need.qty)
   return { ok: missingCoins === 0 && missingItems.length === 0, maxed: false, missingCoins, missingItems }
 }
 

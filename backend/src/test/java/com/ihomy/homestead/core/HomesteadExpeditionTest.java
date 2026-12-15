@@ -39,6 +39,23 @@ class HomesteadExpeditionTest {
     }
 
     @Test
+    void oneFieldKitImprovesOnlyTheFirstMatchingEvent() {
+        var plain = HomesteadExpedition.resolve(CONTENT, HILL, 4L, 3L, levels(8), List.of());
+        var kit = CONTENT.production().fieldSupply("P2_WOOD_T9_FIELD_ITEM");
+        assertEquals(18, kit.score());
+        var packed = HomesteadExpedition.resolve(CONTENT, HILL, 4L, 3L, levels(8), List.of(), kit);
+        assertEquals(18, packed.steps().stream().mapToInt(HomesteadExpedition.Step::supplyScore).sum());
+        boolean used = false;
+        for (var step : packed.steps()) {
+            int extra = !used && step.kind().equals(kit.eventKind()) ? 18 : 0;
+            used |= extra > 0;
+            assertEquals(extra, step.supplyScore());
+            assertEquals(plain.steps().get(step.index()).score() + extra, step.score());
+        }
+        assertEquals(plain.power(), packed.power());
+    }
+
+    @Test
     void scoreFollowsLevelWeightAndJitterBand() {
         HomesteadExpedition.Report report = HomesteadExpedition.resolve(CONTENT, HILL, 5L, 1L, levels(30), List.of());
         for (HomesteadExpedition.Step step : report.steps()) {

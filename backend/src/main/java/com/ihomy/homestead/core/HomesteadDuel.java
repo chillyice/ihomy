@@ -545,8 +545,30 @@ public final class HomesteadDuel {
     public static BattleReport duel(List<Foe> foes, Loadout gear, int powerBp, long seed,
                                     long playerMax, long startingHp, LongUnaryOperator heal,
                                     BattlePlan plan, int maxEvents) {
+        return duel(foes, gear, powerBp, seed, playerMax, startingHp, heal, plan, maxEvents, null);
+    }
+
+    /** 由结算方在战备与穿戴同系时按波创建。即使关闭逐事件记录，仍可查到这一波是否实际触发。 */
+    public static final class Tactic {
+        private final String skill;
+        private boolean triggered;
+
+        public Tactic(String skill) { this.skill = skill; }
+
+        public boolean triggered() { return triggered; }
+
+        private boolean take(String match) {
+            if (triggered || !match.equals(skill)) return false;
+            triggered = true;
+            return true;
+        }
+    }
+
+    public static BattleReport duel(List<Foe> foes, Loadout gear, int powerBp, long seed,
+                                    long playerMax, long startingHp, LongUnaryOperator heal,
+                                    BattlePlan plan, int maxEvents, Tactic tactic) {
         return new Encounter(foes, gear.atLevel(1), powerBp, seed, playerMax, startingHp, heal,
-                plan == null ? BattlePlan.NONE : plan, maxEvents).run();
+                plan == null ? BattlePlan.NONE : plan, maxEvents, tactic).run();
     }
 
     private record Buff(String stat, int value, int expiresMs) {}
@@ -621,6 +643,7 @@ public final class HomesteadDuel {
         private final long playerMax;
         private final LongUnaryOperator heal;
         private final BattlePlan plan;
+        private final Tactic tactic;
         private final int maxEvents;
         private final long enemyMaxAgg;
         private final long attackPower;
@@ -640,7 +663,7 @@ public final class HomesteadDuel {
 
         Encounter(List<Foe> roster, Loadout gear, int powerBp, long seed,
                   long playerMax, long startingHp, LongUnaryOperator heal,
-                  BattlePlan plan, int maxEvents) {
+                  BattlePlan plan, int maxEvents, Tactic tactic) {
             this.gear = gear;
             this.weapon = gear.weapon();
             this.ratings = gear.stats();
@@ -648,6 +671,7 @@ public final class HomesteadDuel {
             this.playerMax = playerMax;
             this.heal = heal;
             this.plan = plan;
+            this.tactic = tactic;
             this.maxEvents = Math.clamp(maxEvents, 0, MAX_EVENTS);
             this.foes = new ArrayList<>(roster.size());
             // 按站位(列优先)排序后建状态:front/aliveFoes/出手顺序共用这一份顺序,dot 的 target.index 也就稳定
@@ -739,7 +763,14 @@ public final class HomesteadDuel {
             }
             slot = player ? pickPlayerSkill() : pickFoeSkill(foe);
             if (slot != null) {
-                if (player) playerMp -= mpCost(slot.def()); else foe.mp -= slot.def().mp();
+                if (player) {
+                    // 照常校验完整法力需求，起手时返还一半实耗。被打断也不会重复返还。
+                    int cost = mpCost(slot.def());
+                    playerMp -= cost;
+                    if (cost > 0 && trigger("FORAGE")) playerMp += Math.ceilDiv(cost, 2);
+                } else {
+                    foe.mp -= slot.def().mp();
+                }
                 clock.casting = slot;
                 clock.castStartMs = now;
                 int duration = slot.def().castMs();
@@ -794,7 +825,7 @@ public final class HomesteadDuel {
                             if (target == null || !target.alive) continue;
                             long value = applyOutgoingBuffs(skillRaw(def, level, target), target);
                             if (crit) value = critDamage(value);
-                            long applied = target.hurt(value, now);
+                            long applied = directHit(target, value);
                             total += applied;
                             hitList.add(new Hit(target.slot, applied, target.hp));
                         }
@@ -876,16 +907,16 @@ public final class HomesteadDuel {
             if (target == null) return;
             swings++;
             long value = 0;
-            if (isHit(draw, playerHit(null))) {
+            if (isHit(draw, playerHit(null)) || trigger("WOOD")) {
                 long raw = Math.max(1, playerDamage * (10000 - targetResist(target, weapon)) / 10000);
                 value = applyOutgoingBuffs(raw, target);
                 hits++;
-                if (isCrit(draw, playerCrit(null))) {
+                if (isCrit(draw, playerCrit(null)) || trigger("FISHING")) {
                     value = critDamage(value);
                     crits++;
                 }
             }
-            value = target.hurt(value, now);
+            value = directHit(target, value);
             int lifesteal = Math.min(10000, ratings.lifeStealBp() + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
             long restored = Math.min(playerMax - playerHp, value * lifesteal / 10000);
             if (restored > 0) {
@@ -893,6 +924,18 @@ public final class HomesteadDuel {
                 emit(EVENT_HEAL, 0, null, restored);
             }
             emit(EVENT_BASIC, 0, null, value, List.of(new Hit(target.slot, value, target.hp)));
+        }
+
+        private boolean trigger(String skill) {
+            return tactic != null && tactic.take(skill);
+        }
+
+        /** 仅普攻和主动招式的直接命中可触发。逐个目标判断，先结算暴击，再按实际扣血记伤害。 */
+        private long directHit(FoeState target, long value) {
+            if (value > 0 && (target.finalBoss || "BOSS".equals(target.def.kind())) && trigger("FARM")) {
+                value += Math.max(1L, value / 2);
+            }
+            return target.hurt(value, now);
         }
 
         // ------------------------------------------------------------ 怪物出手
@@ -959,13 +1002,20 @@ public final class HomesteadDuel {
             damage = Math.max(1, damage);
             int foeCrit = Math.max(0, 500 - ratings.critResistBp());
             if (isCrit(draw, foeCrit)) damage = critDamage(damage);
+            if (trigger("STONE")) damage /= 2;
             return damage;
         }
 
-        /** 玩家受击后的连带效果:反击姿态反弹,然后才是吃干粮 */
+        /** 按实际伤害反弹。暖绒护结只能在存活时回护，先于干粮，且不算进餐。 */
         private void onPlayerHurt(FoeState foe, long value) {
             reflect(foe, value);
-            if (value > 0 && playerHp > 0) eat();
+            if (value <= 0 || playerHp <= 0) return;
+            if (playerHp * 100 <= playerMax * 40 && trigger("RANCH")) {
+                long restored = Math.min(playerMax - playerHp, Math.max(1L, playerMax * 15 / 100));
+                playerHp += restored;
+                emit(EVENT_HEAL, 0, null, restored);
+            }
+            eat();
         }
 
         /** 暴击加成:基础 50% + 装备的暴击伤害(四舍五入,旧口径对奇数伤害 +1) */

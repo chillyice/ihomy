@@ -499,16 +499,31 @@ export const homesteadApi = {
   // 学技能:消耗背包里那本技能书(BOOK_<技能编码>)
   learnSkill: (code, opId) => request.post(`/game/homestead/combat/learn/${encodeURIComponent(code)}`, null, homesteadOp(opId)),
   sell: (itemCode, qty, opId, mode, queued) => request.post('/game/homestead/sell', { itemCode, qty, mode }, homesteadQueued(opId, queued)),
-  convert: (itemCode, qty, opId, queued) => request.post('/game/homestead/conversion', { itemCode, qty }, homesteadQueued(opId, queued)),
+  convert: (itemCode, qty, opId, queued, targetItemCode) =>
+    request.post('/game/homestead/conversion', { itemCode, qty, targetItemCode }, homesteadQueued(opId, queued)),
+  readStars: (route, opId) => request.post('/game/homestead/stargazing/read', { route }, homesteadOp(opId)),
+  visitStars: (route, opId) => request.post('/game/homestead/stargazing/visit', { route }, homesteadOp(opId)),
+  blueprints: () => request.get('/game/homestead/blueprints'),
+  river: () => request.get('/game/homestead/river'),
+  trail: () => request.get('/game/homestead/trail'),
+  visitTrail: (data, opId) => request.post('/game/homestead/trail', data, homesteadOp(opId)),
+  visitRiver: (data, opId) => request.post('/game/homestead/river', data, homesteadOp(opId)),
+  claimDiscoveries: (opId) => request.post('/game/homestead/gather/discoveries/claim', null, homesteadOp(opId)),
+  foodBatch: (itemCode, times, opId) => request.post('/game/homestead/food/batch', { itemCode, times }, homesteadOp(opId)),
+  assignApprentice: (skill, action, opId) =>
+    request.post('/game/homestead/apprentice/assign', null, { ...homesteadOp(opId), params: { skill, action } }),
+  gearQuote: (gearCode, selections) => request.post('/game/homestead/gear/quote', { gearCode, selections }),
+  toolQuote: (toolCode, selections) => request.post('/game/homestead/tool/quote', { toolCode, selections }),
+  gearStance: (gearId, stance, opId) => request.post('/game/homestead/gear/stance', { gearId, stance }, homesteadOp(opId)),
   redeemFind: (token, target, opId, queued) =>
     request.post('/game/homestead/service-find/redeem', null, { ...homesteadOp(opId), params: { token, target, queued: !!queued } }),
-  tool: (toolCode, opId, expectedTier, useFind, queued) =>
-    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind }, homesteadQueued(opId, queued)),
+  tool: (toolCode, opId, expectedTier, useFind, queued, selections) =>
+    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind, selections }, homesteadQueued(opId, queued)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
   // 传承料 feedIds 可不传:服务端按「强化最低 → id 最小」自动挑同部位上一档打造装
-  craftGear: (gearCode, opId, useFind, qty = 1, queued, feedIds) =>
-    request.post('/game/homestead/gear', { gearCode, useFind, qty, feedIds }, homesteadQueued(opId, queued)),
+  craftGear: (gearCode, opId, useFind, qty = 1, queued, feedIds, selections) =>
+    request.post('/game/homestead/gear', { gearCode, useFind, qty, feedIds, selections }, homesteadQueued(opId, queued)),
   // 强化走概率:charm 带护符只降一级而不是归零;返回体里带 enhance 一手战果
   enhanceGear: (gearId, charm, opId, materials = [], minProtectLevel = 0, queued) =>
     request.post(
@@ -536,7 +551,8 @@ export const homesteadApi = {
   // 升品:同家族两件同品质垫子喂给基底,上限 EPIC
   ascendGear: (gearId, materialIds, opId) => request.post('/game/homestead/gear/ascend', { gearId, materialIds }, homesteadOp(opId)),
   // 合并同格两件材质版(主材版 + 特产版 → 第三件独立蓝本),确定性即时完成
-  mergeGear: (gearId, withGearId, opId) => request.post('/game/homestead/gear/merge', { gearId, withGearId }, homesteadOp(opId)),
+  mergeGear: (gearId, withGearId, opId, blueprintCode, queued) =>
+    request.post('/game/homestead/gear/merge', { gearId, withGearId, blueprintCode }, homesteadQueued(opId, queued)),
   dismantleGear: (gearId, opId, queued) => request.post('/game/homestead/gear/dismantle', { gearId }, homesteadQueued(opId, queued)),
   // 卖出:按阶层 × 品质 × 强化折铜板(价格由 /state 的 sellPrice 下发)
   sellGear: (gearId, opId) => request.post('/game/homestead/gear/sell', { gearId }, homesteadOp(opId)),
@@ -569,7 +585,8 @@ export const homesteadApi = {
   createLoadout: (opId) => request.post('/game/homestead/loadout/create', {}, homesteadOp(opId)),
   // 全部属性快照(只读):skill 留空只折全局加成
   stats: (skill) => request.get('/game/homestead/stats', { params: skill ? { skill } : undefined }),
-  startExpedition: (regionCode, opId) => request.post('/game/homestead/expedition/start', { regionCode }, homesteadOp(opId)),
+  startExpedition: (regionCode, opId, fieldItem) =>
+    request.post('/game/homestead/expedition/start', { regionCode, ...(fieldItem ? { fieldItem } : {}) }, homesteadOp(opId)),
   // 兑换可一次换多份,积分合计在服务端一次结算
   exchange: (shopCode, qty, opId) => request.post('/game/homestead/shop/exchange', { shopCode, qty: qty || 1 }, homesteadOp(opId)),
   building: (buildingCode, opId, expectedLevel, useFind) =>

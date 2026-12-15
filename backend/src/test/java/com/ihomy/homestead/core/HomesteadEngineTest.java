@@ -37,6 +37,34 @@ class HomesteadEngineTest {
     }
 
     @Test
+    void eightHoursOfFishingTradeCatchForLessWearOnTheSameBracer() {
+        var catalog = CONTENT.crafting();
+        var action = CONTENT.action("G2_FISHING_T4_MAIN");
+        var reel = catalog.resolve(CONTENT.gear("REEL_FAST"), null, 4, Map.of());
+        var guard = catalog.resolve(CONTENT.gear("WATER_GUARD"), null, 4, Map.of());
+        var bracer = catalog.merge(CONTENT.gear("WATER_WRAP"), reel, guard);
+        for (String stance : List.of("REEL", "GUARD")) {
+            var spec = bracer.withStance(stance);
+            var worn = new HomesteadBonus.WornGear("WATER_WRAP", "COMMON", 0, List.of(), "", 0, List.of(), spec);
+            var bonus = HomesteadBonus.resolve(CONTENT, action, 4, 4, List.of(worn), Map.of(), java.util.Set.of());
+            var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 37, 0, 0, 0,
+                    T0, T0 + 8 * 3_600_000L, Map.of(), bonus, List.of(), 86_400_000L, 7L), CONTENT);
+            int guardBp = spec.activeEffects().stream().filter(e -> EffectKind.WEAR_GUARD.equals(e.kind()))
+                    .mapToInt(e -> e.bp()).max().orElse(0);
+            int wear = HomesteadEnhance.guardedWear(0, result.completions(), guardBp);
+            int online = 0;
+            for (int seq = 0; seq < result.completions(); seq++) online += HomesteadEnhance.guardedWear(seq, 1, guardBp);
+            assertEquals(wear, online, "对账频率不能改变护线成本");
+            var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
+            boolean fast = stance.equals("REEL");
+            assertEquals(fast ? 16988L : 16776L, result.gained().get("SILVER_FISH"));
+            assertTrue(result.consumed().isEmpty());
+            assertEquals(fast ? 3 : 4, after.enhance());
+            assertEquals(fast ? 247 : 5355, after.wear());
+        }
+    }
+
+    @Test
     void gatherCompletesItemsAndKeepsRemainder() {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 1, 0, 0, 0, 0, 10_000, Map.of()), CONTENT);

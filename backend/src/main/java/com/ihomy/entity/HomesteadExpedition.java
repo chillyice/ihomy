@@ -19,11 +19,13 @@ public class HomesteadExpedition {
     private Long id;
     private Long userId;
     private String regionCode;
+    /** 出发时绑定的观星路线；普通探险为空。 */
+    private String starRoute;
     /** ACTIVE 在途 / DONE 已结算 */
     private String status;
     private LocalDateTime startedAt;
     private LocalDateTime endsAt;
-    /** 探险手记(结算后写入;在途为空) */
+    /** 在途保存出发装备与技能快照，完成后改存探险手记。 */
     private String report;
     private LocalDateTime createdAt;
 }

@@ -60,6 +60,8 @@
         <li>{{ $t('games.homestead.rules.play4') }}</li>
         <li>{{ $t('games.homestead.rules.play5') }}</li>
         <li>{{ $t('games.homestead.rules.play6') }}</li>
+        <li>{{ $t('games.homestead.rules.play7') }}</li>
+        <li>{{ $t('games.homestead.rules.play8') }}</li>
       </ul>
       <ul v-else-if="page === 1">
         <li>{{ $t('games.homestead.rules.skill1') }}</li>
@@ -101,6 +103,7 @@
           reportSteps,
           reportItems,
           reportGear,
+          reportBlueprints,
           openedRows,
           compact,
           power,
@@ -143,7 +146,7 @@
           <p class="hs-guide-head">
             <span class="hs-guide-icon" aria-hidden="true">
               <GearIcon v-if="gearArt.has(guide.code)" :code="guide.code" :fallback="guide.icon" />
-              <MaterialIcon v-else-if="materialArt[guide.code]" :code="guide.code" />
+              <MaterialIcon v-else-if="itemArt(guide.code)" :code="guide.code" />
               <span v-else class="hs-guide-glyph">{{ guide.icon }}</span>
             </span>
             <span class="hs-guide-kind">{{ $t('games.homestead.category.' + guide.category) }}</span>
@@ -322,6 +325,21 @@
               />
               <h2>{{ skillRows.find((row) => row.code === activeSkill)?.name }}</h2>
               <span>{{ $t('games.homestead.level', { n: skillRows.find((row) => row.code === activeSkill)?.level }) }}</span>
+              <button v-if="riverBenefits" type="button" class="hs-mini" @click="navigate('RIVER')">
+                {{ $t('games.homestead.tabRiver') }} · {{ riverBenefits }}
+              </button>
+              <button
+                v-if="skillRows.find((row) => row.code === activeSkill)?.kind === 'GATHER'"
+                type="button"
+                class="hs-mini"
+                @click="openTrail(activeSkill, 'book')"
+              >
+                {{ $t('games.homestead.tabTrail') }}
+                <template v-if="trailSpeeds[activeSkill]">
+                  · {{ $t('games.homestead.trailLink.speed', { n: bpToPercent(trailSpeeds[activeSkill]) }) }}</template
+                >
+                ↗
+              </button>
             </div>
             <div v-if="sections.length > 1" class="hs-work-choices">
               <button
@@ -339,9 +357,61 @@
               :item-name="itemName"
               @inspect="inspectItem"
               v-if="section === 'craft'"
+              :custom-craft="!!content?.production"
+              :focus="craftFocus"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear, craftGem, gemRows, research, researchGear, etaText, queueFull }"
+              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText, queueFull }"
+            />
+            <WorkshopPane
+              v-else-if="activeSkill === 'GEMCUTTING'"
+              :tools="[]"
+              :gear="[]"
+              v-bind="{ itemName, busy, craftGem, gemRows, etaText, queueFull }"
+              @inspect="inspectItem"
+            />
+            <template v-else-if="gatheringJobs.length">
+              <GatheringWork
+                v-bind="{
+                  jobs: gatheringJobs,
+                  rows: gatheringRows,
+                  itemName,
+                  busy,
+                  startAction,
+                  stopAction,
+                  enqueueAction,
+                  queueFull,
+                  snapshotTime,
+                }"
+                :level="skillRows.find((row) => row.code === activeSkill)?.level"
+                :account="user.userInfo?.id"
+                :materials="content?.production?.materials"
+                :requested-action="pendingWork"
+                :initial-runs="pendingRuns"
+                :initial-seq="pendingSeq"
+                :loadouts="loadoutRows"
+                @prepared="pendingWork = ''"
+                @inspect="inspectItem"
+              />
+              <details v-if="discoveryRows.length" class="hs-inspector">
+                <summary>{{ $t('games.homestead.remake.discoveries') }}</summary>
+                <p v-for="row in discoveryRows" :key="row.key">{{ itemName(row.item) }} · {{ row.points }} / {{ row.threshold }}</p>
+                <button
+                  class="hs-mini"
+                  type="button"
+                  :disabled="busy || !discoveryRows.some((row) => row.available)"
+                  @click="claimDiscoveries"
+                >
+                  {{ $t('games.homestead.remake.claim') }}
+                </button>
+              </details>
+            </template>
+            <FoodBatch
+              v-else-if="section === 'batch'"
+              :chains="foodChains"
+              :submit="foodBatch"
+              v-bind="{ itemName, actionMap, busy, queueFull, inventory, queueRows }"
+              @inspect="openChain"
             />
             <TextMode
               v-else-if="textMode"
@@ -374,13 +444,33 @@
               }"
               @inspect="inspectItem"
             />
+            <StarRoutes
+              v-if="activeSkill === 'STARGAZING'"
+              :routes="content?.starRoutes || []"
+              :progress="starProgress"
+              :read="readStars"
+              :visit="visitStars"
+              v-bind="{ busy, itemName, skillName, expedition }"
+            />
           </template>
           <template v-else-if="pane === 'ENHANCE'">
             <h2 class="hs-work-heading">
               <img v-if="!textMode" class="hs-heading-art" :src="skillArt.ENHANCE" alt="" width="44" height="44" />
-              {{ $t('games.homestead.gear.enhance') }}
+              {{ skillName('ENHANCE') }}
             </h2>
+            <div class="hs-work-choices">
+              <button
+                v-for="mode in ['enhance', 'salvage']"
+                :key="mode"
+                class="hs-filter-chip"
+                :aria-pressed="serviceMode === mode"
+                @click="serviceMode = mode"
+              >
+                {{ $t('games.homestead.remake.' + mode) }}
+              </button>
+            </div>
             <WorkshopPane
+              v-if="serviceMode !== 'salvage'"
               :item-name="itemName"
               @inspect="inspectItem"
               enhancing
@@ -402,10 +492,48 @@
                 serviceEtaText,
               }"
             />
+            <template v-else>
+              <label class="hs-recipe-line"
+                >{{ $t('games.homestead.remake.chooseGear') }}
+                <select v-model="salvageId">
+                  <option :value="null">—</option>
+                  <option v-for="row in salvageGear" :key="row.id" :value="row.id">
+                    {{ row.name }} +{{ row.enhance }} · #{{ row.id }}
+                  </option>
+                </select>
+                <button
+                  class="hs-mini"
+                  type="button"
+                  :disabled="busy || !salvageGear.some((row) => row.id === salvageId)"
+                  @click="dismantleGear(salvageGear.find((row) => row.id === salvageId))"
+                >
+                  {{ $t('games.homestead.remake.salvage') }}
+                </button>
+              </label>
+              <WorkPane
+                :action-rows="salvageRows"
+                :loadouts="loadoutRows"
+                picker
+                v-bind="{ busy, startAction, stopAction, enqueueAction, queueFull, snapshotTime }"
+                @inspect="inspectItem"
+              />
+            </template>
           </template>
+          <div v-if="pane === 'TRADE'" class="hs-work-choices">
+            <button
+              v-for="mode in ['TRADE', 'CONVERT']"
+              :key="mode"
+              class="hs-filter-chip"
+              :aria-pressed="marketMode === mode"
+              @click="changeMarketMode(mode)"
+            >
+              {{ $t('games.homestead.remake.' + mode) }}
+            </button>
+          </div>
           <BagPane
-            v-else-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
-            :service-mode="pane === 'BAG' ? '' : pane"
+            v-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
+            :key="pane + marketMode"
+            :service-mode="pane === 'BAG' ? '' : marketMode"
             :service-art="!textMode && pane !== 'BAG' ? skillArt[pane] : undefined"
             :tool-rows="ownedTools"
             :gear-rows="gearInstRows"
@@ -430,9 +558,50 @@
               serviceEtaText,
             }"
             v-model:qty-value="qtyValue"
+            @cargo="openCargo"
+            @swap-target="
+              (target) => {
+                if (qtyPanel) qtyPanel.targetItemCode = target
+              }
+            "
             @inspect="inspectItem"
           />
-          <CodexPane v-else-if="pane === 'CODEX'" :entries="codex" @inspect="inspectItem" />
+          <TrailPane
+            v-else-if="pane === 'TRAIL'"
+            :key="trailFocus.key"
+            :initial-skill="trailFocus.skill"
+            :initial-tab="trailFocus.tab"
+            :initial-tier="trailFocus.tab === 'pack' ? trailFocus.step : undefined"
+            :initial-chapter="trailFocus.tab === 'book' ? trailFocus.step : undefined"
+            :gear-name="(code) => pickName(gearMap[code], locale) || code"
+            :stat-name="(code) => t(statKey(code))"
+            :monster-name="(code) => pickName(actionMap[code]?.battle, locale) || code"
+            v-bind="{ busy, inventory, itemName, skillName, visitTrail, trailRevision, textMode }"
+            @inspect="inspectItem"
+            @chain="openChain"
+            @work="openTrailWork"
+            @hunt="goQuest({ type: 'HUNT', action: $event, runs: 1 })"
+            @gear="navigate('GEAR')"
+            @blueprint="openTrailBlueprint"
+          />
+          <RiverPane
+            v-else-if="pane === 'RIVER'"
+            :initial-cargo="cargoItem"
+            v-bind="{ busy, inventory, itemName, skillName, visitRiver, riverRevision, snapshotTime, textMode }"
+            @inspect="inspectItem"
+            @chain="openChain"
+          />
+          <template v-else-if="pane === 'CODEX'">
+            <BlueprintBook
+              :gear="gearInstRows"
+              :initial-blueprint="bookFocus"
+              @trail="(skill, step) => openTrail(skill, 'book', step)"
+              :merge="mergeBlueprint"
+              v-bind="{ busy, itemName, gearMap, skillName, snapshotTime, coins, inventory, queueFull }"
+              @craft="openBlueprintCraft"
+            />
+            <CodexPane :entries="codex" @inspect="inspectItem" />
+          </template>
           <ChainPane
             v-else-if="pane === 'CHAIN'"
             v-model:focus="chainCode"
@@ -440,9 +609,11 @@
             :entries="codex"
             @inspect="inspectItem"
             @jump="jumpFromChain"
+            @craft-gear="openBlueprintCraft"
           />
           <GearPane
             v-else-if="pane === 'GEAR'"
+            @trail="openTrail($event, 'pack')"
             :item-name="itemName"
             :attribute-summary="attributeSummary"
             :slot-name="slotName"
@@ -463,6 +634,7 @@
               compact,
               confirmAscend,
               confirmMerge,
+              changeStance,
               craftWorkHand,
               crownMeta,
               crownSet,
@@ -612,6 +784,8 @@
             :initial-target="pendingDuel"
             :initial-runs="pendingRuns"
             :initial-seq="pendingSeq"
+            :trail-supply="trailSupply"
+            @trail="openTrail($event || trailSupply?.skill, 'pack')"
             @prepared="pendingDuel = ''"
             v-bind="{
               campaign,
@@ -641,6 +815,9 @@
           <YardPane v-else-if="pane === 'YARD'" v-bind="{ buildingRows, busy, upgradeBuilding, itemName }" @inspect="inspectItem" />
           <ApprenticePane
             v-else-if="pane === 'APPRENTICE'"
+            :jobs="content?.production?.gatheringJobs || []"
+            :skills="skillRows"
+            @assign="assignApprentice"
             :apprentice="apprentice"
             :busy="busy"
             :skill-name="skillName"
@@ -678,18 +855,23 @@ import GameShell from '@/components/games/GameShell.vue'
 import TextMode from '@/components/games/TextMode.vue'
 import TextPrompt from './homestead/TextPrompt.vue'
 import { useHomestead } from './homestead/useHomestead.js'
+import { statKey } from '@/utils/games/homesteadStats.js'
 import SkillRail from './homestead/SkillRail.vue'
 import IdlePanel from './homestead/IdlePanel.vue'
 import { skillArt } from './homestead/skillArt.js'
 import GearIcon from './homestead/GearIcon.vue'
 import MaterialIcon from './homestead/MaterialIcon.vue'
 import { gearArt } from './homestead/gearArt'
-import { materialArt } from './homestead/materialArt'
+import { itemArt } from './homestead/productionArt'
 import WorkPane from './homestead/WorkPane.vue'
 import BagPane from './homestead/BagPane.vue'
 import CodexPane from './homestead/CodexPane.vue'
 import ChainPane from './homestead/ChainPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
+import GatheringWork from './homestead/GatheringWork.vue'
+import FoodBatch from './homestead/FoodBatch.vue'
+import StarRoutes from './homestead/StarRoutes.vue'
+import BlueprintBook from './homestead/BlueprintBook.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
 import { provideCharacter } from './homestead/characterProfile'
@@ -697,20 +879,49 @@ import GearPane from './homestead/GearPane.vue'
 import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
-import ExplorePane from './homestead/ExplorePane.vue'
-import QuestPane from './homestead/QuestPane.vue'
 import YardPane from './homestead/YardPane.vue'
-import ApprenticePane from './homestead/ApprenticePane.vue'
 import WeeklyPane from './homestead/WeeklyPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+
+const ExplorePane = defineAsyncComponent(() => import('./homestead/ExplorePane.vue'))
+const QuestPane = defineAsyncComponent(() => import('./homestead/QuestPane.vue'))
+const ApprenticePane = defineAsyncComponent(() => import('./homestead/ApprenticePane.vue'))
+const RiverPane = defineAsyncComponent(() => import('./homestead/RiverPane.vue'))
+const TrailPane = defineAsyncComponent(() => import('./homestead/TrailPane.vue'))
+const trailFocus = ref({ key: 0 })
+const bookFocus = ref('')
+function openTrail(skill, tab, step) {
+  navigate('TRAIL')
+  trailFocus.value = { key: trailFocus.value.key + 1, skill, tab, step }
+}
+function openTrailWork(skill) {
+  navigate(skill)
+  section.value = 'work'
+}
+function openTrailBlueprint(code) {
+  navigate('CODEX')
+  bookFocus.value = code
+}
+const cargoItem = ref('')
+function openCargo(code) {
+  navigate('RIVER')
+  cargoItem.value = code
+}
 
 const {
   attributeSummary,
   snapshotTime,
+  visitRiver,
+  visitTrail,
+  trailSpeeds,
+  trailSupply,
+  trailRevision,
+  riverRevision,
+  riverBenefits,
   campaign,
   professions,
   dungeons,
@@ -751,6 +962,19 @@ const {
   busy,
   pane,
   selectedSkill,
+  gatheringJobs,
+  gatheringRows,
+  discoveryRows,
+  claimDiscoveries,
+  foodBatch,
+  salvageRows,
+  starProgress,
+  readStars,
+  visitStars,
+  mergeBlueprint,
+  changeStance,
+  inventory,
+  assignApprentice,
   filterFamily,
   filterSchool,
   offlineOpen,
@@ -880,6 +1104,7 @@ const {
   reportSteps,
   reportItems,
   reportGear,
+  reportBlueprints,
   openedRows,
   offlineTime,
   offlineItemRows,
@@ -1012,7 +1237,7 @@ const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill 
 /** 服务页(换物/换钱)也露出本门助手工具:没制作时显示待制作,制作了显示阶位与加成 */
 const serviceTool = computed(() => {
   if (!['CONVERT', 'TRADE'].includes(pane.value)) return null
-  return toolRows.value.find((row) => row.skill === pane.value) || null
+  return toolRows.value.find((row) => row.skill === marketMode.value) || toolRows.value.find((row) => row.skill === 'TRADE') || null
 })
 /** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条;
  * 队头是战斗任务时没有「正在做」的动作码,队头也要列出来(标待开打),否则玩家看不到它在排。 */
@@ -1025,6 +1250,24 @@ const pendingBattle = computed(() => (queueRows.value?.[0]?.battle && !currentAc
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
 const section = ref('work')
+const craftFocus = ref('')
+const marketMode = ref('TRADE')
+const serviceMode = ref('enhance')
+const salvageId = ref(null)
+const salvageGear = computed(() =>
+  gearInstRows.value.filter((row) => !row.wornSlot && !row.locked && !row.pending && !row.reservedForMerge),
+)
+const foodChains = computed(() => (content.value?.production?.foodChains || []).filter((row) => row.skill === activeSkill.value))
+function changeMarketMode(mode) {
+  marketMode.value = mode
+  qtyPanel.value = null
+}
+async function openBlueprintCraft(entry) {
+  navigate(entry.workshop)
+  await nextTick()
+  section.value = 'craft'
+  craftFocus.value = entry.output
+}
 /** 从任务板「前往」跳到战斗页时,让战斗页先选上这张地图 */
 const focusMap = ref('')
 const focusProfession = ref('')
@@ -1047,6 +1290,7 @@ watch(
 )
 const sections = computed(() => {
   const parts = [{ key: 'work', name: t('games.homestead.tabWork') }]
+  if (foodChains.value.length) parts.push({ key: 'batch', name: t('games.homestead.remake.batch') })
   if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts
@@ -1078,8 +1322,15 @@ watch(
 function prepareVillageWork(row) {
   pendingRuns.value = 0
   pendingSeq.value += 1
-  navigate(row.skill)
-  pendingWork.value = row.code
+  openWorkAction(row.skill, row.code)
+}
+function openWorkAction(skill, action) {
+  const production = content.value?.production
+  const legacy = production?.legacyFood?.find((row) => row.legacyAction === action)
+  const resolved = production?.workAliases?.[action] || legacy?.action || production?.legacyGather?.[action] || action
+  navigate(actionMap.value[resolved]?.skill || legacy?.station || skill)
+  section.value = 'work'
+  pendingWork.value = resolved
 }
 /** 任务「前往」:打开对应工作并预填还能执行的次数,由玩家自己点「开始」或「加入队列」 */
 function goQuest(row) {
@@ -1094,8 +1345,7 @@ function goQuest(row) {
     return
   }
   pendingDuel.value = ''
-  navigate(row.skill)
-  pendingWork.value = row.action
+  openWorkAction(row.skill, row.action)
 }
 /** 文字行点击:技能行与任务「前往」要动页签,放在页面处理;其余操作仍在 composable 里 */
 function pickText(action) {
@@ -1112,14 +1362,21 @@ function pickText(action) {
   onTextPick(action)
 }
 function navigate(code) {
+  bookFocus.value = ''
+  cargoItem.value = ''
+  craftFocus.value = ''
   pendingWork.value = ''
   qtyPanel.value = null
   focusProfession.value = ''
   if (code.startsWith('PROF:')) {
     focusProfession.value = code.slice(5)
     pane.value = 'DUNGEON'
-  } else if (['CONVERT', 'TRADE', 'ENHANCE'].includes(code)) {
-    pane.value = code
+  } else if (['CONVERT', 'TRADE'].includes(code)) {
+    changeMarketMode(code)
+    pane.value = 'TRADE'
+  } else if (['SALVAGE', 'ENHANCE'].includes(code)) {
+    serviceMode.value = code === 'SALVAGE' ? 'salvage' : 'enhance'
+    pane.value = 'ENHANCE'
   } else if (skillRows.value.some((s) => s.code === code)) {
     selectedSkill.value = code
     pane.value = 'WORK'
@@ -1128,7 +1385,7 @@ function navigate(code) {
 /** 「进入游戏」:落到正在工作的功能页,空闲时进工作页 */
 function enterGame() {
   if (currentAction.value) {
-    navigate(currentAction.value.skill)
+    openWorkAction(currentAction.value.skill, currentAction.value.code)
     return
   }
   const kind = serviceJob.value?.kind
@@ -1152,7 +1409,9 @@ function guideJump(target) {
     return
   }
   guideCode.value = ''
-  navigate(target.code)
+  if (target.type === 'trail') return openTrail(target.skill, target.tab, target.step)
+  if (target.action) openWorkAction(target.code, target.action)
+  else navigate(target.code)
 }
 /** 物品详情 → 工料谱:关掉详情,把当前物品带过去当起点 */
 function openChain(code) {
@@ -1163,7 +1422,7 @@ function openChain(code) {
 }
 /** 工料谱里点工序:跳到那门手艺的工作页,链路焦点保留 */
 function jumpFromChain(target) {
-  if (target?.code) navigate(target.code)
+  if (target?.code) guideJump(target)
 }
 /** 从装备详情打开强化页并选中这件装备。 */
 function openGearEnhance(gearId) {
@@ -1283,6 +1542,7 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-work-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 12px;
   margin: 8px 0 2px;

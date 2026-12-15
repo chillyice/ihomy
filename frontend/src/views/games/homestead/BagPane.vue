@@ -60,6 +60,14 @@
     <div v-if="item && !serviceMode" class="hs-inspector">
       <h3>{{ item.name }}</h3>
       <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
+      <button
+        v-if="/^P2_\w+_T[1-9]_(CARE|FIELD|WORK)_ITEM$/.test(item.code)"
+        type="button"
+        class="hs-mini"
+        @click="$emit('cargo', item.code)"
+      >
+        {{ $t('games.homestead.river.shipHere') }}
+      </button>
       <p v-if="!serviceMode && item.price > 0">{{ $t('games.homestead.sellPrice', { n: compact(item.price) }) }}</p>
       <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
       <FindRedemption
@@ -78,10 +86,10 @@
           {{ $t('games.homestead.use') }}
         </button>
         <button
-          v-if="serviceMode !== 'TRADE' && item.conversionRateBp > 0"
+          v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
           type="button"
           class="hs-mini"
-          :disabled="busy || coins < item.swapFee"
+          :disabled="busy || item.directedSwap.every((offer) => coins < offer.coins)"
           @click="openQty(item, 'CONVERT')"
         >
           {{ $t(modeLabel('CONVERT')) }}
@@ -96,28 +104,24 @@
           {{ $t(modeLabel('TRADE')) }}
         </button>
       </div>
-      <template v-if="shownMode === 'CONVERT'">
-        <p>
-          {{
-            $t('games.homestead.services.conversionHint', {
-              tier: item.tier,
-              rate: item.conversionRateBp / 100,
-              fee: compact(item.swapFee),
-            })
-          }}
-        </p>
-        <details>
-          <summary>{{ $t('games.homestead.services.pool', { n: item.swapNames.length }) }}</summary>
-          <p>{{ item.swapNames.join($t('games.homestead.services.separator')) }}</p>
-        </details>
-      </template>
-      <p v-else-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
+      <p v-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
       <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+        <template v-if="qtyPanel.mode === 'CONVERT'">
+          <label class="hs-recipe-line">
+            {{ $t('games.homestead.remake.swapTarget') }}
+            <select :value="qtyPanel.targetItemCode" @change="pickSwapTarget($event.target.value)">
+              <option v-for="offer in item.directedSwap" :key="offer.targetItemCode" :value="offer.targetItemCode">
+                {{ offer.name }} ×{{ offer.targetQty }}
+              </option>
+            </select>
+          </label>
+          <p v-if="swapOffer" class="hs-item-buff">{{ swapQuote }}</p>
+        </template>
         <QtyPicker
           :model-value="qtyValue"
           @update:model-value="$emit('update:qtyValue', $event)"
           :max="qtyMax"
-          :unit-price="qtyPanel.mode === 'SELL' ? item.price : qtyPanel.mode === 'CONVERT' ? item.swapFee : 0"
+          :unit-price="qtyPanel.mode === 'SELL' ? item.price : swapOffer?.coins || 0"
           :unit="$t('games.homestead.coins')"
           :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
         />
@@ -156,10 +160,10 @@
         <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
         <div class="hs-item-acts">
           <button
-            v-if="serviceMode !== 'TRADE' && item.conversionRateBp > 0"
+            v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
             type="button"
             class="hs-mini"
-            :disabled="busy || coins < item.swapFee"
+            :disabled="busy || item.directedSwap.every((offer) => coins < offer.coins)"
             @click="openQty(item, 'CONVERT')"
           >
             {{ $t(modeLabel('CONVERT')) }}
@@ -174,28 +178,24 @@
             {{ $t(modeLabel('TRADE')) }}
           </button>
         </div>
-        <template v-if="shownMode === 'CONVERT'">
-          <p>
-            {{
-              $t('games.homestead.services.conversionHint', {
-                tier: item.tier,
-                rate: item.conversionRateBp / 100,
-                fee: compact(item.swapFee),
-              })
-            }}
-          </p>
-          <details>
-            <summary>{{ $t('games.homestead.services.pool', { n: item.swapNames.length }) }}</summary>
-            <p>{{ item.swapNames.join($t('games.homestead.services.separator')) }}</p>
-          </details>
-        </template>
-        <p v-else-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
+        <p v-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
         <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+          <template v-if="qtyPanel.mode === 'CONVERT'">
+            <label class="hs-recipe-line">
+              {{ $t('games.homestead.remake.swapTarget') }}
+              <select :value="qtyPanel.targetItemCode" @change="pickSwapTarget($event.target.value)">
+                <option v-for="offer in item.directedSwap" :key="offer.targetItemCode" :value="offer.targetItemCode">
+                  {{ offer.name }} ×{{ offer.targetQty }}
+                </option>
+              </select>
+            </label>
+            <p v-if="swapOffer" class="hs-item-buff">{{ swapQuote }}</p>
+          </template>
           <QtyPicker
             :model-value="qtyValue"
             @update:model-value="$emit('update:qtyValue', $event)"
             :max="qtyMax"
-            :unit-price="qtyPanel.mode === 'CONVERT' ? item.swapFee : 0"
+            :unit-price="swapOffer?.coins || 0"
             :unit="$t('games.homestead.coins')"
             :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
           />
@@ -257,7 +257,7 @@ const { t } = useI18n()
 const selected = ref('')
 // 换物/换钱选中物品就弹详情弹窗;页内只留虚线选物区和空闲提示卡
 const serviceOpen = ref(false)
-const emit = defineEmits(['update:qtyValue', 'inspect'])
+const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo'])
 const props = defineProps({
   bagGroups: null,
   busy: null,
@@ -285,9 +285,11 @@ const props = defineProps({
 })
 const visibleGroups = computed(() => {
   if (!props.serviceMode) return props.bagGroups
-  const rate = props.serviceMode === 'CONVERT' ? 'conversionRateBp' : 'bargainRateBp'
   return props.bagGroups
-    .map((group) => ({ ...group, rows: group.rows.filter((row) => row[rate] > 0) }))
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter((row) => (props.serviceMode === 'CONVERT' ? row.directedSwap?.length : row.bargainRateBp > 0)),
+    }))
     .filter((group) => group.rows.length)
 })
 const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
@@ -296,6 +298,24 @@ const item = computed(
   () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
 )
 const pickCount = computed(() => rows.value.length)
+const swapOffer = computed(() =>
+  props.qtyPanel?.mode === 'CONVERT'
+    ? item.value?.directedSwap?.find((offer) => offer.targetItemCode === props.qtyPanel.targetItemCode)
+    : undefined,
+)
+const swapQuote = computed(() =>
+  swapOffer.value
+    ? t(swapOffer.value.legacy ? 'games.homestead.remake.reclaimQuote' : 'games.homestead.remake.swapQuote', {
+        source: props.compact(swapOffer.value.sourceQty),
+        target: props.compact(swapOffer.value.targetQty),
+        coins: props.compact(swapOffer.value.coins),
+      })
+    : '',
+)
+function pickSwapTarget(target) {
+  emit('swap-target', target)
+  emit('update:qtyValue', 1)
+}
 const pickerGroups = computed(() =>
   visibleGroups.value.map((group) => ({
     key: group.category,
