@@ -18,7 +18,7 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 
 @contextmanager
-def mounted_fixture(source, base=None):
+def mounted_fixture(source, base=None, *, real_scene=False):
     """Source is an ES module that mounts into #app. Pass base to reuse running Vite."""
     with tempfile.TemporaryDirectory(prefix="homestead-ui-", dir=FRONTEND) as folder:
         if hasattr(sys.stdout, "reconfigure"):
@@ -41,10 +41,12 @@ def mounted_fixture(source, base=None):
                 (fixture / "vite.config.mjs").write_text("""
 import vue from '@vitejs/plugin-vue'
 const dir = """ + folder_url + r"""
+const realScene = """ + json.dumps(real_scene) + r"""
 export default {
   plugins: [{
     name: 'homestead-fixture-art', enforce: 'pre',
     load(id) {
+      if (realScene) return
       if (/\/(gearArt|materialArt)\.js$/.test(id)) return 'export const gearArt = new Map(), materialArt = {}, fieldArt = {}, observationArt = {}'
       if (/\/(HomesteadCharacter|CharacterEditor)\.vue$/.test(id)) return '<template><span /></template>'
     },
@@ -52,7 +54,7 @@ export default {
   resolve: { alias: [{ find: /^@[/]api$/, replacement: dir + '/api.js' }, { find: '@', replacement: """ + src_url + """ }] },
   cacheDir: dir + '/cache',
   server: { hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, include: ['vue', 'vue-i18n'] },
+  optimizeDeps: { noDiscovery: true, include: realScene ? ['vue', 'vue-i18n', 'element-plus'] : ['vue', 'vue-i18n'] },
 }
 """, encoding="utf-8")
                 with socket.socket() as sock:

@@ -20,16 +20,17 @@
         <i :style="wildScene(Math.floor(wild.id / 4))"></i>
       </div>
       <div class="bs-player">
-        <HomesteadCharacter
-          v-if="!wild || !textMode"
-          :key="strike"
-          class="bs-character"
-          :tiles="battleTiles"
-          :attack="weapon"
-          :clip="strike && !finished ? combatActions[weapon] : undefined"
-          :paused="!playing"
-          :duration="650"
-        />
+        <div v-if="!textMode" :key="strike" class="bs-character" :data-motion="motion?.name">
+          <HomesteadCharacter
+            class="bs-figure"
+            :tiles="battleTiles"
+            :attack="weapon"
+            :clip="motion?.clip"
+            :paused="motionPaused"
+            :duration="motion?.duration || 650"
+          />
+          <CombatCueArt v-if="motion && motion.name !== 'ATTACK'" :motion="motion" :near-lead="nearLead" :paused="motionPaused" />
+        </div>
         <BattleBar
           tone="you"
           :name="$t('games.homestead.battle.you')"
@@ -147,18 +148,20 @@
   </section>
 </template>
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFoes, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import { characterKey } from './characterProfile'
-import { combatActions } from './characterActions'
+import CombatCueArt from './CombatCueArt.vue'
+import { combatCues } from './characterCombatTimeline'
 import BattleBar from './BattleBar.vue'
 import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
 import { wildPortrait, wildScene } from './wildArt'
 import { useWildBattle } from './wildBattleMessages'
+import { useBattleAudio } from './useHomesteadAudio'
 
 const props = defineProps({
   battle: Object,
@@ -184,6 +187,7 @@ let timer = null
 let doneId = ''
 
 const wave = computed(() => waves.value[cursor.wave] || null)
+const audio = useBattleAudio(wave, finished)
 const wild = computed(() => describe(wave.value))
 const wildMask = computed(() => wave.value?.wild?.pulses?.[cursor.step] || 0)
 const frames = computed(() => waveFrames(wave.value, props.table))
@@ -204,6 +208,12 @@ const weapon = computed(() => {
   return hand?.attackType || 'UNARMED'
 })
 const strike = ref(0)
+const motion = shallowRef()
+const nearLead = computed(() => battleTiles.value.some((tile) => tile.code === 'OFF_HAND' && tile.active))
+const cues = computed(() =>
+  combatCues(frames.value, props.table, weapon.value, wave.value?.wild, cursor.wave === waves.value.length - 1, nearLead.value),
+)
+let finishTimer = null
 const shown = current
 // 双方各自连续读条:段由回放帧给出(施法开始 → 动作完成 → 下一个触发),开场从 0 读起
 const bars = computed(() => current.value?.bars || waveStartBars(wave.value))
@@ -241,6 +251,7 @@ const tone = computed(() => {
   return 'hit'
 })
 const detailOpen = ref(false)
+const motionPaused = computed(() => detailOpen.value || (!playing.value && !finished.value))
 const detail = ref('LOG')
 const detailPage = ref(1)
 let resumeAfterDetails = false
@@ -374,17 +385,25 @@ function clearTimer() {
   timer = null
 }
 
+function pose(cue) {
+  motion.value = cue
+  strike.value++
+}
+
+function resetMotion() {
+  clearTimeout(finishTimer)
+  finishTimer = null
+  motion.value = undefined
+  strike.value = 0
+}
+
 /** 开始播放第 index 帧:要先读条的就停在 cast,即时结算的直接落到 settle */
 function beginFrame(index) {
   cursor.step = index
   const frame = frames.value[index]
-  if (
-    frame.actor === 0 &&
-    (frame.kind === EVENT_KIND.BASIC ||
-      (frame.kind === EVENT_KIND.SKILL && (!props.table?.get(frame.skill) || props.table.get(frame.skill).type === 'ATTACK')))
-  )
-    strike.value++
-  schedule(frameDuration(frames.value[index], frames.value[index + 1]))
+  audio?.combat(frame, props.table?.get(frame.skill), wave.value?.wild?.pulses?.[index] || 0, weapon.value, wave.value?.wild?.style)
+  if (!props.textMode && cues.value[index]) pose(cues.value[index])
+  schedule(frameDuration(frame, frames.value[index + 1]))
 }
 
 function tick() {
@@ -396,7 +415,7 @@ function tick() {
     return
   }
   if (cursor.wave + 1 < waves.value.length) {
-    strike.value = 0
+    resetMotion()
     cursor.wave++
     cursor.step = -1
     schedule(frames.value[0]?.atMs || 0)
@@ -409,6 +428,9 @@ function finish() {
   clearTimer()
   playing.value = false
   finished.value = true
+  // 最后一击和结局可能同刻到达。收势只接在角色动作后，不推迟结算、下一轮或 done。
+  const last = motion.value
+  if (last?.finish) finishTimer = setTimeout(() => pose(last.finish), last.duration)
   if (props.battle?.id && props.battle.id !== doneId) {
     doneId = props.battle.id
     emit('done', props.battle.id)
@@ -431,7 +453,7 @@ function restart() {
   clearTimer()
   detailOpen.value = false
   resumeAfterDetails = false
-  strike.value = 0
+  resetMotion()
   cursor.wave = 0
   cursor.step = -1
   finished.value = !waves.value.length
@@ -464,15 +486,24 @@ watch(
   },
 )
 onMounted(restart)
-onBeforeUnmount(clearTimer)
+onBeforeUnmount(() => {
+  clearTimer()
+  resetMotion()
+})
 </script>
 <style scoped>
 .bs-player {
   min-width: 0;
 }
 .bs-character {
-  width: min(100%, 112px);
+  position: relative;
+  width: min(100%, 158px);
+  aspect-ratio: 655 / 555;
   margin-inline: auto;
+}
+.bs-character .bs-figure {
+  width: 100%;
+  height: 100%;
 }
 .bs-stage {
   --bs-mp: #5b7fb9;
@@ -616,6 +647,9 @@ onBeforeUnmount(clearTimer)
   .bs-stage {
     gap: 4px;
   }
+  .bs-character {
+    width: min(100%, 104px);
+  }
   .bs-arena {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 6px;
@@ -727,6 +761,7 @@ onBeforeUnmount(clearTimer)
 }
 .bs-illustrated .bs-character {
   width: 100%;
+  aspect-ratio: auto;
   filter: drop-shadow(0 2px 2px var(--color-card));
 }
 .bs-opponent {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { combatActions, workActions, workImpactPoints } from './characterActions'
+import { combatActions, idleEquipped, idleGesture, workActions, workImpactPoints } from './characterActions'
 import { actionFrames, arms, stageGrip } from './characterRig'
 
 // Evaluate the actual keyframe transforms in their SVG nesting order.
@@ -84,4 +84,60 @@ it('raises the axe outside the head and keeps its cutting edge visible throughou
     expect(stagePoint(transforms, false, tooth)[0]).toBeGreaterThan(headRight)
     expect(stagePoint(transforms, false, heel)[0]).toBeGreaterThan(headRight)
   }
+})
+
+// Coordinates in the local tool drawing (including art scale) and the painted work surface.
+it.each([
+  ['FARM', [41 * 1.75, -21 * 1.75], [346, 434]],
+  ['FORAGE', [70, -42], [375, 417]],
+  ['RANCH', [44, 11], [350, 361]],
+  ['FISHING', [126, -98], [473, 290]],
+  ['COOKING', [35, 57.4], [360, 398]],
+  ['BREWING', [58, -21], [373, 307]],
+  ['ALCHEMY', [35, 76], [344, 411]],
+  ['TRADE', [31, 0], [359, 317]],
+  ['CRAFT', [61, 26], [398, 369]],
+  ['ENHANCE', [89, -6], [368, 404]],
+  ['STARGAZING', [154, 0], [417, 173]],
+  ['GEMCUTTING', [56, 0], [363, 371]],
+  ['SEWING', [-12, 16], [283, 352]],
+])('keeps the %s tip in frame and hits its work surface', (skill, tip, contact) => {
+  const clip = workActions[skill]
+  const frames = actionFrames(clip, false, false)
+  const hit = frames.find((frame) => Math.abs(frame.offset - 0.58) < 1e-8)
+  expect(distance(stagePoint(hit.transforms, false, tip), contact)).toBeLessThan(1)
+  for (const { transforms } of frames) {
+    const [x, y] = stagePoint(transforms, false, tip)
+    expect(x > 210 && x < 530 && y > 0 && y < 520).toBe(true)
+    if (clip.supportStation) expect(distance(stagePoint(transforms, true), clip.supportStation)).toBeLessThan(0.01)
+  }
+})
+
+it.each(['FISHING', 'SEWING'])('keeps both ends of the %s thread attached', (name) => {
+  const clip = workActions[name]
+  for (const { transforms } of actionFrames(clip, false, false)) {
+    const start = stagePoint(transforms, false, clip.thread)
+    const [x, y, angle, scale] = transforms.thread.match(/-?\d+(?:\.\d+)?/g).map(Number)
+    expect(distance(start, [x, y])).toBeLessThan(0.01)
+    const [dx, dy] = turn([100 * scale, 0], [0, 0], angle)
+    const marker = transforms.marker.match(/-?\d+(?:\.\d+)?/g).map(Number)
+    expect(distance([x + dx, y + dy], marker)).toBeLessThan(0.01)
+  }
+})
+
+it('loops idle and work poses cleanly, and supports a held final pose for one-shot clips', () => {
+  for (const clip of [idleGesture, idleEquipped, ...Object.values(workActions)]) {
+    const frames = actionFrames(clip, false, !!clip.supportGrip)
+    expect(frames[0].transforms).toEqual(frames.at(-1).transforms)
+    expect(
+      frames.some((frame) => frame.transforms.neck !== frames[0].transforms.neck || frame.transforms.arm !== frames[0].transforms.arm),
+    ).toBe(true)
+  }
+  const keyframes = actionFrames(
+    { rest: { neck: 2 }, timing: [0.18, 0.44, 0.6, 0.85], neck: [5, 9, 10, 7], end: { neck: 6 } },
+    false,
+    false,
+  )
+  expect(keyframes.find(({ offset }) => offset === 0.44).transforms.neck).toBe('rotate(9deg)')
+  expect(keyframes.at(-1).transforms.neck).toBe('rotate(6deg)')
 })

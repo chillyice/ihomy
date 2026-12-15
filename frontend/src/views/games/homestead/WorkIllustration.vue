@@ -1,5 +1,5 @@
 <template>
-  <span v-if="motion" :key="skill" class="work-scene" :class="{ 'has-impact': workImpactPoints[skill] }">
+  <span v-if="motion" :key="skill" class="work-scene" :class="{ 'has-impact': !motion.sheet }">
     <HomesteadCharacter
       class="worker"
       :work-skill="skill"
@@ -11,6 +11,14 @@
     <span v-if="motion.sheet" class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
       <img :src="motion.sheet" :style="{ animationDuration: motion.period }" alt="" />
     </span>
+    <span
+      v-if="audio"
+      class="work-contact"
+      aria-hidden="true"
+      :style="contactStyle"
+      @animationstart="contact"
+      @animationiteration="contact"
+    />
   </span>
   <img v-else :src="skillArt[skill]" alt="" width="40" height="40" />
 </template>
@@ -18,51 +26,66 @@
 <script setup>
 import { computed } from 'vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
-import { workActions, workImpactPoints } from './characterActions'
+import { workActions } from './characterActions'
+import { useHomesteadAudio } from './useHomesteadAudio'
 import { skillArt } from './skillArt'
-import forage from '@/assets/games/homestead/work-forage.webp'
-import ranch from '@/assets/games/homestead/work-ranch.webp'
-import farm from '@/assets/games/homestead/work-farm.webp'
-import fishing from '@/assets/games/homestead/work-fishing.webp'
-import brewing from '@/assets/games/homestead/work-brewing.webp'
 import dairy from '@/assets/games/homestead/work-dairy.webp'
 import fishery from '@/assets/games/homestead/work-fishery.webp'
 import mill from '@/assets/games/homestead/work-mill.webp'
-import sewing from '@/assets/games/homestead/work-sewing.webp'
-import craft from '@/assets/games/homestead/work-craft.webp'
-import alchemy from '@/assets/games/homestead/work-alchemy.webp'
 import salvage from '@/assets/games/homestead/work-salvage.webp'
 import convert from '@/assets/games/homestead/work-convert.webp'
-import trade from '@/assets/games/homestead/work-trade.webp'
-import enhance from '@/assets/games/homestead/work-enhance.webp'
-import cooking from '@/assets/games/homestead/work-cooking.webp'
 
 const props = defineProps({ skill: { type: String, required: true }, paused: Boolean })
 const motions = {
   WOOD: { period: '1.6s' },
-  FORAGE: { sheet: forage, period: '2s' },
-  RANCH: { sheet: ranch, period: '2.4s' },
-  FARM: { sheet: farm, period: '2s' },
-  FISHING: { sheet: fishing, period: '2.4s' },
+  FORAGE: { period: '2s' },
+  RANCH: { period: '2.4s' },
+  FARM: { period: '2s' },
+  FISHING: { period: '2.4s' },
   STONE: { period: '1.4s' },
   SMITH: { period: '1.1s' },
-  COOKING: { sheet: cooking, period: '1.8s' },
-  BREWING: { sheet: brewing, period: '2.2s' },
+  COOKING: { period: '1.8s' },
+  BREWING: { period: '2.2s' },
   DAIRY: { sheet: dairy, period: '1.4s' },
   FISHERY: { sheet: fishery, period: '2s' },
   MILL: { sheet: mill, period: '1.8s' },
-  SEWING: { sheet: sewing, period: '1.4s' },
-  CRAFT: { sheet: craft, period: '1.6s' },
-  ALCHEMY: { sheet: alchemy, period: '2.4s' },
+  SEWING: { period: '1.4s' },
+  CRAFT: { period: '1.6s' },
+  ALCHEMY: { period: '2.4s' },
   SALVAGE: { sheet: salvage, period: '1.8s' },
   CONVERT: { sheet: convert, period: '2.4s' },
-  TRADE: { sheet: trade, period: '2.2s' },
-  ENHANCE: { sheet: enhance, period: '2s' },
+  TRADE: { period: '2.2s' },
+  ENHANCE: { period: '2s' },
+  STARGAZING: { period: '3.2s' },
+  GEMCUTTING: { period: '1.8s' },
 }
 const motion = computed(() => motions[props.skill])
+const audio = useHomesteadAudio()
+// 跟随人物动作周期，首个接触点之后每一轮只响一次。暂停和恢复沿用 CSS 的同一时间轴。
+const contactStyle = computed(() => ({
+  animationDuration: motion.value?.period,
+  animationDelay: parseFloat(motion.value?.period) * (workActions[props.skill]?.timing?.[1] ?? 0.58) + 's',
+  animationPlayState: props.paused ? 'paused' : 'running',
+}))
+function contact() {
+  if (!props.paused) audio?.work(props.skill)
+}
 </script>
 
 <style scoped>
+.work-contact {
+  position: absolute;
+  pointer-events: none;
+  animation: work-contact 1s steps(1) infinite;
+}
+@keyframes work-contact {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0;
+  }
+}
 .work-scene {
   display: inline-flex;
   flex: none;

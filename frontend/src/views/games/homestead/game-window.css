@@ -145,12 +145,19 @@ html.ht-mode .hs-yard-page-art {
   .hs-shell .gs-head .gs-end {
     grid-area: tools;
   }
+  .hs-shell .gs-head .gs-end .el-button + .el-button {
+    margin-inline-start: 0;
+  }
   .hs-shell .gs-head .gs-back {
     grid-area: back;
     justify-self: end;
   }
   .hs-shell .gs-head .hs-utility-label {
     display: none;
+  }
+  .hs-shell.game-shell .gs-head .hs-mode-btn {
+    width: var(--gs-control-h);
+    padding: 0;
   }
   .hs-shell .hs-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -159,6 +166,19 @@ html.ht-mode .hs-yard-page-art {
   .hs-shell .hs-navigation {
     padding: 6px 12px 0;
     border: 0;
+  }
+}
+@media (max-width: 420px) {
+  .hs-shell .gs-head .hs-purse {
+    gap: 4px;
+    padding-inline-end: 7px;
+  }
+  .hs-shell .gs-head .hs-purse-unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 @media (orientation: landscape) and (max-height: 550px) {

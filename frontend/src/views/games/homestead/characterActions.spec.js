@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { combatActions, weaponMount, workActions } from './characterActions'
 import { gearArt } from './gearArt'
+import { skillArt } from './skillArt'
 
 const catalog = new URL('../../../../../backend/src/main/resources/content/homestead/', import.meta.url)
 const read = (file) => JSON.parse(readFileSync(new URL(file, catalog), 'utf8'))
@@ -15,7 +16,9 @@ it('provides a gesture for every attack type including unarmed combat', () => {
 
 it('matches every working gesture to its activity tool sprite', () => {
   const tools = read('tools.json').tools
-  expect(new Set(Object.keys(workActions))).toEqual(new Set(tools.map((tool) => tool.skill)))
+  const skills = [...tools.map((tool) => tool.skill), 'STARGAZING', 'GEMCUTTING']
+  expect(new Set(Object.keys(workActions))).toEqual(new Set(skills))
+  for (const skill of skills) expect(skillArt[skill], skill).toBeTruthy()
   for (const tool of tools) expect(gearArt.has('T_' + tool.skill)).toBe(true)
 })
 

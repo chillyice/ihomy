@@ -24,6 +24,7 @@
     <ellipse cx="187" cy="524" rx="109" ry="13" fill="#806e59" opacity=".2" />
     <g>
       <WorkImpactScene v-if="workImpactPoints[workSkill]" :skill="workSkill" :point="workImpactPoints[workSkill]" :active="!!clip" />
+      <WorkActivityScene v-else-if="workSkill && clip?.handX" :skill="workSkill" />
       <CharacterBow v-if="activeBow" :tile="attackTile" />
       <g data-rig="weight">
         <g :transform="joint('body', 196, 388)">
@@ -98,7 +99,26 @@
           </g>
         </g>
       </g>
-      <CharacterRelease v-if="attack && clip && !activeBow" :attack="attack" :clip="clip" :near-lead="offActive" :tile="attackTile" />
+      <g v-if="clip?.thread" fill="none" stroke-linecap="round">
+        <path
+          data-rig="thread"
+          d="M0 0 H100"
+          vector-effect="non-scaling-stroke"
+          :stroke="workSkill === 'FISHING' ? '#6d654f' : '#b14d42'"
+        />
+        <g v-if="workSkill === 'FISHING'" data-rig="marker" stroke="#674638" stroke-width="2.5">
+          <ellipse rx="7" ry="15" fill="#fff1d2" />
+          <path d="M-7 0 A7 15 0 0 1 7 0Z" fill="#df6145" />
+          <path d="M0 -15 V-20 M0 15 v7 q0 9 -7 0" />
+        </g>
+      </g>
+      <CharacterRelease
+        v-if="attack && clip && clip.release !== false && !activeBow"
+        :attack="attack"
+        :clip="clip"
+        :near-lead="offActive"
+        :tile="attackTile"
+      />
     </g>
   </svg>
 </template>
@@ -108,7 +128,8 @@ import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { actionFrames, articulated } from './characterRig'
 import { characterKey } from './characterProfile'
 import WorkImpactScene from './WorkImpactScene.vue'
-import { jointMotion, workImpactPoints } from './characterActions'
+import WorkActivityScene from './WorkActivityScene.vue'
+import { idleEquipped, idleGesture, jointMotion, workImpactPoints } from './characterActions'
 import CharacterPart from './CharacterPart.vue'
 import CharacterFace from './CharacterFace.vue'
 import CharacterBow from './CharacterBow.vue'
@@ -156,10 +177,20 @@ const worn = computed(() => {
 const offActive = computed(() => !!worn.value.OFF_HAND?.active && !props.workSkill)
 const attackTile = computed(() => worn.value[offActive.value ? 'OFF_HAND' : 'WEAPON'])
 const activeBow = computed(
-  () => !!props.clip && props.attack === 'BOW' && !!attackTile.value && !worn.value[offActive.value ? 'WEAPON' : 'OFF_HAND'],
+  () =>
+    !!props.clip &&
+    props.clip.release !== false &&
+    props.attack === 'BOW' &&
+    !!attackTile.value &&
+    !worn.value[offActive.value ? 'WEAPON' : 'OFF_HAND'],
 )
 const paired = computed(() => !!props.clip?.supportGrip && !offActive.value && !worn.value.OFF_HAND)
-const advanced = computed(() => !!articulated(props.clip))
+const idle = computed(() => !props.clip && !props.attack && !props.workSkill && !props.portrait && !Object.keys(props.pose).length)
+const motion = computed(() => {
+  if (!idle.value) return props.clip
+  return worn.value.WEAPON || worn.value.OFF_HAND ? idleEquipped : idleGesture
+})
+const advanced = computed(() => !!articulated(motion.value))
 const stage = ref(null)
 let stopMotion, stopPause, preference
 const reduce = ref(false)
@@ -174,7 +205,7 @@ onMounted(() => {
   stopMotion = watch(
     [
       advanced,
-      () => props.clip,
+      motion,
       () => props.duration,
       () => props.repeat,
       paired,
@@ -185,26 +216,27 @@ onMounted(() => {
     ],
     (_, __, cleanup) => {
       if (!advanced.value) return
-      const frames = actionFrames(props.clip, offActive.value, paired.value, activeBow.value)
+      const frames = actionFrames(motion.value, offActive.value, paired.value, activeBow.value)
       const nodes = stage.value.querySelectorAll('[data-rig]')
       const animations = []
       for (const node of nodes) {
         const channel = node.dataset.rig
         if (!frames[0].transforms[channel]) continue
-        if (reduce.value) {
-          node.style.transform = frames[0].transforms[channel]
+        const still = frames[0].transforms[channel]
+        if (reduce.value || frames.every(({ transforms }) => transforms[channel] === still)) {
+          node.style.transform = reduce.value && motion.value.end ? frames.at(-1).transforms[channel] : still
           continue
         }
         const animation = node.animate(
           frames.map(({ offset, transforms }) => ({ offset, transform: transforms[channel] })),
-          { duration: props.duration, iterations: props.repeat ? Infinity : 1, fill: 'both' },
+          { duration: idle.value ? 14200 : props.duration, iterations: idle.value || props.repeat ? Infinity : 1, fill: 'both' },
         )
         animations.push(animation)
       }
       // Synchronize particles/projectiles already animated by CSS to the same contact frame.
       const effects = stage.value
         .getAnimations({ subtree: true })
-        .filter((a) => a.effect.target?.matches('.fragment,.release-effect,.working-canopy'))
+        .filter((a) => a.effect.target?.matches('.fragment,.release-effect,.working-canopy,.work-fx'))
       jointAnimations = [...animations, ...effects]
       for (const anim of jointAnimations) {
         if (props.paused) {

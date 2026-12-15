@@ -6,8 +6,12 @@ export const arms = {
   far: { shoulder: [232, 256], elbow: [251, 317], wrist: [263, 362], palm: [267, 375] },
 }
 
-const phases = [0, 0.32, 0.58, 0.72, 0.86, 1]
+const defaultTiming = [0.32, 0.58, 0.72, 0.86]
 const channels = [
+  'handX',
+  'handY',
+  'lineX',
+  'lineY',
   'torso',
   'arm',
   'elbow',
@@ -40,13 +44,12 @@ function palmPosition(pose, primary) {
   return palm
 }
 
-// The assisting palm tracks a point on the moving handle throughout the swing.
-function supportPose(pose, clip, primary, supporting) {
-  let target = rotate(clip.supportGrip || [0, 0], [0, 0], pose.implement - pose.torso)
-  const palm = palmPosition(pose, primary)
-  target = [palm[0] + target[0], palm[1] + target[1]]
-  if (clip.supportStation)
-    target = rotate([clip.supportStation[0] - pose.weightX, clip.supportStation[1] - pose.weightY], [196, 388], -pose.torso)
+function localPoint(pose, [x, y]) {
+  return rotate([x - pose.weightX, y - pose.weightY], [196, 388], -pose.torso)
+}
+
+// Two-link inverse kinematics. Keep elbows below the line from shoulder to target.
+function reachPoint(supporting, target) {
   const reach = vector(supporting.shoulder, target)
   const upper = vector(supporting.shoulder, supporting.elbow),
     lower = vector(supporting.elbow, supporting.palm)
@@ -56,12 +59,16 @@ function supportPose(pose, clip, primary, supporting) {
   const d = Math.min(a + b - 0.001, Math.max(Math.abs(a - b) + 0.001, length(reach) / scale))
   const elbowBend = -Math.acos((d * d - a * a - b * b) / (2 * a * b))
   const shoulderAngle = bearing(reach) - Math.atan2(b * Math.sin(elbowBend), a + b * Math.cos(elbowBend)) / radians
-  return {
-    support: shoulderAngle - bearing(upper),
-    supportElbow: elbowBend / radians + bearing(upper) - bearing(lower),
-    supportWrist: 0,
-    supportScale: scale,
-  }
+  return { arm: shoulderAngle - bearing(upper), elbow: elbowBend / radians + bearing(upper) - bearing(lower), scale }
+}
+
+// The assisting palm tracks a point on the moving handle throughout the swing.
+function supportPose(pose, clip, primary, supporting) {
+  const [dx, dy] = rotate(clip.supportGrip || [0, 0], [0, 0], pose.implement - pose.torso)
+  const [x, y] = palmPosition(pose, primary)
+  const target = clip.supportStation ? localPoint(pose, clip.supportStation) : [x + dx, y + dy]
+  const { arm, elbow, scale } = reachPoint(supporting, target)
+  return { support: arm, supportElbow: elbow, supportWrist: 0, supportScale: scale }
 }
 
 export function articulated(clip) {
@@ -69,13 +76,26 @@ export function articulated(clip) {
 }
 
 function jointTracks(clip) {
+  const count = clip.timing?.length ?? defaultTiming.length
   return Object.fromEntries(
     channels.map((channel) => {
       const rest = clip.rest?.[channel] ?? 0
-      const [ready = rest, contact = rest, follow, settle] = clip[channel] || []
-      return [channel, [rest, ready, contact, follow ?? (contact + rest) / 2, settle ?? rest, rest]]
+      const values = clip[channel] || []
+      const keys = Array.from({ length: count }, (_, i) => values[i] ?? (i === 2 && values.length === 2 ? (values[1] + rest) / 2 : rest))
+      return [channel, [rest, ...keys, clip.end?.[channel] ?? rest]]
     }),
   )
+}
+
+// Workshop gestures specify a palm path on the work surface instead of guessed elbow angles.
+function samplePose(clip, tracks, primary, i, blend) {
+  const pose = Object.fromEntries(channels.map((key) => [key, tracks[key][i] + (tracks[key][i + 1] - tracks[key][i]) * blend]))
+  if (clip.handX) {
+    const target = localPoint(pose, [pose.handX, pose.handY])
+    const { arm, elbow } = reachPoint(primary, target)
+    Object.assign(pose, { arm, elbow, wrist: 0 })
+  }
+  return pose
 }
 
 function worldPalm(pose, arm, support = false) {
@@ -87,8 +107,9 @@ function worldPalm(pose, arm, support = false) {
 }
 export function stageGrip(clip, nearLead, frameIndex = 1) {
   const tracks = jointTracks(clip)
-  const pose = Object.fromEntries(channels.map((key) => [key, tracks[key][frameIndex + 1]]))
-  const [x, y] = worldPalm(pose, nearLead ? arms.near : arms.far)
+  const primary = nearLead ? arms.near : arms.far
+  const pose = samplePose(clip, tracks, primary, Math.max(0, frameIndex), frameIndex < 0 ? 0 : 1)
+  const [x, y] = worldPalm(pose, primary)
   return {
     x,
     y,
@@ -97,6 +118,7 @@ export function stageGrip(clip, nearLead, frameIndex = 1) {
 }
 export function actionFrames(clip, nearLead, paired, drawBow = false) {
   const tracks = jointTracks(clip)
+  const phases = [0, ...(clip.timing ?? defaultTiming), 1]
   const primary = nearLead ? arms.near : arms.far,
     supporting = nearLead ? arms.far : arms.near
   const frames = []
@@ -107,7 +129,7 @@ export function actionFrames(clip, nearLead, paired, drawBow = false) {
     for (let n = 0; n < steps + (i === phases.length - 2 ? 1 : 0); n++) {
       const u = n / steps,
         blend = u * u * (3 - 2 * u)
-      const pose = Object.fromEntries(channels.map((key) => [key, tracks[key][i] + (tracks[key][i + 1] - tracks[key][i]) * blend]))
+      const pose = samplePose(clip, tracks, primary, i, blend)
       const offset = phases[i] + (phases[i + 1] - phases[i]) * u
       if (drawBow) Object.assign(pose, supportPose(pose, { supportGrip: bowHandGrip(offset) }, primary, supporting))
       else if (paired || clip.supportStation) Object.assign(pose, supportPose(pose, clip, primary, supporting))
@@ -118,6 +140,13 @@ export function actionFrames(clip, nearLead, paired, drawBow = false) {
       if (clip.supportStation)
         transforms.supportImplement = `rotate(${-pose.torso - pose.support - pose.supportElbow}deg) scale(${1 / pose.supportScale})`
       if (drawBow || paired || clip.supportStation) transforms.support += ` scale(${pose.supportScale})`
+      if (clip.thread) {
+        const [x, y] = worldPalm(pose, primary)
+        const [dx, dy] = rotate(clip.thread, [0, 0], pose.implement)
+        const span = [pose.lineX - x - dx, pose.lineY - y - dy]
+        transforms.thread = `translate(${x + dx}px,${y + dy}px) rotate(${bearing(span)}deg) scaleX(${length(span) / 100})`
+        transforms.marker = `translate(${pose.lineX}px,${pose.lineY}px)`
+      }
       if (drawBow) {
         const leadPalm = worldPalm(pose, primary)
         const supportPalm = worldPalm(pose, supporting, true)

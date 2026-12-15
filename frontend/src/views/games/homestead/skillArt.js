@@ -17,6 +17,8 @@ import convert from '@/assets/games/homestead/convert.webp'
 import trade from '@/assets/games/homestead/trade.webp'
 import enhance from '@/assets/games/homestead/enhance.webp'
 import salvage from '@/assets/games/homestead/salvage.webp'
+import stargazing from '@/assets/games/homestead/stargazing.svg'
+import gemcutting from '@/assets/games/homestead/gemcutting.svg'
 
 export const skillArt = {
   WOOD: firewood,
@@ -38,4 +40,6 @@ export const skillArt = {
   TRADE: trade,
   ENHANCE: enhance,
   SALVAGE: salvage,
+  STARGAZING: stargazing,
+  GEMCUTTING: gemcutting,
 }

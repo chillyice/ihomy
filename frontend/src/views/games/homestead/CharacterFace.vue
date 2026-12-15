@@ -35,6 +35,18 @@
         </svg>
       </g>
     </g>
+    <g class="eyelids">
+      <g v-for="eye in eyes" :key="eye.x" :transform="'translate(' + eye.side * (appearance.eyeSpacing || 0) + ' 0)'">
+        <ellipse :cx="eye.x" cy="172" :rx="eye.width / 2 + 1" ry="10" fill="#f3c9a6" />
+        <path
+          :d="eye.side < 0 ? 'M178 171 Q190 178 201 171' : 'M235 171 Q244 178 252 171'"
+          fill="none"
+          stroke="#573c31"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+      </g>
+    </g>
     <g v-if="appearance.nose === 'angular'">
       <path d="M216 171h15v22h-15z" fill="#f2c7a2" />
       <path d="M221 173 l7 15 -8 2" fill="none" stroke="#c18d70" stroke-linecap="round" stroke-width="3" />
@@ -79,3 +91,37 @@ const mouth = computed(() => {
   return `M${215 - half} 203 Q215 ${props.appearance.mouth === 'neutral' ? 206 : 215} ${215 + half} 203`
 })
 </script>
+
+<style scoped>
+.eyelids {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eyelids {
+    transform-origin: 0 172px;
+    animation: blink 10.7s ease-in-out infinite;
+  }
+}
+@keyframes blink {
+  0%,
+  23%,
+  25%,
+  68%,
+  70%,
+  72%,
+  74%,
+  100% {
+    opacity: 0;
+    transform: scaleY(0.08);
+  }
+  23.7%,
+  24.3%,
+  68.7%,
+  69.3%,
+  72.7%,
+  73.3% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+</style>

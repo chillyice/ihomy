@@ -64,7 +64,7 @@ import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homest
 import { battleTotals, skillTable } from '@/utils/games/homesteadBattle.js'
 import { offhandIcon } from '@/utils/games/homesteadDoll.js'
 
-export function useHomestead() {
+export function useHomestead(onSettlement) {
   /** 站在页面里对账的节奏:数字 1 秒重画一次,状态 60 秒拉一次(写操作直接回全量状态) */
   const TICK_MS = 100
   const POLL_MS = 60000
@@ -2461,6 +2461,7 @@ export function useHomestead() {
 
   function applyState(res, sent, received) {
     if (!res) return
+    onSettlement?.(prevSnapshot, res)
     if (prevSnapshot?.player?.blueprints && res.player?.blueprints) {
       const previous = new Set(prevSnapshot.player.blueprints)
       const learned = res.player.blueprints.filter((code) => !previous.has(code)).map(blueprintName)

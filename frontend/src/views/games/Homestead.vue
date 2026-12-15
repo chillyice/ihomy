@@ -15,12 +15,26 @@
     body-align="stretch"
   >
     <template #titleExtra>
-      <span class="hs-purse"
-        >{{ $t('games.homestead.coins') }} <b>{{ compact(coins) }}</b></span
-      >
+      <span class="hs-purse">
+        <span class="hs-purse-unit">{{ $t('games.homestead.coins') }}</span>
+        <b>{{ compact(coins) }}</b>
+      </span>
       <div id="homestead-nav-dock"></div>
     </template>
     <template #head>
+      <el-button
+        class="hs-mode-btn hs-sound-button"
+        size="small"
+        round
+        :aria-label="$t('games.homestead.sound.title')"
+        :title="$t('games.homestead.sound.title')"
+        aria-haspopup="dialog"
+        :aria-expanded="soundOpen"
+        @click="soundOpen = true"
+      >
+        <el-icon aria-hidden="true"><Mute v-if="quiet" /><Headset v-else /></el-icon>
+        <span class="hs-utility-label">{{ $t('games.homestead.sound.title') }}</span>
+      </el-button>
       <!-- 文字 / 图形切换(计划 §12.4):偏好跨设备同步,Alt+T 与 Esc 也在页面内 -->
       <el-button
         class="hs-mode-btn"
@@ -88,6 +102,7 @@
 
     <template #overlay>
       <div id="homestead-action-layer" ref="actionLayer"></div>
+      <SoundSettings v-if="actionLayer" v-model="soundOpen" />
       <HomesteadDialogs
         v-model:offline-open="offlineOpen"
         v-model:report-open="reportOpen"
@@ -878,7 +893,11 @@
 <script setup>
 // 小院慢生活(放置):页面只做外壳与页签编排,状态与展示行全部来自 useHomestead。
 import { useI18n } from 'vue-i18n'
-import { Setting, Tickets, View } from '@element-plus/icons-vue'
+import { Headset, Mute, Setting, Tickets, View } from '@element-plus/icons-vue'
+import SoundSettings from './homestead/SoundSettings.vue'
+import { provideHomesteadAudio } from './homestead/useHomesteadAudio'
+import { useWindowMusicStore } from '@/stores/windowMusic'
+import { gameMuted } from '@/utils/games/gameSound'
 import GameShell from '@/components/games/GameShell.vue'
 import TextMode from '@/components/games/TextMode.vue'
 import TextPrompt from './homestead/TextPrompt.vue'
@@ -1227,7 +1246,7 @@ const {
   devSetTool,
   devGrantGear,
   devReset,
-} = useHomestead()
+} = useHomestead((before, after) => sound.reward(before, after))
 
 const { t } = useI18n()
 watch(textMode, (on) => {
@@ -1254,6 +1273,20 @@ const villageActivity = computed(() => {
   }
   return null
 })
+const playerMusic = useWindowMusicStore()
+const soundOpen = ref(false)
+const sound = provideHomesteadAudio({
+  shellEl,
+  pane,
+  activeSkill,
+  activity: villageActivity,
+  otherMusic: computed(() => playerMusic.playing),
+})
+const quiet = computed(
+  () =>
+    gameMuted.value ||
+    ((!sound.settings.music || !sound.settings.musicVolume) && (!sound.settings.effects || !sound.settings.effectsVolume)),
+)
 /** 小院首页进度条:喂「当前这一件」的相位给 CSS 动画连续走,不再每秒重画一次 */
 const villageProgress = computed(() => {
   if (currentAction.value) {
