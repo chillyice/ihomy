@@ -768,11 +768,11 @@ public class HomesteadContent {
                             + " 等级低于稀有物门槛 " + rareItem.code());
                 }
             }
-            // 工坊动作除主产物外还能带用品/弹药(最多 3 条),其余动作的主产物只能 1 条
+            // 仅工坊和场景同采可以有多项产出，同采还要校验与三种单采素材一致。
             if (action.yields().size() > 3) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 3 条");
             }
-            if (action.yields().size() >= 2 && !action.consumesMaterials()) {
+            if (action.yields().size() >= 2 && !action.consumesMaterials() && !production.gatherAll(action.code())) {
                 throw new IllegalStateException("采集工作只能产出本格的原料: " + action.code());
             }
             if (action.needsBuilding()) {

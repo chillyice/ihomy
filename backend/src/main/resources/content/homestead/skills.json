@@ -233,8 +233,8 @@
       "icon": "🍲",
       "desc": "柴火饭、溪鱼汤、菌菇煲到百草宴，灶上总有热气。",
       "desc_en": "Rice, fish soup, mushroom stew and herbal feasts.",
-      "group": "finish",
-      "sort": 0
+      "group": "process",
+      "sort": 6
     },
     {
       "code": "BREWING",
@@ -244,8 +244,8 @@
       "icon": "🍶",
       "desc": "莓子酿、薄荷露、菌香酱到参茸酒，坛子封得越久越香。",
       "desc_en": "Berry wine, mint dew, mushroom sauce and ginseng brew.",
-      "group": "finish",
-      "sort": 1
+      "group": "process",
+      "sort": 7
     },
     {
       "code": "DAIRY",
@@ -315,8 +315,8 @@
       "icon": "⚗️",
       "desc": "采草入炉、文武火候，从止血散炼到太一丹。",
       "desc_en": "Herbs into the furnace, gentle and fierce fire, from powders to the Taiyi pill.",
-      "group": "finish",
-      "sort": 2
+      "group": "process",
+      "sort": 8
     },
     {
       "code": "SMITH",

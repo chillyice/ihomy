@@ -511,7 +511,6 @@ export const homesteadApi = {
   visitTrail: (data, opId) => request.post('/game/homestead/trail', data, homesteadOp(opId)),
   visitRiver: (data, opId) => request.post('/game/homestead/river', data, homesteadOp(opId)),
   claimDiscoveries: (opId) => request.post('/game/homestead/gather/discoveries/claim', null, homesteadOp(opId)),
-  foodBatch: (itemCode, times, opId) => request.post('/game/homestead/food/batch', { itemCode, times }, homesteadOp(opId)),
   assignApprentice: (skill, action, opId) =>
     request.post('/game/homestead/apprentice/assign', null, { ...homesteadOp(opId), params: { skill, action } }),
   gearQuote: (gearCode, selections) => request.post('/game/homestead/gear/quote', { gearCode, selections }),

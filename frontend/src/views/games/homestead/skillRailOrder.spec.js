@@ -23,16 +23,28 @@ describe('homestead skill directory', () => {
       'CODEX',
       'CHAIN',
     ])
-    expect(groups.map((g) => g.key)).toEqual(['gather', 'process', 'finish', 'service', 'combat'])
+    expect(groups.map((g) => g.key)).toEqual(['gather', 'process', 'service', 'combat'])
     expect(groups.map((g) => g.entries.map((s) => s.code))).toEqual([
       ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM'],
-      ['CRAFT', 'SEWING', 'FISHERY', 'SMITH', 'DAIRY', 'MILL'],
-      ['COOKING', 'BREWING', 'ALCHEMY'],
+      ['CRAFT', 'SEWING', 'FISHERY', 'SMITH', 'DAIRY', 'MILL', 'COOKING', 'BREWING', 'ALCHEMY'],
       ['CONVERT', 'TRADE', 'ENHANCE', 'SALVAGE'],
       [...codes.map((code) => 'PROF:' + code), 'EXPLORE'],
     ])
     const combat = groups.at(-1).entries
     expect(combat.filter((entry) => entry.profession).map((entry) => entry.profession)).toEqual(codes)
     expect(combat[0]).toMatchObject({ name: 'games.homestead.professions.VITALITY', level: 0, need: 12, percent: 25 })
+  })
+
+  it('keeps kitchen, brewery and alchemy after workshop skills with a cached pre-merge catalog', () => {
+    const rows = [
+      { code: 'ALCHEMY', group: 'finish', sort: 2 },
+      { code: 'COOKING', group: 'finish', sort: 0 },
+      { code: 'SMITH', group: 'process', sort: 3 },
+      { code: 'BREWING', group: 'finish', sort: 1 },
+      { code: 'CRAFT', group: 'process', sort: 0 },
+    ]
+    const groups = railGroups(rows, [], (key) => key)
+    expect(groups.map((group) => group.key)).toEqual(['process', 'combat'])
+    expect(groups[0].entries.map((row) => row.code)).toEqual(['CRAFT', 'SMITH', 'COOKING', 'BREWING', 'ALCHEMY'])
   })
 })

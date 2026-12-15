@@ -6,51 +6,121 @@ from playwright.sync_api import expect
 from homestead_ui import mounted_fixture
 
 
+def verify_gathering(page, sample):
+    scenes = page.locator(".gather-scene")
+    expect(scenes).to_have_count(9, timeout=120_000)
+    assert page.get_by_label("采集阶段").count() == 0
+    assert page.get_by_label("辅材目标").count() == 0
+    for skill in dict.fromkeys(zone["skill"] for zone in sample["zones"]):
+        page.evaluate("skill => fixture.skill = skill", skill)
+        names = [zone["name"] for zone in sample["zones"] if zone["skill"] == skill]
+        expect(scenes.locator("h3")).to_have_text(names)
+        for tier, place in enumerate(names, 1):
+            cards = scenes.nth(tier - 1).locator(".work-cards button")
+            materials = [row["name"] for row in sample["materials"] if row["skill"] == skill and row["tier"] == tier]
+            expect(cards.locator("strong")).to_have_text([*materials, place])
+            expect(cards.last).to_contain_text("一同采集")
+            band = (tier - 1) // 3
+            qty = ["×2–6", "×4–8", "×5–10"][band]
+            together = ["每种 ×1–2", "每种 ×1–3", "每种 ×2–3"][band]
+            expect(cards.locator("b")).to_have_text([qty, qty, qty, together])
+
+    page.evaluate("fixture.skill='WOOD'")
+    dialog = page.get_by_role("dialog")
+    first = scenes.first.locator("button")
+    last = scenes.last.locator("button")
+    expect(scenes.first.locator("h3")).to_have_text("桑树坡")
+    assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 1
+    page.set_viewport_size({"width": 320, "height": 720})
+    for locale, name in (("en", "Gather all"), ("zh-CN", "一同采集")):
+        page.evaluate("locale => fixtureLocale.value = locale", locale)
+        expect(first.last).to_contain_text(name)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 2
+
+    first.last.click()
+    expect(dialog).to_have_accessible_name("桑树坡 · 一同采集")
+    expect(dialog.locator(".work-res-row b")).to_have_text(["×1–2"] * 3)
+    dialog.get_by_role("button", name="加入队列").click()
+    assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_ALL", 0, None]
+    page.evaluate("fixture.request='G2_WOOD_T9_ALL'; fixture.seq++")
+    expect(dialog).to_be_visible()
+    expect(last.last).to_be_in_viewport()
+    expect(dialog.locator(".work-res-row b")).to_have_text(["×2–3"] * 3)
+    dialog.locator(".hs-card-go").click()
+    assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T9_ALL", 7, None]
+
+    page.evaluate("fixture.request='G2_WOOD_T1_B'; fixture.seq++")
+    expect(dialog).to_be_visible()
+    expect(first.nth(2)).to_be_in_viewport()
+    assert page.evaluate("fixture.request") == ""
+    dialog.get_by_role("button", name="加入队列").click()
+    assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_B", 7, None]
+    first.nth(2).click()
+    dialog.locator(".hs-card-go").click()
+    assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T1_B", 0, None]
+    method = page.get_by_label("主材工法")
+    for code in ("G2_WOOD_M120", "G2_WOOD_M140"):
+        method.select_option(code)
+        expect(last.first.locator("strong")).to_have_text("铁桦木")
+        last.first.click()
+        dialog.locator(".hs-card-go").click()
+        assert page.evaluate("fixtureCalls.at(-1)") == ["start", code, 0, None]
+
+    page.evaluate("fixture.page='explore'")
+    expect(scenes).to_have_count(0)
+    page.evaluate("fixture.page='gather'")
+    expect(method).to_have_value("G2_WOOD_M140")
+    page.evaluate("fixture.request='G2_WOOD_T1_AUX'; fixture.seq++")
+    dialog.locator(".hs-card-go").click()
+    assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T1_B", 7, None]
+    expect(method).to_have_value("G2_WOOD_M140")
+    page.evaluate("fixture.account=8; fixture.level=1")
+    expect(method).to_have_value("")
+    last.last.click()
+    expect(dialog.locator(".hs-card-go")).to_be_disabled()
+    expect(dialog.get_by_role("button", name="加入队列")).to_be_disabled()
+
+
+def verify_workshops(page, sample):
+    page.set_viewport_size({"width": 1140, "height": 780})
+    for code in ("COOKING", "BREWING"):
+        page.evaluate("skill => Object.assign(fixture, {page:'process',skill,request:'',level:150})", code)
+        recipes = [row for row in sample["work"] if row["skill"] == code]
+        cards = page.locator(".work-section .work-cards button")
+        expect(cards).to_have_count(len(recipes))
+        expect(page.locator(".work-section h3")).to_have_count(2)
+        assert not page.locator(".el-pagination, .work-pages, .work-stages").count()
+        assert len(set(cards.evaluate_all("buttons => buttons.map(b => b.offsetLeft)"))) >= 4
+        page.set_viewport_size({"width": 360, "height": 740})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(cards).to_have_count(len(recipes))
+        last = recipes[-1]
+        page.evaluate("code => {fixture.request = code; fixture.seq++}", last["code"])
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_have_accessible_name(last["name"])
+        dialog.get_by_role("button", name="加入队列").click()
+        assert page.evaluate("fixtureCalls.at(-1)") == ["queue", last["code"], 0, None]
+        expect(cards.last).to_be_in_viewport()
+        page.set_viewport_size({"width": 1140, "height": 780})
+
+
 def verify():
     here = Path(__file__).resolve().parent
     directory = here.parents[1] / "backend/src/main/resources/content/homestead"
     catalog = json.loads((directory / "production-v2.json").read_text(encoding="utf-8"))
-    chain = next(row for row in catalog["foodChains"] if row["skill"] == "COOKING" and row["tier"] == 9)
-    actions = [row for row in catalog["actions"] if row["skill"] == "WOOD" or row["code"] in chain["actions"]]
-    legacy = json.loads((directory / "items.json").read_text(encoding="utf-8"))
-    items = {row["code"]: row for row in [*legacy["items"], *catalog["items"]]}
     sample = dict(
-        items=list(items.values()), actions=actions, foodChains=[chain], materials=catalog["materials"],
-        gatheringJobs=[job for job in catalog["gatheringJobs"] if job["skill"] == "WOOD"],
+        actions=[row for row in catalog["actions"] if row["code"].startswith("G2_")],
+        materials=catalog["materials"], gatheringJobs=catalog["gatheringJobs"],
+        skills=json.loads((directory / "skills.json").read_text(encoding="utf-8"))["skills"],
+        work=[row for row in catalog["actions"] if row["skill"] in ("COOKING", "BREWING")],
+        zones=json.loads((directory / "zones.json").read_text(encoding="utf-8"))["zones"],
     )
     entry = (here / "fixtures/homestead_production_ui.js").read_text(encoding="utf-8")
     with mounted_fixture(entry.replace("__PRODUCTION_FIXTURE__", json.dumps(sample, ensure_ascii=False))) as page:
         page.set_default_timeout(30_000)
-        tier = page.get_by_label("采集阶段")
-        focus = page.get_by_label("辅材目标")
-        expect(tier).to_have_value("9", timeout=120_000)
-        for code in ("G2_WOOD_M120", "G2_WOOD_M140"):
-            label = next(row["name"] for row in actions if row["code"] == code)
-            page.get_by_label("主材工法").select_option(code)
-            expect(page.locator(".work-cards button")).to_have_count(2)
-            expect(page.locator(".work-cards").get_by_text(label, exact=True)).to_be_visible()
-        page.evaluate("fixture.request='G2_WOOD_T1_B'; fixture.seq++")
-        dialog = page.get_by_role("dialog")
-        expect(dialog).to_be_visible()
-        assert page.evaluate("fixture.request") == ""
-        expect(focus).to_have_value("G2_WOOD_T1_B")
-        dialog.get_by_role("button", name="加入队列").click()
-        assert page.evaluate("fixtureCalls.find(c => c[0]==='queue')") == ["queue", "G2_WOOD_T1_B", 7, None]
-        tier.select_option("9")
-        focus.select_option("G2_WOOD_T9_B")
-        page.evaluate("fixture.page='food'")
-        page.get_by_role("spinbutton").fill("3")
-        page.get_by_role("button", name="加入队列").click()
-        assert page.evaluate("fixtureCalls.find(c => c[0]==='batch')") == ["batch", chain["item"], 3]
-        expect(page.locator("ol li")).to_have_count(4)
-        page.locator("article button").first.click()
-        missing = next(row for row in actions if row["code"] == chain["actions"][0])["inputs"][0]["item"]
-        expect(page.locator(".hs-chain-self-name")).to_have_text(items[missing]["name"])
-        page.evaluate("fixture.page='gather'")
-        expect(tier).to_have_value("9")
-        expect(focus).to_have_value("G2_WOOD_T9_B")
-        page.evaluate("fixture.account=8")
-        expect(focus).to_have_value("G2_WOOD_T9_A")
+        verify_gathering(page, sample)
+        verify_workshops(page, sample)
         page.evaluate("fixture.page='explore'")
         supply = page.locator("select")
         expect(supply).to_have_value("")
@@ -60,7 +130,7 @@ def verify():
         assert page.evaluate("fixtureCalls.filter(c => c[0]==='dispatch')") == [
             ["dispatch", "HILL_PATH", ""], ["dispatch", "HILL_PATH", "P2_WOOD_T1_FIELD_ITEM"],
         ]
-        print("PASS prepared quest focus, concrete queue, T9 mastery, account-specific memory, batch shortage to codex and optional field supply")
+        print("PASS 54 scenes, 216 cards, yield ranges, start/queue, jumps, T9 mastery, memory, locks, mobile, unpaged workshops and optional field supply")
 
 
 if __name__ == "__main__":

@@ -137,7 +137,33 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void aFoodBatchKeepsItsPreparedStockAndResumesTheMissingFinalStage() {
+    @SuppressWarnings("unchecked")
+    void catalogShowsEverySceneAndAllMaterialRangesWithoutLegacyPoolOdds() {
+        var actions = (List<java.util.Map<String, Object>>) service.contentView().get("actions");
+        var scenes = actions.stream().filter(row -> Boolean.TRUE.equals(row.get("gatherAll"))).toList();
+        assertEquals(54, scenes.size());
+        for (var scene : scenes) {
+            assertEquals(true, scene.get("zone"));
+            assertNotNull(scene.get("tier"));
+            var yields = (List<java.util.Map<String, Object>>) scene.get("yields");
+            assertEquals(3, yields.size());
+            assertTrue(yields.stream().allMatch(item -> item.containsKey("qtyMax")));
+        }
+        assertFalse(actions.stream().anyMatch(row -> row.get("code").toString().startsWith("ZONE_")));
+    }
+
+    @Test
+    void newSceneOrdersUseAllThreeMaterialsAndOldZoneCodesKeepWorking() {
+        service.startAction(USER, 1L, "ZONE_WOOD_T1", 3, null);
+        assertEquals("G2_WOOD_T1_ALL", player.getActionCode());
+        service.enqueueAction(USER, 1L, "G2_WOOD_T1_B", 2, null);
+        assertEquals("G2_WOOD_T1_ALL", queue().getFirst().action());
+        assertEquals("G2_WOOD_T1_B", queue().getLast().action());
+        assertThrows(BizException.class, () -> service.startAction(USER, 1L, "G2_WOOD_T2_ALL", 1, null));
+    }
+
+    @Test
+    void savedFoodOrdersKeepPreparedStockAndResumeWithoutCreatingNewBatches() {
         var beans = new HomesteadItem();
         beans.setItemCode("BEAN");
         beans.setQty(2L);
@@ -150,7 +176,13 @@ class HomesteadServiceQueueTest {
             pantry.add(call.getArgument(0));
             return 1;
         });
-        service.enqueueFoodBatch(USER, 1L, "P2_FOOD_T1_1", 1, null);
+        // V17.81 已保存的队头。新版不再接收整批加工请求。
+        player.setActionCode("P2_FOOD_T1_PREP");
+        player.setActionQueue("""
+                [{"action":"P2_FOOD_T1_PREP","times":1,"done":0,
+                  "foodOrder":{"item":"P2_FOOD_T1_1","stage":0,"stages":[
+                    {"action":"P2_FOOD_T1_PREP","runs":1},{"action":"P2_FOOD_T1_FINISH_1","runs":1}]}}]
+                """);
         assertEquals(1, queue().size());
         rewind(60_000);
         service.state(USER, 1L);

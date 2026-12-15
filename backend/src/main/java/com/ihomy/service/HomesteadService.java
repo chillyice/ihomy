@@ -308,31 +308,6 @@ public class HomesteadService {
         return catalog == null ? actionCode : catalog.currentWork(actionCode);
     }
 
-    @Transactional
-    public Map<String, Object> enqueueFoodBatch(Long userId, Long familyId, String itemCode, Integer times, String opId) {
-        Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
-        HomesteadProductionCatalog catalog = content.production();
-        var chain = catalog.foodChain(itemCode);
-        if (chain == null) {
-            throw new BizException(ResultCode.BAD_REQUEST, "没有这个食饮配方");
-        }
-        if (profile.queue.size() >= profile.queueSlots) {
-            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
-        }
-        var stages = catalog.planFoodBatch(chain, Math.max(1, queueTimes(times)));
-        for (var stage : stages) {
-            requireActionUnlocked(profile, content.action(stage.action()));
-        }
-        if (allowOp(userId, opId)) {
-            profile.queue.add(QueueJob.food(new FoodOrder(itemCode, stages, 0), null));
-            ensureQueueRunning(profile);
-            saveQueue(profile);
-            playerMapper.updateProgress(profile.player);
-        }
-        return snapshot(profile, settle);
-    }
-
     /**
      * 把一场战斗排到队尾:region=地图,monster 空=整区一轮、有值=单挑一只;难度与配装随这一格记下。
      * 空闲时新排的战斗当场开打(与工作队列「空闲加入直接开工」同口径),返回里的 queueRan 说明本次打了几场。
@@ -4143,7 +4118,6 @@ public class HomesteadService {
     private void advanceQuests(Profile profile, ActionDef action, HomesteadEngine.SettleResult settle) {
         if (content.questContent() == null || settle == null || action == null) return;
         var buffs = QuestBoard.taskBonus(content, taskGearList(profile));
-        boolean zone = HomesteadEngine.isZone(action);
         Map<String, Long> zonePicks = settle.zonePicks();
         for (HomesteadQuestState row : profile.quests) {
             if (!QuestDef.STATE_ACTIVE.equals(questState(row)) && !QuestDef.STATE_QUEUED.equals(questState(row))) continue;
@@ -4159,8 +4133,9 @@ public class HomesteadService {
             long completions;
             if (action.code().equals(row.getActionCode()) || action.code().equals(currentWorkCode(row.getActionCode()))) {
                 completions = settle.completions();
-            } else if (zone && !zonePicks.isEmpty()) {
-                completions = zonePicked(zonePicks, row.getActionCode());
+            } else if (!zonePicks.isEmpty()) {
+                String target = HomesteadEngine.isZone(action) ? row.getActionCode() : currentWorkCode(row.getActionCode());
+                completions = zonePicked(zonePicks, target);
             } else {
                 continue;
             }
@@ -4169,7 +4144,7 @@ public class HomesteadService {
         }
     }
 
-    /** 地区采集里,任务目标动作的主产物被抽中的次数 */
+    /** 同采按目标物料的完成次数推进，旧地区队列仍按抽中的次数推进。 */
     private long zonePicked(Map<String, Long> picks, String actionCode) {
         ActionDef target = actionCode == null ? null : content.action(actionCode);
         if (target == null) return 0;
@@ -9935,6 +9910,11 @@ public class HomesteadService {
             view.put("battle", battle);
         }
         view.put("yields", amountViews(def.yields()));
+        if (content.production() != null && content.production().gatherAll(def.code())) {
+            view.put("zone", true);
+            view.put("gatherAll", true);
+            view.put("tier", HomesteadTier.of(def.level()));
+        }
         List<Map<String, Object>> rares = new ArrayList<>();
         for (ActionDef.RareDrop drop : def.rares()) {
             Map<String, Object> rare = new LinkedHashMap<>();
@@ -10149,7 +10129,7 @@ public class HomesteadService {
         for (ActionDef def : content.monsters()) {
             monsters.add(actionView(def));
         }
-        // 旧存档的地区可以查名字、池和精华；新版工作网格按定向工作的两个入口下发。
+        // 旧存档保留地区随机池，现行的场景同采已随其他可执行动作下发。
         for (ActionDef def : content.zoneActions()) {
             ZoneDef zone = content.zone(def.code());
             Map<String, Object> view = new LinkedHashMap<>();

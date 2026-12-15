@@ -1,11 +1,14 @@
-const orderedGroups = ['gather', 'process', 'finish', 'service', 'combat']
+const orderedGroups = ['gather', 'process', 'service', 'combat']
 
 export function groupedSkills(skills) {
+  const sortedEntries = (key) => skills.filter((skill) => skill.group === key).sort((a, b) => a.sort - b.sort)
   return orderedGroups
-    .map((key) => ({
-      key,
-      entries: skills.filter((s) => s.group === key).sort((a, b) => a.sort - b.sort),
-    }))
+    .map((key) => {
+      const entries = sortedEntries(key)
+      // 老版内容仍给灶台、酿坊和炼丹单独编号，合并时保持它们在制造技能之后。
+      if (key === 'process') entries.push(...sortedEntries('finish'))
+      return { key, entries }
+    })
     .filter((group) => group.entries.length)
 }
 

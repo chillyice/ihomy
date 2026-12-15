@@ -6717,7 +6717,8 @@
       "yields": [
         {
           "item": "SMALL_TIMBER",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -6733,7 +6734,8 @@
       "yields": [
         {
           "item": "PINE_TWIG",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -6749,7 +6751,35 @@
       "yields": [
         {
           "item": "MULBERRY_BRANCH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T1_ALL",
+      "skill": "WOOD",
+      "name": "桑树坡",
+      "name_en": "Mulberry Slope",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SMALL_TIMBER",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "PINE_TWIG",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "MULBERRY_BRANCH",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -6852,7 +6882,8 @@
       "yields": [
         {
           "item": "IRON_ORE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -6868,7 +6899,8 @@
       "yields": [
         {
           "item": "FLINT",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -6884,7 +6916,35 @@
       "yields": [
         {
           "item": "PEBBLE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T1_ALL",
+      "skill": "STONE",
+      "name": "燧石滩",
+      "name_en": "Flint Beach",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "IRON_ORE",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "FLINT",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "PEBBLE",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -6987,7 +7047,8 @@
       "yields": [
         {
           "item": "MILK",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7003,7 +7064,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T1_E",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7019,7 +7081,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T1_G",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T1_ALL",
+      "skill": "RANCH",
+      "name": "驴棚",
+      "name_en": "Donkey Shed",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "MILK",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_RANCH_T1_E",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_RANCH_T1_G",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7122,7 +7212,8 @@
       "yields": [
         {
           "item": "WILD_BERRY",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7138,7 +7229,8 @@
       "yields": [
         {
           "item": "FLAX",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7154,7 +7246,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T1_H",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T1_ALL",
+      "skill": "FORAGE",
+      "name": "荨麻丛",
+      "name_en": "Nettle Thicket",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "WILD_BERRY",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "FLAX",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_FORAGE_T1_H",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7257,7 +7377,8 @@
       "yields": [
         {
           "item": "STREAM_FISH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7273,7 +7394,8 @@
       "yields": [
         {
           "item": "POND_SNAIL",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7289,7 +7411,35 @@
       "yields": [
         {
           "item": "LOACH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T1_ALL",
+      "skill": "FISHING",
+      "name": "泥鳅塘",
+      "name_en": "Loach Pond",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STREAM_FISH",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "POND_SNAIL",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "LOACH",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7392,7 +7542,8 @@
       "yields": [
         {
           "item": "BEAN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7408,7 +7559,8 @@
       "yields": [
         {
           "item": "PEA",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7424,7 +7576,35 @@
       "yields": [
         {
           "item": "M2_FARM_T1_L",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T1_ALL",
+      "skill": "FARM",
+      "name": "豆田",
+      "name_en": "Bean Field",
+      "level": 1,
+      "seconds": 3,
+      "xp": 6,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BEAN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "PEA",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_FARM_T1_L",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7669,7 +7849,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T2_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7685,7 +7866,8 @@
       "yields": [
         {
           "item": "WILLOW",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7701,7 +7883,35 @@
       "yields": [
         {
           "item": "JUJUBE_WOOD",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T2_ALL",
+      "skill": "WOOD",
+      "name": "枣木林",
+      "name_en": "Jujube Grove",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_WOOD_T2_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "WILLOW",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "JUJUBE_WOOD",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7804,7 +8014,8 @@
       "yields": [
         {
           "item": "M2_STONE_T2_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7820,7 +8031,8 @@
       "yields": [
         {
           "item": "WHETSTONE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7836,7 +8048,35 @@
       "yields": [
         {
           "item": "M2_STONE_T2_D",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T2_ALL",
+      "skill": "STONE",
+      "name": "石墨坑",
+      "name_en": "Graphite Pit",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_STONE_T2_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "WHETSTONE",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_STONE_T2_D",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -7939,7 +8179,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T2_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7955,7 +8196,8 @@
       "yields": [
         {
           "item": "WOOL",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -7971,7 +8213,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T2_G",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T2_ALL",
+      "skill": "RANCH",
+      "name": "羊圈",
+      "name_en": "Sheep Pen",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_RANCH_T2_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "WOOL",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_RANCH_T2_G",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8074,7 +8344,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T2_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8090,7 +8361,8 @@
       "yields": [
         {
           "item": "JUTE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8106,7 +8378,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T2_H",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T2_ALL",
+      "skill": "FORAGE",
+      "name": "黄麻坡",
+      "name_en": "Jute Slope",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_FORAGE_T2_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "JUTE",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_FORAGE_T2_H",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8209,7 +8509,8 @@
       "yields": [
         {
           "item": "RIVER_SHRIMP",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8225,7 +8526,8 @@
       "yields": [
         {
           "item": "RIVER_CLAM",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8241,7 +8543,35 @@
       "yields": [
         {
           "item": "CRUCIAN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T2_ALL",
+      "skill": "FISHING",
+      "name": "鲫鱼湾",
+      "name_en": "Crucian Bay",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "RIVER_SHRIMP",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "RIVER_CLAM",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "CRUCIAN",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8344,7 +8674,8 @@
       "yields": [
         {
           "item": "WHEAT",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8360,7 +8691,8 @@
       "yields": [
         {
           "item": "OAT",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8376,7 +8708,35 @@
       "yields": [
         {
           "item": "HOPS",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T2_ALL",
+      "skill": "FARM",
+      "name": "麦垄",
+      "name_en": "Wheat Ridge",
+      "level": 13,
+      "seconds": 5,
+      "xp": 13,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "WHEAT",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "OAT",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "HOPS",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8621,7 +8981,8 @@
       "yields": [
         {
           "item": "BAMBOO",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8637,7 +8998,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T3_A",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8653,7 +9015,35 @@
       "yields": [
         {
           "item": "CYPRESS_WOOD",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T3_ALL",
+      "skill": "WOOD",
+      "name": "柏树岗",
+      "name_en": "Cypress Ridge",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BAMBOO",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_WOOD_T3_A",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "CYPRESS_WOOD",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8756,7 +9146,8 @@
       "yields": [
         {
           "item": "M2_STONE_T3_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8772,7 +9163,8 @@
       "yields": [
         {
           "item": "BLUESTONE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8788,7 +9180,35 @@
       "yields": [
         {
           "item": "DOLOMITE",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T3_ALL",
+      "skill": "STONE",
+      "name": "白云石场",
+      "name_en": "Dolomite Quarry",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_STONE_T3_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "BLUESTONE",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "DOLOMITE",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -8891,7 +9311,8 @@
       "yields": [
         {
           "item": "EWE_MILK",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8907,7 +9328,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T3_E",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -8923,7 +9345,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T3_G",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T3_ALL",
+      "skill": "RANCH",
+      "name": "狍子林",
+      "name_en": "Roe Deer Wood",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "EWE_MILK",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_RANCH_T3_E",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_RANCH_T3_G",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -9026,7 +9476,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T3_MAIN",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9042,7 +9493,8 @@
       "yields": [
         {
           "item": "KOZO_BARK",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9058,7 +9510,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T3_H",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T3_ALL",
+      "skill": "FORAGE",
+      "name": "构树林",
+      "name_en": "Kozo Grove",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_FORAGE_T3_MAIN",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "KOZO_BARK",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_FORAGE_T3_H",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -9161,7 +9641,8 @@
       "yields": [
         {
           "item": "ROCK_FISH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9177,7 +9658,8 @@
       "yields": [
         {
           "item": "CRAYFISH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9193,7 +9675,35 @@
       "yields": [
         {
           "item": "MANDARIN_FISH",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T3_ALL",
+      "skill": "FISHING",
+      "name": "鳜鱼滩",
+      "name_en": "Mandarin Shoal",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "ROCK_FISH",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "CRAYFISH",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "MANDARIN_FISH",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -9296,7 +9806,8 @@
       "yields": [
         {
           "item": "MILLET",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9312,7 +9823,8 @@
       "yields": [
         {
           "item": "SORGHUM",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
         }
       ]
     },
@@ -9328,7 +9840,35 @@
       "yields": [
         {
           "item": "M2_FARM_T3_L",
-          "qty": 4
+          "qty": 2,
+          "qty_max": 6
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T3_ALL",
+      "skill": "FARM",
+      "name": "高粱地",
+      "name_en": "Sorghum Field",
+      "level": 25,
+      "seconds": 8,
+      "xp": 27,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "MILLET",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "SORGHUM",
+          "qty": 1,
+          "qty_max": 2
+        },
+        {
+          "item": "M2_FARM_T3_L",
+          "qty": 1,
+          "qty_max": 2
         }
       ]
     },
@@ -9573,7 +10113,8 @@
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9589,7 +10130,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T4_A",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9605,7 +10147,35 @@
       "yields": [
         {
           "item": "NANMU_WOOD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T4_ALL",
+      "skill": "WOOD",
+      "name": "楠木谷",
+      "name_en": "Nanmu Valley",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "CAMPHOR_WOOD",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_WOOD_T4_A",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "NANMU_WOOD",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -9708,7 +10278,8 @@
       "yields": [
         {
           "item": "M2_STONE_T4_MAIN",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9724,7 +10295,8 @@
       "yields": [
         {
           "item": "M2_STONE_T4_C",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9740,7 +10312,35 @@
       "yields": [
         {
           "item": "OPAL",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T4_ALL",
+      "skill": "STONE",
+      "name": "蛋白石矿",
+      "name_en": "Opal Mine",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_STONE_T4_MAIN",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_STONE_T4_C",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "OPAL",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -9843,7 +10443,8 @@
       "yields": [
         {
           "item": "BUFFALO_MILK",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9859,7 +10460,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_E",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9875,7 +10477,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_G",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T4_ALL",
+      "skill": "RANCH",
+      "name": "驯鹿营",
+      "name_en": "Reindeer Camp",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BUFFALO_MILK",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T4_E",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T4_G",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -9978,7 +10608,8 @@
       "yields": [
         {
           "item": "WILD_HONEY",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9994,7 +10625,8 @@
       "yields": [
         {
           "item": "RAMIE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10010,7 +10642,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T4_H",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T4_ALL",
+      "skill": "FORAGE",
+      "name": "剑麻坡",
+      "name_en": "Sisal Slope",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "WILD_HONEY",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "RAMIE",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T4_H",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10113,7 +10773,8 @@
       "yields": [
         {
           "item": "SILVER_FISH",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10129,7 +10790,8 @@
       "yields": [
         {
           "item": "RIVER_CRAB",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10145,7 +10807,35 @@
       "yields": [
         {
           "item": "BLACK_CARP",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T4_ALL",
+      "skill": "FISHING",
+      "name": "青鱼潭",
+      "name_en": "Black Carp Pool",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SILVER_FISH",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "RIVER_CRAB",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "BLACK_CARP",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10248,7 +10938,8 @@
       "yields": [
         {
           "item": "BARLEY",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10264,7 +10955,8 @@
       "yields": [
         {
           "item": "JOB_EARS",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10280,7 +10972,35 @@
       "yields": [
         {
           "item": "PLUM",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T4_ALL",
+      "skill": "FARM",
+      "name": "薏米坡",
+      "name_en": "Job's Tears Slope",
+      "level": 37,
+      "seconds": 11,
+      "xp": 46,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BARLEY",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "JOB_EARS",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "PLUM",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10567,7 +11287,8 @@
       "yields": [
         {
           "item": "REDWOOD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10583,7 +11304,8 @@
       "yields": [
         {
           "item": "GINKGO_WOOD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10599,7 +11321,35 @@
       "yields": [
         {
           "item": "ELM",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T5_ALL",
+      "skill": "WOOD",
+      "name": "银杏坳",
+      "name_en": "Ginkgo Hollow",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "REDWOOD",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "GINKGO_WOOD",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "ELM",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10702,7 +11452,8 @@
       "yields": [
         {
           "item": "COPPER_ORE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10718,7 +11469,8 @@
       "yields": [
         {
           "item": "QUARTZ",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10734,7 +11486,35 @@
       "yields": [
         {
           "item": "FLUORITE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T5_ALL",
+      "skill": "STONE",
+      "name": "萤石洞",
+      "name_en": "Fluorite Cave",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "COPPER_ORE",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "QUARTZ",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "FLUORITE",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10837,7 +11617,8 @@
       "yields": [
         {
           "item": "YAK_MILK",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10853,7 +11634,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_E",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10869,7 +11651,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_G",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T5_ALL",
+      "skill": "RANCH",
+      "name": "羊驼棚",
+      "name_en": "Alpaca Shed",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "YAK_MILK",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T5_E",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T5_G",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -10972,7 +11782,8 @@
       "yields": [
         {
           "item": "GINSENG",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -10988,7 +11799,8 @@
       "yields": [
         {
           "item": "DRAGON_BEARD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11004,7 +11816,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T5_H",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T5_ALL",
+      "skill": "FORAGE",
+      "name": "龙须滩",
+      "name_en": "Dragon-beard Flats",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "GINSENG",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "DRAGON_BEARD",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T5_H",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11107,7 +11947,8 @@
       "yields": [
         {
           "item": "STURGEON",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11123,7 +11964,8 @@
       "yields": [
         {
           "item": "LAKE_PRAWN",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11139,7 +11981,35 @@
       "yields": [
         {
           "item": "M2_FISHING_T5_J",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T5_ALL",
+      "skill": "FISHING",
+      "name": "鳕鱼湾",
+      "name_en": "Cod Bay",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STURGEON",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "LAKE_PRAWN",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FISHING_T5_J",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11242,7 +12112,8 @@
       "yields": [
         {
           "item": "BUCKWHEAT",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11258,7 +12129,8 @@
       "yields": [
         {
           "item": "GORGON_NUT",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11274,7 +12146,35 @@
       "yields": [
         {
           "item": "M2_FARM_T5_L",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T5_ALL",
+      "skill": "FARM",
+      "name": "芡实荡",
+      "name_en": "Gorgon Marsh",
+      "level": 50,
+      "seconds": 15,
+      "xp": 225,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BUCKWHEAT",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "GORGON_NUT",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FARM_T5_L",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11561,7 +12461,8 @@
       "yields": [
         {
           "item": "FIR",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11577,7 +12478,8 @@
       "yields": [
         {
           "item": "BASSWOOD",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11593,7 +12495,35 @@
       "yields": [
         {
           "item": "M2_WOOD_T6_B",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T6_ALL",
+      "skill": "WOOD",
+      "name": "椴木涧",
+      "name_en": "Basswood Creek",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "FIR",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "BASSWOOD",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_WOOD_T6_B",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11696,7 +12626,8 @@
       "yields": [
         {
           "item": "TIN_ORE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11712,7 +12643,8 @@
       "yields": [
         {
           "item": "TOURMALINE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11728,7 +12660,35 @@
       "yields": [
         {
           "item": "INK_JADE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T6_ALL",
+      "skill": "STONE",
+      "name": "碧玺坑",
+      "name_en": "Tourmaline Pit",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "TIN_ORE",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "TOURMALINE",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "INK_JADE",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11831,7 +12791,8 @@
       "yields": [
         {
           "item": "CAMEL_MILK",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11847,7 +12808,8 @@
       "yields": [
         {
           "item": "CAMEL_WOOL",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11863,7 +12825,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T6_G",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T6_ALL",
+      "skill": "RANCH",
+      "name": "驼场",
+      "name_en": "Camel Yard",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "CAMEL_MILK",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "CAMEL_WOOL",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T6_G",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -11966,7 +12956,8 @@
       "yields": [
         {
           "item": "DENDROBIUM",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11982,7 +12973,8 @@
       "yields": [
         {
           "item": "KUDZU",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -11998,7 +12990,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T6_H",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T6_ALL",
+      "skill": "FORAGE",
+      "name": "苘麻洼",
+      "name_en": "Qingma Hollow",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "DENDROBIUM",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "KUDZU",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T6_H",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -12101,7 +13121,8 @@
       "yields": [
         {
           "item": "SEA_BASS",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -12117,7 +13138,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T6_I",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -12133,7 +13155,35 @@
       "yields": [
         {
           "item": "WHITEBAIT",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T6_ALL",
+      "skill": "FISHING",
+      "name": "鲈鱼矶",
+      "name_en": "Bass Rock",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SEA_BASS",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FISHING_T6_I",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "WHITEBAIT",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -12236,7 +13286,8 @@
       "yields": [
         {
           "item": "RICE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -12252,7 +13303,8 @@
       "yields": [
         {
           "item": "RED_BEAN",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -12268,7 +13320,35 @@
       "yields": [
         {
           "item": "GLUTINOUS_RICE",
-          "qty": 4
+          "qty": 4,
+          "qty_max": 8
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T6_ALL",
+      "skill": "FARM",
+      "name": "糯稻田",
+      "name_en": "Glutinous Paddy",
+      "level": 62,
+      "seconds": 19,
+      "xp": 912,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "RICE",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "RED_BEAN",
+          "qty": 1,
+          "qty_max": 3
+        },
+        {
+          "item": "GLUTINOUS_RICE",
+          "qty": 1,
+          "qty_max": 3
         }
       ]
     },
@@ -12555,7 +13635,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_MAIN",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12571,7 +13652,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_A",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12587,7 +13669,35 @@
       "yields": [
         {
           "item": "BOXWOOD",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T7_ALL",
+      "skill": "WOOD",
+      "name": "檀香崖",
+      "name_en": "Sandalwood Cliff",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_WOOD_T7_MAIN",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_WOOD_T7_A",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "BOXWOOD",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -12690,7 +13800,8 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12706,7 +13817,8 @@
       "yields": [
         {
           "item": "OBSIDIAN",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12722,7 +13834,35 @@
       "yields": [
         {
           "item": "M2_STONE_T7_D",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T7_ALL",
+      "skill": "STONE",
+      "name": "黑曜崖",
+      "name_en": "Obsidian Cliff",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "METEOR_IRON",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "OBSIDIAN",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_STONE_T7_D",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -12825,7 +13965,8 @@
       "yields": [
         {
           "item": "DEER_MILK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12841,7 +13982,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_E",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12857,7 +13999,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_G",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T7_ALL",
+      "skill": "RANCH",
+      "name": "鹿苑",
+      "name_en": "Deer Park",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "DEER_MILK",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T7_E",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T7_G",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -12960,7 +14130,8 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12976,7 +14147,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T7_F",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -12992,7 +14164,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T7_H",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T7_ALL",
+      "skill": "FORAGE",
+      "name": "蛛网洞",
+      "name_en": "Spider Cave",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "LINGZHI",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T7_F",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T7_H",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -13095,7 +14295,8 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13111,7 +14312,8 @@
       "yields": [
         {
           "item": "MUSSEL",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13127,7 +14329,35 @@
       "yields": [
         {
           "item": "M2_FISHING_T7_J",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T7_ALL",
+      "skill": "FISHING",
+      "name": "金枪鱼海",
+      "name_en": "Tuna Sea",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "EEL",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "MUSSEL",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FISHING_T7_J",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -13230,7 +14460,8 @@
       "yields": [
         {
           "item": "PROSO_MILLET",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13246,7 +14477,8 @@
       "yields": [
         {
           "item": "SESAME",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13262,7 +14494,35 @@
       "yields": [
         {
           "item": "M2_FARM_T7_L",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T7_ALL",
+      "skill": "FARM",
+      "name": "黍子地",
+      "name_en": "Proso Field",
+      "level": 75,
+      "seconds": 24,
+      "xp": 3024,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "PROSO_MILLET",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "SESAME",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FARM_T7_L",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -13599,7 +14859,8 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13615,7 +14876,8 @@
       "yields": [
         {
           "item": "GOLDEN_NANMU",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13631,7 +14893,35 @@
       "yields": [
         {
           "item": "LACQUER_WOOD",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T8_ALL",
+      "skill": "WOOD",
+      "name": "金丝楠谷",
+      "name_en": "Golden Nanmu Valley",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BLACK_EBONY",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "GOLDEN_NANMU",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "LACQUER_WOOD",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -13734,7 +15024,8 @@
       "yields": [
         {
           "item": "M2_STONE_T8_MAIN",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13750,7 +15041,8 @@
       "yields": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13766,7 +15058,35 @@
       "yields": [
         {
           "item": "FROST_JADE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T8_ALL",
+      "skill": "STONE",
+      "name": "寒玉窟",
+      "name_en": "Frost Jade Cave",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "M2_STONE_T8_MAIN",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "STAR_CORE_STONE",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "FROST_JADE",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -13869,7 +15189,8 @@
       "yields": [
         {
           "item": "MARE_MILK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13885,7 +15206,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_E",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -13901,7 +15223,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_G",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T8_ALL",
+      "skill": "RANCH",
+      "name": "貂舍",
+      "name_en": "Mink House",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "MARE_MILK",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T8_E",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T8_G",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14004,7 +15354,8 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14020,7 +15371,8 @@
       "yields": [
         {
           "item": "KAPOK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14036,7 +15388,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T8_H",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T8_ALL",
+      "skill": "FORAGE",
+      "name": "冰蚕窟",
+      "name_en": "Ice Silkworm Cave",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SNOW_LOTUS",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "KAPOK",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T8_H",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14139,7 +15519,8 @@
       "yields": [
         {
           "item": "SAILFISH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14155,7 +15536,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T8_I",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14171,7 +15553,35 @@
       "yields": [
         {
           "item": "M2_FISHING_T8_J",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T8_ALL",
+      "skill": "FISHING",
+      "name": "旗鱼洋",
+      "name_en": "Sailfish Ocean",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "SAILFISH",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FISHING_T8_I",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FISHING_T8_J",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14274,7 +15684,8 @@
       "yields": [
         {
           "item": "BLOOD_RICE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14290,7 +15701,8 @@
       "yields": [
         {
           "item": "BLACK_SESAME",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14306,7 +15718,35 @@
       "yields": [
         {
           "item": "M2_FARM_T8_L",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T8_ALL",
+      "skill": "FARM",
+      "name": "血糯田",
+      "name_en": "Blood Rice Paddy",
+      "level": 88,
+      "seconds": 30,
+      "xp": 5760,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "BLOOD_RICE",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "BLACK_SESAME",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FARM_T8_L",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14643,7 +16083,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14659,7 +16100,8 @@
       "yields": [
         {
           "item": "ROSEWOOD",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14675,7 +16117,35 @@
       "yields": [
         {
           "item": "PURPLE_SANDAL",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_WOOD_T9_ALL",
+      "skill": "WOOD",
+      "name": "紫檀崖",
+      "name_en": "Rosewood Cliff",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "IRON_BIRCH",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "ROSEWOOD",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "PURPLE_SANDAL",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14778,7 +16248,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14794,7 +16265,8 @@
       "yields": [
         {
           "item": "CRYSTAL_SAND",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14810,7 +16282,35 @@
       "yields": [
         {
           "item": "PRIMORDIAL_STONE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_STONE_T9_ALL",
+      "skill": "STONE",
+      "name": "太初矿脉",
+      "name_en": "Primordial Vein",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "TUNGSTEN_ORE",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "CRYSTAL_SAND",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "PRIMORDIAL_STONE",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -14913,7 +16413,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14929,7 +16430,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_E",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -14945,7 +16447,35 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_G",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_RANCH_T9_ALL",
+      "skill": "RANCH",
+      "name": "凤栖台",
+      "name_en": "Phoenix Perch",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "QILIN_MILK",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T9_E",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_RANCH_T9_G",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -15048,7 +16578,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15064,7 +16595,8 @@
       "yields": [
         {
           "item": "LOTUS_FIBER",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15080,7 +16612,35 @@
       "yields": [
         {
           "item": "M2_FORAGE_T9_H",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FORAGE_T9_ALL",
+      "skill": "FORAGE",
+      "name": "九霄藤崖",
+      "name_en": "Nine-heaven Vine Cliff",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "CLOUDBERRY",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "LOTUS_FIBER",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "M2_FORAGE_T9_H",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -15183,7 +16743,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15199,7 +16760,8 @@
       "yields": [
         {
           "item": "CORAL_CRAB",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15215,7 +16777,35 @@
       "yields": [
         {
           "item": "SPIRIT_EEL",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FISHING_T9_ALL",
+      "skill": "FISHING",
+      "name": "灵鳝渊",
+      "name_en": "Spirit Eel Deep",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "DRAGON_FISH",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "CORAL_CRAB",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "SPIRIT_EEL",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -15318,7 +16908,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15334,7 +16925,8 @@
       "yields": [
         {
           "item": "SPIRIT_RICE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15350,7 +16942,35 @@
       "yields": [
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
+        }
+      ]
+    },
+    {
+      "code": "G2_FARM_T9_ALL",
+      "skill": "FARM",
+      "name": "灵稻田",
+      "name_en": "Spirit Rice Paddy",
+      "level": 100,
+      "seconds": 36,
+      "xp": 10816,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "COLD_RICE",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "SPIRIT_RICE",
+          "qty": 2,
+          "qty_max": 3
+        },
+        {
+          "item": "IMMORTAL_PEACH",
+          "qty": 2,
+          "qty_max": 3
         }
       ]
     },
@@ -15686,7 +17306,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15701,7 +17322,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15716,7 +17338,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15731,7 +17354,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15746,7 +17370,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15761,7 +17386,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15776,7 +17402,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15791,7 +17418,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15806,7 +17434,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15821,7 +17450,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15836,7 +17466,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     },
@@ -15851,7 +17482,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4
+          "qty": 5,
+          "qty_max": 10
         }
       ]
     }
@@ -17556,219 +19188,219 @@
     "CUT_SMALL_LOG": "G2_WOOD_T1_MAIN",
     "PICK_TWIG": "G2_WOOD_T1_A",
     "PICK_MULBERRY_BRANCH": "G2_WOOD_T1_B",
-    "ZONE_WOOD_T1": "G2_WOOD_T1_MAIN",
+    "ZONE_WOOD_T1": "G2_WOOD_T1_ALL",
     "MINE_IRON_ORE": "G2_STONE_T1_MAIN",
     "CHIP_FLINT": "G2_STONE_T1_C",
     "PICK_PEBBLE": "G2_STONE_T1_D",
-    "ZONE_STONE_T1": "G2_STONE_T1_MAIN",
+    "ZONE_STONE_T1": "G2_STONE_T1_ALL",
     "MILK_GOAT": "G2_RANCH_T1_MAIN",
     "COLLECT_EGG": "G2_RANCH_T1_E",
     "MILK_DONKEY": "G2_RANCH_T1_G",
-    "ZONE_RANCH_T1": "G2_RANCH_T1_MAIN",
+    "ZONE_RANCH_T1": "G2_RANCH_T1_ALL",
     "PICK_BERRY": "G2_FORAGE_T1_MAIN",
     "PULL_FLAX": "G2_FORAGE_T1_F",
     "PULL_NETTLE": "G2_FORAGE_T1_H",
-    "ZONE_FORAGE_T1": "G2_FORAGE_T1_MAIN",
+    "ZONE_FORAGE_T1": "G2_FORAGE_T1_ALL",
     "CATCH_MINNOW": "G2_FISHING_T1_MAIN",
     "GATHER_POND_SNAIL": "G2_FISHING_T1_I",
     "CATCH_LOACH": "G2_FISHING_T1_J",
-    "ZONE_FISHING_T1": "G2_FISHING_T1_MAIN",
+    "ZONE_FISHING_T1": "G2_FISHING_T1_ALL",
     "SOW_BEAN": "G2_FARM_T1_MAIN",
     "SOW_PEA": "G2_FARM_T1_K",
     "GATHER_SCALLION": "G2_FARM_T1_L",
-    "ZONE_FARM_T1": "G2_FARM_T1_MAIN",
+    "ZONE_FARM_T1": "G2_FARM_T1_ALL",
     "GATHER_WOOD": "G2_WOOD_T2_MAIN",
     "GATHER_WILLOW": "G2_WOOD_T2_A",
     "FELL_JUJUBE": "G2_WOOD_T2_B",
-    "ZONE_WOOD_T2": "G2_WOOD_T2_MAIN",
+    "ZONE_WOOD_T2": "G2_WOOD_T2_ALL",
     "MINE_COAL": "G2_STONE_T2_MAIN",
     "POLISH_WHETSTONE": "G2_STONE_T2_C",
     "DIG_GRAPHITE": "G2_STONE_T2_D",
-    "ZONE_STONE_T2": "G2_STONE_T2_MAIN",
+    "ZONE_STONE_T2": "G2_STONE_T2_ALL",
     "CHURN_CREAM": "G2_RANCH_T2_MAIN",
     "SHEAR_WOOL": "G2_RANCH_T2_E",
     "RENDER_SHEEP_FAT": "G2_RANCH_T2_G",
-    "ZONE_RANCH_T2": "G2_RANCH_T2_MAIN",
+    "ZONE_RANCH_T2": "G2_RANCH_T2_ALL",
     "PICK_MINT": "G2_FORAGE_T2_MAIN",
     "CUT_JUTE": "G2_FORAGE_T2_F",
     "PICK_COTTON": "G2_FORAGE_T2_H",
-    "ZONE_FORAGE_T2": "G2_FORAGE_T2_MAIN",
+    "ZONE_FORAGE_T2": "G2_FORAGE_T2_ALL",
     "CATCH_SHRIMP": "G2_FISHING_T2_MAIN",
     "GATHER_RIVER_CLAM": "G2_FISHING_T2_I",
     "CATCH_CRUCIAN": "G2_FISHING_T2_J",
-    "ZONE_FISHING_T2": "G2_FISHING_T2_MAIN",
+    "ZONE_FISHING_T2": "G2_FISHING_T2_ALL",
     "HARVEST_WHEAT": "G2_FARM_T2_MAIN",
     "SOW_OAT": "G2_FARM_T2_K",
     "GATHER_HOPS": "G2_FARM_T2_L",
-    "ZONE_FARM_T2": "G2_FARM_T2_MAIN",
+    "ZONE_FARM_T2": "G2_FARM_T2_ALL",
     "GATHER_BAMBOO": "G2_WOOD_T3_MAIN",
     "FELL_PINE": "G2_WOOD_T3_A",
     "FELL_CYPRESS": "G2_WOOD_T3_B",
-    "ZONE_WOOD_T3": "G2_WOOD_T3_MAIN",
+    "ZONE_WOOD_T3": "G2_WOOD_T3_ALL",
     "SEEK_INKSTONE": "G2_STONE_T3_MAIN",
     "PICK_BLUESTONE": "G2_STONE_T3_C",
     "QUARRY_DOLOMITE": "G2_STONE_T3_D",
-    "ZONE_STONE_T3": "G2_STONE_T3_MAIN",
+    "ZONE_STONE_T3": "G2_STONE_T3_ALL",
     "MILK_EWE": "G2_RANCH_T3_MAIN",
     "GATHER_GOOSE_EGG": "G2_RANCH_T3_E",
     "MILK_ROE_DEER": "G2_RANCH_T3_G",
-    "ZONE_RANCH_T3": "G2_RANCH_T3_MAIN",
+    "ZONE_RANCH_T3": "G2_RANCH_T3_ALL",
     "PICK_MUSHROOM": "G2_FORAGE_T3_MAIN",
     "STRIP_KOZO": "G2_FORAGE_T3_F",
     "PICK_SILK_LEAF": "G2_FORAGE_T3_H",
-    "ZONE_FORAGE_T3": "G2_FORAGE_T3_MAIN",
+    "ZONE_FORAGE_T3": "G2_FORAGE_T3_ALL",
     "CATCH_ROCKFISH": "G2_FISHING_T3_MAIN",
     "GATHER_CRAYFISH": "G2_FISHING_T3_I",
     "CATCH_MANDARIN": "G2_FISHING_T3_J",
-    "ZONE_FISHING_T3": "G2_FISHING_T3_MAIN",
+    "ZONE_FISHING_T3": "G2_FISHING_T3_ALL",
     "HARVEST_MILLET": "G2_FARM_T3_MAIN",
     "PLANT_SORGHUM": "G2_FARM_T3_K",
     "GATHER_GINGER": "G2_FARM_T3_L",
-    "ZONE_FARM_T3": "G2_FARM_T3_MAIN",
+    "ZONE_FARM_T3": "G2_FARM_T3_ALL",
     "FELL_CAMPHOR": "G2_WOOD_T4_MAIN",
     "GATHER_RATTAN": "G2_WOOD_T4_A",
     "FELL_NANMU": "G2_WOOD_T4_B",
-    "ZONE_WOOD_T4": "G2_WOOD_T4_MAIN",
+    "ZONE_WOOD_T4": "G2_WOOD_T4_ALL",
     "GATHER_CLAY": "G2_STONE_T4_MAIN",
     "MINE_JADE": "G2_STONE_T4_C",
     "MINE_OPAL": "G2_STONE_T4_D",
-    "ZONE_STONE_T4": "G2_STONE_T4_MAIN",
+    "ZONE_STONE_T4": "G2_STONE_T4_ALL",
     "GATHER_BUFFALO_MILK": "G2_RANCH_T4_MAIN",
     "MILK_REINDEER": "G2_RANCH_T4_E",
     "COLLECT_DUCK_EGG": "G2_RANCH_T4_G",
-    "ZONE_RANCH_T4": "G2_RANCH_T4_MAIN",
+    "ZONE_RANCH_T4": "G2_RANCH_T4_ALL",
     "GATHER_HONEY": "G2_FORAGE_T4_MAIN",
     "GATHER_RAMIE": "G2_FORAGE_T4_F",
     "CUT_SISAL": "G2_FORAGE_T4_H",
-    "ZONE_FORAGE_T4": "G2_FORAGE_T4_MAIN",
+    "ZONE_FORAGE_T4": "G2_FORAGE_T4_ALL",
     "CATCH_SILVER": "G2_FISHING_T4_MAIN",
     "GATHER_RIVER_CRAB": "G2_FISHING_T4_I",
     "CATCH_BLACK_CARP": "G2_FISHING_T4_J",
-    "ZONE_FISHING_T4": "G2_FISHING_T4_MAIN",
+    "ZONE_FISHING_T4": "G2_FISHING_T4_ALL",
     "REAP_BARLEY": "G2_FARM_T4_MAIN",
     "HARVEST_JOB_EARS": "G2_FARM_T4_K",
     "GATHER_PLUM": "G2_FARM_T4_L",
-    "ZONE_FARM_T4": "G2_FARM_T4_MAIN",
+    "ZONE_FARM_T4": "G2_FARM_T4_ALL",
     "FELL_REDWOOD": "G2_WOOD_T5_MAIN",
     "FELL_GINKGO": "G2_WOOD_T5_A",
     "GATHER_ELM": "G2_WOOD_T5_B",
-    "ZONE_WOOD_T5": "G2_WOOD_T5_MAIN",
+    "ZONE_WOOD_T5": "G2_WOOD_T5_ALL",
     "GATHER_COPPER_ORE": "G2_STONE_T5_MAIN",
     "DIG_QUARTZ": "G2_STONE_T5_C",
     "MINE_FLUORITE": "G2_STONE_T5_D",
-    "ZONE_STONE_T5": "G2_STONE_T5_MAIN",
+    "ZONE_STONE_T5": "G2_STONE_T5_ALL",
     "GATHER_YAK_MILK": "G2_RANCH_T5_MAIN",
     "COMB_CASHMERE": "G2_RANCH_T5_E",
     "MILK_ALPACA": "G2_RANCH_T5_G",
-    "ZONE_RANCH_T5": "G2_RANCH_T5_MAIN",
+    "ZONE_RANCH_T5": "G2_RANCH_T5_ALL",
     "DIG_GINSENG": "G2_FORAGE_T5_MAIN",
     "TAKE_DRAGON_BEARD": "G2_FORAGE_T5_F",
     "TAKE_DRAGONGRASS": "G2_FORAGE_T5_H",
-    "ZONE_FORAGE_T5": "G2_FORAGE_T5_MAIN",
+    "ZONE_FORAGE_T5": "G2_FORAGE_T5_ALL",
     "CATCH_STURGEON": "G2_FISHING_T5_MAIN",
     "GATHER_LAKE_PRAWN": "G2_FISHING_T5_I",
     "CATCH_COD": "G2_FISHING_T5_J",
-    "ZONE_FISHING_T5": "G2_FISHING_T5_MAIN",
+    "ZONE_FISHING_T5": "G2_FISHING_T5_ALL",
     "HARVEST_BUCKWHEAT": "G2_FARM_T5_MAIN",
     "HARVEST_GORGON": "G2_FARM_T5_K",
     "GATHER_PERILLA": "G2_FARM_T5_L",
-    "ZONE_FARM_T5": "G2_FARM_T5_MAIN",
+    "ZONE_FARM_T5": "G2_FARM_T5_ALL",
     "GATHER_FIR": "G2_WOOD_T6_MAIN",
     "FIND_BASSWOOD": "G2_WOOD_T6_A",
     "RECOVER_SUNKEN": "G2_WOOD_T6_B",
-    "ZONE_WOOD_T6": "G2_WOOD_T6_MAIN",
+    "ZONE_WOOD_T6": "G2_WOOD_T6_ALL",
     "GATHER_TIN_ORE": "G2_STONE_T6_MAIN",
     "MINE_TOURMALINE": "G2_STONE_T6_C",
     "TAKE_INK_JADE": "G2_STONE_T6_D",
-    "ZONE_STONE_T6": "G2_STONE_T6_MAIN",
+    "ZONE_STONE_T6": "G2_STONE_T6_ALL",
     "GATHER_CAMEL_MILK": "G2_RANCH_T6_MAIN",
     "COMB_CAMEL": "G2_RANCH_T6_E",
     "RENDER_CAMEL_FAT": "G2_RANCH_T6_G",
-    "ZONE_RANCH_T6": "G2_RANCH_T6_MAIN",
+    "ZONE_RANCH_T6": "G2_RANCH_T6_ALL",
     "PICK_DENDROBIUM": "G2_FORAGE_T6_MAIN",
     "GATHER_KUDZU": "G2_FORAGE_T6_F",
     "GATHER_QINGMA": "G2_FORAGE_T6_H",
-    "ZONE_FORAGE_T6": "G2_FORAGE_T6_MAIN",
+    "ZONE_FORAGE_T6": "G2_FORAGE_T6_ALL",
     "CATCH_SEA_BASS": "G2_FISHING_T6_MAIN",
     "CATCH_KOI": "G2_FISHING_T6_I",
     "GATHER_WHITEBAIT": "G2_FISHING_T6_J",
-    "ZONE_FISHING_T6": "G2_FISHING_T6_MAIN",
+    "ZONE_FISHING_T6": "G2_FISHING_T6_ALL",
     "HARVEST_RICE": "G2_FARM_T6_MAIN",
     "GATHER_RED_BEAN": "G2_FARM_T6_K",
     "PLANT_GLUTINOUS_RICE": "G2_FARM_T6_L",
-    "ZONE_FARM_T6": "G2_FARM_T6_MAIN",
+    "ZONE_FARM_T6": "G2_FARM_T6_ALL",
     "SEEK_AGARWOOD": "G2_WOOD_T7_MAIN",
     "TAKE_SANDALWOOD": "G2_WOOD_T7_A",
     "GATHER_BOXWOOD": "G2_WOOD_T7_B",
-    "ZONE_WOOD_T7": "G2_WOOD_T7_MAIN",
+    "ZONE_WOOD_T7": "G2_WOOD_T7_ALL",
     "DIG_METEOR": "G2_STONE_T7_MAIN",
     "BREAK_OBSIDIAN": "G2_STONE_T7_C",
     "GATHER_EMERY": "G2_STONE_T7_D",
-    "ZONE_STONE_T7": "G2_STONE_T7_MAIN",
+    "ZONE_STONE_T7": "G2_STONE_T7_ALL",
     "GATHER_DEER_MILK": "G2_RANCH_T7_MAIN",
     "TAKE_MUSK": "G2_RANCH_T7_E",
     "TAKE_DEER_MARROW": "G2_RANCH_T7_G",
-    "ZONE_RANCH_T7": "G2_RANCH_T7_MAIN",
+    "ZONE_RANCH_T7": "G2_RANCH_T7_ALL",
     "SEEK_LINGZHI": "G2_FORAGE_T7_MAIN",
     "GATHER_WILD_COCOON": "G2_FORAGE_T7_F",
     "COLLECT_SPIDER_SILK": "G2_FORAGE_T7_H",
-    "ZONE_FORAGE_T7": "G2_FORAGE_T7_MAIN",
+    "ZONE_FORAGE_T7": "G2_FORAGE_T7_ALL",
     "NIGHT_EEL": "G2_FISHING_T7_MAIN",
     "GATHER_MUSSEL": "G2_FISHING_T7_I",
     "CATCH_TUNA": "G2_FISHING_T7_J",
-    "ZONE_FISHING_T7": "G2_FISHING_T7_MAIN",
+    "ZONE_FISHING_T7": "G2_FISHING_T7_ALL",
     "HARVEST_PROSO": "G2_FARM_T7_MAIN",
     "PRESS_SESAME": "G2_FARM_T7_K",
     "GATHER_LOTUS_SEED": "G2_FARM_T7_L",
-    "ZONE_FARM_T7": "G2_FARM_T7_MAIN",
+    "ZONE_FARM_T7": "G2_FARM_T7_ALL",
     "CARVE_EBONY": "G2_WOOD_T8_MAIN",
     "CUT_GOLDEN_NANMU": "G2_WOOD_T8_A",
     "GATHER_LACQUER_WOOD": "G2_WOOD_T8_B",
-    "ZONE_WOOD_T8": "G2_WOOD_T8_MAIN",
+    "ZONE_WOOD_T8": "G2_WOOD_T8_ALL",
     "GATHER_MICA": "G2_STONE_T8_MAIN",
     "MINE_STARSTONE": "G2_STONE_T8_C",
     "TAKE_FROST_JADE": "G2_STONE_T8_D",
-    "ZONE_STONE_T8": "G2_STONE_T8_MAIN",
+    "ZONE_STONE_T8": "G2_STONE_T8_ALL",
     "GATHER_MARE_MILK": "G2_RANCH_T8_MAIN",
     "COLLECT_FERRET": "G2_RANCH_T8_E",
     "MILK_MINK": "G2_RANCH_T8_G",
-    "ZONE_RANCH_T8": "G2_RANCH_T8_MAIN",
+    "ZONE_RANCH_T8": "G2_RANCH_T8_ALL",
     "CLIMB_SNOWLOTUS": "G2_FORAGE_T8_MAIN",
     "GATHER_KAPOK": "G2_FORAGE_T8_F",
     "GATHER_ICE_SILK": "G2_FORAGE_T8_H",
-    "ZONE_FORAGE_T8": "G2_FORAGE_T8_MAIN",
+    "ZONE_FORAGE_T8": "G2_FORAGE_T8_ALL",
     "CATCH_SAILFISH": "G2_FISHING_T8_MAIN",
     "GATHER_SQUID": "G2_FISHING_T8_I",
     "DEEP_SHARK": "G2_FISHING_T8_J",
-    "ZONE_FISHING_T8": "G2_FISHING_T8_MAIN",
+    "ZONE_FISHING_T8": "G2_FISHING_T8_ALL",
     "PLANT_BLOOD_RICE": "G2_FARM_T8_MAIN",
     "HARVEST_BLACK_SESAME": "G2_FARM_T8_K",
     "GATHER_RED_DATE": "G2_FARM_T8_L",
-    "ZONE_FARM_T8": "G2_FARM_T8_MAIN",
+    "ZONE_FARM_T8": "G2_FARM_T8_ALL",
     "FELL_IRONBIRCH": "G2_WOOD_T9_MAIN",
     "GATHER_ROSEWOOD": "G2_WOOD_T9_A",
     "FELL_PURPLE_SANDAL": "G2_WOOD_T9_B",
-    "ZONE_WOOD_T9": "G2_WOOD_T9_MAIN",
+    "ZONE_WOOD_T9": "G2_WOOD_T9_ALL",
     "MINE_TUNGSTEN": "G2_STONE_T9_MAIN",
     "GATHER_CRYSTAL_SAND": "G2_STONE_T9_C",
     "MINE_PRIMORDIAL": "G2_STONE_T9_D",
-    "ZONE_STONE_T9": "G2_STONE_T9_MAIN",
+    "ZONE_STONE_T9": "G2_STONE_T9_ALL",
     "GATHER_QILIN_MILK": "G2_RANCH_T9_MAIN",
     "QILIN_HORN_ACTION": "G2_RANCH_T9_E",
     "TAKE_PHOENIX_MARROW": "G2_RANCH_T9_G",
-    "ZONE_RANCH_T9": "G2_RANCH_T9_MAIN",
+    "ZONE_RANCH_T9": "G2_RANCH_T9_ALL",
     "PICK_CLOUDBERRY": "G2_FORAGE_T9_MAIN",
     "GATHER_LOTUS_FIBER": "G2_FORAGE_T9_F",
     "GATHER_NINE_HEAVEN_SILK": "G2_FORAGE_T9_H",
-    "ZONE_FORAGE_T9": "G2_FORAGE_T9_MAIN",
+    "ZONE_FORAGE_T9": "G2_FORAGE_T9_ALL",
     "DRAGON_FISH_LEGEND": "G2_FISHING_T9_MAIN",
     "GATHER_CORAL_CRAB": "G2_FISHING_T9_I",
     "SEEK_SPIRIT_EEL": "G2_FISHING_T9_J",
-    "ZONE_FISHING_T9": "G2_FISHING_T9_MAIN",
+    "ZONE_FISHING_T9": "G2_FISHING_T9_ALL",
     "GATHER_COLD_RICE": "G2_FARM_T9_MAIN",
     "PLANT_SPIRIT_RICE": "G2_FARM_T9_K",
     "PICK_PEACH": "G2_FARM_T9_L",
-    "ZONE_FARM_T9": "G2_FARM_T9_MAIN",
+    "ZONE_FARM_T9": "G2_FARM_T9_ALL",
     "ANCIENT_HEART": "G2_WOOD_M120",
     "GODWOOD_RITE": "G2_WOOD_M140",
     "JADE_HEART": "G2_STONE_M120",
@@ -18496,6 +20128,13 @@
         "qty": 1
       }
     ],
+    "G2_WOOD_T1_ALL": [
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
     "G2_STONE_T1_MAIN": [
       {
         "item": "ESSENCE_STONE",
@@ -18511,6 +20150,13 @@
       }
     ],
     "G2_STONE_T1_D": [
+      {
+        "item": "ESSENCE_STONE",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
+    "G2_STONE_T1_ALL": [
       {
         "item": "ESSENCE_STONE",
         "points": 12000000,
@@ -18538,6 +20184,13 @@
         "qty": 1
       }
     ],
+    "G2_RANCH_T1_ALL": [
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
     "G2_FORAGE_T1_MAIN": [
       {
         "item": "ESSENCE_FORAGE",
@@ -18553,6 +20206,13 @@
       }
     ],
     "G2_FORAGE_T1_H": [
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
+    "G2_FORAGE_T1_ALL": [
       {
         "item": "ESSENCE_FORAGE",
         "points": 12000000,
@@ -18580,6 +20240,13 @@
         "qty": 1
       }
     ],
+    "G2_FISHING_T1_ALL": [
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
     "G2_FARM_T1_MAIN": [
       {
         "item": "ESSENCE_FARM",
@@ -18595,6 +20262,13 @@
       }
     ],
     "G2_FARM_T1_L": [
+      {
+        "item": "ESSENCE_FARM",
+        "points": 12000000,
+        "qty": 1
+      }
+    ],
+    "G2_FARM_T1_ALL": [
       {
         "item": "ESSENCE_FARM",
         "points": 12000000,
@@ -18622,6 +20296,13 @@
         "qty": 1
       }
     ],
+    "G2_WOOD_T2_ALL": [
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
     "G2_STONE_T2_MAIN": [
       {
         "item": "ESSENCE_STONE",
@@ -18637,6 +20318,13 @@
       }
     ],
     "G2_STONE_T2_D": [
+      {
+        "item": "ESSENCE_STONE",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
+    "G2_STONE_T2_ALL": [
       {
         "item": "ESSENCE_STONE",
         "points": 6480000,
@@ -18664,6 +20352,13 @@
         "qty": 1
       }
     ],
+    "G2_RANCH_T2_ALL": [
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
     "G2_FORAGE_T2_MAIN": [
       {
         "item": "ESSENCE_FORAGE",
@@ -18679,6 +20374,13 @@
       }
     ],
     "G2_FORAGE_T2_H": [
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
+    "G2_FORAGE_T2_ALL": [
       {
         "item": "ESSENCE_FORAGE",
         "points": 6480000,
@@ -18706,6 +20408,13 @@
         "qty": 1
       }
     ],
+    "G2_FISHING_T2_ALL": [
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
     "G2_FARM_T2_MAIN": [
       {
         "item": "ESSENCE_FARM",
@@ -18721,6 +20430,13 @@
       }
     ],
     "G2_FARM_T2_L": [
+      {
+        "item": "ESSENCE_FARM",
+        "points": 6480000,
+        "qty": 1
+      }
+    ],
+    "G2_FARM_T2_ALL": [
       {
         "item": "ESSENCE_FARM",
         "points": 6480000,
@@ -18748,6 +20464,13 @@
         "qty": 1
       }
     ],
+    "G2_WOOD_T3_ALL": [
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
     "G2_STONE_T3_MAIN": [
       {
         "item": "ESSENCE_STONE",
@@ -18763,6 +20486,13 @@
       }
     ],
     "G2_STONE_T3_D": [
+      {
+        "item": "ESSENCE_STONE",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
+    "G2_STONE_T3_ALL": [
       {
         "item": "ESSENCE_STONE",
         "points": 3600000,
@@ -18790,6 +20520,13 @@
         "qty": 1
       }
     ],
+    "G2_RANCH_T3_ALL": [
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
     "G2_FORAGE_T3_MAIN": [
       {
         "item": "ESSENCE_FORAGE",
@@ -18805,6 +20542,13 @@
       }
     ],
     "G2_FORAGE_T3_H": [
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
+    "G2_FORAGE_T3_ALL": [
       {
         "item": "ESSENCE_FORAGE",
         "points": 3600000,
@@ -18832,6 +20576,13 @@
         "qty": 1
       }
     ],
+    "G2_FISHING_T3_ALL": [
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
     "G2_FARM_T3_MAIN": [
       {
         "item": "ESSENCE_FARM",
@@ -18847,6 +20598,13 @@
       }
     ],
     "G2_FARM_T3_L": [
+      {
+        "item": "ESSENCE_FARM",
+        "points": 3600000,
+        "qty": 1
+      }
+    ],
+    "G2_FARM_T3_ALL": [
       {
         "item": "ESSENCE_FARM",
         "points": 3600000,
@@ -18878,6 +20636,18 @@
       }
     ],
     "G2_WOOD_T4_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T4_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 6550000,
@@ -18925,6 +20695,18 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T4_ALL": [
+      {
+        "item": "AGATE",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T4_MAIN": [
       {
         "item": "AMBER",
@@ -18950,6 +20732,18 @@
       }
     ],
     "G2_RANCH_T4_G": [
+      {
+        "item": "AMBER",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T4_ALL": [
       {
         "item": "AMBER",
         "points": 6550000,
@@ -18997,6 +20791,18 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T4_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T4_MAIN": [
       {
         "item": "PEARL",
@@ -19022,6 +20828,18 @@
       }
     ],
     "G2_FISHING_T4_J": [
+      {
+        "item": "PEARL",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
+    "G2_FISHING_T4_ALL": [
       {
         "item": "PEARL",
         "points": 6550000,
@@ -19069,6 +20887,18 @@
         "qty": 1
       }
     ],
+    "G2_FARM_T4_ALL": [
+      {
+        "item": "OLD_COIN",
+        "points": 6550000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 2300000,
+        "qty": 1
+      }
+    ],
     "G2_WOOD_T5_MAIN": [
       {
         "item": "PINE_RESIN",
@@ -19094,6 +20924,18 @@
       }
     ],
     "G2_WOOD_T5_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T5_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 4800000,
@@ -19141,6 +20983,18 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T5_ALL": [
+      {
+        "item": "AGATE",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T5_MAIN": [
       {
         "item": "AMBER",
@@ -19166,6 +21020,18 @@
       }
     ],
     "G2_RANCH_T5_G": [
+      {
+        "item": "AMBER",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T5_ALL": [
       {
         "item": "AMBER",
         "points": 4800000,
@@ -19213,6 +21079,18 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T5_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T5_MAIN": [
       {
         "item": "PEARL",
@@ -19238,6 +21116,18 @@
       }
     ],
     "G2_FISHING_T5_J": [
+      {
+        "item": "PEARL",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
+    "G2_FISHING_T5_ALL": [
       {
         "item": "PEARL",
         "points": 4800000,
@@ -19285,6 +21175,18 @@
         "qty": 1
       }
     ],
+    "G2_FARM_T5_ALL": [
+      {
+        "item": "OLD_COIN",
+        "points": 4800000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 1440000,
+        "qty": 1
+      }
+    ],
     "G2_WOOD_T6_MAIN": [
       {
         "item": "PINE_RESIN",
@@ -19310,6 +21212,18 @@
       }
     ],
     "G2_WOOD_T6_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T6_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 3790000,
@@ -19357,6 +21271,18 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T6_ALL": [
+      {
+        "item": "AGATE",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T6_MAIN": [
       {
         "item": "AMBER",
@@ -19382,6 +21308,18 @@
       }
     ],
     "G2_RANCH_T6_G": [
+      {
+        "item": "AMBER",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T6_ALL": [
       {
         "item": "AMBER",
         "points": 3790000,
@@ -19429,6 +21367,18 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T6_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T6_MAIN": [
       {
         "item": "PEARL",
@@ -19454,6 +21404,18 @@
       }
     ],
     "G2_FISHING_T6_J": [
+      {
+        "item": "PEARL",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
+    "G2_FISHING_T6_ALL": [
       {
         "item": "PEARL",
         "points": 3790000,
@@ -19501,6 +21463,18 @@
         "qty": 1
       }
     ],
+    "G2_FARM_T6_ALL": [
+      {
+        "item": "OLD_COIN",
+        "points": 3790000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 950000,
+        "qty": 1
+      }
+    ],
     "G2_WOOD_T7_MAIN": [
       {
         "item": "PINE_RESIN",
@@ -19536,6 +21510,23 @@
       }
     ],
     "G2_WOOD_T7_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "DRAGON_AMBER",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T7_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 3000000,
@@ -19603,6 +21594,23 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T7_ALL": [
+      {
+        "item": "AGATE",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "STAR_DUST",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T7_MAIN": [
       {
         "item": "AMBER",
@@ -19638,6 +21646,23 @@
       }
     ],
     "G2_RANCH_T7_G": [
+      {
+        "item": "AMBER",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "GOLDEN_EGG",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T7_ALL": [
       {
         "item": "AMBER",
         "points": 3000000,
@@ -19705,6 +21730,23 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T7_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "JADE_LOTUS",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T7_MAIN": [
       {
         "item": "PEARL",
@@ -19740,6 +21782,23 @@
       }
     ],
     "G2_FISHING_T7_J": [
+      {
+        "item": "PEARL",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "NIGHT_PEARL",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
+    "G2_FISHING_T7_ALL": [
       {
         "item": "PEARL",
         "points": 3000000,
@@ -19807,6 +21866,23 @@
         "qty": 1
       }
     ],
+    "G2_FARM_T7_ALL": [
+      {
+        "item": "OLD_COIN",
+        "points": 3000000,
+        "qty": 1
+      },
+      {
+        "item": "FIVE_COLOR_COTTON",
+        "points": 18000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 600000,
+        "qty": 1
+      }
+    ],
     "G2_WOOD_T8_MAIN": [
       {
         "item": "PINE_RESIN",
@@ -19842,6 +21918,23 @@
       }
     ],
     "G2_WOOD_T8_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "DRAGON_AMBER",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T8_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 2400000,
@@ -19909,6 +22002,23 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T8_ALL": [
+      {
+        "item": "AGATE",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "STAR_DUST",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T8_MAIN": [
       {
         "item": "AMBER",
@@ -19944,6 +22054,23 @@
       }
     ],
     "G2_RANCH_T8_G": [
+      {
+        "item": "AMBER",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "GOLDEN_EGG",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T8_ALL": [
       {
         "item": "AMBER",
         "points": 2400000,
@@ -20011,6 +22138,23 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T8_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "JADE_LOTUS",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T8_MAIN": [
       {
         "item": "PEARL",
@@ -20046,6 +22190,23 @@
       }
     ],
     "G2_FISHING_T8_J": [
+      {
+        "item": "PEARL",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "NIGHT_PEARL",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
+    "G2_FISHING_T8_ALL": [
       {
         "item": "PEARL",
         "points": 2400000,
@@ -20113,6 +22274,23 @@
         "qty": 1
       }
     ],
+    "G2_FARM_T8_ALL": [
+      {
+        "item": "OLD_COIN",
+        "points": 2400000,
+        "qty": 1
+      },
+      {
+        "item": "FIVE_COLOR_COTTON",
+        "points": 14400000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 420000,
+        "qty": 1
+      }
+    ],
     "G2_WOOD_T9_MAIN": [
       {
         "item": "PINE_RESIN",
@@ -20148,6 +22326,23 @@
       }
     ],
     "G2_WOOD_T9_B": [
+      {
+        "item": "PINE_RESIN",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "DRAGON_AMBER",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_WOOD",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
+    "G2_WOOD_T9_ALL": [
       {
         "item": "PINE_RESIN",
         "points": 2000000,
@@ -20215,6 +22410,23 @@
         "qty": 1
       }
     ],
+    "G2_STONE_T9_ALL": [
+      {
+        "item": "AGATE",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "STAR_DUST",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_STONE",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
     "G2_RANCH_T9_MAIN": [
       {
         "item": "AMBER",
@@ -20250,6 +22462,23 @@
       }
     ],
     "G2_RANCH_T9_G": [
+      {
+        "item": "AMBER",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "GOLDEN_EGG",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_RANCH",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
+    "G2_RANCH_T9_ALL": [
       {
         "item": "AMBER",
         "points": 2000000,
@@ -20317,6 +22546,23 @@
         "qty": 1
       }
     ],
+    "G2_FORAGE_T9_ALL": [
+      {
+        "item": "FOUR_LEAF",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "JADE_LOTUS",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FORAGE",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
     "G2_FISHING_T9_MAIN": [
       {
         "item": "PEARL",
@@ -20368,6 +22614,23 @@
         "qty": 1
       }
     ],
+    "G2_FISHING_T9_ALL": [
+      {
+        "item": "PEARL",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "NIGHT_PEARL",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FISHING",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
     "G2_FARM_T9_MAIN": [
       {
         "item": "OLD_COIN",
@@ -20403,6 +22666,23 @@
       }
     ],
     "G2_FARM_T9_L": [
+      {
+        "item": "OLD_COIN",
+        "points": 2000000,
+        "qty": 1
+      },
+      {
+        "item": "FIVE_COLOR_COTTON",
+        "points": 12000000,
+        "qty": 1
+      },
+      {
+        "item": "ESSENCE_FARM",
+        "points": 300000,
+        "qty": 1
+      }
+    ],
+    "G2_FARM_T9_ALL": [
       {
         "item": "OLD_COIN",
         "points": 2000000,

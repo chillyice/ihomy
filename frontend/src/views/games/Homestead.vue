@@ -421,13 +421,6 @@
                 </button>
               </details>
             </template>
-            <FoodBatch
-              v-else-if="section === 'batch'"
-              :chains="foodChains"
-              :submit="foodBatch"
-              v-bind="{ itemName, actionMap, busy, queueFull, inventory, queueRows }"
-              @inspect="openChain"
-            />
             <TextMode
               v-else-if="textMode"
               class="hs-text"
@@ -916,7 +909,6 @@ import CodexPane from './homestead/CodexPane.vue'
 import ChainPane from './homestead/ChainPane.vue'
 import WorkshopPane from './homestead/WorkshopPane.vue'
 import GatheringWork from './homestead/GatheringWork.vue'
-import FoodBatch from './homestead/FoodBatch.vue'
 import StarRoutes from './homestead/StarRoutes.vue'
 import BlueprintBook from './homestead/BlueprintBook.vue'
 import FieldKit from './homestead/FieldKit.vue'
@@ -1027,7 +1019,6 @@ const {
   gatheringRows,
   discoveryRows,
   claimDiscoveries,
-  foodBatch,
   salvageRows,
   starProgress,
   readStars,
@@ -1255,7 +1246,7 @@ watch(textMode, (on) => {
 const villageActivity = computed(() => {
   if (currentAction.value) {
     return {
-      name: pickName(currentAction.value, locale.value),
+      name: queueRows.value[0]?.foodOrder ? queueRows.value[0].name : pickName(currentAction.value, locale.value),
       skill: currentAction.value.skill,
       per: perText(currentPerMs.value),
       loadoutName: queueRows.value?.[0]?.loadoutName || '',
@@ -1332,7 +1323,6 @@ const salvageId = ref(null)
 const salvageGear = computed(() =>
   gearInstRows.value.filter((row) => !row.wornSlot && !row.locked && !row.pending && !row.reservedForMerge),
 )
-const foodChains = computed(() => (content.value?.production?.foodChains || []).filter((row) => row.skill === activeSkill.value))
 function changeMarketMode(mode) {
   marketMode.value = mode
   qtyPanel.value = null
@@ -1365,7 +1355,6 @@ watch(
 )
 const sections = computed(() => {
   const parts = [{ key: 'work', name: t('games.homestead.tabWork') }]
-  if (foodChains.value.length) parts.push({ key: 'batch', name: t('games.homestead.remake.batch') })
   if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts

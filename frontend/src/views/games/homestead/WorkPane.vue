@@ -20,6 +20,7 @@
       </div>
       <p v-else class="hs-empty">{{ $t('games.homestead.workshop.recycleEmpty') }}</p>
     </template>
+    <slot v-else-if="$slots.catalog" name="catalog" :selected="isOpen ? chosen : ''" :open="openWork" :qty-text="qtyText" />
     <div v-else class="work-layout" :class="{ 'hs-place-dir': !!region }">
       <!-- 采集地区目录:左列竖排(图标 + 地区名),右侧摆这一带的活 -->
       <nav v-if="region" class="hs-place-list work-zones" :aria-label="$t('games.homestead.workshop.stage.ZONE')">
@@ -41,54 +42,34 @@
           </span>
         </button>
       </nav>
-      <div class="hs-place-body work-zone-body">
-        <div v-if="staged.length" class="action-tabs work-stages" role="group" :aria-label="$t('games.homestead.tabWork')">
-          <button
-            v-for="part in staged"
-            :key="part.stage"
-            type="button"
-            :class="{ 'is-on': stage === part.stage }"
-            :aria-pressed="stage === part.stage"
-            @click="stage = part.stage"
+      <div ref="workBody" class="hs-place-body work-zone-body">
+        <section v-for="group in catalogGroups" :key="group.stage" class="work-section">
+          <h3 v-if="catalogGroups.length > 1" class="work-heading">{{ group.label }}</h3>
+          <ItemTiles
+            class="work-cards"
+            :rows="group.rows"
+            :selected="isOpen ? chosen : ''"
+            :label="group.label"
+            @select="openWork($event.code)"
           >
-            {{ $t('games.homestead.workshop.stage.' + part.stage) }}
-          </button>
-        </div>
-        <ItemTiles
-          class="work-cards"
-          :rows="pageTiles"
-          :selected="isOpen ? chosen : ''"
-          :label="catalogLabel"
-          @select="openWork($event.code)"
-        >
-          <template #default="{ row: job }">
-            <span class="work-mark" aria-hidden="true">
-              <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
-              <MaterialIcon v-else-if="itemArt(job.outputItem)" :code="job.outputItem" />
-              <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
-              <el-icon v-else><Box /></el-icon>
-            </span>
-            <span class="work-copy">
-              <strong>{{ job.name }}</strong>
-              <small>{{ job.tagText || job.badge }}</small>
-            </span>
-          </template>
-        </ItemTiles>
-        <el-pagination
-          v-if="catalog.length > catalogSize"
-          v-model:current-page="catalogPage"
-          size="small"
-          :page-size="catalogSize"
-          :total="catalog.length"
-          layout="prev, slot, next"
-          class="work-pages"
-        >
-          <span>{{ catalogPage }} / {{ Math.ceil(catalog.length / catalogSize) }}</span>
-        </el-pagination>
+            <template #default="{ row: job }">
+              <span class="work-mark" aria-hidden="true">
+                <PlaceArt v-if="job.zone" :code="job.code" class="work-place-art" />
+                <MaterialIcon v-else-if="itemArt(job.outputItem)" :code="job.outputItem" />
+                <img v-else-if="skillArt[job.skill]" :src="skillArt[job.skill]" alt="" width="34" height="34" />
+                <el-icon v-else><Box /></el-icon>
+              </span>
+              <span class="work-copy">
+                <strong>{{ job.name }}</strong>
+                <small>{{ job.badge }}</small>
+              </span>
+            </template>
+          </ItemTiles>
+        </section>
       </div>
     </div>
 
-    <ActionDialog v-model="isOpen" :title="row?.name || ''">
+    <ActionDialog v-model="isOpen" :title="row?.gatherAll ? row.name + ' · ' + $t('games.homestead.remake.gatherAll') : row?.name || ''">
       <template v-if="row">
         <div class="work-brief">
           <p class="work-metrics">
@@ -201,7 +182,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
 import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
@@ -265,57 +246,34 @@ const region = computed(
     regions.value.find((group) => !group.locked) ||
     regions.value[0],
 )
-const stage = ref('FIRST')
-const staged = computed(() => {
-  if (!props.stageSplit) return []
-  const groups = [
-    { stage: 'FIRST', rows: props.actionRows.filter((r) => r.stage !== 'SECOND') },
-    { stage: 'SECOND', rows: props.actionRows.filter((r) => r.stage === 'SECOND') },
-  ]
-  return groups.every((group) => group.rows.length > 1) ? groups : []
-})
-const catalog = computed(() => {
-  if (region.value) return [...region.value.rows, region.value.zone]
-  return staged.value.find((part) => part.stage === stage.value)?.rows || props.actionRows
-})
-const catalogLabel = computed(
-  () => region.value?.name || t(staged.value.length ? 'games.homestead.workshop.stage.' + stage.value : 'games.homestead.tabWork'),
-)
-const catalogPage = ref(1)
-const shortViewport = window.matchMedia?.('(max-height: 530px)')
-const compact = ref(!!shortViewport?.matches)
-function updateViewport(event) {
-  compact.value = event.matches
+function catalogBadge(job) {
+  if (job.state === 'LOCKED') return job.tagText
+  if (job.zone) return t('games.homestead.workshop.regionBadge')
+  const level = t('games.homestead.level', { n: job.level })
+  const status = job.current ? t('games.homestead.current') : job.tagText
+  return status ? level + ' · ' + status : level
 }
-onMounted(() => shortViewport?.addEventListener('change', updateViewport))
-onBeforeUnmount(() => shortViewport?.removeEventListener('change', updateViewport))
-const catalogSize = computed(() => (compact.value ? 4 : 6))
-const pageTiles = computed(() =>
-  catalog.value.slice((catalogPage.value - 1) * catalogSize.value, catalogPage.value * catalogSize.value).map((r) => ({
+const workBody = ref(null)
+const catalogGroups = computed(() => {
+  const all = region.value ? [...region.value.rows, region.value.zone] : props.actionRows
+  const rows = all.map((r) => ({
     ...r,
     outputItem: r.outputs?.[0]?.item,
-    badge: r.current
-      ? t('games.homestead.current')
-      : r.zone
-        ? t('games.homestead.workshop.regionBadge')
-        : t('games.homestead.level', { n: r.level }),
+    badge: catalogBadge(r),
     accent: r.zone,
     muted: r.state !== 'READY',
-  })),
-)
-watch(
-  [() => region.value?.key, stage, catalogSize],
-  () => {
-    catalogPage.value = 1
-  },
-  { flush: 'sync' },
-)
-watch(
-  () => catalog.value.length,
-  (length) => {
-    catalogPage.value = Math.max(1, Math.min(catalogPage.value, Math.ceil(length / catalogSize.value)))
-  },
-)
+  }))
+  if (props.stageSplit && !region.value) {
+    return ['FIRST', 'SECOND']
+      .map((stage) => ({
+        stage,
+        label: t('games.homestead.workshop.stage.' + stage),
+        rows: rows.filter((r) => (r.stage === 'SECOND' ? 'SECOND' : 'FIRST') === stage),
+      }))
+      .filter((group) => group.rows.length)
+  }
+  return [{ stage: 'ALL', label: region.value?.name || t('games.homestead.tabWork'), rows }]
+})
 watch(row, (value) => {
   if (!value) isOpen.value = false
 })
@@ -384,15 +342,16 @@ const qtyText = (amount) => {
 const gainRows = computed(() => {
   const job = row.value
   if (!job) return []
-  // 地区采集按候选池等概率出件、数量按该件区间;单件采集按自己的区间;稀有产出单列并标百分率
-  const yields = job.zone
-    ? job.poolRows.map((out) => ({
-        key: 'pool:' + out.item,
-        item: out.item,
-        name: out.name,
-        value: Number(out.qtyMax) > Number(out.qty) ? `${qtyText(out)} · ${out.percent}%` : `${out.percent}%`,
-      }))
-    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: qtyText(out) }))
+  // 旧地区动作才会随机抽一件。一同采集按每种素材的区间分别出件。
+  const yields =
+    job.zone && !job.gatherAll
+      ? job.poolRows.map((out) => ({
+          key: 'pool:' + out.item,
+          item: out.item,
+          name: out.name,
+          value: Number(out.qtyMax) > Number(out.qty) ? `${qtyText(out)} · ${out.percent}%` : `${out.percent}%`,
+        }))
+      : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: qtyText(out) }))
   return [
     ...yields,
     ...job.rareRows.map((rare) => ({
@@ -402,12 +361,12 @@ const gainRows = computed(() => {
       value: `${rare.percent}%`,
       rare: true,
     })),
-    // 技能精华走副产物通道:每次完成恒出 1 件,只列概率
+    // 新采集动作按场景累计发现进度，旧动作和工坊仍按副产物概率显示。
     ...job.essenceRows.map((essence) => ({
       key: 'essence:' + essence.item,
       item: essence.item,
       name: t('games.homestead.preparation.essence') + ' · ' + essence.name,
-      value: `${essence.percent}%`,
+      value: job.code.startsWith('G2_') ? t('games.homestead.remake.discoveries') : `${essence.percent}%`,
       rare: true,
     })),
   ]
@@ -437,10 +396,8 @@ watch(
     if (!job) return
     const group = regions.value.find((group) => group.key === job.code || group.rows.some((candidate) => candidate.code === job.code))
     if (group) pickedRegion.value = group.key
-    if (staged.value.length) stage.value = job.stage === 'SECOND' ? 'SECOND' : 'FIRST'
-    const index = catalog.value.findIndex((candidate) => candidate.code === job.code)
-    if (index >= 0) catalogPage.value = Math.floor(index / catalogSize.value) + 1
     openWork(job.code)
+    nextTick(() => workBody.value?.querySelector('.hs-tile.is-chosen')?.scrollIntoView({ block: 'nearest' }))
     if (props.initialRuns > 0) runTimes.value = String(Math.min(9999, Math.floor(props.initialRuns)))
     emit('prepared')
   },
@@ -471,8 +428,12 @@ watch(
   font: inherit;
 }
 .work-cards.hs-tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
   gap: 8px;
+}
+/* 未解锁或缺料仍可点开查配方，保持名称和数量清晰。 */
+.work-directory :deep(.work-cards .hs-tile.is-muted) {
+  opacity: 0.8;
 }
 .work-cards :deep(.hs-tile) {
   display: flex;
@@ -509,25 +470,18 @@ watch(
 html.ht-mode .work-mark {
   display: none;
 }
-.work-stages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+.work-section {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
 }
-.work-stages button {
-  padding: 5px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+.work-section + .work-section {
+  margin-top: 8px;
 }
-.work-stages button.is-on {
-  border-color: var(--gs-accent);
-  color: var(--gs-accent);
-  font-weight: 650;
+.work-heading {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text);
 }
 .work-copy {
   display: grid;
@@ -542,18 +496,6 @@ html.ht-mode .work-mark {
 }
 .work-copy small,
 .work-level {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-.work-pages {
-  justify-self: center;
-  justify-content: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.work-pages span {
-  min-width: 3em;
-  text-align: center;
   font-size: 12px;
   color: var(--color-text-secondary);
 }

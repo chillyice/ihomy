@@ -171,7 +171,7 @@ function recipe(code, skill, name, nameEn, tier, inputs, output, qty, speed = 1)
     code, skill, name, name_en: nameEn, level,
     seconds: Math.max(2, Math.round(reference.seconds * speed)),
     xp: Math.max(1, Math.round(reference.xp * speed)) * productionXpByTier[tier - 1],
-    inputs, yields: [amount(output, qty)],
+    inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, tier)],
   }
   actions.push(entry)
   return code
@@ -181,6 +181,13 @@ function product(code, name, nameEn, tier, category = 'PRODUCT', buff) {
   // Salvage/market can read the items, but staged crafts cannot mint money by vendoring a batch.
   items.push({ code, name, name_en: nameEn, category, sell_price: 0, min_level: levels[tier - 1],
     ...(buff ? { buff } : {}), ...(['FOOD', 'DRINK'].includes(category) ? { carry: true } : {}) })
+}
+
+// Each site offers three individual harvests and a mixed haul with comparable total yield.
+function harvestAmount(item, tier, together = false) {
+  const band = Math.floor((tier - 1) / 3)
+  const [qty, qty_max] = (together ? [[1, 2], [1, 3], [2, 3]] : [[2, 6], [4, 8], [5, 10]])[band]
+  return { item, qty, qty_max }
 }
 
 function buildGathering(skill, tier) {
@@ -202,7 +209,7 @@ function buildGathering(skill, tier) {
       items.push({ code: item, name: names[index], name_en: namesEn[index], category: 'MATERIAL',
         sell_price: previous.sell_price, min_level: level })
     }
-    recipe(action, skill, names[index], namesEn[index], tier, [], item, 4)
+    recipe(action, skill, names[index], namesEn[index], tier, [], item)
     const rareRewards = new Map()
     for (const job of prior) {
       for (const rare of [...(job.rares ?? []), ...(job.rare ? [job.rare] : [])]) {
@@ -223,7 +230,13 @@ function buildGathering(skill, tier) {
     { code: group[0].action, skill, tier, level, name: mainName, nameEn: mainEn, targets: group.slice(0, 1) },
     { code: `${prefix}_AUX`, skill, tier, level, name: auxName, nameEn: auxEn, targets: group.slice(1) },
   )
-  legacyGather[`ZONE_${skill}_T${tier}`] = group[0].action
+  const zone = zones.zones.find((site) => site.skill === skill && site.tier === tier)
+  const together = prefix + '_ALL'
+  const main = actions.find((entry) => entry.code === group[0].action)
+  actions.push({ ...main, code: together, name: zone.name, name_en: zone.name_en,
+    yields: group.map(({ item }) => harvestAmount(item, tier, true)) })
+  discoveries[together] = discoveries[main.code]
+  legacyGather[zone.code] = together
 }
 
 function buildGatheringMastery(skill) {
@@ -233,7 +246,7 @@ function buildGatheringMastery(skill) {
   for (const prior of oldJobs.filter((job) => job.skill === skill && job.level > levels.at(-1))) {
     const code = `G2_${skill}_M${prior.level}`
     actions.push({ code, skill, name: prior.name, name_en: prior.name_en, level: prior.level,
-      seconds: prior.seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [amount(mainItem, 4)] })
+      seconds: prior.seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, tier)] })
     legacyGather[prior.code] = code
     discoveries[code] = discoveries[source]
   }

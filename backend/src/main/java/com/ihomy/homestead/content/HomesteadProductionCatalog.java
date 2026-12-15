@@ -132,27 +132,8 @@ public final class HomesteadProductionCatalog {
     public FieldSupply fieldSupply(String item) { return item == null ? null : fieldSupplies.get(item); }
     public boolean gatheringAction(String code) { return code != null && discoveries.containsKey(code); }
 
-    /** Compute the work count of each stage from the amount the next stage actually needs. */
-    public List<FoodStage> planFoodBatch(FoodChain chain, int finalRuns) {
-        if (finalRuns < 1) {
-            throw new IllegalArgumentException("成品工序至少做一次");
-        }
-        List<FoodStage> stages = new ArrayList<>();
-        int runs = finalRuns;
-        List<String> chainActions = chain.actions();
-        for (int position = chainActions.size() - 1; position >= 0; position--) {
-            ActionDef step = action(chainActions.get(position));
-            stages.addFirst(new FoodStage(step.code(), runs));
-            if (position == 0) {
-                break;
-            }
-            ActionDef.ItemAmount billet = action(chainActions.get(position - 1)).yields().getFirst();
-            long amount = step.inputs().stream().filter(input -> input.item().equals(billet.item()))
-                    .mapToLong(ActionDef.ItemAmount::qty).sum();
-            runs = Math.toIntExact(Math.ceilDiv(amount * runs, billet.qty()));
-        }
-        return List.copyOf(stages);
-    }
+    /** 场景同采用多产出动作。旧 ZONE_ 队列仍按原来的随机池结算。 */
+    public boolean gatherAll(String code) { return gatheringAction(code) && code.endsWith("_ALL"); }
 
     /** A selected target is a concrete normal action code, so current queues can persist it directly. */
     public ActionDef resolveGather(String job, String targetItem) {
@@ -206,25 +187,12 @@ public final class HomesteadProductionCatalog {
     }
 
     public List<ActionDef> visibleActions(List<ActionDef> persistedActions) {
-        List<ActionDef> visible = new ArrayList<>();
-        for (ActionDef action : persistedActions) {
-            if (hide(action)) {
-                continue;
-            }
-            visible.add(action);
-        }
-        for (GatheringJob job : gatheringJobs) {
-            ActionDef target = action(job.targets().getFirst().action());
-            visible.add(new ActionDef(job.code(), job.skill(), job.name(), job.nameEn(), job.level(), target.seconds(),
-                    target.xp(), List.of(), job.targets().stream().map(choice -> action(choice.action()).yields().getFirst()).toList(),
-                    null, null, null, null, null, null));
-        }
-        return List.copyOf(visible);
+        // 直接下发三个定向动作和一个同采动作，目标名称、数量及工作码与结算一致。
+        return persistedActions.stream().filter(action -> !hide(action)).toList();
     }
 
     private boolean hide(ActionDef action) {
-        return (gatheringAction(action.code()) && action.level() <= HomesteadTier.LEVELS.getLast())
-                || legacyGather.containsKey(action.code())
+        return legacyGather.containsKey(action.code())
                 || switch (action.skill()) {
                     case "FISHERY", "DAIRY", "MILL" -> true;
                     case "COOKING", "BREWING" -> action(action.code()) == null;
@@ -246,6 +214,7 @@ public final class HomesteadProductionCatalog {
         public FoodChain { actions = List.copyOf(actions); }
     }
 
+    /** 仅供旧存档的食饮订单继续结算。 */
     public record FoodStage(String action, int runs) {}
 
     public record LegacyFood(String legacyAction, String legacySkill, String station, int tier, String recipe, int step,

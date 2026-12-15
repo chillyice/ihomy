@@ -999,7 +999,8 @@ class HomesteadContentTest {
 
     @Test
     void foodWorkshopsCoverEveryBandAndUseTheirOwnHarvests() {
-        assertEquals(List.of("CRAFT", "SEWING", "FISHERY", "SMITH", "DAIRY", "MILL"), CONTENT.skills().stream()
+        assertEquals(List.of("CRAFT", "SEWING", "FISHERY", "SMITH", "DAIRY", "MILL", "COOKING", "BREWING", "ALCHEMY"),
+                CONTENT.skills().stream()
                 .filter(skill -> "process".equals(skill.group())).sorted(java.util.Comparator.comparingInt(SkillDef::sort))
                 .map(SkillDef::code).toList());
         for (var line : Map.of("MILL", "FARM", "FISHERY", "FISHING").entrySet()) {

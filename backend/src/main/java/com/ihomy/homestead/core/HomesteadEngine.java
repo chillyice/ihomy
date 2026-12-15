@@ -256,6 +256,7 @@ public final class HomesteadEngine {
         Map<String, Long> rareSince = new HashMap<>(in.rareSince());
         var production = content.production();
         boolean gatheringDiscovery = production != null && production.gatheringAction(action.code());
+        boolean gatherAll = gatheringDiscovery && production.gatherAll(action.code());
 
         // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
         String skillKind = action.battle() != null ? SkillDef.KIND_COMBAT : skillKindOf(content, action.skill());
@@ -341,6 +342,8 @@ public final class HomesteadEngine {
                         // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
                         for (int i = 0; i < yields.size(); i++) {
                             ActionDef.ItemAmount output = yields.get(i);
+                            // 同采对每种材料的练习委托各记一次，增产和额外产量不重复计次。
+                            if (gatherAll && rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
                             long base = rollQty(output, repRoll, (i << 3) + rep);
                             long qty = base + extraUnits(base, yieldBp, repRoll, SALT_YIELD, (i << 3) + rep);
                             earned.merge(output.item(), qty, Long::sum);

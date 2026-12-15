@@ -1818,7 +1818,6 @@ export default {
         yard: '院中事务',
         gather: '采集原料',
         process: '加工与制造',
-        finish: '再加工',
         service: '高阶服务',
         combat: '战斗',
         inputs: '需要材料',
@@ -1911,7 +1910,6 @@ export default {
         gearUse: '装备用途',
         gearUses: { ALL: '全部装备', LIFE: '生活工装', COMBAT: '战斗装备' },
         batchProgress: '{name} · 第 {step}/{total} 道工序',
-        needIngredient: '下一次加工缺 {name} ×{n} · 查看来源',
         purposeOrder: '交付 {n} 件 T{tier} {purpose}，不同品种可混交',
         purposes: { MAINTENANCE: '保养用品', FIELD_SUPPLY: '出行补给', WORK_PREPARATION: '开工用品' },
         deliveryOptions: '可交物品与扣料明细',
@@ -1947,8 +1945,8 @@ export default {
         chooseGear: '选择装备实例',
         mergeInheritance: '两件输入将用于合并。品质取高，强化保留较高值的 70%（向下取整），已镶宝石回到背包。',
         harvestTier: '采集阶段',
-        gatherTarget: '辅材目标',
-        batch: '整批加工',
+        gatherAll: '一同采集',
+        eachMaterial: '每种 {qty}',
         discoveries: '采集发现',
         claim: '领取已完成的发现',
         structure: '结构辅材',
@@ -3381,7 +3379,8 @@ export default {
         play7: '想去百工渡，先用拾柴采 12 份小径原木、4 份松枝。修好乌篷船坞的第一段，带上回礼就能和阿桐出船。',
         play8:
           '在巡山营地翻开拾柴手札，完成 6 次拾柴并在青篱猎径击败草窠野兔。交付 1 份兔毛和 4 份小径原木解锁首张图样，再用出行用品与餐饮备战。',
-        skill1: '六门采集每阶都有一种主材和两种辅材。采辅材时可以指定目标，同一条辅材线在各阶保留相同的增益方向。',
+        skill1:
+          '每个场景有一种主材和两种辅材。点素材可单独采集，点场景卡可一次采齐三种。每种数量在标注范围内浮动，同一条辅材线的增益方向不随阶位改变。',
         skill2: '在对应手艺中选择「制造装备」，可以查看工具、衣物和武器的配方与等级要求。',
         skill3:
           '工具、装备、场地的效果分速度、经验、效率、多收、稀有、节约、离线上限、卖价八类；效率按百分比额外完成，节约按百分比少耗材料；装备每强化一级，效果再加五成。',

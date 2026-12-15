@@ -626,9 +626,9 @@ export function useHomestead(onSettlement) {
         })
       } else if (state_ === 'MATERIALS') tagText = t('games.homestead.actionLack')
       const battle = def.battle || null
-      // 地区:一次完成从候选池里掷一件,池子每件等概率,不额外掉稀有
+      // 旧地区动作随机抽一种，新场景同采会同时交付三种材料。
       const zone = !!def.zone
-      const pool = zone ? def.yields || [] : []
+      const pool = zone && !def.gatherAll ? def.yields || [] : []
       return {
         code: def.code,
         skill: def.skill,
@@ -642,6 +642,7 @@ export function useHomestead(onSettlement) {
         current: currentCode.value === def.code,
         stage: actionStage(def, processedItems.value),
         zone,
+        gatherAll: !!def.gatherAll,
         zoneTier: Number(def.tier) || 0,
         poolRows: pool.map((out) => ({
           item: out.item,
@@ -697,7 +698,7 @@ export function useHomestead(onSettlement) {
   const gatheringRows = computed(() =>
     buildActionRows([
       ...gatheringJobs.value.flatMap((row) => row.targets.map((target) => actionMap.value[target.action]).filter(Boolean)),
-      ...activeActions.value.filter((def) => def.level > 100 && !def.zone),
+      ...activeActions.value.filter((def) => def.gatherAll || (def.level > 100 && !def.zone)),
     ]),
   )
   const actionRows = computed(() => (gatheringJobs.value.length ? gatheringRows.value : buildActionRows(activeActions.value)))
@@ -795,13 +796,14 @@ export function useHomestead(onSettlement) {
       if (inputs.length) {
         material = ingredientRuns(inputs, inventory.value)
       }
-      if (batchLeft && material) {
-        return material < batchLeft
-          ? t('games.homestead.runs.material', { n: material })
-          : t('games.homestead.runs.batch', { n: batchLeft })
-      }
-      if (batchLeft) return t('games.homestead.runs.batch', { n: batchLeft })
-      return material > 0 ? t('games.homestead.runs.material', { n: material }) : ''
+      const remaining =
+        batchLeft && (!material || batchLeft <= material)
+          ? t('games.homestead.runs.batch', { n: batchLeft })
+          : material > 0
+            ? t('games.homestead.runs.material', { n: material })
+            : ''
+      // 更新前入队的餐饮工单继续显示成品和当前工序。
+      return head?.foodOrder ? [head.name, remaining].filter(Boolean).join(' · ') : remaining
     }
     if (serviceJob.value) {
       const left = Math.max(0, serviceProgress.value.qty - serviceProgress.value.done)
@@ -3165,7 +3167,7 @@ export function useHomestead(onSettlement) {
 
   const textBlocks = computed(() => {
     if (!textMode.value) return []
-    const groups = groupedSkills(skills.value).map(({ key, entries }) => ({
+    const groups = groupedSkills(skillRows.value).map(({ key, entries }) => ({
       key,
       title: t('games.homestead.workshop.' + key),
       rows: entries.map((row) => {
@@ -3179,7 +3181,7 @@ export function useHomestead(onSettlement) {
       if (!group.rows.length) continue
       skillPickSeq.push(null)
       for (const row of group.rows) {
-        skillPickSeq.push(['gather', 'process', 'finish'].includes(group.key) ? { type: 'skill', code: row.code } : null)
+        skillPickSeq.push(['gather', 'process'].includes(group.key) ? { type: 'skill', code: row.code } : null)
       }
     }
     const workRows = currentAction.value
@@ -3643,7 +3645,6 @@ export function useHomestead(onSettlement) {
     starProgress: computed(() => state.value?.starRoutes || []),
     discoveryRows: computed(() => state.value?.gatheringDiscoveries || []),
     claimDiscoveries: () => runOp((key) => homesteadApi.claimDiscoveries(key)),
-    foodBatch: (item, times) => runOp((key) => homesteadApi.foodBatch(item, times, key)),
     readStars: (route) => runOp((key) => homesteadApi.readStars(route, key)),
     visitRiver: (data) => runOp((key) => homesteadApi.visitRiver(data, key)),
     visitTrail: (data) => runOp((key) => homesteadApi.visitTrail(data, key)),

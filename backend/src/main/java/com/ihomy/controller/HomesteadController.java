@@ -9,7 +9,6 @@ import com.ihomy.dto.HomesteadBuildingDTO;
 import com.ihomy.dto.HomesteadCarryDTO;
 import com.ihomy.dto.HomesteadCombatDTO;
 import com.ihomy.dto.HomesteadConsumeDTO;
-import com.ihomy.dto.HomesteadFoodBatchDTO;
 import com.ihomy.dto.HomesteadConvertDTO;
 import com.ihomy.dto.HomesteadExpeditionDTO;
 import com.ihomy.dto.HomesteadGearDTO;
@@ -683,15 +682,6 @@ public class HomesteadController {
             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.claimGatheringDiscoveries(user.getUserId(), user.getFamilyId(), opId));
-    }
-
-    @Operation(summary = "排队制作一批食饮")
-    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "排队制作一批食饮")
-    @PostMapping("/food/batch")
-    public Result<Map<String, Object>> enqueueFoodBatch(@RequestBody @Valid HomesteadFoodBatchDTO dto,
-            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
-        LoginUser user = current();
-        return Result.success(homesteadService.enqueueFoodBatch(user.getUserId(), user.getFamilyId(), dto.itemCode(), dto.times(), opId));
     }
 
     @Operation(summary = "接取一格任务")

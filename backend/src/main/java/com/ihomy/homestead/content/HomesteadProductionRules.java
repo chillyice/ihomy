@@ -17,10 +17,14 @@ final class HomesteadProductionRules {
             "RANCH", Set.of("MAIN", "E", "G"), "FORAGE", Set.of("MAIN", "F", "H"),
             "FISHING", Set.of("MAIN", "I", "J"), "FARM", Set.of("MAIN", "K", "L"));
 
+    private static final List<String> MULTI_LINE_SKILLS = List.of("COOKING", "BREWING", "ALCHEMY");
+
     private HomesteadProductionRules() {}
 
     static void validate(HomesteadContent content) {
-        Map<String, String> lines = content.skills().stream().filter(s -> "process".equals(s.group()))
+        // 灶台、酿坊和炼丹跨采集线用料，只有原六座工坊各自绑定一门采集技能。
+        Map<String, String> lines = content.skills().stream()
+                .filter(s -> "process".equals(s.group()) && !MULTI_LINE_SKILLS.contains(s.code()) && s.line() != null)
                 .collect(Collectors.toMap(SkillDef::code, SkillDef::line));
         Set<String> gatheringSkills = content.skills().stream().filter(s -> SkillDef.KIND_GATHER.equals(s.kind()))
                 .map(SkillDef::code).collect(Collectors.toSet());
@@ -63,7 +67,7 @@ final class HomesteadProductionRules {
             collect(trophies, monster.yields());
             collect(used, monster.inputs());
         }
-        for (String skill : List.of("COOKING", "BREWING", "ALCHEMY")) {
+        for (String skill : MULTI_LINE_SKILLS) {
             var jobs = content.actionsOf(skill).stream().filter(action -> content.production().action(action.code()) == null).toList();
             long mixed = jobs.stream().filter(a -> contains(a.inputs(), raw) && contains(a.inputs(), prepared)).count();
             if (mixed * 3 < jobs.size()) throw new IllegalStateException("混用配方不足: " + skill);
@@ -136,20 +140,32 @@ final class HomesteadProductionRules {
                     throw new IllegalStateException("采集工作需要定向主料和两种辅材: " + skill + " Lv." + level);
                 }
                 Set<String> lines = new HashSet<>();
+                Set<String> materials = new HashSet<>();
                 for (var job : jobs) {
                     for (var target : job.targets()) {
                         var material = catalog.material(target.item());
                         ActionDef action = content.action(target.action());
                         if (material == null || !skill.equals(material.skill()) || material.tier() != HomesteadTier.of(level)
                                 || ("MAIN".equals(material.line()) != (job.targets().size() == 1))
-                                || !lines.add(material.line()) || !allTargets.add(target.item())
+                                || !lines.add(material.line()) || !allTargets.add(target.item()) || !materials.add(target.item())
                                 || action == null || !skill.equals(action.skill()) || action.level() != level
                                 || !action.inputs().isEmpty() || !action.rares().isEmpty() || action.byproduct() != null
-                                || action.yields().size() != 1 || !action.yields().getFirst().item().equals(target.item())
+                                || action.yields().size() != 1 || !action.yields().getFirst().ranged()
+                                || !action.yields().getFirst().item().equals(target.item())
                                 || !ItemDef.CAT_MATERIAL.equals(content.item(target.item()).category())) {
                             throw new IllegalStateException("采集产出与材料线不符: " + job.code() + " / " + target.item());
                         }
                     }
+                }
+                String zoneCode = "ZONE_" + skill + "_T" + HomesteadTier.of(level);
+                var site = content.zone(zoneCode);
+                var together = catalog.action(catalog.currentWork(zoneCode));
+                if (site == null || together == null || !catalog.gatherAll(together.code())
+                        || !skill.equals(together.skill()) || together.level() != level || !site.name().equals(together.name())
+                        || !together.inputs().isEmpty() || !together.rares().isEmpty() || together.byproduct() != null
+                        || together.yields().size() != 3 || !together.yields().stream().allMatch(ActionDef.ItemAmount::ranged)
+                        || !materials.equals(together.yields().stream().map(ActionDef.ItemAmount::item).collect(Collectors.toSet()))) {
+                    throw new IllegalStateException("场景同采应包含本阶全部三种素材: " + zoneCode);
                 }
                 if (!MATERIAL_LINES.get(skill).equals(lines)) {
                     throw new IllegalStateException("辅材增益线跨阶变化: " + skill + " Lv." + level);

@@ -1860,7 +1860,6 @@ export default {
         yard: 'Courtyard',
         gather: 'Gathering',
         process: 'Processing & crafts',
-        finish: 'Further processing',
         service: 'Advanced services',
         combat: 'Combat',
         inputs: 'Materials needed',
@@ -1953,7 +1952,6 @@ export default {
         gearUse: 'Equipment use',
         gearUses: { ALL: 'All equipment', LIFE: 'Work equipment', COMBAT: 'Battle equipment' },
         batchProgress: '{name} · step {step}/{total}',
-        needIngredient: 'Short {n} × {name} for the next run · see sources',
         purposeOrder: 'Deliver {n} tier {tier} {purpose} items in any combination',
         purposes: { MAINTENANCE: 'maintenance', FIELD_SUPPLY: 'field supply', WORK_PREPARATION: 'work preparation' },
         deliveryOptions: 'Accepted items and planned withdrawal',
@@ -1990,8 +1988,8 @@ export default {
         mergeInheritance:
           'Combines both pieces. Keeps the higher quality and 70% of the higher enhancement, rounded down. Socketed gems return to inventory.',
         harvestTier: 'Gathering tier',
-        gatherTarget: 'Secondary material',
-        batch: 'Batch preparation',
+        gatherAll: 'Gather all',
+        eachMaterial: '{qty} each',
         discoveries: 'Field discoveries',
         claim: 'Claim completed discoveries',
         structure: 'Structural material',
@@ -3452,7 +3450,7 @@ export default {
         play7:
           'For your first trip to Artisans’ Ferry, gather 12 Small Timber and 4 Pine Twigs. Finish the first repair at Black Awning Boatyard and use the thank-you gift to sail with A-Tong.',
         skill1:
-          'Each of the six gathering trades offers one main material and two secondary materials per tier. Choose which secondary material to gather. Its bonus type carries over to higher tiers.',
+          'Each area has one main material and two secondary materials. Choose a material to gather it alone or the area card to gather all three. Each yield varies within the range shown. The bonus type of each secondary material line stays the same across tiers.',
         skill2: 'Make tools and wearable gear in a workshop. Select a recipe to see the materials and level it needs.',
         skill3:
           'Tools, gear and buildings grant speed, XP, efficiency (extra completions), yield, rare, material savings, sell and offline-cap bonuses; each gear enhancement adds 50% of its effect.',

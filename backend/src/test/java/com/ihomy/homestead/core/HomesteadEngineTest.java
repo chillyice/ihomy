@@ -57,7 +57,10 @@ class HomesteadEngineTest {
             assertEquals(wear, online, "对账频率不能改变护线成本");
             var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
             boolean fast = stance.equals("REEL");
-            assertEquals(fast ? 16988L : 16776L, result.gained().get("SILVER_FISH"));
+            // 两种姿态的耗时、磨损和收竿次数不变，银鱼按每次 4–8 尾结算。
+            long casts = fast ? 4247L : 4194L;
+            assertEquals(casts, result.completions());
+            assertEquals(gatherPieces(action.code(), "SILVER_FISH", casts, 0, 7L), result.gained().get("SILVER_FISH"));
             assertTrue(result.consumed().isEmpty());
             assertEquals(fast ? 3 : 4, after.enhance());
             assertEquals(fast ? 247 : 5355, after.wear());
@@ -524,12 +527,16 @@ class HomesteadEngineTest {
 
     /** 与引擎同口径:普通采集 n 次该产物的总件数(区间掷点 + 多收加成) */
     private static long gatherPieces(String actionCode, String item, long upto, int yieldBp) {
+        return gatherPieces(actionCode, item, upto, yieldBp, 0L);
+    }
+
+    private static long gatherPieces(String actionCode, String item, long upto, int yieldBp, long seed) {
         int hash = HomesteadEngine.actionHash(actionCode);
         ActionDef.ItemAmount out = CONTENT.action(actionCode).yields().stream()
                 .filter(one -> one.item().equals(item)).findFirst().orElseThrow();
         long sum = 0;
         for (long seq = 1; seq <= upto; seq++) {
-            long baseRoll = HomesteadEngine.roll(0, hash, seq - 1);
+            long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
             long base = HomesteadEngine.rollQty(out, baseRoll, 0);
             sum += base + HomesteadEngine.extraUnits(base, yieldBp, baseRoll, HomesteadEngine.SALT_YIELD, 0);
         }

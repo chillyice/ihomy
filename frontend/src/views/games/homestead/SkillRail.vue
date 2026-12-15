@@ -154,7 +154,7 @@ watch(
     0 2px 8px -6px rgba(var(--color-brand-rgb), 0.6);
   padding: 8px 9px;
 }
-/* 每组的色签:采集/加工/精修/服务/战斗/院子各一色(走阶位色,深色档自动变亮) */
+/* 每组的色签:采集/加工/服务/战斗/院子各一色(走阶位色,深色档自动变亮) */
 .hs-directory section {
   --rail-accent: var(--gs-accent);
 }
@@ -163,9 +163,6 @@ watch(
 }
 .hs-directory section.is-process {
   --rail-accent: var(--tier-7);
-}
-.hs-directory section.is-finish {
-  --rail-accent: var(--tier-4);
 }
 .hs-directory section.is-service {
   --rail-accent: var(--tier-5);
