@@ -1025,6 +1025,25 @@ export function useHomestead() {
     }
     const uses = links.uses.map(line)
     const sources = links.sources.map(line)
+    for (const map of content.value?.wildIndex || []) {
+      const region = pickName(map, locale.value)
+      for (const rival of map.foes) {
+        const target = { type: 'wild', map: map.id, enemy: rival.id }
+        if (rival.drop === def.code)
+          sources.push({ text: t('games.homestead.wildLink.hunt', { region, foe: pickName(rival, locale.value) }), target })
+        if (rival.refine.cost[def.code] || rival.refine.reward[def.code]) {
+          const text = t('games.homestead.wildLink.refine', { region, drop: itemName(rival.drop) })
+          ;(rival.refine.cost[def.code] ? uses : sources).push({ text, target })
+        }
+      }
+    }
+    for (const meal of content.value?.wildMeals || []) {
+      if (meal.cost[def.code])
+        uses.push({
+          text: t('games.homestead.wildLink.meal', { name: pickName(meal, locale.value) }),
+          target: { type: 'wild', style: meal.code },
+        })
+    }
     if (def.serviceSkill) {
       const pane = ['CONVERT', 'TRADE', 'ENHANCE'].includes(def.serviceSkill) ? def.serviceSkill : 'BAG'
       sources.push({
@@ -3627,6 +3646,9 @@ export function useHomestead() {
     readStars: (route) => runOp((key) => homesteadApi.readStars(route, key)),
     visitRiver: (data) => runOp((key) => homesteadApi.visitRiver(data, key)),
     visitTrail: (data) => runOp((key) => homesteadApi.visitTrail(data, key)),
+    visitWild: (data) => (data ? runOp((key) => homesteadApi.visitWild(data, key)) : homesteadApi.wild()),
+    wildRevision: computed(() => state.value?.wildRevision),
+    campaignResting,
     trailRevision: computed(() => state.value?.trailRevision),
     trailSupply: computed(() => state.value?.trailSupply),
     trailSpeeds,

@@ -27,6 +27,7 @@ import com.ihomy.dto.HomesteadQueueRemoveDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
+import com.ihomy.dto.HomesteadWildDTO;
 import com.ihomy.dto.HomesteadSellDTO;
 import com.ihomy.dto.HomesteadSetCrownDTO;
 import com.ihomy.dto.HomesteadShopDTO;
@@ -293,6 +294,21 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.convert(
                 user.getUserId(), user.getFamilyId(), dto.getItemCode(), dto.getTargetItemCode(), dto.getQty(), queued, opId));
+    }
+
+    @Operation(summary = "查看山海奇境、流派搭配、战利与图样")
+    @GetMapping("/wild")
+    public Result<Map<String, Object>> wild() {
+        LoginUser user = current();
+        return Result.success(homesteadService.wild(user.getUserId(), user.getFamilyId()));
+    }
+
+    @Operation(summary = "选择奇境支路出战、备食盒或炼成战利品")
+    @PostMapping("/wild")
+    public Result<Map<String, Object>> visitWild(@RequestBody @Valid HomesteadWildDTO dto,
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.visitWild(user.getUserId(), user.getFamilyId(), dto, opId));
     }
 
     @Operation(summary = "查看巡山手札、战前备物和战后研习")

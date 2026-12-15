@@ -15,6 +15,7 @@ public final class HomesteadCrafting {
     public static final String CRAFT = "CRAFT";
     public static final String MERGE = "MERGE";
     public static final String TRAIL = "TRAIL";
+    public static final String WILD = "WILD";
     private static final List<Integer> WORKWEAR_TIERS = List.of(1, 4, 7, 9);
     private static final Set<String> WORKSHOPS = Set.of("CRAFT", "SMITH", "SEWING");
 
@@ -71,12 +72,13 @@ public final class HomesteadCrafting {
     private final Map<String, Blueprint> patternByOutput;
     private final Map<String, Workwear> workwear;
     private final Map<String, TrailSeries> trail;
+    private final Map<String, TrailSeries> wild;
     private record IngredientReplacement(String item, int qty) {}
 
     private final Map<String, IngredientReplacement> retiredIngredients;
 
     public HomesteadCrafting(File file, HomesteadProductionCatalog production,
-                             Map<String, EquipmentDef> legacy, List<ActionDef> actions) {
+                             Map<String, EquipmentDef> legacy, List<ActionDef> actions, HomesteadWildCatalog wilds) {
         this.version = file.version();
         this.production = production;
         var frames = new LinkedHashMap<String, EquipmentDef>();
@@ -118,6 +120,18 @@ public final class HomesteadCrafting {
             registerTrail(frames, book, entry);
         }
         this.trail = Map.copyOf(series);
+        var journeys = new LinkedHashMap<String, TrailSeries>();
+        for (int region = 0; region < wilds.series().size(); region++) {
+            var line = wilds.series().get(region);
+            var base = line.base();
+            if (!work.containsKey(base.skill()) || !WORKSHOPS.contains(base.workshop())
+                    || !WORKSHOPS.contains(line.bossWorkshop()) || base.patrolStat().unit() != CombatStat.Unit.BP
+                    || base.patrolBp() <= 0 || base.harvestBp() <= 0 || journeys.put(base.skill(), base) != null) {
+                throw new IllegalStateException("homestead wild gear " + line.style());
+            }
+            registerWild(frames, book, wilds, region);
+        }
+        this.wild = Map.copyOf(journeys);
         var bracer = legacy.get("TASK_BRACER");
         book.put("BP_TASK_BRACER", new Blueprint("BP_TASK_BRACER", CRAFT, bracer.code(), bracer.name(), bracer.nameEn(),
                 bracer.craftSkill(), bracer.requireLevel(), "TASK_BRACER", List.of(), bracer.craft().materials(), bracer.craft().coins()));
@@ -236,33 +250,61 @@ public final class HomesteadCrafting {
         for (int i = 0; i < pieces.size(); i++) {
             var piece = pieces.get(i);
             int tier = line.tier() + i;
-            boolean merge = i == 2;
-            String type = merge ? MERGE : CRAFT;
             String supply = "P2_" + line.skill() + "_T" + tier + "_" + supplies.get(i) + "_ITEM";
-            if (production.deliveryGroup(supply) == null || piece.stats().isEmpty()
-                    || piece.stats().entrySet().stream().anyMatch(e -> CombatStat.of(e.getKey()) == null || e.getValue() <= 0)
-                    || !Set.of(EffectKind.SPEED, EffectKind.YIELD, EffectKind.RARE, EffectKind.EFFICIENCY, EffectKind.XP)
-                    .contains(piece.effect()) || piece.bp() <= 0) {
+            if (production.deliveryGroup(supply) == null) {
                 throw new IllegalStateException("homestead trail gear " + prefix + parts.get(i));
             }
-            var base = baseCost(line.workshop(), tier);
-            var materials = new ArrayList<ActionDef.ItemAmount>();
-            if (merge) materials.add(ActionDef.ItemAmount.of(materialAt(tier, line.joinLine(), line.skill()), 2));
-            else materials.addAll(base.materials());
-            materials.add(ActionDef.ItemAmount.of(supply, 1));
-            var cost = new EquipmentDef.EquipmentStep(base.coins(), materials);
-            var gear = new EquipmentDef(prefix + parts.get(i), line.slot(), line.skill(), line.workshop(),
-                    HomesteadTier.LEVELS.get(tier - 1), type, null, EquipmentDef.SCHOOL_COMMON, line.skill(),
-                    null, piece.stats(), null, piece.name(), piece.nameEn(), piece.desc(), piece.descEn(),
-                    List.of(new EquipmentDef.EffectDef(piece.effect(), line.skill(), piece.bp(), 0)),
-                    merge ? null : cost, List.of(ActionDef.ItemAmount.of(materials.getFirst().item(), 1)), List.of());
-            register(frames, book, gear, type, TRAIL, merge ? List.of(prefix + "A", prefix + "B") : List.of(), cost);
+            registerPiece(frames, book, line, piece, prefix + parts.get(i), TRAIL, tier, line.slot(),
+                    line.workshop(), supply, i == 2 ? List.of(prefix + "A", prefix + "B") : List.of());
         }
+    }
+
+    /** 每张图的两件岔路原件可配对；首领遗物单独制作，精英遗物留给合并。 */
+    private void registerWild(Map<String, EquipmentDef> frames, Map<String, Blueprint> book,
+                              HomesteadWildCatalog wilds, int region) {
+        var line = wilds.series().get(region);
+        var base = line.base();
+        int start = region * 4;
+        var pieces = List.of(base.a(), base.b(), line.boss(), base.pair());
+        var sources = List.of(0, 1, 3, 2);
+        var originals = List.of("WILD_GEAR_" + start, "WILD_GEAR_" + (start + 1));
+        for (int i = 0; i < pieces.size(); i++) {
+            String drop = wilds.enemy(start + sources.get(i)).yields().getFirst().item();
+            registerPiece(frames, book, base, pieces.get(i), "WILD_GEAR_" + (start + i), WILD, base.tier(),
+                    i == 2 ? line.bossSlot() : base.slot(), i == 2 ? line.bossWorkshop() : base.workshop(),
+                    drop, i == 3 ? originals : List.of());
+        }
+    }
+
+    private void registerPiece(Map<String, EquipmentDef> frames, Map<String, Blueprint> book, TrailSeries line,
+                               TrailPiece piece, String code, String source, int tier, String slot, String workshop,
+                               String special, List<String> inputs) {
+        if (piece.stats().isEmpty()
+                || piece.stats().entrySet().stream().anyMatch(e -> CombatStat.of(e.getKey()) == null || e.getValue() <= 0)
+                || !Set.of(EffectKind.SPEED, EffectKind.YIELD, EffectKind.RARE, EffectKind.EFFICIENCY, EffectKind.XP)
+                .contains(piece.effect()) || piece.bp() <= 0) {
+            throw new IllegalStateException("homestead equipment " + code);
+        }
+        boolean merge = !inputs.isEmpty();
+        String type = merge ? MERGE : CRAFT;
+        var base = baseCost(workshop, tier);
+        var materials = new ArrayList<ActionDef.ItemAmount>();
+        if (merge) materials.add(ActionDef.ItemAmount.of(materialAt(tier, line.joinLine(), line.skill()), 2));
+        else materials.addAll(base.materials());
+        materials.add(ActionDef.ItemAmount.of(special, 1));
+        var cost = new EquipmentDef.EquipmentStep(base.coins(), materials);
+        var gear = new EquipmentDef(code, slot, line.skill(), workshop, HomesteadTier.LEVELS.get(tier - 1),
+                type, null, EquipmentDef.SCHOOL_COMMON, line.skill(), null, piece.stats(), null,
+                piece.name(), piece.nameEn(), piece.desc(), piece.descEn(),
+                List.of(new EquipmentDef.EffectDef(piece.effect(), line.skill(), piece.bp(), 0)),
+                merge ? null : cost, List.of(ActionDef.ItemAmount.of(materials.getFirst().item(), 1)), List.of());
+        register(frames, book, gear, type, source, inputs, cost);
     }
 
     private TrailSeries trailSeries(EquipmentDef gear) {
         // 旧版山行束衣也叫 TRAIL_TUNIC，只认本次图样的来源。
         Blueprint blueprint = gear == null ? null : blueprintFor(gear.code());
+        if (blueprint != null && WILD.equals(blueprint.source())) return wild.get(gear.line());
         return blueprint != null && TRAIL.equals(blueprint.source()) ? trail.get(gear.line()) : null;
     }
 
@@ -379,7 +421,7 @@ public final class HomesteadCrafting {
                 throw new IllegalArgumentException("该材料不适用于这个工位");
             }
             materials.add(ActionDef.ItemAmount.of(material.item(), 1));
-            // 巡山装备的结构辅材强化采集，工艺辅材强化战斗。低阶仍只能二选一。
+            // 巡山与奇境装备的结构辅材强化采集，工艺辅材强化战斗。低阶仍只能二选一。
             String skill = gear == null ? tool.skill() : gear.line();
             if (trailSeries(gear) != null && "process".equals(entry.getKey())) skill = null;
             int weight = "structure".equals(entry.getKey()) ? 100 : 60;

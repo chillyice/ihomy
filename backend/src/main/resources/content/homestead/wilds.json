@@ -1,0 +1,154 @@
+{
+  "enemies": [
+    {
+      "id":0,"name":"盗铃貂","nameEn":"Bell Thief","drop":"失音铜铃","dropEn":"Mute Bell","power":2,"seconds":6,"xp":16,"move":"THROW","dodge":"MELEE","weak":["BOW","FIRE"],"tough":["THRUST","WOOD"],
+      "skills": [
+        {"code":"WILD_CAST_0_0","name":"抛铃试路","name_en":"Tossed Bell","desc":"丢出一只空铃，趁对手回头时扑近。","desc_en":"An empty bell draws the eye before a quick lunge.","icon":"🔔","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":800,"cd_ms":4000,"power_bp":10500,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":1,"name":"背笋獾","nameEn":"Shootback Badger","drop":"笋纹甲片","dropEn":"Bamboo Scute","power":3,"seconds":7,"xp":18,"move":"BASH","dodge":"MAGIC","weak":["SLASH","METAL"],"tough":["EARTH","BASH"],
+      "skills": [
+        {"code":"WILD_CAST_1_0","name":"滚笋下坡","name_en":"Downhill Roll","desc":"缩在笋壳里滚下山坡，撞向挡路的人。","desc_en":"The badger curls inside its husk and bowls downhill.","icon":"🌱","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1500,"cd_ms":4400,"power_bp":11500,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":2,"name":"听风鹤","nameEn":"Windwatch Crane","drop":"听风鹤翎","dropEn":"Windwatch Plume","power":4,"seconds":8,"xp":22,"move":"THRUST","dodge":"RANGED","weak":["CROSSBOW","METAL"],"tough":["THROW","EARTH"],
+      "skills": [
+        {"code":"WILD_CAST_2_0","name":"扬青尘","name_en":"Pollen Veil","desc":"翅尖卷起竹粉，短暂降低对手命中。","desc_en":"A wingbeat scatters pollen and briefly lowers accuracy.","icon":"🍃","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":900,"cd_ms":7400,"target":"SINGLE","duration_ms":1300,"effects":[{"stat":"BLIND","value_bp":1600,"duration_ms":1300}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_2_1","name":"穿林一喙","name_en":"Reed Spear","desc":"循着竹叶的响动，一喙点出。","desc_en":"A single peck follows the rustle of the leaves.","icon":"🪶","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1050,"cd_ms":3900,"power_bp":11700,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":3,"name":"千叶鹿君","nameEn":"Lord of Leaves","drop":"千叶灵角","dropEn":"Thousandleaf Antler","power":5,"seconds":9,"xp":26,"move":"WOOD","dodge":"MELEE","weak":["SLASH","FIRE"],"tough":["WATER","WOOD"],
+      "skills": [
+        {"code":"WILD_CAST_3_0","name":"绕足青藤","name_en":"Binding Vines","desc":"地底抽出细藤，短暂缠住对手并打断读条。","desc_en":"Vines burst from the soil, briefly stunning the foe and interrupting a cast.","icon":"🌿","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1500,"cd_ms":8200,"target":"SINGLE","duration_ms":900,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":900}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_3_1","name":"万叶归枝","name_en":"Leaf Recall","desc":"一声鹿鸣，落叶逆风而上，聚成一束。","desc_en":"At the stag’s call the fallen leaves sweep back in a single gust.","icon":"🍂","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1700,"cd_ms":4600,"power_bp":12500,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":4,"name":"炭团狸","nameEn":"Cinder Civet","drop":"炭火长须","dropEn":"Ember Whisker","power":162,"seconds":21,"xp":128,"move":"FIRE","dodge":"MELEE","weak":["WATER","THRUST"],"tough":["FIRE","THROW"],
+      "skills": [
+        {"code":"WILD_CAST_4_0","name":"挑炭星","name_en":"Coal Flick","desc":"尾尖挑出一团亮炭，贴着窑壁弹来。","desc_en":"A coal flicked from its tail skips off the kiln wall.","icon":"🔥","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1100,"cd_ms":3600,"power_bp":11500,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":5,"name":"釉壳蟹","nameEn":"Glazeback Crab","drop":"流釉蟹壳","dropEn":"Runny Glaze Shell","power":171,"seconds":22,"xp":135,"move":"SLASH","dodge":"RANGED","weak":["BASH","EARTH"],"tough":["BOW","SLASH"],
+      "skills": [
+        {"code":"WILD_CAST_5_0","name":"碎釉钳","name_en":"Crackle Claw","desc":"双钳合拢，碎釉随之迸开。","desc_en":"Two claws snap shut in a burst of glaze chips.","icon":"🦀","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1600,"cd_ms":4400,"power_bp":13600,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":6,"name":"驮炉龟","nameEn":"Furnace Tortoise","drop":"炉背瓦","dropEn":"Furnace Tile","power":186,"seconds":24,"xp":148,"move":"EARTH","dodge":"RANGED","weak":["WATER","BASH"],"tough":["THRUST","METAL"],
+      "skills": [
+        {"code":"WILD_CAST_6_0","name":"压坯","name_en":"Clay Press","desc":"热泥裹上手臂，暂时削弱对手伤害。","desc_en":"Hot clay cakes the arms and briefly reduces damage dealt.","icon":"🧱","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1300,"cd_ms":8100,"target":"SINGLE","duration_ms":3500,"effects":[{"stat":"WEAKEN","value_bp":2100,"duration_ms":3500}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_6_1","name":"移窑","name_en":"Kiln Quake","desc":"背上的窑炉向前一倾，重重砸落。","desc_en":"The kiln tips forward, landing with a heavy thud.","icon":"🐢","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1800,"cd_ms":4100,"power_bp":14500,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":7,"name":"百相窑主","nameEn":"Keeper of Masks","drop":"百相瓷面","dropEn":"Many-Faced Porcelain","power":204,"seconds":26,"xp":162,"move":"FIRE","dodge":"MAGIC","weak":["WATER","CROSSBOW"],"tough":["FIRE","SLASH"],
+      "skills": [
+        {"code":"WILD_CAST_7_0","name":"封口釉","name_en":"Glaze Seal","desc":"瓷面闭口，釉痕封住对手片刻，无法施放招式。","desc_en":"The mask seals its lips, briefly silencing its foe.","icon":"🎭","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1250,"cd_ms":8300,"target":"SINGLE","duration_ms":1700,"effects":[{"stat":"SILENCE","value_bp":1,"duration_ms":1700}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_7_1","name":"百相开窑","name_en":"Unseal the Kiln","desc":"百张瓷面同时吐火，读条较长。","desc_en":"A slow windup ends as a hundred masks breathe fire together.","icon":"🏮","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":2300,"cd_ms":4900,"power_bp":16200,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":8,"name":"沫灯鲤","nameEn":"Lantern Carp","drop":"浮沫灯珠","dropEn":"Foam Lantern Bead","power":405,"seconds":44,"xp":460,"move":"WATER","dodge":"RANGED","weak":["EARTH","BOW"],"tough":["FIRE","WATER"],
+      "skills": [
+        {"code":"WILD_CAST_8_0","name":"撞灯","name_en":"Lantern Rush","desc":"鱼尾一摆，撞碎浮灯，饮下部分伤害化成的水光。","desc_en":"A burst of lantern light restores a share of the damage dealt.","icon":"🫧","school":"MONSTER","type":"ATTACK","mp":5,"cast_ms":1000,"cd_ms":3400,"power_bp":11900,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1200,"duration_ms":1}],"req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":9,"name":"藏珠蚌","nameEn":"Pearl Vault Clam","drop":"虹彩蚌片","dropEn":"Iridescent Shell","power":421,"seconds":46,"xp":474,"move":"METAL","dodge":"MAGIC","weak":["BASH","FIRE"],"tough":["THRUST","THROW"],
+      "skills": [
+        {"code":"WILD_CAST_9_0","name":"珠光裂隙","name_en":"Pearl Lance","desc":"蚌壳露出一线，射出凝成针尖的珠光。","desc_en":"The shells part a hair, releasing a needle of pearly light.","icon":"🦪","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1850,"cd_ms":4400,"power_bp":14700,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":10,"name":"摇橹獭","nameEn":"Ferryman Otter","drop":"摇橹木印","dropEn":"Ferry Seal","power":451,"seconds":49,"xp":506,"move":"BASH","dodge":"MELEE","weak":["THRUST","WOOD"],"tough":["BASH","WATER"],
+      "skills": [
+        {"code":"WILD_CAST_10_0","name":"翻舟","name_en":"Capsize","desc":"用长橹挑翻船沿，眩晕并打断正在施放的招式。","desc_en":"A sweep of the oar tips the boat, stunning and interrupting the foe.","icon":"🛶","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1400,"cd_ms":7900,"target":"SINGLE","duration_ms":1550,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":1550}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_10_1","name":"回橹","name_en":"Backstroke","desc":"借船身回正之势，反手挥出一橹。","desc_en":"The boat rights itself and the oar swings back.","icon":"🌊","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1450,"cd_ms":4000,"power_bp":15000,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":11,"name":"照潮龙女","nameEn":"Lady of the Tides","drop":"照潮龙鳞","dropEn":"Tideglass Scale","power":487,"seconds":52,"xp":556,"move":"WATER","dodge":"MAGIC","weak":["EARTH","METAL"],"tough":["WATER","CROSSBOW"],
+      "skills": [
+        {"code":"WILD_CAST_11_0","name":"倒月","name_en":"Inverted Moon","desc":"满市灯火沉入水底，短时间大幅降低命中。","desc_en":"The market lights sink beneath the surface, sharply reducing accuracy for a moment.","icon":"🌙","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1100,"cd_ms":7200,"target":"SINGLE","duration_ms":1900,"effects":[{"stat":"BLIND","value_bp":3200,"duration_ms":1900}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_11_1","name":"潮汐回照","name_en":"Mirror Tide","desc":"月光随潮倒卷，伤害的一部分会化作龙女的生命。","desc_en":"The returning tide heals the Lady for part of its damage.","icon":"🐉","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1950,"cd_ms":4800,"power_bp":16300,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":2000,"duration_ms":1}],"req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":12,"name":"噬刻蛾","nameEn":"Time-Eater Moth","drop":"流光蛾粉","dropEn":"Hourdust","power":559,"seconds":62,"xp":860,"move":"THROW","dodge":"MAGIC","weak":["FIRE","BOW"],"tough":["WOOD","METAL"],
+      "skills": [
+        {"code":"WILD_CAST_12_0","name":"啮影","name_en":"Shadow Bite","desc":"蛾影落在日晷上，蚕食生命并回复自身。","desc_en":"A shadow crosses the dial, draining life to heal the moth.","icon":"🦋","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":950,"cd_ms":3300,"power_bp":13300,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1900,"duration_ms":1}],"req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":13,"name":"衔星鸦","nameEn":"Starbearer Crow","drop":"衔星黑羽","dropEn":"Starry Pinion","power":581,"seconds":65,"xp":913,"move":"CROSSBOW","dodge":"MELEE","weak":["THROW","WATER"],"tough":["EARTH","THRUST"],
+      "skills": [
+        {"code":"WILD_CAST_13_0","name":"坠星喙","name_en":"Falling Star","desc":"松开喙中的碎星，短暂蓄势后直坠而下。","desc_en":"The crow releases a shard of starlight and dives after it.","icon":"🌠","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1600,"cd_ms":3800,"power_bp":15800,"target":"SINGLE","req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":14,"name":"漏沙偶","nameEn":"Hourglass Effigy","drop":"漏刻齿轮","dropEn":"Clepsydra Gear","power":618,"seconds":71,"xp":989,"move":"EARTH","dodge":"RANGED","weak":["WOOD","BASH"],"tough":["BOW","EARTH"],
+      "skills": [
+        {"code":"WILD_CAST_14_0","name":"埋时","name_en":"Buried Hour","desc":"流沙漫过脚背，暂时打断动作并造成眩晕。","desc_en":"Sand covers the feet, interrupting a cast and briefly stunning its target.","icon":"⏳","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1350,"cd_ms":7400,"target":"SINGLE","duration_ms":1800,"effects":[{"stat":"STUN","value_bp":1,"duration_ms":1800}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_14_1","name":"倒转沙漏","name_en":"Turn the Glass","desc":"翻转沙漏，借沙流冲击回复部分生命。","desc_en":"A torrent from the inverted glass restores part of the damage it deals.","icon":"⌛","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":1680,"cd_ms":4200,"power_bp":15500,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":1600,"duration_ms":1}],"req_level":1,"per_level_bp":0}
+      ]
+    },
+    {
+      "id":15,"name":"逆辰司天仪","nameEn":"Astral Orrery","drop":"逆辰星环","dropEn":"Reversing Orbit","power":660,"seconds":78,"xp":1098,"move":"METAL","dodge":"MAGIC","weak":["FIRE","SLASH"],"tough":["METAL","THROW"],
+      "skills": [
+        {"code":"WILD_CAST_15_0","name":"断漏","name_en":"Silent Clock","desc":"漏刻停摆，令对手短暂沉默，无法施放招式。","desc_en":"The clock stops, briefly silencing the opponent.","icon":"🕰️","school":"MONSTER","type":"DEBUFF","mp":8,"cast_ms":1350,"cd_ms":8500,"target":"SINGLE","duration_ms":2100,"effects":[{"stat":"SILENCE","value_bp":1,"duration_ms":2100}],"req_level":1,"per_level_bp":0,"power_bp":0},
+        {"code":"WILD_CAST_15_1","name":"星河逆行","name_en":"Retrograde","desc":"星轨倒转成一道亮弧，蓄力重击并吸取生命。","desc_en":"A slow arc of reversing stars strikes hard and steals life.","icon":"🌌","school":"MONSTER","type":"ATTACK","mp":10,"cast_ms":2250,"cd_ms":4900,"power_bp":17700,"target":"SINGLE","effects":[{"stat":"LIFESTEAL","value_bp":2350,"duration_ms":1}],"req_level":1,"per_level_bp":0}
+      ]
+    }
+  ],
+  "series": [
+    {
+      "style": "GALE",
+      "base": {
+        "skill":"WOOD","slot":"WRIST","workshop":"CRAFT","tier":1,"process":["A","F","C"],"joinLine":"B","patrolStat":"ATK_SPEED","patrolBp":240,"harvestBp":325,
+        "a": {"name":"摇铃护腕","nameEn":"Bell Bracer","desc":"空铃随腕轻摆，催快出手与拾柴的节奏。","descEn":"A hollow bell keeps a quicker rhythm for swings and gathering wood.","stats":{"ATK_SPEED":155,"ACCURACY":90},"effect":"SPEED","bp":160},
+        "b": {"name":"青笋腕甲","nameEn":"Husk Bracer","desc":"笋片层层相扣，稳住手腕，挥砍时少掉一束细柴。","descEn":"Overlapping husks steady the wrist and catch loose twigs.","stats":{"CRIT":100,"HP":16},"effect":"YIELD","bp":210},
+        "pair": {"name":"风鹤双环","nameEn":"Twin Crane Rings","desc":"鹤翎穿起两环。巡猎催快挥击，归作则多拾一抱柴。","descEn":"A plume joins the rings. Patrol for quicker attacks or harvest for extra wood.","stats":{"ACCURACY":140,"CRIT":135,"HP":20},"effect":"SPEED","bp":200}
+      },
+      "bossSlot": "CLOAK", "bossWorkshop": "SEWING",
+      "boss": {"name":"千叶披风","nameEn":"Thousandleaf Mantle","desc":"灵角作扣，抖落碎叶后身法轻快，林间也更易寻到异木。","descEn":"An antler clasp sheds loose leaves, quickening attacks and revealing rare timber.","stats":{"ATK_SPEED":140,"PIERCE":110,"HP":18},"effect":"RARE","bp":260}
+    },
+    {
+      "style": "BULWARK",
+      "base": {
+        "skill":"STONE","slot":"SHOULDER","workshop":"SMITH","tier":4,"process":["D","E","I"],"joinLine":"D","patrolStat":"BLOCK","patrolBp":335,"harvestBp":430,
+        "a": {"name":"炭纹肩甲","nameEn":"Charcoal Pauldron","desc":"炭须缠成发条，受击时回弹，挥镐时顺着惯性加快开采。","descEn":"Coils of ember whisker return blows and hasten mining.","stats":{"REFLECT":250,"BLOCK":210,"DEF":8},"effect":"SPEED","bp":255},
+        "b": {"name":"流釉护肩","nameEn":"Glaze Mantlet","desc":"层叠蟹壳挡住碎石，釉色能映出矿石的脉络。","descEn":"Crab plates block debris. Their glaze reveals veins of ore.","stats":{"BLOCK":270,"TENACITY":165,"HP":60},"effect":"YIELD","bp":315},
+        "pair": {"name":"镇窑双肩","nameEn":"Kilnwarden Mantle","desc":"背瓦锁住两肩，巡猎时善挡重压，归作时能多采矿料。","descEn":"Kiln tiles lock the shoulders together. Patrol to block or harvest for more ore.","stats":{"REFLECT":215,"BLOCK":245,"HP":85},"effect":"EFFICIENCY","bp":285}
+      },
+      "bossSlot": "HEAD", "bossWorkshop": "SEWING",
+      "boss": {"name":"百相面冠","nameEn":"Crown of Masks","desc":"镜面瓷片让来袭者也吃一记，微光照亮藏玉的石缝。","descEn":"Mirror tiles reflect damage and illuminate hidden seams of jade.","stats":{"REFLECT":290,"CRIT_RESIST":215,"DEF":11},"effect":"RARE","bp":360}
+    },
+    {
+      "style": "EMBER",
+      "base": {
+        "skill":"FISHING","slot":"NECK","workshop":"SMITH","tier":7,"process":["B","H","J"],"joinLine":"I","patrolStat":"SKILL_DMG","patrolBp":450,"harvestBp":515,
+        "a": {"name":"沫灯坠","nameEn":"Foamlight Pendant","desc":"灯珠映出下一式的落点，招式更重，收线也更快。","descEn":"The bead marks the next strike, strengthening skills and speeding up fishing.","stats":{"SKILL_DMG":410,"CAST_SPEED":295,"MP":85},"effect":"SPEED","bp":370},
+        "b": {"name":"藏珠项链","nameEn":"Pearl Vault Necklace","desc":"蚌片开合时能听见潮声，便于把握施招间隙和罕见鱼汛。","descEn":"A faint tide inside the shell shortens cooldowns and betrays rare fish.","stats":{"CDR":295,"CRIT_DMG":380,"MP_REGEN":3},"effect":"RARE","bp":475},
+        "pair": {"name":"摇月连珠","nameEn":"Moon Ferry Strand","desc":"木印将两串珠子扣成一挂。巡猎增招式伤害，归作易遇珍鱼。","descEn":"A ferry seal joins the strands. Patrol to empower skills or harvest for rare fish.","stats":{"CAST_SPEED":340,"CRIT":315,"MP_REGEN":4},"effect":"SPEED","bp":395}
+      },
+      "bossSlot": "WAIST", "bossWorkshop": "SEWING",
+      "boss": {"name":"照潮锦带","nameEn":"Tideglass Sash","desc":"鳞纹在强敌面前发亮，擅长以招式破局，也能指引鱼群方向。","descEn":"Scales gleam near bosses, empowering skills and pointing to shoals.","stats":{"BOSS_DMG":375,"SKILL_DMG":345,"MP":105},"effect":"YIELD","bp":425}
+    },
+    {
+      "style": "TIDE",
+      "base": {
+        "skill":"FORAGE","slot":"CHARM","workshop":"CRAFT","tier":9,"process":["G","H","J"],"joinLine":"H","patrolStat":"HEAL_BONUS","patrolBp":485,"harvestBp":560,
+        "a": {"name":"蛾光木符","nameEn":"Mothlight Charm","desc":"蛾粉微微发热，引回少量生命，也照亮脚边的草药。","descEn":"Warm dust steals a little life and lights up nearby herbs.","stats":{"LIFESTEAL":330,"HEAL_BONUS":365,"HP":188},"effect":"SPEED","bp":435},
+        "b": {"name":"衔星符","nameEn":"Starfeather Charm","desc":"黑羽尖上停着露水，长途能缓缓回气，采撷时多留一株。","descEn":"Dew on a black feather helps restore health and gather more herbs.","stats":{"HP_REGEN":6,"TENACITY":365,"HEAL_BONUS":390},"effect":"YIELD","bp":490},
+        "pair": {"name":"漏刻双符","nameEn":"Twin Hour Charms","desc":"漏刻交替。巡猎时增强治疗，归作时沿足迹多采一篮草药。","descEn":"Two clocks alternate. Patrol to improve healing or harvest for more herbs.","stats":{"LIFESTEAL":315,"HP":235,"MP_COST":410},"effect":"EFFICIENCY","bp":445}
+      },
+      "bossSlot": "HEAD", "bossWorkshop": "SEWING",
+      "boss": {"name":"逆辰星冠","nameEn":"Retrograde Crown","desc":"星环每转一周便送回一缕生机，暗处的珍草也现出轮廓。","descEn":"Each turn of the ring aids recovery and outlines rare herbs in the dark.","stats":{"HEAL_BONUS":475,"HP_REGEN":7,"MP_REGEN":5},"effect":"RARE","bp":575}
+    }
+  ]
+}

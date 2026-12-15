@@ -566,6 +566,27 @@
             "
             @inspect="inspectItem"
           />
+          <WildAdventure
+            v-else-if="pane === 'WILD'"
+            :key="wildFocus.key"
+            :initial-map="wildFocus.map"
+            :initial-enemy="wildFocus.enemy"
+            :initial-style="wildFocus.style"
+            :revision="wildRevision"
+            :trail-revision="trailRevision"
+            :resting="campaignResting"
+            :gear-name="(code) => pickName(gearMap[code], locale) || code"
+            :index="content?.wildIndex"
+            v-bind="{ busy, inventory, itemName, skillName, coins, campaign, visitWild, textMode, battleTable, ackBattle }"
+            @gear="navigate('GEAR')"
+            @skills="navigate('SKILLS')"
+            @trail="openTrail($event || trailSupply?.skill, 'pack')"
+            @chain="inspectItem"
+            @inspect="inspectItem"
+            @work="openTrailWork"
+            @blueprint="openTrailBlueprint"
+            @explore="openWildExplore"
+          />
           <TrailPane
             v-else-if="pane === 'TRAIL'"
             :key="trailFocus.key"
@@ -596,6 +617,7 @@
               :gear="gearInstRows"
               :initial-blueprint="bookFocus"
               @trail="(skill, step) => openTrail(skill, 'book', step)"
+              @wild="openWild"
               :merge="mergeBlueprint"
               v-bind="{ busy, itemName, gearMap, skillName, snapshotTime, coins, inventory, queueFull }"
               @craft="openBlueprintCraft"
@@ -705,6 +727,9 @@
           />
           <ExplorePane
             v-else-if="pane === 'EXPLORE'"
+            :initial-region="wildExplore"
+            :wild-index="content?.wildIndex"
+            @wild="openWild"
             v-bind="{
               activeLeft,
               activeRegionName,
@@ -779,6 +804,9 @@
           />
           <DungeonPane
             v-else-if="pane === 'DUNGEON'"
+            :wild-index="content?.wildIndex"
+            :text-mode="textMode"
+            @wild="openWild"
             v-model:tab="dungeonTab"
             :loadouts="loadoutRows"
             :initial-target="pendingDuel"
@@ -892,6 +920,17 @@ const QuestPane = defineAsyncComponent(() => import('./homestead/QuestPane.vue')
 const ApprenticePane = defineAsyncComponent(() => import('./homestead/ApprenticePane.vue'))
 const RiverPane = defineAsyncComponent(() => import('./homestead/RiverPane.vue'))
 const TrailPane = defineAsyncComponent(() => import('./homestead/TrailPane.vue'))
+const WildAdventure = defineAsyncComponent(() => import('./homestead/WildAdventure.vue'))
+const wildFocus = ref({ key: 0 })
+const wildExplore = ref('')
+function openWild(map, enemy, style) {
+  navigate('WILD')
+  wildFocus.value = { key: wildFocus.value.key + 1, map, enemy, style }
+}
+function openWildExplore(region) {
+  navigate('EXPLORE')
+  wildExplore.value = region
+}
 const trailFocus = ref({ key: 0 })
 const bookFocus = ref('')
 function openTrail(skill, tab, step) {
@@ -917,6 +956,9 @@ const {
   snapshotTime,
   visitRiver,
   visitTrail,
+  visitWild,
+  wildRevision,
+  campaignResting,
   trailSpeeds,
   trailSupply,
   trailRevision,
@@ -1362,6 +1404,8 @@ function pickText(action) {
   onTextPick(action)
 }
 function navigate(code) {
+  wildExplore.value = ''
+  if (code === 'WILD') wildFocus.value = { key: wildFocus.value.key + 1 }
   bookFocus.value = ''
   cargoItem.value = ''
   craftFocus.value = ''
@@ -1410,6 +1454,7 @@ function guideJump(target) {
   }
   guideCode.value = ''
   if (target.type === 'trail') return openTrail(target.skill, target.tab, target.step)
+  if (target.type === 'wild') return openWild(target.map, target.enemy, target.style)
   if (target.action) openWorkAction(target.code, target.action)
   else navigate(target.code)
 }

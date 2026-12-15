@@ -59,6 +59,7 @@ import travellers from '@/assets/games/homestead/gear-travellers.webp'
 import guildwear from '@/assets/games/homestead/gear-guildwear.webp'
 import fieldgear from '@/assets/games/homestead/gear-fieldgear.webp'
 import trailGear from '@/assets/games/homestead/trail-gear.webp'
+import wildGear from '@/assets/games/homestead/wild-gear.webp'
 
 export const gearArt = new Map()
 
@@ -74,6 +75,10 @@ function registerSheet(sheet, rows, columns = 4, height = 4) {
   })
 }
 
+registerSheet(
+  wildGear,
+  Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, column) => `WILD_GEAR_${row * 4 + column}`)),
+)
 const trailTrades = ['WOOD', 'STONE', 'RANCH', 'FORAGE', 'FISHING', 'FARM']
 registerSheet(
   trailGear,

@@ -17,6 +17,13 @@ final class HomesteadItemTiers {
     /** 换物池分组:构造期由产出动作派生,宝石装载后再补进去重建一次 */
     private final Map<Pool, List<String>> grouped = new HashMap<>();
 
+    /** 奇境专属掉落可查阶位，但不能通过普通换物池获得。 */
+    void registerWilds(List<ActionDef> enemies) {
+        for (ActionDef enemy : enemies) {
+            for (var drop : enemy.yields()) tiers.put(drop.item(), HomesteadTier.of(enemy.level()));
+        }
+    }
+
     HomesteadItemTiers(List<SkillDef> skills, List<ItemDef> items, List<ActionDef> actions,
                        List<ActionDef> monsters) {
         List<ActionDef> all = new ArrayList<>(actions);

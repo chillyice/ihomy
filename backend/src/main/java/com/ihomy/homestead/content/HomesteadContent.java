@@ -52,6 +52,7 @@ public class HomesteadContent {
     private final List<BattleDifficulty> difficulties;
     private final Map<String, SkillDef> skillByCode;
     private final HomesteadProductionCatalog production;
+    private final HomesteadWildCatalog wilds;
     private final List<ItemDef> items;
     private final Map<String, ItemDef> itemByCode;
     private final HomesteadItemTiers itemTiers;
@@ -130,12 +131,14 @@ public class HomesteadContent {
             // 地区特产与地区动作跟主表合并:物品/动作只有一份装载口径,内容版本也算上 zones.json
             zonesFile = load(mapper, "zones.json", ZonesFile.class);
             this.production = load(mapper, HomesteadProductionCatalog.FILE, HomesteadProductionCatalog.class);
+            this.wilds = new HomesteadWildCatalog(load(mapper, HomesteadWildCatalog.FILE, HomesteadWildCatalog.File.class));
             List<ItemDef> rawItems = new ArrayList<>(load(mapper, "items.json", ItemsFile.class).items());
             if (zonesFile.items() != null) {
                 rawItems.addAll(zonesFile.items());
             }
             rawItems.addAll(HomesteadStarRoutes.items());
             rawItems.addAll(production.items());
+            rawItems.addAll(wilds.items());
             rawItems = rawItems.stream().map(production::itemNames).toList();
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
@@ -196,7 +199,10 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead content 非法:battle-skills.json 缺少 skills");
         }
         this.battleSkills = List.copyOf(battleFile.skills());
-        this.monsterSkills = battleFile.monsterSkills() == null ? List.of() : List.copyOf(battleFile.monsterSkills());
+        var enemySkills = new ArrayList<BattleSkillDef>();
+        if (battleFile.monsterSkills() != null) enemySkills.addAll(battleFile.monsterSkills());
+        enemySkills.addAll(wilds.allSkills());
+        this.monsterSkills = List.copyOf(enemySkills);
         this.battleMaxLevel = battleFile.maxLevel();
         List<Long> battleXpList = battleFile.xpToNext();
         if (battleXpList == null || battleXpList.size() != Math.max(0, battleMaxLevel - 1)) {
@@ -214,6 +220,7 @@ public class HomesteadContent {
         this.monsterSkillByCode = index(monsterSkills, BattleSkillDef::code, "monster_skill");
         this.itemByCode = index(items, ItemDef::code, "item");
         this.itemTiers = new HomesteadItemTiers(skills, items, actions, monsters);
+        this.itemTiers.registerWilds(wilds.enemies());
         this.ordinaryTradeItems = ordinaryTradeItems(production, actions);
         this.gems = gemsFile == null || gemsFile.gems() == null ? List.of() : List.copyOf(gemsFile.gems());
         this.gemByCode = index(gems, GemDef::code, "gem");
@@ -281,10 +288,11 @@ public class HomesteadContent {
         validate();
         try {
             crafting = new HomesteadCrafting(load(mapper, "crafting-v2.json", HomesteadCrafting.File.class),
-                    production(), slotByCode, actions);
+                    production(), slotByCode, actions, wilds);
         } catch (Exception e) {
             throw new IllegalStateException("homestead crafting-v2 内容加载失败", e);
         }
+        HomesteadProductionRules.validate(this);
         this.contentVersion = computeVersion();
         log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} monsters, {} zones, {} tools, {} gear ({} drop-only), "
                         + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, {} quests, "
@@ -864,7 +872,6 @@ public class HomesteadContent {
         }
 
         validateWorkGrid();
-        HomesteadProductionRules.validate(this);
         validateGear();
         validateBuildings();
         validateExpeditions();
@@ -2381,7 +2388,7 @@ public class HomesteadContent {
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
                     "essence.json", "battle_difficulty.json", "equipment.json", "expeditions.json", "gems.json",
                     "items.json", "monsters.json", "professions.json", "quests.json", "skills.json", "tools.json", "crafting-v2.json",
-                    "zones.json", HomesteadProductionCatalog.FILE);
+                    "zones.json", HomesteadProductionCatalog.FILE, HomesteadWildCatalog.FILE);
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -2698,6 +2705,8 @@ public class HomesteadContent {
     }
 
     public HomesteadCrafting crafting() { return crafting; }
+
+    public HomesteadWildCatalog wilds() { return wilds; }
 
     /** 合并蓝本(source=MERGE):只由 gear/merge 端点产出,不进装备网格与掉落池 */
     public List<EquipmentDef> mergedGear() {

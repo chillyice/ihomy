@@ -13,6 +13,7 @@ describe('homestead skill directory', () => {
       'GEAR',
       'SKILLS',
       'TRAIL',
+      'WILD',
       'YARD',
       'RIVER',
       'QUEST',

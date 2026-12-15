@@ -15,6 +15,7 @@
         $t('games.homestead.arena.reward', { xp: report.xp || 0, coins: report.coins || 0 })
       }}</strong>
     </p>
+    <strong v-if="wildSummary" class="report-summary report-wild-summary">{{ wildSummary }}</strong>
     <div v-if="advice" class="report-summary">
       <span>{{ $t('games.homestead.trailLink.hints.' + advice) }}</span>
       <button type="button" class="hs-mini" @click="$emit('trail', advice)">{{ $t('games.homestead.trailLink.kits.' + advice) }} ↗</button>
@@ -38,6 +39,14 @@
             <option v-for="(row, index) in waves" :key="index" :value="index + 1">{{ index + 1 }} · {{ monsterName(row.monster) }}</option>
           </select>
         </label>
+        <div v-if="wild" class="report-wild">
+          <span v-if="!textMode" class="report-beast" :style="wildPortrait(wild.id)" aria-hidden="true"></span>
+          <div>
+            <strong>{{ wild.style }} · {{ wild.links }}</strong>
+            <p>{{ wild.player }} · {{ wild.enemy }}</p>
+            <small v-if="wild.supplies">{{ wild.supplies }}</small>
+          </div>
+        </div>
         <strong v-if="wave.result.attackType">{{ styleName(wave.result.attackType) }}</strong>
         <p v-if="wave.supply">
           {{
@@ -95,9 +104,12 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
 import PlaceArt from './PlaceArt.vue'
+import { wildPortrait } from './wildArt'
+import { useWildBattle } from './wildBattleMessages'
 
 const props = defineProps({
   reports: { type: Array, default: () => [] },
+  textMode: Boolean,
   itemName: { type: Function, required: true },
   gearName: { type: Function, required: true },
   monsterName: { type: Function, required: true },
@@ -106,6 +118,7 @@ const props = defineProps({
 })
 defineEmits(['inspect', 'trail'])
 const { locale, t } = useI18n()
+const { describe, summary } = useWildBattle()
 const selection = ref('')
 const entries = computed(() =>
   (props.reports || []).map((report) => ({
@@ -118,6 +131,7 @@ const entries = computed(() =>
 const chosen = computed(() => entries.value.find((entry) => entry.key === selection.value) || entries.value[0])
 const report = computed(() => chosen.value?.report)
 const waves = computed(() => report.value?.waves || [])
+const wildSummary = computed(() => summary(waves.value))
 const advice = computed(() => {
   const last = waves.value.at(-1)
   const result = last?.result
@@ -160,6 +174,7 @@ const rewardsPerPage = 3
 const pageRewards = computed(() => rewards.value.slice((page.value - 1) * rewardsPerPage, page.value * rewardsPerPage))
 const pageCount = computed(() => (detail.value === 'WAVES' ? waves.value.length : Math.ceil(rewards.value.length / rewardsPerPage)))
 const wave = computed(() => waves.value[page.value - 1])
+const wild = computed(() => describe(wave.value))
 function show(kind) {
   selection.value = chosen.value.key
   detail.value = kind
@@ -193,6 +208,30 @@ watch(
 .report-picker {
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+.report-wild-summary {
+  color: var(--gs-accent, var(--color-brand));
+}
+.report-wild {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-block: 1px solid var(--hs-line, var(--color-border));
+  background: var(--hs-paper, var(--color-card));
+  font-size: 13px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.report-wild small {
+  color: var(--color-text-secondary);
+}
+.report-beast {
+  flex: 0 0 clamp(56px, 16vw, 82px);
+  aspect-ratio: 1;
+  border-radius: 22%;
+  box-shadow: var(--hs-inset);
 }
 .report-picker select {
   min-width: 0;

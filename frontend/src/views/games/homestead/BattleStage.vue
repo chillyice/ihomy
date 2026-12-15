@@ -15,9 +15,13 @@
       {{ $t('games.homestead.trailLink.used', { name: $t('games.homestead.trailLink.kits.' + wave.supply.skill), n: wave.supply.left }) }}
       <strong v-if="wave.supply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
     </small>
-    <div class="bs-arena">
+    <div class="bs-arena" :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode }">
+      <div v-if="wild && !textMode" class="bs-scene" aria-hidden="true">
+        <i :style="wildScene(Math.floor(wild.id / 4))"></i>
+      </div>
       <div class="bs-player">
         <HomesteadCharacter
+          v-if="!wild || !textMode"
           :key="strike"
           class="bs-character"
           :tiles="battleTiles"
@@ -39,6 +43,14 @@
         />
       </div>
       <span class="bs-vs" aria-hidden="true">VS</span>
+      <div v-if="wild && !textMode" class="bs-opponent" aria-hidden="true">
+        <span
+          :key="pulse"
+          class="bs-beast"
+          :class="{ hurt: current?.foes?.[0]?.hit > 0, beaten: foe.hp <= 0, charged: wildMask & 1 }"
+          :style="wildPortrait(wild.id)"
+        ></span>
+      </div>
       <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
       <BattleFormation
         v-if="multiFoes"
@@ -65,6 +77,18 @@
         :bar="barFor(1)"
         :paused="!playing"
       />
+      <div v-if="wild" class="bs-wild-line">
+        <span>
+          <strong>{{ wild.style }}</strong>
+          <small>{{ wild.links }}</small>
+          <strong v-if="current?.kind === EVENT_KIND.END || wave.wild.links < 2">{{ wild.player }}</strong>
+          <b v-else :key="pulse" :class="{ active: wildMask & 2 }">{{ wild.effect }}</b>
+        </span>
+        <span>
+          <strong v-if="wave.wild.ward || current?.kind === EVENT_KIND.END">{{ wild.enemy }}</strong>
+          <b v-else :key="pulse" class="bs-mechanic" :class="{ active: wildMask & 1 }">{{ wild.mechanic }}</b>
+        </span>
+      </div>
     </div>
     <p :key="pulse" class="bs-cast" :class="tone">{{ castLine }}</p>
     <ActionDialog :model-value="detailOpen" :title="foeName" @update:model-value="closeDetails">
@@ -93,9 +117,13 @@
           <p>{{ skillTitle(detailSkill) }}</p>
         </div>
         <div v-else class="bs-wave-list">
-          <div v-for="{ one, index } in visibleWaves" :key="index">
+          <div v-for="{ one, index, info } in visibleWaves" :key="index">
             <span class="bs-dot" :class="dotClass(index)">{{ index + 1 }}</span>
-            <span>{{ nameOf?.(one.code) || one.name }}</span>
+            <span v-if="info" class="bs-wave-wild">
+              <strong>{{ nameOf?.(info.code) || one.name }}</strong>
+              <small>{{ info.player }} · {{ info.enemy }}</small>
+            </span>
+            <span v-else>{{ nameOf?.(one.code) || one.name }}</span>
             <small v-if="dotClass(index) === 'now'">{{ $t('games.homestead.current') }}</small>
             <small v-else-if="dotClass(index) !== 'todo'">{{
               $t(dotClass(index) === 'won' ? 'games.homestead.arena.win' : 'games.homestead.arena.loss')
@@ -129,6 +157,8 @@ import { combatActions } from './characterActions'
 import BattleBar from './BattleBar.vue'
 import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
+import { wildPortrait, wildScene } from './wildArt'
+import { useWildBattle } from './wildBattleMessages'
 
 const props = defineProps({
   battle: Object,
@@ -137,9 +167,11 @@ const props = defineProps({
   // 怪物/地点显示名(动作表里带中英名与昵称)
   nameOf: Function,
   locale: { type: String, default: 'zh-CN' },
+  textMode: Boolean,
 })
 const emit = defineEmits(['done'])
 const { t } = useI18n()
+const { describe } = useWildBattle()
 
 let remainingMs = 0
 let startedAt = 0
@@ -152,6 +184,8 @@ let timer = null
 let doneId = ''
 
 const wave = computed(() => waves.value[cursor.wave] || null)
+const wild = computed(() => describe(wave.value))
+const wildMask = computed(() => wave.value?.wild?.pulses?.[cursor.step] || 0)
 const frames = computed(() => waveFrames(wave.value, props.table))
 const current = computed(() => frames.value[cursor.step] || null)
 const shared = inject(characterKey, null)
@@ -187,7 +221,8 @@ const casts = computed(() => waveCasts(wave.value))
 const pulse = computed(() => cursor.wave + ':' + cursor.step)
 const title = computed(() => {
   const def = wave.value
-  const custom = def?.code ? props.nameOf?.(def.code) : ''
+  const code = wild.value?.code || def?.code
+  const custom = code ? props.nameOf?.(code) : ''
   return custom || def?.name || ''
 })
 const foeName = computed(() => title.value || t('games.homestead.battle.foe'))
@@ -219,21 +254,24 @@ const history = computed(() => {
   if (!detailOpen.value || detail.value !== 'LOG') return []
   const rows = []
   waves.value.forEach((one, w) => {
-    waveFrames(one, props.table).forEach((frame, i) => rows.push({ key: w + ':' + i, waveIndex: w, frame }))
+    const info = describe(one)
+    waveFrames(one, props.table).forEach((frame, i) => rows.push({ key: w + ':' + i, waveIndex: w, frame, effect: info?.pulse(i) }))
   })
   return rows
 })
 const rowsPerPage = 3
 const firstRow = computed(() => (detailPage.value - 1) * rowsPerPage)
 const visibleHistory = computed(() =>
-  history.value.map(({ key, waveIndex, frame }) => {
+  history.value.map(({ key, waveIndex, frame, effect }) => {
     const waveText = t('games.homestead.battle.waveOf', { n: waveIndex + 1, total: waves.value.length })
     const time = t('games.homestead.combatTime.seconds', { s: (frame.atMs / 1000).toFixed(1) })
-    return { key, time: waveText + ' · ' + time, text: labelOf(frame), tone: toneOf(frame) }
+    return { key, time: waveText + ' · ' + time, text: [labelOf(frame), effect].filter(Boolean).join(' · '), tone: toneOf(frame) }
   }),
 )
 const visibleWaves = computed(() =>
-  waves.value.slice(firstRow.value, firstRow.value + rowsPerPage).map((one, i) => ({ one, index: firstRow.value + i })),
+  waves.value
+    .slice(firstRow.value, firstRow.value + rowsPerPage)
+    .map((one, i) => ({ one, index: firstRow.value + i, info: describe(one) })),
 )
 const detailSkill = computed(() => casts.value[detailPage.value - 1])
 const pageCount = computed(() => {
@@ -650,6 +688,136 @@ onBeforeUnmount(clearTimer)
   }
   .bs-arena > .bs-side:last-child {
     text-align: start;
+  }
+}
+/* 奇境单挑共用一幅场景。背景保持 4:1 裁中，血条独立占行，窄屏也能并排比较。 */
+.bs-arena.bs-illustrated {
+  --wild-h: clamp(100px, 25cqi, 162px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 14px;
+  padding: 8px;
+}
+.bs-scene {
+  grid-area: 1 / 1 / 2 / -1;
+  position: relative;
+  height: var(--wild-h);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bs-scene i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, calc(var(--wild-h) * 4));
+  aspect-ratio: 4;
+}
+.bs-illustrated .bs-player {
+  display: contents;
+}
+.bs-illustrated .bs-character,
+.bs-opponent {
+  grid-area: 1 / 1;
+  justify-self: center;
+  align-self: center;
+  position: relative;
+  height: var(--wild-h);
+  max-width: 100%;
+}
+.bs-illustrated .bs-character {
+  width: 100%;
+  filter: drop-shadow(0 2px 2px var(--color-card));
+}
+.bs-opponent {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.bs-beast {
+  width: 86%;
+  aspect-ratio: 1;
+  border-radius: 40%;
+  background-color: color-mix(in srgb, var(--color-card) 64%, transparent);
+  box-shadow: 0 0 0 3px var(--hs-line, var(--color-border));
+}
+.bs-beast.charged {
+  box-shadow:
+    0 0 0 3px var(--color-warning),
+    0 0 18px var(--color-warning);
+}
+.bs-beast.beaten {
+  opacity: 0.65;
+  filter: grayscale(1);
+}
+.bs-illustrated .bs-vs {
+  display: block;
+  grid-area: 1 / 1 / 2 / -1;
+  place-self: center;
+  position: relative;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: var(--hs-paper, var(--color-card));
+  color: var(--color-text);
+}
+.bs-illustrated .bs-side {
+  grid-row: 2;
+  align-self: stretch;
+  grid-template-rows: 1fr repeat(3, auto);
+}
+.bs-wild-line,
+.bs-wild-line > span {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.bs-wild-line {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.bs-wild-line b {
+  padding: 2px 8px;
+  color: var(--color-text-secondary);
+  background: var(--color-card);
+  border-radius: 6px;
+}
+.bs-wild-line .active {
+  color: var(--color-green);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.bs-wild-line .bs-mechanic.active {
+  color: var(--color-danger);
+}
+.bs-wave-wild {
+  display: grid;
+  gap: 2px;
+}
+.bs-wave-wild small {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bs-beast.hurt {
+    animation: bs-recoil 0.28s ease-out;
+  }
+  .bs-wild-line .active {
+    animation: bs-pop 0.24s ease-out;
+  }
+}
+@keyframes bs-recoil {
+  35% {
+    transform: translateX(6%) rotate(5deg);
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .bs-arena.bs-illustrated {
+    --wild-h: 76px;
+    gap: 5px 10px;
+    padding: 4px;
   }
 }
 </style>

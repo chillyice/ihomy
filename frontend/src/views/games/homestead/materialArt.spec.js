@@ -10,6 +10,7 @@ const { actions } = load('actions.json')
 describe('homestead material art', () => {
   it('covers exactly the items in the server catalog, including regional items', () => {
     const itemCodes = [...load('items.json').items, ...zones.items].map((item) => item.code)
+    itemCodes.push(...load('wilds.json').enemies.map(({ id }) => `WILD_DROP_${id}`))
     expect(Object.keys(materialArt).sort()).toEqual(itemCodes.sort())
   })
 

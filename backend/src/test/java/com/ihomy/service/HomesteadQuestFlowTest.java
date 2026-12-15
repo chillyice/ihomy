@@ -6,6 +6,7 @@ import com.ihomy.entity.HomesteadQuestMeta;
 import com.ihomy.entity.HomesteadQuestState;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
+import com.ihomy.dto.HomesteadWildDTO;
 import com.ihomy.homestead.core.HomesteadCampaign;
 import com.ihomy.homestead.core.HomesteadTrail;
 import com.ihomy.homestead.core.HomesteadTrailBook;
@@ -64,6 +65,69 @@ class HomesteadQuestFlowTest {
                 new HomesteadPlayerMapper.SettlementRows(
                         List.of(), items, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         rows, meta, List.of(), List.of()));
+    }
+
+    @Test
+    void wildCookingBattleReplayAndRefiningShareOneInventory() {
+        var saved = metaRow(currentEpoch());
+        var progress = new java.util.LinkedHashMap<String,Integer>();
+        progress.put("PARALLEL", 1);
+        progress.put("WILD_SCOUT_0", 1);
+        HomesteadTrail.act(content, progress, "TRAIL_PACK", "WOOD_1", 1);
+        HomesteadTrail.act(content, progress, "TRAIL_EQUIP", "WOOD", 1);
+        saved.setUpgrades(new ObjectMapper().writeValueAsString(progress));
+        for (String code : List.of("P2_FOOD_T1_1", "P2_DRINK_T1_1", "P2_WOOD_T1_WORK_ITEM", "WILD_DROP_0",
+                "P2_WOOD_T1_FIELD_ITEM")) {
+            var item = new HomesteadItem();
+            item.setUserId(USER);
+            item.setItemCode(code);
+            item.setQty(3L);
+            items.add(item);
+        }
+        var cook = new HomesteadWildDTO(0, 0L, "COOK", "GALE", "GALE", "A", false);
+        assertNotNull(service.visitWild(USER, 1L, cook, null).get("wildReceipt"));
+        assertFalse(service.visitWild(USER, 1L, cook, null).containsKey("wildReceipt"));
+        assertEquals(2L, items.getFirst().getQty());
+        var fight = new HomesteadWildDTO(1, 0L, "FIGHT", "0", "GALE", "A", true);
+        var result = service.visitWild(USER, 1L, fight, null);
+        var report = (HomesteadCampaign.Report) result.get("battleReport");
+        var first = report.waves().getFirst();
+        assertTrue(first.result().won());
+        assertTrue(first.wild().meal() && first.wild().scout());
+        assertEquals(2, first.wild().links());
+        assertEquals(1L, report.loot().get("WILD_DROP_0"));
+        assertTrue(report.blueprints().contains("BP_WILD_GEAR_0"));
+        assertFalse(report.blueprints().contains("BP_WILD_GEAR_1"));
+        assertTrue(saved.getUpgrades().contains("\"WILD_FOOD_GALE\":2"));
+        var replay = service.visitWild(USER, 1L, fight, null);
+        assertEquals(2, replay.get("wildRevision"));
+        assertEquals(report.loot(), ((HomesteadCampaign.Report) replay.get("battleReport")).loot());
+        assertEquals(999995L, player.getCoins());
+        assertEquals(4L, items.get(3).getQty());
+        assertEquals(4 - report.waves().size(), ((HomesteadTrail.Supply) replay.get("trailSupply")).charges());
+        var changed = new HomesteadWildDTO(1, 0L, "FIGHT", "0", "GALE", "B", true);
+        var stale = service.visitWild(USER, 1L, changed, null);
+        assertFalse(stale.containsKey("battleReport"));
+        assertEquals(2, stale.get("wildRevision"));
+        assertEquals(999995L, player.getCoins());
+        var refine = new HomesteadWildDTO(2, 1L, "REFINE", "0", "GALE", "A", false);
+        assertNotNull(service.visitWild(USER, 1L, refine, null).get("wildReceipt"));
+        assertFalse(service.visitWild(USER, 1L, refine, null).containsKey("wildReceipt"));
+        assertEquals(List.of(2L, 3L, 2L, 3L, 4L), items.stream().map(HomesteadItem::getQty).toList());
+    }
+
+    @Test
+    void wildMissingIngredientsAndInvalidMapNeverSpendCoinsOrNotes() {
+        var saved = metaRow(currentEpoch());
+        saved.setUpgrades("{\"PARALLEL\":1,\"WILD_SCOUT_0\":1}");
+        for (var dto : List.of(new HomesteadWildDTO(0, 0L, "FIGHT", "1", "GALE", "A", true),
+                new HomesteadWildDTO(0, 0L, "FIGHT", "4", "GALE", "A", false),
+                new HomesteadWildDTO(0, 0L, "REFINE", "0", "GALE", "A", false),
+                new HomesteadWildDTO(0, 0L, "COOK", "GALE", "GALE", "A", false))) {
+            assertThrows(com.ihomy.common.BizException.class, () -> service.visitWild(USER, 1L, dto, null));
+        }
+        assertEquals(1_000_000L, player.getCoins());
+        assertTrue(saved.getUpgrades().contains("\"WILD_SCOUT_0\":1"));
     }
 
     @Test

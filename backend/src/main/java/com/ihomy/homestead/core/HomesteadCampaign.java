@@ -32,7 +32,11 @@ public final class HomesteadCampaign {
     public List<Report> reports = new ArrayList<>();
 
     public record TrailUse(String skill, int rank, int left, boolean resonance, boolean triggered, boolean recovered) {}
-    public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result, TrailUse supply) {
+    public record WildUse(String style, int links, boolean meal, boolean ward, boolean scout, int enemyTriggers, int styleTriggers) {}
+    public record Wave(String monster, boolean boss, HomesteadDuel.Outcome result, TrailUse supply, WildUse wild) {
+        public Wave(String monster, boolean boss, HomesteadDuel.Outcome result, TrailUse supply) {
+            this(monster, boss, result, supply, null);
+        }
         public Wave(String monster, boolean boss, HomesteadDuel.Outcome result) {
             this(monster, boss, result, null);
         }
@@ -76,7 +80,7 @@ public final class HomesteadCampaign {
     }
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
-    @JsonPropertyOrder({"monster", "boss", "result", "supply"})
+    @JsonPropertyOrder({"monster", "boss", "result", "supply", "wild"})
     private interface StoredWave {}
 
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)

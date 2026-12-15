@@ -14,6 +14,7 @@ it('illustrates every catalog item and tool with a dedicated cell', () => {
     ...read('equipment.json').slots.map((row) => row.code),
     ...read('tools.json').tools.map((row) => row.code),
     ...trailCodes,
+    ...read('wilds.json').enemies.map(({ id }) => `WILD_GEAR_${id}`),
     ...Object.keys(OFFHAND_ICONS),
   ]
   expect(new Set(gearArt.keys())).toEqual(new Set(codes))

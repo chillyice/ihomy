@@ -28,6 +28,7 @@ import tradeTokens from '@/assets/games/homestead/materials-trade-tokens.webp'
 import foundryTreasures from '@/assets/games/homestead/materials-foundry-treasures.webp'
 import keepsakes from '@/assets/games/homestead/materials-keepsakes.webp'
 import trailSupplies from '@/assets/games/homestead/materials-trail-supplies.webp'
+import wildLoot from '@/assets/games/homestead/wild-loot.webp'
 import summitGifts from '@/assets/games/homestead/materials-summit-gifts.webp'
 import masterWorks from '@/assets/games/homestead/materials-master-works.webp'
 import silkRoad from '@/assets/games/homestead/materials-silk-road.webp'
@@ -267,6 +268,12 @@ const sheets = [
   [fieldKits, [
     'FLUORITE_GOUGE', 'LINDEN_BOARD', 'SANDAL_DOWEL', 'OBSIDIAN_CHISEL',
     'GOLDEN_NANMU_BOARD', 'PURPLE_SANDAL_BLANK',
+  ]],
+  [wildLoot, [
+    'WILD_DROP_0', 'WILD_DROP_1', 'WILD_DROP_2', 'WILD_DROP_3',
+    'WILD_DROP_4', 'WILD_DROP_5', 'WILD_DROP_6', 'WILD_DROP_7',
+    'WILD_DROP_8', 'WILD_DROP_9', 'WILD_DROP_10', 'WILD_DROP_11',
+    'WILD_DROP_12', 'WILD_DROP_13', 'WILD_DROP_14', 'WILD_DROP_15',
   ]],
   [trailSupplies, [
     'GRINDSTONE', 'GEAR_OIL', 'HEARTH_ASH', 'CONVERT_RUSH',

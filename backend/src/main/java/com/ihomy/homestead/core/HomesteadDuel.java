@@ -567,8 +567,16 @@ public final class HomesteadDuel {
     public static BattleReport duel(List<Foe> foes, Loadout gear, int powerBp, long seed,
                                     long playerMax, long startingHp, LongUnaryOperator heal,
                                     BattlePlan plan, int maxEvents, Tactic tactic) {
+        return duel(foes, gear, powerBp, seed, playerMax, startingHp, heal, plan, maxEvents, tactic, null);
+    }
+
+    public static BattleReport duel(List<Foe> foes, Loadout gear, int powerBp, long seed,
+                                    long playerMax, long startingHp, LongUnaryOperator heal,
+                                    BattlePlan plan, int maxEvents, Tactic tactic, HomesteadWildCombat.Context wild) {
+        // 仅允许单敌奇境波，显式上下文与服务端波次编码必须匹配。
+        if (wild != null && (foes.size() != 1 || !wild.matches(foes.getFirst().code()))) wild = null;
         return new Encounter(foes, gear.atLevel(1), powerBp, seed, playerMax, startingHp, heal,
-                plan == null ? BattlePlan.NONE : plan, maxEvents, tactic).run();
+                plan == null ? BattlePlan.NONE : plan, maxEvents, tactic, wild).run();
     }
 
     private record Buff(String stat, int value, int expiresMs) {}
@@ -644,6 +652,7 @@ public final class HomesteadDuel {
         private final LongUnaryOperator heal;
         private final BattlePlan plan;
         private final Tactic tactic;
+        private final HomesteadWildCombat.Context wild;
         private final int maxEvents;
         private final long enemyMaxAgg;
         private final long attackPower;
@@ -663,7 +672,7 @@ public final class HomesteadDuel {
 
         Encounter(List<Foe> roster, Loadout gear, int powerBp, long seed,
                   long playerMax, long startingHp, LongUnaryOperator heal,
-                  BattlePlan plan, int maxEvents, Tactic tactic) {
+                  BattlePlan plan, int maxEvents, Tactic tactic, HomesteadWildCombat.Context wild) {
             this.gear = gear;
             this.weapon = gear.weapon();
             this.ratings = gear.stats();
@@ -672,6 +681,7 @@ public final class HomesteadDuel {
             this.heal = heal;
             this.plan = plan;
             this.tactic = tactic;
+            this.wild = wild;
             this.maxEvents = Math.clamp(maxEvents, 0, MAX_EVENTS);
             this.foes = new ArrayList<>(roster.size());
             // 按站位(列优先)排序后建状态:front/aliveFoes/出手顺序共用这一份顺序,dot 的 target.index 也就稳定
@@ -767,6 +777,7 @@ public final class HomesteadDuel {
                     // 照常校验完整法力需求，起手时返还一半实耗。被打断也不会重复返还。
                     int cost = mpCost(slot.def());
                     playerMp -= cost;
+                    if (wild != null) wild.spent(cost);
                     if (cost > 0 && trigger("FORAGE")) playerMp += Math.ceilDiv(cost, 2);
                 } else {
                     foe.mp -= slot.def().mp();
@@ -825,18 +836,19 @@ public final class HomesteadDuel {
                             if (target == null || !target.alive) continue;
                             long value = applyOutgoingBuffs(skillRaw(def, level, target), target);
                             if (crit) value = critDamage(value);
-                            long applied = directHit(target, value);
+                            long applied = directHit(target, value, def, crit);
                             total += applied;
                             hitList.add(new Hit(target.slot, applied, target.hp));
                         }
+                    } else if (wild != null) {
+                        wild.miss();
                     }
                     int lifesteal = Math.min(10000, ratings.lifeStealBp()
                             + instantValue(def, BattleSkillDef.STAT_LIFESTEAL)
                             + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
                     if (total > 0 && lifesteal > 0) {
                         long restored = Math.min(playerMax - playerHp, total * lifesteal / 10000);
-                        playerHp += restored;
-                        emit(EVENT_HEAL, 0, skill, restored);
+                        restoreHp(restored, skill);
                     }
                     for (FoeState target : targets) {
                         if (!target.alive) continue;
@@ -857,8 +869,7 @@ public final class HomesteadDuel {
                     long restored = Math.min(playerMax - playerHp,
                             playerMax * def.scaledPower(level) / 10000
                                     * (10000 + ratings.healBonusBp()) / 10000);
-                    playerHp += restored;
-                    emit(EVENT_HEAL, 0, skill, restored);
+                    restoreHp(restored, skill);
                 }
                 case BattleSkillDef.TYPE_RESTORE -> {
                     long restored = Math.min(plan.playerMpMax() - playerMp,
@@ -869,8 +880,7 @@ public final class HomesteadDuel {
                     if (healBp > 0) {
                         long hp = Math.min(playerMax - playerHp,
                                 playerMax * healBp / 10000 * (10000 + ratings.healBonusBp()) / 10000);
-                        playerHp += hp;
-                        emit(EVENT_HEAL, 0, skill, hp);
+                        restoreHp(hp, skill);
                     }
                 }
                 default -> {
@@ -907,22 +917,23 @@ public final class HomesteadDuel {
             if (target == null) return;
             swings++;
             long value = 0;
+            boolean crit = false;
             if (isHit(draw, playerHit(null)) || trigger("WOOD")) {
                 long raw = Math.max(1, playerDamage * (10000 - targetResist(target, weapon)) / 10000);
                 value = applyOutgoingBuffs(raw, target);
                 hits++;
-                if (isCrit(draw, playerCrit(null)) || trigger("FISHING")) {
+                crit = isCrit(draw, playerCrit(null)) || trigger("FISHING");
+                if (crit) {
                     value = critDamage(value);
                     crits++;
                 }
+            } else if (wild != null) {
+                wild.miss();
             }
-            value = directHit(target, value);
+            value = directHit(target, value, null, crit);
             int lifesteal = Math.min(10000, ratings.lifeStealBp() + buffValue(playerBuffs, BattleSkillDef.STAT_LIFESTEAL));
             long restored = Math.min(playerMax - playerHp, value * lifesteal / 10000);
-            if (restored > 0) {
-                playerHp += restored;
-                emit(EVENT_HEAL, 0, null, restored);
-            }
+            if (restored > 0) restoreHp(restored, null);
             emit(EVENT_BASIC, 0, null, value, List.of(new Hit(target.slot, value, target.hp)));
         }
 
@@ -931,11 +942,22 @@ public final class HomesteadDuel {
         }
 
         /** 仅普攻和主动招式的直接命中可触发。逐个目标判断，先结算暴击，再按实际扣血记伤害。 */
-        private long directHit(FoeState target, long value) {
+        private long directHit(FoeState target, long value, BattleSkillDef def, boolean crit) {
             if (value > 0 && (target.finalBoss || "BOSS".equals(target.def.kind())) && trigger("FARM")) {
                 value += Math.max(1L, value / 2);
             }
-            return target.hurt(value, now);
+            if (wild != null && value > 0) {
+                var strike = wild.direct(value, def != null, def != null && def.mp() > 0, crit);
+                value = strike.damage();
+                playerMp = Math.min(plan.playerMpMax(), playerMp + strike.mana());
+            }
+            return hurtFoe(target, value);
+        }
+
+        private long hurtFoe(FoeState foe, long value) {
+            long applied = foe.hurt(value, now);
+            if (wild != null && applied > 0) playerClock.readyAtMs += wild.afterDamage(foe.hp, foe.maxHp);
+            return applied;
         }
 
         // ------------------------------------------------------------ 怪物出手
@@ -958,15 +980,7 @@ public final class HomesteadDuel {
             String skill = def.code();
             if (BattleSkillDef.TYPE_ATTACK.equals(def.type())) {
                 long raw = Math.max(1, foeDamage(foe) * (long) def.scaledPower(level) / 10000);
-                long value = Math.min(playerHp, foeStrike(foe, raw, draw));
-                damageTaken += value;
-                playerHp -= value;
-                int lifesteal = instantValue(def, BattleSkillDef.STAT_LIFESTEAL);
-                if (value > 0 && lifesteal > 0) {
-                    foe.hp = Math.min(foe.maxHp, foe.hp + value * lifesteal / 10000);
-                }
-                emit(EVENT_SKILL, 1, skill, value);
-                onPlayerHurt(foe, value);
+                receiveStrike(foe, raw, draw, def);
             } else {
                 applyLingering(def, level, foe.buffs, playerBuffs, null);
                 emit(EVENT_BUFF, 1, skill, 0);
@@ -974,11 +988,21 @@ public final class HomesteadDuel {
         }
 
         private void basicFoe(FoeState foe, long draw) {
-            long value = Math.min(playerHp, foeStrike(foe, foeDamage(foe), draw));
+            receiveStrike(foe, foeDamage(foe), draw, null);
+        }
+
+        private void receiveStrike(FoeState foe, long raw, long draw, BattleSkillDef def) {
+            long damage = foeStrike(foe, raw, draw);
+            long blocked = wild == null ? 0 : wild.blocked(damage);
+            long value = Math.min(playerHp, damage - blocked);
             damageTaken += value;
             playerHp -= value;
-            emit(EVENT_BASIC, 1, null, value);
-            onPlayerHurt(foe, value);
+            int lifesteal = def == null ? 0 : instantValue(def, BattleSkillDef.STAT_LIFESTEAL);
+            if (value > 0 && lifesteal > 0) {
+                foe.hp = Math.min(foe.maxHp, foe.hp + value * lifesteal / 10000);
+            }
+            emit(def == null ? EVENT_BASIC : EVENT_SKILL, 1, def == null ? null : def.code(), value);
+            onPlayerHurt(foe, value, wild == null ? 0 : wild.reflected(blocked));
         }
 
         // ------------------------------------------------------------ 判定与伤害
@@ -1002,18 +1026,22 @@ public final class HomesteadDuel {
             damage = Math.max(1, damage);
             int foeCrit = Math.max(0, 500 - ratings.critResistBp());
             if (isCrit(draw, foeCrit)) damage = critDamage(damage);
+            if (wild != null) damage = wild.incoming(damage, playerHp, playerMax, playerClock.casting != null, now);
             if (trigger("STONE")) damage /= 2;
             return damage;
         }
 
         /** 按实际伤害反弹。暖绒护结只能在存活时回护，先于干粮，且不算进餐。 */
-        private void onPlayerHurt(FoeState foe, long value) {
-            reflect(foe, value);
+        private void onPlayerHurt(FoeState foe, long value, long counter) {
+            reflect(foe, value, counter);
             if (value <= 0 || playerHp <= 0) return;
             if (playerHp * 100 <= playerMax * 40 && trigger("RANCH")) {
                 long restored = Math.min(playerMax - playerHp, Math.max(1L, playerMax * 15 / 100));
-                playerHp += restored;
-                emit(EVENT_HEAL, 0, null, restored);
+                restoreHp(restored, null);
+            }
+            if (wild != null && wild.tideReady()) {
+                playerMp = Math.min(plan.playerMpMax(), playerMp + wild.tideMana());
+                restoreHp(Math.min(playerMax - playerHp, Math.max(1L, playerMax / 20)), null);
             }
             eat();
         }
@@ -1144,16 +1172,24 @@ public final class HomesteadDuel {
             if (cost <= 0) {
                 return 0;
             }
-            return Math.max(1, cost * (10000 - ratings.mpCostBp()) / 10000);
+            int base = Math.max(1, cost * (10000 - ratings.mpCostBp()) / 10000);
+            return wild == null ? base : wild.cost(base);
         }
 
-        private void reflect(FoeState foe, long damage) {
+        private void reflect(FoeState foe, long damage, long counter) {
             int reflect = Math.min(9000, ratings.reflectBp() + buffValue(playerBuffs, BattleSkillDef.STAT_REFLECT));
-            if (damage <= 0 || reflect <= 0 || foe == null || !foe.alive) return;
-            long back = Math.min(foe.hp, (damage + defenseDamage) * reflect / 10000);
+            if (foe == null || !foe.alive) return;
+            long usual = damage > 0 && reflect > 0 ? (damage + defenseDamage) * reflect / 10000 : 0;
+            long back = Math.min(foe.hp, usual + counter);
             if (back <= 0) return;
-            foe.hurt(back, now);
+            hurtFoe(foe, back);
             emit(EVENT_REFLECT, 0, null, back);
+        }
+
+        private void restoreHp(long restored, String skill) {
+            playerHp += restored;
+            if (wild != null && restored > 0) wild.healed();
+            emit(EVENT_HEAL, 0, skill, restored);
         }
 
         private void eat() {
@@ -1161,6 +1197,7 @@ public final class HomesteadDuel {
             long restored = heal.applyAsLong(playerMax - playerHp);
             if (restored <= 0) return;
             playerHp = Math.min(playerMax, playerHp + restored);
+            if (wild != null) wild.healed();
             meals++;
             emit(EVENT_EAT, 0, null, restored);
         }
@@ -1173,7 +1210,7 @@ public final class HomesteadDuel {
                 if (!owner.alive || dot.nextTickMs() > dot.expiresMs()) { iterator.remove(); continue; }
                 if (dot.nextTickMs() > now) continue;
                 long damage = Math.min(owner.hp, Math.max(1, dot.damage()));
-                owner.hurt(damage, now);
+                hurtFoe(owner, damage);
                 emit(EVENT_DOT, 0, dot.skill(), damage, List.of(new Hit(owner.slot, damage, owner.hp)));
                 if (now + 1000 <= dot.expiresMs()) {
                     iterator.set(new Dot(dot.skill(), dot.damage(), now + 1000, dot.expiresMs(), dot.owner()));
@@ -1366,6 +1403,7 @@ public final class HomesteadDuel {
 
         private void emit(String kind, int actor, String skill, long value, List<Hit> hits) {
             if (events == null || events.size() >= maxEvents - 1) return;
+            if (wild != null) wild.recordPulse(events.size(), kind);
             long hp = actor == 0 ? playerHp : enemyHp();
             long mp = actor == 0 ? playerMp : enemyMp();
             events.add(new Event(turn, actor, kind, skill, value, Math.max(0, hp), Math.max(0, mp), now, hits));

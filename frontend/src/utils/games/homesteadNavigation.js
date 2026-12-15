@@ -34,6 +34,7 @@ export const yardPages = {
   GEAR: 'tabGear',
   SKILLS: 'battle.tabs.skill',
   TRAIL: 'tabTrail',
+  WILD: 'tabWild',
   YARD: 'tabYard',
   RIVER: 'tabRiver',
   QUEST: 'tabQuest',

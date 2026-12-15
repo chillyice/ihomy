@@ -39,7 +39,8 @@ class HomesteadContentTest {
         assertEquals(4, activeSkills.stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
-        assertEquals(700 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size(), CONTENT.items().size());
+        assertEquals(700 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
+                CONTENT.items().size());
         assertEquals(516 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
@@ -910,6 +911,7 @@ class HomesteadContentTest {
             monster.yields().forEach(amount -> reachable.add(amount.item()));
             monster.rares().forEach(drop -> reachable.add(drop.item()));
         }
+        CONTENT.wilds().enemies().forEach(enemy -> enemy.yields().forEach(drop -> reachable.add(drop.item())));
         int previousSize;
         do {
             previousSize = reachable.size();
@@ -940,6 +942,12 @@ class HomesteadContentTest {
         CONTENT.buildings().forEach(building -> building.steps().forEach(step -> step.materials().forEach(m -> used.add(m.item()))));
         CONTENT.equipment().stream().filter(EquipmentDef::craftable)
                 .forEach(gear -> gear.craft().materials().forEach(m -> used.add(m.item())));
+        // 奇境原件和合并图在独立图样目录。整张图的材料可达，才算有实际用途。
+        CONTENT.crafting().blueprints().stream().filter(bp -> HomesteadCrafting.WILD.equals(bp.source()))
+                .forEach(bp -> {
+                    assertTrue(bp.materials().stream().allMatch(m -> reachable.contains(m.item())), bp.code());
+                    bp.materials().forEach(m -> used.add(m.item()));
+                });
         CONTENT.enhance().levels().forEach(level -> level.materials().forEach(m -> used.add(m.item())));
         CONTENT.regions().forEach(region -> region.supplies().forEach(m -> used.add(m.item())));
         // 宝石走工坊合成端点(GEAR 队列)而不是工作动作;用途是镶进装备、或作为高一阶宝石的配方输入

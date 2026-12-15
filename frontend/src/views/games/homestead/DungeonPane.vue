@@ -24,6 +24,7 @@
       </header>
 
       <div v-if="phase === 'PREP'" class="arena-supply">
+        <button type="button" class="hs-mini is-main" @click="$emit('wild', 0)">{{ $t('games.homestead.tabWild') }} ↗</button>
         <button type="button" class="hs-mini" @click="$emit('trail')">{{ $t('games.homestead.trailLink.prepare') }} ↗</button>
         <span v-if="trailSupply">
           {{ pickName(trailSupply, locale) }} · {{ $t('games.homestead.trailLink.left', { n: trailSupply.charges }) }} ·
@@ -239,6 +240,7 @@
         <div class="arena-stage-slot">
           <BattleStage
             v-if="lastBattle && (phase !== 'LOADING' || session.rounds > 0)"
+            :text-mode="textMode"
             :battle="lastBattle"
             :table="battleTable"
             :name-of="monsterName"
@@ -277,7 +279,15 @@
     </template>
 
     <template v-else-if="tab === 'STAGE'">
-      <BattleStage v-if="lastBattle" :battle="lastBattle" :table="battleTable" :name-of="monsterName" :locale="locale" @done="ackBattle" />
+      <BattleStage
+        v-if="lastBattle"
+        :text-mode="textMode"
+        :battle="lastBattle"
+        :table="battleTable"
+        :name-of="monsterName"
+        :locale="locale"
+        @done="ackBattle"
+      />
       <p v-else class="hs-inspector">{{ $t('games.homestead.battle.empty') }}</p>
       <button
         v-if="Object.keys(lastBattle?.professionXp || {}).length"
@@ -291,6 +301,7 @@
 
     <BattleReport
       v-else-if="tab === 'LOG'"
+      :text-mode="textMode"
       :reports="campaign.reports || []"
       @trail="$emit('trail', $event)"
       :item-name="itemName"
@@ -372,6 +383,7 @@ import { ElMessage } from 'element-plus'
 import { battleDefenses, battleDropRows, chancePercent, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
+import { wildLabel, wildMonster } from './wildNames'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import PlaceArt from './PlaceArt.vue'
 import BattleReport from './BattleReport.vue'
@@ -382,6 +394,8 @@ import ActionDialog from './ActionDialog.vue'
 const props = defineProps({
   campaign: Object,
   trailSupply: Object,
+  wildIndex: Array,
+  textMode: Boolean,
   loadouts: Array,
   professions: Object,
   dungeons: { type: Array, default: () => [] },
@@ -412,7 +426,7 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail'])
+const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail', 'wild'])
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG']
 const selected = ref(props.dungeons?.[0]?.code || '')
@@ -463,7 +477,10 @@ watch(
 )
 const feeOf = (map) => (map ? Number(map.entryFee) || 15 * map.tier ** 2 * (map.deep ? 3 : 1) : 0)
 /** 战报里的地图码可能是原图也可能是副本,两组都查 */
-const labelOf = (code) => ([...(props.dungeons || []), ...(props.deepDungeons || [])].find((r) => r.code === code) || {}).label || code
+const labelOf = (code) =>
+  wildLabel(props.wildIndex, code, locale.value) ||
+  ([...(props.dungeons || []), ...(props.deepDungeons || [])].find((r) => r.code === code) || {}).label ||
+  code
 watch(
   () => props.focusMap && [...(props.dungeons || []), ...(props.deepDungeons || [])].find((map) => map.code === props.focusMap)?.code,
   (code) => {
@@ -482,7 +499,7 @@ watch(
   { immediate: true },
 )
 const action = computed(() => props.actionMap[mode.value === 'ONE' ? chosen.value : inspectedMonster.value])
-const monsterName = (code) => pickName(props.actionMap[code]?.battle, locale.value)
+const monsterName = (code) => wildMonster(props.wildIndex, code, locale.value) || pickName(props.actionMap[code]?.battle, locale.value)
 const styleName = (type) => t('games.homestead.attackTypes.' + type)
 /** 弱点/抗性的多个攻击方式拼成一行 */
 const styleList = (types) => (types || []).map(styleName).join(' · ')

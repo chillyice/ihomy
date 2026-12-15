@@ -1,0 +1,916 @@
+<template>
+  <section ref="pane" class="wild" :aria-busy="pending" :data-zone="mapId">
+    <h2 class="hs-pane-title row">
+      <span>{{ t('title') }}</span>
+      <em v-if="campaign">{{ t('yourHp', { n: campaign.hp, max: campaign.maxHp }) }}</em>
+      <button v-if="last" type="button" class="hs-mini" @click="$emit('report', last.report)">{{ t('recap') }} ↗</button>
+    </h2>
+    <div v-if="failed" class="row note" role="alert">
+      {{ t('failed') }}
+      <button type="button" class="hs-mini" :disabled="pending" @click="load">{{ t('retry') }}</button>
+    </div>
+    <p v-else-if="!wild" class="hs-empty">{{ t('loading') }}</p>
+    <template v-if="wild">
+      <nav class="tabs" :aria-label="t('title')">
+        <button
+          v-for="name in ['routes', 'style', 'forge']"
+          :key="name"
+          type="button"
+          :disabled="pending"
+          :aria-pressed="tab === name"
+          @click="pickTab(name)"
+        >
+          {{ t(name) }}
+        </button>
+      </nav>
+      <nav v-if="tab !== 'style'" class="choices" :aria-label="t('maps')">
+        <button
+          v-for="map in wild.maps"
+          :key="map.id"
+          type="button"
+          :disabled="pending"
+          :aria-pressed="mapId === map.id"
+          @click="openMap(map)"
+        >
+          <b>{{ local(map) }}</b>
+          <small>{{ t('mapClears', { n: Number(map.clearsA > 0) + Number(map.clearsB > 0) }) }}</small>
+        </button>
+      </nav>
+      <p v-if="receipt" role="status" class="note">{{ receipt.stale ? t('stale') : local(receipt, 'message') }}</p>
+      <template v-if="tab === 'routes'">
+        <div class="vista" :class="{ plain: textMode }">
+          <div v-if="!textMode" class="landscape" :style="wildScene(mapId)" aria-hidden="true"></div>
+          <div class="legend">
+            <h3>{{ local(region) }}</h3>
+            <p>{{ local(region, 'story') }}</p>
+          </div>
+          <div v-if="!textMode" class="guardian sprite" :style="wildPortrait(region.foes[3].id)" aria-hidden="true"></div>
+        </div>
+        <div v-if="region.clearsA || region.clearsB" class="ending">
+          <b>{{ t('ending') }}</b> {{ local(region, 'cleared') }}
+        </div>
+        <p>{{ t('choice') }}</p>
+        <div class="path">
+          <button
+            v-for="(row, index) in paths"
+            :key="row.side"
+            type="button"
+            class="fork"
+            :disabled="pending"
+            :aria-pressed="branch === row.side"
+            :class="{ on: branch === row.side }"
+            @click="pickPath(index)"
+          >
+            <span v-if="!textMode" class="sprite" :style="wildPortrait(row.foe.id)" aria-hidden="true"></span>
+            <span class="copy">
+              <small>{{ row.side }} · {{ row.name }} · {{ row.clears ? t('cleared', { n: row.clears }) : t('fresh') }}</small>
+              <b>{{ local(row.foe) }} {{ branch === row.side ? '✓' : '' }}</b>
+              <span>{{ t(index ? 'bold' : 'quiet') }}</span>
+            </span>
+          </button>
+          <button
+            v-for="i in [2, 3]"
+            :key="i"
+            type="button"
+            class="keep"
+            :class="{ selected: focus === i }"
+            :disabled="pending"
+            :aria-pressed="focus === i"
+            @click="focus = i"
+          >
+            <small>{{ t(i === 2 ? 'elite' : 'boss') }}</small>
+            <span v-if="!textMode" class="sprite" :style="wildPortrait(region.foes[i].id)" aria-hidden="true"></span>
+            <b>{{ local(region.foes[i]) }}</b>
+          </button>
+        </div>
+        <div class="intel">
+          <div class="row">
+            <b>{{ local(foe) }}</b>
+            <small>{{ t('hp', { n: foe.hp }) }} · {{ t('power', { n: foe.power }) }} · {{ t('slain', { n: foe.defeats }) }}</small>
+          </div>
+          <p>{{ local(foe, 'mechanic') }}</p>
+          <div class="row">
+            <button type="button" class="hs-mini loot" @click="$emit('chain', foe.drop)">
+              <MaterialIcon v-if="!textMode" :code="foe.drop" />{{ t('drop') }} · {{ itemName(foe.drop) }} ×{{
+                branch === 'B' && focus === 3 ? 2 : 1
+              }}
+              ↗
+            </button>
+            <button type="button" class="hs-mini" @click="pickTab('forge')">{{ t('refineLink') }} ↗</button>
+          </div>
+        </div>
+      </template>
+      <template v-else-if="tab === 'style'">
+        <nav class="choices" :aria-label="t('selectStyle')">
+          <button
+            v-for="entry in wild.styles"
+            :key="entry.code"
+            type="button"
+            :disabled="pending"
+            :aria-pressed="school === entry.code"
+            @click="pickStyle(entry)"
+          >
+            <b>{{ local(entry) }}</b>
+            <small>{{ t('styles.' + entry.code) }}</small>
+          </button>
+        </nav>
+        <p>{{ t('scoreInfo') }}</p>
+        <div class="requirements">
+          <button
+            v-for="name in ['gear', 'art']"
+            :key="name"
+            type="button"
+            class="requirement"
+            :class="{ ok: style[name + 'Ready'] }"
+            @click="name === 'gear' ? $emit('gear') : $emit('skills')"
+          >
+            <small>{{ style[name + 'Ready'] ? '✓' : '○' }} {{ t(name === 'gear' ? 'equipment' : 'skills') }} ↗</small>
+            <b>{{ local(style, name) }}</b>
+          </button>
+          <div class="requirement" :class="{ ok: style.supplyReady }">
+            <small>{{ style.supplyReady ? '✓' : '○' }} {{ t('trail') }} · {{ t('needs') }}</small>
+            <div class="row">
+              <button v-for="code in style.supplySkills" :key="code" type="button" class="hs-mini" @click="$emit('trail', code)">
+                {{ skillName(code) }} ↗
+              </button>
+            </div>
+          </div>
+          <div class="requirement" :class="{ ok: meal }">
+            <small>{{ meal ? '✓' : '○' }} {{ t('meal') }} · {{ t('stored', { n: style.stock }) }}</small>
+            <b>{{ local(style, 'food') }}</b>
+            <p>{{ local(style, 'foodEffect') }}</p>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="row">
+            <h3>{{ local(style, 'food') }}</h3>
+            <small>{{ t('oneMeal') }}</small>
+          </div>
+          <RiverCargo
+            :label="t('cost')"
+            :items="style.cost"
+            :inventory="inventory"
+            :item-name="itemName"
+            @inspect="$emit('chain', $event)"
+          />
+          <div class="row">
+            <button class="hs-mini is-main" type="button" :disabled="pending || failed || !enough(style.cost)" @click="act('COOK')">
+              {{ t('cook', { n: style.yieldCount }) }}
+            </button>
+            <small v-if="!enough(style.cost)">{{ t('enough') }}</small>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <nav class="choices bestiary" :aria-label="t('recipes')">
+          <button
+            v-for="(enemy, i) in region.foes"
+            :key="enemy.id"
+            type="button"
+            :disabled="pending"
+            :aria-pressed="focus === i"
+            @click="i < 2 ? pickPath(i) : (focus = i)"
+          >
+            <span v-if="!textMode" class="sprite" :style="wildPortrait(enemy.id)" aria-hidden="true"></span>
+            <b>{{ local(enemy) }}</b>
+            <small>{{ itemName(enemy.drop) }} ×{{ inventory[enemy.drop] || 0 }}</small>
+          </button>
+        </nav>
+        <div class="sheet">
+          <div class="row">
+            <h3>{{ itemName(foe.drop) }} · {{ t('refine') }}</h3>
+            <button type="button" class="hs-mini" @click="$emit('work', foe.refine.skill)">{{ skillName(foe.refine.skill) }} ↗</button>
+          </div>
+          <RiverCargo
+            :label="t('cost')"
+            :items="foe.refine.cost"
+            :inventory="inventory"
+            :item-name="itemName"
+            @inspect="$emit('chain', $event)"
+          />
+          <RiverCargo :label="t('reward')" :items="foe.refine.reward" :item-name="itemName" @inspect="$emit('chain', $event)" />
+          <div class="row">
+            <button class="hs-mini is-main" type="button" :disabled="pending || failed || !enough(foe.refine.cost)" @click="act('REFINE')">
+              {{ t('refine') }}
+            </button>
+            <small v-if="!enough(foe.refine.cost)">{{ t('enough') }}</small>
+          </div>
+        </div>
+        <h3>{{ t('patterns') }}</h3>
+        <div class="patterns">
+          <button
+            v-for="bp in patterns"
+            :key="bp.code"
+            type="button"
+            class="pattern"
+            :class="{ ok: bp.learned }"
+            @click="$emit('blueprint', bp.code)"
+          >
+            <GearIcon v-if="!textMode" :code="bp.gear" />
+            <span class="copy">
+              <b>{{ gearName(bp.gear) }} ↗</b>
+              <small>{{ bp.learned ? '✓ ' + t('learn') : bp.goal }}</small>
+            </span>
+          </button>
+        </div>
+      </template>
+      <div v-if="tab !== 'forge'" class="sheet lineup">
+        <div class="row">
+          <h3>{{ local(style) }}</h3>
+          <span v-for="gate in gates" :key="gate.name" class="gate" :class="{ ok: gate.ready }">
+            {{ gate.ready ? '✓' : '○' }} {{ t(gate.name) }}
+          </span>
+          <button v-if="tab === 'routes'" class="hs-mini" type="button" @click="pickTab('style')">{{ t('switch') }} ↗</button>
+        </div>
+        <div class="row">
+          <label>
+            <input v-model="packed" type="checkbox" :disabled="pending || !style.stock" />
+            {{ t('serving', { food: local(style, 'food') }) }}
+          </label>
+          <small>{{ style.stock ? t('stored', { n: style.stock }) : t('noMeal') }}</small>
+          <small v-if="meal && tab === 'routes'">{{ local(style, 'foodEffect') }}</small>
+        </div>
+        <div class="row">
+          <button type="button" class="hs-mini" @click="$emit('trail', supply?.skill || style.supplySkills[0])">
+            <template v-if="supply"
+              >{{ skillName(supply.skill) }} · {{ t(supply.bossOnly ? 'bossOnly' : 'all') }} ·
+              {{ t('stored', { n: supply.charges }) }}</template
+            >
+            <template v-else>{{ t('noSupply') }}</template> ↗
+          </button>
+          <small v-if="supply?.charges">
+            {{ t('spending', { n: forecast.cost }) }}
+            <template v-if="wild.recovery">{{ t('refund') }}</template>
+            <template v-if="!style.supplyReady">{{ t('unmatched') }}</template>
+          </small>
+        </div>
+        <div class="predictions">
+          <div v-for="wave in forecast.waves" :key="wave.name">
+            <b>{{ t(wave.name) }} · {{ t('ready', { n: wave.count }) }}</b>
+            <p>{{ local(style.effects[wave.count], 'text') }}</p>
+          </div>
+        </div>
+        <details v-if="tab === 'style'">
+          <summary>{{ t('preview') }}</summary>
+          <p v-for="(effect, i) in style.effects" :key="i">{{ t('count', { n: i }) }} · {{ local(effect, 'text') }}</p>
+        </details>
+      </div>
+      <template v-if="tab === 'routes'">
+        <div class="travel">
+          <p>
+            <b>{{ t('travel', { n: region.scouts }) }}</b> · {{ t(region.scouts ? 'noteUse' : 'noteAbsent') }}
+          </p>
+          <div class="row">
+            <small>{{ t('travelMore') }}</small>
+            <button v-for="spot in region.regions" :key="spot.code" type="button" class="hs-mini" @click="$emit('explore', spot.code)">
+              {{ local(spot) }} ↗
+            </button>
+          </div>
+        </div>
+        <div class="depart row">
+          <button type="button" class="hs-card-go enter" :disabled="pending || failed || !!blocked" @click="act('FIGHT')">
+            {{ t('enter', { path: pathName(region, branch) }) }}
+          </button>
+          <b>{{ t('fee', { n: region.fee }) }}</b>
+          <small v-if="blocked" class="warning">{{ blocked }}</small>
+          <small v-else-if="last">{{ t('report', { map: local(last.map), path: pathName(last.map, last.side) }) }}</small>
+        </div>
+      </template>
+      <div v-else class="row">
+        <button type="button" class="hs-mini" @click="pickTab('routes')">← {{ t('use') }}</button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import MaterialIcon from './MaterialIcon.vue'
+import GearIcon from './GearIcon.vue'
+import RiverCargo from './RiverCargo.vue'
+import { wildPortrait, wildScene } from './wildArt'
+import messages from './wildMessages'
+
+const props = defineProps({
+  busy: Boolean,
+  inventory: { type: Object, required: true },
+  itemName: { type: Function, required: true },
+  gearName: { type: Function, required: true },
+  skillName: { type: Function, required: true },
+  textMode: Boolean,
+  initialMap: Number,
+  initialEnemy: Number,
+  initialStyle: String,
+  coins: Number,
+  campaign: { type: Object, required: true },
+  resting: Boolean,
+  revision: Number,
+  trailRevision: Number,
+  visitWild: { type: Function, required: true },
+})
+defineEmits(['gear', 'skills', 'trail', 'chain', 'blueprint', 'work', 'explore', 'report'])
+const { t, locale } = useI18n({ useScope: 'local', messages })
+const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
+const enough = (items) => Object.entries(items).every(([code, n]) => (props.inventory[code] || 0) >= n)
+const pane = ref(null)
+const wild = ref(null)
+const loading = ref(false)
+const failed = ref(false)
+const pending = computed(() => props.busy || loading.value)
+const tab = ref('routes')
+const mapId = ref(0)
+const branch = ref('A')
+const focus = ref(0)
+const school = ref('')
+const packed = ref(false)
+const receipt = ref(null)
+const last = ref(null)
+const region = computed(() => wild.value.maps.find((m) => m.id === mapId.value))
+const foe = computed(() => region.value.foes[focus.value])
+const style = computed(() => wild.value.styles.find((s) => s.code === school.value))
+const pathName = (map, side) => local(map, side === 'A' ? 'intro' : 'risk')
+const paths = computed(() =>
+  ['A', 'B'].map((side, i) => ({
+    side,
+    foe: region.value.foes[i],
+    name: pathName(region.value, side),
+    clears: region.value['clears' + side],
+  })),
+)
+const meal = computed(() => packed.value && style.value.stock > 0)
+const supply = computed(() => wild.value.supply)
+// 预估三战连胜时的可用波次。仅战报中的实际消耗入账。
+const forecast = computed(() => {
+  const pack = supply.value
+  let left = pack?.charges || 0
+  let wins = pack?.carryWins || 0
+  const waves = ['first', 'mid', 'last'].map((name, i) => {
+    const used = left > 0 && (!pack.bossOnly || i === 2)
+    if (used) {
+      wins++
+      if (!wild.value.recovery || wins % 5 !== 0) left--
+    }
+    const count =
+      Number(style.value.gearReady) + Number(style.value.artReady) + Number(meal.value) + Number(used && style.value.supplyReady)
+    return { name, count }
+  })
+  const all = waves.every((w) => w.count === waves[0].count)
+  return { cost: (pack?.charges || 0) - left, waves: all ? [{ name: 'allWaves', count: waves[0].count }] : waves }
+})
+const gates = computed(() => [
+  { name: 'equipment', ready: style.value.gearReady },
+  { name: 'skills', ready: style.value.artReady },
+  { name: 'meal', ready: meal.value },
+  { name: 'trail', ready: style.value.supplyReady },
+])
+const patterns = computed(() =>
+  region.value.blueprints.map((entry, i) => ({
+    ...entry,
+    goal: i === 3 ? t('both') : t('beat', { foe: local(region.value.foes[i === 2 ? 3 : i]) }),
+  })),
+)
+const blocked = computed(() => {
+  if (props.resting) return t('resting')
+  if (props.coins < region.value.fee) return t('short', { n: region.value.fee - props.coins })
+  return ''
+})
+function openMap(map, enemy) {
+  mapId.value = map.id
+  const index = map.foes.findIndex((entry) => entry.id === enemy)
+  branch.value = (index < 0 && map.clearsA && !map.clearsB) || index === 1 ? 'B' : 'A'
+  focus.value = index >= 0 ? index : branch.value === 'B' ? 1 : 0
+  receipt.value = null
+}
+function returnTop() {
+  const container = pane.value?.closest('.hs-main')
+  if (container) container.scrollTop = 0
+}
+function pickTab(next) {
+  tab.value = next
+  receipt.value = null
+  returnTop()
+}
+function pickStyle(entry) {
+  if (entry.code === school.value) return
+  school.value = entry.code
+  packed.value = false
+  receipt.value = null
+}
+function pickPath(index) {
+  focus.value = index
+  branch.value = paths.value[index].side
+  receipt.value = null
+}
+function sync(data) {
+  const first = !wild.value
+  wild.value = data
+  if (first) {
+    const initial =
+      data.maps.find((m) => m.foes.some((entry) => entry.id === props.initialEnemy)) ||
+      data.maps.find((m) => m.id === props.initialMap) ||
+      data.maps[0]
+    openMap(initial, props.initialEnemy)
+    const fit = (s) => Number(s.gearReady) + Number(s.artReady) + Number(s.supplyReady)
+    const requested = data.styles.find((s) => s.code === props.initialStyle)
+    if (requested) tab.value = 'style'
+    school.value = requested?.code ?? data.styles.reduce((best, row) => (fit(row) > fit(best) ? row : best)).code
+  }
+  if (!style.value.stock) packed.value = false
+}
+async function load() {
+  if (loading.value) return
+  const revision = props.revision
+  const trailRevision = props.trailRevision
+  loading.value = true
+  failed.value = false
+  try {
+    const data = await props.visitWild()
+    if (data) sync(data)
+    else failed.value = true
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+    if (!failed.value && ((props.revision !== revision && props.revision > wild.value.version) || props.trailRevision !== trailRevision))
+      load()
+  }
+}
+onMounted(load)
+watch([() => props.revision, () => props.trailRevision], ([revision, trail], [, oldTrail]) => {
+  if (wild.value && (revision > wild.value.version || trail !== oldTrail)) load()
+})
+async function act(action) {
+  if (pending.value || failed.value) return
+  loading.value = true
+  receipt.value = null
+  const request = {
+    action,
+    target: action === 'FIGHT' ? String(mapId.value) : action === 'COOK' ? school.value : String(foe.value.id),
+    style: school.value,
+    branch: branch.value,
+    meal: meal.value,
+    version: wild.value.version,
+    sequence: props.campaign.seq,
+  }
+  try {
+    const res = await props.visitWild(request)
+    if (!res?.wild) {
+      failed.value = true
+      return
+    }
+    sync(res.wild)
+    if (action === 'FIGHT' && res.battleReport) {
+      last.value = { report: res.battleReport, map: region.value, side: request.branch }
+    }
+    receipt.value = res.wildReceipt || (!res.battleReport ? { stale: true } : null)
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
+    returnTop()
+    if (!failed.value && props.revision > wild.value.version) load()
+  }
+}
+</script>
+
+<style scoped>
+.wild {
+  --hue: var(--tier-3);
+  --ink: color-mix(in srgb, var(--hue) 45%, var(--color-text));
+  --wash: color-mix(in srgb, var(--hue) 13%, var(--color-card));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  container-type: inline-size;
+  min-width: 0;
+  gap: 12px;
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wild[data-zone='1'] {
+  --hue: var(--tier-7);
+}
+.wild[data-zone='2'] {
+  --hue: var(--tier-4);
+}
+.wild[data-zone='3'] {
+  --hue: var(--tier-5);
+}
+.wild p,
+.wild h3 {
+  margin: 0;
+}
+.wild h3 {
+  font-size: 16px;
+  color: var(--hs-wood-ink);
+}
+.wild .hs-pane-title {
+  justify-content: flex-start;
+  margin-bottom: 0;
+}
+.wild .hs-pane-title em {
+  margin-left: auto;
+}
+.wild small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+:where(.wild) button {
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+}
+.wild button:disabled {
+  cursor: default;
+}
+.wild :is(.hs-mini, .hs-card-go) {
+  min-height: 32px;
+  height: auto;
+  padding: 6px 12px;
+  white-space: normal;
+}
+.wild :is(.hs-mini, .hs-card-go):disabled {
+  opacity: 0.52;
+}
+.wild .hs-card-go {
+  min-height: 36px;
+}
+.wild .ok,
+.wild .ok small {
+  color: var(--color-income);
+}
+.wild .warning {
+  color: var(--color-expense);
+}
+.row,
+.tabs,
+.loot,
+.wild label,
+.pattern,
+.fork,
+.keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row,
+.tabs,
+.loot {
+  flex-wrap: wrap;
+}
+.tabs {
+  gap: 4px 14px;
+  border-bottom: 1px solid var(--hs-line);
+}
+.tabs button {
+  padding: 3px 4px 9px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-secondary);
+}
+.tabs button[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--ink);
+  border-color: var(--hue);
+}
+.choices,
+.requirements,
+.patterns,
+.predictions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.choices button,
+.fork,
+.keep,
+.requirement,
+.pattern,
+.sheet,
+.intel {
+  border-radius: var(--hs-radius);
+  border: 1px solid var(--hs-line);
+  background: var(--hs-grain), var(--hs-paper);
+  box-shadow: var(--hs-inset);
+  padding: 10px 12px;
+}
+.choices button {
+  padding: 7px;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  align-content: center;
+}
+.choices button[aria-pressed='true'],
+.fork.on,
+.keep.selected {
+  color: var(--ink);
+  background: var(--hs-grain), var(--wash);
+  border-color: var(--hue);
+  box-shadow:
+    var(--hs-inset),
+    inset 0 -3px var(--hue);
+}
+.choices button:hover:enabled,
+.fork:hover:enabled,
+.keep:hover:enabled,
+.pattern:hover,
+.requirement:is(button):hover {
+  border-color: var(--hue);
+  color: var(--ink);
+}
+.vista {
+  position: relative;
+  border-radius: var(--hs-radius);
+  border: 1px solid var(--hs-line);
+  overflow: hidden;
+  box-shadow: var(--hs-lift);
+  background: var(--hs-paper);
+}
+.landscape {
+  aspect-ratio: 4/1;
+  background-repeat: no-repeat;
+}
+.legend {
+  padding: 14px;
+  text-wrap: balance;
+}
+.legend h3 {
+  font-size: 21px;
+  letter-spacing: 0.04em;
+}
+.vista:not(.plain) .legend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  background: linear-gradient(90deg, var(--overlay-scrim-strong) 0%, var(--overlay-scrim) 55%, transparent 80%);
+  color: white;
+  padding-inline: 4% 45%;
+  text-shadow: 0 1px 3px var(--overlay-scrim-strong);
+}
+.vista:not(.plain) h3 {
+  color: inherit;
+  font-size: clamp(20px, 3.8cqi, 32px);
+  margin-bottom: 5px;
+}
+.sprite {
+  display: block;
+  flex: none;
+  width: clamp(50px, 8cqi, 93px);
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 4px 4px rgba(var(--color-brand-rgb), 0.2));
+}
+.guardian {
+  position: absolute;
+  right: 4%;
+  bottom: 2%;
+  width: 24%;
+  filter: drop-shadow(0 5px 8px var(--overlay-scrim));
+}
+.note,
+.ending,
+.travel {
+  padding: 10px 12px;
+  border-left: 3px solid var(--hue);
+  background: var(--wash);
+  color: var(--ink);
+}
+.ending b {
+  margin-right: 8px;
+}
+.path {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
+  column-gap: clamp(14px, 3cqi, 34px);
+  row-gap: 8px;
+}
+.fork {
+  grid-column: 1;
+  position: relative;
+  text-align: left;
+}
+.copy,
+.requirement,
+.intel,
+.sheet,
+.travel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+}
+.copy b,
+.keep b {
+  font-size: 15px;
+}
+.copy span {
+  font-size: 12px;
+}
+.keep {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  grid-row: 1/3;
+}
+.keep:nth-child(3) {
+  grid-column: 2;
+}
+.keep:nth-child(4) {
+  grid-column: 3;
+}
+.keep .sprite {
+  width: min(86%, 120px);
+}
+.fork::after,
+.keep::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  border-top: 2px dotted var(--hs-line);
+  width: calc(clamp(14px, 3cqi, 34px) / 2);
+}
+.fork::after {
+  left: 100%;
+  height: calc(50% + 5px);
+  border-right: 2px dotted var(--hs-line);
+  border-top-right-radius: 12px;
+}
+.fork:nth-child(2)::after {
+  transform: scaleY(-1);
+  top: auto;
+  bottom: 50%;
+}
+.fork.on::after,
+.keep::before {
+  border-color: var(--hue);
+}
+.keep::before {
+  right: 100%;
+}
+.keep:last-child::before {
+  width: clamp(14px, 3cqi, 34px);
+}
+.intel,
+.sheet {
+  gap: 10px;
+  padding: 14px;
+}
+.intel {
+  margin-top: -4px;
+}
+.requirements,
+.patterns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.requirement {
+  text-align: left;
+  align-content: start;
+}
+.requirement.ok,
+.pattern.ok {
+  background: var(--leaf-wash);
+}
+.pattern .gear-icon {
+  font-size: 29px;
+}
+.predictions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  background: var(--wash);
+  padding: 10px 12px;
+  color: var(--ink);
+  border-radius: 9px;
+}
+.gate {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.wild label,
+.wild summary {
+  cursor: pointer;
+}
+.wild input {
+  accent-color: var(--hue);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.lineup details p {
+  margin: 5px 0;
+}
+.depart {
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius);
+  padding: 10px;
+  background: var(--hs-grain), var(--hs-wood);
+  box-shadow: var(--hs-lift);
+}
+@media (min-height: 580px) {
+  .depart {
+    position: sticky;
+    bottom: 0;
+  }
+}
+@container (max-width:680px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .choices:not(.bestiary) button {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px;
+  }
+  .vista:not(.plain) .legend {
+    position: static;
+    background: none;
+    text-shadow: none;
+    color: var(--color-text);
+    padding: 10px 12px;
+  }
+  .vista:not(.plain) .legend h3 {
+    font-size: 16px;
+    margin-bottom: 2px;
+    color: var(--ink);
+  }
+  .guardian {
+    top: 0;
+    bottom: auto;
+  }
+  .path {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .fork,
+  .keep {
+    grid-column: auto;
+    grid-row: auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    text-align: center;
+    padding: 8px 6px;
+  }
+  .keep:nth-child(3),
+  .keep:nth-child(4) {
+    grid-column: auto;
+  }
+  .fork::after,
+  .keep::before {
+    display: none;
+  }
+  .path .sprite {
+    width: 68px;
+  }
+  .keep small {
+    order: 1;
+  }
+  .keep b {
+    order: 2;
+  }
+  .copy {
+    gap: 2px;
+  }
+  .copy b,
+  .keep b {
+    font-size: 13px;
+  }
+  .tabs {
+    gap: 2px 6px;
+  }
+  .tabs button {
+    padding: 4px 2px 7px;
+    font-size: 12px;
+  }
+}
+@container (max-width:430px) {
+  .requirements,
+  .patterns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .path .sprite {
+    width: 54px;
+  }
+  .intel,
+  .sheet,
+  .travel,
+  .requirement {
+    padding: 10px;
+  }
+  .row {
+    gap: 6px;
+  }
+}
+</style>

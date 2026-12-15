@@ -31,8 +31,9 @@
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.regions') }}</span>
   </h2>
+  <p v-if="wildIndex?.length" class="hs-inspector">{{ $t('games.homestead.wildLink.note') }}</p>
   <div class="hs-region-grid">
-    <article v-for="row in regionRows" :key="row.code" class="hs-region" :class="{ 'is-blocked': !row.ok }">
+    <article v-for="row in regions" :key="row.code" class="hs-region" :class="{ 'is-blocked': !row.ok }">
       <header class="hs-region-head">
         <b class="explore-place-name"><PlaceArt :code="row.code" :size="28" />{{ row.name }}</b>
         <span>{{ $t('games.homestead.explore.minutes', { n: row.minutes }) }}</span>
@@ -52,6 +53,15 @@
           </option>
         </select>
       </label>
+      <button v-if="scoutMap[row.code]" type="button" class="hs-mini" @click="$emit('wild', scoutMap[row.code].id)">
+        {{
+          $t('games.homestead.wildLink.scout', {
+            region: pickName(scoutMap[row.code], locale),
+            n: expedition?.scouts?.[scoutMap[row.code].id] || 0,
+          })
+        }}
+        ↗
+      </button>
       <p class="hs-region-line">{{ $t('games.homestead.explore.gearHint', { q: row.qualityName, list: row.gearNames }) }}</p>
       <div class="hs-region-events">
         <span v-for="ev in row.events" :key="ev.key" class="hs-ev"> {{ ev.label }} {{ ev.difficulty }} </span>
@@ -93,15 +103,20 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
 
 const kits = reactive({})
 const selectedKit = (row) => (row.fieldSupplies?.some((kit) => kit.item === kits[row.code]) ? kits[row.code] : '')
 
 // 探险页:区域、手记历史;兑换所挪到集市,这里只留入口。
-defineEmits(['gotoShop'])
-defineProps({
+defineEmits(['gotoShop', 'wild'])
+const { locale } = useI18n()
+const props = defineProps({
+  initialRegion: String,
+  wildIndex: Array,
   activeLeft: null,
   activeRegionName: null,
   activeTrip: null,
@@ -117,6 +132,12 @@ defineProps({
   power: null,
   regionRows: null,
   tripHistory: null,
+})
+const scoutMap = computed(() => Object.fromEntries((props.wildIndex || []).flatMap((route) => route.areas.map((code) => [code, route]))))
+const regions = computed(() => {
+  const rows = props.regionRows || []
+  const selected = rows.find((row) => row.code === props.initialRegion)
+  return selected ? [selected, ...rows.filter((row) => row !== selected)] : rows
 })
 </script>
 

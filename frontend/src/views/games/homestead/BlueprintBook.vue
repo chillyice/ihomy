@@ -38,6 +38,9 @@
           {{ $t('games.homestead.remake.' + (entry.unlocked ? 'learned' : 'undiscovered')) }}
         </p>
         <p>{{ $t('games.homestead.remake.source') }} · {{ sourceLabel(entry.source) }}</p>
+        <button v-if="entry.source === 'WILD'" type="button" class="hs-mini" @click="returnToWild">
+          {{ $t('games.homestead.tabWild') }} ↗
+        </button>
         <button v-if="entry.source === 'TRAIL'" type="button" class="hs-mini" @click="returnToTrail">
           {{ $t('games.homestead.tabTrail') }} ↗
         </button>
@@ -97,7 +100,14 @@ const props = defineProps({
   snapshotTime: Number,
   initialBlueprint: String,
 })
-const emit = defineEmits(['craft', 'trail'])
+const emit = defineEmits(['craft', 'trail', 'wild'])
+function returnToWild() {
+  const id = Number(entry.value.output.split('_').at(-1))
+  const map = Math.floor(id / 4)
+  // 合并图样未学时优先补齐未通过的支路，学会后可直接找精英取材。
+  if (id % 4 === 3 && !entry.value.unlocked) return emit('wild', map)
+  emit('wild', map, id % 4 < 2 ? id : id % 4 === 2 ? id + 1 : id - 1)
+}
 function returnToTrail() {
   const [, skill, part] = entry.value.output.split('_')
   emit('trail', skill, ['A', 'B', 'PAIR'].indexOf(part) + 1)
@@ -114,7 +124,8 @@ const inputs = ref([null, null])
 const filtered = computed(() =>
   records.value.filter(
     (row) =>
-      (row.type === 'MERGE') === (kind.value === 'merge') && (use.value === 'ALL' || row.use === use.value || row.source === 'TRAIL'),
+      (row.type === 'MERGE') === (kind.value === 'merge') &&
+      (use.value === 'ALL' || row.use === use.value || ['TRAIL', 'WILD'].includes(row.source)),
   ),
 )
 const groups = computed(() =>

@@ -78,6 +78,9 @@ import com.ihomy.homestead.core.HomesteadTrade;
 import com.ihomy.homestead.core.HomesteadRiver;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
+import com.ihomy.dto.HomesteadWildDTO;
+import com.ihomy.homestead.core.HomesteadWild;
+import com.ihomy.homestead.core.HomesteadWildCombat;
 import com.ihomy.homestead.core.HomesteadTrail;
 import com.ihomy.homestead.core.HomesteadTrailBook;
 import com.ihomy.homestead.core.HomesteadServiceFind;
@@ -829,6 +832,191 @@ public class HomesteadService {
                 && (ItemDef.CAT_MATERIAL.equals(item.category()) || ItemDef.CAT_PRODUCT.equals(item.category()));
     }
 
+    @Transactional
+    public Map<String, Object> wild(Long userId, Long familyId) {
+        return wildView(load(userId, familyId));
+    }
+
+    private Set<String> wildGear(Profile profile) {
+        var result = new HashSet<String>();
+        for (var wear : profile.wear) {
+            if (wear.getGearId() == null) continue;
+            var row = gearById(profile, wear.getGearId());
+            if (row != null && row.getGearCode().startsWith("WILD_GEAR_")) result.add(row.getGearCode());
+        }
+        return result;
+    }
+
+    private Map<String, Object> wildView(Profile profile) {
+        var progress = profile.upgrades;
+        var active = HomesteadTrail.supply(progress, Set.of());
+        var equipped = wildGear(profile);
+        var loadout = combatLoadout(profile);
+        var slots = configuredSkills(profile).stream().map(content::battleSkill).toList();
+        var out = new LinkedHashMap<String, Object>();
+        out.put("version", HomesteadWild.version(progress));
+        out.put("maps", HomesteadWild.maps(content, progress, learnedCraftBlueprints(profile).keySet()));
+        out.put("styles", HomesteadWild.STYLES.stream()
+                .map(style -> HomesteadWild.describe(style, progress, loadout, equipped, slots, active)).toList());
+        if (active != null) out.put("supply", Map.of("skill", active.skill(), "charges", active.charges(),
+                "bossOnly", active.bossOnly(), "carryWins", progress.getOrDefault("TRAIL_WINS_" + active.skill(), 0)));
+        out.put("recovery", progress.getOrDefault("TRAIL_CAMP_ENHANCE", 0) > 0);
+        return out;
+    }
+
+    @Transactional
+    public Map<String, Object> visitWild(Long userId, Long familyId, HomesteadWildDTO dto, String opId) {
+        var profile = load(userId, familyId);
+        boolean current = dto.version() == HomesteadWild.version(profile.upgrades);
+        var settle = advance(profile, familyId);
+        HomesteadCampaign.Report report = null;
+        HomesteadWild.Receipt receipt = null;
+        if ("FIGHT".equals(dto.action()) && dto.sequence() != profile.campaign.seq) {
+            // 同一序号只重放同一场。其他端已改变战况时仅返回新快照，由玩家重新确认。
+            report = profile.campaign.reports.stream().filter(r -> r.sequence() == dto.sequence()
+                    && ("WILD_" + dto.target() + "_" + dto.branch()).equals(r.region())
+                    && !r.waves().isEmpty() && r.waves().getFirst().wild() != null
+                    && dto.style().equals(r.waves().getFirst().wild().style())
+                    && dto.meal() == r.waves().getFirst().wild().meal()).findFirst()
+                    .orElse(null);
+        } else if (current && allowOp(userId, opId)) {
+            try {
+                switch (dto.action()) {
+                    case "COOK" -> {
+                        var style = HomesteadWild.style(dto.target());
+                        int stock = profile.upgrades.getOrDefault(style.stockKey(), 0);
+                        if (stock > 996) throw new IllegalArgumentException("该食盒最多存放 999 份");
+                        exchangeWild(profile, style.cost(), Map.of());
+                        profile.upgrades.put(style.stockKey(), stock + 3);
+                        receipt = new HomesteadWild.Receipt("备好" + style.food() + " ×3。", style.foodEn() + " ×3 prepared.");
+                    }
+                    case "REFINE" -> {
+                        int id = Integer.parseInt(dto.target());
+                        var exchange = HomesteadWild.refine(id);
+                        exchangeWild(profile, exchange.cost(), exchange.reward());
+                        long xp = 6L * HomesteadWild.route(id / 4).tier();
+                        grantServiceExperience(profile, skillOf(profile, exchange.skill()), xp);
+                        var skill = content.skill(exchange.skill());
+                        receipt = new HomesteadWild.Receipt("炼成一组巡山备料，" + skill.name() + "经验 +" + xp + "。",
+                                "One set of trail ingredients prepared. " + skill.nameEn() + " XP +" + xp + ".");
+                    }
+                    case "FIGHT" -> report = runWild(profile, dto);
+                    default -> throw new IllegalArgumentException("未知的奇境操作");
+                }
+            } catch (IllegalArgumentException ex) {
+                throw new BizException(ResultCode.BAD_REQUEST, ex instanceof NumberFormatException ? "奇境目标不正确" : ex.getMessage());
+            }
+            HomesteadWild.touch(profile.upgrades);
+            if (profile.trailChanged) {
+                HomesteadTrail.touch(profile.upgrades);
+                profile.trailChanged = false;
+            }
+            profile.questMeta.setUpgrades(objectMapper.writeValueAsString(profile.upgrades));
+            questMetaMapper.updateById(profile.questMeta);
+        }
+        var result = snapshot(profile, settle);
+        result.put("wild", wildView(profile));
+        if (report != null) result.put("battleReport", report);
+        if (receipt != null) result.put("wildReceipt", receipt);
+        return result;
+    }
+
+    private void exchangeWild(Profile profile, Map<String, Long> cost, Map<String, Long> reward) {
+        for (var input : cost.entrySet()) {
+            if (input.getValue() <= 0 || itemQty(profile, input.getKey()) < input.getValue())
+                throw new IllegalArgumentException("奇境备料不足");
+        }
+        for (var item : reward.entrySet()) {
+            if (item.getValue() <= 0 || content.item(item.getKey()) == null
+                    || item.getValue() > HomesteadConst.MAX_ITEM_QTY - itemQty(profile, item.getKey()))
+                throw new IllegalArgumentException("战利品超过库存上限");
+        }
+        applyItems(profile, reward, cost);
+    }
+
+    private HomesteadCampaign.Report runWild(Profile profile, HomesteadWildDTO dto) {
+        var route = HomesteadWild.route(Integer.parseInt(dto.target()));
+        var style = HomesteadWild.style(dto.style());
+        var path = route.path(dto.branch());
+        var progress = profile.upgrades;
+        var journal = profile.campaign;
+        requireAlive(profile);
+        if (nz(profile.player.getCoins()) < route.fee()) throw new IllegalArgumentException("奇境入场铜板不足");
+        if (dto.meal() && progress.getOrDefault(style.stockKey(), 0) < 1)
+            throw new IllegalArgumentException("请先备好所选食盒");
+        if (dto.meal()) progress.merge(style.stockKey(), -1, Integer::sum);
+        boolean scout = progress.getOrDefault(route.scoutKey(), 0) > 0;
+        if (scout) progress.merge(route.scoutKey(), -1, Integer::sum);
+        long at = Instant.now().toEpochMilli();
+        captureRunningHead(profile, at);
+        saveQueue(profile);
+        long userId = profile.player.getUserId();
+        String region = route.code(dto.branch());
+        long seed = HomesteadEngine.mix64(userId ^ ((long) region.hashCode() << 32) ^ journal.seq);
+        profile.player.setCoins(nz(profile.player.getCoins()) - route.fee());
+        var equipped = combatLoadout(profile);
+        // 先检查穿戴，食盒和战备的临时属性不能重复充当装备条件。
+        boolean hasGear = style.gearReady(equipped, wildGear(profile));
+        boolean hasSkill = style.artReady(configuredSkills(profile).stream().map(content::battleSkill).toList());
+        var loadout = dto.meal() ? style.dine(equipped) : equipped;
+        var carry = carrySnapshot(profile);
+        ActionDef first = content.wilds().enemy(path.getFirst());
+        battleDrink(profile, userId, first);
+        int power = effectiveBonus(profile, first, at).powerBp() + (scout ? 2000 : 0);
+        var waves = new ArrayList<HomesteadCampaign.Wave>();
+        var fresh = new ArrayList<String>();
+        var learned = learnedCraftBlueprints(profile);
+        var loot = new LinkedHashMap<String, Long>();
+        long xp = 0;
+        beginBattle(profile, "DUNGEON", region, null, battleSchool(loadout), at);
+        for (int id : path) {
+            boolean boss = id % 4 == 3;
+            boolean ward = boss && "A".equals(dto.branch());
+            var target = content.wilds().enemy(id);
+            var active = HomesteadTrail.supply(progress, Set.of());
+            int links = style.links(hasGear, hasSkill, dto.meal(), active, boss);
+            var context = new HomesteadWildCombat.Context(id, style.code(), links, ward);
+            var foe = HomesteadWild.opponent(content, id);
+            var plan = battlePlan(profile, loadout, target.battle().power());
+            var result = fight(profile, List.of(foe), target.code(), target.battle().name(), power, plan,
+                    loadout, HomesteadEngine.mix64(seed + waves.size()), HomesteadDuel.maxHp(loadout), at,
+                    boss, route.tier(), HomesteadDuel.MAX_EVENTS, context).outcome();
+            var trace = new HomesteadCampaign.WildUse(style.code(), links, dto.meal(), ward, scout,
+                    context.enemyTriggers(), context.styleTriggers());
+            waves.add(new HomesteadCampaign.Wave(target.code(), boss, result, profile.waveSupply, trace));
+            var replay = objectMapper.convertValue(trace, new TypeReference<LinkedHashMap<String, Object>>() {});
+            replay.put("pulses", context.pulses());
+            profile.battleWaves.getLast().put("wild", replay);
+            if (!result.won()) break;
+            xp += target.xp();
+            HomesteadWild.victory(progress, learned, route, dto.branch(), id, loot, fresh);
+            if (boss) journal.bossKills++;
+        }
+        boolean won = waves.getLast().result().won();
+        if (!fresh.isEmpty()) profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
+        if (xp > 0 && nz(profile.player.getTotalWins()) == 0 && !profile.combatBook.learned("COMMON_STRIKE"))
+            loot.put(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L);
+        xp = xp * (10000 + loadout.stats().value(CombatStat.XP_BONUS)) / 10000;
+        var professionXp = xp > 0 ? profile.professions.grant(xp, true, loadout.weapon(), content,
+                HomesteadBonus.professionXpBp(content, buildingLevels(profile))) : Map.<String, Long>of();
+        profile.battle.put("professionXp", professionXp);
+        flushMeals(profile);
+        var consumed = carryConsumed(profile, carry);
+        exchangeWild(profile, Map.of(), loot);
+        profile.player.setTotalBattles(nz(profile.player.getTotalBattles()) + waves.size());
+        profile.player.setTotalWins(nz(profile.player.getTotalWins()) + waves.size() - (won ? 0 : 1));
+        var report = new HomesteadCampaign.Report(region, null, journal.seq, at, won, waves, loot, null,
+                0L, xp, professionXp, "NORMAL", null, consumed, fresh);
+        journal.record(report);
+        journal.seq++;
+        saveCampaign(profile);
+        saveBattle(profile);
+        playerMapper.updateProgress(profile.player);
+        startQueueHead(profile);
+        saveQueue(profile);
+        return report;
+    }
+
     private Set<String> trailGear(Profile profile) {
         var codes = new java.util.HashSet<String>();
         for (var wear : profile.wear) {
@@ -1267,7 +1455,8 @@ public class HomesteadService {
                             ? "LIFE" : "COMBAT");
                     view.put("unlocked", craftBlueprintUnlocked(profile, blueprint));
                     view.put("learnedFrom", learned.get(blueprint.code()));
-                    if (HomesteadCrafting.MERGE.equals(blueprint.type()) && !HomesteadCrafting.TRAIL.equals(blueprint.source())) {
+                    if (HomesteadCrafting.MERGE.equals(blueprint.type()) && !HomesteadCrafting.TRAIL.equals(blueprint.source())
+                            && !HomesteadCrafting.WILD.equals(blueprint.source())) {
                         boolean survey = "SURVEY".equals(blueprint.source());
                         view.put("progress", blueprintProgress(learned, blueprint.code(), survey));
                         view.put("threshold", survey ? 2 : 5);
@@ -7576,6 +7765,10 @@ public class HomesteadService {
             }
             applyItems(profile, items, Map.of());
             if (report.passedCount() > 0) {
+                if (HomesteadWild.scout(profile.upgrades, region.code(), report.passedCount())) {
+                    profile.questMeta.setUpgrades(objectMapper.writeValueAsString(profile.upgrades));
+                    questMetaMapper.updateById(profile.questMeta);
+                }
                 patterns.addAll(discoverCraftBlueprints(profile, "EXPEDITION", HomesteadTier.of(region.requireLevel())));
             }
             if (HomesteadTier.of(region.requireLevel()) >= 4
@@ -7971,6 +8164,13 @@ public class HomesteadService {
                                              int powerBp, HomesteadDuel.BattlePlan plan,
                                              HomesteadDuel.Loadout gear, long seed, long max, long at,
                                              boolean boss, int tier, int maxEvents) {
+        return fight(profile, foes, code, name, powerBp, plan, gear, seed, max, at, boss, tier, maxEvents, null);
+    }
+
+    private HomesteadDuel.BattleReport fight(Profile profile, List<HomesteadDuel.Foe> foes, String code, String name,
+                                             int powerBp, HomesteadDuel.BattlePlan plan,
+                                             HomesteadDuel.Loadout gear, long seed, long max, long at,
+                                             boolean boss, int tier, int maxEvents, HomesteadWildCombat.Context wild) {
         var journal = profile.campaign;
         journal.rest(max, at);
         long hp0 = journal.vitals.hp();
@@ -7979,7 +8179,7 @@ public class HomesteadService {
                 ? HomesteadTrail.supply(profile.upgrades, trailGear(profile)) : null;
         var tactic = supply != null && supply.resonance() ? new HomesteadDuel.Tactic(supply.skill()) : null;
         var report = HomesteadDuel.duel(foes, supply == null ? gear : supply.apply(gear), powerBp, seed, max, hp0,
-                missing -> useCombatMeal(profile, max, missing), plan, maxEvents, tactic);
+                missing -> useCombatMeal(profile, max, missing), plan, maxEvents, tactic, wild);
         if (supply != null) {
             int left = HomesteadTrail.spend(profile.upgrades, boss, report.outcome().won());
             profile.trailChanged = true;
@@ -8719,6 +8919,7 @@ public class HomesteadService {
         out.put("weekly", weeklyView(profile));
         out.put("riverRevision", HomesteadRiver.revision(profile.upgrades));
         out.put("trailRevision", HomesteadTrail.version(profile.upgrades));
+        out.put("wildRevision", HomesteadWild.version(profile.upgrades));
         out.put("trailSupply", HomesteadTrail.supply(profile.upgrades, trailGear(profile)));
         out.put("bonus", bonusView);
         out.put("campaign", campaignView(profile));
@@ -8965,6 +9166,8 @@ public class HomesteadService {
         int used = expeditionUsed(profile.player, today);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("limit", HomesteadConst.EXPEDITION_PER_DAY);
+        out.put("scouts", HomesteadWild.ROUTES.stream().map(route ->
+                profile.upgrades.getOrDefault(route.scoutKey(), 0)).toList());
         out.put("combatLevel", profile.professions.combatLevel());
         Map<String, List<Map<String, Object>>> provisions = new LinkedHashMap<>();
         for (var region : content.regions()) {
@@ -9770,6 +9973,9 @@ public class HomesteadService {
         out.put("tierLevels", HomesteadTier.LEVELS);
         out.put("difficulties", content.difficulties());
         out.put("dungeons", HomesteadDungeon.all());
+        out.put("wildIndex", HomesteadWild.index(content));
+        out.put("wildMeals", HomesteadWild.STYLES.stream().map(style -> Map.of("name", style.food(),
+                "nameEn", style.foodEn(), "cost", style.cost(), "code", style.code())).toList());
         out.put("deepDungeons", HomesteadDungeon.deep());
         out.put("protection", Map.of("baseBp", HomesteadEnhance.PROTECTION_BASE_BP,
                 "stepBp", HomesteadEnhance.PROTECTION_STEP_BP, "minBp", HomesteadEnhance.PROTECTION_MIN_BP,
