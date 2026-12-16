@@ -1,4 +1,4 @@
-// 长卷各段共用同一把尺。坐标是建筑落脚点，画布上的小径也从这里接出。
+// 长卷各段共用同一把尺。坐标是建筑落脚点，各段画稿都在这里留出空地。
 export const districts = [
   { key: 'grove', codes: ['LUMBER_YARD', 'HERB_SHED', 'STONE_SHOP', 'WORKSHOP', 'DYE_WORKS', 'DRYING_YARD'] },
   { key: 'fields', codes: ['BARN', 'THRESHING_FLOOR', 'MILL_HOUSE', 'GRANARY', 'DAIRY_HOUSE', 'WELL'] },

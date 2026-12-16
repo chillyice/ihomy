@@ -32,7 +32,17 @@
         @click.capture="cancelDragClick"
       >
         <div ref="sheet" class="scroll-sheet" :style="{ aspectRatio: width + '/' + height }">
-          <canvas ref="landscape" aria-hidden="true" />
+          <div class="backdrop" aria-hidden="true">
+            <img
+              v-for="district in districts"
+              :key="district.key"
+              class="landscape"
+              :src="landscapes[district.key]"
+              alt=""
+              draggable="false"
+              decoding="async"
+            />
+          </div>
           <div
             v-for="site in sites"
             :key="site.code"
@@ -113,7 +123,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { districts, height, span, locateSites } from './yardMap'
-import { paintYard } from './yardLandscape'
+import { landscapes } from './yardLandscape'
 import YardBuild from './YardBuild.vue'
 import YardLandmark from './YardLandmark.vue'
 
@@ -172,7 +182,6 @@ const { t: label } = useI18n({
 })
 const width = districts.length * span
 const viewport = ref(null),
-  landscape = ref(null),
   sheet = ref(null)
 const sites = computed(() => locateSites(props.buildingRows))
 const built = computed(() => sites.value.filter((site) => site.row.level > 0).length)
@@ -212,7 +221,6 @@ function visit(i) {
   center(viewport.value.clientWidth < sheet.value.clientWidth / districts.length && first ? first.x : span * (i + 0.5))
 }
 onMounted(() => {
-  paintYard(landscape.value)
   if (location.value) center(location.value.x, true)
 })
 // 触屏原生惯性滚动，鼠标拖出阈值才捕获指针，避免误选经过的房屋。
@@ -356,13 +364,25 @@ nav button:hover:not([aria-pressed='true']) {
   container-type: inline-size;
   line-height: 1;
 }
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+.backdrop {
   position: absolute;
   inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: 100%;
+  overflow: hidden;
   pointer-events: none;
+}
+/* 画稿比每段宽 8%，两侧各借 4% 接住相邻的山脊、村路和水线。 */
+.landscape {
+  width: 108%;
+  max-width: none;
+  height: 100%;
+  margin-left: -4%;
+}
+.landscape + .landscape {
+  mask-image: linear-gradient(92deg, transparent 2.5%, #000 6.5%);
 }
 .plot {
   position: absolute;

@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { yardLayers } from './yardLandmark'
+import { landscapes } from './yardLandscape'
+import { districts } from './yardMap'
 
 const file = new URL('../../../../../backend/src/main/resources/content/homestead/buildings.json', import.meta.url)
 const { buildings } = JSON.parse(readFileSync(file, 'utf8'))
 
 describe('场地位图分层', () => {
+  it('长卷每个分区都有独立的 WebP 画稿', () => {
+    const images = districts.map(({ key }) => landscapes[key])
+    for (const src of images) expect(src).toMatch(/\.webp|^data:image\/webp/)
+    expect(new Set(images).size).toBe(districts.length)
+  })
+
   it('所有行业和摆件逐级有不同位图组合，图源均为 WebP', () => {
     const seen = new Set()
     for (const { code, max_level: max } of buildings) {
