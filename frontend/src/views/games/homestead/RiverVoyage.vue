@@ -11,6 +11,9 @@
           <strong>{{ nameOf(routeOf(last.route)) }} · {{ last.finished ? t('complete') : t('returned') }}</strong>
           <span v-if="newPage">{{ t('recorded', { name: nameOf(newPage) }) }}</span>
         </div>
+        <strong v-if="routeOf(last.route)?.order?.active">{{
+          t(routeOf(last.route).order.delivered ? 'delivered' : 'missedOrder', routeOf(last.route).order)
+        }}</strong>
         <p v-if="newPage">{{ textOf(newPage, 'text') }}</p>
         <RiverCargo v-bind="manifest" :items="last.loot" :label="t('gained')" />
         <p v-if="last.history.length">{{ textOf(last.history.at(-1), 'text') }}</p>
@@ -46,6 +49,13 @@
       <section class="paper chart">
         <div class="bill">
           <p>{{ textOf(route, 'desc') }}</p>
+          <div class="order" v-if="route.order">
+            <label v-if="route.finished"
+              ><input type="checkbox" v-model="takeOrder" :disabled="busy" /> {{ t('order', route.order) }}</label
+            >
+            <b v-else>{{ t('firstArrival') }}</b>
+            <p v-if="ordered">{{ t('conditions', route.order) }}</p>
+          </div>
           <div class="line">
             <span class="label">{{ t('cargo') }}</span>
             <button type="button" class="cargo-name" @click="$emit('inspect', route.item)">
@@ -53,7 +63,7 @@
             </button>
           </div>
           <RiverCargo v-bind="manifest" :label="t('bonus')" :items="route.reward" />
-          <RiverCargo v-bind="manifest" :label="t('cost')" :items="route.cost" :inventory="inventory" />
+          <RiverCargo v-bind="supplies" :label="t('cost')" :items="departureCost" :inventory="inventory" />
         </div>
         <div class="bill boarding">
           <label>
@@ -67,10 +77,19 @@
           </label>
           <p v-if="crew">{{ textOf(crew, 'desc') }}</p>
           <p v-else-if="!voyage.crew.some((row) => row.level)">{{ t('meet') }}</p>
+          <p v-else>{{ t('invite') }}</p>
           <div class="line launch">
             <span v-if="blocked" class="warn" role="status">{{ blocked }}</span>
-            <button class="hs-card-go" type="button" :disabled="busy || !!blocked" @click="act('VOY_SAIL', route.code + ':' + crewCode)">
-              {{ t('sail') }}
+            <button type="button" v-if="route.required > voyage.stages" class="hs-mini" :disabled="busy" @click="$emit('quay')">
+              {{ t('repair') }} →
+            </button>
+            <button
+              class="hs-card-go"
+              type="button"
+              :disabled="busy || !!blocked"
+              @click="act('VOY_SAIL', route.code + ':' + crewCode + (ordered ? ':ORDER' : ''))"
+            >
+              {{ t(ordered ? 'accept' : 'sail') }}
             </button>
           </div>
         </div>
@@ -111,7 +130,7 @@
             </span>
             <span v-if="choice.page" class="page-hint">{{ pageHint(choice.page) }}</span>
           </button>
-          <RiverCargo v-bind="manifest" :items="choice.cost" :inventory="inventory" />
+          <RiverCargo v-bind="supplies" :items="choice.cost" :label="!affords(choice.cost) ? t('source') : ''" :inventory="inventory" />
         </article>
       </div>
       <section class="hold">
@@ -128,6 +147,10 @@
               {{ trip.step === trip.steps ? t('arrive') : t('next') }}
             </button>
           </div>
+        </div>
+        <div class="order" v-if="route.order?.active">
+          <strong>{{ t('quota', { n: trip.cargo, goal: route.order.quantity, tickets: route.order.tickets }) }}</strong>
+          <p>{{ t(route.order.provisioned ? 'aided' : 'help') }}</p>
         </div>
         <RiverCargo v-bind="manifest" :label="t('bonus')" :items="route.reward" />
         <template v-if="landing">
@@ -180,10 +203,14 @@ const props = defineProps({
   inventory: { type: Object, default: () => ({}) },
   itemName: { type: Function, required: true },
   busy: Boolean,
+  initialRoute: String,
+  initialCrew: String,
+  initialOrder: Boolean,
 })
-const emit = defineEmits(['act', 'inspect'])
+const emit = defineEmits(['act', 'inspect', 'chain', 'remember', 'quay'])
 const { locale, t } = useI18n({ useScope: 'local', messages })
 const art = { REEDS: 'ZONE_FARM_T9', KILN: 'ZONE_FISHING_T6', STARS: 'ZONE_FISHING_T9' }
+const supplies = computed(() => ({ itemName: props.itemName, onInspect: (code) => emit('chain', code) }))
 const manifest = computed(() => ({ itemName: props.itemName, onInspect: (code) => emit('inspect', code) }))
 const nameOf = (entry) => pickName(entry, locale.value)
 const textOf = (entry, field) => nameOf({ name: entry[field], nameEn: entry[field + 'En'] })
@@ -204,26 +231,38 @@ const crewName = (code, level) => {
   return level ? t('level', { name, level }) : name
 }
 
-const selectedRoute = ref('')
+const selectedRoute = ref(routeOf(props.initialRoute)?.code || '')
 function selectRoute(code) {
   if (!props.voyage.trip && routeOf(code)) selectedRoute.value = code
 }
 defineExpose({ selectRoute })
 const scene = ref(null)
-const crewCode = ref('SOLO')
+const crewCode = ref(props.voyage.crew.find((member) => member.code === props.initialCrew && member.level > 0)?.code || 'SOLO')
 const chosen = ref('')
 const landing = ref(false)
 const trip = computed(() => props.voyage.trip)
 const last = computed(() => props.voyage.last)
 const newPage = computed(() => last.value?.page && pageOf(last.value.page))
 const route = computed(() => routeOf(trip.value?.route || selectedRoute.value || last.value?.route) || props.voyage.routes[0])
+const takeOrder = ref(props.initialOrder)
+watch(
+  () => route.value.code,
+  () => {
+    takeOrder.value = false
+  },
+)
+const ordered = computed(() => !!(route.value.order && route.value.finished && takeOrder.value))
+const departureCost = computed(() => (ordered.value ? route.value.order.cost : route.value.cost))
+watch([route, crewCode, takeOrder], ([selected, partner, order]) => emit('remember', { route: selected.code, crew: partner, order }), {
+  immediate: true,
+})
 const crew = computed(() => props.voyage.crew.find((member) => member.code === crewCode.value))
 const affords = (cost) => Object.entries(cost).every(([item, qty]) => (props.inventory[item] || 0) >= qty)
 const decision = computed(() => trip.value?.choices.find((choice) => choice.code === chosen.value && affords(choice.cost)))
 const blocked = computed(() => {
   if (route.value.required > props.voyage.stages) return t('needsWork', { n: route.value.required - props.voyage.stages })
   if (props.voyage.remaining <= 0) return t('spent')
-  if (!affords(route.value.cost)) return t('short')
+  if (!affords(departureCost.value)) return t('short')
   return ''
 })
 
@@ -243,6 +282,21 @@ function act(action, target) {
 </script>
 
 <style scoped>
+.order {
+  padding: 9px 12px;
+  border-left: 3px solid var(--gs-accent, #5c7552);
+  background: var(--hs-paper);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.order label {
+  cursor: pointer;
+  font-weight: 600;
+}
+.order input {
+  accent-color: var(--gs-accent, #5c7552);
+}
+
 .voyage {
   container-type: inline-size;
   display: grid;

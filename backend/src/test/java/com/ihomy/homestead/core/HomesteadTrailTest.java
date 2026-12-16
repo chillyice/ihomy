@@ -149,7 +149,8 @@ class HomesteadTrailTest {
 
     @Test
     void campBonusesAffectActualPackingVictoryLedgerChapterPointsAndOnlyMatchedResonance() {
-        for (String line : List.of("WOOD", "RANCH", "FARM")) progress.put("TRAIL_BOOK_" + line, 3);
+        // 其余三条路线的交付解锁工事，拾柴保留在第一章，用来验证观星台加分。
+        for (String line : List.of("FISHING", "RANCH", "FARM")) progress.put("TRAIL_BOOK_" + line, 3);
         for (String site : List.of("TRADE", "ENHANCE", "STARGAZING", "GEMCUTTING")) act("BUILD", site, 1);
         act("PACK", "WOOD_1", 1);
         act("PACK", "STONE_9", 2);

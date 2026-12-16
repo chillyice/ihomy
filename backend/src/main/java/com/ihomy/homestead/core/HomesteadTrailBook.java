@@ -1,6 +1,7 @@
 package com.ihomy.homestead.core;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,10 +52,33 @@ public final class HomesteadTrailBook {
     private record Chapter(String name, String nameEn, String request, String requestEn, String reply, String replyEn,
                            String workSkill, int workNeed, String monster, int battleNeed, Feat feat,
                            HomesteadDungeon.Region region, Map<String, Long> cost) {
+        // 旧存档的劳作次数按手艺共用。首次推进某章时只复制该章应得的基数，之后不再写入共用计数。
+        String workKey() { return PREFIX + "CHAPTER_" + monster; }
+        int workHave(Map<String, Integer> progress) {
+            return Math.min(workNeed, progress.getOrDefault(workKey(), progress.getOrDefault(PREFIX + "WORK_" + workSkill, 0)));
+        }
         String battleKey() { return PREFIX + "BATTLE_" + monster; }
     }
 
-    private record Route(String skill, String name, String nameEn, int firstTier, List<Chapter> chapters) {
+    private record Route(String skill, String name, String nameEn, int firstTier,
+                         String secondSupply, String thirdSupply, List<Chapter> chapters) {
+        Chapter active(Map<String, Integer> progress) {
+            int index = progress.getOrDefault(PREFIX + skill, 0);
+            return index < 0 || index >= chapters.size() ? null : chapters.get(index);
+        }
+
+        // 老档两项已达标，或已交付的章节沿用当时的材料清单。新进度的章键在首次劳作或计战功时写入。
+        Map<String, Long> delivery(Map<String, Integer> progress, int index, Chapter ch) {
+            if (index == 0) return ch.cost();
+            if (!progress.containsKey(ch.workKey()) && (progress.getOrDefault(PREFIX + skill, 0) > index
+                    || (ch.workHave(progress) >= ch.workNeed() && progress.getOrDefault(ch.battleKey(), 0) >= ch.battleNeed()))) {
+                return ch.cost();
+            }
+            var items = new LinkedHashMap<>(ch.cost());
+            items.put(index == 1 ? secondSupply : thirdSupply, 2L * (firstTier + index - 1));
+            return Map.copyOf(items);
+        }
+
         Stage stage(Map<String, Integer> progress, int index) {
             Chapter ch = chapters.get(index);
             var region = ch.region();
@@ -62,12 +86,12 @@ public final class HomesteadTrailBook {
             String blueprint = "BP_TRAIL_" + skill + "_" + PARTS.get(index);
             String supply = "P2_" + skill + "_T" + (firstTier + index) + "_" + SUPPLIES.get(index) + "_ITEM";
             return new Stage(index + 1, ch.name(), ch.nameEn(), ch.request(), ch.requestEn(), ch.reply(), ch.replyEn(),
-                    ch.workSkill(), Math.min(ch.workNeed(), progress.getOrDefault(PREFIX + "WORK_" + ch.workSkill(), 0)),
+                    ch.workSkill(), ch.workHave(progress),
                     ch.workNeed(), ch.monster(),
                     region.name() + "每胜一波 +1，目标领阵 +2，" + ch.feat().name + " +1" + (lookout ? "，观星台 +1" : ""),
                     region.nameEn() + " • Win a wave +1, marked foe in the lead +2, " + ch.feat().nameEn + " +1"
                             + (lookout ? ", Star Lookout +1" : ""),
-                    progress.getOrDefault(ch.battleKey(), 0), ch.battleNeed(), blueprint, ch.cost(), Map.of(supply, 1L));
+                    progress.getOrDefault(ch.battleKey(), 0), ch.battleNeed(), blueprint, delivery(progress, index, ch), Map.of(supply, 1L));
         }
     }
 
@@ -82,16 +106,19 @@ public final class HomesteadTrailBook {
         return List.copyOf(lines);
     }
 
-    /** 同一手艺的次数只写一次，封顶在所有使用该手艺的章节中最大的需求。 */
+    /** 每条路线只推进当前章。一次离线结算的超额劳作不会溢入后续章节。 */
     public static boolean work(Map<String, Integer> progress, String skill, long count) {
         if (count <= 0 || skill == null) return false;
-        int cap = 0;
+        boolean changed = false;
         for (Route route : ROUTES) {
-            for (Chapter ch : route.chapters()) {
-                if (skill.equals(ch.workSkill())) cap = Math.max(cap, ch.workNeed());
-            }
+            Chapter ch = route.active(progress);
+            if (ch == null || !skill.equals(ch.workSkill())) continue;
+            int have = ch.workHave(progress);
+            if (have >= ch.workNeed()) continue;
+            progress.put(ch.workKey(), have + (int) Math.min(count, ch.workNeed() - have));
+            changed = true;
         }
-        return cap > 0 && increase(progress, PREFIX + "WORK_" + skill, count, cap);
+        return changed;
     }
 
     /** 普通和深处共用一组怪物。每胜一波都给基础分，战斗风格只影响额外分。 */
@@ -100,11 +127,13 @@ public final class HomesteadTrailBook {
         if (monster == null || outcome == null || !outcome.won()) return false;
         boolean changed = false;
         for (Route route : ROUTES) {
-            for (Chapter ch : route.chapters()) {
-                if (tier < ch.region().tier() || !ch.region().contains(monster)) continue;
-                int score = 1 + (monster.equals(ch.monster()) ? 2 : 0) + (ch.feat().earned(outcome, boss) ? 1 : 0)
-                        + (HomesteadTrail.built(progress, "STARGAZING") ? 1 : 0);
-                changed |= increase(progress, ch.battleKey(), score, ch.battleNeed());
+            Chapter ch = route.active(progress);
+            if (ch == null || tier < ch.region().tier() || !ch.region().contains(monster)) continue;
+            int score = 1 + (monster.equals(ch.monster()) ? 2 : 0) + (ch.feat().earned(outcome, boss) ? 1 : 0)
+                    + (HomesteadTrail.built(progress, "STARGAZING") ? 1 : 0);
+            if (increase(progress, ch.battleKey(), score, ch.battleNeed())) {
+                progress.putIfAbsent(ch.workKey(), ch.workHave(progress));
+                changed = true;
             }
         }
         return changed;
@@ -142,7 +171,8 @@ public final class HomesteadTrailBook {
     }
 
     private static final List<Route> ROUTES = List.of(
-            new Route("WOOD", "一里归途", "The Last Mile", 1, List.of(
+            new Route("WOOD", "一里归途", "The Last Mile", 1,
+                    "P2_WOOD_T2_FIELD_ITEM", "P2_WOOD_T3_WORK_ITEM", List.of(
                     chapter("兔道上的信", "Mail on the Rabbit Run", "WOOD", 6,
                             "HUNT_RABBIT", 3, Feat.SWIFT, "RABBIT_FUR", 1, "SMALL_TIMBER", 4,
                             "山邮差的信散在兔道上。削几根矮路桩，给桩头裹层兔毛，雾里伸手也能认路。",
@@ -161,7 +191,8 @@ public final class HomesteadTrailBook {
                             "Clear the full Hedgerow trail dungeon. Hang the porcupine shard inside a bamboo tube to catch even a faint breeze.",
                             "雾里传来一长一短两声。最后一里路，终于连闭着眼也能走了。",
                             "A long note and a short one came through the mist. Now you could walk the last mile with your eyes shut."))),
-            new Route("STONE", "井下回声", "Echoes Below", 1, List.of(
+            new Route("STONE", "井下回声", "Echoes Below", 1,
+                    "P2_STONE_T2_FIELD_ITEM", "P2_STONE_T3_WORK_ITEM", List.of(
                     chapter("石缝滴答", "Drops in a Crack", "STONE", 8,
                             "NIGHT_PATROL", 4, Feat.LIGHT, "NIGHT_DEW", 2, "FLINT", 4,
                             "老井干了，檐影蝠却夜夜来饮水。把夜露点在燧石上，沿井壁找一找有风的缝。",
@@ -180,7 +211,8 @@ public final class HomesteadTrailBook {
                             "A mountain spirit plugged the spring. Line it with dolomite, set a ward at each corner and leave the north stone loose.",
                             "第一桶水给了石匠。她只喝一口，就把水瓢搁回井沿，留给夜里来的蝙蝠。",
                             "The mason got the first bucket. She took one sip and left the dipper on the rim for the bats."))),
-            new Route("RANCH", "白耳不听铃", "The Lamb Who Couldn't Hear", 2, List.of(
+            new Route("RANCH", "白耳不听铃", "The Lamb Who Couldn't Hear", 2,
+                    "P2_RANCH_T3_CARE_ITEM", "P2_RANCH_T4_FIELD_ITEM", List.of(
                     chapter("篱笆缺一格", "A Gap in the Fence", "RANCH", 16,
                             "GUARD_GRANARY", 5, Feat.CRITICAL, "LAMP_FLOWER", 2, "WOOL", 8,
                             "鼠王咬断了篱笆，白耳跑丢了。它从小听不见铃声，试试把灯花缠进白羊毛，挂在高处。",
@@ -199,7 +231,8 @@ public final class HomesteadTrailBook {
                             "Clear the full Tiger ravine dungeon. Sew the lynx shard and reindeer down onto a sleeve, then wave to the lamb.",
                             "白耳扑进牧人的怀里。往后每天收牧，山坡上都会飘起一面小白旗。",
                             "The lamb leapt into the shepherd’s arms. Now a little white flag flies on the hillside every evening."))),
-            new Route("FORAGE", "一泉两味", "One Spring, Two Tastes", 2, List.of(
+            new Route("FORAGE", "一泉两味", "One Spring, Two Tastes", 2,
+                    "P2_FORAGE_T2_FIELD_ITEM", "P2_FORAGE_T4_FIELD_ITEM", List.of(
                     chapter("苦水煮茶", "Bitter Tea", "FORAGE", 16,
                             "CLEAN_HOUSE", 5, Feat.LIGHT, "TALISMAN_ASH", 2, "M2_FORAGE_T2_H", 8,
                             "一担泉水，两桶煮出两种味道。用符灰给桶底做记号，野茴香留作辨味。",
@@ -218,7 +251,8 @@ public final class HomesteadTrailBook {
                             "Clear the full Mist ferry market dungeon for a mirage shard. Weave two ramie strainers to catch its reflection.",
                             "左泉苦，右泉甘。两味水各煮半盏，合在一起，恰好是师父当年那壶茶。",
                             "Bitter on the left, sweet on the right. Half a cup of each made the tea her teacher used to brew."))),
-            new Route("FISHING", "渔歌缺一弦", "A Missing String", 3, List.of(
+            new Route("FISHING", "渔歌缺一弦", "A Missing String", 3,
+                    "P2_FOOD_T4_1", "P2_FOOD_T5_1", List.of(
                     chapter("漂来的琴", "A Zither Adrift", "FISHING", 32,
                             "EXORCISE_BOSS_1", 10, Feat.BOSS, "EXORCISE_SHARD_1", 1, "MANDARIN_FISH", 12,
                             "鳜鱼群托着一张破琴。打通灰井旧宅整趟副本，取缠丝傀灵片，解开琴上的死结。",
@@ -237,7 +271,8 @@ public final class HomesteadTrailBook {
                             "Borrow soul fire to light the shoals. Follow the sturgeon upstream and string the scattered beads in tide order.",
                             "原来缺的字都是「归」。珠子叮当响到天明，渔翁等来了三年没靠岸的女儿。",
                             "Every missing word meant home. The beads rang until dawn, when his daughter docked for the first time in three years."))),
-            new Route("FARM", "藏一把春", "A Handful of Spring", 3, List.of(
+            new Route("FARM", "藏一把春", "A Handful of Spring", 3,
+                    "P2_FARM_T4_WORK_ITEM", "P2_DRINK_T5_1", List.of(
                     chapter("借谷帖", "A Loan of Grain", "FARM", 32,
                             "WARD_BOSS_1", 10, Feat.FLAWLESS, "WARD_SHARD_1", 1, "MILLET", 12,
                             "大水冲走了粮册。跑完漏月粮仓整趟副本，用纸灯狐符片压住借谷帖，先分一斗小米。",

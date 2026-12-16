@@ -121,15 +121,18 @@
           :model-value="qtyValue"
           @update:model-value="$emit('update:qtyValue', $event)"
           :max="qtyMax"
-          :unit-price="qtyPanel.mode === 'SELL' ? item.price : swapOffer?.coins || 0"
+          :unit-price="swapOffer?.coins || 0"
           :unit="$t('games.homestead.coins')"
           :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
         />
         <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
           {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
         </p>
+        <p v-if="quote" class="hs-item-buff" aria-live="polite">
+          {{ saleLabel('total', { name: item.name, qty: quote.count, coins: quote.coins, left: quote.left }) }}
+        </p>
         <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
-          {{ $t(modeLabel(qtyPanel.mode)) }}
+          {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
         </button>
         <button
           v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
@@ -160,6 +163,16 @@
         <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
         <div class="hs-item-acts">
           <button
+            v-if="serviceMode === 'TRADE' && item.price > 0"
+            type="button"
+            class="hs-mini"
+            :aria-pressed="!!quote"
+            :disabled="busy"
+            @click="openQty(item, 'SELL')"
+          >
+            {{ saleLabel('direct') }}
+          </button>
+          <button
             v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
             type="button"
             class="hs-mini"
@@ -178,7 +191,10 @@
             {{ $t(modeLabel('TRADE')) }}
           </button>
         </div>
-        <p v-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
+        <p v-if="serviceMode === 'TRADE'" class="hs-item-buff">{{ saleLabel('offer') }}</p>
+        <p v-if="shownMode === 'TRADE'" class="hs-item-buff">
+          {{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}
+        </p>
         <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
           <template v-if="qtyPanel.mode === 'CONVERT'">
             <label class="hs-recipe-line">
@@ -202,8 +218,11 @@
           <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
             {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
           </p>
+          <p v-if="quote" class="hs-item-buff" aria-live="polite">
+            {{ saleLabel('total', { name: item.name, qty: quote.count, coins: quote.coins, left: quote.left }) }}
+          </p>
           <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
-            {{ $t(modeLabel(qtyPanel.mode)) }}
+            {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
           </button>
           <button
             v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
@@ -246,14 +265,32 @@
 <script setup>
 // 物品页:赶集 + 背包分组。卖/用都开数量选择器;随身行囊在装备页。
 import QtyPicker from '@/components/games/QtyPicker.vue'
+import { directSale } from './directSale'
 
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FindRedemption from './FindRedemption.vue'
-const { t } = useI18n()
+const { t } = useI18n({ useScope: 'global' })
+const { t: saleLabel } = useI18n({
+  useScope: 'local',
+  messages: {
+    'zh-CN': {
+      direct: '直接卖出',
+      offer: '直售立即到账，不占工作位。议价需要时间，成交价会有高低。',
+      total: '卖出 {name} ×{qty}，预计到账 {coins} 铜板，剩余 {left} 件。',
+      submit: '确认卖出 {qty} 件',
+    },
+    en: {
+      direct: 'Sell now',
+      offer: 'Sell now without using a work slot, or spend time bargaining for a variable price.',
+      total: 'Sell {qty} × {name} for about {coins} coins. Keep {left}.',
+      submit: 'Confirm sale of {qty}',
+    },
+  },
+})
 const selected = ref('')
 // 换物/换钱选中物品就弹详情弹窗;页内只留虚线选物区和空闲提示卡
 const serviceOpen = ref(false)
@@ -278,6 +315,7 @@ const props = defineProps({
   qtyValue: null,
   serviceMode: { type: String, default: '' },
   serviceArt: String,
+  initialSale: Object,
   serviceEtaText: Function,
   serviceTool: { type: Object, default: null },
   toolRows: { type: Array, default: () => [] },
@@ -297,6 +335,21 @@ const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
 const item = computed(
   () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
 )
+const quote = computed(() =>
+  props.qtyPanel?.mode === 'SELL' && props.qtyPanel.code === item.value?.code
+    ? directSale(item.value, props.marketOrders, props.qtyValue)
+    : null,
+)
+onMounted(() => {
+  const sale = props.initialSale
+  if (props.serviceMode !== 'TRADE' || !sale || !(sale.qty > 0)) return
+  const row = rows.value.find((row) => row.code === sale.code)
+  const order = directSale(row, props.marketOrders, sale.qty)
+  if (!order) return
+  pickService(row.code)
+  props.openQty(row, 'SELL')
+  emit('update:qtyValue', order.count)
+})
 const pickCount = computed(() => rows.value.length)
 const swapOffer = computed(() =>
   props.qtyPanel?.mode === 'CONVERT'
@@ -361,7 +414,7 @@ function pickOwned(row) {
   emit('inspect', row.code)
 }
 
-const shownMode = computed(() => props.serviceMode || (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : ''))
+const shownMode = computed(() => (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : props.serviceMode))
 const modeLabel = (mode) =>
   ({
     SELL: 'games.homestead.sell',

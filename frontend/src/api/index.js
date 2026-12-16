@@ -514,12 +514,12 @@ export const homesteadApi = {
   assignApprentice: (skill, action, opId) =>
     request.post('/game/homestead/apprentice/assign', null, { ...homesteadOp(opId), params: { skill, action } }),
   gearQuote: (gearCode, selections) => request.post('/game/homestead/gear/quote', { gearCode, selections }),
-  toolQuote: (toolCode, selections) => request.post('/game/homestead/tool/quote', { toolCode, selections }),
+  toolQuote: (toolCode, selections, replace) => request.post('/game/homestead/tool/quote', { toolCode, selections, replace }),
   gearStance: (gearId, stance, opId) => request.post('/game/homestead/gear/stance', { gearId, stance }, homesteadOp(opId)),
   redeemFind: (token, target, opId, queued) =>
     request.post('/game/homestead/service-find/redeem', null, { ...homesteadOp(opId), params: { token, target, queued: !!queued } }),
-  tool: (toolCode, opId, expectedTier, useFind, queued, selections) =>
-    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind, selections }, homesteadQueued(opId, queued)),
+  tool: (toolCode, opId, expectedTier, useFind, queued, selections, replace) =>
+    request.post('/game/homestead/tool', { toolCode, expectedTier, useFind, selections, replace }, homesteadQueued(opId, queued)),
   // 装备按「实例 id」操作:制造出实例后可强化/分解/锁定/重铸,穿戴 gearId 留空即脱下该部位
   researchGear: (tier, opId) => request.post('/game/homestead/gear/progression', null, { ...homesteadOp(opId), params: { tier } }),
   // 传承料 feedIds 可不传:服务端按「强化最低 → id 最小」自动挑同部位上一档打造装

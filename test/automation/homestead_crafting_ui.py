@@ -12,25 +12,71 @@ def verify(base=None):
         open_recipe = page.get_by_role("button", name="开锋刀", exact=False)
         open_recipe.first.click(timeout=300_000)
         dialog = page.get_by_role("dialog")
-        structure = dialog.get_by_label("结构辅材")
-        process = dialog.get_by_label("工艺辅材")
-        structure.select_option("WOOD_A")
-        process.select_option("STONE_C")
-        expect(structure).to_have_value("")
-        expect(process).to_have_value("STONE_C")
+        wood = dialog.get_by_role("button", name="白蜡木")
+        stone = dialog.get_by_role("button", name="石英")
+        wood.click()
+        expect(wood).to_have_attribute("aria-pressed", "true")
+        stone.click()
+        expect(wood).to_have_attribute("aria-pressed", "false")
+        expect(stone).to_have_attribute("aria-pressed", "true")
         assert page.evaluate("fixtureCalls.filter(x => x[0]==='quote').at(-1)[2]") == {"process": "STONE_C"}
+        dialog.get_by_role("button", name="基础做法").click()
+        expect(stone).to_have_attribute("aria-pressed", "false")
         page.evaluate("fixture.tier=4")
         open_recipe.first.click()
-        structure.select_option("WOOD_A")
-        process.select_option("WOOD_A")
-        expect(structure).to_have_value("WOOD_A")
-        expect(process).to_have_value("WOOD_A")
+        stone.click()
+        wood.click()
+        expect(wood).to_have_attribute("aria-pressed", "true")
+        expect(stone).to_have_attribute("aria-pressed", "false")
         dialog.locator('input[type="number"]').fill("2")
+        expect(dialog.locator(".craft-costs")).to_contain_text("10 / 6")
+        expect(dialog.locator(".craft-costs")).to_contain_text("3 / 2")
+        expect(dialog.get_by_text("同阶换料")).to_have_count(0)
         dialog.get_by_role("button", name="加入队列").click()
         assert page.evaluate("fixtureCalls.find(x => x[0]==='craft')") == [
-            "craft", "OPEN", False, 2, True, {"structure": "WOOD_A", "process": "WOOD_A"},
+            "craft", "OPEN", False, 2, True, {"structure": "WOOD_A"},
         ]
-        print("PASS CraftSelection and WorkshopPane: low/high tiers, quote and queued batch")
+        print("PASS CraftSelection and WorkshopPane: single additive, main material and queued batch totals")
+
+        page.set_viewport_size({"width": 360, "height": 800})
+        open_tool = page.get_by_role("button", name="拾柴斧", exact=False)
+        open_tool.first.click()
+        dialog.get_by_role("button", name="同阶换料").click()
+        expect(dialog.get_by_text("这件工具已经用了这种辅材", exact=False)).to_be_visible()
+        expect(dialog.locator("button.hs-card-go")).to_be_disabled()
+        jade = dialog.get_by_role("button", name="青玉")
+        jade.click()
+        expect(jade).to_have_attribute("aria-pressed", "true")
+        expect(dialog.locator(".craft-costs")).to_contain_text("5 / 4")
+        dialog.get_by_label("辅材阶位").select_option("STONE_C")
+        expect(stone).to_have_attribute("aria-pressed", "true")
+        dialog.locator("button.hs-card-go").click()
+        dialog.get_by_role("button", name="取消", exact=True).click()
+        assert not page.evaluate("fixtureCalls.some(x=>x[0]==='tool')")
+        dialog.get_by_role("button", name="加入队列").click()
+        dialog.get_by_role("button", name="确认换料并排队", exact=True).click()
+        assert page.evaluate("fixtureCalls.filter(x=>x[0]==='tool').at(-1)") == [
+            "tool", "T_WOOD", False, True, {"process":"STONE_C"}, True,
+        ]
+
+        page.evaluate("fixture.tier=9")
+        open_tool.first.click()
+        expect(dialog.get_by_text("保留 T9", exact=False)).to_be_visible()
+        jade.click()
+        dialog.locator("button.hs-card-go").click()
+        dialog.get_by_role("button", name="确认换料", exact=True).click()
+        assert page.evaluate("fixtureCalls.filter(x=>x[0]==='tool').at(-1)") == [
+            "tool", "T_WOOD", False, False, {"process":"STONE_C4"}, True,
+        ]
+        page.evaluate("fixture.legacy=true")
+        open_tool.first.click()
+        expect(wood).to_have_attribute("aria-pressed", "true")
+        dialog.locator("button.hs-card-go").click()
+        dialog.get_by_role("button", name="确认换料", exact=True).click()
+        assert page.evaluate("fixtureCalls.filter(x=>x[0]==='tool').at(-1)") == [
+            "tool", "T_WOOD", False, False, {"structure":"WOOD_A"}, True,
+        ]
+        print("PASS Tools: reject same material, choose lower tier, cancel, queue and replace at max tier")
 
         page.evaluate("fixture.kind='book'")
         recipe = page.locator("select").filter(has=page.locator('option[value="BP_OPEN"]'))

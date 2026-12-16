@@ -78,6 +78,9 @@
       <div v-else class="report-detail">
         <div v-for="row in pageRewards" :key="row.key" class="report-reward">
           <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">{{ row.name }}</button>
+          <button v-else-if="row.blueprint" type="button" class="hs-mini" @click="$emit('blueprint', row.blueprint)">
+            {{ row.name }} ↗
+          </button>
           <span v-else><PlaceArt v-if="row.profession" :code="row.profession" :size="18" /> {{ row.name }}</span>
           <strong>{{ row.value }}</strong>
         </div>
@@ -116,7 +119,7 @@ const props = defineProps({
   regionName: { type: Function, required: true },
   styleName: { type: Function, required: true },
 })
-defineEmits(['inspect', 'trail'])
+defineEmits(['inspect', 'trail', 'blueprint'])
 const { locale, t } = useI18n()
 const { describe, summary } = useWildBattle()
 const selection = ref('')
@@ -156,6 +159,7 @@ const rewards = computed(() => {
     ...(result.gear ? [{ key: 'gear', name: props.gearName(result.gear), value: '×1' }] : []),
     ...(result.blueprints || []).map((code) => ({
       key: code,
+      blueprint: code,
       name: t('games.homestead.remake.learnedPattern', { name: props.gearName(code.replace(/^BP_/, '')) || code }),
       value: '',
     })),

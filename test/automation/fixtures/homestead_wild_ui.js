@@ -22,6 +22,30 @@ const foes = [
   '漏沙偶',
   '逆辰司天仪',
 ]
+// Simulate the server's first two stops. Only the server response advances the route.
+function trek(id, open = false, stage = 0, risks = 0) {
+  const tier = [1, 4, 7, 9][id]
+  const fee = [2, 80, 245, 405][id]
+  return {
+    open,
+    stage,
+    risks,
+    completed: 0,
+    care: 'P2_WOOD_T' + tier + '_CARE_ITEM',
+    safe: {
+      foe: id * 4 + (stage ? 1 : 0),
+      strength: stage ? 120 : 110,
+      fee,
+      cost: { [stage ? 'P2_WOOD_T' + tier + '_FIELD_ITEM' : 'P2_FOOD_T' + tier + '_1']: 1 },
+    },
+    bold: {
+      foe: id * 4 + (stage ? 0 : 1),
+      strength: stage ? 155 : 145,
+      fee,
+      cost: { [stage ? 'P2_STONE_T' + tier + '_FIELD_ITEM' : 'P2_DRINK_T' + tier + '_1']: 1 },
+    },
+  }
+}
 const maps = ['风铃竹海', '瓷火窑', '沉月水市', '失时星台'].map((name, id) => ({
   id,
   name,
@@ -34,6 +58,7 @@ const maps = ['风铃竹海', '瓷火窑', '沉月水市', '失时星台'].map((
   riskEn: 'Cut through the grove',
   cleared: '孩子第一次听见自己的风铃。',
   clearedEn: 'A child below hears her bell for the first time.',
+  trek: trek(id),
   clearsA: 0,
   clearsB: 0,
   scouts: id === 0 ? 2 : 0,
@@ -102,10 +127,26 @@ async function visit(data) {
     style.stock += 3
   }
   if (data.action === 'REFINE') demo.inventory['WILD_DROP_' + data.target]--
+  if (data.action === 'TREK') {
+    const map = wild.maps[Number(data.target)]
+    if (!map.trek.open || map.trek.stage !== 0 || !['A', 'B'].includes(data.branch)) throw Error('Invalid trek')
+    const bold = data.branch === 'B'
+    const leg = bold ? map.trek.bold : map.trek.safe
+    const [[code, qty]] = Object.entries(leg.cost)
+    if ((demo.inventory[code] || 0) < qty || demo.coins < leg.fee) throw Error('Missing supplies')
+    demo.inventory[code] -= qty
+    demo.coins -= leg.fee
+    demo.seq++
+    if (data.meal) style.stock--
+    map.scouts = Math.max(0, map.scouts - 1)
+    map.trek = trek(map.id, true, 1, Number(bold))
+    return { wild: copy(), battleReport: { id: 6, region: 'WILD_' + map.id + '_' + data.branch + '_TREK' } }
+  }
   if (data.action === 'FIGHT') {
     demo.seq++
     const map = wild.maps[Number(data.target)]
     map['clears' + data.branch]++
+    map.trek.open = true
     map.blueprints[data.branch === 'A' ? 0 : 1].learned = true
     map.scouts = Math.max(0, map.scouts - 1)
     if (data.meal) style.stock--
@@ -126,6 +167,9 @@ const names = {
   SMALL_TIMBER: '小径原木',
   P2_DRINK_T1_1: '野莓饮',
   P2_FOOD_T1_1: '葱花饼',
+  P2_WOOD_T1_FIELD_ITEM: '引火炊具包',
+  P2_STONE_T1_FIELD_ITEM: '营地护石包',
+  P2_WOOD_T1_CARE_ITEM: '护木楔包',
   WILD_GEAR_0: '铃纹护腕',
   WILD_GEAR_1: '翠竹手环',
   WILD_GEAR_2: '鹿角坠',

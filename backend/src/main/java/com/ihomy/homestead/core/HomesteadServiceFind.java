@@ -52,7 +52,7 @@ public enum HomesteadServiceFind {
                 String material = changed.get(i).item();
                 ItemDef def = content.item(material);
                 if (this == SALVAGE && tier >= 2 && i > 0 && TOOL_COMPONENTS.contains(material)
-                        || this == ENHANCE && def != null && def.protectionMaterial() && !STRUCTURAL.contains(material)) {
+                        || this == ENHANCE && i > 0 && def != null && def.protectionMaterial() && !STRUCTURAL.contains(material)) {
                     found = i;
                     break;
                 }

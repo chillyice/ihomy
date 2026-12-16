@@ -11,16 +11,18 @@ const { tools } = JSON.parse(readFileSync(new URL('tools.json', dir), 'utf8'))
 const added = { T_STARGAZING: 'T_CONVERT', T_GEMCUTTING: 'T_ENHANCE' }
 const catalog = [...tools, ...Object.entries(added).map(([code, base]) => ({ code, steps: tools.find((t) => t.code === base).steps }))]
 
-it('gives each tool and tier distinct parts, even without color or tier metadata', async () => {
+it('uses a distinct bitmap frame for every tier of all work tools', async () => {
   const seen = new Map()
   for (const { code, steps } of catalog) {
     expect(isTieredTool(code)).toBe(true)
     for (let tier = 0; tier <= steps.length; tier++) {
       const html = await renderToString(h(ToolArt, { code, tier }))
-      const geometry = html.match(/ (?:d|cx|cy|rx|ry|transform)="[^"]*"/g)?.join(' ')
-      expect(geometry).toBeTruthy()
-      expect.soft(seen.get(geometry), code + ' T' + tier).toBeUndefined()
-      seen.set(geometry, code + ' T' + tier)
+      expect(html).not.toContain('<svg')
+      expect(html).toContain('.webp')
+      const frame = html.match(/style="([^"]+)"/)?.[1]
+      expect(frame).toContain('background-position')
+      expect.soft(seen.get(frame), code + ' T' + tier).toBeUndefined()
+      seen.set(frame, code + ' T' + tier)
     }
   }
 })
@@ -44,7 +46,6 @@ it('reads the current tool and honors an explicit tier, including an unowned pre
   const html = await renderToString(app)
   expect(html.match(/data-tier="[0-9]"/g)).toEqual(['data-tier="5"', 'data-tier="0"', 'data-tier="9"'])
   expect(toolsWithTier.value[0].tier).toBe(5)
-  const ids = html.match(/ id="tool-[^"]+"/g)
-  expect(new Set(ids).size).toBe(ids.length)
+  expect(await renderToString(h(ToolArt, { code, tier: 9, crowned: true }))).toContain('tool-crown')
   expect(isTieredTool('OFF_GATHER')).toBe(false)
 })

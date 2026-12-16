@@ -30,6 +30,66 @@ public final class HomesteadWild {
         public String clearKey(String branch) { return code(branch) + "_CLEAR"; }
     }
 
+    /** 五站远行按地图独立存进度。每次仅结算一站，补给、铜板和战斗序号由同一个存档锁保护。 */
+    public record Leg(int foe, int fee, int strength, Map<String, Long> cost) {}
+    public record Trek(boolean open, int stage, int risks, int completed, String care, Leg safe, Leg bold) {
+        public Leg leg(String branch) {
+            require("A".equals(branch) || "B".equals(branch), "请选择一条岔路");
+            return "A".equals(branch) ? safe : bold;
+        }
+    }
+
+    private static String trekKey(Route route) { return "WILD_TREK_" + route.id() + "_"; }
+
+    public static Trek trek(Route route, Map<String, Integer> progress) {
+        String key = trekKey(route);
+        int stage = progress.getOrDefault(key + "STAGE", 0);
+        boolean open = progress.getOrDefault(route.clearKey("A"), 0) > 0 || progress.getOrDefault(route.clearKey("B"), 0) > 0;
+        return new Trek(open, stage, progress.getOrDefault(key + "RISK", 0), progress.getOrDefault(key + "DONE", 0), "P2_WOOD_T" + route.tier() + "_CARE_ITEM", leg(route, stage, false), leg(route, stage, true));
+    }
+
+    private static Leg leg(Route route, int stage, boolean bold) {
+        int base = 4 * route.id();
+        int foe = base + switch (stage) {
+            case 0 -> bold ? 1 : 0;
+            case 1 -> bold ? 0 : 1;
+            case 2 -> 2;
+            case 3 -> bold ? 2 : 0;
+            default -> 3;
+        };
+        String tier = "_T" + route.tier();
+        String item = switch (stage) {
+            case 0, 4 -> (bold ? "DRINK" : "FOOD") + tier + "_1";
+            case 1 -> (bold ? "STONE" : "WOOD") + tier + "_FIELD_ITEM";
+            case 2 -> (bold ? "RANCH" : "FORAGE") + tier + "_FIELD_ITEM";
+            default -> (bold ? "FARM" : "FISHING") + tier + "_FIELD_ITEM";
+        };
+        return new Leg(foe, (route.fee() + 2) / 3, 110 + stage * 10 + (bold ? 35 : 0),
+                Map.of("P2_" + item, stage == 4 ? 3L : 1L));
+    }
+
+    public static void finishLeg(Route route, String branch, Map<String, Integer> progress, Map<String, Long> loot) {
+        Trek trek = trek(route, progress);
+        require(trek.open(), "先走通本地一条奇境路线");
+        Leg leg = trek.leg(branch);
+        String key = trekKey(route);
+        boolean bold = "B".equals(branch);
+        int risks = trek.risks() + (bold ? 1 : 0);
+        progress.merge("WILD_WINS_" + leg.foe(), 1, Math::addExact);
+        loot.merge(drop(leg.foe()), bold ? 2L : 1L, Long::sum);
+        if (trek.stage() < 4) {
+            progress.put(key + "STAGE", trek.stage() + 1);
+            progress.put(key + "RISK", risks);
+            return;
+        }
+        progress.remove(key + "STAGE");
+        progress.remove(key + "RISK");
+        progress.merge(key + "DONE", 1, Math::addExact);
+        // 五站都计入结局，防止只在最后一站换路领取冒险奖励。
+        if (risks >= 3) loot.merge(drop(leg.foe()), 3L, Long::sum);
+        else loot.merge(trek.care(), 3L, Long::sum);
+    }
+
     public static final List<Route> ROUTES = List.of(
             new Route(0, 1, 5, 32_000, 15_000, "风铃竹海", "Chimewood",
                     "村里的风铃一夜失声。跟着竹梢上逆风摇动的红绳，去找给山谷报晓的鹿。",
@@ -199,10 +259,14 @@ public final class HomesteadWild {
 
     /** 战前面板与实战共用相同的生命、输出和招式。 */
     public static HomesteadDuel.Foe opponent(HomesteadContent content, int id) {
+        return opponent(content, id, 100);
+    }
+
+    public static HomesteadDuel.Foe opponent(HomesteadContent content, int id, int strength) {
         var area = route(id / 4);
         var target = content.wilds().enemy(id);
         var slots = content.wilds().skills(id).stream().map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
-        return new HomesteadDuel.Foe(target.battle(), id % 4 == 3, slots, 10000, area.hpBp(), area.attackBp(),
+        return new HomesteadDuel.Foe(target.battle(), id % 4 == 3, slots, 10000, area.hpBp() * strength / 100, area.attackBp() * strength / 100,
                 HomesteadFormation.CENTER, target.code());
     }
 
@@ -234,6 +298,7 @@ public final class HomesteadWild {
             var view = new LinkedHashMap<String, Object>();
             view.put("id", route.id());
             view.put("fee", route.fee());
+            view.put("trek", trek(route, progress));
             view.put("name", route.name());
             view.put("nameEn", route.nameEn());
             view.put("story", route.story());

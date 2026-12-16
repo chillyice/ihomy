@@ -17,6 +17,10 @@ const routes = [
   desc: '灯影在水面碎成一片，赶在潮头掠过滩涂前把河灯捞回来。',
   descEn: 'Follow the drifting lanterns before the tide rises.',
   finished: 0,
+  order: route.code === 'REEDS' ? {
+    steps: 5, quantity: 6, tickets: 4, completed: 0, active: false, delivered: false, provisioned: false,
+    cost: { PINE_TWIG: 5, P2_FOOD_T1_1: 2, P2_DRINK_T1_1: 1 },
+  } : null,
   cost: { PINE_TWIG: 5 },
   item: 'STREAM_FISH',
   reward: { MINT: 1 },
@@ -44,7 +48,7 @@ const voyage = { routes, crew, pages: [page], remaining: 3, limit: 3, stages: 0,
 const state = reactive({ voyage, busy: false, inventory: { PINE_TWIG: 4 } })
 const calls = []
 const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh, en } })
-const names = { PINE_TWIG: ['松枝', 'Pine twig'], MINT: ['薄荷', 'Mint'], STREAM_FISH: ['溪鱼', 'Fish'] }
+const names = { P2_FOOD_T1_1: ['豆面饼','Bean Griddle Cake'], P2_DRINK_T1_1:['野莓饮','Wild Berry Drink'], SMALL_TIMBER: ['小径原木', 'Trail timber'], PINE_TWIG: ['松枝', 'Pine twig'], MINT: ['薄荷', 'Mint'], STREAM_FISH: ['溪鱼', 'Fish'] }
 const itemName = (code) => names[code][i18n.global.locale.value === 'en' ? 1 : 0]
 const places = crew.map(({code, name, nameEn}, index) => ({
   skill: code, resident: name, residentEn: nameEn, level: 0,
@@ -66,12 +70,15 @@ homesteadApi.river = async () => river
 const app = createApp({
   render: () => state.guide ? h(RiverPane, {
     itemName, inventory: state.inventory, textMode: state.textMode, busy: state.busy,
+    key:state.key, initialFocus:state.focus,
+    onRemember: focus=>{state.remembered=focus},
     skillName: (code) => code, onChain: (code) => calls.push(code),
     visitRiver: async (payload) => { calls.push(payload) },
   }) : h(RiverVoyage, {
     ...state,
     itemName,
     onInspect: (item) => calls.push(item),
+    onChain: (item) => calls.push(['chain',item]),
     onAct: (payload) => calls.push(payload),
   }),
 })

@@ -24,16 +24,20 @@ it('每处场地只落一次，全部摆件挂到同一门手艺，寻址点留�
 })
 
 const material = (item, qty) => ({ item, qty })
-const action = (code, item, inputs = [], skill = 'COOKING') => ({ code, skill, level: 1, yields: [{ item }], inputs })
+const action = (code, item, inputs = [], skill = 'COOKING') => ({ code, skill, level: 1, yields: [material(item, 1)], inputs })
 function start() {
   return {
     content: {
       actions: [
-        action('G2_WOOD_T1_ALL', 'BOTH', [], 'WOOD'),
+        {
+          ...action('G2_WOOD_T1_ALL', '', [], 'WOOD'),
+          yields: [material('TIMBER', 1), material('PINE_TWIG', 1), material('MULBERRY_BRANCH', 1)],
+        },
+        { ...action('G2_FARM_T1_ALL', '', [], 'FARM'), yields: [material('BEAN', 1), material('PEA', 1)] },
         action('twig', 'PINE_TWIG', [], 'WOOD'),
         action('beans', 'BEAN', [], 'FARM'),
         action('peas', 'PEA', [], 'FARM'),
-        action('P2_FOOD_T1_PREP', 'FLOUR', [material('BEAN', 2)]),
+        { ...action('P2_FOOD_T1_PREP', 'FLOUR', [material('BEAN', 2)]), yields: [material('FLOUR', 4)] },
         action('P2_FOOD_T1_FINISH_1', 'BREAD', [material('FLOUR', 2), material('PEA', 1)]),
       ],
       tools: [{ code: 'T_WOOD', steps: [{ coins: 60, materials: [material('TIMBER', 20), material('PINE_TWIG', 10)] }] }],
@@ -43,52 +47,105 @@ function start() {
     toolRows: [{ code: 'T_WOOD', tier: 0, craftSkill: 'CRAFT' }],
     buildingRows: [{ code: 'LUMBER_YARD', group: 'YARD', level: 0, materials: [material('PINE_TWIG', 40)] }],
     victories: 0,
-    riverRevision: 0,
-    trailRevision: 0,
+    ferryStarted: false,
+    trailDelivered: false,
     campaign: { bossKills: 0 },
   }
 }
 function next(state) {
   return journeyStages(state)
     .flatMap((stage) => stage.goals)
-    .find((goal) => !goal.done)
+    .find((goal) => !goal.done && !goal.optional)
 }
 describe('从存档接续历程', () => {
   it('两样全缺先去同采，够了直达木作，缺钱改去交易', () => {
     const state = start()
-    expect(next(state).code).toBe('G2_WOOD_T1_ALL')
+    expect(next(state).next).toMatchObject({ code: 'G2_WOOD_T1_ALL', runs: 20 })
     state.inventory.TIMBER = 20
-    expect(next(state).code).toBe('twig')
+    expect(next(state).next.code).toBe('twig')
     state.inventory.PINE_TWIG = 10
     expect(next(state)).toMatchObject({ craft: 'CRAFT', tool: 'T_WOOD' })
     state.coins = 20
-    expect(next(state).next).toEqual({ name: 'trade', pane: 'TRADE', done: false })
+    expect(next(state).next).toMatchObject({ name: 'trade', pane: 'TRADE', gap: 40 })
   })
-  it('开工后进入备饭，豆粉、豌豆和成品分别导向正确的工序', () => {
+  it('开工后可直接首战，选做备饭从田作同采到灶台两道工序', () => {
     const state = start()
     state.toolRows[0].tier = 1
-    expect(next(state)).toMatchObject({ name: 'yard', need: material('PINE_TWIG', 40) })
+    expect(next(state)).toMatchObject({ name: 'equip', hand: true })
+    state.toolRows[0].wornSlot = 'WEAPON'
+    expect(next(state).next).toMatchObject({ name: 'timber', need: material('PINE_TWIG', 40) })
     state.buildingRows[0].phaseText = '在建'
-    expect(next(state).code).toBe('beans')
+    const meal = () => journeyStages(state)[1].goals[1]
+    expect(next(state).name).toBe('fight')
+    expect(meal().optional).toBe(true)
+    expect(meal()).toMatchObject({ code: 'G2_FARM_T1_ALL', runs: 2 })
     state.inventory.BEAN = 2
-    expect(next(state).code).toBe('P2_FOOD_T1_PREP')
-    state.inventory.FLOUR = 2
-    expect(next(state).code).toBe('peas')
+    expect(meal().code).toBe('peas')
     state.inventory.PEA = 1
-    expect(next(state).code).toBe('P2_FOOD_T1_FINISH_1')
+    expect(meal().code).toBe('P2_FOOD_T1_PREP')
+    state.inventory.FLOUR = 2
+    expect(meal().code).toBe('P2_FOOD_T1_FINISH_1')
     state.inventory.BREAD = 1
     expect(next(state).name).toBe('fight')
+  })
+  it('身无分文时只推荐够用的桑枝，赶集溢价按额度拆算', () => {
+    const s = start()
+    s.coins = 0
+    s.content.items = [{ code: 'MULBERRY_BRANCH', sellPrice: 3 }]
+    s.inventory = { TIMBER: 20, PINE_TWIG: 10, MULBERRY_BRANCH: 30 }
+    s.bagGroups = [{ rows: [{ code: 'MULBERRY_BRANCH', qty: 30, basePrice: 3, price: 3, sellBonusBp: 0 }] }]
+    expect(next(s).next.sale.qty).toBe(20)
+    s.marketOrders = [{ code: 'MULBERRY_BRANCH', price: 6, remaining: 5 }]
+    expect(next(s).next.sale.qty).toBe(15)
+  })
+  it('带回首胜秘籍后先上阵，首章图样接到采撷、制腕箍、穿戴与免费单挑，能打赢再筹门票', () => {
+    const s = start()
+    s.toolRows[0].tier = 1
+    s.buildingRows[0].level = 1
+    Object.assign(s, { victories: 1, ferryStarted: true, trailDelivered: true, trailWood: true, power: 0, coins: 0 })
+    s.combatSkills = { schools: [{ skills: [{ code: 'COMMON_STRIKE', bookQty: 1 }] }], order: [] }
+    s.content.equipment = [
+      { code: 'TRAIL_WOOD_A', slot: 'WRIST', craftSkill: 'CRAFT', craft: { coins: 15, materials: [material('FLAX', 2)] } },
+    ]
+    s.content.actions.push({ ...action('flax', 'FLAX', [], 'FORAGE'), yields: [material('FLAX', 2)] })
+    s.content.monsters = [
+      { code: 'rabbit', battle: { power: 4 } },
+      { code: 'wolf', battle: { power: 175 } },
+    ]
+    s.content.dungeons = [{ boss: 'boss1', monsters: ['rabbit', 'wolf'], tier: 1 }]
+    s.content.items = [{ code: 'MULBERRY_BRANCH', sellPrice: 3 }]
+    s.inventory.MULBERRY_BRANCH = 15
+    s.bagGroups = [{ rows: [{ code: 'MULBERRY_BRANCH', qty: 15, basePrice: 3, price: 3, sellBonusBp: 0 }] }]
+    expect(next(s).name).toBe('learn')
+    s.combatSkills.order.push('COMMON_STRIKE')
+    expect(next(s).next).toMatchObject({ name: 'cuffSupply', code: 'flax', runs: 1 })
+    s.inventory.FLAX = 2
+    expect(next(s).next.sale.qty).toBe(5)
+    s.coins = 15
+    expect(next(s).next.tool).toBe('TRAIL_WOOD_A')
+    s.gearInstRows = [{ code: 'TRAIL_WOOD_A' }]
+    expect(next(s).next.slot).toBe('WRIST')
+    s.coins = 0
+    s.power = 5
+    expect(next(s).next).toMatchObject({ name: 'practice', target: 'wolf' })
+    s.campaign.reports = [{ won: true, target: 'wolf' }]
+    expect(next(s).next).toMatchObject({ name: 'ticket', sale: { qty: 5 } })
+    s.coins = 15
+    expect(next(s)).toMatchObject({ target: 'boss1', fee: 15 })
+    expect(next(s).next).toBeFalsy()
   })
   it('首胜后不因食物耗尽回退，保留玩家跳过的阶段，摆件满级不算场地满级', () => {
     const state = start()
     state.victories = 1
+    state.riverRevision = 99
+    state.trailRevision = 99
     state.toolRows[0].tier = 3
     state.buildingRows[0].level = 2
     state.buildingRows.push({ group: 'DECOR', maxed: true })
     expect(next(state).name).toBe('river')
-    state.riverRevision = 1
+    state.ferryStarted = true
     expect(next(state).name).toBe('trail')
-    state.trailRevision = 1
+    state.trailDelivered = true
     expect(next(state).name).toBe('boss')
     state.campaign.bossKills = 1
     expect(next(state).name).toBe('master')

@@ -15,11 +15,51 @@ import java.util.Map;
 import static com.ihomy.homestead.core.HomesteadVoyageAtlas.ROUTES;
 
 public final class HomesteadVoyage {
+    private static final String TRIP = "VOY_TRIP_";
+    private static final String ORDER = TRIP + "ORDER";
+    private static final String DELIVERED = TRIP + "DELIVERED";
+
+    public record Order(int steps, int quantity, int tickets, Map<String, Long> cost,
+                        int completed, boolean active, boolean delivered, boolean provisioned) {}
+
+    /** 承运在原航线中段插入两次靠泊。旧航次没有 ORDER 标记，途中更新也不会改写原来的航段。 */
+    private static Route commission(Route route) {
+        int tier = switch (route.code()) { case "REEDS" -> 1; case "KILN" -> 4; default -> 7; };
+        String food = "P2_FOOD_T" + tier + "_1";
+        String drink = "P2_DRINK_T" + tier + "_1";
+        var cost = new LinkedHashMap<>(route.cost());
+        cost.put(food, 2L);
+        cost.put(drink, 1L);
+        var scenes = new ArrayList<Scene>();
+        scenes.add(new Scene(new Copy("风歇渡", "Becalmed"),
+                new Copy("逆流把粮船困在了浅滩。岸上的纤夫愿意帮忙，但他们已经饿了一整夜。",
+                        "A grain barge is stuck in the shallows. The tow crew have worked all night without food."),
+                new Copy("等水涨，顺带一筐", "Wait for the tide"),
+                new Copy("趁回流拖船", "Tow against the current"),
+                new Copy("分饭，请纤夫搭把手", "Feed the tow crew"), food));
+        scenes.add(new Scene(new Copy("雾钟栈桥", "Fogbell Pier"),
+                new Copy("雾里传来两次钟声，盲眼的摆渡人能认出回声。他想用航道消息换一壶喝的。",
+                        "The ferryman can read the double echo in the fog. He offers directions in exchange for a drink."),
+                new Copy("沿栈桥摸索", "Follow the pier"),
+                new Copy("循钟声穿雾", "Run through the fog"),
+                new Copy("送饮问路", "Share a drink for directions"), drink));
+        scenes.addAll(route.downstream());
+        return new Route(route.code(), route.name(), route.description(), route.required(), route.capacity(), route.item(),
+                Map.copyOf(cost), route.reward(), route.departure(), route.forks(), scenes, route.pages());
+    }
+
+    private static Order order(Context ctx, Route base) {
+        var route = commission(base);
+        boolean active = ctx.value(ORDER) > 0 && ctx.value(TRIP + base.code()) > 0;
+        return new Order(route.steps(), base.capacity() - 1, base.capacity() - 3, route.cost(),
+                ctx.value("VOY_ORDERS_" + base.code()), active, active && ctx.value(DELIVERED) > 0,
+                active && ctx.value(TRIP + "AIDED") > 0);
+    }
+
     private static final int DAILY_LIMIT = 3;
     private static final int ARRIVED = 1;
     private static final int ASHORE = 2;
     private static final String SOLO = "SOLO";
-    private static final String TRIP = "VOY_TRIP_";
     private static final String CARGO = TRIP + "CARGO";
     private static final String CLOSED = TRIP + "CLOSED";
     private static final String STEP = TRIP + "STEP";
@@ -34,7 +74,7 @@ public final class HomesteadVoyage {
 
     public record RouteView(String code, String name, String nameEn, String desc, String descEn,
                             int steps, int required, int finished, String item, Map<String, Long> cost,
-                            Map<String, Long> reward) {}
+                            Map<String, Long> reward, Order order) {}
     public record Crew(String code, String name, String nameEn, String desc, String descEn, int level) {}
     public record JournalPage(String code, String route, String name, String nameEn, String hint, String hintEn,
                               boolean unlocked, String text, String textEn) {}
@@ -62,7 +102,7 @@ public final class HomesteadVoyage {
         result.put("stages", stages(ctx));
         result.put("routes", ROUTES.stream().map(route -> new RouteView(route.code(), route.name().zh(), route.name().en(),
                 route.description().zh(), route.description().en(), route.steps(), route.required(),
-                ctx.value(FINISHED + "_" + route.code()), route.item(), route.cost(), route.reward())).toList());
+                ctx.value(FINISHED + "_" + route.code()), route.item(), route.cost(), route.reward(), order(ctx, route))).toList());
         result.put("crew", HomesteadRiverside.places().stream().map(place -> crew(ctx, place)).toList());
         result.put("pages", pages(ctx));
         Route route = currentRoute(ctx);
@@ -118,7 +158,8 @@ public final class HomesteadVoyage {
     }
 
     private static Route currentRoute(Context ctx) {
-        return ROUTES.stream().filter(route -> ctx.value(TRIP + route.code()) > 0).findFirst().orElse(null);
+        return ROUTES.stream().filter(route -> ctx.value(TRIP + route.code()) > 0)
+                .map(route -> ctx.value(ORDER) > 0 ? commission(route) : route).findFirst().orElse(null);
     }
 
     private static Companion companion(Context ctx) {
@@ -223,9 +264,14 @@ public final class HomesteadVoyage {
 
     private static Change sail(Context ctx, String target) {
         String[] parts = target.split(":", -1);
-        if (parts.length != 2) throw new IllegalArgumentException("请选择航线和同行人");
+        boolean order = parts.length == 3 && "ORDER".equals(parts[2]);
+        if (parts.length != 2 && !order) throw new IllegalArgumentException("请选择航线和同行人");
         Route route = ROUTES.stream().filter(row -> row.code().equals(parts[0])).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("没有这条航线"));
+        if (order) {
+            if (ctx.value(FINISHED + "_" + route.code()) == 0) throw new IllegalArgumentException("先完整走完这条航线再承运");
+            route = commission(route);
+        }
         if (route.required() > stages(ctx)) throw new IllegalArgumentException("请先修缮渡口");
         int used = usedToday(ctx);
         if (used >= DAILY_LIMIT) throw new IllegalArgumentException("今日航次已用完");
@@ -238,6 +284,7 @@ public final class HomesteadVoyage {
         }
         var progress = ctx.progress();
         progress.keySet().removeIf(key -> key.startsWith(TRIP));
+        if (order) progress.put(ORDER, 1);
         progress.put(TRIP + route.code(), 1);
         if (level > 0) progress.put(TRIP + parts[1], level);
         progress.put(STEP, 1);
@@ -258,6 +305,7 @@ public final class HomesteadVoyage {
         var progress = ctx.progress();
         progress.put(TRIP + "PICK_" + step, index);
         progress.put(TRIP + "DELTA_" + step, delta);
+        if (index == 2) progress.put(TRIP + "AIDED", 1);
         if (index == 2 && choice.cost().isEmpty()) progress.merge(TRIP + "HOSTED", 1, Integer::sum);
         if (missed) progress.put(TRIP + "MISS_" + step, 1);
         if (step == 1) progress.put(TRIP + "FORK", index);
@@ -271,6 +319,12 @@ public final class HomesteadVoyage {
         if (!missed && progress.putIfAbsent("VOY_PAGE_" + choice.page(), 1) == null) {
             progress.merge("VOY_PAGES", 1, Integer::sum);
             progress.put(TRIP + "PAGE", index + 1);
+        }
+        if (ctx.value(ORDER) > 0 && ctx.value(TRIP + "AIDED") > 0 && ctx.value(CARGO) >= route.capacity() - 1) {
+            progress.put(CARGO, ctx.value(CARGO) - (route.capacity() - 1));
+            progress.merge("FERRY_TICKETS", route.capacity() - 3, Math::addExact);
+            progress.merge("VOY_ORDERS_" + route.code(), 1, Math::addExact);
+            progress.put(DELIVERED, 1);
         }
         return new Change(choice.cost(), loot(ctx, route), "已抵达。" + line.text(), "Arrived. " + line.textEn());
     }

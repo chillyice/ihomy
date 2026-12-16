@@ -31,6 +31,30 @@ def verify(screenshots=None):
         page.add_style_tag(content="#app {display:block;width:100%;padding:10px;height:auto}.hs-shell{display:block;height:auto;overflow:auto}")
         page.locator(".cover img").evaluate("img=>img.decode()")
         check("trail-book")
+        page.set_viewport_size({"width": 390, "height": 850})
+        guide = page.locator(".next-step button")
+        page.evaluate("""const first=demo.view.lines[0].stages[0]
+              first.workHave=0; first.battleHave=0; demo.inventory.SMALL_TIMBER=0; demo.view.version++""")
+        expect(guide).to_contain_text("再完成 6 次拾柴")
+        check("trail-start")
+        guide.click()
+        assert last() == ["work", "WOOD"]
+        page.evaluate("demo.view.lines[0].stages[0].workHave=6;demo.view.version++")
+        expect(guide).to_contain_text("还差 3 点战功")
+        guide.click()
+        assert last() == ["hunt", "HUNT_RABBIT"]
+        page.evaluate("demo.view.lines[0].stages[0].battleHave=3;demo.view.version++")
+        expect(guide).to_contain_text("还缺小径原木 ×4")
+        guide.click()
+        assert last() == ["chain", "SMALL_TIMBER"]
+        page.evaluate("demo.inventory.SMALL_TIMBER=4;demo.view.version=1")
+        expect(guide).to_contain_text("核对交料")
+        guide.click()
+        expect(submit).to_be_focused()
+        assert last() == ["chain", "SMALL_TIMBER"]
+        page.evaluate("demo.focus={key:'fresh'}")
+        expect(submit).to_be_enabled()
+        page.set_viewport_size({"width": 840, "height": 1000})
         click("营地工事")
         sites = panel.locator(".camp article")
         expect(sites).to_have_count(4)
@@ -39,6 +63,12 @@ def verify(screenshots=None):
         assert last() == ["work", "TRADE"]
         sites.first.get_by_role("button", name="小径原木").click()
         assert last() == ["chain", "SMALL_TIMBER"]
+        sites.nth(2).get_by_role("button", name="小径原木").click()
+        assert page.evaluate("demo.remembered.skill") == "STARGAZING"
+        page.evaluate("""const f=demo.remembered;demo.focus={key:'site',initialSkill:f.skill,initialTab:f.tab}""")
+        expect(sites.first).to_contain_text("观星台")
+        page.evaluate("demo.focus={key:'first',initialTab:'camp'}")
+        expect(sites.first).to_contain_text("驿路货架")
         click("还缺 1 张")
         click("劳作 · 拾柴")
         assert last() == ["work", "WOOD"]
@@ -50,9 +80,13 @@ def verify(screenshots=None):
         assert last() == ["inspect", "P2_WOOD_T1_FIELD_ITEM"]
         click("第 3 章")
         expect(submit).to_be_disabled()
+        expect(panel.locator(".unlock-note")).to_contain_text("交付第 2 章")
+        expect(panel.locator(".targets button:disabled")).to_have_count(2)
+        expect(panel.locator(".next-step b")).to_contain_text("预览")
         click("逐风双环")
         assert last() == ["blueprint", "BP_TRAIL_WOOD_PAIR"]
-        click("第 1 章")
+        expect(guide).to_contain_text("接着读第 1 章")
+        guide.click()
         page.evaluate("demo.inventory.SMALL_TIMBER=3")
         expect(submit).to_be_disabled()
         page.evaluate("demo.inventory.SMALL_TIMBER=4")
@@ -64,6 +98,11 @@ def verify(screenshots=None):
         assert last() == ["blueprint", "BP_TRAIL_WOOD_A"]
         click("读下一章")
         expect(submit).to_be_disabled()
+        expect(panel.locator(".unlock-note")).to_have_count(0)
+        expect(panel.locator(".targets button:enabled")).to_have_count(2)
+        expect(guide).to_contain_text("再完成 12 次")
+        click("二阶引火炊具包")
+        assert last() == ["chain", "P2_WOOD_T2_FIELD_ITEM"]
 
         click("战前备物")
         expect(panel.locator(".tactic")).to_contain_text("第一次落空的普通攻击改为命中")
@@ -77,12 +116,22 @@ def verify(screenshots=None):
         expect(submit).to_contain_text("108")
         submit.click()
         assert last() == {"action": "TRAIL_PACK", "target": "WOOD_9", "quantity": 3, "version": 2}
+        click("战后研习")
+        expect(panel.locator(".study-prepare")).to_contain_text("先携带")
+        panel.locator(".study-prepare").click()
         click("仅首领波")
         assert last() == {"action": "TRAIL_EQUIP", "target": "WOOD", "quantity": 2, "version": 3}
         expect(page.locator(".status")).to_contain_text("仅首领波")
         check("trail-pack")
+        click("战后研习")
+        expect(panel.locator(".study-prepare")).to_contain_text("仅首领波生效")
+        panel.locator(".study-prepare").click()
         click("每波携带")
         expect(page.locator(".status")).to_contain_text("每波携带")
+        click("战后研习")
+        click("寻找草窠野兔")
+        assert last() == ["hunt", "HUNT_RABBIT"]
+        page.locator(".tabs button").nth(1).click()
         click("卸下")
         assert last()["target"] == "NONE"
         click("战后研习")
@@ -139,11 +188,17 @@ def verify(screenshots=None):
         page.locator(".tabs button").first.click()
         expect(page.locator(".cover img")).to_have_count(0)
         check("trail-text")
-        page.evaluate("demo.focus={key:'pack',initialSkill:'FARM',initialTab:'pack',initialTier:7}")
+        page.locator(".tabs button").nth(1).click()
+        page.locator(".lines button").last.click()
+        page.locator("select").select_option("7")
+        page.evaluate("""const f=demo.remembered;demo.focus={key:'pack',initialSkill:f.skill,initialTab:f.tab,initialTier:f.step}""")
         expect(page.locator("select")).to_have_value("7")
         expect(page.locator(".lines button[aria-pressed=true]")).to_contain_text("Farming")
         page.evaluate("demo.focus={key:'book',initialSkill:'WOOD',initialChapter:3}")
         expect(page.locator(".chapters button[aria-pressed=true]")).to_contain_text("Chapter 3")
+        expect(panel.locator(".unlock-note")).to_contain_text("chapter 2")
+        expect(panel.locator(".targets button:disabled")).to_have_count(2)
+        check("trail-preview")
         page.evaluate("delete demo.view.facilities;demo.focus={key:'legacy',initialTab:'camp'}")
         expect(page.locator(".tabs button[aria-pressed=true]")).to_contain_text("Trail journal")
         expect(panel.locator(".camp")).to_have_count(0)

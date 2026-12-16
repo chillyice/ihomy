@@ -42,7 +42,11 @@
           </button>
         </footer>
 
-        <p v-if="!bar.length" class="cs-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
+        <button v-if="suggested" type="button" class="hs-mini is-main" @click="openDetail(suggested.code)">
+          {{ explain(suggested.learned ? 'add' : 'read', { name: skillTitleOf(suggested.code) }) }}
+        </button>
+        <p v-if="dirty" role="status" class="cs-note">{{ explain('unsaved') }}</p>
+        <p v-else-if="!bar.length" class="cs-note">{{ $t('games.homestead.battle.defaultOrder') }}</p>
         <p v-else class="cs-note">{{ $t('games.homestead.battle.skillBoard.hint') }}</p>
       </section>
 
@@ -185,6 +189,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useBattleGuide } from './battleGuide'
 import ActionDialog from './ActionDialog.vue'
 import CombatSkillIcon from './CombatSkillIcon.vue'
 import {
@@ -213,6 +218,14 @@ const props = defineProps({
 const { t, locale } = useI18n()
 
 const schoolGroups = computed(() => skillLibrary(props.skills))
+const explain = useBattleGuide()
+const suggested = computed(() => {
+  const entries = schoolGroups.value.flatMap(([, list]) => list)
+  const readable = entries.filter((skill) => !skill.learned && skill.unlocked && skill.bookQty > 0)
+  if (readable.length) return readable.find((row) => row.code === 'COMMON_STRIKE') || readable[0]
+  if (!bar.value.length) return entries.find((skill) => skill.learned && skill.type !== 'PASSIVE')
+  return null
+})
 const isInUse = (one) => (one.type === 'PASSIVE' ? one.learned : bar.value.includes(one.code))
 const maxSlots = computed(() => props.skills?.maxSlots || MAX_SLOTS)
 const maxLevel = computed(() => props.skills?.maxLevel || 1)

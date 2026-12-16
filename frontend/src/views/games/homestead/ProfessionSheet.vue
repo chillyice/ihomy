@@ -1,7 +1,10 @@
 <template>
   <div class="prof-sheet">
     <button type="button" class="hs-filter-chip prof-trigger" @click="showSheet()">
-      <strong>{{ $t('games.homestead.professions.title') }}</strong>
+      <strong
+        >{{ $t('games.homestead.professions.title')
+        }}<template v-if="focusProfession && current"> · {{ $t('games.homestead.professions.' + current.code) }}</template></strong
+      >
       <span>{{ $t('games.homestead.professions.combatLevel', { n: professions.combatLevel }) }}</span>
     </button>
     <ActionDialog v-model="open" :title="$t('games.homestead.professions.combatLevel', { n: professions.combatLevel })">
@@ -54,17 +57,25 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
 import PlaceArt from './PlaceArt.vue'
 
-const props = defineProps({ professions: Object })
+const props = defineProps({ professions: Object, focusProfession: String })
 const { t } = useI18n()
 const open = ref(false)
 const view = ref('title')
-const views = computed(() => (props.professions.traits ? ['title', 'group', 'traits'] : ['title', 'group']))
+const traits = computed(() => props.professions.combatStats || props.professions.traits)
+const views = computed(() => (traits.value ? ['title', 'group', 'traits'] : ['title', 'group']))
 const chosen = ref('')
+watch(
+  () => props.focusProfession,
+  (code) => {
+    chosen.value = code || ''
+  },
+  { immediate: true },
+)
 const current = computed(() => props.professions.rows.find((row) => row.code === chosen.value) || props.professions.rows[0])
 const page = ref(1)
 const pageSize = 4
@@ -90,7 +101,7 @@ const secondary = [
   ['reflectBp', 'REFLECT'],
 ]
 function secondaryValue(key) {
-  const value = Number(props.professions.traits[key]) || 0
+  const value = Number(traits.value[key]) || 0
   if (key === 'mpRegenTenths') return t('games.homestead.combatTime.perSecond', { n: value / 10 })
   const raw = props.professions.weaponTraits?.[key === 'hitBonusBp' ? 'hitBp' : key] || 0
   return raw ? t('games.homestead.combatTime.fromWeapon', { total: value / 100, weapon: raw / 100 }) : value / 100 + '%'
@@ -105,7 +116,9 @@ function displayStat(key) {
 
 const stats = computed(() =>
   view.value === 'traits'
-    ? secondary.map(([code, label]) => ({ code, label: t('games.homestead.combatTime.' + label), value: secondaryValue(code) }))
+    ? secondary
+        .filter(([key]) => traits.value[key] != null)
+        .map(([code, label]) => ({ code, label: t('games.homestead.combatTime.' + label), value: secondaryValue(code) }))
     : derivedKeys.map((code) => ({ code, label: t('games.homestead.professions.stats.' + code), value: displayStat(code) })),
 )
 </script>

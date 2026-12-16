@@ -13,6 +13,8 @@ public class HomesteadGearDTO {
     @Size(max = 24, message = "装备编码过长")
     private String gearCode;
     private boolean useFind;
+    @jakarta.validation.constraints.AssertFalse(message = "成品装备如需换料，请重新制作")
+    private boolean replace;
     @jakarta.validation.constraints.Min(1)
     @jakarta.validation.constraints.Max(999)
     private int qty = 1;

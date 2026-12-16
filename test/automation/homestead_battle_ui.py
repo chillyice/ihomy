@@ -1,0 +1,72 @@
+"""python test/automation/homestead_battle_ui.py"""
+from pathlib import Path
+
+from playwright.sync_api import expect
+from homestead_ui import mounted_fixture
+
+
+def verify():
+    source = (Path(__file__).parent / "fixtures/homestead_battle_ui.js").read_text(encoding="utf-8")
+    with mounted_fixture(source, real_scene=True) as page:
+        def close():
+            page.keyboard.press("Escape")
+            expect(page.locator(".el-dialog:visible")).to_have_count(0)
+
+        def calls():
+            return page.evaluate("calls.splice(0)")
+
+        guide = page.locator(".arena-start button")
+        expect(guide).to_contain_text("野兔", timeout=120_000)
+        page.locator(".prof-trigger").click()
+        expect(page.locator(".prof-picker select")).to_have_value("MAGIC")
+        page.get_by_role("button", name="战斗特性").click()
+        expect(page.locator(".prof-stats")).to_contain_text("1.25%")
+        close()
+
+        guide.click()
+        count = page.locator(".arena-fields input").first
+        expect(count).to_have_value("1")
+        expect(page.locator(".arena-ready")).to_contain_text("食盒")
+        start = page.locator(".arena-prep-actions .hs-card-go")
+        expect(start).to_be_enabled()
+        count.fill("0")
+        expect(start).to_be_disabled()
+        expect(page.locator(".arena-note.is-invalid")).to_contain_text("1–9999")
+        count.fill("1000")
+        expect(start).to_be_enabled()
+        expect(page.locator(".arena-prep-actions .hs-mini")).to_be_disabled()
+        count.fill("1")
+        assert calls() == []
+        start.click()
+        expect(page.locator(".arena-results")).to_be_visible(timeout=12_000)
+        assert calls() == [["HUNT_1", "HUNT_RABBIT", "NORMAL"]]
+        page.locator(".arena-ready button").click()
+        assert calls() == ["SKILLS"]
+        page.get_by_role("button", name="换对手").click()
+        expect(guide).to_have_count(0)
+
+        page.locator(".arena-targets button").last.click()
+        expect(page.locator(".el-dialog:visible")).to_contain_text("还差 15 铜板")
+        expect(start).to_be_disabled()
+        close()
+        page.locator(".arena-path button").click()
+        expect(page.locator(".arena-path")).to_contain_text("蓝图")
+        page.evaluate("state.coins=240; state.carryBags=[{bag:'FOOD', cap:2, slots:[{name:'豆面饼',qty:3}]}]")
+        page.locator(".arena-targets button").last.click()
+        expect(page.locator(".arena-ready")).to_contain_text("豆面饼 ×3")
+        expect(start).to_be_enabled()
+        start.click()
+        page.get_by_role("button", name="查看新蓝图").click(timeout=12_000)
+        assert calls() == [["HUNT_4", None, "NORMAL"], "BP_TEST"]
+        page.get_by_role("button", name="换对手").click()
+        page.set_viewport_size({"width":320,"height":720})
+        page.evaluate("english();document.documentElement.classList.add('dark')")
+        page.locator(".arena-targets button").last.click()
+        expect(page.locator(".el-dialog:visible")).to_contain_text("240 coins")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert calls() == []
+
+
+if __name__ == "__main__":
+    verify()
+    print("Homestead battle onboarding verified")

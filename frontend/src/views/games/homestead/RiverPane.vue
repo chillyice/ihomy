@@ -114,6 +114,12 @@
         ref="voyagePanel"
         tabindex="-1"
         :voyage="river.voyage"
+        :initial-route="route"
+        :initial-crew="crew"
+        :initial-order="order"
+        @quay="showTab('quay')"
+        @chain="$emit('chain', $event)"
+        @remember="rememberVoyage"
         :busy="pending"
         :inventory="inventory"
         :item-name="itemName"
@@ -130,6 +136,7 @@
         :item-name="itemName"
         :initial-site="place.skill"
         :initial-cargo="cargo"
+        @remember="rememberCargo"
         @act="act"
         @restore="restoreSite"
         @chain="$emit('chain', $event)"
@@ -213,9 +220,10 @@ const props = defineProps({
   snapshotTime: Number,
   busy: Boolean,
   initialCargo: String,
+  initialFocus: Object,
   textMode: Boolean,
 })
-defineEmits(['chain', 'inspect'])
+const emit = defineEmits(['chain', 'inspect', 'remember'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
@@ -226,13 +234,39 @@ const failed = ref(false)
 const sending = ref(false)
 const fetching = ref(false)
 const pending = computed(() => props.busy || sending.value || fetching.value)
-const cargo = ref(props.initialCargo || '')
-const tab = ref(cargo.value ? 'cargo' : 'quay')
-const siteCode = ref(cargo.value.split('_')[1] || 'WOOD')
-const preview = ref(0)
+const initial = props.initialCargo
+  ? { tab: 'cargo', skill: props.initialCargo.split('_')[1], cargo: props.initialCargo }
+  : props.initialFocus || {}
+const cargo = ref(initial.cargo || '')
+const tab = ref(tabs.includes(initial.tab) ? initial.tab : 'quay')
+const siteCode = ref(initial.skill || 'WOOD')
+const preview = ref(initial.step || 0)
+const route = ref(initial.route || '')
+const crew = ref(initial.crew || '')
+const order = ref(!!initial.order)
+function rememberVoyage(selection) {
+  route.value = selection.route
+  crew.value = selection.crew
+  order.value = !!selection.order
+}
+function rememberCargo(selection) {
+  if (siteCode.value !== selection.skill) choose(selection)
+  cargo.value = selection.cargo
+}
+watch([tab, siteCode, preview, route, crew, order, cargo], () => {
+  emit('remember', {
+    tab: tab.value,
+    skill: siteCode.value,
+    step: preview.value,
+    route: route.value,
+    crew: crew.value,
+    order: order.value,
+    cargo: cargo.value,
+  })
+})
 const place = computed(() => river.value.quay.places.find((row) => row.skill === siteCode.value) || river.value.quay.places[0])
 const fair = computed(() => river.value.quay.fair)
-const stage = computed(() => place.value.stages[(preview.value || Math.min(4, place.value.level + 1)) - 1])
+const stage = computed(() => place.value.stages[preview.value - 1] || place.value.stages[place.value.level] || place.value.stages.at(-1))
 const ready = computed(() => Object.entries(stage.value.cost).every(([code, qty]) => (props.inventory[code] || 0) >= qty))
 const seals = computed(() =>
   river.value.stamps.map((seal) => ({
@@ -245,13 +279,13 @@ const seals = computed(() =>
 
 function choose(site) {
   receipt.value = null
+  if (siteCode.value !== site.skill) cargo.value = ''
   siteCode.value = site.skill
   preview.value = 0
 }
 function showTab(name) {
   if (name === tab.value) return
   receipt.value = null
-  cargo.value = ''
   tab.value = name
 }
 function restoreSite(skill) {

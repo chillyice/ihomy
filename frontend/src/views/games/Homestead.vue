@@ -269,12 +269,16 @@
             @select="navigate"
             @enter="enterGame"
           >
-            <template #guide
-              ><JourneyGuide
-                v-bind="{ content, inventory, coins, toolRows, buildingRows, riverRevision, trailRevision, victories, campaign, itemName }"
-                @go="followGoal"
-            /></template>
+            <template #guide><JourneyGuide v-bind="journeyData" @go="startJourney" /></template>
           </IdlePanel>
+          <JourneyGuide
+            v-else-if="guided && !textMode"
+            compact
+            :meal-route="guided === 'meal'"
+            v-bind="journeyData"
+            @go="startJourney"
+            @back="navigate('VILLAGE')"
+          />
           <details v-if="pane !== 'VILLAGE' && serviceFinds.length" class="hs-inspector">
             <summary>{{ $t('games.homestead.services.findGuide') }}</summary>
             <p>{{ $t('games.homestead.services.findTrigger.' + serviceFinds[0].serviceSkill, { n: serviceFinds[0].interval }) }}</p>
@@ -546,6 +550,7 @@
             </button>
           </div>
           <BagPane
+            :initial-sale="saleFocus"
             v-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
             :key="pane + marketMode"
             :service-mode="pane === 'BAG' ? '' : marketMode"
@@ -605,6 +610,7 @@
           <TrailPane
             v-else-if="pane === 'TRAIL'"
             :key="trailFocus.key"
+            @remember="Object.assign(trailFocus, $event)"
             :initial-skill="trailFocus.skill"
             :initial-tab="trailFocus.tab"
             :initial-tier="trailFocus.tab === 'pack' ? trailFocus.step : undefined"
@@ -623,6 +629,8 @@
           <RiverPane
             v-else-if="pane === 'RIVER'"
             :initial-cargo="cargoItem"
+            :initial-focus="riverFocus"
+            @remember="riverFocus = $event"
             v-bind="{ busy, inventory, itemName, skillName, visitRiver, riverRevision, snapshotTime, textMode }"
             @inspect="inspectItem"
             @chain="openChain"
@@ -649,6 +657,7 @@
             @craft-gear="openBlueprintCraft"
           />
           <GearPane
+            :initial-slot="focusSlot"
             v-else-if="pane === 'GEAR'"
             @trail="openTrail($event, 'pack')"
             :item-name="itemName"
@@ -818,6 +827,11 @@
             @go="goQuest"
           />
           <DungeonPane
+            :focus-profession="focusProfession"
+            :victories="victories"
+            :carry-bags="carryBags"
+            @go="navigate"
+            @blueprint="openTrailBlueprint"
             v-else-if="pane === 'DUNGEON'"
             :wild-index="content?.wildIndex"
             :text-mode="textMode"
@@ -937,7 +951,7 @@ import JourneyGuide from './homestead/JourneyGuide.vue'
 import WeeklyPane from './homestead/WeeklyPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 
@@ -958,6 +972,9 @@ function openWildExplore(region) {
   navigate('EXPLORE')
   wildExplore.value = region
 }
+const riverFocus = ref(null)
+const saleFocus = ref(null)
+const focusSlot = ref('')
 const trailFocus = ref({ key: 0 })
 const bookFocus = ref('')
 function openTrail(skill, tab, step) {
@@ -991,6 +1008,9 @@ const {
   trailRevision,
   riverRevision,
   victories,
+  ferryStarted,
+  trailDelivered,
+  trailWood,
   riverBenefits,
   campaign,
   professions,
@@ -1402,14 +1422,58 @@ watch(
   },
   { immediate: true },
 )
+const journeyData = reactive({
+  content,
+  inventory,
+  coins,
+  toolRows,
+  buildingRows,
+  ferryStarted,
+  trailDelivered,
+  trailWood,
+  gearInstRows,
+  craftRows,
+  combatSkills,
+  power,
+  victories,
+  campaign,
+  itemName,
+  carryBags,
+  marketOrders,
+  bagGroups,
+  currentAction,
+})
+const guided = ref('')
+function startJourney(goal) {
+  followGoal(goal)
+  guided.value = goal.name || ''
+}
 function followGoal(goal) {
+  if (goal.action && currentAction.value?.code === goal.code) {
+    navigate(goal.skill)
+    section.value = 'work'
+    return
+  }
   if (goal.action) return prepareVillageWork(goal)
   if (goal.craft) return openBlueprintCraft({ workshop: goal.craft, output: goal.tool })
+  if (goal.pane === 'DUNGEON') {
+    dungeonTab.value = 'FIELD'
+    pendingDuel.value = goal.target || ''
+    if (goal.target) {
+      pendingRuns.value = 1
+      pendingSeq.value += 1
+    }
+    focusMap.value = ''
+  }
+  if (goal.pane === 'TRAIL') return openTrail('WOOD', 'book', 1)
+  if (goal.pane === 'RIVER') riverFocus.value = null
   navigate(goal.pane)
+  if (goal.sale) saleFocus.value = goal.sale
+  focusSlot.value = goal.slot || (goal.hand ? 'WEAPON' : '')
   if (goal.site) yardFocus.value = goal.site
 }
 function prepareVillageWork(row) {
-  pendingRuns.value = 0
+  pendingRuns.value = row.runs || 0
   pendingSeq.value += 1
   openWorkAction(row.skill, row.code)
 }
@@ -1451,7 +1515,10 @@ function pickText(action) {
   onTextPick(action)
 }
 function navigate(code) {
+  guided.value = ''
   yardFocus.value = ''
+  saleFocus.value = null
+  focusSlot.value = ''
   wildExplore.value = ''
   if (code === 'WILD') wildFocus.value = { key: wildFocus.value.key + 1 }
   bookFocus.value = ''

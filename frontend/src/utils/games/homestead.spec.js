@@ -300,10 +300,29 @@ describe('homestead display helpers', () => {
     const day = 86400000
     const site = { constructionAt: 10 * day, finishAt: 31 * day }
     expect(buildingProject({}, 0)).toBeNull()
-    expect(buildingProject(site, 0)).toEqual({ phase: 'planning', days: 10, hours: 0, minutes: 0 })
-    expect(buildingProject(site, 10 * day)).toEqual({ phase: 'constructing', days: 21, hours: 0, minutes: 0 })
-    expect(buildingProject(site, 31 * day - 1).minutes).toBe(1)
-    expect(buildingProject(site, 31 * day).phase).toBe('confirming')
+    expect(buildingProject(site, 0)).toEqual({
+      phase: 'planning',
+      remaining: { days: 31, clock: '00:00:00' },
+      planning: { days: 10, clock: '00:00:00' },
+    })
+    expect(buildingProject(site, 10 * day - 1).planning.clock).toBe('00:00:01')
+    expect(buildingProject(site, 10 * day)).toEqual({
+      phase: 'constructing',
+      remaining: { days: 21, clock: '00:00:00' },
+      planning: null,
+    })
+    expect(buildingProject(site, 31 * day - 1).remaining).toEqual({ days: 0, clock: '00:00:01' })
+    expect(buildingProject(site, 31 * day)).toEqual({ phase: 'confirming' })
+  })
+
+  it('keeps the completion countdown continuous across the planning boundary and when reopening a site', () => {
+    const site = { constructionAt: 5100, finishAt: 86543210 }
+    expect(buildingProject(site, 5099).remaining).toEqual({ days: 1, clock: '00:02:19' })
+    expect(buildingProject(site, 5100).remaining).toEqual({ days: 1, clock: '00:02:19' })
+    expect(buildingProject(site, 86543210 - 59400).remaining.clock).toBe('00:01:00')
+    expect(buildingProject(site, 86543210 - 58400).remaining.clock).toBe('00:00:59')
+    expect(buildingProject({ constructionAt: 0, finishAt: 86400000 }, 1000).remaining.clock).toBe('23:59:59')
+    expect(buildingProject({ finishAt: '0' }, 12)).toBeNull()
   })
 
   it('buff countdown anchors on server remainingMs', () => {

@@ -100,7 +100,7 @@ const props = defineProps({
   initialSite: String,
   initialCargo: String,
 })
-const emit = defineEmits(['act', 'restore', 'chain', 'inspect'])
+const emit = defineEmits(['act', 'restore', 'chain', 'inspect', 'remember'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const stock = (row) => props.inventory[row.item] || 0
@@ -138,6 +138,7 @@ function pickTier() {
   selected.value = (options.value.find((row) => stock(row) >= row.size) || options.value.find((row) => row.wanted)).item
 }
 choose(props.initialSite, props.initialCargo)
+watch([skill, selected], ([code, item]) => emit('remember', { skill: code, cargo: item }), { immediate: true })
 watch([selected, () => props.river.version], () => {
   crates.value = 1
   confirm.value = false

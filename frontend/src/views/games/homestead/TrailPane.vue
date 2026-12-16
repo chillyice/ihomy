@@ -24,6 +24,12 @@
       </nav>
       <div v-if="tab === 'book'" class="cover">
         <img v-if="!textMode" :src="banner" alt="" width="1560" height="520" />
+        <div v-if="nextChapter" class="next-step">
+          <b>{{ t('stepHint', { name: skillName(line.skill), n: stage.level }) }}{{ locked ? t('preview') : '' }}</b>
+          <button type="button" class="hs-mini is-main" :disabled="pending || !!error" @click="nextChapter.action()">
+            {{ nextChapter.text }} →
+          </button>
+        </div>
         <p>{{ t('hint') }}</p>
       </div>
       <div v-if="tab !== 'camp'" class="lines" role="group" :aria-label="t('lines')">
@@ -72,7 +78,7 @@
               />
               {{ local(site) }}
             </h3>
-            <button type="button" class="hs-mini" @click="$emit('work', site.code)">{{ skillName(site.code) }} ↗</button>
+            <button type="button" class="hs-mini" @click="leaveSite(site, 'work', site.code)">{{ skillName(site.code) }} ↗</button>
           </div>
           <p>{{ local(site, 'description') }}</p>
           <div v-if="site.built" class="row split">
@@ -91,7 +97,7 @@
               :items="site.cost"
               :inventory="inventory"
               :item-name="itemName"
-              @inspect="$emit('chain', $event)"
+              @inspect="leaveSite(site, 'chain', $event)"
             />
             <div class="row">
               <button
@@ -102,7 +108,7 @@
               >
                 {{ t('build') }}
               </button>
-              <button v-if="totalDone < site.required" type="button" class="hs-mini" @click="showTab('book')">
+              <button v-if="totalDone < site.required" type="button" class="hs-mini" @click="readOpenChapter">
                 {{ t('missingPages', { n: site.required - totalDone }) }} ↗
               </button>
               <small v-else-if="!enough(site.cost)">{{ t('short') }}</small>
@@ -127,6 +133,7 @@
               </button>
             </div>
           </div>
+          <p v-if="locked" class="unlock-note">{{ t('locked', { n: stage.level - 1 }) }}</p>
           <div class="story">
             <div>
               <b>{{ local(stage) }}</b>
@@ -141,18 +148,18 @@
             </button>
           </div>
           <div v-if="!done" class="targets">
-            <button type="button" class="target" @click="$emit('work', stage.workSkill)">
+            <button type="button" class="target" :disabled="locked || pending" @click="$emit('work', stage.workSkill)">
               <img v-if="!textMode && skillArt[stage.workSkill]" :src="skillArt[stage.workSkill]" alt="" width="42" height="42" />
               <span class="meter">
-                <b>{{ t('work', { name: skillName(stage.workSkill) }) }} ↗</b>
+                <b>{{ t('work', { name: skillName(stage.workSkill) }) }}{{ locked ? '' : ' ↗' }}</b>
                 <progress :max="stage.workNeed" :value="stage.workHave" :aria-label="skillName(stage.workSkill)"></progress>
                 <small>{{ stage.workHave }}/{{ stage.workNeed }}{{ stage.workHave >= stage.workNeed ? ' ✓' : '' }}</small>
               </span>
             </button>
-            <button type="button" class="target" @click="$emit('hunt', stage.monster)">
+            <button type="button" class="target" :disabled="locked || pending" @click="$emit('hunt', stage.monster)">
               <BestiaryPortrait v-if="!textMode" :code="stage.monster" />
               <span class="meter">
-                <b>{{ t('battle', { name: monsterName(stage.monster) }) }} ↗</b>
+                <b>{{ t('battle', { name: monsterName(stage.monster) }) }}{{ locked ? '' : ' ↗' }}</b>
                 <progress :max="stage.battleNeed" :value="stage.battleHave" :aria-label="monsterName(stage.monster)"></progress>
                 <small
                   >{{ stage.battleHave }}/{{ stage.battleNeed }}{{ stage.battleHave >= stage.battleNeed ? ' ✓' : '' }} ·
@@ -235,8 +242,10 @@
                 <b>{{ t('winGoal') }} · {{ kit.wins }}/{{ kit.requiredWins }}</b>
                 <progress :value="kit.wins" :max="kit.requiredWins" :aria-label="t('winGoal')"></progress>
               </div>
-              <button type="button" class="hs-mini" @click="showTab('pack')">{{ t('pack') }} ↗</button>
-              <button type="button" class="hs-mini" @click="$emit('hunt', kit.monster)">
+              <button v-if="studyPrep" type="button" class="hs-mini is-main study-prepare" :disabled="pending" @click="showTab('pack')">
+                {{ studyPrep }} →
+              </button>
+              <button v-else-if="kit.wins < kit.requiredWins" type="button" class="hs-mini" @click="$emit('hunt', kit.monster)">
                 {{ t('hunt', { monster: monsterName(kit.monster) }) }} ↗
               </button>
             </div>
@@ -262,6 +271,7 @@
             <button
               type="button"
               class="hs-mini is-main submit"
+              ref="submitButton"
               :disabled="pending || !!error || !!reason"
               @click="act(submit.action, submit.target, submit.qty)"
             >
@@ -328,14 +338,15 @@ const props = defineProps({
   busy: Boolean,
   textMode: Boolean,
 })
-defineEmits(['chain', 'inspect', 'work', 'hunt', 'blueprint', 'gear'])
+const emit = defineEmits(['chain', 'inspect', 'work', 'hunt', 'blueprint', 'gear', 'remember'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
 const local = (obj, key = 'name') => (locale.value.startsWith('en') && obj[key + 'En']) || obj[key]
 const pct = (bp) => '+' + chancePercent(bp) + '%'
 const trail = ref(null)
+const initialSite = props.initialTab === 'camp' ? props.initialSkill : undefined
 const sites = computed(() => {
   const all = trail.value?.facilities ?? []
-  const target = all.find((site) => site.code === props.initialSkill)
+  const target = all.find((site) => site.code === initialSite)
   return target ? [target, ...all.filter((site) => site !== target)] : all
 })
 const siteArt = { TRADE: '0% 100%', ENHANCE: '33.333% 100%', STARGAZING: '66.667% 100%', GEMCUTTING: '100% 100%' }
@@ -364,6 +375,7 @@ const stage = computed(
   () => line.value.stages[chapter.value ? chapter.value - 1 : Math.min(line.value.level, line.value.stages.length - 1)],
 )
 const done = computed(() => stage.value.level <= line.value.level)
+const locked = computed(() => stage.value.level > line.value.level + 1)
 const gearCode = computed(() => stage.value.blueprint.replace(/^BP_/, ''))
 const totalDone = computed(() => trail.value.lines.reduce((sum, entry) => sum + entry.level, 0))
 const total = computed(() => trail.value.lines.reduce((sum, entry) => sum + entry.stages.length, 0))
@@ -373,6 +385,56 @@ function ready(entry) {
   const next = entry.stages[entry.level]
   return next && achieved(next) && enough(next.cost)
 }
+const nextChapter = computed(() => {
+  if (tab.value !== 'book') return null
+  const row = stage.value
+  const next = line.value.level + 1
+  if (row.level !== next) {
+    if (next <= line.value.stages.length) return { text: t('readChapter', { n: next }), action: () => selectChapter(next) }
+    const other = trail.value.lines.find(ready) || trail.value.lines.find((r) => r.level < r.stages.length)
+    return other ? { text: t('readLine', { name: props.skillName(other.skill) }), action: () => selectSkill(other.skill) } : null
+  }
+  if (row.workHave < row.workNeed) {
+    return {
+      text: t('workLeft', { name: props.skillName(row.workSkill), count: row.workNeed - row.workHave }),
+      action: () => emit('work', row.workSkill),
+    }
+  }
+  if (row.battleHave < row.battleNeed) {
+    return {
+      text: t('battleLeft', { name: props.monsterName(row.monster), count: row.battleNeed - row.battleHave }),
+      action: () => emit('hunt', row.monster),
+    }
+  }
+  const shortage = Object.entries(row.cost).find(([code, n]) => (props.inventory[code] || 0) < n)
+  if (shortage) {
+    const [item, n] = shortage
+    return {
+      text: t('findItem', { name: props.itemName(item), count: n - (props.inventory[item] || 0) }),
+      action: () => emit('chain', item),
+    }
+  }
+  return {
+    text: t('checkDelivery'),
+    action: () => {
+      submitButton.value?.focus({ preventScroll: true })
+      submitButton.value?.scrollIntoView({ block: 'nearest' })
+    },
+  }
+})
+const submitButton = ref(null)
+const studyPrep = computed(() => {
+  if (tab.value !== 'study' || maxed.value || kit.value.wins >= kit.value.requiredWins) return ''
+  if (!kit.value.charges) return t('needPack')
+  if (!isActive.value) return t('needEquip')
+  return trail.value.bossOnly ? t('needMode') : ''
+})
+// 仅按页内位置导航，不保存批数、确认或消费状态。
+watch([tab, skill, chapter, tier], () => {
+  if (!skill.value) return
+  const step = tab.value === 'pack' ? tier.value : tab.value === 'book' ? chapter.value || undefined : undefined
+  emit('remember', { tab: tab.value, skill: tab.value === 'camp' ? sites.value[0]?.code : skill.value, step })
+})
 const recipes = computed(() => kit.value.recipes || [{ tier: 1, cost: kit.value.cost, output: kit.value.output }])
 const recipe = computed(() => recipes.value.find((row) => row.tier === tier.value) || recipes.value[0])
 const fits = (row) => Math.min(99, Math.floor((999 - kit.value.charges) / row.output))
@@ -422,6 +484,18 @@ function showTab(next, code) {
   receipt.value = null
   tab.value = next
   if (code && code !== skill.value) selectSkill(code)
+}
+function leaveSite(site, event, value) {
+  emit('remember', { tab: 'camp', skill: site.code, step: undefined })
+  emit(event, value)
+}
+function readOpenChapter() {
+  if (pending.value) return
+  const next =
+    trail.value.lines.find(ready) ||
+    (line.value.level < line.value.stages.length ? line.value : trail.value.lines.find((row) => row.level < row.stages.length))
+  showTab('book', next?.skill)
+  chapter.value = 0
 }
 function selectChapter(level) {
   chapter.value = level
@@ -608,6 +682,20 @@ async function act(action, target, quantity) {
   width: 54px;
   height: 54px;
 }
+.next-step {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 12px;
+  color: var(--hs-wood-ink);
+  padding: 10px 12px 0;
+}
+.next-step .hs-mini,
+.study .study-prepare {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .cover {
   border-radius: var(--hs-radius);
   overflow: hidden;
@@ -710,6 +798,11 @@ async function act(action, target, quantity) {
   color: var(--hs-wood-ink);
   border-left: 3px solid var(--color-brand);
   background: var(--color-bg-2);
+}
+.unlock-note {
+  color: var(--color-brand);
+  font-weight: 600;
+  margin: 0;
 }
 .chapters {
   gap: 3px;

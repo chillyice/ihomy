@@ -18,6 +18,35 @@ class HomesteadVoyageTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
 
     @Test
+    void commissionNeedsSuppliesAndAHelpfulStopAndOnlyPaysForACargoDeliveredOnce() {
+        var ctx = context(5);
+        ctx.stock().put("SMALL_TIMBER", 24L);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO:ORDER"));
+        ctx.progress().put("VOY_FINISHED_REEDS", 1);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO:ORDER"));
+        assertEquals(24L, ctx.count("SMALL_TIMBER"));
+        assertEquals(0, ctx.value("VOY_USED"));
+        ctx.stock().put("P2_FOOD_T1_1", 10L);
+        ctx.stock().put("P2_DRINK_T1_1", 8L);
+        act(ctx, "VOY_SAIL", "REEDS:SOLO:ORDER");
+        assertEquals(5, trip(ctx).steps());
+        for (int step = 0; step < 5; step++) {
+            var choice = trip(ctx).choices().get(step == 2 ? 2 : 0);
+            act(ctx, "VOY_CHOOSE", choice.code());
+        }
+        assertEquals(4, ctx.value("FERRY_TICKETS"));
+        assertEquals(1, ctx.value("VOY_ORDERS_REEDS"));
+        assertEquals(1L, ctx.count("P2_WOOD_T1_WORK_ITEM"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_CHOOSE", "1:5:0"));
+        act(ctx, "VOY_SAIL", "REEDS:SOLO:ORDER");
+        for (int step = 0; step < 5; step++) act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+        assertEquals(4, ctx.value("FERRY_TICKETS"));
+        assertEquals(6L, ctx.count("P2_WOOD_T1_WORK_ITEM"));
+        act(ctx, "VOY_SAIL", "REEDS:SOLO");
+        assertEquals(3, trip(ctx).steps());
+    }
+
+    @Test
     void firstLaunchAndChoicesArePaidOnceAndCannotSkipOrReplayALeg() {
         var ctx = context(5);
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO"));

@@ -51,21 +51,58 @@ class HomesteadCraftingTest {
     }
 
     @Test
-    void firstTiersAllowOneSlotAndLaterRecipesKeepTheStrongestMatchingEffect() {
+    void oneMaterialOnlyAtEveryRankAndHighTierSplitsTheSameBenefit() {
         var tool = content.tool("T_WOOD");
         String early = material("A", 1);
-        assertEquals(60, crafting.resolve(null, tool, 1, Map.of("process", early)).effects().getFirst().bp());
-        assertThrows(IllegalArgumentException.class, () -> crafting.resolve(null, tool, 1,
-                Map.of("structure", early, "process", early)));
+        for (int tier : List.of(1, 4, 7, 9)) {
+            assertThrows(IllegalArgumentException.class, () -> crafting.resolve(null, tool, tier,
+                    Map.of("structure", early, "process", material("B", 1))));
+        }
         String high = material("A", 7);
-        var spec = crafting.resolve(null, tool, 7, Map.of("structure", high, "process", high));
+        var spec = crafting.resolve(null, tool, 7, Map.of("structure", high));
         assertEquals(2, spec.effects().size());
         assertEquals(240, spec.effects().stream().filter(e -> EffectKind.SPEED.equals(e.kind())).findFirst().orElseThrow().bp());
         assertEquals(80, spec.effects().stream().filter(e -> EffectKind.XP.equals(e.kind())).findFirst().orElseThrow().bp());
-        assertEquals(2L, spec.materials().stream().filter(m -> high.equals(m.item())).mapToLong(ActionDef.ItemAmount::qty).sum());
-        var blade = content.gear("BLADE_OPEN");
-        var doubleWood = crafting.resolve(blade, null, 4, Map.of("process", material("A", 4)));
-        assertEquals(200, doubleWood.activeStats().get("ATK_SPEED"));
+        assertEquals(1, spec.materials().size());
+        assertEquals(Map.of("structure", high), spec.selections());
+    }
+
+    @Test
+    void toolKeepsItsMainCostChangesOnlyItsChosenMaterialAndChargesForSwitching() {
+        for (var tool : content.tools()) {
+            for (int tier = 1; tier <= tool.steps().size(); tier++) {
+                var defaults = crafting.plan(null, tool, tier, Map.of(), null, false);
+                var options = crafting.options(null, tool, tier);
+                assertEquals(2, options.values().stream().flatMap(List::stream)
+                        .map(HomesteadProductionCatalog.Material::line).distinct().count());
+                var original = tool.steps().get(tier - 1).materials().getFirst();
+                var fixed = defaults.fixed().getFirst();
+                assertEquals(original.qty(), fixed.qty());
+                if (java.util.Set.of("WOOD", "FORAGE", "FISHING", "STONE", "RANCH", "FARM").contains(tool.skill())) {
+                    var main = content.production().material(fixed.item());
+                    assertEquals("MAIN", main.line());
+                    assertEquals(tier, main.tier());
+                    assertEquals(tool.skill(), main.skill());
+                } else assertEquals(original.item(), fixed.item());
+                assertEquals(1, defaults.spec().materials().size());
+                var alternative = options.get("structure").getLast();
+                var swap = crafting.plan(null, tool, tier, Map.of("structure", alternative.item()), defaults.spec(), true);
+                assertEquals(defaults.fixed(), swap.fixed());
+                assertEquals(defaults.spec().materials().getFirst().qty() * 2, swap.spec().materials().getFirst().qty());
+                assertTrue(swap.doubled());
+            }
+        }
+        var tool = content.tool("T_WOOD");
+        var first = crafting.plan(null, tool, 1, Map.of("structure", "MULBERRY_BRANCH"), null, false);
+        assertEquals(List.of(ActionDef.ItemAmount.of("SMALL_TIMBER", 20),
+                ActionDef.ItemAmount.of("MULBERRY_BRANCH", 10)), first.ingredients());
+        var next = crafting.plan(null, tool, 2, Map.of(), first.spec(), false);
+        assertEquals(Map.of("structure", material("B", 2)), next.spec().selections());
+        assertFalse(next.doubled());
+        var changeLine = crafting.plan(null, tool, 2, Map.of("structure", material("A", 2)), first.spec(), false);
+        assertTrue(changeLine.doubled());
+        assertThrows(IllegalArgumentException.class, () -> crafting.plan(content.gear("STRAW_HAT"), null,
+                1, Map.of(), null, true));
     }
 
     @Test

@@ -183,12 +183,9 @@ const location = computed(() => sites.value.find((site) => site.code === selecte
 const partner = computed(() => (selected.value?.group === 'DECOR' ? location.value?.row : location.value?.decor))
 const preview = ref(null)
 const viewLevel = computed(() => preview.value ?? selected.value?.level)
-watch(
-  () => selected.value?.level,
-  () => {
-    preview.value = null
-  },
-)
+watch([() => selected.value?.level, () => Boolean(selected.value?.phaseText)], () => {
+  preview.value = null
+})
 const chapter = ref(0)
 function updateChapter() {
   const el = viewport.value
@@ -372,7 +369,7 @@ canvas {
   width: 3.88%;
   transform: translate(-50%, -79%);
 }
-.plot img {
+.plot .yard-landmark {
   display: block;
   width: 100%;
   pointer-events: none;
@@ -382,12 +379,12 @@ canvas {
   position: relative;
   width: 100%;
 }
-.site img {
+.site .yard-landmark {
   transition: transform 0.18s ease-out;
   transform-origin: center 85%;
 }
-.site[aria-pressed='true'] img,
-.site:hover img {
+.site[aria-pressed='true'] .yard-landmark,
+.site:hover .yard-landmark {
   transform: translateY(-3px) scale(1.055);
   filter: drop-shadow(0 1px 3px #fff3cc);
 }
@@ -504,7 +501,7 @@ button.ornament:hover {
   grid-template-columns: minmax(100px, 0.55fr) 1fr;
   gap: 7px;
 }
-.growth img {
+.growth .yard-landmark {
   width: 100%;
   background: radial-gradient(ellipse at 50% 70%, #dfb96441, transparent 71%);
 }
@@ -558,7 +555,7 @@ button.ornament:hover {
   .growth {
     grid-template-columns: minmax(80px, 26%) 1fr;
   }
-  .growth img {
+  .growth .yard-landmark {
     max-width: 160px;
   }
 }
@@ -591,7 +588,7 @@ button.ornament:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site img {
+  .site .yard-landmark {
     transition: none;
   }
 }

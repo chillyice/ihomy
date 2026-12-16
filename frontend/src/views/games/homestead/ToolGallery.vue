@@ -120,7 +120,8 @@ const milestone = computed(() => {
 .tool-pair figure + figure {
   border-inline-start: 1px dashed var(--hs-line);
 }
-.tool-pair svg {
+.tool-pair .tool-sprite {
+  display: block;
   width: min(90px, 75%);
   aspect-ratio: 1;
   background: radial-gradient(circle, color-mix(in srgb, var(--color-brand) 15%, transparent), transparent 72%);
@@ -169,7 +170,7 @@ const milestone = computed(() => {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
-html.ht-mode .tool-pair svg {
+html.ht-mode .tool-pair .tool-sprite {
   display: none;
 }
 </style>

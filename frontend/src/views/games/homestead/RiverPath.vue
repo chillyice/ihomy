@@ -10,8 +10,8 @@
       <div aria-live="polite">
         <strong>{{ title }}</strong>
         <p>{{ why }}</p>
-        <button v-if="plan.missing" class="source" type="button" :disabled="busy" @click="$emit('chain', plan.missing.item)">
-          {{ trailText('source', { item: itemName(plan.missing.item), count: plan.missing.count }) }} ↗
+        <button v-for="row in shortages" :key="row.item" class="source" type="button" :disabled="busy" @click="$emit('chain', row.item)">
+          {{ trailText('source', { item: itemName(row.item), count: row.count }) }} ↗
         </button>
       </div>
       <button v-if="plan.tab" class="hs-mini is-main" type="button" :disabled="busy" @click="follow">
@@ -53,6 +53,16 @@ const label = (key) => translate('games.homestead.river.' + key)
 const name = (row) => pickName(row, locale.value)
 const expanded = ref(false)
 const plan = computed(() => buildRiverPath(props.river, props.inventory))
+
+const shortages = computed(() => {
+  const { action, site, route, missing } = plan.value
+  if (!missing) return []
+  const cost = action === 'repair' ? site.stages[site.level].cost : action === 'depart' ? route.cost : null
+  if (!cost) return [missing]
+  return Object.entries(cost)
+    .map(([item, n]) => ({ item, count: n - (props.inventory[item] || 0) }))
+    .filter((row) => row.count > 0)
+})
 
 function milestone({ id, route }) {
   const { voyage, pages, collected, stamps } = props.river
@@ -151,6 +161,7 @@ p {
   color: inherit;
 }
 .source {
+  margin-inline-end: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-align: left;

@@ -63,8 +63,17 @@
       <!-- 制作装备:点图纸弹窗看配方(消耗、产出、开工),页内只留图纸列表 -->
       <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
         <template v-if="entry">
-          <ToolGallery v-if="entry.tool" crafting :code="entry.code" :tier="entry.row.tier" />
-          <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <div v-if="canReplace && !entry.row.maxed" class="action-tabs" role="group" :aria-label="$t('games.homestead.remake.toolMode')">
+            <button type="button" :disabled="busy" :aria-pressed="!replacing" @click="chooseMode(false)">
+              {{ $t('games.homestead.toolUpgrade') }}
+            </button>
+            <button type="button" :disabled="busy" :aria-pressed="replacing" @click="chooseMode(true)">
+              {{ $t('games.homestead.remake.replace') }}
+            </button>
+          </div>
+          <p v-if="replacing">{{ $t('games.homestead.remake.replaceHint', { tier: entry.row.tier }) }}</p>
+          <ToolGallery v-else-if="entry.tool" crafting :code="entry.code" :tier="entry.row.tier" />
+          <p>{{ entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
           <p v-if="entry.row.materialName" class="hs-inst-set">
             {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
           </p>
@@ -72,7 +81,10 @@
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
           <CraftSelection
             v-if="quoteEnabled && craftOpen"
-            :key="entry.key"
+            :key="[entry.key, entry.row.tier, replacing].join('-')"
+            :replace="replacing"
+            :busy="busy"
+            :count="entry.tool ? 1 : craftCount"
             v-model="selections"
             :code="entry.code"
             :tool="entry.tool"
@@ -96,32 +108,57 @@
             {{ entry.row.feedNeed }}
           </p>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
-          <p v-if="entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
-          <p v-if="entry.row.gate">{{ entry.row.gate }}</p>
+          <p v-if="!replacing && entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
+          <p v-if="!replacing && entry.row.gate">{{ entry.row.gate }}</p>
           <p v-if="!quoteEnabled && entry.row.lackText" class="hs-short">
             {{ t('games.homestead.costLack', { list: entry.row.lackText }) }}
           </p>
-          <p v-if="entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
+          <p v-if="!replacing && entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
           <label v-if="!entry.tool && !entry.row.pending && craftMax > 1">
             {{ t('games.homestead.workshop.qtyLabel') }}
-            <input v-model.number="craftQty" type="number" min="1" :max="craftMax" :disabled="busy" />
+            <input v-model.number="craftQty" type="number" min="1" :max="craftMax" :disabled="busy" @change="craftQty = craftCount" />
           </label>
           <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
             {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
           </p>
-          <div class="hs-recipe-line">
+          <div v-if="confirmation" class="hs-inspector" role="group" :aria-label="$t('games.homestead.remake.confirmReplace')">
+            <p>
+              {{
+                $t('games.homestead.remake.' + (replacing ? 'replaceCheck' : 'upgradeCheck'), {
+                  tier: quote.tier,
+                  item: itemName(selectedMaterial(quote.craftSpec)),
+                  coins: quote.coins,
+                })
+              }}
+            </p>
+            <p>{{ quote.materials.map((m) => itemName(m.item) + ' × ' + m.qty).join(' · ') }}</p>
+            <div class="hs-recipe-line">
+              <button type="button" class="hs-mini" :disabled="busy" @click="confirmation = null">{{ $t('common.cancel') }}</button>
+              <button
+                type="button"
+                class="hs-card-go"
+                :disabled="busy || !canCraft || (confirmation.queued && queueFull)"
+                @click="startCraft(false, confirmation.queued, true)"
+              >
+                {{ $t('games.homestead.remake.' + (confirmation.queued ? 'queueReplace' : 'confirmReplace')) }}
+              </button>
+            </div>
+          </div>
+          <div v-else class="hs-recipe-line">
             <button class="hs-card-go" :disabled="busy || !canCraft" @click="startCraft(false)">
               {{
-                entry.tool && entry.row.tier
-                  ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
-                  : $t('games.homestead.gear.craft')
+                replacing
+                  ? $t('games.homestead.remake.replace')
+                  : entry.tool && entry.row.tier
+                    ? $t(entry.row.maxed ? 'games.homestead.toolMaxed' : 'games.homestead.toolUpgrade')
+                    : $t('games.homestead.gear.craft')
               }}
             </button>
             <button class="hs-mini" :disabled="busy || queueFull || !canCraft" @click="startCraft(false, true)">
               {{ $t('games.homestead.queue.add') }}
             </button>
           </div>
-          <template v-if="entry.row.alternate && !Object.keys(selections).length">
+          <template v-if="!replacing && !confirmation && entry.row.alternate && !Object.keys(selections).length">
             <p>{{ entry.row.alternate.text }}</p>
             <div class="hs-recipe-line">
               <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
@@ -181,7 +218,7 @@
       <ActionDialog v-if="enhancing" v-model="enhanceOpen" :title="entry?.name || ''">
         <template v-if="entry">
           <ToolGallery v-if="entry.tool" :code="entry.code" :tier="entry.row.tier" />
-          <p>{{ entry.tool ? $t('games.homestead.workshop.autoTool', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
+          <p>{{ entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
           <p v-if="entry.row.materialName" class="hs-inst-set">
             {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
           </p>
@@ -291,6 +328,7 @@ import CarryTiers from './CarryTiers.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CraftSelection from './CraftSelection.vue'
+import { selectedMaterial } from './craftMaterials'
 import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
 import { slotFamily } from '@/utils/games/homestead'
 const props = defineProps({
@@ -407,26 +445,59 @@ const enhanceOpen = ref(false)
 const craftOpen = ref(false)
 const selections = ref({})
 const quote = ref(null)
-const quoteEnabled = computed(() => props.customCraft && entry.value && !entry.value.row.maxed && !entry.value.code.startsWith('OFF_'))
-const canCraft = computed(() => (quoteEnabled.value ? quote.value?.ready && quote.value.unlocked : entry.value?.row?.ok))
-function pickCraft(key) {
+const replacing = ref(false)
+const confirmation = ref(null)
+const canReplace = computed(
+  () => props.customCraft && entry.value?.tool && entry.value.row.tier > 0 && !entry.value.code.startsWith('OFF_'),
+)
+const quoteEnabled = computed(
+  () => props.customCraft && entry.value && (!entry.value.row.maxed || replacing.value) && !entry.value.code.startsWith('OFF_'),
+)
+const canCraft = computed(() => {
+  if (!quoteEnabled.value) return entry.value?.row?.ok
+  if (entry.value.tool && entry.value.row.pending) return false
+  return (
+    quote.value?.ready &&
+    quote.value.unlocked &&
+    !quote.value.sameMaterial &&
+    (!replacing.value || !!selectedMaterial(quote.value.craftSpec))
+  )
+})
+function chooseMode(replace) {
+  replacing.value = replace
+  confirmation.value = null
   selections.value = {}
   quote.value = null
+}
+function pickCraft(key) {
   chosen.value = key
+  const row = toolEntries.value.find((one) => one.key === key)
+  chooseMode(!!(props.customCraft && row?.row.maxed && !row.code.startsWith('OFF_')))
   craftOpen.value = true
 }
+watch(quote, () => {
+  confirmation.value = null
+})
 /** 图纸/强化面板里点「完整详情」:交给页面那份物品详情(图标、描述、实值属性、来源用途) */
 function openGuide() {
   if (entry.value?.code) emit('inspect', entry.value.code)
 }
 /** 开工成功就把弹窗收起,工序进度回到工作位那条卡上 */
 /** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */
-async function startCraft(useFind, queued = false) {
-  if (!entry.value || props.busy || (!useFind && !canCraft.value)) return
+async function startCraft(useFind, queued = false, confirmed = false) {
+  if (!entry.value || props.busy || (queued && props.queueFull) || (!useFind && !canCraft.value)) return
+  if (!confirmed && (replacing.value || quote.value?.doubled)) {
+    confirmation.value = { queued }
+    return
+  }
   const { tool, row } = entry.value
-  const selected = Object.keys(selections.value).length ? selections.value : undefined
+  const selected = Object.keys(selections.value).length
+    ? selections.value
+    : replacing.value
+      ? quote.value?.craftSpec?.selections
+      : undefined
   const res = await (tool
-    ? props.craftTool(row.code, useFind, queued, selected)
+    ? props.craftTool(row.code, useFind, queued, selected, replacing.value)
     : props.craftGear(row.code, useFind, craftCount.value, queued, selected))
   if (res) craftOpen.value = false
 }
@@ -466,12 +537,9 @@ const craftCount = computed(() => {
   const n = Math.floor(Number(craftQty.value) || 1)
   return Math.min(craftMax.value, Math.max(1, n))
 })
-watch(
-  () => entry.value?.key,
-  () => {
-    craftQty.value = 1
-  },
-)
+watch([() => entry.value?.key, selections], () => {
+  craftQty.value = 1
+})
 const pickerGroups = computed(() =>
   [
     {

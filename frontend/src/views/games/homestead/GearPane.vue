@@ -444,6 +444,10 @@
         <p v-if="selectedTool.tool.subText">{{ selectedTool.tool.subText }}</p>
         <p>{{ $t('games.homestead.gear.toolSkill', { name: selectedTool.tool.skillName }) }}</p>
         <p v-if="selectedTool.tool.effectText">{{ selectedTool.tool.effectText }}</p>
+        <template v-if="selectedMaterial(selectedTool.tool.craftSpec)">
+          <p>{{ $t('games.homestead.remake.currentMaterial', { item: itemName(selectedMaterial(selectedTool.tool.craftSpec)) }) }}</p>
+          <p>{{ $t('games.homestead.remake.replaceAt') }}</p>
+        </template>
         <p v-if="selectedTool.tool.enhance > 0">
           {{ $t('games.homestead.gear.enhanceLevel', { n: selectedTool.tool.enhance, max: selectedTool.tool.maxEnhance }) }}
         </p>
@@ -514,6 +518,7 @@
           {{ $t('games.homestead.remake.' + slot) }} · {{ itemName(code) }}
         </button>
       </div>
+      <p v-if="!inspected.craftSpec?.stance && selectedMaterial(inspected.craftSpec)">{{ $t('games.homestead.remake.recraftHint') }}</p>
       <div v-if="inspected.craftSpec?.stance" class="hs-recipe-line">
         <span>{{ $t('games.homestead.remake.stance') }}</span>
         <button
@@ -818,6 +823,7 @@ import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'
 import { COMBAT_STATS, percentText, statKey, statValueText } from '@/utils/games/homesteadStats'
 import { formatGearEffect, slotFamily } from '@/utils/games/homestead'
+import { selectedMaterial } from './craftMaterials'
 
 const { t, te } = useI18n()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
@@ -827,6 +833,7 @@ const bandName = (tier) => {
 }
 
 const props = defineProps({
+  initialSlot: String,
   itemName: { type: Function, required: true },
   attributeSummary: { type: Array, default: () => [] },
   AUTO_FOCUS: { type: Array, default: () => [] },
@@ -948,7 +955,7 @@ const materialOptions = computed(() => {
 const inventoryGroups = computed(() =>
   groupGearBySlot(materialPick.value === 'ALL' ? props.gearRows : props.gearRows.filter((row) => row.material === materialPick.value)),
 )
-const selectedSlot = ref('')
+const selectedSlot = ref(props.initialSlot || '')
 const panel = ref('mine')
 const bagCode = ref('')
 const inspectId = ref(0)

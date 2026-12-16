@@ -14,6 +14,8 @@ public class HomesteadToolDTO {
     @jakarta.validation.constraints.Max(9)
     private Integer expectedTier;
     private boolean useFind;
+    /** 同阶换料，不能与升阶合并。 */
+    private boolean replace;
     @jakarta.validation.Valid
     private HomesteadCraftSelections selections;
 }

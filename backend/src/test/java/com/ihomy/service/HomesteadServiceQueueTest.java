@@ -480,8 +480,8 @@ class HomesteadServiceQueueTest {
         smith.setSkillCode("SMITH");
         smith.setLevel(13);
         when(skills.selectList(any())).thenReturn(List.of(smith));
-        var recipe = content.tool("T_STONE").nextStep(1);
-        when(items.selectList(any())).thenReturn(recipe.materials().stream().map(amount -> {
+        var recipe = content.crafting().plan(null, content.tool("T_STONE"), 2, java.util.Map.of(), null, false);
+        when(items.selectList(any())).thenReturn(recipe.ingredients().stream().map(amount -> {
             HomesteadItem row = new HomesteadItem();
             row.setItemCode(amount.item());
             row.setQty(amount.qty() + 1);

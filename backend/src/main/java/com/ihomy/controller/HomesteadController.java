@@ -356,7 +356,7 @@ public class HomesteadController {
         return Result.success(homesteadService.visitStars(user.getUserId(), user.getFamilyId(), dto.route(), opId));
     }
 
-    @Operation(summary = "制造或升级工具")
+    @Operation(summary = "制造、升级工具或同阶换料")
     @PostMapping("/tool")
     public Result<Map<String, Object>> craftTool(@RequestBody @Valid HomesteadToolDTO dto,
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId,
@@ -364,7 +364,7 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.craftTool(
                 user.getUserId(), user.getFamilyId(), dto.getToolCode(), dto.getExpectedTier(), dto.isUseFind(),
-                dto.getSelections(), queued, opId));
+                dto.getSelections(), dto.isReplace(), queued, opId));
     }
 
     @Operation(summary = "研习下一档装备工艺")
@@ -404,7 +404,7 @@ public class HomesteadController {
     public Result<Map<String, Object>> quoteTool(@RequestBody @Valid HomesteadToolDTO dto) {
         LoginUser user = current();
         return Result.success(homesteadService.quoteCraft(user.getUserId(), user.getFamilyId(),
-                dto.getToolCode(), true, dto.isUseFind(), dto.getSelections()));
+                dto.getToolCode(), true, dto.isUseFind(), dto.getSelections(), dto.isReplace()));
     }
 
     @Operation(summary = "强化装备(概率,失败归零)")

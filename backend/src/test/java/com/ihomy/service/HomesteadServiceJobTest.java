@@ -340,6 +340,91 @@ class HomesteadServiceJobTest {
     }
 
     @Test
+    void publicToolCatalogListsTheExactPrimaryAndOneDefaultMaterial() {
+        var tools = (List<?>) service.contentView().get("tools");
+        for (var entry : tools) {
+            var tool = (Map<?, ?>) entry;
+            var def = content.tool((String) tool.get("code"));
+            var steps = (List<?>) tool.get("steps");
+            assertEquals(def.steps().size(), steps.size());
+            for (int i = 0; i < steps.size(); i++) {
+                var step = (Map<?, ?>) steps.get(i);
+                var actual = (List<?>) step.get("materials");
+                var plan = content.crafting().plan(null, def, i + 1, Map.of(), null, false);
+                var expected = content.crafting().ingredientCosts(Map.of(), plan.ingredients(), 1);
+                var shown = new java.util.LinkedHashMap<String, Long>();
+                for (var value : actual) {
+                    var item = (Map<?, ?>) value;
+                    assertNull(shown.put((String) item.get("item"), ((Number) item.get("qty")).longValue()), def.code());
+                }
+                assertEquals(expected, shown, def.code() + " T" + (i + 1));
+            }
+        }
+    }
+
+    @Test
+    void replacingAProducedToolChargesOnceAtSettlementAndKeepsItsTierAndEnhance() {
+        var tool = new com.ihomy.entity.HomesteadTool();
+        tool.setToolCode("T_WOOD");
+        tool.setTier(1);
+        tool.setEnhance(2);
+        tool.setWear(0);
+        tool.setWornLevel(0);
+        var initial = content.crafting().plan(null, content.tool("T_WOOD"), 1, Map.of(), null, false);
+        var json = new ObjectMapper();
+        tool.setCraftSpec(json.writeValueAsString(initial.spec()));
+        var log = new HomesteadItem();
+        log.setItemCode("SMALL_TIMBER");
+        log.setQty(19L);
+        var branch = new HomesteadItem();
+        branch.setItemCode("MULBERRY_BRANCH");
+        branch.setQty(20L);
+        when(tools.selectList(any())).thenReturn(List.of(tool));
+        when(items.selectList(any())).thenReturn(List.of(log, branch));
+        var selection = new com.ihomy.dto.HomesteadCraftSelections("MULBERRY_BRANCH", null);
+        var shortfall = service.quoteCraft(USER, 1L, "T_WOOD", true, false, selection, true);
+        assertEquals(false, shortfall.get("ready"));
+        assertEquals(true, shortfall.get("doubled"));
+        assertEquals("PINE_TWIG", shortfall.get("currentMaterial"));
+        assertEquals("SMALL_TIMBER", shortfall.get("mainMaterial"));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftTool(USER, 1L, "T_WOOD", 1, false, selection, true, false, null));
+        log.setQty(20L);
+        assertEquals(true, service.quoteCraft(USER, 1L, "T_WOOD", true, false, selection, true).get("ready"));
+        long before = player.getCoins();
+        service.craftTool(USER, 1L, "T_WOOD", 1, false, selection, true, false, null);
+        var job = slot().job();
+        service.craftTool(USER, 1L, "T_WOOD", 1, false, selection, true, true, null);
+        assertEquals(job.id(), slot().job().id());
+        assertEquals(20L, log.getQty());
+        assertEquals(20L, branch.getQty());
+        rewind(job.perMs() + 1000L);
+        service.state(USER, 1L);
+        assertEquals(0L, log.getQty());
+        assertEquals(0L, branch.getQty());
+        assertEquals(1, tool.getTier());
+        assertEquals(2, tool.getEnhance());
+        assertEquals(before - 60, player.getCoins());
+        var after = json.readValue(tool.getCraftSpec(), com.ihomy.homestead.content.HomesteadCrafting.Spec.class);
+        assertEquals(selection.materials(), after.selections());
+        assertEquals(true, service.quoteCraft(USER, 1L, "T_WOOD", true, false, selection, true).get("sameMaterial"));
+        service.craftTool(USER, 1L, "T_WOOD", 1, false, selection, true, false, null);
+        var state = service.state(USER, 1L);
+        assertNull(state.get("serviceJob"));
+        assertEquals(before - 60, player.getCoins());
+        var next = ((List<?>) state.get("tools")).stream().map(Map.class::cast)
+                .filter(row -> "T_WOOD".equals(row.get("code"))).findFirst().orElseThrow().get("nextCost");
+        var bill = (Map<?, ?>) next;
+        var normal = service.quoteCraft(USER, 1L, "T_WOOD", true, false, null);
+        assertEquals(normal.get("coins"), bill.get("coins"));
+        var actual = ((List<?>) bill.get("materials")).stream().map(com.ihomy.homestead.content.ActionDef.ItemAmount.class::cast)
+                .map(item -> item.item() + "_" + item.qty()).toList();
+        var quoted = ((List<?>) normal.get("materials")).stream().map(Map.class::cast)
+                .map(item -> item.get("item") + "_" + item.get("qty")).toList();
+        assertEquals(quoted, actual);
+    }
+
+    @Test
     void maintenanceItemRepairsToolWithoutStonesAndGrantsWearGuard() {
         var toolRow = new com.ihomy.entity.HomesteadTool();
         toolRow.setToolCode("T_CRAFT");

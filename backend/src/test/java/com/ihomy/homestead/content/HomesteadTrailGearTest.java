@@ -63,8 +63,8 @@ class HomesteadTrailGearTest {
         var tunic = CONTENT.gear("TRAIL_TUNIC");
         int tier = HomesteadTier.of(tunic.requireLevel());
         var options = BOOK.options(tunic, null, tier);
-        assertEquals(options.get("structure"), options.get("process"));
-        var spec = withSelection(tunic, "process");
+        assertTrue(options.get("process").isEmpty());
+        var spec = withSelection(tunic, "structure");
         assertTrue(spec.activeStats().isEmpty());
         assertFalse(spec.activeEffects().isEmpty());
     }
@@ -90,14 +90,7 @@ class HomesteadTrailGearTest {
                 lines.add(process.line());
             }
             var both = Map.of("structure", structure, "process", options.get("process").getLast().item());
-            if (tier < 4) {
-                assertThrows(IllegalArgumentException.class, () -> BOOK.resolve(gear, null, tier, both));
-            } else {
-                var combined = BOOK.resolve(gear, null, tier, both);
-                assertFalse(combined.activeStats().isEmpty());
-                assertEquals(harvest.effects(), combined.effects());
-                assertEquals(2, combined.materials().size());
-            }
+            assertThrows(IllegalArgumentException.class, () -> BOOK.resolve(gear, null, tier, both));
         }
         assertEquals(Set.of("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"), lines);
     }

@@ -1,10 +1,10 @@
 import { pickName } from '@/utils/games/homestead'
 
 export function wildLabel(index, code, locale) {
-  const match = /^WILD_([0-3])_([AB])$/.exec(code)
+  const match = /^WILD_([0-3])_([AB])(_TREK)?$/.exec(code)
   if (!match) return ''
   const route = index?.find((row) => row.id === Number(match[1]))
-  return route ? `${pickName(route, locale)} · ${match[2]}` : ''
+  return route ? `${pickName(route, locale)} · ${match[2]}${match[3] ? (locale === 'en' ? ' · Trek' : ' · 远行') : ''}` : ''
 }
 
 export function wildMonster(index, code, locale) {

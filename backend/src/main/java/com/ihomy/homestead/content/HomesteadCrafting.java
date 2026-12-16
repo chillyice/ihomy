@@ -17,6 +17,7 @@ public final class HomesteadCrafting {
     public static final String TRAIL = "TRAIL";
     public static final String WILD = "WILD";
     private static final List<Integer> WORKWEAR_TIERS = List.of(1, 4, 7, 9);
+    private static final Set<String> GATHERING = Set.of("WOOD", "FORAGE", "FISHING", "STONE", "RANCH", "FARM");
     private static final Set<String> WORKSHOPS = Set.of("CRAFT", "SMITH", "SEWING");
 
     public record File(int version, List<Workwear> workwear, List<TrailSeries> trail) {}
@@ -379,24 +380,47 @@ public final class HomesteadCrafting {
 
     public Blueprint blueprintFor(String code) { return code == null ? null : patternByOutput.get(code); }
 
+    /** 单件只有两条辅料线；同线可选较低阶的原料。巡山、奇境保留采集和战斗两种用途。 */
     public Map<String, List<HomesteadProductionCatalog.Material>> options(EquipmentDef gear, ToolDef tool, int tier) {
         if (gear != null && HomesteadConst.SOURCE_TASK.equals(gear.source())) return Map.of();
-        String skill = gear == null ? tool.skill() : gear.line();
-        boolean work = skill != null && workwear.containsKey(skill);
+        String skill = activeSkill(gear == null ? tool.skill() : gear.line());
         String workshop = gear == null ? toolWorkshop(tool) : equipmentWorkshop(gear);
-        List<String> structure = work ? workwear.get(skill).lines()
-                : workshop.equals("SEWING") ? List.of("E", "F", "I") : List.of("A", "B", "E", "F");
-        String signature = signatureLine(gear);
-        if (signature != null) structure = List.of(signature);
-        TrailSeries series = trailSeries(gear);
-        List<String> process = series != null ? series.process() : work ? structure : switch (workshop) {
-            case "SMITH" -> List.of("A", "B", "C", "D");
-            case "SEWING" -> List.of("E", "F", "H", "I");
-            default -> List.of("C", "D", "F", "H");
+        List<String> lines = switch (workshop) {
+            case "SMITH" -> List.of("C", "D");
+            case "SEWING" -> List.of("E", "F");
+            default -> List.of("A", "B");
         };
+        if (skill != null && workwear.containsKey(skill)) lines = workwear.get(skill).lines();
+        if (tool != null && GATHERING.contains(skill)) {
+            lines = production.materials().stream().filter(m -> m.tier() == tier && skill.equals(m.skill())
+                    && !"MAIN".equals(m.line())).map(HomesteadProductionCatalog.Material::line).toList();
+        }
+        String signature = signatureLine(gear);
+        if (signature != null) {
+            String alternative = switch (signature) {
+                case "A" -> "FISHING".equals(skill) ? "H" : "C";
+                case "C" -> "A";
+                default -> "A";
+            };
+            lines = List.of(signature, alternative);
+        }
         var choices = new LinkedHashMap<String, List<HomesteadProductionCatalog.Material>>();
-        choices.put("structure", available(structure, tier));
-        choices.put("process", available(process, tier));
+        TrailSeries series = trailSeries(gear);
+        if (series == null) {
+            choices.put("structure", available(lines, tier));
+            choices.put("process", List.of());
+        } else {
+            // 同系两件原件分摊两条战斗线，合并时各自的选料随姿态保留。
+            int part = gear.code().endsWith("_B") ? 1 : 0;
+            if (gear.code().startsWith("WILD_GEAR_")) {
+                part = Integer.parseInt(gear.code().substring("WILD_GEAR_".length())) % 4;
+            }
+            String battle = series.process().get(part % series.process().size());
+            String life = lines.get(1 - part % 2);
+            if (life.equals(battle)) life = lines.get(part % 2);
+            choices.put("structure", available(List.of(life), tier));
+            choices.put("process", available(List.of(battle), tier));
+        }
         return choices;
     }
 
@@ -411,9 +435,9 @@ public final class HomesteadCrafting {
         var materials = new ArrayList<ActionDef.ItemAmount>();
         var choices = new LinkedHashMap<>(requested);
         String signature = signatureLine(gear);
-        if (signature != null) choices.putIfAbsent("structure", materialAt(tier, signature, null));
-        if (tier < 4 && choices.size() > 1) {
-            throw new IllegalArgumentException("第四阶起可以同时选择结构辅材和工艺辅材");
+        if (signature != null && choices.isEmpty()) choices.put("structure", materialAt(tier, signature, null));
+        if (choices.size() > 1) {
+            throw new IllegalArgumentException("每件只能选一种辅材");
         }
         for (var entry : choices.entrySet()) {
             var material = production.material(entry.getValue());
@@ -421,14 +445,14 @@ public final class HomesteadCrafting {
                 throw new IllegalArgumentException("该材料不适用于这个工位");
             }
             materials.add(ActionDef.ItemAmount.of(material.item(), 1));
-            // 巡山与奇境装备的结构辅材强化采集，工艺辅材强化战斗。低阶仍只能二选一。
+            // 巡山与奇境装备的结构辅材强化采集，工艺辅材强化战斗。所有阶都只能二选一。
             String skill = gear == null ? tool.skill() : gear.line();
             if (trailSeries(gear) != null && "process".equals(entry.getKey())) skill = null;
             int weight = "structure".equals(entry.getKey()) ? 100 : 60;
             int value = (TIER_BUDGET.get(tier - 1) + 2 * TIER_BUDGET.get(material.tier() - 1)) / 3 * weight / 100;
             boolean split = tier >= 7 && material.tier() >= 7;
             String main = stat(material.line(), skill, false);
-            if ("WATER_GUARD".equals(gear == null ? null : gear.code()) && "structure".equals(entry.getKey())) {
+            if ("WATER_GUARD".equals(gear == null ? null : gear.code()) && "H".equals(material.line())) {
                 main = EffectKind.WEAR_GUARD;
                 value *= 10;
             }
@@ -441,7 +465,64 @@ public final class HomesteadCrafting {
         return new Spec(version, tier, choices, stats, effects, materials, null, Map.of());
     }
 
+    /** 固定耗材与可替换辅料分开冻结在工单中。首项本体、主材、加工件和稀有掉落均不能被换掉。 */
+    public record Plan(List<ActionDef.ItemAmount> fixed, Spec spec, String currentMaterial, boolean doubled, boolean same) {
+        public List<ActionDef.ItemAmount> ingredients() {
+            if (spec == null || spec.materials().isEmpty()) return fixed;
+            var combined = new LinkedHashMap<String, Long>();
+            fixed.forEach(m -> combined.merge(m.item(), m.qty(), Long::sum));
+            spec.materials().forEach(m -> combined.merge(m.item(), m.qty(), Long::sum));
+            return combined.entrySet().stream().map(m -> ActionDef.ItemAmount.of(m.getKey(), m.getValue())).toList();
+        }
+    }
+
+    public Plan plan(EquipmentDef gear, ToolDef tool, int tier, Map<String, String> requested, Spec current, boolean replace) {
+        if (replace && tool == null) throw new IllegalArgumentException("只有工具可以换料");
+        var raw = tool != null ? tool.nextStep(tier - 1).materials() : gear.craft().materials();
+        if (gear != null && gear.code().endsWith("_ALT")) {
+            if (!requested.isEmpty()) throw new IllegalArgumentException("旧材质图样请按原配方打造");
+            return new Plan(raw, null, "", false, false);
+        }
+        String previous = current == null ? "" : current.selections().getOrDefault("structure",
+                current.selections().getOrDefault("process", ""));
+        var old = production.material(previous);
+        Map<String, String> choices = requested;
+        if (tool != null && requested.isEmpty()) {
+            var allowed = options(null, tool, tier).get("structure");
+            String line = old == null ? "" : old.line();
+            var defaults = allowed.stream().filter(m -> m.tier() == tier).toList();
+            var material = defaults.stream().filter(m -> m.line().equals(line)).findFirst().orElse(defaults.getFirst());
+            choices = Map.of("structure", material.item());
+        }
+        var result = resolve(gear, tool, tier, choices);
+        if (result.selections().isEmpty()) return new Plan(raw, result, previous, false, false);
+        var selected = production.material(result.materials().getFirst().item());
+        boolean same = current != null && previous.equals(selected.item()) && current.selections().size() == 1;
+        boolean doubled = replace || (old != null && !old.line().equals(selected.line()));
+        var fixed = new ArrayList<>(raw);
+        if (tool != null && GATHERING.contains(tool.skill())) {
+            // 旧采集工具把低一阶甚至其他工种的辅石、木料放在首项，统一采用本阶段本工种主产物。
+            fixed.set(0, ActionDef.ItemAmount.of(materialAt(tier, "MAIN", tool.skill()), raw.getFirst().qty()));
+        }
+        long amount = tool == null ? tier : 2L * tier;
+        for (int i = 1; i < fixed.size(); i++) {
+            var ingredient = fixed.get(i);
+            var material = production.material(ingredient.item());
+            if (material == null || "MAIN".equals(material.line())) continue;
+            amount = fixed.remove(i).qty();
+            break;
+        }
+        var inputs = List.of(ActionDef.ItemAmount.of(selected.item(), doubled ? 2 * amount : amount));
+        var spec = new Spec(result.version(), tier, result.selections(), result.stats(), result.effects(), inputs, null, Map.of());
+        return new Plan(List.copyOf(fixed), spec, previous, doubled, same);
+    }
+
     private static final List<Integer> TIER_BUDGET = List.of(100, 130, 160, 200, 240, 280, 320, 360, 400);
+
+    public boolean optionalMaterial(EquipmentDef gear) {
+        return gear != null && signatureLine(gear) == null && !gear.code().endsWith("_ALT")
+                && !HomesteadConst.SOURCE_TASK.equals(gear.source());
+    }
 
     private static String signatureLine(EquipmentDef gear) {
         if (gear == null) return null;
@@ -521,10 +602,11 @@ public final class HomesteadCrafting {
 
     private String stat(String line, String skill, boolean secondary) {
         if (skill != null) {
-            boolean gathering = Set.of("WOOD", "FORAGE", "FISHING", "STONE", "RANCH", "FARM").contains(skill);
+            boolean gathering = GATHERING.contains(skill);
             String primary = switch (line) {
                 case "A", "C" -> EffectKind.SPEED;
-                case "B" -> gathering ? EffectKind.YIELD : EffectKind.SAVE;
+                case "B", "D", "G", "J" -> gathering ? EffectKind.YIELD : EffectKind.SAVE;
+                case "I", "K" -> gathering ? EffectKind.SPEED : EffectKind.SAVE;
                 case "H" -> gathering ? EffectKind.RARE : EffectKind.XP;
                 case "L" -> "TRADE".equals(skill) ? EffectKind.SELL_BONUS : EffectKind.XP;
                 default -> gathering ? EffectKind.XP : EffectKind.SAVE;

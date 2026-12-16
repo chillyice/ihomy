@@ -18,6 +18,9 @@ const trades = {
 const items = {
   RABBIT_FUR: '兔毛',
   SMALL_TIMBER: '小径原木',
+  P2_WOOD_T2_CARE_ITEM: '护木楔包',
+  P2_WOOD_T2_FIELD_ITEM: '二阶引火炊具包',
+  PHEASANT_FEATHER: '雉羽',
   P2_WOOD_T1_FIELD_ITEM: '引火炊具包',
   P2_DRINK_T1_1: '野莓饮',
   P2_WOOD_T1_WORK_ITEM: '木作引火束',
@@ -45,15 +48,22 @@ const lines = Object.keys(trades).map((skill) => ({
     reply: '邮差把腕箍借你描了一张图。',
     replyEn: 'The postman loaned you his cuff to trace.',
     workSkill: skill,
-    workHave: 6,
-    workNeed: 6,
+    workHave: index ? 0 : 6,
+    workNeed: index === 1 ? 12 : 6,
     battleHave: skill === 'WOOD' && !index ? 3 : 1,
     battleNeed: 3,
     monster: 'HUNT_RABBIT',
     battle: '青篱猎径每胜一波 +1，目标领阵 +2，15 秒内取胜 +1',
     battleEn: 'Hedgerow trail • Win a wave +1, marked foe in the lead +2, finish within 15s +1',
     blueprint: 'BP_TRAIL_' + skill + '_' + suffix,
-    cost: { RABBIT_FUR: 1, SMALL_TIMBER: 4 },
+    cost:
+      index === 1
+        ? {
+            PHEASANT_FEATHER: 2,
+            P2_WOOD_T2_CARE_ITEM: 4,
+            P2_WOOD_T2_FIELD_ITEM: 2,
+          }
+        : { RABBIT_FUR: 1, SMALL_TIMBER: 4 },
     reward: { P2_WOOD_T1_FIELD_ITEM: 1 },
   })),
 }))
@@ -183,6 +193,9 @@ const app = createApp({
       trailRevision: state.view.version,
       textMode: state.textMode,
       ...state.focus,
+      onRemember: (focus) => {
+        state.remembered = focus
+      },
       itemName: (code) => localized(items, code),
       skillName: (code) => localized({ ...trades, ...workNames }, code),
       gearName: (code) => localized(names, code),

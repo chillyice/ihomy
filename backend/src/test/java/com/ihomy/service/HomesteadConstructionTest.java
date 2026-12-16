@@ -508,7 +508,7 @@ class HomesteadConstructionTest {
         smith.setLevel(13);
         when(skills.selectList(any())).thenReturn(List.of(smith));
         var recipe = content.tool("T_STONE").nextStep(1);
-        stock(recipe.materials());
+        stock(content.crafting().plan(null, content.tool("T_STONE"), 2, java.util.Map.of(), null, false).ingredients());
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var work = currentServiceJob();
@@ -544,7 +544,7 @@ class HomesteadConstructionTest {
         hand.setToolCode("T_SMITH");
         when(wear.selectList(any())).thenReturn(List.of(hand));
         var recipe = content.tool("T_STONE").nextStep(1);
-        stock(recipe.materials());
+        stock(content.crafting().plan(null, content.tool("T_STONE"), 2, java.util.Map.of(), null, false).ingredients());
 
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         long plain = HomesteadEngine.msPerItem(15_000L, 13, 0, 13, false);

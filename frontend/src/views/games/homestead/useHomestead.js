@@ -1167,6 +1167,8 @@ export function useHomestead(onSettlement) {
             qty: Number(row.qty) || 0,
             // 赶集日额度内显示溢价,再叠上卖价加成(实际入账仍以服务端返回为准)
             price: sellCoinsWithBonus((boosted ? order.price : def.sellPrice) || 0, bonus.value.sellBonusBp),
+            basePrice: def.sellPrice || 0,
+            sellBonusBp: bonus.value.sellBonusBp,
             boosted,
             tier: def.tier || 0,
             swapFee: def.swapFee || 0,
@@ -1272,7 +1274,7 @@ export function useHomestead(onSettlement) {
       : t('games.homestead.costCoins', { coins: compact(step.coins) })
   }
   function alternateCost(recipe, allowed) {
-    const find = recipe?.materials?.at(-1)?.item
+    const find = recipe?.find || recipe?.materials?.at(-1)?.item
     if (!find || !inventory.value[find]) return null
     return { text: costTextOf(recipe), name: itemName(find), ok: allowed && costGap(recipe, coins.value, inventory.value).ok }
   }
@@ -1313,13 +1315,13 @@ export function useHomestead(onSettlement) {
   const toolRows = computed(() =>
     (content.value?.tools || []).map((tool) => {
       const tier = tierByTool.value[tool.code] || 0
+      const row = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
       const steps = tool.steps || []
-      const step = steps[tier] || null
+      const step = row.nextCost ? { ...steps[tier], ...row.nextCost } : steps[tier] || null
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(tool.craftSkill) >= (step?.requireLevel || tool.requireLevel || 1)
       const siteOk = buildingLevel(step?.workshop) >= (step?.workshopLevel || 0)
       const pending = projectText('TOOL', tool.code) || servicePendingText('TOOL', tool.code)
-      const row = (state.value?.tools || []).find((one) => one.code === tool.code) || {}
       const enhance = Number(row.enhance) || 0
       const wornLevel = Number(row.wornLevel) || 0
       const wornDown = Math.max(0, wornLevel - enhance)
@@ -1338,6 +1340,7 @@ export function useHomestead(onSettlement) {
         skillName: skillName(tool.skill),
         name: toolName(tool, tier),
         subText: pickDesc(tool, locale.value),
+        craftSpec: row.craftSpec,
         tier,
         max: steps.length,
         maxed: gap.maxed,
@@ -1906,6 +1909,25 @@ export function useHomestead(onSettlement) {
   )
 
   // ---------- 场地 ----------
+  const nextSiteFinish = computed(() => {
+    let next = Infinity
+    for (const site of state.value?.buildings || []) {
+      if (site.finishAt > 0) next = Math.min(next, site.finishAt)
+    }
+    return next
+  })
+  const buildDuration = (left) => (left.days ? t('games.homestead.yard.duration', left) : left.clock)
+  function buildSchedule(project, step) {
+    if (!project) {
+      if (!step) return ''
+      if (!step.planningDays) return t('games.homestead.yard.buildOnly', { build: step.buildingDays })
+      return t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
+    }
+    if (project.phase === 'confirming') return ''
+    const total = t('games.homestead.yard.remaining', { time: buildDuration(project.remaining) })
+    if (!project.planning) return total
+    return t('games.homestead.yard.untilBuild', { time: buildDuration(project.planning) }) + ' · ' + total
+  }
   const buildingRows = computed(() =>
     (content.value?.buildings || []).map((def) => {
       const level = buildingLevel(def.code)
@@ -1915,7 +1937,7 @@ export function useHomestead(onSettlement) {
       const gap = costGap(step, coins.value, inventory.value)
       const action = def.unlockAction ? actionMap.value[def.unlockAction] : null
       const site = state.value?.buildings?.find((row) => row.code === def.code)
-      const project = site?.finishAt ? buildingProject(site, state.value.serverNow + elapsedMs.value) : null
+      const project = site?.finishAt ? buildingProject(site, Number(state.value.serverNow) + elapsedMs.value) : null
       const phaseText = project ? t('games.homestead.yard.' + project.phase, { n: site.targetLevel }) : ''
       const finishText = project ? t('games.homestead.yard.finishAt', { date: new Date(site.finishAt).toLocaleString(locale.value) }) : ''
       return {
@@ -1932,13 +1954,7 @@ export function useHomestead(onSettlement) {
         alternate: alternateCost(step?.alternate, !project && !maxed),
         phaseText,
         finishText,
-        scheduleText: project
-          ? project.phase === 'confirming'
-            ? ''
-            : t('games.homestead.yard.remaining', project)
-          : step
-            ? t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
-            : '',
+        scheduleText: buildSchedule(project, step),
         costText: step ? t('games.homestead.costCoins', { coins: compact(step.coins) }) : '',
         materials: step?.materials || [],
         lackText: maxed ? '' : lackTextOf(gap),
@@ -2953,9 +2969,9 @@ export function useHomestead(onSettlement) {
     if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1), queued)
   }
   // 制造都要读条:开工只占工作位,每做完一件才扣料入账;工具/副手一件一阶,装备可一次排多件
-  const craftTool = async (code, useFind = false, queued = false, selections) => {
+  const craftTool = async (code, useFind = false, queued = false, selections, replace = false) => {
     const tier = tierByTool.value[code] || 0
-    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind, queued, selections))
+    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind, queued, selections, replace))
     if (res) {
       const name = toolRows.value.find((row) => row.code === code)?.name || code
       noticeStarted('TOOL', name, startedEta(res), queued)
@@ -3592,7 +3608,9 @@ export function useHomestead(onSettlement) {
     const now = performance.now()
     if (currentCode.value && !currentMaterialsOut.value) progressTick.value = now
     if (now - nowTick.value >= 1000) nowTick.value = now
-    if (progress.value.due >= 1 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
+    // 场地施工不占工作位。空闲或切到其他页也要在竣工时对账，服务端确认后才升阶。
+    const siteDue = nextSiteFinish.value <= arenaClock.value
+    if ((siteDue || progress.value.due >= 1) && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
     // 服务工作本地插值到点:拉一次把完成回执取回来(服务端才是入账方)
     if (serviceJob.value && serviceProgress.value.remainingMs <= 0 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
     // 每走完一件也拉一次:逐件结果要当场显示,别攒到整批结束或下一轮 60 秒轮询
@@ -3655,6 +3673,9 @@ export function useHomestead(onSettlement) {
     trailRevision: computed(() => state.value?.trailRevision),
     trailSupply: computed(() => state.value?.trailSupply),
     trailSpeeds,
+    ferryStarted: computed(() => (state.value?.skills || []).some((row) => row.kind === 'GATHER' && row.riverBonus?.speedBp > 0)),
+    trailWood: computed(() => (player.value.blueprints || []).includes('BP_TRAIL_WOOD_A')),
+    trailDelivered: computed(() => (player.value.blueprints || []).some((code) => code.startsWith('BP_TRAIL_'))),
     victories: computed(() => Number(player.value.totalWins) || 0),
     riverRevision: computed(() => state.value?.riverRevision),
     riverBenefits,

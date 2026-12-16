@@ -365,15 +365,24 @@ export function countdownParts(ms) {
   return { minutes: Math.floor(total / 60), seconds: total % 60 }
 }
 
+// 两段工期都锚定服务端截止时刻。按秒向上取整，避免最后一分钟不动或提前显示竣工。
+function buildingTime(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000))
+  const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+  return { days: Math.floor(seconds / 86400), clock }
+}
+
 export function buildingProject(row, serverNow) {
-  if (!row?.finishAt) return null
-  const planning = serverNow < row.constructionAt
-  const remaining = Math.max(0, Math.ceil(((planning ? row.constructionAt : row.finishAt) - serverNow) / 60000))
+  const finish = Number(row?.finishAt)
+  if (!(finish > 0)) return null
+  if (serverNow >= finish) return { phase: 'confirming' }
+  const planning = row.constructionAt > serverNow
   return {
-    phase: planning ? 'planning' : serverNow < row.finishAt ? 'constructing' : 'confirming',
-    days: Math.floor(remaining / 1440),
-    hours: Math.floor((remaining % 1440) / 60),
-    minutes: remaining % 60,
+    phase: planning ? 'planning' : 'constructing',
+    remaining: buildingTime(finish - serverNow),
+    planning: planning ? buildingTime(row.constructionAt - serverNow) : null,
   }
 }
 

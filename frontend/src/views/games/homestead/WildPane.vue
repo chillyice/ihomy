@@ -49,8 +49,48 @@
         <div v-if="region.clearsA || region.clearsB" class="ending">
           <b>{{ t('ending') }}</b> {{ local(region, 'cleared') }}
         </div>
-        <p>{{ t('choice') }}</p>
-        <div class="path">
+        <div v-if="region.trek" class="trek">
+          <div class="row">
+            <b>{{ t('trek') }} · {{ t('trekCount', { n: region.trek.completed }) }}</b>
+            <button type="button" class="hs-mini" :aria-pressed="trekking" :disabled="pending || !region.trek.open" @click="toggleTrek">
+              {{ t(!region.trek.open ? 'trekLock' : trekking ? 'normalRun' : 'trekStart', { n: region.trek.stage + 1 }) }}
+            </button>
+          </div>
+          <template v-if="trekking">
+            <ol>
+              <li v-for="i in 5" :key="i" :aria-current="region.trek.stage === i - 1 ? 'step' : undefined">
+                {{ i <= region.trek.stage ? '✓ ' : '' }}{{ t('station' + i) }}
+              </li>
+            </ol>
+            <p>{{ t('trekPlan', { n: region.trek.risks, supply: itemName(region.trek.care) }) }}</p>
+            <div class="routes-two">
+              <button
+                v-for="(row, i) in legs"
+                :key="i"
+                type="button"
+                :aria-pressed="branch === row.side"
+                :disabled="pending"
+                @click="pickPath(i)"
+              >
+                <strong>{{ t(i ? 'brave' : 'shelter') }} · {{ local(row.foe) }}</strong>
+                <span>{{ t('scale', { n: row.strength, drop: i ? 2 : 1 }) }}</span>
+                <span v-for="(qty, code) in row.cost" :key="code" :class="{ warning: !enough(row.cost) }"
+                  >{{ itemName(code) }} {{ inventory[code] || 0 }} / {{ qty }}</span
+                >
+              </button>
+            </div>
+            <RiverCargo
+              :label="t('cost')"
+              :items="leg.cost"
+              :inventory="inventory"
+              :item-name="itemName"
+              @inspect="$emit('chain', $event)"
+            />
+            <small>{{ t('trekSpent') }}</small>
+          </template>
+        </div>
+        <p v-if="!trekking">{{ t('choice') }}</p>
+        <div v-if="!trekking" class="path">
           <button
             v-for="(row, index) in paths"
             :key="row.side"
@@ -86,13 +126,16 @@
         <div class="intel">
           <div class="row">
             <b>{{ local(foe) }}</b>
-            <small>{{ t('hp', { n: foe.hp }) }} · {{ t('power', { n: foe.power }) }} · {{ t('slain', { n: foe.defeats }) }}</small>
+            <small
+              >{{ t(trekking ? 'baseHp' : 'hp', { n: foe.hp }) }} · {{ t('power', { n: foe.power }) }} ·
+              {{ t('slain', { n: foe.defeats }) }}</small
+            >
           </div>
           <p>{{ local(foe, 'mechanic') }}</p>
           <div class="row">
             <button type="button" class="hs-mini loot" @click="$emit('chain', foe.drop)">
               <MaterialIcon v-if="!textMode" :code="foe.drop" />{{ t('drop') }} · {{ itemName(foe.drop) }} ×{{
-                branch === 'B' && focus === 3 ? 2 : 1
+                branch === 'B' && (trekking || focus === 3) ? 2 : 1
               }}
               ↗
             </button>
@@ -239,7 +282,7 @@
             <template v-else>{{ t('noSupply') }}</template> ↗
           </button>
           <small v-if="supply?.charges">
-            {{ t('spending', { n: forecast.cost }) }}
+            {{ t(trekking ? 'legSpending' : 'spending', { n: forecast.cost }) }}
             <template v-if="wild.recovery">{{ t('refund') }}</template>
             <template v-if="!style.supplyReady">{{ t('unmatched') }}</template>
           </small>
@@ -268,12 +311,24 @@
           </div>
         </div>
         <div class="depart row">
-          <button type="button" class="hs-card-go enter" :disabled="pending || failed || !!blocked" @click="act('FIGHT')">
-            {{ t('enter', { path: pathName(region, branch) }) }}
+          <button
+            type="button"
+            class="hs-card-go enter"
+            :disabled="pending || failed || !!blocked"
+            @click="act(trekking ? 'TREK' : 'FIGHT')"
+          >
+            {{ trekking ? t('advance', { n: region.trek.stage + 1 }) : t('enter', { path: pathName(region, branch) }) }}
           </button>
-          <b>{{ t('fee', { n: region.fee }) }}</b>
+          <b>{{ t('fee', { n: fee }) }}</b>
           <small v-if="blocked" class="warning">{{ blocked }}</small>
-          <small v-else-if="last">{{ t('report', { map: local(last.map), path: pathName(last.map, last.side) }) }}</small>
+          <small v-if="last">{{
+            t('report', {
+              map: local(last.map),
+              path: last.station
+                ? t('station' + last.station) + ' · ' + t(last.side === 'B' ? 'brave' : 'shelter')
+                : pathName(last.map, last.side),
+            })
+          }}</small>
         </div>
       </template>
       <div v-else class="row">
@@ -327,7 +382,21 @@ const packed = ref(false)
 const receipt = ref(null)
 const last = ref(null)
 const region = computed(() => wild.value.maps.find((m) => m.id === mapId.value))
-const foe = computed(() => region.value.foes[focus.value])
+const trekking = ref(false)
+const legs = computed(() =>
+  [region.value.trek.safe, region.value.trek.bold].map((l, i) => ({
+    ...l,
+    side: i ? 'B' : 'A',
+    foe: region.value.foes.find((entry) => entry.id === l.foe),
+  })),
+)
+const leg = computed(() => (trekking.value ? legs.value[branch.value === 'B' ? 1 : 0] : null))
+const fee = computed(() => leg.value?.fee ?? region.value.fee)
+const foe = computed(() => (tab.value === 'routes' && leg.value ? leg.value.foe : region.value.foes[focus.value]))
+function toggleTrek() {
+  trekking.value = !trekking.value
+  pickPath(0)
+}
 const style = computed(() => wild.value.styles.find((s) => s.code === school.value))
 const pathName = (map, side) => local(map, side === 'A' ? 'intro' : 'risk')
 const paths = computed(() =>
@@ -345,8 +414,8 @@ const forecast = computed(() => {
   const pack = supply.value
   let left = pack?.charges || 0
   let wins = pack?.carryWins || 0
-  const waves = ['first', 'mid', 'last'].map((name, i) => {
-    const used = left > 0 && (!pack.bossOnly || i === 2)
+  const waves = (trekking.value ? ['thisLeg'] : ['first', 'mid', 'last']).map((name, i) => {
+    const used = left > 0 && (!pack.bossOnly || (trekking.value ? region.value.trek.stage === 4 : i === 2))
     if (used) {
       wins++
       if (!wild.value.recovery || wins % 5 !== 0) left--
@@ -355,7 +424,7 @@ const forecast = computed(() => {
       Number(style.value.gearReady) + Number(style.value.artReady) + Number(meal.value) + Number(used && style.value.supplyReady)
     return { name, count }
   })
-  const all = waves.every((w) => w.count === waves[0].count)
+  const all = !trekking.value && waves.every((w) => w.count === waves[0].count)
   return { cost: (pack?.charges || 0) - left, waves: all ? [{ name: 'allWaves', count: waves[0].count }] : waves }
 })
 const gates = computed(() => [
@@ -372,10 +441,12 @@ const patterns = computed(() =>
 )
 const blocked = computed(() => {
   if (props.resting) return t('resting')
-  if (props.coins < region.value.fee) return t('short', { n: region.value.fee - props.coins })
+  if (leg.value && !enough(leg.value.cost)) return t('trekShort')
+  if (props.coins < fee.value) return t('short', { n: fee.value - props.coins })
   return ''
 })
 function openMap(map, enemy) {
+  trekking.value = !!(map.trek?.open && map.trek.stage && enemy == null)
   mapId.value = map.id
   const index = map.foes.findIndex((entry) => entry.id === enemy)
   branch.value = (index < 0 && map.clearsA && !map.clearsB) || index === 1 ? 'B' : 'A'
@@ -387,6 +458,7 @@ function returnTop() {
   if (container) container.scrollTop = 0
 }
 function pickTab(next) {
+  if (next === 'forge' && leg.value) focus.value = region.value.foes.indexOf(leg.value.foe)
   tab.value = next
   receipt.value = null
   returnTop()
@@ -444,9 +516,10 @@ async function act(action) {
   if (pending.value || failed.value) return
   loading.value = true
   receipt.value = null
+  const station = action === 'TREK' ? region.value.trek.stage + 1 : 0
   const request = {
     action,
-    target: action === 'FIGHT' ? String(mapId.value) : action === 'COOK' ? school.value : String(foe.value.id),
+    target: ['FIGHT', 'TREK'].includes(action) ? String(mapId.value) : action === 'COOK' ? school.value : String(foe.value.id),
     style: school.value,
     branch: branch.value,
     meal: meal.value,
@@ -460,8 +533,8 @@ async function act(action) {
       return
     }
     sync(res.wild)
-    if (action === 'FIGHT' && res.battleReport) {
-      last.value = { report: res.battleReport, map: region.value, side: request.branch }
+    if (['FIGHT', 'TREK'].includes(action) && res.battleReport) {
+      last.value = { report: res.battleReport, map: region.value, side: request.branch, station }
     }
     receipt.value = res.wildReceipt || (!res.battleReport ? { stale: true } : null)
   } catch {
@@ -475,6 +548,55 @@ async function act(action) {
 </script>
 
 <style scoped>
+.trek {
+  background: var(--hs-paper);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.trek ol,
+.routes-two {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  text-align: center;
+}
+.trek li {
+  padding: 6px 1px;
+  font-size: 12px;
+  border-bottom: 2px solid var(--hs-line);
+}
+.trek li[aria-current] {
+  background: var(--ink);
+  color: var(--color-card);
+  border-radius: 4px;
+}
+.routes-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.routes-two button {
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+}
+.routes-two [aria-pressed='true'] {
+  border-color: var(--hue);
+  box-shadow: inset 0 0 0 1px var(--hue);
+}
+
 .wild {
   --hue: var(--tier-3);
   --ink: color-mix(in srgb, var(--hue) 45%, var(--color-text));

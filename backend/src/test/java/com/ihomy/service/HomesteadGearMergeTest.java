@@ -168,15 +168,17 @@ class HomesteadGearMergeTest {
         when(skills.selectList(any())).thenReturn(List.of(workshop));
         player.setGearCraftTier(3);
         var costs = new java.util.LinkedHashMap<String, Long>();
-        for (var pattern : List.of(a, b, pair)) {
-            pattern.materials().forEach(mat -> costs.merge(mat.item(), mat.qty(), Long::sum));
-        }
+        pair.materials().forEach(mat -> costs.merge(mat.item(), mat.qty(), Long::sum));
         String wood = content.crafting().options(content.gear(a.output()), null, 1)
                 .get("process").stream().filter(m -> m.line().equals("A")).findFirst().orElseThrow().item();
         String branch = content.crafting().options(content.gear(b.output()), null, 2)
-                .get("structure").stream().filter(m -> m.line().equals("B") && m.tier() == 2).findFirst().orElseThrow().item();
-        costs.merge(wood, 1L, Long::sum);
-        costs.merge(branch, 1L, Long::sum);
+                .get("structure").stream().filter(m -> m.tier() == 2).findFirst().orElseThrow().item();
+        for (var pattern : List.of(a, b)) {
+            var base = pattern.materials();
+            costs.merge(base.getFirst().item(), base.getFirst().qty(), Long::sum);
+            costs.merge(pattern == a ? wood : branch, base.get(1).qty(), Long::sum);
+            costs.merge(base.getLast().item(), base.getLast().qty(), Long::sum);
+        }
         var stock = costs.entrySet().stream().map(entry -> item(entry.getKey(), entry.getValue())).toList();
         when(items.selectList(any())).thenReturn(stock);
         var inventory = new java.util.ArrayList<HomesteadGear>();

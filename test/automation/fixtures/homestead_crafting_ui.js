@@ -71,20 +71,47 @@ homesteadApi.blueprints = async () => ({
 });
 homesteadApi.gearQuote = async (code, selected) => {
   calls.push(["quote", code, { ...selected }]);
+  const material = selected?.structure || selected?.process;
   return {
     code,
     tier: state.tier,
-    materials: [{ item: "WOOD_A", qty: 1, have: state.qty }],
+    mainMaterial: "LOG",
+    optionalMaterial: true,
+    materials: [
+      { item: "LOG", qty: 3, have: 10 },
+      ...(material ? [{ item: material, qty: 1, have: state.qty }] : []),
+    ],
     stockCoins: 100,
     coins: 2,
     maxQty: 3,
     ready: true,
     unlocked: true,
-    options: { structure: [wood], process: [wood, stone] },
+    options: { structure: [wood], process: [stone] },
     craftSpec: {
       selections: selected,
-      stats: Object.keys(selected || {}).length ? { ATK_SPEED: 100 } : {},
+      stats: material ? { ATK_SPEED: 100 } : {},
     },
+  };
+};
+homesteadApi.toolQuote = async (code, selected, replace) => {
+  calls.push(["toolQuote", code, { ...selected }, replace]);
+  const material = selected?.structure || selected?.process || wood.item;
+  const same = replace && !state.legacy && material === wood.item;
+  const doubled = replace || material !== wood.item;
+  return {
+    code, tier: replace ? state.tier : state.tier + 1,
+    mainMaterial: "LOG", currentMaterial: state.legacy ? "" : wood.item, sameMaterial: same, doubled,
+    materials: [
+      { item: "LOG", qty: 6, have: 12 },
+      { item: material, qty: doubled ? 4 : 2, have: 5 },
+    ],
+    stockCoins: 100, coins: 8, maxQty: 1,
+    ready: !same, unlocked: true,
+    options: {
+      structure: [wood],
+      process: [stone, { ...stone, item: "STONE_C4", tier: 4, name: "青玉" }],
+    },
+    craftSpec: { selections: { [material === wood.item ? 'structure' : 'process']: material } },
   };
 };
 const record =
@@ -142,7 +169,8 @@ const app = createApp({
       key: state.tier,
       customCraft: true,
       itemName: name,
-      tools: [],
+      tools: [{code:"T_WOOD", name:"拾柴斧", skillName:"拾柴",tier:state.tier,max:9,maxed:state.tier===9}],
+      craftTool: record("tool"),
       gemRows: [],
       gear: [
         {

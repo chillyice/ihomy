@@ -26,6 +26,7 @@
       :style-name="(code) => t('games.homestead.attackTypes.' + code)"
       @trail="$emit('trail', $event)"
       @inspect="$emit('inspect', $event)"
+      @blueprint="$emit('blueprint', $event)"
     />
   </div>
   <div v-show="!report">
@@ -36,6 +37,7 @@
       :gear-name="gearName"
       :text-mode="textMode"
       @report="review"
+      @blueprint="$emit('blueprint', $event)"
       @trail="$emit('trail', $event)"
     />
   </div>
@@ -50,7 +52,7 @@ import BattleStage from './BattleStage.vue'
 import { wildLabel, wildMonster } from './wildNames'
 
 defineOptions({ inheritAttrs: false })
-defineEmits(['trail', 'inspect'])
+defineEmits(['trail', 'inspect', 'blueprint'])
 const props = defineProps({
   visitWild: { type: Function, required: true },
   itemName: Function,
@@ -76,7 +78,7 @@ function review(value) {
 }
 async function visit(data) {
   const result = await props.visitWild(data)
-  if (data?.action === 'FIGHT' && result?.battleReport) {
+  if (['FIGHT', 'TREK'].includes(data?.action) && result?.battleReport) {
     const current = result.battleReport
     replay.value = result.battle?.region === current.region && result.battle?.at === current.at ? result.battle : null
     if (replay.value && !props.textMode) {

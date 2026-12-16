@@ -12,6 +12,37 @@ class HomesteadWildTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
 
     @Test
+    void trekCarriesFiveRealChoicesAcrossVisitsAndDoesNotSkipBranchBlueprints() {
+        for (var route : HomesteadWild.ROUTES) {
+            var progress = new HashMap<String, Integer>();
+            var loot = new HashMap<String, Long>();
+            assertThrows(IllegalArgumentException.class, () -> HomesteadWild.finishLeg(route, "B", progress, loot));
+            progress.put(route.clearKey("A"), 1);
+            for (int i = 0; i < 5; i++) {
+                var trek = HomesteadWild.trek(route, progress);
+                assertEquals(i, trek.stage());
+                assertTrue(trek.bold().strength() > trek.safe().strength());
+                for (var leg : List.of(trek.bold(), trek.safe())) {
+                    leg.cost().forEach((item, n) -> {
+                        assertNotNull(CONTENT.item(item), item);
+                        assertTrue(n > 0);
+                    });
+                    assertTrue(HomesteadWild.opponent(CONTENT, leg.foe(), leg.strength()).maxHp()
+                            > HomesteadWild.opponent(CONTENT, leg.foe()).maxHp());
+                }
+                HomesteadWild.finishLeg(route, i < 3 ? "B" : "A", progress, loot);
+            }
+            assertEquals(4L, loot.get(HomesteadWild.drop(route.id() * 4 + 3)));
+            assertEquals(1, HomesteadWild.trek(route, progress).completed());
+            assertEquals(0, HomesteadWild.trek(route, progress).risks());
+            assertFalse(progress.containsKey(route.clearKey("B")));
+            for (int i = 0; i < 5; i++) HomesteadWild.finishLeg(route, "A", progress, loot);
+            assertEquals(3L, loot.get("P2_WOOD_T" + route.tier() + "_CARE_ITEM"));
+            loot.keySet().forEach(code -> assertNotNull(CONTENT.item(code), code));
+        }
+    }
+
+    @Test
     void plannerHealthMatchesTheActualEncounterAtEveryTier() {
         var maps = HomesteadWild.maps(CONTENT, Map.of(), Set.of());
         int seen = 0;
