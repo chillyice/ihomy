@@ -10,6 +10,7 @@ import "@/styles/main.css";
 import "@/styles/homestead-game.css";
 import SoundSettings from "@/views/games/homestead/SoundSettings.vue";
 import CurrentWork from "@/views/games/homestead/CurrentWork.vue";
+import { useWorkGains } from "@/views/games/homestead/useWorkGains";
 import { workTiming } from "@/views/games/homestead/workProgress";
 import { provideHomesteadAudio } from "@/views/games/homestead/useHomesteadAudio";
 
@@ -37,7 +38,10 @@ const app = createApp({
       skill = ref("WOOD"),
       paused = ref(true),
       service = ref(false),
+      finished = ref(false),
       timer = ref(null);
+    const names = { FLINT: "燧石", ESSENCE_STONE: "采矿精华", SMALL_TIMBER: "小径原木" };
+    const { workGain, showGains } = useWorkGains((code) => names[code]);
     const sound = provideHomesteadAudio({
       shellEl: ref({ pageEl: document.querySelector(".hs-shell") }),
       pane: ref("WORK"),
@@ -52,7 +56,10 @@ const app = createApp({
       paused,
       service,
       timer,
+      finished,
+      showGains,
       start(serviceJob = false) {
+        finished.value = false;
         paused.value = false;
         service.value = serviceJob;
         timer.value = workTiming(
@@ -69,10 +76,14 @@ const app = createApp({
     return () =>
       h("div", [
         h("button", { onClick: () => (open.value = true) }, "Mix"),
-        h(CurrentWork, {
-          currentAction: service.value ? null : { skill: skill.value },
+        (!finished.value || workGain.value) && h(CurrentWork, {
+          currentAction: service.value || finished.value ? null : { skill: skill.value },
           currentPerMs: 4000,
-          extraHarvest: service.value ? null : { text: "本次多收 燧石 ×1", qty: 1 },
+          workGain: workGain.value,
+          serviceRunRows: service.value
+            ? { kind: "TRADE", runs: [{ no: 1, ok: true, coins: 101 }] }
+            : null,
+          serviceRunText: () => "多卖 1 铜板",
           currentTimer: timer.value,
           currentMaterialsOut: paused.value,
           perText: (ms) => ms / 1000,

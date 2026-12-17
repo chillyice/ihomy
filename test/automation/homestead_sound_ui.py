@@ -39,6 +39,8 @@ def verify(screenshots=None):
         music.click()
         expect(levels[0]).to_be_disabled()
         expect(levels[1]).to_be_enabled()
+        page.keyboard.press("Escape")
+        expect(panel).to_be_hidden()
         # 音效打开、音乐关闭时，连续工作不会创建声音节点。
         page.add_style_tag(content=(Path(__file__).parents[2] / "frontend/src/views/games/Homestead.vue")
                            .read_text(encoding="utf-8").split("<style>")[1].split("</style>")[0])
@@ -47,7 +49,24 @@ def verify(screenshots=None):
         bar = page.locator(".current-work .hs-progress-fill")
         cost = page.locator(".current-work .hs-now-sub")
         expect(cost).to_have_text("消耗 4 秒")
-        expect(page.locator(".current-work .latest-result")).to_have_text("本次多收 燧石 ×1")
+        header = page.locator(".current-work")
+        gain = header.locator(".work-gain")
+        expect(gain).to_have_count(0)
+        box = bar.bounding_box()
+        page.evaluate("demo.showGains({workGains:{FLINT:9}, extraYield:{FLINT:1}})")
+        expect(gain).to_have_text("燧石×9")
+        expect(header).not_to_contain_text("多收")
+        assert bar.bounding_box()["y"] == box["y"]
+        opacity = gain.evaluate("""async el => {
+            const anim = el.getAnimations()[0]
+            await anim.ready
+            const frames = anim.effect.getKeyframes()
+            return frames.map(frame => Number(frame.opacity))
+        }""")
+        assert opacity == [0, 1, 1, 0]
+        if screenshots:
+            page.wait_for_timeout(270)
+            header.screenshot(path=screenshots / "work-gain.png")
         progress = bar.evaluate("""async el => {
             const anim = el.getAnimations()[0]
             await anim.ready
@@ -56,19 +75,35 @@ def verify(screenshots=None):
             await new Promise(done => setTimeout(done, 1800))
             return [duration, anim.currentTime - first, anim.effect.getTiming().easing]
         }""")
+        expect(gain).to_have_count(0)
         assert progress[0] == 4000 and progress[1] > 1000 and progress[2] == "linear"
         expect(cost).to_have_text("消耗 4 秒")
         expect(page.locator(".work-contact")).to_have_count(0)
         assert page.evaluate("soundStats.starts") == before
         page.set_viewport_size({"width": 320, "height": 640})
-        expect(page.locator(".current-work .latest-count")).to_be_visible()
-        expect(page.locator(".current-work .latest-count")).to_have_text("+1")
+        page.evaluate("demo.showGains({workGains:{SMALL_TIMBER:8, ESSENCE_STONE:1}})")
+        expect(gain).to_have_text("小径原木×8")
+        expect(cost).to_have_text("消耗 4 秒")
+        assert gain.bounding_box()["y"] + gain.bounding_box()["height"] <= cost.bounding_box()["y"] + 1
+        if screenshots:
+            page.wait_for_timeout(270)
+            header.screenshot(path=screenshots / "work-gain-mobile.png")
+        expect(gain).to_have_text("采矿精华×1")
+        expect(gain).to_have_count(0)
         assert page.locator(".current-work").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         page.evaluate("demo.start(true)")
         expect(cost).to_have_text("消耗 4 秒")
+        expect(header).not_to_contain_text("多卖")
         assert bar.evaluate("el => el.getAnimations()[0].effect.getTiming().iterations === 1")
-        assert page.locator(".current-work").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        assert header.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        page.evaluate("demo.start();demo.finished.value=true;demo.showGains({workGains:{FLINT:16}})")
+        expect(gain).to_have_text("燧石×16")
+        expect(header.get_by_text("收工")).to_have_count(0)
+        expect(header).to_have_count(0)
+        assert page.evaluate("soundStats.starts") == before
         page.set_viewport_size({"width": 740, "height": 700})
+        button.click()
+        expect(panel).to_be_visible()
         page.get_by_role("button", name="试听").click()
         page.wait_for_function("soundStats.starts>0")
         effects.click()
@@ -111,7 +146,7 @@ def verify(screenshots=None):
         assert page.evaluate("soundStats.contexts") == 1
         page.evaluate("demo.exit()")
         page.wait_for_function("audioInstance.state==='closed'")
-        print("PASS music and SFX controls, scene choice, persistence, mute, silent work, smooth progress, narrow layout and audio cleanup")
+        print("PASS music and SFX controls, scene choice, persistence, mute, silent work, smooth progress, item fades, last batch, narrow layout and audio cleanup")
 
 
 if __name__ == "__main__":

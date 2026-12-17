@@ -2623,6 +2623,7 @@ export default {
       },
       kind: { GATHER: 'Gathering', PROCESS: 'Processing', COMBAT: 'Combat', REFINE: 'Refining' },
       working: 'Working: {name}',
+      workGain: 'Items received',
       idle: 'Idle',
       remaining: 'Cooldown {s}s',
       stop: 'Stop',

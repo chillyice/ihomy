@@ -5587,6 +5587,8 @@ public class HomesteadService {
         List<Map<String, Object>> battleWaves;
         final Map<String, Long> foodUsed = new LinkedHashMap<>();
         final Map<String, Long> workFinds = new LinkedHashMap<>();
+        /** 本次请求各工作段实际产出的物品，随快照返回一次。不能用背包差额，后一段可能已消耗前一段的产物。 */
+        final Map<String, Long> workGains = new LinkedHashMap<>();
         List<Project> projects = new ArrayList<>();
         List<HomesteadSkill> skills;
         List<HomesteadItem> items;
@@ -6203,10 +6205,15 @@ public class HomesteadService {
         flushMeals(profile);
         if (settle.completions() > 0) {
             applyItems(profile, settle.gained(), settle.consumed());
+            // gained 已经包含多收和精华，extraYield 只是其中的明细。
+            settle.gained().forEach((code, qty) -> profile.workGains.merge(code, qty, Long::sum));
             if ("SALVAGE".equals(action.skill()) && action.consumesMaterials()) {
                 int tier = action.inputs().stream().mapToInt(m -> content.tierOfItem(m.item())).max().orElse(1);
                 var finds = grantFind(profile, HomesteadServiceFind.SALVAGE, Math.clamp(tier, 1, 9), settle.completions());
-                finds.forEach((code, count) -> profile.workFinds.merge(code, count, Long::sum));
+                finds.forEach((code, count) -> {
+                    profile.workFinds.merge(code, count, Long::sum);
+                    profile.workGains.merge(code, count, Long::sum);
+                });
             }
             skill.setLevel(settle.levelAfter());
             skill.setXp(settle.xpAfter());
@@ -6288,6 +6295,14 @@ public class HomesteadService {
             done = Math.min(running.qty(), done + outcome.applied());
             stopped = outcome.stopped();
             reason = outcome.reason();
+            // 只读本次结算的增量。累计回执在客户端确认前会重复下发，不能拿它来播报本轮收获。
+            for (String key : List.of("gained", "finds", "essence")) {
+                countsOf(outcome.summary().get(key)).forEach((code, qty) -> profile.workGains.merge(code, qty, Long::sum));
+            }
+            // 兑换装备单独记在 gear；制造与合并的装备已经记在 gained。
+            if (HomesteadServiceTime.EXCHANGE.equals(running.kind()) && outcome.summary().get("gear") instanceof String gear) {
+                profile.workGains.merge(gear, 1L, Long::sum);
+            }
             mergeServiceSummary(summary, outcome.summary());
             runs = keepRuns(runs, outcome.runs());
             // 技能周常:换物/换钱/强化/拆解每做一件记一次(含失败的那件,都是「做了这个服务」)
@@ -9050,6 +9065,7 @@ public class HomesteadService {
         out.put("gemMaterials", gemMaterials);
         out.put("gemMaxQty", gemMaximum);
         out.put("workFinds", profile.workFinds);
+        if (!profile.workGains.isEmpty()) out.put("workGains", profile.workGains);
         if (settle != null && !settle.extraYield().isEmpty()) out.put("extraYield", settle.extraYield());
         out.put("serviceJob", serviceJobView(profile, nowMs));
         out.put("serviceDone", profile.serviceSlot == null ? null : profile.serviceSlot.last());

@@ -2558,6 +2558,7 @@ export default {
       },
       kind: { GATHER: '采集', PROCESS: '加工', COMBAT: '战斗', REFINE: '精炼' },
       working: '正在{name}',
+      workGain: '本次收获',
       idle: '现在空闲',
       remaining: '冷却 {s} 秒',
       stop: '收工',

@@ -6,6 +6,31 @@ from playwright.sync_api import expect
 from homestead_ui import mounted_fixture
 
 
+def inspect_work_item(page, row, *, escape=False):
+    # 可见性断言无法发现两层同时可见而图鉴实际被工作遮住的情况。
+    work = page.locator(".hs-action-dialog")
+    runs = work.locator(".work-runs input")
+    before = runs.input_value()
+    name = row.locator(".work-res-name").inner_text().removeprefix("技能精华 · ")
+    row.click()
+    guide = page.locator(".hs-guide-overlay .el-dialog")
+    expect(guide.locator(".el-dialog__title")).to_have_text(name)
+    expect(work).to_be_visible()
+    guide.locator(".hs-guide-related button").click(timeout=5000)
+    expect(guide.locator(".el-dialog__title")).to_have_text("松枝")
+    assert guide.evaluate("""el => {
+        const b = el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+    }"""), "图鉴被其他弹窗遮挡"
+    if escape:
+        page.keyboard.press("Escape")
+    else:
+        guide.locator(".el-dialog__headerbtn").click()
+    expect(guide).to_be_hidden()
+    expect(work).to_be_visible()
+    expect(runs).to_have_value(before)
+
+
 def verify_gathering(page, sample):
     scenes = page.locator(".gather-scene")
     expect(scenes).to_have_count(9, timeout=120_000)
@@ -41,6 +66,11 @@ def verify_gathering(page, sample):
     expect(dialog).to_contain_text("多收 +1% · 例如采到 8 件，有 8% 概率再得 1 件。")
     pool = ["×4–8 · 33.3%", "×8–16 · 33.3%", "×8–16 · 33.3%", "0.1249%"]
     expect(dialog.locator(".work-res-row b")).to_have_text(pool)
+    runs = dialog.locator(".work-runs input")
+    runs.fill("13")
+    inspect_work_item(page, dialog.locator(".work-res-row").first)
+    inspect_work_item(page, dialog.locator(".work-res-row").last, escape=True)
+    runs.fill("")
     dialog.get_by_role("button", name="加入队列").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_ALL", 0, None]
     page.evaluate("fixture.request='G2_WOOD_T9_ALL'; fixture.seq++")
@@ -100,6 +130,9 @@ def verify_workshops(page, sample):
         page.evaluate("code => {fixture.request = code; fixture.seq++}", last["code"])
         dialog = page.get_by_role("dialog")
         expect(dialog).to_have_accessible_name(last["name"])
+        page.set_viewport_size({"width": 1140, "height": 780})
+        inspect_work_item(page, dialog.locator(".work-res-row").first, escape=True)
+        inspect_work_item(page, dialog.locator(".work-res-row").last)
         dialog.get_by_role("button", name="加入队列").click()
         assert page.evaluate("fixtureCalls.at(-1)") == ["queue", last["code"], 0, None]
         expect(cards.last).to_be_in_viewport()
@@ -112,13 +145,13 @@ def verify():
     catalog = json.loads((directory / "production-v2.json").read_text(encoding="utf-8"))
     sample = dict(
         actions=[row for row in catalog["actions"] if row["code"].startswith("G2_")],
-        materials=catalog["materials"], gatheringJobs=catalog["gatheringJobs"],
+        materials=catalog["materials"], items=catalog["items"], gatheringJobs=catalog["gatheringJobs"],
         skills=json.loads((directory / "skills.json").read_text(encoding="utf-8"))["skills"],
         work=[row for row in catalog["actions"] if row["skill"] in ("COOKING", "BREWING")],
         zones=json.loads((directory / "zones.json").read_text(encoding="utf-8"))["zones"],
     )
     entry = (here / "fixtures/homestead_production_ui.js").read_text(encoding="utf-8")
-    with mounted_fixture(entry.replace("__PRODUCTION_FIXTURE__", json.dumps(sample, ensure_ascii=False))) as page:
+    with mounted_fixture(entry.replace("__PRODUCTION_FIXTURE__", json.dumps(sample, ensure_ascii=False)), real_scene=True) as page:
         page.set_default_timeout(30_000)
         verify_gathering(page, sample)
         verify_workshops(page, sample)
@@ -139,7 +172,7 @@ def verify():
         assert page.evaluate("fixtureCalls.filter(c => c[0]==='dispatch')") == [
             ["dispatch", "HILL_PATH", ""], ["dispatch", "HILL_PATH", "P2_WOOD_T1_FIELD_ITEM"],
         ]
-        print("PASS 54 scenes, 216 cards, yield ranges and essence odds, start/queue, jumps, T9 mastery, memory, locks, mobile, unpaged workshops and optional field supply")
+        print("PASS 54 scenes, 216 cards, yield ranges and essence odds, nested item guide, start/queue, jumps, T9 mastery, memory, locks, mobile, unpaged workshops and optional field supply")
 
 
 if __name__ == "__main__":

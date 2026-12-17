@@ -2,13 +2,13 @@
   <header class="hs-now current-work" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
     <div class="hs-now-top">
       <WorkIllustration v-if="skillArt[workSkill]" class="work-scene" :skill="workSkill" :paused="currentMaterialsOut" />
-      <span v-else class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
-      <button type="button" class="hs-now-text" @click="$emit('enter')">
+      <span v-else-if="!receiptOnly" class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
+      <button type="button" class="hs-now-text" :class="{ 'has-gain': workGain }" @click="$emit('enter')">
         <b class="hs-now-title">
           <template v-if="currentAction">{{ $t('games.homestead.working', { name: pickName(currentAction, locale) }) }}</template>
           <template v-else-if="serviceJob">{{ serviceKindText(serviceJob.kind) }} · {{ serviceTargetName }}</template>
           <template v-else-if="pendingBattle">{{ $t('games.homestead.queue.pendingBattle', { name: pendingBattle.name }) }}</template>
-          <template v-else>{{ $t('games.homestead.idle') }}</template>
+          <template v-else>{{ $t(receiptOnly ? 'games.homestead.workGain' : 'games.homestead.idle') }}</template>
         </b>
         <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
         <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
@@ -25,15 +25,23 @@
             ? $t('games.homestead.queue.battleProgress', { done: pendingBattle.done, n: pendingBattle.times })
             : $t('games.homestead.queue.endless')
         }}</span>
+        <span
+          v-if="workGain"
+          :key="workGain.id"
+          class="work-gain"
+          :style="{ animationDuration: workGain.duration + 'ms' }"
+          :title="workGain.name"
+          role="status"
+        >
+          <MaterialIcon :code="workGain.code" />
+          <span class="gain-name">{{ workGain.name }}</span>
+          <b>×{{ workGain.qty }}</b>
+        </span>
       </button>
-      <span v-if="serviceJob && latestRun" class="hs-now-run latest-result" :class="{ 'is-fail': !latestRun.ok }">
-        {{ serviceRunText(latestRun, serviceKind) }}
+      <span v-if="latestUpgrade" class="hs-now-run latest-result" :class="{ 'is-fail': !latestUpgrade.ok }">
+        {{ serviceRunText(latestUpgrade, serviceKind) }}
       </span>
-      <template v-else-if="currentAction && extraHarvest">
-        <span class="hs-now-run latest-result" :title="extraHarvest.text">{{ extraHarvest.text }}</span>
-        <span class="hs-now-run latest-count" :aria-label="extraHarvest.text">+{{ extraHarvest.qty }}</span>
-      </template>
-      <el-button size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
+      <el-button v-if="!receiptOnly" size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
       <el-button
         v-if="serviceJob && rushTicket && rushTicket.qty > 0"
         size="small"
@@ -95,7 +103,6 @@
           {{ pickName(currentAction?.battle, locale) }} · {{ $t('games.homestead.attackTypes.' + attackStyle) }} ·
           {{ $t('games.homestead.hitChance', { p: combat.hitBp / 100 }) }}
         </p>
-        <p v-if="currentAction && extraHarvest" class="hs-now-run">{{ extraHarvest.text }}</p>
         <p v-if="currentYieldText">
           {{ $t('games.homestead.actionOut', { list: currentYieldText }) }}
         </p>
@@ -173,6 +180,7 @@
 import { computed, ref } from 'vue'
 import WorkIllustration from './WorkIllustration.vue'
 import WorkProgress from './WorkProgress.vue'
+import MaterialIcon from './MaterialIcon.vue'
 import ActionDialog from './ActionDialog.vue'
 import { skillArt } from './skillArt.js'
 defineEmits(['enter'])
@@ -190,7 +198,7 @@ const props = defineProps({
   currentPerMs: null,
   currentXp: null,
   currentYieldText: null,
-  extraHarvest: Object,
+  workGain: Object,
   locale: null,
   perText: null,
   /** 没有挂机动作、队头是排队战斗时,工作条显示「待开打」 */
@@ -221,7 +229,10 @@ const buffRows = computed(() => (details.value ? props.readBuffs?.() || [] : [])
 const view = ref('summary')
 const serviceRuns = computed(() => props.serviceRunRows?.runs || [])
 const serviceKind = computed(() => props.serviceRunRows?.kind)
-const latestRun = computed(() => serviceRuns.value.at(-1))
+const receiptOnly = computed(() => props.workGain && !props.currentAction && !props.serviceJob && !props.pendingBattle)
+const latestUpgrade = computed(() =>
+  props.serviceJob && !props.workGain && ['ENHANCE', 'TOOL', 'HAND'].includes(serviceKind.value) ? serviceRuns.value.at(-1) : null,
+)
 function rowIndex(item, index) {
   const value = Number(item?.index)
   return Number.isFinite(value) ? value : index
@@ -247,6 +258,8 @@ function showDetails() {
   gap: 8px;
 }
 .current-work .hs-now-text {
+  position: relative;
+  container-type: inline-size;
   min-width: 0;
   border: none;
   padding: 0;
@@ -271,13 +284,69 @@ function showDetails() {
   min-height: 30px;
   flex: none;
 }
+.work-gain {
+  --hs-material-size: 22px;
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 48%;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: gain-fade ease-in-out both;
+}
+.gain-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work-gain b {
+  color: var(--color-brand);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes gain-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  76% {
+    opacity: 1;
+  }
+}
+/* 读条与按钮不参与动画。窄屏仅暂借标题行，单件耗时仍在原位。 */
+@container (min-width: 380px) {
+  .has-gain .hs-now-title,
+  .has-gain .hs-now-sub,
+  .has-gain .hs-now-hint {
+    max-width: 48%;
+  }
+}
+@container (width < 380px) {
+  .has-gain .hs-now-title {
+    opacity: 0;
+  }
+  .work-gain {
+    --hs-material-size: 16px;
+    inset-inline: 0;
+    bottom: auto;
+    max-width: 100%;
+    gap: 3px;
+    font-size: 13px;
+    line-height: 16px;
+  }
+}
 .current-work .latest-result {
   max-width: 32%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.current-work .latest-count,
 .current-work .rush-short {
   display: none;
 }
@@ -303,7 +372,6 @@ function showDetails() {
   .current-work .rush-long {
     display: none;
   }
-  .current-work .latest-count,
   .current-work .rush-short {
     display: inline;
   }

@@ -75,6 +75,7 @@ class HomesteadGearMergeTest {
         service.mergeGear(USER, 1L, 21L, 22L, "op-merge-1");
         verify(gears, never()).deleteById(anyLong());
         Map<String, Object> state = finishMerge();
+        assertEquals(Map.of(PRODUCT, 1L), state.get("workGains"), "gear 和 gained 引用同一件合成产物，只计一件");
 
         verify(gears).deleteById(21L);
         verify(gears).deleteById(22L);

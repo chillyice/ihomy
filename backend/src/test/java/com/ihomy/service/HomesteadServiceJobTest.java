@@ -96,6 +96,18 @@ class HomesteadServiceJobTest {
         assertEquals(1, live.get("done"));
         assertEquals(stock - quote.sourceQty(), wood.getQty());
         assertEquals(2_000_000L - quote.coins(), player.getCoins());
+        var first = (Map<?, ?>) state.get("workGains");
+        assertEquals((long) quote.targetQty(), first.get(target));
+        assertFalse(first.containsKey(wood.getItemCode()), "消耗的材料不属于收获");
+
+        rewind(job.perMs());
+        var done = service.state(USER, 1L);
+        assertNull(done.get("serviceJob"));
+        assertEquals((long) quote.targetQty(), ((Map<?, ?>) done.get("workGains")).get(target),
+                "末次只展示本次完成的一份，不能重复展示前一份");
+        var history = service.state(USER, 1L);
+        assertNotNull(history.get("serviceDone"), "尚未确认的回执仍保留");
+        assertFalse(history.containsKey("workGains"), "保留旧回执不会重播收获");
     }
 
     @Test
@@ -497,12 +509,17 @@ class HomesteadServiceJobTest {
         }
         assertTrue(expected > 0, "4000 件议价该出精华");
         rewind(job.perMs() * 4000 + 1000L);
-        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        var state = service.state(USER, 1L);
+        var receipt = (HomesteadService.ServiceReceipt) state.get("serviceDone");
         assertNotNull(receipt);
         @SuppressWarnings("unchecked")
         var essence = (Map<String, Long>) receipt.summary().get("essence");
         assertNotNull(essence, "回执要报出精华");
         assertEquals(expected, essence.get("ESSENCE_TRADE").longValue());
+        var gains = (Map<?, ?>) state.get("workGains");
+        assertEquals(expected, gains.get("ESSENCE_TRADE"));
+        assertFalse(gains.containsKey("PINE_TWIG"), "卖出的物品不属于收获");
+        assertFalse(gains.containsKey("coins"), "卖价不作为物品显示");
         assertEquals(expected, essence.values().stream().mapToLong(Long::longValue).sum(), "每次完成固定一件");
     }
 

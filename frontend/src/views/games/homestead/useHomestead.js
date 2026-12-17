@@ -5,6 +5,7 @@
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { projectTiming, workClock, workPercent, workTiming } from './workProgress'
+import { useWorkGains } from './useWorkGains'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -2492,6 +2493,10 @@ export function useHomestead(onSettlement) {
   const opKey = () =>
     globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
+  const { workGain, showGains, clearGains } = useWorkGains((code) =>
+    pickName(itemMap.value[code] || gearMap.value[code] || gemMap.value[code], locale.value),
+  )
+
   function applyState(res, sent, received) {
     if (!res) return
     onSettlement?.(prevSnapshot, res)
@@ -2504,21 +2509,10 @@ export function useHomestead(onSettlement) {
         else ElMessage.success(message)
       }
     }
-    // 连续工作的多收直接记在顶部，避免高增产时每轮弹消息。完工收起工作条后才单独提示。
-    if (res.extraYield && !res.offline && prevSnapshot && (textMode.value || !res.player?.actionCode)) {
-      const text = extraHarvestText(res.extraYield)
-      if (textMode.value) pushTextLog({ text, tone: 'rare' })
-      else ElMessage.success(text)
+    if (!textMode.value) showGains(res)
+    else if (res.extraYield && !res.offline && prevSnapshot) {
+      pushTextLog({ text: t('games.homestead.preparation.extraHarvest', { items: receiptItems(res.extraYield) }), tone: 'rare' })
     }
-    // 挂机动作的稀有挂点:服务类工作的发现随完成回执下发(见 serviceReceiptText)
-    const finds = new Map()
-    for (const [code, qty] of Object.entries(res.workFinds || {})) finds.set(code, (finds.get(code) || 0) + qty)
-    if (finds.size)
-      ElMessage.success(
-        t('games.homestead.services.findResult', {
-          items: [...finds].map(([code, qty]) => itemName(code) + ' ×' + qty).join(listSep.value),
-        }),
-      )
     // 文字模式的日志流:只记这两次请求之间的进项(物品/经验/铜板/升级),第一次加载不记
     if (textMode.value && prevSnapshot) {
       pushTextLog(
@@ -2592,13 +2586,6 @@ export function useHomestead(onSettlement) {
       .filter(([, qty]) => Number(qty) > 0)
       .map(([code, qty]) => `${itemName(code)} ×${qty}`)
       .join(listSep.value)
-
-  const extraHarvestText = (yields) => t('games.homestead.preparation.extraHarvest', { items: receiptItems(yields) })
-  const extraHarvest = computed(() => {
-    const yields = state.value?.extraYield
-    if (!yields || state.value.offline) return null
-    return { text: extraHarvestText(yields), qty: Object.values(yields).reduce((sum, qty) => sum + Number(qty), 0) }
-  })
 
   /** 服务完成回执的文案:每类一句结果,中途停工再补一句原因与做成几件 */
   function serviceReceiptText(receipt) {
@@ -3205,6 +3192,7 @@ export function useHomestead(onSettlement) {
     const next = !!on
     if (next === textMode.value) return
     textMode.value = next
+    if (next) clearGains()
     applyTextChrome(next)
     writePref(TEXT_LOCAL_KEY, TEXT_SERVER_KEY, next ? '1' : '0')
   }
@@ -3645,6 +3633,7 @@ export function useHomestead(onSettlement) {
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()
+    else clearGains()
   }
 
   onMounted(async () => {
@@ -3780,7 +3769,7 @@ export function useHomestead(onSettlement) {
     currentPerMs,
     currentXp,
     currentYieldText,
-    extraHarvest,
+    workGain,
     currentMaterialsOut,
     currentRunsText,
     currentTimer,

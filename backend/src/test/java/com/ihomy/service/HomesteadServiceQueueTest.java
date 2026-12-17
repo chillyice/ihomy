@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -66,7 +67,11 @@ class HomesteadServiceQueueTest {
 
         // 3 秒一件,10 秒窗口只该做满 3 件就收
         rewind(10_000);
-        service.state(USER, 1L);
+        var finished = service.state(USER, 1L);
+        var gained = (Map<?, ?>) finished.get("workGains");
+        long count = (long) gained.get("PINE_TWIG");
+        assertTrue(count >= 24 && count <= 48, "最后一轮收工时仍要显示本次三次采集的总收获");
+        assertFalse(service.state(USER, 1L).containsKey("workGains"), "重新读档不能重复显示");
         assertNull(player.getActionCode(), "做满次数后工作位空出来");
         assertNull(player.getActionQueue(), "队列空了要写 NULL");
     }
@@ -113,6 +118,10 @@ class HomesteadServiceQueueTest {
 
     @Test
     void aMaterialStopHandsOffToTheNextJobInTheSameWindow() {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(60L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
         service.startAction(USER, 1L, "PICK_TWIG", 1, null);
         service.expandQueue(USER, 1L, null);
         service.expandQueue(USER, 1L, null);
@@ -122,7 +131,9 @@ class HomesteadServiceQueueTest {
         assertEquals(3, queue().size());
 
         rewind(10_000);
-        service.state(USER, 1L);
+        var state = service.state(USER, 1L);
+        assertEquals(wood.getQty() - 60L, ((Map<?, ?>) state.get("workGains")).get("PINE_TWIG"),
+                "同一轮换了两次队头，同物品的收获合并，既有库存不计入");
         assertNull(player.getActionCode(), "三件都在这一次结算里走完,余时逐件交接");
         assertNull(player.getActionQueue());
     }
@@ -131,7 +142,7 @@ class HomesteadServiceQueueTest {
     void theOnlyJobKeepsWaitingForMaterials() {
         service.startAction(USER, 1L, "COOK_RICE", 5, null);
         rewind(10_000);
-        service.state(USER, 1L);
+        assertFalse(service.state(USER, 1L).containsKey("workGains"), "缺料空转不显示收获");
         assertEquals("P2_FOOD_T1_FINISH_1", player.getActionCode(), "队列只剩这一件时保持选中,补上材料接着做");
         assertEquals(1, queue().size());
     }
