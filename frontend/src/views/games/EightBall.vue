@@ -6,7 +6,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { roomApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { rememberRoomGame } from '@/utils/gameRoom'

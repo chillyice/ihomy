@@ -147,7 +147,7 @@
 // 难度 1/2/4 色分别记录最高分与存档,通关按积分规则发奖励(后端 POST /game/spider/reward)。
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { gameApi } from '@/api'
 import { useCardDrag } from '@/composables/useCardDrag'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'

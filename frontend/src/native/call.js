@@ -2,7 +2,7 @@
 // 并在本机第一次使用时先解释一句「接下来会弹系统授权框」,避免用户把系统弹框当成故障。
 // 网页端直接放行,浏览器自己的站点权限流程不变。
 import { registerPlugin } from '@capacitor/core'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import i18n from '@/i18n'
 import { isNativeApp } from '@/utils/platform'
 

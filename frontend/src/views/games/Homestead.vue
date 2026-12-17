@@ -864,7 +864,7 @@ import WeeklyPane from './homestead/WeeklyPane.vue'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
 import { computed, defineAsyncComponent, nextTick, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { useUserStore } from '@/stores/user'
 
 const ExplorePane = defineAsyncComponent(() => import('./homestead/ExplorePane.vue'))

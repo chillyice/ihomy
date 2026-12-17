@@ -3,7 +3,7 @@
 import { Browser } from '@capacitor/browser'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import router from '@/router'
 import i18n from '@/i18n'
 import { useUserStore } from '@/stores/user'

@@ -30,7 +30,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { shareBlob } from '@/native/shareOut'
 import { todayStr } from '@/utils/date'
 import { CARD_HEIGHT, CARD_WIDTH, computeScoreCardLayout, drawScoreCard } from '@/utils/games/scoreCard'

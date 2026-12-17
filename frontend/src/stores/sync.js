@@ -2,7 +2,7 @@
 // 相册页 watch doneCount 自动刷新。taskId 存 sessionStorage,页面刷新后恢复监听(服务重启任务丢失则清除)。
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ElNotification } from 'element-plus'
+import { ElNotification } from '@/utils/overlayFeedback'
 import { storageApi } from '@/api'
 import i18n from '@/i18n'
 

@@ -6,7 +6,7 @@
 // - 1:1 与旧版壳完全互通(主叫 offer 流向不变,旧端忽略 group/roster/join/leave 等新事件)。
 // 名单迁移的纯函数内核在 utils/callMesh.js。
 import { defineStore } from 'pinia'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import i18n from '@/i18n'
 import { chatApi } from '@/api'
 import { useChatStore } from '@/stores/chat'

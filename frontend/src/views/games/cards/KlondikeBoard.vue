@@ -177,7 +177,7 @@
 // 拖拽落点由 useCardDrag 通过 [data-drop] 容器识别,牌面统一交给 CardFlip 渲染(双面 3D 翻牌,正面内用 PlayingCard)。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { gameApi } from '@/api'
 import { useCardDrag } from '@/composables/useCardDrag'
 import { useGameRoomPlay } from '@/composables/useGameRoomPlay'

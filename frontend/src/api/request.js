@@ -2,7 +2,7 @@
 import axios from 'axios'
 import { useUserStore } from '@/stores/user'
 import { isTokenExpired } from '@/utils/jwt'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import router from '@/router'
 import i18n from '@/i18n'
 import { rewriteAssetUrls } from '@/utils/assetUrl'

@@ -28,7 +28,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { Phone } from '@element-plus/icons-vue'
 import { useChatStore } from '@/stores/chat'
 import { useCallStore } from '@/stores/call'

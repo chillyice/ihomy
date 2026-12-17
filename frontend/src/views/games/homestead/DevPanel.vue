@@ -18,6 +18,7 @@
           v-model="form.itemCode"
           class="hs-dev-select"
           filterable
+          :teleported="!isFullscreen"
           :placeholder="$t('games.homestead.dev.itemLabel')"
           @change="onItemPick"
         >
@@ -55,6 +56,7 @@
           v-model="form.skillCode"
           class="hs-dev-select"
           filterable
+          :teleported="!isFullscreen"
           :placeholder="$t('games.homestead.dev.skillLabel')"
           @change="onSkillPick"
         >
@@ -80,6 +82,7 @@
           v-model="form.toolCode"
           class="hs-dev-select"
           filterable
+          :teleported="!isFullscreen"
           :placeholder="$t('games.homestead.dev.toolLabel')"
           @change="onToolPick"
         >
@@ -108,10 +111,21 @@
     <section class="hs-dev-section">
       <h4>{{ $t('games.homestead.dev.gearTitle') }}</h4>
       <div class="hs-dev-row">
-        <el-select v-model="form.gearCode" class="hs-dev-select" filterable :placeholder="$t('games.homestead.dev.gearLabel')">
+        <el-select
+          v-model="form.gearCode"
+          class="hs-dev-select"
+          filterable
+          :teleported="!isFullscreen"
+          :placeholder="$t('games.homestead.dev.gearLabel')"
+        >
           <el-option v-for="row in gears" :key="row.code" :value="row.code" :label="row.name" />
         </el-select>
-        <el-select v-model="form.quality" class="hs-dev-select is-narrow" :placeholder="$t('games.homestead.dev.qualityLabel')">
+        <el-select
+          v-model="form.quality"
+          class="hs-dev-select is-narrow"
+          :teleported="!isFullscreen"
+          :placeholder="$t('games.homestead.dev.qualityLabel')"
+        >
           <el-option v-for="row in rarities" :key="row.code" :value="row.code" :label="row.name" />
         </el-select>
         <label class="hs-dev-label">{{ $t('games.homestead.dev.enhanceLabel') }}</label>
@@ -138,7 +152,7 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 
 const props = defineProps({
   modelValue: null,

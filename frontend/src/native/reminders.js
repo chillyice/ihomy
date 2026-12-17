@@ -3,7 +3,7 @@
 // 对账事实来源 = 插件 getPending()(通知 extra 里带 key),不需要本地登记表,杀进程后依然幂等。
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { App } from '@capacitor/app'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox } from '@/utils/overlayFeedback'
 import i18n from '@/i18n'
 import { scheduleApi, reminderApi } from '@/api'
 import { useUserStore } from '@/stores/user'

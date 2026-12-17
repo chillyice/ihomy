@@ -145,7 +145,7 @@
 // 本组件负责点选与拖动移动、双击自动收纳、撤销快照、计时与最少步数纪录;牌面统一由 PlayingCard 渲染。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { gameApi } from '@/api'
 import PlayingCard from '@/components/games/PlayingCard.vue'
 import IhomyWordmark from '@/components/IhomyWordmark.vue'

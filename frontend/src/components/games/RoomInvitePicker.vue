@@ -64,7 +64,7 @@
 // 圈内家庭成员按折叠面板懒加载(一个家庭一次请求,不预拉)。
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { circleApi, memberApi, roomApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 

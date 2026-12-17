@@ -12,7 +12,7 @@
 // - 本机没给「安装未知应用」授权时,引导去系统设置,回来后自动继续安装。
 import { reactive } from 'vue'
 import { App as CapApp } from '@capacitor/app'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import i18n from '@/i18n'
 import request from '@/api/request'
 import { serverUrl } from '@/utils/assetUrl'

@@ -8,7 +8,7 @@ import { projectTiming, workClock, workPercent, workTiming } from './workProgres
 import { useWorkGains } from './useWorkGains'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
 import { essencePercent } from './workRegions'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'

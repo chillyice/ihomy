@@ -116,6 +116,53 @@ describe('统一游戏外壳守门', () => {
     expect(shell).toMatch(/ElMessageBox\.confirm[\s\S]*?appendTo:\s*isFullscreen\.value\s*\?\s*pageEl\.value/)
   })
 
+  it('全屏舞台里的命令式弹层都走全屏兼容封装', () => {
+    // 元素级全屏下 body 不在绘制范围;直接从 element-plus 导入的 ElMessage/ElMessageBox/ElNotification
+    // 默认挂 body,全屏时看不见,必须经 utils/overlayFeedback 自动挂回全屏元素。
+    const files = []
+    const walk = (dir) =>
+      readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+        const file = join(dir, entry.name)
+        if (entry.isDirectory()) walk(file)
+        else if (/\.(vue|js)$/.test(entry.name) && !entry.name.endsWith('.spec.js')) files.push(file)
+      })
+    walk(GAME_DIR)
+    walk(join(SRC, 'components/games'))
+    for (const extra of [
+      join(SRC, 'composables/useGameRoomPlay.js'),
+      join(SRC, 'views/tools/FlashPlayer.vue'),
+      join(SRC, 'api/request.js'),
+      join(SRC, 'stores/sync.js'),
+      join(SRC, 'stores/call.js'),
+      join(SRC, 'utils/chatShare.js'),
+      join(SRC, 'native/shareOut.js'),
+      join(SRC, 'native/appUpdate.js'),
+      join(SRC, 'native/call.js'),
+      join(SRC, 'native/links.js'),
+      join(SRC, 'native/network.js'),
+      join(SRC, 'native/reminders.js'),
+    ])
+      files.push(extra)
+    const directImport = /import\s*\{[^}]*\bEl(?:Message|MessageBox|Notification)\b[^}]*\}\s*from\s*['"]element-plus['"]/
+    for (const file of [...new Set(files)]) {
+      expect(read(file), `${file} 应从 @/utils/overlayFeedback 导入命令式弹层`).not.toMatch(directImport)
+    }
+  })
+
+  it('全屏游戏页与调试面板的下拉层不默认挂 body', () => {
+    const files = [
+      ...MIGRATED.map(stagePath),
+      join(GAME_DIR, 'homestead/DevPanel.vue'),
+      join(SRC, 'components/games/GameSetupDialog.vue'),
+      join(SRC, 'components/games/GameScoreShare.vue'),
+    ]
+    for (const file of files) {
+      for (const tag of read(file).match(/<el-select\b[\s\S]*?>/g) || []) {
+        expect(tag, `${file} 的 el-select 需 :teleported="!isFullscreen" 之类的全屏守卫`).toMatch(/:teleported=/)
+      }
+    }
+  })
+
   it('外壳样式唯一来源是 main.css 的统一游戏外壳段', () => {
     const css = read(join(SRC, 'styles/main.css'))
     for (const sel of ['.page.game-shell', '.gs-head', '.gs-controls', '.gs-body']) {

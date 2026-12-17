@@ -260,7 +260,7 @@
 import { computed, ref, reactive, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import {
   Plus,
   VideoPlay,

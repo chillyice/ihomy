@@ -1,6 +1,6 @@
 // 网络状态提示:断网/恢复时给一条反馈,避免用户以为页面卡死(不做离线数据逻辑)
 import { Network } from '@capacitor/network'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import i18n from '@/i18n'
 
 export async function initNetworkStatus() {

@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { returnToParent } from '@/utils/appBack'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { useI18n } from 'vue-i18n'
 import { roomApi } from '@/api'
 import { useChatStore } from '@/stores/chat'

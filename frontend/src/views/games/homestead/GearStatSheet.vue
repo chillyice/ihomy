@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="open"
     class="dialog-lg gs-sheet"
-    append-to-body
+    append-to="#homestead-action-layer"
     :title="$t('games.homestead.gear.statsTitle')"
     @update:model-value="$emit('update:open', $event)"
   >

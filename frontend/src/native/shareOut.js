@@ -1,7 +1,7 @@
 // 系统分享出口:文字 / 链接 / 文件。壳内走 Capacitor Filesystem + Share(可带登录令牌),
 // Web 端优先 navigator.share,不可用时文字复制到剪贴板、文件退回下载(不复制私有直链)。
 import i18n from '@/i18n'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from '@/utils/overlayFeedback'
 import { isNativeApp } from '@/utils/platform'
 import { SERVER_ORIGIN } from '@/utils/assetUrl'
 import { useUserStore } from '@/stores/user'
