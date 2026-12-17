@@ -1,0 +1,43 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="160" Height="178">
+  <Grid.Clip><RectangleGeometry Rect="0,0,160,178" RadiusX="15" RadiusY="15"/></Grid.Clip>
+  <Canvas Background="{DynamicResource Sky}">
+    <!-- A wash of light behind the glass. -->
+    <Rectangle Width="160" Height="130">
+      <Rectangle.Fill>
+        <RadialGradientBrush Center=".22,.34" GradientOrigin=".22,.34" RadiusX=".75" RadiusY=".8">
+          <GradientStop Color="#BEFFF5CF" Offset="0"/>
+          <GradientStop Color="#00FFDDAB" Offset="1"/>
+        </RadialGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Ellipse Fill="{DynamicResource Sun}" Width="25" Height="25" Canvas.Left="24" Canvas.Top="31"/>
+    <Canvas Width="160" Height="130">
+      <Canvas.Effect><BlurEffect Radius="4"/></Canvas.Effect>
+      <Path Fill="{DynamicResource Hill}" Opacity=".52"
+            Data="M-6 44 Q3 31 16 52 Q30 46 36 72 C54 61 74 79 76 96 Q92 62 111 71 Q114 41 137 47 Q142 26 167 23 V130 H-6Z"/>
+      <Path Fill="{DynamicResource Hill}" Opacity=".78"
+            Data="M-6 71 Q12 60 17 81 Q41 72 44 95 Q68 92 69 114 Q104 87 121 93 Q136 67 142 76 Q156 54 167 65 V133 H-6Z"/>
+      <Path Fill="#F9D489" Opacity=".44"
+            Data="M-4 18 Q21 12 23 34 Q6 34 -4 18 M19 59 Q43 54 53 73 Q29 80 19 59 M130 46 Q132 20 158 18 Q153 40 130 46 M97 92 Q109 64 131 73 Q128 94 97 92"/>
+    </Canvas>
+    <!-- Layered paint and narrow bevels on the sash. -->
+    <Path Fill="#B18D69" Opacity=".8" Data="F1 M119 0 H132 V125 H119Z M0 18 H160 V28 H0Z M0 120 H160 V134 H0Z"/>
+    <Path Fill="#F6E5C5" Data="F1 M121 0 H130 V122 H121Z M0 20 H160 V26 H0Z M0 122 H160 V131 H0Z" Opacity=".92"/>
+    <Path Stroke="#FFF7DB" StrokeThickness="2" Data="M120 0 V122 M0 20 H160 M0 122 H160"/>
+    <Path Fill="#CA9A68" Data="M0 130 H160 V178 H0Z"/>
+    <Path Fill="#FFE2A6" Opacity=".76" Data="M0 130 H114 L156 178 H41 L0 132Z M128 130 H160 V166Z"/>
+    <Path Stroke="#986344" StrokeThickness=".8" Opacity=".47"
+          Data="M0 139 Q40 138 89 139 M0 166 Q102 165 160 165 M116 147 Q140 145 160 147 M7 155 Q41 154 51 155 M112 173 H152"/>
+    <Path Stroke="#FFF0C8" StrokeThickness="1.3" Opacity=".68" Data="M0 140 H54 M102 166 H160 M2 170 H24"/>
+    <!-- A small pot tucked into the left corner. -->
+    <Ellipse Fill="#605037" Opacity=".22" Width="35" Height="6" Canvas.Left="3" Canvas.Top="133"/>
+    <Path Stroke="#6B7640" StrokeThickness="1.5" Data="M14 123 Q12 99 24 88 M14 120 Q12 103 3 98"/>
+    <Path Fill="#627747" Data="M11 108 Q-2 110 -4 95 Q9 95 11 108 M15 114 Q20 99 34 102 Q28 115 15 114 M17 98 Q17 82 30 81 Q29 94 17 98"/>
+    <Path Fill="#95A555" Data="M16 101 Q4 100 8 83 Q18 88 16 101 M18 103 Q21 94 32 96 Q27 103 18 103 M10 114 Q4 106 -7 112 Q4 120 10 114"/>
+    <Path Fill="#B36543" Data="M1 118 H26 L23 134 Q14 138 5 134Z"/>
+    <Path Fill="#E8A774" Data="M2 121 H17 L16 135 Q7 135 5 133Z"/>
+    <Path Fill="#F6BD86" Data="M0 117 Q14 115 27 117 V121 Q13 123 0 121Z"/>
+  </Canvas>
+  <Grid x:Name="Stage" Margin="0,0,0,12" VerticalAlignment="Bottom"/>
+</Grid>

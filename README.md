@@ -85,6 +85,10 @@ cd frontend && npm ci && npm run dev
 
 敏感配置一律走外挂文件：复制 `backend/src/main/resources/external.yml.template` 为 `external.yml`，用环境变量 `IHOMY_CONFIG_PATH` 指向它。仓库内的 `schema.sql` 只含本机开发凭证，生产必须换成独立强密码。
 
+## Windows 桌面宠物
+
+[桌面宠物](desktop-pet/README.md)可以在桌面散步、待机和换装。单击打开 ihomy 快捷菜单，右键编辑。单独运行，无需启动本地服务。
+
 ## 目录结构
 
 ```
@@ -93,6 +97,7 @@ frontend/     Vue 3 应用（views 按业务域分目录，api / stores / compos
 scripts/      构建、发布、备份、文档生成与开发工具
 test/         功能测试用例与前端 Vitest 用例入口
 docs/         架构设计、需求说明书、踩坑速查、部署与备份等文档
+desktop-pet/       Windows 桌面宠物（WPF）
 wallpaper-engine/  Wallpaper Engine 网页壁纸包
 ```
 
