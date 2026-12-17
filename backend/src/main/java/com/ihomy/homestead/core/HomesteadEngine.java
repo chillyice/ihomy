@@ -72,7 +72,10 @@ public final class HomesteadEngine {
             long capMs,
             long seed,
             Map<String, Long> rareSince,
-            HomesteadDuel.Loadout loadout) {
+            HomesteadDuel.Loadout loadout,
+            long xpCarryBp,
+            /** 按已完成次数切换的静态加成(工具/装备磨损掉级);afterCompletions 是已完成的件数 */
+            List<BonusStep> bonusSteps) {
 
         public SettleInput {
             materials = materials == null ? Map.of() : Map.copyOf(materials);
@@ -81,6 +84,28 @@ public final class HomesteadEngine {
             capMs = capMs > 0 ? capMs : HomesteadConst.OFFLINE_CAP_MS;
             rareSince = rareSince == null ? Map.of() : Map.copyOf(rareSince);
             loadout = loadout == null ? HomesteadDuel.Loadout.UNARMED : loadout;
+            xpCarryBp = Math.clamp(xpCarryBp, 0L, HomesteadConst.BP_BASE - 1L);
+            bonusSteps = bonusSteps == null ? List.of() : List.copyOf(bonusSteps);
+        }
+
+        /** 兼容旧调用:不带磨损分段 */
+        public SettleInput(ActionDef action, int level, long xp, long actionSeq, long progressMs,
+                           long lastSettleAt, long now, Map<String, Long> materials,
+                           HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
+                           long capMs, long seed, Map<String, Long> rareSince,
+                           HomesteadDuel.Loadout loadout, long xpCarryBp) {
+            this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
+                    bonus, buffs, capMs, seed, rareSince, loadout, xpCarryBp, List.of());
+        }
+
+        /** 兼容旧调用:经验余数从零开始 */
+        public SettleInput(ActionDef action, int level, long xp, long actionSeq, long progressMs,
+                           long lastSettleAt, long now, Map<String, Long> materials,
+                           HomesteadBonus.Bonus bonus, List<HomesteadBonus.BuffSpan> buffs,
+                           long capMs, long seed, Map<String, Long> rareSince,
+                           HomesteadDuel.Loadout loadout) {
+            this(action, level, xp, actionSeq, progressMs, lastSettleAt, now, materials,
+                    bonus, buffs, capMs, seed, rareSince, loadout, 0L);
         }
 
         /** 不带稀有保底计数的写法 */
@@ -117,6 +142,13 @@ public final class HomesteadEngine {
         }
     }
 
+    /** 完成次数达到 afterCompletions 后切换的静态加成(当前物品仍用旧值,下一件起用新值) */
+    public record BonusStep(long afterCompletions, HomesteadBonus.Bonus bonus) {
+        public BonusStep {
+            bonus = bonus == null ? HomesteadBonus.NONE : bonus;
+        }
+    }
+
     /** 结算结果 */
     public record SettleResult(
             long completions,
@@ -139,7 +171,13 @@ public final class HomesteadEngine {
             /** 地区采集每次只取池中一件:这里记每件产物被抽中的次数(任务进度按实际抽到的产物匹配) */
             Map<String, Long> zonePicks,
             /** 多收实际入账的部分，已计入 gained，不再另发。 */
-            Map<String, Long> extraYield) {
+            Map<String, Long> extraYield,
+            /** 结算后应保存的经验加成余数(0..9999) */
+            long xpCarryBpAfter,
+            /** 本次真正进入可用于升级经验池的经验(满级为 0) */
+            long xpCredited,
+            /** 触及单次保护上限后尚未处理的完整时段毫秒；后续结算从真实游标继续 */
+            long pendingMs) {
 
         /** 是否停下来了(材料耗尽/做满次数) */
         public boolean stopped() {
@@ -153,7 +191,8 @@ public final class HomesteadEngine {
                     sum(earlier.consumed, consumed), sum(earlier.gained, gained),
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
                     rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage,
-                    leftoverMs, sum(earlier.zonePicks, zonePicks), sum(earlier.extraYield, extraYield));
+                    leftoverMs, sum(earlier.zonePicks, zonePicks), sum(earlier.extraYield, extraYield),
+                    xpCarryBpAfter, earlier.xpCredited + xpCredited, pendingMs);
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -232,6 +271,9 @@ public final class HomesteadEngine {
             xp -= need;
             level++;
         }
+        if (level >= maxLevel) {
+            xp = 0L;
+        }
 
         long elapsed = in.now() - in.lastSettleAt();
         boolean capped = false;
@@ -277,14 +319,28 @@ public final class HomesteadEngine {
         // 当前这段剩余时间对应的墙上时刻:用于判断 buff 是否已到期(每完成一次次向前推进)
         long cursor = in.now() - totalMs;
         String stopReason = null;
+        long carryBp = level < maxLevel ? in.xpCarryBp() : 0L;
+        long xpCredited = 0;
+        long pendingMs = 0;
+        int bonusStepIndex = 0;
+        HomesteadBonus.Bonus stageBonus = in.bonus();
 
-        int guard = 0;
-        while (remaining > 0 && guard++ < HomesteadConst.MAX_COMPLETIONS_PER_SETTLE) {
-            HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(in.bonus(), action.skill(), skillKind, in.buffs(), cursor);
+        while (remaining > 0) {
+            while (bonusStepIndex < in.bonusSteps().size()
+                    && in.bonusSteps().get(bonusStepIndex).afterCompletions() <= completions) {
+                stageBonus = in.bonusSteps().get(bonusStepIndex).bonus();
+                bonusStepIndex++;
+            }
+            HomesteadBonus.Bonus eff = HomesteadBonus.withBuffs(stageBonus, action.skill(), skillKind, in.buffs(), cursor);
             // 数量只属于采集:加工/精炼即使吃到 ALL 目标的数量加成也按 0 算
             int yieldBp = SkillDef.KIND_GATHER.equals(skillKind) ? eff.yieldBp() : 0;
             long perItem = msPerItem(action.baseMs(), level, eff.speedBp(), action.level(), combat);
             if (remaining < perItem) {
+                break;
+            }
+            if (completions >= HomesteadConst.MAX_COMPLETIONS_PER_SETTLE) {
+                // 保护上限按批分段:剩余完整时长单独回传,不能塞进半件进度
+                pendingMs = remaining;
                 break;
             }
             long baseRoll = roll(in.seed(), actionHash, seq);
@@ -400,7 +456,9 @@ public final class HomesteadEngine {
 
             seq++;
             completions++;
-            long xpGain = xpFor(action.xp(), eff.xpBp()) * (extraWork + 1L);
+            long reps = extraWork + 1L;
+            XpGrant grant = xpGrant(action.xp(), eff.xpBp(), level < maxLevel ? carryBp : 0L, reps);
+            long xpGain = grant.xp();
             if (!won) {
                 xpGain = Math.max(1L, xpGain * HomesteadConst.BATTLE_LOSS_XP_BP / HomesteadConst.BP_BASE);
             }
@@ -409,7 +467,11 @@ public final class HomesteadEngine {
                 report.accept(new WorkBattle(cursor + perItem, outcome, Map.copyOf(earned), xpGain));
             }
             xpGained += xpGain;
-            xp += xpGain;
+            if (level < maxLevel) {
+                xp += xpGain;
+                xpCredited += xpGain;
+                carryBp = grant.carryBp();
+            }
             int before = level;
             while (level < maxLevel) {
                 int need = content.xpForNextLevel(level);
@@ -418,6 +480,10 @@ public final class HomesteadEngine {
                 }
                 xp -= need;
                 level++;
+            }
+            if (level >= maxLevel) {
+                xp = 0L;
+                carryBp = 0L;
             }
             levelUps += level - before;
 
@@ -433,6 +499,8 @@ public final class HomesteadEngine {
             }
         }
 
+        long progressMs = stopReason != null || pendingMs > 0 ? 0L : remaining;
+        long leftoverMs = stopReason != null ? remaining : 0L;
         return new SettleResult(
                 completions,
                 xpGained,
@@ -444,13 +512,14 @@ public final class HomesteadEngine {
                 Map.copyOf(gained),
                 elapsed,
                 capped,
-                stopReason != null ? 0 : remaining,
+                progressMs,
                 stopReason,
                 Map.copyOf(rareSince),
                 battles,
                 wins, wonDamage,
-                stopReason != null ? remaining : 0L,
-                Map.copyOf(zonePicks), Map.copyOf(extraYield));
+                leftoverMs,
+                Map.copyOf(zonePicks), Map.copyOf(extraYield),
+                carryBp, xpCredited, pendingMs);
     }
 
     private static void addHarvest(Map<String, Long> earned, Map<String, Long> extraYield, String item,
@@ -536,13 +605,30 @@ public final class HomesteadEngine {
         return 2L * Math.max(1L, Math.round(expected));
     }
 
-    /** 每次完成的经验(含经验加成,至少 1) */
+    /** 每次完成的经验(含经验加成,至少 1;静态展示用,精确累计见 {@link #xpGrant}) */
     public static long xpFor(long baseXp, int xpBp) {
         if (baseXp <= 0) {
             return 0;
         }
         long gain = baseXp * (HomesteadConst.BP_BASE + (long) Math.max(0, xpBp)) / HomesteadConst.BP_BASE;
         return Math.max(1L, gain);
+    }
+
+    /** 经验整份与万分比余数 */
+    public record XpGrant(long xp, long carryBp) {}
+
+    /**
+     * 经验按万分比余数累计:scaled = base × reps × xpBp + carry;
+     * 整份入账,余数留给下次。基础经验为 0 时不发经验、不动余数。
+     */
+    public static XpGrant xpGrant(long baseXp, int xpBp, long carryBp, long reps) {
+        long carry = Math.clamp(carryBp, 0L, HomesteadConst.BP_BASE - 1L);
+        if (baseXp <= 0 || reps <= 0) {
+            return new XpGrant(0, carry);
+        }
+        long units = Math.multiplyExact(baseXp, reps);
+        long scaled = Math.addExact(Math.multiplyExact(units, (long) Math.max(0, xpBp)), carry);
+        return new XpGrant(units + scaled / HomesteadConst.BP_BASE, scaled % HomesteadConst.BP_BASE);
     }
 
     /**

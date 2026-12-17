@@ -84,6 +84,7 @@ public final class HomesteadMarket {
     private static void addOrder(List<Order> out, LocalDate date, HomesteadContent content, String category) {
         List<ItemDef> pool = content.items().stream()
                 .filter(item -> category.equals(item.category()))
+                .filter(item -> item.sellPrice() > 0)
                 .sorted(Comparator.comparing(ItemDef::code))
                 .toList();
         if (pool.isEmpty()) {

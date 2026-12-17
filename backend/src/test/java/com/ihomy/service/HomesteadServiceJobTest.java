@@ -5,7 +5,9 @@ import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.entity.HomesteadSkill;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadBuff;
 import com.ihomy.homestead.content.HomesteadContent;
+import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,7 +55,7 @@ class HomesteadServiceJobTest {
         when(players.selectByUserForUpdate(USER)).thenReturn(player);
         when(players.settlementRows(eq(USER), any())).thenAnswer(call -> new HomesteadPlayerMapper.SettlementRows(
                 skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
-                List.of(), List.of(), outfits.selectList(null), List.of(), List.of(),
+                List.of(), buffs.selectList(null), outfits.selectList(null), List.of(), List.of(),
                 List.of(), List.of(), rareStats.selectList(null)));
     }
 
@@ -108,6 +110,74 @@ class HomesteadServiceJobTest {
         var history = service.state(USER, 1L);
         assertNotNull(history.get("serviceDone"), "尚未确认的回执仍保留");
         assertFalse(history.containsKey("workGains"), "保留旧回执不会重播收获");
+    }
+
+    @Test
+    void previewUsesLongTermXpAndExplainsEveryBonusSource() {
+        var plain = service.actionPreview(USER, "G2_WOOD_T1_MAIN");
+        assertEquals(3_000L, plain.get("perMs"));
+        assertEquals(6L, plain.get("xp"), "旧 xp 字段保持整件口径");
+        assertEquals(7_200L, plain.get("xpPerHour"));
+        assertEquals(60_000L, plain.get("xpNumerator"));
+        assertEquals(10_000L, plain.get("xpDenominator"));
+        assertEquals(833, plain.get("essenceBasePpm"));
+        assertEquals(833, plain.get("essenceEffectivePpm"));
+        assertEquals(-1L, plain.get("craftableCount"));
+        assertEquals("UNLIMITED", plain.get("limitReason"));
+        var total = (HomesteadBonus.Bonus) plain.get("bonusTotal");
+        @SuppressWarnings("unchecked")
+        var trace = (java.util.List<HomesteadBonus.SourceTrace>) plain.get("bonusTrace");
+        HomesteadBonus.Bonus summed = HomesteadBonus.NONE;
+        for (var row : trace) {
+            summed = summed.plus(row.effective());
+            assertEquals(row.raw().speedBp(), row.effective().speedBp() + row.capped().speedBp());
+            assertEquals(row.raw().xpBp(), row.effective().xpBp() + row.capped().xpBp());
+            assertEquals(row.raw().yieldBp(), row.effective().yieldBp() + row.capped().yieldBp());
+        }
+        assertEquals(total, summed, "来源生效值求和等于最终结算加成");
+        verify(players, never()).updateProgress(any());
+        verify(skills, never()).updateById(any(HomesteadSkill.class));
+
+        HomesteadBuff xpBuff = new HomesteadBuff();
+        xpBuff.setKind("XP");
+        xpBuff.setTarget("ALL");
+        xpBuff.setBp(1000);
+        xpBuff.setExpireAt(LocalDateTime.now().plusHours(1));
+        HomesteadBuff essenceBuff = new HomesteadBuff();
+        essenceBuff.setKind("ESSENCE");
+        essenceBuff.setTarget("ALL");
+        essenceBuff.setBp(5000);
+        essenceBuff.setExpireAt(LocalDateTime.now().plusHours(1));
+        when(buffs.selectList(null)).thenReturn(List.of(xpBuff, essenceBuff));
+        var boosted = service.actionPreview(USER, "G2_WOOD_T1_MAIN");
+        assertEquals(7_920L, boosted.get("xpPerHour"), "6 × 1.10 × 1,200 = 7,920，不能用截断后的 6 乘次数");
+        assertEquals(66_000L, boosted.get("xpNumerator"));
+        assertEquals(1_249, boosted.get("essenceEffectivePpm"), "833 × 1.5 向下取整为 1,249");
+        @SuppressWarnings("unchecked")
+        var rows = (java.util.List<HomesteadBonus.SourceTrace>) boosted.get("bonusTrace");
+        assertTrue(rows.stream().anyMatch(r -> r.source().equals("BUFF") && r.effective().xpBp() == 1000));
+    }
+
+    @Test
+    void previewReportsSceneEqualWeightAndFiniteStockLimit() {
+        var scene = service.actionPreview(USER, "G2_WOOD_T1_ALL");
+        @SuppressWarnings("unchecked")
+        var outputs = (java.util.List<Map<String, Object>>) scene.get("expectedOutputs");
+        assertEquals(3, outputs.size());
+        assertTrue(outputs.stream().allMatch(row -> ((Number) row.get("chanceDenominator")).intValue() == 3));
+        double sum = outputs.stream().mapToDouble(row -> ((Number) row.get("expectedPerHour")).doubleValue()).sum();
+        assertEquals(((Number) scene.get("outputPerHour")).doubleValue(), sum, 0.01);
+
+        var timber = new HomesteadItem();
+        timber.setItemCode("SMALL_TIMBER");
+        timber.setQty(5L);
+        when(items.selectList(any())).thenReturn(List.of(timber));
+        var saw = service.actionPreview(USER, "SAW_PLANK");
+        assertEquals(2L, saw.get("craftableCount"), "5 份原木保守可做 2 次");
+        assertEquals(2L, saw.get("craftableExpectedCount"));
+        assertEquals("NONE", saw.get("limitReason"));
+        assertTrue((Boolean) saw.get("stockLimited"));
+        verify(items, never()).updateById(any(HomesteadItem.class));
     }
 
     @Test
@@ -523,6 +593,142 @@ class HomesteadServiceJobTest {
         assertEquals(expected, essence.values().stream().mapToLong(Long::longValue).sum(), "每次完成固定一件");
     }
 
+    @Test
+    void efficiencyServiceCadenceIsStableAcrossRefreshSegments() throws Exception {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(20L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        var boost = new HomesteadBuff();
+        boost.setKind(com.ihomy.homestead.content.EffectKind.EFFICIENCY);
+        boost.setTarget("TRADE");
+        boost.setBp(10_000);
+        boost.setExpireAt(LocalDateTime.now().plusHours(2));
+        when(buffs.selectList(any())).thenReturn(List.of(boost));
+        long t0 = System.currentTimeMillis();
+        seedService(job("job-eff", "TRADE", 10, 1000, t0 - 1000),
+                List.of());
+        int[] expected = {2, 4, 6, 8, 10};
+        for (int i = 0; i < expected.length; i++) {
+            long startedAt = System.currentTimeMillis() - (i + 1) * 1000L;
+            var current = slot().job();
+            var shifted = new HomesteadService.ServiceJob(current.id(), current.kind(), current.target(), current.qty(),
+                    current.done(), current.perMs(), startedAt, current.finishAt(), current.extra(), current.summary(),
+                    current.runs(), current.processed(), current.partialMs());
+            player.setServiceJob(new ObjectMapper().writeValueAsString(
+                    new HomesteadService.ServiceSlot(shifted, null)));
+            player.setLastSettleAt(LocalDateTime.now().minusNanos((i + 1) * 1000_000_000L));
+            var state = service.state(USER, 1L);
+            if (i < expected.length - 1) {
+                var view = (Map<?, ?>) state.get("serviceJob");
+                assertNotNull(view);
+                assertEquals(expected[i], view.get("done"), "每秒刷新第 " + (i + 1) + " 秒应完成 " + expected[i] + " 件");
+            } else {
+                assertNull(state.get("serviceJob"));
+                var receipt = (HomesteadService.ServiceReceipt) state.get("serviceDone");
+                assertEquals(10, receipt.done());
+            }
+        }
+        assertEquals(10L, wood.getQty(), "初始 20 件卖出 10 件");
+    }
+
+    @Test
+    void nextQueueHeadStartsAtActualServiceFinishTime() throws Exception {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(20L);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        var boost = new HomesteadBuff();
+        boost.setKind(com.ihomy.homestead.content.EffectKind.EFFICIENCY);
+        boost.setTarget("TRADE");
+        boost.setBp(10_000);
+        boost.setExpireAt(LocalDateTime.now().plusHours(2));
+        when(buffs.selectList(any())).thenReturn(List.of(boost));
+        long now = System.currentTimeMillis();
+        seedService(job("job-hand", "TRADE", 10, 1000, now - 8200),
+                List.of(new HomesteadService.QueueJob("G2_WOOD_T1_A", 0, 0)));
+        var state = service.state(USER, 1L);
+        assertEquals(10, ((HomesteadService.ServiceReceipt) state.get("serviceDone")).done());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
+        var gains = (Map<?, ?>) state.get("workGains");
+        assertTrue(((Number) gains.get("PINE_TWIG")).longValue() > 0, "下一格应接着用完工后的 3 秒");
+        long progress = player.getActionProgressMs();
+        assertTrue(progress >= 0 && progress < 3000, "3 秒采集恰好一件或留少量余时");
+    }
+
+    @Test
+    void longGatherSettleDropsToolEnhancementAtThresholdAndKeepsRemainingWear() {
+        var toolRow = new com.ihomy.entity.HomesteadTool();
+        toolRow.setToolCode("T_WOOD");
+        toolRow.setTier(1);
+        toolRow.setEnhance(2);
+        toolRow.setWornLevel(0);
+        toolRow.setWear(0);
+        when(tools.selectList(any())).thenReturn(List.of(toolRow));
+        var wearRow = new HomesteadWear();
+        wearRow.setUserId(USER);
+        wearRow.setSlotCode("WEAPON");
+        wearRow.setToolCode("T_WOOD");
+        when(wear.selectList(any())).thenReturn(List.of(wearRow));
+        var skill = new HomesteadSkill();
+        skill.setUserId(USER);
+        skill.setSkillCode("WOOD");
+        skill.setLevel(150);
+        skill.setXp(0L);
+        when(skills.selectList(null)).thenReturn(List.of(skill));
+
+        service.startAction(USER, 1L, "G2_WOOD_T1_MAIN", null);
+        player.setLastSettleAt(LocalDateTime.now().minusHours(2));
+        var state = service.state(USER, 1L);
+        long completions = player.getTotalActions();
+        int threshold = content.enhance().decayActions();
+        assertTrue(completions > threshold, "两小时应跨过磨损阈值: " + completions);
+        assertEquals(1, toolRow.getEnhance(), "跨过阈值后强化从 +2 掉到 +1");
+        assertEquals(completions - threshold, toolRow.getWear().longValue(), "余下磨损应保留到下一段");
+    }
+
+    @Test
+    void zeroPriceSaleIsRejectedWithoutChangingState() {
+        var pulp = new HomesteadItem();
+        pulp.setItemCode("P2_DRINK_T1_BASE");
+        pulp.setQty(5L);
+        when(items.selectList(any())).thenReturn(List.of(pulp));
+        long coins = player.getCoins();
+        String carryBefore = "0";
+        var direct = assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, "P2_DRINK_T1_BASE", 2, "DIRECT", false, null));
+        assertEquals("这件物品不能出售", direct.getMessage());
+        var bargain = assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, "P2_DRINK_T1_BASE", 2, "BARGAIN", false, null));
+        assertEquals("这件物品不能议价出售", bargain.getMessage());
+        assertEquals(5L, pulp.getQty());
+        assertEquals(coins, player.getCoins());
+        assertNull(player.getActionCode());
+        assertNull(player.getServiceJob());
+        assertNull(player.getMarketUsed());
+        assertNull(player.getMarketDate());
+        assertEquals(carryBefore, "0");
+    }
+
+    private void seedService(HomesteadService.ServiceJob running, List<HomesteadService.QueueJob> rest) throws Exception {
+        var head = new HomesteadService.ServiceJob(running.id(), running.kind(), running.target(), running.qty(),
+                running.done(), running.perMs(), running.startedAt(), running.finishAt(), running.extra(),
+                running.summary(), running.runs(), running.processed(), running.partialMs());
+        player.setServiceJob(new ObjectMapper().writeValueAsString(
+                new HomesteadService.ServiceSlot(head, null)));
+        var all = new java.util.ArrayList<HomesteadService.QueueJob>();
+        all.add(new HomesteadService.QueueJob(null, running.qty(), running.done(), null, null, null, null, null, head));
+        all.addAll(rest);
+        player.setActionQueue(new ObjectMapper().writeValueAsString(all));
+        player.setActionCode(null);
+        player.setLastSettleAt(LocalDateTime.now().minusNanos((System.currentTimeMillis() - running.startedAt()) * 1_000_000L));
+    }
+
+    private HomesteadService.ServiceJob job(String id, String kind, int qty, long perMs, long startedAt) {
+        return new HomesteadService.ServiceJob(id, kind, "PINE_TWIG", qty, 0, perMs, startedAt,
+                startedAt + perMs * qty, Map.of(), Map.of(), List.of(), 0, 0);
+    }
+
     private HomesteadService.ServiceSlot slot() {
         var parsed = new ObjectMapper().readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
         assertNotNull(parsed.job(), "开工后应当有在途服务工作");
@@ -535,7 +741,8 @@ class HomesteadServiceJobTest {
         var slot = slot();
         var job = slot.job();
         var shifted = new HomesteadService.ServiceJob(job.id(), job.kind(), job.target(), job.qty(), job.done(),
-                job.perMs(), job.startedAt() - ms, job.finishAt() - ms, job.extra(), job.summary(), job.runs());
+                job.perMs(), job.startedAt() - ms, job.finishAt() - ms, job.extra(), job.summary(), job.runs(),
+                job.processed(), job.partialMs());
         player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, slot.last())));
     }
 }

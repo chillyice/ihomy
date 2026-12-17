@@ -1,0 +1,6 @@
+item,before,after,note
+serviceRefresh5s,"2,2,4,4,6,6,8,8,10(9s才完成)","2,4,6,8,10(5s完成)","10件/1s时段/效率+100%,每秒刷新;旧版按已完成件数取掷点序号与时钟对齐"
+xpCarry1pct1332,7992,8071 / carryBp=9200,"6经验×1%×1332次;旧版每批向下取整,新版余数带走"
+xpCarry10pct1332,7992,8791 / carryBp=2000,6经验×10%×1332次
+zeroPriceRotation,"旧池含零价成品,可选出0铜行情","过滤 sellPrice>0,行情价恒>0",见 trade.csv 同日修复前后命中项
+maxLevelXp,满级仍可能保留/累积经验余数,"满级清零 carry,保留 xpGained 统计,不发可用经验",引擎与 HomesteadService 服务经验同口径

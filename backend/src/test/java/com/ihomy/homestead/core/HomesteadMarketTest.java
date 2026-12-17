@@ -103,6 +103,25 @@ class HomesteadMarketTest {
         assertEquals(0, sale.usedAfter(), "非行情货不占额度");
     }
 
+    @Test
+    void zeroPriceProductsNeverEnterTheMarketRotation() {
+        long zeroProducts = CONTENT.items().stream()
+                .filter(item -> ItemDef.CAT_PRODUCT.equals(item.category()))
+                .filter(item -> item.sellPrice() <= 0).count();
+        assertTrue(zeroProducts > 0, "正式内容仍有不可售中间品");
+        for (int offset = 0; offset < 400; offset++) {
+            for (HomesteadMarket.Order order : HomesteadMarket.orders(DAY.plusDays(offset), CONTENT)) {
+                assertTrue(CONTENT.item(order.itemCode()).sellPrice() > 0, "零价物品进入行情: " + order.itemCode());
+            }
+        }
+        List<HomesteadMarket.Order> fixed = HomesteadMarket.orders(LocalDate.of(2027, 2, 12), CONTENT);
+        assertTrue(fixed.stream().allMatch(o -> o.basePrice() > 0 && o.price() == HomesteadMarket.price(o.basePrice())),
+                "固定测试日期两项都按正价生成: " + fixed);
+        assertTrue(fixed.stream().noneMatch(o -> "P2_DRINK_T1_BASE".equals(o.itemCode())),
+                "固定测试日期不再出现零价野莓果浆");
+        assertEquals(147L, HomesteadMarket.price(98L), "楠木 98 铜溢价 50% 为 147 铜");
+    }
+
     private static Set<String> codes(List<HomesteadMarket.Order> orders) {
         return orders.stream().map(HomesteadMarket.Order::itemCode).collect(Collectors.toSet());
     }

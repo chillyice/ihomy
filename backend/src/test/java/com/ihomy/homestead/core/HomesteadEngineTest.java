@@ -58,13 +58,33 @@ class HomesteadEngineTest {
             var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
             boolean fast = stance.equals("REEL");
             // 两种姿态的耗时、磨损和收竿次数不变，银鱼按每次 4–8 尾结算。
-            long casts = fast ? 4247L : 4194L;
+            long casts = fast ? 4248L : 4195L;
             assertEquals(casts, result.completions());
             assertEquals(gatherPieces(action.code(), "SILVER_FISH", casts, 0, 7L), result.gained().get("SILVER_FISH"));
             assertTrue(result.consumed().isEmpty());
             assertEquals(fast ? 3 : 4, after.enhance());
-            assertEquals(fast ? 247 : 5355, after.wear());
+            assertEquals(fast ? 248 : 5356, after.wear());
         }
+    }
+
+    @Test
+    void bonusStepsSwitchStaticBonusRightAfterTheCompletionThatDropsEnhancement() {
+        var action = CONTENT.action("G2_WOOD_T1_MAIN");
+        var fast = new HomesteadBonus.Bonus(600, 0, 0, 0, 0, 0, 0, 0);
+        long fastMs = HomesteadEngine.msPerItem(action.baseMs(), 1, 600, 1, false);
+        long slowMs = HomesteadEngine.msPerItem(action.baseMs(), 1, 0, 1, false);
+        assertTrue(fastMs < slowMs);
+        long window = fastMs * 2 + slowMs * 3;
+        var input = new HomesteadEngine.SettleInput(action, 1, 0, 0, 0, T0, T0 + window, Map.of(),
+                fast, List.of(), HomesteadConst.OFFLINE_CAP_MS, 7L, Map.of(), null, 0,
+                List.of(new HomesteadEngine.BonusStep(2, HomesteadBonus.NONE)));
+        var result = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(5, result.completions(), "前两件吃旧强化,掉级后的三件立即按新加成计耗时");
+        assertEquals(0, result.progressMs());
+        var shortWindow = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 1, 0, 0, 0,
+                T0, T0 + fastMs * 2 + slowMs * 3 - 1, Map.of(), fast, List.of(), HomesteadConst.OFFLINE_CAP_MS, 7L,
+                Map.of(), null, 0, List.of(new HomesteadEngine.BonusStep(2, HomesteadBonus.NONE))), CONTENT);
+        assertEquals(4, shortWindow.completions(), "掉级后的第 5 件差 1ms 仍不能完成");
     }
 
     @Test
@@ -490,7 +510,9 @@ class HomesteadEngineTest {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 150, 999_999, 0, 0, 0, 0, Map.of()), CONTENT);
         assertEquals(150, r.levelAfter());
-        assertEquals(999_999, r.xpAfter());
+        assertEquals(0, r.xpAfter(), "满级不再保留经验溢出");
+        assertEquals(0L, r.xpCredited());
+        assertEquals(0L, r.xpCarryBpAfter());
         assertEquals(0, r.levelUps());
     }
 
@@ -546,6 +568,87 @@ class HomesteadEngineTest {
     }
 
     /** 与引擎同口径:普通采集 n 次该产物的总件数(区间掷点 + 多收加成) */
+    @Test
+    void xpGrantKeepsFractionalBonusAcrossSettlements() {
+        var one = HomesteadEngine.xpGrant(6, 100, 0, 1332);
+        assertEquals(8_071L, one.xp(), "1,332 次 × 6 × 1.01");
+        assertEquals(9_200L, one.carryBp(), "余 0.92 份");
+        var ten = HomesteadEngine.xpGrant(6, 1000, 0, 1332);
+        assertEquals(8_791L, ten.xp(), "1,332 次 × 6 × 1.10");
+        assertEquals(2_000L, ten.carryBp(), "余 0.20 份");
+
+        long carry = 0;
+        long total = 0;
+        for (int i = 0; i < 16; i++) {
+            var g = HomesteadEngine.xpGrant(6, 100, carry, 1);
+            total += g.xp();
+            carry = g.carryBp();
+        }
+        assertEquals(96L, total);
+        assertEquals(9_600L, carry);
+        var seventeenth = HomesteadEngine.xpGrant(6, 100, carry, 1);
+        assertEquals(7L, seventeenth.xp());
+        assertEquals(200L, seventeenth.carryBp());
+        var hundred = HomesteadEngine.xpGrant(6, 100, 0, 100);
+        assertEquals(606L, hundred.xp());
+        assertEquals(0L, hundred.carryBp());
+        assertEquals(new HomesteadEngine.XpGrant(0, 1234), HomesteadEngine.xpGrant(0, 100, 1234, 1));
+    }
+
+    @Test
+    void settleCarriesXpBonusAndMaxLevelReportsGeneratedXpSeparately() {
+        var action = CONTENT.action("G2_WOOD_T1_MAIN");
+        var bonus = new HomesteadBonus.Bonus(0, 100, 0, 0, 0, 0, 0L, 0);
+        long carry = 0;
+        long xp = 0;
+        for (int i = 0; i < 17; i++) {
+            var r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 1, xp, i, 0,
+                    T0 + i * 3000L, T0 + (i + 1) * 3000L, Map.of(), bonus, List.of(), HomesteadConst.OFFLINE_CAP_MS,
+                    0L, Map.of(), null, carry), CONTENT);
+            assertEquals(1, r.completions());
+            xp = r.xpAfter();
+            carry = r.xpCarryBpAfter();
+        }
+        assertEquals(103L, xp, "前 16 次 96，第 17 次进位 7");
+        assertEquals(200L, carry);
+        var next = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 1, xp, 17, 0,
+                T0 + 51_000L, T0 + 54_000L, Map.of(), bonus, List.of(), HomesteadConst.OFFLINE_CAP_MS,
+                0L, Map.of(), null, carry), CONTENT);
+        assertEquals(109L, next.xpAfter(), "第 18 次再得 6，余数保持 800");
+        assertEquals(800L, next.xpCarryBpAfter());
+
+        var max = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, 0, 0,
+                T0, T0 + 3000L, Map.of(), HomesteadBonus.NONE, List.of(), HomesteadConst.OFFLINE_CAP_MS,
+                0L, Map.of(), null, 4321L), CONTENT);
+        assertEquals(3, max.completions());
+        assertEquals(18L, max.xpGained(), "仍统计工作产生的经验");
+        assertEquals(0L, max.xpCredited(), "满级不再入账可用经验");
+        assertEquals(0L, max.xpAfter());
+        assertEquals(0L, max.xpCarryBpAfter());
+        assertTrue(max.gained().getOrDefault("SMALL_TIMBER", 0L) > 0, "物品照常发放");
+    }
+
+    @Test
+    void twentyEightHourBacklogIsPendingTimeNotPartialProgress() {
+        var action = CONTENT.action("G2_WOOD_T1_MAIN");
+        var bonus = new HomesteadBonus.Bonus(30000, 0, 0, 0, 0, 0, 0L, 4);
+        long cap = HomesteadConst.OFFLINE_CAP_MS + 4L * 3600_000L;
+        long end = T0 + 28L * 3600_000L;
+        var first = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, 0, 0,
+                T0, end, Map.of(), bonus, List.of(), cap, 0L), CONTENT);
+        assertEquals(HomesteadConst.MAX_COMPLETIONS_PER_SETTLE, first.completions());
+        assertEquals(0L, first.progressMs(), "待结算完整时段不能混进单件进度");
+        assertEquals(8_200_000L, first.pendingMs());
+        assertFalse(first.stopped());
+
+        var rest = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, first.actionSeqAfter(), 0,
+                end - first.pendingMs(), end, Map.of(), bonus, List.of(), first.pendingMs(), 0L), CONTENT);
+        assertEquals(217_710L - first.completions(), rest.completions());
+        assertEquals(270L, rest.progressMs());
+        assertEquals(0L, rest.pendingMs());
+        assertEquals(217_710L, first.completions() + rest.completions());
+    }
+
     private static long gatherPieces(String actionCode, String item, long upto, int yieldBp) {
         return gatherPieces(actionCode, item, upto, yieldBp, 0L);
     }

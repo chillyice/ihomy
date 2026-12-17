@@ -1,0 +1,12 @@
+metric,value,note
+marketPrice3,5,基础价×1.5向上取整
+marketPlanExampleCoins,19,2件行情×5+3件原价×3
+zeroPriceDate,2026-01-24,修复前轮转池与修复后正价池对比
+oldRotationPick,P2_DRINK_T1_BASE,旧:未过滤 sellPrice>0
+newRotationPick,LAMP_STAND,新:HomesteadMarket.orders 过滤后
+bargainRateLevel1Tier1,6000,bargainRate bp
+bargainExpectedCoins,3.2,成功收4/失败收2的整数期望
+oldRotationPickPrice,0,旧轮转命中项基础价
+newRotationPickPrice,151620,修复后命中项基础价
+oldRotationOrderPrice,0,旧逻辑下行情价
+zeroPriceMaterialOrder,227430,修复后行情价恒 > 0

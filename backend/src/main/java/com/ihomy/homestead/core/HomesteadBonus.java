@@ -161,6 +161,42 @@ public final class HomesteadBonus {
         return rows;
     }
 
+    /** 单个来源的原始值、生效值与被总上限裁掉的部分(维度逐项相减,raw = effective + capped)。 */
+    public record SourceTrace(String source, Bonus raw, Bonus effective, Bonus capped) {}
+
+    /**
+     * 与 {@link #breakdown(Map)} 同一顺序逐来源累加并逐项封顶,同时保留每一源的原值与被裁值。
+     * effective 求和等于最终 capped 合计,可直接与结算使用同一份有效加成对账。
+     */
+    public static List<SourceTrace> trace(Map<String, Bonus> sources) {
+        List<SourceTrace> out = new ArrayList<>();
+        Bonus prev = NONE;
+        if (sources == null) {
+            return out;
+        }
+        for (var entry : sources.entrySet()) {
+            Bonus raw = entry.getValue() == null ? NONE : entry.getValue();
+            Bonus next = prev.plus(raw).capped();
+            Bonus effective = subtract(next, prev);
+            Bonus capped = subtract(raw, effective);
+            if (!raw.equals(NONE) || !effective.equals(NONE) || !capped.equals(NONE)) {
+                out.add(new SourceTrace(entry.getKey(), raw, effective, capped));
+            }
+            prev = next;
+        }
+        return out;
+    }
+
+    /** 逐项 a - b(均视为非负整数维度) */
+    private static Bonus subtract(Bonus a, Bonus b) {
+        return new Bonus(a.speedBp() - b.speedBp(), a.xpBp() - b.xpBp(),
+                a.yieldBp() - b.yieldBp(), a.rareBp() - b.rareBp(),
+                a.efficiencyBp() - b.efficiencyBp(), a.saveBp() - b.saveBp(),
+                a.sellBonusBp() - b.sellBonusBp(), a.extraCapHours() - b.extraCapHours(),
+                a.powerBp() - b.powerBp(), a.taskSpeedBp() - b.taskSpeedBp(),
+                a.taskDamageBp() - b.taskDamageBp(), a.essenceBp() - b.essenceBp());
+    }
+
     /** 战斗词缀折算:词缀 bp 是掷点幅度,折成属性时只按 25% 计入 */
     private static final int COMBAT_AFFIX_SCALE_BP = 2500;
 
