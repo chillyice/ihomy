@@ -153,7 +153,7 @@ export function battleDropRows(action) {
  * multiplierBp 是强化倍率(10000 = +0,与 enhance.levels[n-1].bonusBp 同源),服务端逐条先乘阶再乘倍率。
  */
 export function toolContribution(tool, tier, multiplierBp = 10000) {
-  const out = { speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 }
+  const out = { speed: 0, xp: 0, yield: 0, rare: 0, essence: 0, efficiency: 0, save: 0 }
   const level = Math.max(0, Number(tier) || 0)
   if (!tool || level <= 0) return out
   const multiplier = Math.max(10000, Number(multiplierBp) || 10000)
@@ -193,11 +193,25 @@ function foldKey(key) {
   return String(key || '').replace(/Bp$/, '')
 }
 
-/** 卖价含加成:向下取整(与后端 HomesteadBonus.sellCoins 同口径) */
-export function sellCoinsWithBonus(price, sellBonusBp) {
-  const base = Number(price) || 0
-  if (base <= 0) return 0
-  return Math.floor((base * (SPEED_BASE_BP + Math.max(0, Number(sellBonusBp) || 0))) / SPEED_BASE_BP)
+/** 与 HomesteadBonus.saleQuote 一致。余数只加在整笔金额上，不能乘以件数。 */
+export function sellAmount(price, sellBonusBp, carryBp = 0) {
+  const base = Math.max(0, Number(price) || 0)
+  const scaled = base * Math.max(0, Number(sellBonusBp) || 0) + (Number(carryBp) || 0)
+  const extra = Math.floor(scaled / SPEED_BASE_BP)
+  return { coins: base + extra, extra, carryBp: scaled % SPEED_BASE_BP }
+}
+
+export function sellCoinsWithBonus(price, sellBonusBp, carryBp) {
+  return sellAmount(price, sellBonusBp, carryBp).coins
+}
+
+/** 从这项工作的实际产量区间取一个整件示例，整份必得，余数按概率再加一。 */
+export function harvestExample(output, yieldBp) {
+  const min = Number(output?.qty)
+  if (!(yieldBp > 0 && min > 0)) return null
+  const qty = Math.max(min, Math.min(8, Number(output.qtyMax) || min))
+  const scaled = qty * yieldBp
+  return { qty, percent: yieldBp / 100, guaranteed: Math.floor(scaled / 10000), chance: (scaled % 10000) / 100 }
 }
 
 // Map the server snapshot onto the browser's monotonic clock. The request bounds

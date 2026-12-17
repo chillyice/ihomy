@@ -60,12 +60,12 @@ describe('homestead gathering zones', () => {
       expect(making.yields).toHaveLength(1)
       expect(making.yields[0].qty).toBeGreaterThan(0)
       expect(making.yields[0].qty_max).toBeGreaterThanOrEqual(making.yields[0].qty)
-      const currentItem = production.materials.find((row) => row.legacyItem === item.code)?.item
+      const material = production.materials.find((row) => row.legacyItem === item.code)
       const target = production.actions.find((row) => row.code === production.legacyGather[making.code])
-      expect(currentItem).toBeTruthy()
+      expect(material?.item).toBeTruthy()
       const tier = tierOf(making.level)
-      const [min, max] = tier <= 3 ? [2, 6] : tier <= 6 ? [4, 8] : [5, 10]
-      expect(target?.yields).toEqual([{ item: currentItem, qty: min, qty_max: max }])
+      const [min, max] = material.line === 'MAIN' ? [4, 8] : [8, 16]
+      expect(target?.yields).toEqual([{ item: material.item, qty: min, qty_max: max }])
       expect(target.rares ?? []).toHaveLength(0)
       expect(tier).toBeGreaterThanOrEqual(1)
       expect(zones.zones.some((zone) => zone.skill === making.skill && zone.tier === tier)).toBe(true)
@@ -77,6 +77,26 @@ describe('homestead gathering zones', () => {
       expect(PROCESS).toContain(used[0].skill)
       expect(tierOf(used[0].level)).toBe(tierOf(making.level))
       used[0].yields.forEach((out) => expect(itemCodes.has(out.item)).toBe(true))
+    }
+  })
+
+  it('shows the scene name and the exact three directed yield ranges in every live pool', () => {
+    const byCode = new Map(production.actions.map((action) => [action.code, action]))
+    for (const zone of zones.zones) {
+      const prefix = 'G2_' + zone.skill + '_T' + zone.tier + '_'
+      const scene = byCode.get(prefix + 'ALL')
+      expect([scene.name, scene.name_en]).toEqual([zone.name, zone.name_en])
+      const materials = production.materials.filter((row) => row.skill === zone.skill && row.tier === zone.tier)
+      expect(materials).toHaveLength(3)
+      expect(materials.filter((row) => row.line === 'MAIN')).toHaveLength(1)
+      const pool = materials.map((material) => {
+        const action = byCode.get(prefix + material.line)
+        expect([action.name, action.name_en]).toEqual([material.name, material.nameEn])
+        const qty = material.line === 'MAIN' ? 4 : 8
+        expect(action.yields).toEqual([{ item: material.item, qty, qty_max: qty * 2 }])
+        return action.yields[0]
+      })
+      expect(scene.yields).toEqual(pool)
     }
   })
 

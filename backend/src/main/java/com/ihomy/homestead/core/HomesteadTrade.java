@@ -133,16 +133,30 @@ public final class HomesteadTrade {
      */
     public static List<BargainRun> bargainRuns(long userId, long previousSeq, int level, int tier, int quantity,
                                               long unitPrice, int premiumBp, int saveBp) {
+        return bargainBatch(userId, previousSeq, level, tier, quantity, unitPrice, premiumBp, saveBp, 0).runs();
+    }
+
+    public record BargainBatch(List<BargainRun> runs, long carryBp) {}
+
+    /** 先按原规则算一件的基础成交价。谈成才按原价计算额外溢价，未谈成不动卖价余数。 */
+    public static BargainBatch bargainBatch(long userId, long previousSeq, int level, int tier, int quantity,
+                                             long unitPrice, int premiumBp, int saveBp, long carryBp) {
         int rate = bargainRate(level, tier);
-        long hitCoins = unitPrice * (15_000 + premiumBp) / 10_000;
+        long hitCoins = unitPrice * 15_000 / 10_000;
         long missBp = Math.min(10_000L, 7_000L + Math.max(0, saveBp));
         long missCoins = unitPrice * missBp / 10_000;
         List<BargainRun> runs = new ArrayList<>(Math.max(1, quantity));
         for (int i = 1; i <= quantity; i++) {
             boolean hit = draw(HomesteadLoot.base(userId, TRADE, previousSeq + i), 0) < rate;
-            runs.add(new BargainRun(hit, hit ? hitCoins : missCoins));
+            long coins = missCoins;
+            if (hit) {
+                var quote = HomesteadBonus.saleQuote(unitPrice, premiumBp, carryBp);
+                coins = hitCoins + quote.coins() - unitPrice;
+                carryBp = quote.carryBp();
+            }
+            runs.add(new BargainRun(hit, coins));
         }
-        return runs;
+        return new BargainBatch(runs, carryBp);
     }
 
     private static int draw(long seed, int salt) {

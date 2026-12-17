@@ -11,14 +11,6 @@
     <span v-if="motion.sheet" class="work-motion" :class="{ 'is-paused': paused }" aria-hidden="true">
       <img :src="motion.sheet" :style="{ animationDuration: motion.period }" alt="" />
     </span>
-    <span
-      v-if="audio"
-      class="work-contact"
-      aria-hidden="true"
-      :style="contactStyle"
-      @animationstart="contact"
-      @animationiteration="contact"
-    />
   </span>
   <img v-else :src="skillArt[skill]" alt="" width="40" height="40" />
 </template>
@@ -27,7 +19,6 @@
 import { computed } from 'vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import { workActions } from './characterActions'
-import { useHomesteadAudio } from './useHomesteadAudio'
 import { skillArt } from './skillArt'
 import dairy from '@/assets/games/homestead/work-dairy.webp'
 import fishery from '@/assets/games/homestead/work-fishery.webp'
@@ -60,32 +51,9 @@ const motions = {
   GEMCUTTING: { period: '1.8s' },
 }
 const motion = computed(() => motions[props.skill])
-const audio = useHomesteadAudio()
-// 跟随人物动作周期，首个接触点之后每一轮只响一次。暂停和恢复沿用 CSS 的同一时间轴。
-const contactStyle = computed(() => ({
-  animationDuration: motion.value?.period,
-  animationDelay: parseFloat(motion.value?.period) * (workActions[props.skill]?.timing?.[1] ?? 0.58) + 's',
-  animationPlayState: props.paused ? 'paused' : 'running',
-}))
-function contact() {
-  if (!props.paused) audio?.work(props.skill)
-}
 </script>
 
 <style scoped>
-.work-contact {
-  position: absolute;
-  pointer-events: none;
-  animation: work-contact 1s steps(1) infinite;
-}
-@keyframes work-contact {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 0;
-  }
-}
 .work-scene {
   display: inline-flex;
   flex: none;

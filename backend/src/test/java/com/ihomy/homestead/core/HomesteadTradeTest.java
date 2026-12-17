@@ -155,6 +155,31 @@ class HomesteadTradeTest {
     }
 
     @Test
+    void smallSalesShareOneFractionAndBargainingCreditsOnlySuccessfulPremiums() {
+        long paid = 0;
+        long carry = 0;
+        for (int i = 0; i < 13; i++) {
+            var sale = HomesteadBonus.saleQuote(8, 100, carry);
+            paid += sale.coins();
+            carry = sale.carryBp();
+        }
+        assertEquals(105, paid);
+        assertEquals(400, carry);
+        assertEquals(new HomesteadBonus.SaleQuote(paid, carry), HomesteadBonus.saleQuote(104, 100, 0));
+        var all = HomesteadTrade.bargainBatch(13, 0, 1, 1, 200, 8, 100, 0, carry);
+        var left = HomesteadTrade.bargainBatch(13, 0, 1, 1, 57, 8, 100, 0, carry);
+        var right = HomesteadTrade.bargainBatch(13, 57, 1, 1, 143, 8, 100, 0, left.carryBp());
+        assertEquals(all.runs().subList(0, 57), left.runs());
+        assertEquals(all.runs().subList(57, 200), right.runs());
+        assertEquals(all.carryBp(), right.carryBp());
+        long hits = all.runs().stream().filter(HomesteadTrade.BargainRun::hit).count();
+        long premium = 800 * hits + carry;
+        assertEquals(premium % 10000, all.carryBp());
+        assertEquals(hits * 12 + (200 - hits) * 5 + premium / 10000,
+                all.runs().stream().mapToLong(HomesteadTrade.BargainRun::coins).sum());
+    }
+
+    @Test
     void bargainBatchAndSplitUseTheSameSequenceAndPrices() {
         var together = HomesteadTrade.bargain(31, 200, 1, 1, 75, 13);
         var first = HomesteadTrade.bargain(31, 200, 1, 1, 30, 13);

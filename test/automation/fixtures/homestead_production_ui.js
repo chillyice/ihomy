@@ -7,6 +7,7 @@ import WorkPane from '@/views/games/homestead/WorkPane.vue'
 import { actionStage, processedItemCodes } from '@/utils/games/homestead'
 import GatheringWork from '@/views/games/homestead/GatheringWork.vue'
 import ExplorePane from '@/views/games/homestead/ExplorePane.vue'
+import BagPane from '@/views/games/homestead/BagPane.vue'
 
 const data = __PRODUCTION_FIXTURE__
 const state = reactive({ page: 'gather', request: '', seq: 0, skill: 'WOOD', account: 7, level: 150 })
@@ -19,18 +20,27 @@ const name = (code) => (i18n.global.locale.value === 'en' ? itemMap[code]?.nameE
 function gatherRows() {
   return data.actions.filter((row) => row.skill === state.skill).map((action) => {
     const scene = data.zones.find((zone) => action.code === 'G2_' + zone.skill + '_T' + zone.tier + '_ALL')
+    const outputs = action.yields.map((out) => ({...out, name: name(out.item), qtyMax: out.qty_max}))
     return {
       ...action, state: action.level > state.level ? 'LOCKED' : 'READY', currentLevel: state.level, per: action.seconds,
       name: i18n.global.locale.value === 'en' ? action.name_en : action.name,
-      inputs: [], outputs: action.yields.map((out) => ({...out, name: name(out.item), qtyMax: out.qty_max})),
-      zone: !!scene, gatherAll: !!scene, zoneTier: scene?.tier, rareRows: [], essenceRows: [],
+      inputs: [], outputs, poolRows: scene ? outputs.map((out) => ({ ...out, percent: 33.3 })) : [],
+      zone: !!scene, gatherAll: !!scene, zoneTier: scene?.tier, rareRows: [],
+      essenceRows: [{ item: 'ESSENCE_' + action.skill, name: '精华', ppm: 833, percent: 0.0833 }],
     }
   })
 }
-homesteadApi.actionPreview = async (code) => ({ code, perMs: 1000, xp: 1, xpPerHour: 1, outputPerHour: 1, saveBp: 0 })
+homesteadApi.actionPreview = async (code) => ({ code, perMs: 1000, xp: 1, xpPerHour: 1, outputPerHour: 1, saveBp: 0, yieldBp: code.startsWith("G2_") ? 100 : 0, bonusRows: { TOOL: { essenceBp: 5000 } } })
 homesteadApi.startExpedition = record('dispatch')
 const app = createApp({
   render() {
+    if (state.page === 'bag') {
+      const row = { code:'PINE_TWIG', name:'松枝', qty: 100, basePrice: 1, price: 1, sellBonusBp: 100, sellCarryBp: 9200, bargainRateBp: 6000, bargainPremiumBp: 100 }
+      return h(BagPane, {
+        bagGroups: [{category:'MATERIAL', rows:[row]}], compact:String, marketOrders:[],
+        qtyPanel:{code:row.code, mode:state.saleMode || 'SELL'}, qtyValue:state.saleCount || 8, qtyMax:100, serviceEtaText:()=> '3s'
+      })
+    }
     if (state.page === 'gather') {
       return h(GatheringWork, {
         jobs: data.gatheringJobs.filter((job) => job.skill === state.skill), rows: gatherRows(), materials: data.materials,

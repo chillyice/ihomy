@@ -93,11 +93,27 @@ class HomesteadApprenticeTest {
         service.state(USER, 1L);
 
         Map<String, Long> pending = readPending(row);
-        // 12 小时 × 40%，每 3 秒收 4 份定向主木。
-        assertEquals(Map.of("SMALL_TIMBER", 23_040L), pending);
+        // 12 小时 × 40%，每 3 秒收 6 份定向主木。
+        assertEquals(Map.of("SMALL_TIMBER", 34_560L), pending);
         assertTrue(row.getLastSettleAt().isAfter(LocalDateTime.now().minusMinutes(1)),
                 "锚点推进到此刻,溢出的时长不再补发");
         verify(apprentices).updateById(row);
+    }
+
+    @Test
+    void savedSceneAssignmentsDrawOnlyOneMaterialPerCompletion() {
+        var row = apprentice("WOOD", LocalDateTime.now().minusHours(30));
+        row.setPending("{\"action\":\"G2_WOOD_T1_ALL\",\"items\":{}}");
+        when(apprentices.selectList(any())).thenReturn(List.of(row));
+        service.state(USER, 1L);
+        var stock = mapper.readTree(row.getPending()).path("items");
+        // 5,760 次每次平均 10 份。三种全给会达到 17 万份。
+        long total = 0;
+        for (String item : List.of("SMALL_TIMBER", "PINE_TWIG", "MULBERRY_BRANCH")) {
+            assertTrue(stock.path(item).asLong() > 0);
+            total += stock.path(item).asLong();
+        }
+        assertTrue(total > 52_000 && total < 63_000);
     }
 
     @Test

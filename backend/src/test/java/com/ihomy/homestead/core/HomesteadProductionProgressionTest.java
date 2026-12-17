@@ -28,7 +28,7 @@ class HomesteadProductionProgressionTest {
         assertTrue(newYard.getLast().elapsedMs() < 5 * day);
         assertTrue(oldYard.getLast().elapsedMs() >= 14 * day && oldYard.getLast().elapsedMs() <= 35 * day);
         for (var stage : List.of(newYard.getLast(), oldYard.getLast())) {
-            assertEquals(2L, stage.stock());
+            assertEquals(2L + (stage.tier() - 1) / 3, stage.stock());
             assertTrue(stage.elapsedMs() > 0 && stage.gather() > 0 && stage.craft() > 0);
             assertTrue(HomesteadTier.of(stage.woodLevel()) >= stage.tier());
             assertTrue(HomesteadTier.of(stage.craftLevel()) >= stage.tier());

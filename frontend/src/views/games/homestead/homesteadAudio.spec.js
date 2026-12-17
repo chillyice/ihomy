@@ -100,10 +100,12 @@ describe('homestead sound', () => {
     expect(rewardCue(before, { ...rare, battleReport: {} })).toBeNull()
     expect(rewardCue(before, { ...rare, offline: { completions: 7 } })).toBeNull()
     expect(rewardCue(before, before)).toBeNull()
-    expect(rewardCue(before, { serviceDone: { id: 6 } })).toBe('finish')
-    expect(rewardCue({ skills: [{ code: 'WOOD', level: 4 }] }, { skills: [{ code: 'WOOD', level: 5 }] })).toBe('level')
+    expect(rewardCue(before, { serviceDone: { id: 6 } })).toBeNull()
+    expect(rewardCue(before, { workFinds: { T_WOOD: 1 } })).toBeNull()
+    expect(rewardCue(before, { combatSkills: { levelUps: ['A'] } })).toBe('level')
+    expect(rewardCue({ skills: [{ code: 'WOOD', level: 4 }] }, { skills: [{ code: 'WOOD', level: 5 }] })).toBeNull()
   })
-  it('has a bounded sound for each work family', () => {
+  it('creates no audio nodes for gathering, crafting or services', () => {
     const ctx = contextMock()
     for (const cue of [
       'WOOD',
@@ -124,12 +126,13 @@ describe('homestead sound', () => {
       'ENHANCE',
       'CONVERT',
       'SALVAGE',
+      'FISHERY',
+      'DAIRY',
+      'MILL',
+      'EXCHANGE',
     ]) {
-      const n = ctx.nodes.length
       playEffect(ctx, {}, cue)
-      const sources = ctx.nodes.slice(n).filter((row) => row.start.mock.calls.length)
-      expect(sources.length, cue).toBeGreaterThan(0)
-      for (const row of sources) expect(row.stop.mock.calls[0][0]).toBeLessThan(1)
+      expect(ctx.nodes, cue).toHaveLength(0)
     }
   })
   it('waits for activation, stops muted buses, discards missed ticks and cleans up scene fades', async () => {
@@ -142,9 +145,10 @@ describe('homestead sound', () => {
     expect(factory).not.toHaveBeenCalled()
     engine.activate()
     expect(vi.getTimerCount()).toBe(0)
-    engine.effect('WOOD', true)
+    engine.effect('swing')
     const count = ctx.nodes.length
-    engine.effect('WOOD', true)
+    expect(count).toBeGreaterThan(1)
+    engine.effect('swing')
     expect(ctx.nodes.length).toBe(count)
     engine.mix('battle', 42, 0)
     expect(ctx.nodes[0].disconnect).toHaveBeenCalled()

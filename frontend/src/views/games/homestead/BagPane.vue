@@ -104,7 +104,7 @@
           {{ $t(modeLabel('TRADE')) }}
         </button>
       </div>
-      <p v-if="shownMode === 'TRADE'">{{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}</p>
+      <p v-if="shownMode === 'TRADE'">{{ bargainHint }}</p>
       <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
         <template v-if="qtyPanel.mode === 'CONVERT'">
           <label class="hs-recipe-line">
@@ -129,7 +129,7 @@
           {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
         </p>
         <p v-if="quote" class="hs-item-buff" aria-live="polite">
-          {{ saleLabel('total', { name: item.name, qty: quote.count, coins: quote.coins, left: quote.left }) }}
+          {{ saleDetails }}
         </p>
         <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
           {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
@@ -193,7 +193,7 @@
         </div>
         <p v-if="serviceMode === 'TRADE'" class="hs-item-buff">{{ saleLabel('offer') }}</p>
         <p v-if="shownMode === 'TRADE'" class="hs-item-buff">
-          {{ $t('games.homestead.services.bargainHint', { rate: item.bargainRateBp / 100 }) }}
+          {{ bargainHint }}
         </p>
         <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
           <template v-if="qtyPanel.mode === 'CONVERT'">
@@ -219,7 +219,7 @@
             {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
           </p>
           <p v-if="quote" class="hs-item-buff" aria-live="polite">
-            {{ saleLabel('total', { name: item.name, qty: quote.count, coins: quote.coins, left: quote.left }) }}
+            {{ saleDetails }}
           </p>
           <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
             {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
@@ -282,12 +282,16 @@ const { t: saleLabel } = useI18n({
       offer: '直售立即到账，不占工作位。议价需要时间，成交价会有高低。',
       total: '卖出 {name} ×{qty}，预计到账 {coins} 铜板，剩余 {left} 件。',
       submit: '确认卖出 {qty} 件',
+      income: '卖价 +{rate}% · 本单含额外 {extra} 铜板。余数 {previous} → {next}，累计满 1 铜板自动到账。',
+      premium: '谈成时额外溢价 +{rate}%，不足 1 铜板的加成会累计。目前余数 {carry} 铜板。',
     },
     en: {
       direct: 'Sell now',
       offer: 'Sell now without using a work slot, or spend time bargaining for a variable price.',
       total: 'Sell {qty} × {name} for about {coins} coins. Keep {left}.',
       submit: 'Confirm sale of {qty}',
+      income: '+{rate}% price · Includes {extra} bonus coins. Remainder {previous} → {next}. Each whole coin is paid automatically.',
+      premium: 'Successful bargains earn an extra {rate}%. Fractions add up to whole coins. Current remainder {carry}.',
     },
   },
 })
@@ -335,11 +339,38 @@ const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
 const item = computed(
   () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
 )
+const bargainHint = computed(() => {
+  const row = item.value
+  if (!row) return ''
+  const premium = Number(row.bargainPremiumBp) || 0
+  const hint = t('games.homestead.services.bargainHint', {
+    rate: row.bargainRateBp / 100,
+    hit: (15000 + premium) / 100,
+    miss: Math.min(10000, 7000 + (Number(row.bargainSaveBp) || 0)) / 100,
+  })
+  return premium ? hint + ' ' + saleLabel('premium', { rate: premium / 100, carry: (row.sellCarryBp || 0) / 10000 }) : hint
+})
 const quote = computed(() =>
   props.qtyPanel?.mode === 'SELL' && props.qtyPanel.code === item.value?.code
     ? directSale(item.value, props.marketOrders, props.qtyValue)
     : null,
 )
+const saleDetails = computed(() => {
+  const row = item.value
+  const sale = quote.value
+  if (!sale || !row) return ''
+  const total = saleLabel('total', { name: row.name, qty: sale.count, coins: sale.coins, left: sale.left })
+  return row.sellBonusBp > 0 || row.sellCarryBp > 0
+    ? total +
+        ' ' +
+        saleLabel('income', {
+          rate: (row.sellBonusBp || 0) / 100,
+          extra: sale.extra,
+          previous: (row.sellCarryBp || 0) / 10000,
+          next: sale.carryBp / 10000,
+        })
+    : total
+})
 onMounted(() => {
   const sale = props.initialSale
   if (props.serviceMode !== 'TRADE' || !sale || !(sale.qty > 0)) return

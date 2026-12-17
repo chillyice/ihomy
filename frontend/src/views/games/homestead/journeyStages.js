@@ -1,19 +1,15 @@
 import { feeOf } from './battleGuide'
 import { directSale } from './directSale'
 
-// 以单次最低产出预填有限轮数。共同采集取几种材料所需轮数的最大值。
-function gather(actions, inventory, needs, combined) {
-  const missing = needs.filter((n) => (inventory[n.item] || 0) < n.qty)
-  if (!missing.length) return null
-  const first = missing[0]
-  const job =
-    (missing.length > 1 && actions.find((a) => a.code === combined)) ||
-    actions.find((a) => a.yields?.length === 1 && a.yields[0].item === first.item && a.level === 1)
+// 场景采集每次随机获得一种。引导按缺口逐种定向采集，次数按最低产量计算。
+function gather(actions, inventory, needs) {
+  const missing = needs.find((n) => (inventory[n.item] || 0) < n.qty)
+  if (!missing) return null
+  const job = actions.find((a) => a.yields?.length === 1 && a.yields[0].item === missing.item && a.level === 1)
   if (!job) return null
-  const runs = Math.max(
-    ...missing.map((n) => Math.ceil((n.qty - (inventory[n.item] || 0)) / (job.yields.find((y) => y.item === n.item)?.qty || 1))),
-  )
-  return { action: true, skill: job.skill, code: job.code, runs, need: first, have: inventory[first.item] || 0 }
+  const have = inventory[missing.item] || 0
+  const runs = Math.ceil((missing.qty - have) / (job.yields[0].qty || 1))
+  return { action: true, skill: job.skill, code: job.code, runs, need: missing, have }
 }
 
 // 只卖首斧和木料场都不用的桑枝。按整单溢价算足额所需的最小数量。
@@ -71,7 +67,7 @@ function practice(state, map) {
 export function journeyStages(state) {
   const { content, inventory, toolRows, buildingRows, victories, ferryStarted, trailDelivered, campaign, carryBags = [] } = state
   const route = (name, pane, done = false) => ({ name, pane, done: Boolean(done) })
-  const wood = (list = []) => gather(content.actions, inventory, list, 'G2_WOOD_T1_ALL')
+  const wood = (list = []) => gather(content.actions, inventory, list)
   const axe = toolRows.find((row) => row.code === 'T_WOOD')
   const recipe = content.tools.find((row) => row.code === axe?.code)?.steps[0]
   const yard = buildingRows.find((row) => row.code === 'LUMBER_YARD')
@@ -108,7 +104,7 @@ export function journeyStages(state) {
       skill: job.skill,
       code: job.code,
       runs: Math.max(batches, 1),
-      ...gather(content.actions, inventory, needs, 'G2_FARM_T1_ALL'),
+      ...gather(content.actions, inventory, needs),
     }
   }
   const firstMap = content.dungeons?.[0]

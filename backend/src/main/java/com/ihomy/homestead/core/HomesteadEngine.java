@@ -137,7 +137,9 @@ public final class HomesteadEngine {
             /** 本件停在中途时窗口里没用完的毫秒(做满次数/材料断掉),交给队列下一件接着算 */
             long leftoverMs,
             /** 地区采集每次只取池中一件:这里记每件产物被抽中的次数(任务进度按实际抽到的产物匹配) */
-            Map<String, Long> zonePicks) {
+            Map<String, Long> zonePicks,
+            /** 多收实际入账的部分，已计入 gained，不再另发。 */
+            Map<String, Long> extraYield) {
 
         /** 是否停下来了(材料耗尽/做满次数) */
         public boolean stopped() {
@@ -151,7 +153,7 @@ public final class HomesteadEngine {
                     sum(earlier.consumed, consumed), sum(earlier.gained, gained),
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
                     rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage,
-                    leftoverMs, sum(earlier.zonePicks, zonePicks));
+                    leftoverMs, sum(earlier.zonePicks, zonePicks), sum(earlier.extraYield, extraYield));
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -253,10 +255,12 @@ public final class HomesteadEngine {
                 .anyMatch(input -> !crafting.replacementIngredient(input).item().equals(input.item()));
         Map<String, Long> gained = new LinkedHashMap<>();
         Map<String, Long> zonePicks = new LinkedHashMap<>();
+        Map<String, Long> extraYield = new LinkedHashMap<>();
         Map<String, Long> rareSince = new HashMap<>(in.rareSince());
         var production = content.production();
         boolean gatheringDiscovery = production != null && production.gatheringAction(action.code());
         boolean gatherAll = gatheringDiscovery && production.gatherAll(action.code());
+        boolean pool = gatherAll || isZone(action);
 
         // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
         String skillKind = action.battle() != null ? SkillDef.KIND_COMBAT : skillKindOf(content, action.skill());
@@ -329,33 +333,24 @@ public final class HomesteadEngine {
                 int rareIndex = 0;
                 for (int rep = 0; rep <= extraWork; rep++) {
                     long repRoll = rep == 0 ? baseRoll : derived(baseRoll, SALT_WORK, rep);
-                    if (isZone(action) && !yields.isEmpty()) {
-                        // 地区采集:等权取池中一件。耗时/经验跟同阶单采一致,所以每小时总件数不变,
-                        // 只是每样拿到的更少——这正是「扫一片」与「只采一样」之间的平衡口径。
-                        int pick = (int) Long.remainderUnsigned(derived(repRoll, SALT_ZONE, rep), yields.size());
-                        ActionDef.ItemAmount output = yields.get(pick);
-                        zonePicks.merge(output.item(), 1L, Long::sum);
+                    if (pool && !yields.isEmpty()) {
+                        // 场景每次等权抽取一种，沿用该素材的定向区间。效率额外产出不重复推进新场景委托。
+                        ActionDef.ItemAmount output = poolOutput(yields, repRoll, rep);
+                        if (!gatherAll || rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
                         long base = rollQty(output, repRoll, rep);
-                        long qty = base + extraUnits(base, yieldBp, repRoll, SALT_YIELD, rep);
-                        earned.merge(output.item(), qty, Long::sum);
+                        addHarvest(earned, extraYield, output.item(), base, yieldBp, repRoll, rep);
                     } else {
                         // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
                         for (int i = 0; i < yields.size(); i++) {
                             ActionDef.ItemAmount output = yields.get(i);
-                            // 同采对每种材料的练习委托各记一次，增产和额外产量不重复计次。
-                            if (gatherAll && rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
                             long base = rollQty(output, repRoll, (i << 3) + rep);
-                            long qty = base + extraUnits(base, yieldBp, repRoll, SALT_YIELD, (i << 3) + rep);
-                            earned.merge(output.item(), qty, Long::sum);
+                            addHarvest(earned, extraYield, output.item(), base, yieldBp, repRoll, (i << 3) + rep);
                         }
                     }
 
                     // 稀有:ppm + 21 位切片;带 expectedHours 的另有 2 倍期望硬保底。
                     // 八维 RARE 是概率乘数(+50% 封顶);稀有引子(RARE_GUARANTEE)生效时仍按 100% 掷。
                     boolean rareGuaranteed = HomesteadBonus.guaranteesRare(in.buffs(), action.skill(), skillKind, cursor);
-                    if (gatheringDiscovery) {
-                        production.addDiscoveryProgress(rareSince, action.code(), 1, eff.rareBp(), eff.essenceBp(), rareGuaranteed);
-                    }
                     for (ActionDef.RareDrop rare : action.rares()) {
                         if (rare == null || rare.item() == null || rare.item().isBlank()) {
                             continue;
@@ -380,11 +375,15 @@ public final class HomesteadEngine {
 
                     // 技能精华:每次完成独立掷一次(与稀有不共用通道),每次固定 1 件;
                     // ESSENCE 只放大概率(与 RARE 同公式,封顶 +50%),不改变件数。
-                    String essenceCode = gatheringDiscovery ? null : content.essenceItem(action.skill());
+                    String essenceCode = content.essenceItem(action.skill());
                     if (essenceCode != null) {
                         int ppm = scaledPpm(content.essencePpm(action.skill(),
                                 HomesteadTier.of(action.level()), action.baseMs()), eff.essenceBp());
-                        if (essenceHit(repRoll, 0, ppm)) {
+                        boolean hit = essenceHit(repRoll, 0, ppm);
+                        if (gatheringDiscovery) {
+                            hit = production.advanceDiscoveries(rareSince, action.code(), eff.rareBp(), eff.essenceBp(), rareGuaranteed, hit);
+                        }
+                        if (hit) {
                             earned.merge(essenceCode, 1L, Long::sum);
                         }
                     }
@@ -451,12 +450,23 @@ public final class HomesteadEngine {
                 battles,
                 wins, wonDamage,
                 stopReason != null ? remaining : 0L,
-                Map.copyOf(zonePicks));
+                Map.copyOf(zonePicks), Map.copyOf(extraYield));
+    }
+
+    private static void addHarvest(Map<String, Long> earned, Map<String, Long> extraYield, String item,
+                                   long base, int yieldBp, long roll, int index) {
+        long extra = extraUnits(base, yieldBp, roll, SALT_YIELD, index);
+        if (extra > 0) extraYield.merge(item, extra, Long::sum);
+        earned.merge(item, base + extra, Long::sum);
     }
 
     /** 地区动作(编码带 ZONE_ 前缀):yields 是候选池,一次只取一件 */
     public static boolean isZone(ActionDef action) {
         return action != null && action.code() != null && action.code().startsWith(HomesteadConst.ZONE_PREFIX);
+    }
+
+    public static ActionDef.ItemAmount poolOutput(List<ActionDef.ItemAmount> pool, long roll, int rep) {
+        return pool.get((int) Long.remainderUnsigned(derived(roll, SALT_ZONE, rep), pool.size()));
     }
 
     /** 修具石掉落:普通 35% ×1、精英 50% ×2、首领必掉 3(档位未知按普通算) */

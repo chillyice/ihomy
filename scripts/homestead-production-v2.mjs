@@ -74,7 +74,7 @@ const materialNames = {
     '铁桦木/花梨木/紫檀|Iron Birch/Rosewood/Purple Sandalwood',
   ],
   STONE: [
-    '铁矿石/燧石/卵石|Iron Ore/Flint/Pebble', '黄铜矿/粗砺石/板岩|Yellow Copper Ore/Coarse Whetstone/Slate',
+    '铁矿石/燧石/卵石|Iron Ore/Flint/Pebble', '黄铜矿/天然砥石/板岩|Yellow Copper Ore/Natural Whetstone/Slate',
     '褐铁矿/青砂石/白云石|Brown Iron Ore/Blue Gritstone/Dolomite', '锰矿/玉砂/蛋白石|Manganese Ore/Jade Grit/Opal',
     '赤铜矿/石英/萤石|Red Copper Ore/Quartz/Fluorite', '锡矿/碧玺砂/墨玉|Tin Ore/Tourmaline Grit/Ink Jade',
     '陨铁/黑曜石/黑纹玉|Meteoric Iron/Obsidian/Black Vein Jade', '星铁矿/星髓石/寒玉|Star Iron Ore/Star Core Stone/Frost Jade',
@@ -171,7 +171,7 @@ function recipe(code, skill, name, nameEn, tier, inputs, output, qty, speed = 1)
     code, skill, name, name_en: nameEn, level,
     seconds: Math.max(2, Math.round(reference.seconds * speed)),
     xp: Math.max(1, Math.round(reference.xp * speed)) * productionXpByTier[tier - 1],
-    inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, tier)],
+    inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, code.endsWith('_MAIN'))],
   }
   actions.push(entry)
   return code
@@ -183,11 +183,9 @@ function product(code, name, nameEn, tier, category = 'PRODUCT', buff) {
     ...(buff ? { buff } : {}), ...(['FOOD', 'DRINK'].includes(category) ? { carry: true } : {}) })
 }
 
-// Each site offers three individual harvests and a mixed haul with comparable total yield.
-function harvestAmount(item, tier, together = false) {
-  const band = Math.floor((tier - 1) / 3)
-  const [qty, qty_max] = (together ? [[1, 2], [1, 3], [2, 3]] : [[2, 6], [4, 8], [5, 10]])[band]
-  return { item, qty, qty_max }
+// A scene draws exactly one material; its range matches the corresponding directed harvest.
+function harvestAmount(item, main) {
+  return { item, qty: main ? 4 : 8, qty_max: main ? 8 : 16 }
 }
 
 function buildGathering(skill, tier) {
@@ -234,7 +232,7 @@ function buildGathering(skill, tier) {
   const together = prefix + '_ALL'
   const main = actions.find((entry) => entry.code === group[0].action)
   actions.push({ ...main, code: together, name: zone.name, name_en: zone.name_en,
-    yields: group.map(({ item }) => harvestAmount(item, tier, true)) })
+    yields: group.map(({ item }, index) => harvestAmount(item, index === 0)) })
   discoveries[together] = discoveries[main.code]
   legacyGather[zone.code] = together
 }
@@ -246,10 +244,55 @@ function buildGatheringMastery(skill) {
   for (const prior of oldJobs.filter((job) => job.skill === skill && job.level > levels.at(-1))) {
     const code = `G2_${skill}_M${prior.level}`
     actions.push({ code, skill, name: prior.name, name_en: prior.name_en, level: prior.level,
-      seconds: prior.seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, tier)] })
+      seconds: prior.seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, true)] })
     legacyGather[prior.code] = code
     discoveries[code] = discoveries[source]
   }
+}
+
+// Codes stay stable for stored half-finished goods. Each intermediate name identifies
+// its ingredient, so two recipes in the bag never look like the same fish or mash.
+const kitchenPrep = [
+  ['豆粉', 'Bean Meal'], ['河虾仁', 'Peeled River Shrimp'], ['石斑鱼柳', 'Rockfish Fillets'],
+  ['银鳞鱼段', 'Silver Fish Cuts'], ['鲟鱼片', 'Sturgeon Slices'], ['鲈鱼块', 'Sea Bass Chunks'],
+  ['鳗鲡肉条', 'Eel Strips'], ['旗鱼排', 'Sailfish Steaks'], ['龙鱼厚切', 'Thick Dragon Fish Cuts'],
+]
+
+// The two finishes share the same batch. Their garnishes use the matching
+// harvest tier, including ingredients named in the dish (e.g. spirit eel).
+function finishingIngredients(tier, slot) {
+  const farm = (n) => rawCode('FARM', tier, n)
+  const fish = (n) => rawCode('FISHING', tier, n)
+  const wild = (n) => rawCode('FORAGE', tier, n)
+  const fat = rawCode('RANCH', tier, 2)
+  const menus = [
+    [[farm(1)], [fish(0)], [farm(2)], [farm(2), wild(2)]],
+    [[farm(1)], [farm(0), fat], [farm(0)], [farm(2), wild(2)]],
+    [[farm(0)], [farm(1), fish(2)], [farm(2)], [wild(2)]],
+    [[], [fat], [], [fat]],
+    [[], [farm(0), fish(2)], [], [wild(2)]],
+    [[farm(0)], [fish(1)], [], [wild(0)]],
+    [[], [farm(0)], [], [fat]],
+    [[farm(0)], [fish(2)], [], [wild(0)]],
+    [[], [fish(2)], [], [wild(0)]],
+  ]
+  return menus[tier - 1][slot].map((item) => amount(item, 1))
+}
+
+function foodStageName(tier, drinks, step) {
+  const material = (skill, position) => namePair(materialNames[skill][tier - 1]).map((names) => names[position])
+  if (drinks) {
+    const [base, baseEn] = material(tier <= 3 ? 'FORAGE' : 'FARM', 0)
+    if (step === 1) return tier <= 3 ? [base + '果浆', baseEn + ' Pulp'] : [base + '糖化浆', baseEn + ' Mash']
+    const [added, addedEn] = material(step === 2 && tier >= 7 ? 'FORAGE' : 'FARM', 2)
+    return step === 2 ? [added + base + '醪', addedEn + ' and ' + baseEn + ' Mash']
+      : [added + base + '原酿', 'Aged ' + addedEn + ' and ' + baseEn + ' Brew']
+  }
+  if (step === 1) return kitchenPrep[tier - 1]
+  const [cut, cutEn] = kitchenPrep[tier - 1]
+  const [added, addedEn] = material(step === 2 ? 'FARM' : 'WOOD', 1)
+  return step === 2 ? [added + '腌' + cut, cutEn + ' Marinated with ' + addedEn]
+    : [added + '熏' + cut, addedEn + '-Smoked ' + cutEn]
 }
 
 function buildFood(tier, slot) {
@@ -263,12 +306,12 @@ function buildFood(tier, slot) {
   const prefix = `P2_${family}_T${tier}`
   const raw = (gatherSkill, position) => rawCode(gatherSkill, tier, position)
   const base = `${prefix}_BASE`
-  const baseNames = drinks ? (core === 'FARM' ? ['糖化谷浆', 'Malted Grain Mash'] : ['山果浆', 'Wild Fruit Pulp'])
-    : core === 'FARM' ? ['豆粉', 'Bean Meal'] : ['净鱼坯', 'Cleaned Fish']
+  const baseNames = foodStageName(tier, drinks, 1)
   const baseAction = `${prefix}_PREP`
   if (part === 1) {
     product(base, ...baseNames, tier)
-    recipe(baseAction, skill, ...baseNames, tier, [amount(raw(core, 0), 2)], base, 4, 0.45)
+    // Each tier prepares one more two-portion pan from the same raw count.
+    recipe(baseAction, skill, ...baseNames, tier, [amount(raw(core, 0), 2)], base, 2 * (tier + 1), 0.45)
   }
   const chain = [baseAction]
   let input = base
@@ -279,24 +322,23 @@ function buildFood(tier, slot) {
     const stepCode = final ? 'FINISH' : step === 2 ? 'MIX' : 'MATURE'
     const output = final ? `${prefix}_${part}` : `${prefix}_${stepCode}_BASE`
     const code = `${prefix}_${stepCode}${branch}`
-    const prepName = step === 2 ? (drinks ? ['混合发酵', 'Blend and Ferment'] : ['拌料腌制', 'Mix and Marinate'])
-      : drinks ? ['发酵底熟成', 'Age the Brew'] : ['慢熏封存', 'Slow Smoke and Cure']
     if (final || part === 1) {
+      const label = final ? [names[slot], namesEn[slot]] : foodStageName(tier, drinks, step)
       const buff = { kind: drinks ? part === 1 ? 'SPEED' : 'XP' : part === 1 && tier < 4 ? 'SPEED' : 'HEAL',
         target: drinks || (part === 1 && tier < 4) ? 'GATHER' : 'COMBAT',
         bp: (part === 1 ? 300 : 450) + tier * 120, minutes: (part === 1 ? 15 : 10) + tier * 4 }
-      product(output, ...(final ? [names[slot], namesEn[slot]] : prepName), tier, final ? family : 'PRODUCT', final ? buff : undefined)
-      const mixIngredient = drinks ? (tier >= 7 ? raw('FORAGE', 2) : raw('FARM', 2)) : raw('FARM', 1)
-      const matureIngredient = drinks ? raw('FARM', 2) : raw('WOOD', 1)
-      const endIngredient = drinks ? (tier === 1 ? raw('FARM', 2) : part === 1 ? raw('FORAGE', 2) : raw('RANCH', 2))
-        : tier === 1 ? (part === 1 ? raw('FARM', 1) : raw('FISHING', 0))
-          : part === 1 ? raw('FISHING', 2) : raw('RANCH', 2)
+      product(output, ...label, tier, final ? family : 'PRODUCT', final ? buff : undefined)
       const inputs = [amount(input, 2)]
-      if (!final || steps === 2 || part === 2) {
-        inputs.push(amount(final ? endIngredient : step === 2 ? mixIngredient : matureIngredient, 1))
+      if (final) {
+        inputs.push(...finishingIngredients(tier, slot))
+      } else {
+        const mix = drinks ? raw(tier >= 7 ? 'FORAGE' : 'FARM', 2) : raw('FARM', 1)
+        const mature = drinks ? raw('FARM', 2) : raw('WOOD', 1)
+        inputs.push(amount(step === 2 ? mix : mature, 1))
       }
-      recipe(code, skill, ...(final ? [names[slot], namesEn[slot]] : prepName), tier, inputs, output,
-        final ? 3 + Math.floor((tier - 1) / 3) : 4, final ? 0.7 : 0.55)
+      // Keep old two-piece stacks usable. No compounding at marination or ageing.
+      const portions = final ? 2 + part + Math.floor((tier - 1) / 3) : 2
+      recipe(code, skill, ...label, tier, inputs, output, portions, final ? 0.7 : 0.55)
       if (final) foodChains.push({ item: output, skill, tier, actions: [...chain, code] })
     }
     chain.push(code)
@@ -322,7 +364,7 @@ function buildSupplies(skill, tier, index) {
     const buff = { kind, target, bp: (kind === 'WEAR_GUARD' ? 1000 : 250) + tier * 140, minutes: 12 + tier * 3 }
     product(item, `${name} · ${tier}阶`, `${nameEn} · Tier ${tier}`, tier, category, buff)
     recipe(base, station, `${name} · ${tier}阶`, `${nameEn} · Tier ${tier}`, tier,
-      [amount(main, quantities[0]), amount(aux1, quantities[1]), amount(aux2, quantities[2])], item, 2, 0.65)
+      [amount(main, quantities[0]), amount(aux1, quantities[1]), amount(aux2, quantities[2])], item, 2 + Math.floor((tier - 1) / 3), 0.65)
     usages.push({ action: base, purpose })
   }
 }

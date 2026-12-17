@@ -39,6 +39,15 @@ public final class HomesteadBonus {
     private HomesteadBonus() {
     }
 
+    /** 卖价加成不足一铜板的部分以万分之一铜板保存，换物品、换加成或分批卖都不丢。 */
+    public record SaleQuote(long coins, long carryBp) {}
+
+    public static SaleQuote saleQuote(long base, long bonusBp, long carryBp) {
+        long amount = Math.max(0, base);
+        long scaled = amount * Math.max(0, bonusBp) + Math.clamp(carryBp, 0, HomesteadConst.BP_BASE - 1);
+        return new SaleQuote(amount + scaled / HomesteadConst.BP_BASE, scaled % HomesteadConst.BP_BASE);
+    }
+
     /**
      * 一组加成(全部整数)。生活技能九维口径:
      * speed 速度,xp 经验,efficiency 效率(额外完成次数,10000=必定多做一次),
@@ -106,13 +115,9 @@ public final class HomesteadBonus {
                     clamp(essenceBp, HomesteadConst.MAX_CHANCE_BP));
         }
 
-        /** 卖货折价:行情算完的铜板再乘卖价加成,向下取整 */
+        /** 单笔静态估值不使用玩家余数，实际成交用 saleQuote。 */
         public long sellCoins(long baseCoins) {
-            if (baseCoins <= 0) {
-                return 0L;
-            }
-            long bp = HomesteadConst.BP_BASE + Math.max(0, sellBonusBp);
-            return baseCoins * bp / HomesteadConst.BP_BASE;
+            return saleQuote(baseCoins, sellBonusBp, 0).coins();
         }
 
         public Bonus plus(Bonus other) {

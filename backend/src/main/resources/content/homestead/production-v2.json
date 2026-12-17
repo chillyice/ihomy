@@ -205,8 +205,8 @@
       "skill": "STONE",
       "tier": 2,
       "line": "C",
-      "name": "粗砺石",
-      "nameEn": "Coarse Whetstone"
+      "name": "天然砥石",
+      "nameEn": "Natural Whetstone"
     },
     {
       "item": "M2_STONE_T2_D",
@@ -3515,8 +3515,8 @@
     },
     {
       "code": "P2_DRINK_T1_BASE",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "野莓果浆",
+      "name_en": "Wild Berry Pulp",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 1
@@ -3861,8 +3861,8 @@
     },
     {
       "code": "P2_FOOD_T2_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "河虾仁",
+      "name_en": "Peeled River Shrimp",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 13
@@ -3899,8 +3899,8 @@
     },
     {
       "code": "P2_DRINK_T2_BASE",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "桑葚果浆",
+      "name_en": "Mulberry Pulp",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 13
@@ -4245,8 +4245,8 @@
     },
     {
       "code": "P2_FOOD_T3_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "石斑鱼柳",
+      "name_en": "Rockfish Fillets",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 25
@@ -4283,8 +4283,8 @@
     },
     {
       "code": "P2_DRINK_T3_BASE",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "山李果浆",
+      "name_en": "Wild Plum Pulp",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 25
@@ -4621,16 +4621,16 @@
     },
     {
       "code": "P2_FOOD_T4_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "银鳞鱼段",
+      "name_en": "Silver Fish Cuts",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 37
     },
     {
       "code": "P2_FOOD_T4_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "薏米腌银鳞鱼段",
+      "name_en": "Silver Fish Cuts Marinated with Job’s Tears",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 37
@@ -4667,16 +4667,16 @@
     },
     {
       "code": "P2_DRINK_T4_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "大麦糖化浆",
+      "name_en": "Barley Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 37
     },
     {
       "code": "P2_DRINK_T4_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "青梅大麦醪",
+      "name_en": "Green Plum and Barley Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 37
@@ -5005,16 +5005,16 @@
     },
     {
       "code": "P2_FOOD_T5_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鲟鱼片",
+      "name_en": "Sturgeon Slices",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 50
     },
     {
       "code": "P2_FOOD_T5_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "芡实腌鲟鱼片",
+      "name_en": "Sturgeon Slices Marinated with Gorgon Seed",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 50
@@ -5051,16 +5051,16 @@
     },
     {
       "code": "P2_DRINK_T5_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "荞麦糖化浆",
+      "name_en": "Buckwheat Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 50
     },
     {
       "code": "P2_DRINK_T5_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "山葡萄荞麦醪",
+      "name_en": "Wild Grape and Buckwheat Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 50
@@ -5381,16 +5381,16 @@
     },
     {
       "code": "P2_FOOD_T6_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鲈鱼块",
+      "name_en": "Sea Bass Chunks",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 62
     },
     {
       "code": "P2_FOOD_T6_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "赤豆腌鲈鱼块",
+      "name_en": "Sea Bass Chunks Marinated with Red Beans",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 62
@@ -5427,16 +5427,16 @@
     },
     {
       "code": "P2_DRINK_T6_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "稻米糖化浆",
+      "name_en": "Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 62
     },
     {
       "code": "P2_DRINK_T6_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "糯米稻米醪",
+      "name_en": "Sticky Rice and Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 62
@@ -5797,24 +5797,24 @@
     },
     {
       "code": "P2_FOOD_T7_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鳗鲡肉条",
+      "name_en": "Eel Strips",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
     },
     {
       "code": "P2_FOOD_T7_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "芝麻腌鳗鲡肉条",
+      "name_en": "Eel Strips Marinated with Sesame",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
     },
     {
       "code": "P2_FOOD_T7_MATURE_BASE",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "高山杉熏鳗鲡肉条",
+      "name_en": "Alpine Fir-Smoked Eel Strips",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
@@ -5851,24 +5851,24 @@
     },
     {
       "code": "P2_DRINK_T7_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "黍米糖化浆",
+      "name_en": "Broomcorn Millet Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
     },
     {
       "code": "P2_DRINK_T7_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "岩香花黍米醪",
+      "name_en": "Rock Fragrance Flower and Broomcorn Millet Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
     },
     {
       "code": "P2_DRINK_T7_MATURE_BASE",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "蜜枣黍米原酿",
+      "name_en": "Aged Honey Jujube and Broomcorn Millet Brew",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 75
@@ -6213,24 +6213,24 @@
     },
     {
       "code": "P2_FOOD_T8_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "旗鱼排",
+      "name_en": "Sailfish Steaks",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
     },
     {
       "code": "P2_FOOD_T8_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "黑芝麻腌旗鱼排",
+      "name_en": "Sailfish Steaks Marinated with Black Sesame",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
     },
     {
       "code": "P2_FOOD_T8_MATURE_BASE",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "金丝楠熏旗鱼排",
+      "name_en": "Golden Nanmu-Smoked Sailfish Steaks",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
@@ -6267,24 +6267,24 @@
     },
     {
       "code": "P2_DRINK_T8_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "血糯米糖化浆",
+      "name_en": "Blood Sticky Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
     },
     {
       "code": "P2_DRINK_T8_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "雪地艾血糯米醪",
+      "name_en": "Snowland Mugwort and Blood Sticky Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
     },
     {
       "code": "P2_DRINK_T8_MATURE_BASE",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "雪梨血糯米原酿",
+      "name_en": "Aged Snow Pear and Blood Sticky Rice Brew",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 88
@@ -6597,24 +6597,24 @@
     },
     {
       "code": "P2_FOOD_T9_BASE",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "龙鱼厚切",
+      "name_en": "Thick Dragon Fish Cuts",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
     },
     {
       "code": "P2_FOOD_T9_MIX_BASE",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "灵稻腌龙鱼厚切",
+      "name_en": "Thick Dragon Fish Cuts Marinated with Spirit Rice",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
     },
     {
       "code": "P2_FOOD_T9_MATURE_BASE",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "花梨木熏龙鱼厚切",
+      "name_en": "Rosewood-Smoked Thick Dragon Fish Cuts",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
@@ -6651,24 +6651,24 @@
     },
     {
       "code": "P2_DRINK_T9_BASE",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "寒地稻糖化浆",
+      "name_en": "Frost Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
     },
     {
       "code": "P2_DRINK_T9_MIX_BASE",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "云见草寒地稻醪",
+      "name_en": "Cloudwatch Herb and Frost Rice Mash",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
     },
     {
       "code": "P2_DRINK_T9_MATURE_BASE",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "仙桃寒地稻原酿",
+      "name_en": "Aged Immortal Peach and Frost Rice Brew",
       "category": "PRODUCT",
       "sell_price": 0,
       "min_level": 100
@@ -6717,8 +6717,8 @@
       "yields": [
         {
           "item": "SMALL_TIMBER",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -6734,8 +6734,8 @@
       "yields": [
         {
           "item": "PINE_TWIG",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -6751,8 +6751,8 @@
       "yields": [
         {
           "item": "MULBERRY_BRANCH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -6768,18 +6768,18 @@
       "yields": [
         {
           "item": "SMALL_TIMBER",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "PINE_TWIG",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "MULBERRY_BRANCH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -6882,8 +6882,8 @@
       "yields": [
         {
           "item": "IRON_ORE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -6899,8 +6899,8 @@
       "yields": [
         {
           "item": "FLINT",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -6916,8 +6916,8 @@
       "yields": [
         {
           "item": "PEBBLE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -6933,18 +6933,18 @@
       "yields": [
         {
           "item": "IRON_ORE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "FLINT",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "PEBBLE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7047,8 +7047,8 @@
       "yields": [
         {
           "item": "MILK",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -7064,8 +7064,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T1_E",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7081,8 +7081,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T1_G",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7098,18 +7098,18 @@
       "yields": [
         {
           "item": "MILK",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T1_E",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T1_G",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7212,8 +7212,8 @@
       "yields": [
         {
           "item": "WILD_BERRY",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -7229,8 +7229,8 @@
       "yields": [
         {
           "item": "FLAX",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7246,8 +7246,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T1_H",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7263,18 +7263,18 @@
       "yields": [
         {
           "item": "WILD_BERRY",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "FLAX",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T1_H",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7377,8 +7377,8 @@
       "yields": [
         {
           "item": "STREAM_FISH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -7394,8 +7394,8 @@
       "yields": [
         {
           "item": "POND_SNAIL",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7411,8 +7411,8 @@
       "yields": [
         {
           "item": "LOACH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7428,18 +7428,18 @@
       "yields": [
         {
           "item": "STREAM_FISH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "POND_SNAIL",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "LOACH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7542,8 +7542,8 @@
       "yields": [
         {
           "item": "BEAN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -7559,8 +7559,8 @@
       "yields": [
         {
           "item": "PEA",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7576,8 +7576,8 @@
       "yields": [
         {
           "item": "M2_FARM_T1_L",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7593,18 +7593,18 @@
       "yields": [
         {
           "item": "BEAN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "PEA",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FARM_T1_L",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7762,15 +7762,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T1_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_DRINK_T1_PREP",
       "skill": "BREWING",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "野莓果浆",
+      "name_en": "Wild Berry Pulp",
       "level": 1,
       "seconds": 2,
       "xp": 4,
@@ -7828,12 +7828,16 @@
         {
           "item": "M2_FARM_T1_L",
           "qty": 1
+        },
+        {
+          "item": "M2_FORAGE_T1_H",
+          "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T1_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
@@ -7849,8 +7853,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T2_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -7866,8 +7870,8 @@
       "yields": [
         {
           "item": "WILLOW",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7883,8 +7887,8 @@
       "yields": [
         {
           "item": "JUJUBE_WOOD",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -7900,18 +7904,18 @@
       "yields": [
         {
           "item": "M2_WOOD_T2_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "WILLOW",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "JUJUBE_WOOD",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8014,16 +8018,16 @@
       "yields": [
         {
           "item": "M2_STONE_T2_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
     {
       "code": "G2_STONE_T2_C",
       "skill": "STONE",
-      "name": "粗砺石",
-      "name_en": "Coarse Whetstone",
+      "name": "天然砥石",
+      "name_en": "Natural Whetstone",
       "level": 13,
       "seconds": 5,
       "xp": 13,
@@ -8031,8 +8035,8 @@
       "yields": [
         {
           "item": "WHETSTONE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8048,8 +8052,8 @@
       "yields": [
         {
           "item": "M2_STONE_T2_D",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8065,18 +8069,18 @@
       "yields": [
         {
           "item": "M2_STONE_T2_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "WHETSTONE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_STONE_T2_D",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8179,8 +8183,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T2_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -8196,8 +8200,8 @@
       "yields": [
         {
           "item": "WOOL",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8213,8 +8217,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T2_G",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8230,18 +8234,18 @@
       "yields": [
         {
           "item": "M2_RANCH_T2_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "WOOL",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T2_G",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8344,8 +8348,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T2_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -8361,8 +8365,8 @@
       "yields": [
         {
           "item": "JUTE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8378,8 +8382,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T2_H",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8395,18 +8399,18 @@
       "yields": [
         {
           "item": "M2_FORAGE_T2_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "JUTE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T2_H",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8509,8 +8513,8 @@
       "yields": [
         {
           "item": "RIVER_SHRIMP",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -8526,8 +8530,8 @@
       "yields": [
         {
           "item": "RIVER_CLAM",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8543,8 +8547,8 @@
       "yields": [
         {
           "item": "CRUCIAN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8560,18 +8564,18 @@
       "yields": [
         {
           "item": "RIVER_SHRIMP",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "RIVER_CLAM",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "CRUCIAN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8674,8 +8678,8 @@
       "yields": [
         {
           "item": "WHEAT",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -8691,8 +8695,8 @@
       "yields": [
         {
           "item": "OAT",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8708,8 +8712,8 @@
       "yields": [
         {
           "item": "HOPS",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8725,18 +8729,18 @@
       "yields": [
         {
           "item": "WHEAT",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "OAT",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "HOPS",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -8830,8 +8834,8 @@
     {
       "code": "P2_FOOD_T2_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "河虾仁",
+      "name_en": "Peeled River Shrimp",
       "level": 13,
       "seconds": 4,
       "xp": 8,
@@ -8844,7 +8848,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T2_BASE",
-          "qty": 4
+          "qty": 6
         }
       ]
     },
@@ -8862,7 +8866,7 @@
           "qty": 2
         },
         {
-          "item": "CRUCIAN",
+          "item": "OAT",
           "qty": 1
         }
       ],
@@ -8887,6 +8891,10 @@
           "qty": 2
         },
         {
+          "item": "WHEAT",
+          "qty": 1
+        },
+        {
           "item": "M2_RANCH_T2_G",
           "qty": 1
         }
@@ -8894,15 +8902,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T2_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_DRINK_T2_PREP",
       "skill": "BREWING",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "桑葚果浆",
+      "name_en": "Mulberry Pulp",
       "level": 13,
       "seconds": 4,
       "xp": 8,
@@ -8915,7 +8923,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T2_BASE",
-          "qty": 4
+          "qty": 6
         }
       ]
     },
@@ -8933,7 +8941,7 @@
           "qty": 2
         },
         {
-          "item": "M2_FORAGE_T2_H",
+          "item": "WHEAT",
           "qty": 1
         }
       ],
@@ -8958,14 +8966,18 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T2_G",
+          "item": "HOPS",
+          "qty": 1
+        },
+        {
+          "item": "M2_FORAGE_T2_H",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T2_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
@@ -8981,8 +8993,8 @@
       "yields": [
         {
           "item": "BAMBOO",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -8998,8 +9010,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T3_A",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9015,8 +9027,8 @@
       "yields": [
         {
           "item": "CYPRESS_WOOD",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9032,18 +9044,18 @@
       "yields": [
         {
           "item": "BAMBOO",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_WOOD_T3_A",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "CYPRESS_WOOD",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9146,8 +9158,8 @@
       "yields": [
         {
           "item": "M2_STONE_T3_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9163,8 +9175,8 @@
       "yields": [
         {
           "item": "BLUESTONE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9180,8 +9192,8 @@
       "yields": [
         {
           "item": "DOLOMITE",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9197,18 +9209,18 @@
       "yields": [
         {
           "item": "M2_STONE_T3_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "BLUESTONE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "DOLOMITE",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9311,8 +9323,8 @@
       "yields": [
         {
           "item": "EWE_MILK",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9328,8 +9340,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T3_E",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9345,8 +9357,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T3_G",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9362,18 +9374,18 @@
       "yields": [
         {
           "item": "EWE_MILK",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T3_E",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T3_G",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9476,8 +9488,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T3_MAIN",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9493,8 +9505,8 @@
       "yields": [
         {
           "item": "KOZO_BARK",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9510,8 +9522,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T3_H",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9527,18 +9539,18 @@
       "yields": [
         {
           "item": "M2_FORAGE_T3_MAIN",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "KOZO_BARK",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T3_H",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9641,8 +9653,8 @@
       "yields": [
         {
           "item": "ROCK_FISH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9658,8 +9670,8 @@
       "yields": [
         {
           "item": "CRAYFISH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9675,8 +9687,8 @@
       "yields": [
         {
           "item": "MANDARIN_FISH",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9692,18 +9704,18 @@
       "yields": [
         {
           "item": "ROCK_FISH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "CRAYFISH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "MANDARIN_FISH",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9806,8 +9818,8 @@
       "yields": [
         {
           "item": "MILLET",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -9823,8 +9835,8 @@
       "yields": [
         {
           "item": "SORGHUM",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9840,8 +9852,8 @@
       "yields": [
         {
           "item": "M2_FARM_T3_L",
-          "qty": 2,
-          "qty_max": 6
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9857,18 +9869,18 @@
       "yields": [
         {
           "item": "MILLET",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "SORGHUM",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FARM_T3_L",
-          "qty": 1,
-          "qty_max": 2
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -9962,8 +9974,8 @@
     {
       "code": "P2_FOOD_T3_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "石斑鱼柳",
+      "name_en": "Rockfish Fillets",
       "level": 25,
       "seconds": 5,
       "xp": 15,
@@ -9976,7 +9988,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T3_BASE",
-          "qty": 4
+          "qty": 8
         }
       ]
     },
@@ -9994,7 +10006,7 @@
           "qty": 2
         },
         {
-          "item": "MANDARIN_FISH",
+          "item": "MILLET",
           "qty": 1
         }
       ],
@@ -10019,22 +10031,26 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T3_G",
+          "item": "SORGHUM",
+          "qty": 1
+        },
+        {
+          "item": "MANDARIN_FISH",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T3_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_DRINK_T3_PREP",
       "skill": "BREWING",
-      "name": "山果浆",
-      "name_en": "Wild Fruit Pulp",
+      "name": "山李果浆",
+      "name_en": "Wild Plum Pulp",
       "level": 25,
       "seconds": 5,
       "xp": 15,
@@ -10047,7 +10063,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T3_BASE",
-          "qty": 4
+          "qty": 8
         }
       ]
     },
@@ -10065,7 +10081,7 @@
           "qty": 2
         },
         {
-          "item": "M2_FORAGE_T3_H",
+          "item": "M2_FARM_T3_L",
           "qty": 1
         }
       ],
@@ -10090,14 +10106,14 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T3_G",
+          "item": "M2_FORAGE_T3_H",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T3_2",
-          "qty": 3
+          "qty": 4
         }
       ]
     },
@@ -10130,8 +10146,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T4_A",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10147,8 +10163,8 @@
       "yields": [
         {
           "item": "NANMU_WOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10164,18 +10180,18 @@
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_WOOD_T4_A",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "NANMU_WOOD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10204,7 +10220,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10233,7 +10249,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10262,7 +10278,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10295,8 +10311,8 @@
       "yields": [
         {
           "item": "M2_STONE_T4_C",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10312,8 +10328,8 @@
       "yields": [
         {
           "item": "OPAL",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10329,18 +10345,18 @@
       "yields": [
         {
           "item": "M2_STONE_T4_MAIN",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_STONE_T4_C",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "OPAL",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10369,7 +10385,7 @@
       "yields": [
         {
           "item": "P2_STONE_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10398,7 +10414,7 @@
       "yields": [
         {
           "item": "P2_STONE_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10427,7 +10443,7 @@
       "yields": [
         {
           "item": "P2_STONE_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10460,8 +10476,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_E",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10477,8 +10493,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_G",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10494,18 +10510,18 @@
       "yields": [
         {
           "item": "BUFFALO_MILK",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T4_E",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T4_G",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10534,7 +10550,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10563,7 +10579,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10592,7 +10608,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10625,8 +10641,8 @@
       "yields": [
         {
           "item": "RAMIE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10642,8 +10658,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T4_H",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10659,18 +10675,18 @@
       "yields": [
         {
           "item": "WILD_HONEY",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "RAMIE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T4_H",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10699,7 +10715,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10728,7 +10744,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10757,7 +10773,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10790,8 +10806,8 @@
       "yields": [
         {
           "item": "RIVER_CRAB",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10807,8 +10823,8 @@
       "yields": [
         {
           "item": "BLACK_CARP",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10824,18 +10840,18 @@
       "yields": [
         {
           "item": "SILVER_FISH",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "RIVER_CRAB",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "BLACK_CARP",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10864,7 +10880,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10893,7 +10909,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10922,7 +10938,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -10955,8 +10971,8 @@
       "yields": [
         {
           "item": "JOB_EARS",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10972,8 +10988,8 @@
       "yields": [
         {
           "item": "PLUM",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -10989,18 +11005,18 @@
       "yields": [
         {
           "item": "BARLEY",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "JOB_EARS",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "PLUM",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11029,7 +11045,7 @@
       "yields": [
         {
           "item": "P2_FARM_T4_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11058,7 +11074,7 @@
       "yields": [
         {
           "item": "P2_FARM_T4_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11087,15 +11103,15 @@
       "yields": [
         {
           "item": "P2_FARM_T4_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
     {
       "code": "P2_FOOD_T4_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "银鳞鱼段",
+      "name_en": "Silver Fish Cuts",
       "level": 37,
       "seconds": 7,
       "xp": 24,
@@ -11108,15 +11124,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T4_BASE",
-          "qty": 4
+          "qty": 10
         }
       ]
     },
     {
       "code": "P2_FOOD_T4_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "薏米腌银鳞鱼段",
+      "name_en": "Silver Fish Cuts Marinated with Job’s Tears",
       "level": 37,
       "seconds": 9,
       "xp": 30,
@@ -11133,7 +11149,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T4_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -11179,15 +11195,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T4_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
     {
       "code": "P2_DRINK_T4_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "大麦糖化浆",
+      "name_en": "Barley Mash",
       "level": 37,
       "seconds": 7,
       "xp": 24,
@@ -11200,15 +11216,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T4_BASE",
-          "qty": 4
+          "qty": 10
         }
       ]
     },
     {
       "code": "P2_DRINK_T4_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "青梅大麦醪",
+      "name_en": "Green Plum and Barley Mash",
       "level": 37,
       "seconds": 9,
       "xp": 30,
@@ -11225,7 +11241,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T4_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -11271,7 +11287,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T4_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
@@ -11304,8 +11320,8 @@
       "yields": [
         {
           "item": "GINKGO_WOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11321,8 +11337,8 @@
       "yields": [
         {
           "item": "ELM",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11338,18 +11354,18 @@
       "yields": [
         {
           "item": "REDWOOD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "GINKGO_WOOD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "ELM",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11378,7 +11394,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11407,7 +11423,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11436,7 +11452,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11469,8 +11485,8 @@
       "yields": [
         {
           "item": "QUARTZ",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11486,8 +11502,8 @@
       "yields": [
         {
           "item": "FLUORITE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11503,18 +11519,18 @@
       "yields": [
         {
           "item": "COPPER_ORE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "QUARTZ",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "FLUORITE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11543,7 +11559,7 @@
       "yields": [
         {
           "item": "P2_STONE_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11572,7 +11588,7 @@
       "yields": [
         {
           "item": "P2_STONE_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11601,7 +11617,7 @@
       "yields": [
         {
           "item": "P2_STONE_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11634,8 +11650,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_E",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11651,8 +11667,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_G",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11668,18 +11684,18 @@
       "yields": [
         {
           "item": "YAK_MILK",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T5_E",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T5_G",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11708,7 +11724,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11737,7 +11753,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11766,7 +11782,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11799,8 +11815,8 @@
       "yields": [
         {
           "item": "DRAGON_BEARD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11816,8 +11832,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T5_H",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11833,18 +11849,18 @@
       "yields": [
         {
           "item": "GINSENG",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "DRAGON_BEARD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T5_H",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11873,7 +11889,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11902,7 +11918,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11931,7 +11947,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -11964,8 +11980,8 @@
       "yields": [
         {
           "item": "LAKE_PRAWN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11981,8 +11997,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T5_J",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -11998,18 +12014,18 @@
       "yields": [
         {
           "item": "STURGEON",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "LAKE_PRAWN",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FISHING_T5_J",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12038,7 +12054,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12067,7 +12083,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12096,7 +12112,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12129,8 +12145,8 @@
       "yields": [
         {
           "item": "GORGON_NUT",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12146,8 +12162,8 @@
       "yields": [
         {
           "item": "M2_FARM_T5_L",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12163,18 +12179,18 @@
       "yields": [
         {
           "item": "BUCKWHEAT",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "GORGON_NUT",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FARM_T5_L",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12203,7 +12219,7 @@
       "yields": [
         {
           "item": "P2_FARM_T5_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12232,7 +12248,7 @@
       "yields": [
         {
           "item": "P2_FARM_T5_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12261,15 +12277,15 @@
       "yields": [
         {
           "item": "P2_FARM_T5_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
     {
       "code": "P2_FOOD_T5_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鲟鱼片",
+      "name_en": "Sturgeon Slices",
       "level": 50,
       "seconds": 10,
       "xp": 120,
@@ -12282,15 +12298,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T5_BASE",
-          "qty": 4
+          "qty": 12
         }
       ]
     },
     {
       "code": "P2_FOOD_T5_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "芡实腌鲟鱼片",
+      "name_en": "Sturgeon Slices Marinated with Gorgon Seed",
       "level": 50,
       "seconds": 12,
       "xp": 144,
@@ -12307,7 +12323,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T5_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -12346,22 +12362,26 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T5_G",
+          "item": "BUCKWHEAT",
+          "qty": 1
+        },
+        {
+          "item": "M2_FISHING_T5_J",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T5_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
     {
       "code": "P2_DRINK_T5_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "荞麦糖化浆",
+      "name_en": "Buckwheat Mash",
       "level": 50,
       "seconds": 10,
       "xp": 120,
@@ -12374,15 +12394,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T5_BASE",
-          "qty": 4
+          "qty": 12
         }
       ]
     },
     {
       "code": "P2_DRINK_T5_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "山葡萄荞麦醪",
+      "name_en": "Wild Grape and Buckwheat Mash",
       "level": 50,
       "seconds": 12,
       "xp": 144,
@@ -12399,7 +12419,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T5_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -12438,14 +12458,14 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T5_G",
+          "item": "M2_FORAGE_T5_H",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T5_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
@@ -12478,8 +12498,8 @@
       "yields": [
         {
           "item": "BASSWOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12495,8 +12515,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T6_B",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12512,18 +12532,18 @@
       "yields": [
         {
           "item": "FIR",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "BASSWOOD",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_WOOD_T6_B",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12552,7 +12572,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12581,7 +12601,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12610,7 +12630,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12643,8 +12663,8 @@
       "yields": [
         {
           "item": "TOURMALINE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12660,8 +12680,8 @@
       "yields": [
         {
           "item": "INK_JADE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12677,18 +12697,18 @@
       "yields": [
         {
           "item": "TIN_ORE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "TOURMALINE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "INK_JADE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12717,7 +12737,7 @@
       "yields": [
         {
           "item": "P2_STONE_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12746,7 +12766,7 @@
       "yields": [
         {
           "item": "P2_STONE_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12775,7 +12795,7 @@
       "yields": [
         {
           "item": "P2_STONE_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12808,8 +12828,8 @@
       "yields": [
         {
           "item": "CAMEL_WOOL",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12825,8 +12845,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T6_G",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12842,18 +12862,18 @@
       "yields": [
         {
           "item": "CAMEL_MILK",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "CAMEL_WOOL",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T6_G",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12882,7 +12902,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12911,7 +12931,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12940,7 +12960,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -12973,8 +12993,8 @@
       "yields": [
         {
           "item": "KUDZU",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -12990,8 +13010,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T6_H",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13007,18 +13027,18 @@
       "yields": [
         {
           "item": "DENDROBIUM",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "KUDZU",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T6_H",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13047,7 +13067,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13076,7 +13096,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13105,7 +13125,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13138,8 +13158,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T6_I",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13155,8 +13175,8 @@
       "yields": [
         {
           "item": "WHITEBAIT",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13172,18 +13192,18 @@
       "yields": [
         {
           "item": "SEA_BASS",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_FISHING_T6_I",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "WHITEBAIT",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13212,7 +13232,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13241,7 +13261,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13270,7 +13290,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13303,8 +13323,8 @@
       "yields": [
         {
           "item": "RED_BEAN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13320,8 +13340,8 @@
       "yields": [
         {
           "item": "GLUTINOUS_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13337,18 +13357,18 @@
       "yields": [
         {
           "item": "RICE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "RED_BEAN",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "GLUTINOUS_RICE",
-          "qty": 1,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13377,7 +13397,7 @@
       "yields": [
         {
           "item": "P2_FARM_T6_CARE_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13406,7 +13426,7 @@
       "yields": [
         {
           "item": "P2_FARM_T6_FIELD_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
@@ -13435,15 +13455,15 @@
       "yields": [
         {
           "item": "P2_FARM_T6_WORK_ITEM",
-          "qty": 2
+          "qty": 3
         }
       ]
     },
     {
       "code": "P2_FOOD_T6_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鲈鱼块",
+      "name_en": "Sea Bass Chunks",
       "level": 62,
       "seconds": 13,
       "xp": 480,
@@ -13456,15 +13476,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T6_BASE",
-          "qty": 4
+          "qty": 14
         }
       ]
     },
     {
       "code": "P2_FOOD_T6_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "赤豆腌鲈鱼块",
+      "name_en": "Sea Bass Chunks Marinated with Red Beans",
       "level": 62,
       "seconds": 15,
       "xp": 592,
@@ -13481,7 +13501,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T6_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -13497,6 +13517,10 @@
         {
           "item": "P2_FOOD_T6_MIX_BASE",
           "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 1
         }
       ],
       "yields": [
@@ -13520,22 +13544,22 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T6_G",
+          "item": "M2_FISHING_T6_I",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T6_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
     {
       "code": "P2_DRINK_T6_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "稻米糖化浆",
+      "name_en": "Rice Mash",
       "level": 62,
       "seconds": 13,
       "xp": 480,
@@ -13548,15 +13572,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T6_BASE",
-          "qty": 4
+          "qty": 14
         }
       ]
     },
     {
       "code": "P2_DRINK_T6_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "糯米稻米醪",
+      "name_en": "Sticky Rice and Rice Mash",
       "level": 62,
       "seconds": 15,
       "xp": 592,
@@ -13573,7 +13597,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T6_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -13612,14 +13636,14 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T6_G",
+          "item": "DENDROBIUM",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T6_2",
-          "qty": 4
+          "qty": 5
         }
       ]
     },
@@ -13635,8 +13659,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_MAIN",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -13652,8 +13676,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_A",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13669,8 +13693,8 @@
       "yields": [
         {
           "item": "BOXWOOD",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13686,18 +13710,18 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_MAIN",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_WOOD_T7_A",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "BOXWOOD",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13726,7 +13750,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13755,7 +13779,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13784,7 +13808,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13800,8 +13824,8 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -13817,8 +13841,8 @@
       "yields": [
         {
           "item": "OBSIDIAN",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13834,8 +13858,8 @@
       "yields": [
         {
           "item": "M2_STONE_T7_D",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13851,18 +13875,18 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "OBSIDIAN",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_STONE_T7_D",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13891,7 +13915,7 @@
       "yields": [
         {
           "item": "P2_STONE_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13920,7 +13944,7 @@
       "yields": [
         {
           "item": "P2_STONE_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13949,7 +13973,7 @@
       "yields": [
         {
           "item": "P2_STONE_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -13965,8 +13989,8 @@
       "yields": [
         {
           "item": "DEER_MILK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -13982,8 +14006,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_E",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -13999,8 +14023,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_G",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14016,18 +14040,18 @@
       "yields": [
         {
           "item": "DEER_MILK",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T7_E",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T7_G",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14056,7 +14080,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14085,7 +14109,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14114,7 +14138,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14130,8 +14154,8 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -14147,8 +14171,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T7_F",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14164,8 +14188,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T7_H",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14181,18 +14205,18 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_FORAGE_T7_F",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T7_H",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14221,7 +14245,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14250,7 +14274,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14279,7 +14303,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14295,8 +14319,8 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -14312,8 +14336,8 @@
       "yields": [
         {
           "item": "MUSSEL",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14329,8 +14353,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T7_J",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14346,18 +14370,18 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "MUSSEL",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FISHING_T7_J",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14386,7 +14410,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14415,7 +14439,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14444,7 +14468,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14460,8 +14484,8 @@
       "yields": [
         {
           "item": "PROSO_MILLET",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -14477,8 +14501,8 @@
       "yields": [
         {
           "item": "SESAME",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14494,8 +14518,8 @@
       "yields": [
         {
           "item": "M2_FARM_T7_L",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14511,18 +14535,18 @@
       "yields": [
         {
           "item": "PROSO_MILLET",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "SESAME",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FARM_T7_L",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14551,7 +14575,7 @@
       "yields": [
         {
           "item": "P2_FARM_T7_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14580,7 +14604,7 @@
       "yields": [
         {
           "item": "P2_FARM_T7_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14609,15 +14633,15 @@
       "yields": [
         {
           "item": "P2_FARM_T7_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_FOOD_T7_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "鳗鲡肉条",
+      "name_en": "Eel Strips",
       "level": 75,
       "seconds": 16,
       "xp": 1584,
@@ -14630,15 +14654,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T7_BASE",
-          "qty": 4
+          "qty": 16
         }
       ]
     },
     {
       "code": "P2_FOOD_T7_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "芝麻腌鳗鲡肉条",
+      "name_en": "Eel Strips Marinated with Sesame",
       "level": 75,
       "seconds": 19,
       "xp": 1944,
@@ -14655,15 +14679,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T7_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_FOOD_T7_MATURE",
       "skill": "COOKING",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "高山杉熏鳗鲡肉条",
+      "name_en": "Alpine Fir-Smoked Eel Strips",
       "level": 75,
       "seconds": 19,
       "xp": 1944,
@@ -14680,7 +14704,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T7_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -14719,22 +14743,22 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T7_G",
+          "item": "PROSO_MILLET",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T7_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
     {
       "code": "P2_DRINK_T7_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "黍米糖化浆",
+      "name_en": "Broomcorn Millet Mash",
       "level": 75,
       "seconds": 16,
       "xp": 1584,
@@ -14747,15 +14771,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T7_BASE",
-          "qty": 4
+          "qty": 16
         }
       ]
     },
     {
       "code": "P2_DRINK_T7_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "岩香花黍米醪",
+      "name_en": "Rock Fragrance Flower and Broomcorn Millet Mash",
       "level": 75,
       "seconds": 19,
       "xp": 1944,
@@ -14772,15 +14796,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T7_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_DRINK_T7_MATURE",
       "skill": "BREWING",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "蜜枣黍米原酿",
+      "name_en": "Aged Honey Jujube and Broomcorn Millet Brew",
       "level": 75,
       "seconds": 19,
       "xp": 1944,
@@ -14797,7 +14821,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T7_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -14843,7 +14867,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T7_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
@@ -14859,8 +14883,8 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -14876,8 +14900,8 @@
       "yields": [
         {
           "item": "GOLDEN_NANMU",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14893,8 +14917,8 @@
       "yields": [
         {
           "item": "LACQUER_WOOD",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14910,18 +14934,18 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "GOLDEN_NANMU",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "LACQUER_WOOD",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -14950,7 +14974,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -14979,7 +15003,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15008,7 +15032,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15024,8 +15048,8 @@
       "yields": [
         {
           "item": "M2_STONE_T8_MAIN",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -15041,8 +15065,8 @@
       "yields": [
         {
           "item": "STAR_CORE_STONE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15058,8 +15082,8 @@
       "yields": [
         {
           "item": "FROST_JADE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15075,18 +15099,18 @@
       "yields": [
         {
           "item": "M2_STONE_T8_MAIN",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "STAR_CORE_STONE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "FROST_JADE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15115,7 +15139,7 @@
       "yields": [
         {
           "item": "P2_STONE_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15144,7 +15168,7 @@
       "yields": [
         {
           "item": "P2_STONE_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15173,7 +15197,7 @@
       "yields": [
         {
           "item": "P2_STONE_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15189,8 +15213,8 @@
       "yields": [
         {
           "item": "MARE_MILK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -15206,8 +15230,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_E",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15223,8 +15247,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_G",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15240,18 +15264,18 @@
       "yields": [
         {
           "item": "MARE_MILK",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T8_E",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T8_G",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15280,7 +15304,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15309,7 +15333,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15338,7 +15362,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15354,8 +15378,8 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -15371,8 +15395,8 @@
       "yields": [
         {
           "item": "KAPOK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15388,8 +15412,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T8_H",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15405,18 +15429,18 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "KAPOK",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T8_H",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15445,7 +15469,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15474,7 +15498,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15503,7 +15527,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15519,8 +15543,8 @@
       "yields": [
         {
           "item": "SAILFISH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -15536,8 +15560,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T8_I",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15553,8 +15577,8 @@
       "yields": [
         {
           "item": "M2_FISHING_T8_J",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15570,18 +15594,18 @@
       "yields": [
         {
           "item": "SAILFISH",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_FISHING_T8_I",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FISHING_T8_J",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15610,7 +15634,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15639,7 +15663,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15668,7 +15692,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15684,8 +15708,8 @@
       "yields": [
         {
           "item": "BLOOD_RICE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -15701,8 +15725,8 @@
       "yields": [
         {
           "item": "BLACK_SESAME",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15718,8 +15742,8 @@
       "yields": [
         {
           "item": "M2_FARM_T8_L",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15735,18 +15759,18 @@
       "yields": [
         {
           "item": "BLOOD_RICE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "BLACK_SESAME",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FARM_T8_L",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -15775,7 +15799,7 @@
       "yields": [
         {
           "item": "P2_FARM_T8_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15804,7 +15828,7 @@
       "yields": [
         {
           "item": "P2_FARM_T8_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -15833,15 +15857,15 @@
       "yields": [
         {
           "item": "P2_FARM_T8_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_FOOD_T8_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "旗鱼排",
+      "name_en": "Sailfish Steaks",
       "level": 88,
       "seconds": 20,
       "xp": 3048,
@@ -15854,15 +15878,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T8_BASE",
-          "qty": 4
+          "qty": 18
         }
       ]
     },
     {
       "code": "P2_FOOD_T8_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "黑芝麻腌旗鱼排",
+      "name_en": "Sailfish Steaks Marinated with Black Sesame",
       "level": 88,
       "seconds": 24,
       "xp": 3720,
@@ -15879,15 +15903,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T8_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_FOOD_T8_MATURE",
       "skill": "COOKING",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "金丝楠熏旗鱼排",
+      "name_en": "Golden Nanmu-Smoked Sailfish Steaks",
       "level": 88,
       "seconds": 24,
       "xp": 3720,
@@ -15904,7 +15928,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T8_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -15920,6 +15944,10 @@
         {
           "item": "P2_FOOD_T8_MATURE_BASE",
           "qty": 2
+        },
+        {
+          "item": "BLOOD_RICE",
+          "qty": 1
         }
       ],
       "yields": [
@@ -15943,22 +15971,22 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T8_G",
+          "item": "M2_FISHING_T8_J",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T8_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
     {
       "code": "P2_DRINK_T8_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "血糯米糖化浆",
+      "name_en": "Blood Sticky Rice Mash",
       "level": 88,
       "seconds": 20,
       "xp": 3048,
@@ -15971,15 +15999,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T8_BASE",
-          "qty": 4
+          "qty": 18
         }
       ]
     },
     {
       "code": "P2_DRINK_T8_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "雪地艾血糯米醪",
+      "name_en": "Snowland Mugwort and Blood Sticky Rice Mash",
       "level": 88,
       "seconds": 24,
       "xp": 3720,
@@ -15996,15 +16024,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T8_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_DRINK_T8_MATURE",
       "skill": "BREWING",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "雪梨血糯米原酿",
+      "name_en": "Aged Snow Pear and Blood Sticky Rice Brew",
       "level": 88,
       "seconds": 24,
       "xp": 3720,
@@ -16021,7 +16049,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T8_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -16060,14 +16088,14 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T8_G",
+          "item": "SNOW_LOTUS",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T8_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
@@ -16083,8 +16111,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16100,8 +16128,8 @@
       "yields": [
         {
           "item": "ROSEWOOD",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16117,8 +16145,8 @@
       "yields": [
         {
           "item": "PURPLE_SANDAL",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16134,18 +16162,18 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "ROSEWOOD",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "PURPLE_SANDAL",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16174,7 +16202,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16203,7 +16231,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16232,7 +16260,7 @@
       "yields": [
         {
           "item": "P2_WOOD_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16248,8 +16276,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16265,8 +16293,8 @@
       "yields": [
         {
           "item": "CRYSTAL_SAND",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16282,8 +16310,8 @@
       "yields": [
         {
           "item": "PRIMORDIAL_STONE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16299,18 +16327,18 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "CRYSTAL_SAND",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "PRIMORDIAL_STONE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16339,7 +16367,7 @@
       "yields": [
         {
           "item": "P2_STONE_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16368,7 +16396,7 @@
       "yields": [
         {
           "item": "P2_STONE_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16397,7 +16425,7 @@
       "yields": [
         {
           "item": "P2_STONE_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16413,8 +16441,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16430,8 +16458,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_E",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16447,8 +16475,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_G",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16464,18 +16492,18 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "M2_RANCH_T9_E",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_RANCH_T9_G",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16504,7 +16532,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16533,7 +16561,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16562,7 +16590,7 @@
       "yields": [
         {
           "item": "P2_RANCH_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16578,8 +16606,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16595,8 +16623,8 @@
       "yields": [
         {
           "item": "LOTUS_FIBER",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16612,8 +16640,8 @@
       "yields": [
         {
           "item": "M2_FORAGE_T9_H",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16629,18 +16657,18 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "LOTUS_FIBER",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "M2_FORAGE_T9_H",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16669,7 +16697,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16698,7 +16726,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16727,7 +16755,7 @@
       "yields": [
         {
           "item": "P2_FORAGE_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16743,8 +16771,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16760,8 +16788,8 @@
       "yields": [
         {
           "item": "CORAL_CRAB",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16777,8 +16805,8 @@
       "yields": [
         {
           "item": "SPIRIT_EEL",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16794,18 +16822,18 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "CORAL_CRAB",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "SPIRIT_EEL",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16834,7 +16862,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16863,7 +16891,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16892,7 +16920,7 @@
       "yields": [
         {
           "item": "P2_FISHING_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -16908,8 +16936,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -16925,8 +16953,8 @@
       "yields": [
         {
           "item": "SPIRIT_RICE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16942,8 +16970,8 @@
       "yields": [
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16959,18 +16987,18 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 4,
+          "qty_max": 8
         },
         {
           "item": "SPIRIT_RICE",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         },
         {
           "item": "IMMORTAL_PEACH",
-          "qty": 2,
-          "qty_max": 3
+          "qty": 8,
+          "qty_max": 16
         }
       ]
     },
@@ -16999,7 +17027,7 @@
       "yields": [
         {
           "item": "P2_FARM_T9_CARE_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -17028,7 +17056,7 @@
       "yields": [
         {
           "item": "P2_FARM_T9_FIELD_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
@@ -17057,15 +17085,15 @@
       "yields": [
         {
           "item": "P2_FARM_T9_WORK_ITEM",
-          "qty": 2
+          "qty": 4
         }
       ]
     },
     {
       "code": "P2_FOOD_T9_PREP",
       "skill": "COOKING",
-      "name": "净鱼坯",
-      "name_en": "Cleaned Fish",
+      "name": "龙鱼厚切",
+      "name_en": "Thick Dragon Fish Cuts",
       "level": 100,
       "seconds": 24,
       "xp": 5856,
@@ -17078,15 +17106,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T9_BASE",
-          "qty": 4
+          "qty": 20
         }
       ]
     },
     {
       "code": "P2_FOOD_T9_MIX",
       "skill": "COOKING",
-      "name": "拌料腌制",
-      "name_en": "Mix and Marinate",
+      "name": "灵稻腌龙鱼厚切",
+      "name_en": "Thick Dragon Fish Cuts Marinated with Spirit Rice",
       "level": 100,
       "seconds": 30,
       "xp": 7136,
@@ -17103,15 +17131,15 @@
       "yields": [
         {
           "item": "P2_FOOD_T9_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_FOOD_T9_MATURE",
       "skill": "COOKING",
-      "name": "慢熏封存",
-      "name_en": "Slow Smoke and Cure",
+      "name": "花梨木熏龙鱼厚切",
+      "name_en": "Rosewood-Smoked Thick Dragon Fish Cuts",
       "level": 100,
       "seconds": 30,
       "xp": 7136,
@@ -17128,7 +17156,7 @@
       "yields": [
         {
           "item": "P2_FOOD_T9_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -17167,22 +17195,22 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T9_G",
+          "item": "SPIRIT_EEL",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_FOOD_T9_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
     {
       "code": "P2_DRINK_T9_PREP",
       "skill": "BREWING",
-      "name": "糖化谷浆",
-      "name_en": "Malted Grain Mash",
+      "name": "寒地稻糖化浆",
+      "name_en": "Frost Rice Mash",
       "level": 100,
       "seconds": 24,
       "xp": 5856,
@@ -17195,15 +17223,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T9_BASE",
-          "qty": 4
+          "qty": 20
         }
       ]
     },
     {
       "code": "P2_DRINK_T9_MIX",
       "skill": "BREWING",
-      "name": "混合发酵",
-      "name_en": "Blend and Ferment",
+      "name": "云见草寒地稻醪",
+      "name_en": "Cloudwatch Herb and Frost Rice Mash",
       "level": 100,
       "seconds": 30,
       "xp": 7136,
@@ -17220,15 +17248,15 @@
       "yields": [
         {
           "item": "P2_DRINK_T9_MIX_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
     {
       "code": "P2_DRINK_T9_MATURE",
       "skill": "BREWING",
-      "name": "发酵底熟成",
-      "name_en": "Age the Brew",
+      "name": "仙桃寒地稻原酿",
+      "name_en": "Aged Immortal Peach and Frost Rice Brew",
       "level": 100,
       "seconds": 30,
       "xp": 7136,
@@ -17245,7 +17273,7 @@
       "yields": [
         {
           "item": "P2_DRINK_T9_MATURE_BASE",
-          "qty": 4
+          "qty": 2
         }
       ]
     },
@@ -17284,14 +17312,14 @@
           "qty": 2
         },
         {
-          "item": "M2_RANCH_T9_G",
+          "item": "CLOUDBERRY",
           "qty": 1
         }
       ],
       "yields": [
         {
           "item": "P2_DRINK_T9_2",
-          "qty": 5
+          "qty": 6
         }
       ]
     },
@@ -17306,8 +17334,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17322,8 +17350,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17338,8 +17366,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17354,8 +17382,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17370,8 +17398,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17386,8 +17414,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17402,8 +17430,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17418,8 +17446,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17434,8 +17462,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17450,8 +17478,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17466,8 +17494,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     },
@@ -17482,8 +17510,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 5,
-          "qty_max": 10
+          "qty": 4,
+          "qty_max": 8
         }
       ]
     }

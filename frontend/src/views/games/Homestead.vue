@@ -237,6 +237,42 @@
     </template>
 
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
+      <CurrentWork
+        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queuePending.length)"
+        :loadout-name="villageActivity?.loadoutName"
+        @enter="enterGame"
+        v-bind="{
+          bpToPercent,
+          readBuffs,
+          busy,
+          combat,
+          attackStyle,
+          currentAction,
+          currentIcon,
+          currentMaterialsOut,
+          currentPerMs,
+          currentRunsText,
+          currentXp,
+          currentYieldText,
+          extraHarvest,
+          locale,
+          perText,
+          pickName,
+          pendingBattle,
+          currentTimer,
+          queuePending,
+          moveQueueRow,
+          removeQueueRow,
+          rushTicket,
+          rushService,
+          serviceJob,
+          serviceKindText,
+          serviceRunRows,
+          serviceRunText,
+          serviceTargetName,
+          stopAction,
+        }"
+      />
       <div v-if="loading" class="hs-state"><el-skeleton :rows="6" animated /></div>
       <div v-else-if="loadError" class="hs-state">
         <p>{{ $t('games.homestead.loadFailed') }}</p>
@@ -256,16 +292,10 @@
           <IdlePanel
             v-if="pane === 'VILLAGE'"
             :choices="idleChoices"
-            :busy="busy"
             :skill-name="skillName"
             :activity="villageActivity"
             :queue-rows="queuePending"
-            :unit-ms="villageProgress.unitMs"
-            :elapsed-ms="villageProgress.elapsedMs"
-            :paused="villageProgress.paused"
-            :sync-stamp="anchorAt"
             @prepare="prepareVillageWork"
-            @stop="stopAction"
             @select="navigate"
             @enter="enterGame"
           >
@@ -300,43 +330,6 @@
               loadoutRows,
               skills: skillRows,
               applyLoadout,
-            }"
-          />
-          <CurrentWork
-            v-if="pane !== 'VILLAGE' && !textMode && (currentAction || serviceJob || queuePending.length)"
-            v-bind="{
-              bpToPercent,
-              buffRows,
-              busy,
-              combat,
-              attackStyle,
-              currentAction,
-              currentIcon,
-              currentMaterialsOut,
-              currentPerMs,
-              currentRunsText,
-              currentXp,
-              currentYieldText,
-              locale,
-              perText,
-              pickName,
-              pendingBattle,
-              progressStyle,
-              queuePending,
-              moveQueueRow,
-              removeQueueRow,
-              remainingSec,
-              rushTicket,
-              rushService,
-              serviceJob,
-              serviceKindText,
-              serviceProgress,
-              serviceProgressStyle,
-              serviceRemainingSec,
-              serviceRunRows,
-              serviceRunText,
-              serviceTargetName,
-              stopAction,
             }"
           />
           <template v-if="pane === 'WORK'">
@@ -755,7 +748,7 @@
             :wild-index="content?.wildIndex"
             @wild="openWild"
             v-bind="{
-              activeLeft,
+              tripTimer,
               activeRegionName,
               activeTrip,
               busy,
@@ -764,7 +757,6 @@
               expResetText,
               expedition,
               openReport,
-              pad2,
               points,
               power,
               regionRows,
@@ -1093,24 +1085,18 @@ const {
   activeSkill,
   currentIcon,
   perText,
-  pad2,
   currentPerMs,
   currentXp,
   currentYieldText,
+  extraHarvest,
   idleChoices,
   currentMaterialsOut,
   currentRunsText,
-  remainingSec,
-  anchorAt,
+  currentTimer,
   rushTicket,
   rushService,
-  progress,
-  progressStyle,
   serviceJob,
   serviceKindText,
-  serviceProgress,
-  serviceProgressStyle,
-  serviceRemainingSec,
   serviceRunRows,
   serviceRunText,
   serviceTargetName,
@@ -1161,7 +1147,7 @@ const {
   expedition,
   activeTrip,
   activeRegionName,
-  activeLeft,
+  tripTimer,
   expResetText,
   questInfo,
   questResetText,
@@ -1276,6 +1262,8 @@ const {
   devReset,
 } = useHomestead((before, after) => sound.reward(before, after))
 provideToolGrowth(toolRows, content)
+// 打开工作详情才订阅增益倒计时，避免整页跟着每秒刷新。
+const readBuffs = () => buffRows.value
 const yardFocus = ref('')
 
 const { t } = useI18n()
@@ -1287,7 +1275,6 @@ const villageActivity = computed(() => {
     return {
       name: queueRows.value[0]?.foodOrder ? queueRows.value[0].name : pickName(currentAction.value, locale.value),
       skill: currentAction.value.skill,
-      per: perText(currentPerMs.value),
       loadoutName: queueRows.value?.[0]?.loadoutName || '',
       paused: currentMaterialsOut.value,
     }
@@ -1296,7 +1283,6 @@ const villageActivity = computed(() => {
     return {
       skill: serviceJob.value.kind,
       name: [serviceKindText(serviceJob.value.kind), serviceTargetName.value].filter(Boolean).join(' · '),
-      per: perText(serviceJob.value.perMs),
       loadoutName: queueRows.value?.[0]?.loadoutName || '',
       paused: false,
     }
@@ -1317,19 +1303,6 @@ const quiet = computed(
     gameMuted.value ||
     ((!sound.settings.music || !sound.settings.musicVolume) && (!sound.settings.effects || !sound.settings.effectsVolume)),
 )
-/** 小院首页进度条:喂「当前这一件」的相位给 CSS 动画连续走,不再每秒重画一次 */
-const villageProgress = computed(() => {
-  if (currentAction.value) {
-    if (currentMaterialsOut.value) return { unitMs: currentPerMs.value, elapsedMs: 0, paused: true }
-    const unit = currentPerMs.value
-    return { unitMs: unit, elapsedMs: Math.max(0, unit - progress.value.remainingMs), paused: false }
-  }
-  if (serviceJob.value) {
-    const unit = serviceProgress.value.perMs
-    return { unitMs: unit, elapsedMs: Math.max(0, unit - serviceProgress.value.unitRemainingMs), paused: false }
-  }
-  return { unitMs: 0, elapsedMs: 0, paused: false }
-})
 const actionLayer = ref(null)
 /** 工料谱当前聚焦的物品:从物品详情跳过来时先落在这里,换页回来还在 */
 const chainCode = ref('')
@@ -1838,7 +1811,6 @@ watch([activeSkill, pane, textMode], () => {
   background: rgba(var(--color-brand-rgb), 0.14);
   overflow: hidden;
 }
-/* 连续进度:一个循环的 scaleX 动画,时长=单次耗时、负延迟=已走部分;不占 JS 帧 */
 .hs-progress-fill {
   display: block;
   width: 100%;

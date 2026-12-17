@@ -274,6 +274,26 @@ class HomesteadEngineTest {
     }
 
     @Test
+    void onePercentOfEightProducesActualUnitsAndASeparateBreakdown() {
+        int hits = 0;
+        for (long roll = 0; roll < 100_000; roll++) {
+            hits += (int) HomesteadEngine.extraUnits(8, 100, roll, HomesteadEngine.SALT_YIELD, 0);
+        }
+        assertTrue(hits > 7600 && hits < 8400, "8 × 1% 额外给一件的次数 " + hits);
+        var bonus = new HomesteadBonus.Bonus(0, 0, 100, 0, 0, 0L, 0);
+        var action = CONTENT.action("PICK_TWIG");
+        var boosted = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 3_600_000, Map.of(), bonus), CONTENT);
+        var plain = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 3_600_000, Map.of()), CONTENT);
+        long extra = boosted.extraYield().getOrDefault("PINE_TWIG", 0L);
+        assertTrue(extra > 0);
+        assertEquals(plain.gained().get("PINE_TWIG") + extra, boosted.gained().get("PINE_TWIG"));
+        assertTrue(plain.extraYield().isEmpty());
+        assertEquals(extra * 2, boosted.after(boosted).extraYield().get("PINE_TWIG"));
+    }
+
+    @Test
     void yieldBonusAddsOneExtraPerHit() {
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 5000, 0, 0, 0L, 0);
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(

@@ -1,9 +1,9 @@
 <template>
-  <header class="hs-now" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
+  <header class="hs-now current-work" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
     <div class="hs-now-top">
-      <WorkIllustration v-if="skillArt[workSkill]" :skill="workSkill" :paused="currentMaterialsOut" />
+      <WorkIllustration v-if="skillArt[workSkill]" class="work-scene" :skill="workSkill" :paused="currentMaterialsOut" />
       <span v-else class="hs-now-icon" aria-hidden="true">{{ currentAction ? currentIcon : '🛠' }}</span>
-      <div class="hs-now-text">
+      <button type="button" class="hs-now-text" @click="$emit('enter')">
         <b class="hs-now-title">
           <template v-if="currentAction">{{ $t('games.homestead.working', { name: pickName(currentAction, locale) }) }}</template>
           <template v-else-if="serviceJob">{{ serviceKindText(serviceJob.kind) }} · {{ serviceTargetName }}</template>
@@ -12,7 +12,11 @@
         </b>
         <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
         <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
-          [$t('games.homestead.remaining', { s: currentAction ? remainingSec : serviceRemainingSec }), currentRunsText]
+          [
+            $t('games.homestead.village.cost', { n: perText(currentAction ? currentPerMs : serviceJob.perMs) }),
+            currentRunsText,
+            loadoutName,
+          ]
             .filter(Boolean)
             .join(' · ')
         }}</span>
@@ -21,24 +25,31 @@
             ? $t('games.homestead.queue.battleProgress', { done: pendingBattle.done, n: pendingBattle.times })
             : $t('games.homestead.queue.endless')
         }}</span>
-      </div>
+      </button>
+      <span v-if="serviceJob && latestRun" class="hs-now-run latest-result" :class="{ 'is-fail': !latestRun.ok }">
+        {{ serviceRunText(latestRun, serviceKind) }}
+      </span>
+      <template v-else-if="currentAction && extraHarvest">
+        <span class="hs-now-run latest-result" :title="extraHarvest.text">{{ extraHarvest.text }}</span>
+        <span class="hs-now-run latest-count" :aria-label="extraHarvest.text">+{{ extraHarvest.qty }}</span>
+      </template>
       <el-button size="small" round @click="showDetails">{{ $t('games.homestead.activityDetails') }}</el-button>
-      <el-button v-if="serviceJob && rushTicket && rushTicket.qty > 0" size="small" round :disabled="busy" @click="rushService()">
-        {{ $t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty }) }}
+      <el-button
+        v-if="serviceJob && rushTicket && rushTicket.qty > 0"
+        size="small"
+        round
+        :disabled="busy"
+        :aria-label="$t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty })"
+        @click="rushService()"
+      >
+        <span class="rush-long">{{ $t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty }) }}</span>
+        <span class="rush-short">{{ $t('games.homestead.serviceJob.rushShort') }}</span>
       </el-button>
       <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
         {{ $t('games.homestead.stop') }}
       </el-button>
     </div>
-    <div v-if="currentAction || serviceJob" class="hs-progress">
-      <i v-if="currentAction && !currentMaterialsOut" class="hs-progress-fill" :style="progressStyle"></i>
-      <i v-else-if="serviceJob" class="hs-progress-fill" :style="serviceProgressStyle"></i>
-    </div>
-    <div v-if="serviceJob && serviceRuns.length" class="hs-now-runs">
-      <span v-for="run in recentRuns" :key="run.no" class="hs-now-run" :class="{ 'is-fail': !run.ok }">
-        {{ serviceRunText(run, serviceKind) }}
-      </span>
-    </div>
+    <WorkProgress v-if="currentAction || serviceJob" :timer="currentTimer" :label="$t('games.homestead.village.progress')" />
     <ActionDialog
       v-model="details"
       :title="currentAction ? pickName(currentAction, locale) : serviceTargetName || $t('games.homestead.current')"
@@ -73,8 +84,8 @@
             {{
               $t('games.homestead.serviceJob.meta', {
                 s: perText(serviceJob.perMs),
-                done: serviceProgress.done,
-                qty: serviceProgress.qty,
+                done: serviceJob.done,
+                qty: serviceJob.qty,
               })
             }}
           </template>
@@ -84,6 +95,7 @@
           {{ pickName(currentAction?.battle, locale) }} · {{ $t('games.homestead.attackTypes.' + attackStyle) }} ·
           {{ $t('games.homestead.hitChance', { p: combat.hitBp / 100 }) }}
         </p>
+        <p v-if="currentAction && extraHarvest" class="hs-now-run">{{ extraHarvest.text }}</p>
         <p v-if="currentYieldText">
           {{ $t('games.homestead.actionOut', { list: currentYieldText }) }}
         </p>
@@ -160,11 +172,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import WorkIllustration from './WorkIllustration.vue'
+import WorkProgress from './WorkProgress.vue'
 import ActionDialog from './ActionDialog.vue'
 import { skillArt } from './skillArt.js'
+defineEmits(['enter'])
 const props = defineProps({
   bpToPercent: null,
-  buffRows: null,
+  readBuffs: Function,
   busy: null,
   combat: null,
   attackStyle: null,
@@ -176,28 +190,26 @@ const props = defineProps({
   currentPerMs: null,
   currentXp: null,
   currentYieldText: null,
+  extraHarvest: Object,
   locale: null,
   perText: null,
   /** 没有挂机动作、队头是排队战斗时,工作条显示「待开打」 */
   pendingBattle: null,
   pickName: null,
-  progressStyle: null,
+  currentTimer: Object,
+  loadoutName: String,
   /** 队列里排在队头(正在做)之后的部分,只读展示 */
   queuePending: null,
   /** 队列换位(挪到第 0 格 = 立即执行) */
   moveQueueRow: null,
   /** 删掉队列里的某一格(删队头即取消正在做的那件) */
   removeQueueRow: null,
-  remainingSec: null,
   /** 服务加急券:当前在途服务可用的那张券(没有对应门类/没存货时为 null) */
   rushTicket: null,
   rushService: null,
   serviceJob: null,
   serviceTargetName: null,
   serviceKindText: null,
-  serviceProgress: null,
-  serviceProgressStyle: null,
-  serviceRemainingSec: null,
   /** 逐件结果:{id, kind, runs},在途看当前这趟,做完看最近一次回执 */
   serviceRunRows: null,
   serviceRunText: null,
@@ -205,10 +217,11 @@ const props = defineProps({
 })
 const workSkill = computed(() => props.currentAction?.skill ?? props.serviceJob?.kind)
 const details = ref(false)
+const buffRows = computed(() => (details.value ? props.readBuffs?.() || [] : []))
 const view = ref('summary')
 const serviceRuns = computed(() => props.serviceRunRows?.runs || [])
 const serviceKind = computed(() => props.serviceRunRows?.kind)
-const recentRuns = computed(() => serviceRuns.value.slice(-3))
+const latestRun = computed(() => serviceRuns.value.at(-1))
 function rowIndex(item, index) {
   const value = Number(item?.index)
   return Number.isFinite(value) ? value : index
@@ -218,3 +231,93 @@ function showDetails() {
   details.value = true
 }
 </script>
+
+<style scoped>
+/* 常驻在工具条下，滚动与切换手艺都不会卸载当前工作。 */
+.hs-shell .hs-now.current-work {
+  flex: none;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px clamp(10px, 2vw, 32px) 7px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.current-work .hs-now-top {
+  gap: 8px;
+}
+.current-work .hs-now-text {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+.current-work .hs-now-title {
+  font-size: 14px;
+}
+.current-work .hs-now-sub {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.current-work .work-scene {
+  width: 58px;
+  height: 43px;
+  object-fit: contain;
+}
+.current-work .el-button {
+  margin: 0;
+  min-height: 30px;
+  flex: none;
+}
+.current-work .latest-result {
+  max-width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current-work .latest-count,
+.current-work .rush-short {
+  display: none;
+}
+@media (max-width: 680px), (max-height: 550px) {
+  .hs-shell .hs-now.current-work {
+    gap: 4px;
+    padding-block: 4px 5px;
+  }
+  .current-work .hs-now-top {
+    gap: 5px;
+  }
+  .current-work .hs-now-title {
+    font-size: 13px;
+  }
+  .current-work .work-scene {
+    width: 42px;
+    height: 32px;
+  }
+  .current-work .el-button {
+    padding-inline: 8px;
+  }
+  .current-work .latest-result,
+  .current-work .rush-long {
+    display: none;
+  }
+  .current-work .latest-count,
+  .current-work .rush-short {
+    display: inline;
+  }
+  .current-work .work-progress {
+    height: 5px;
+  }
+}
+@media (max-width: 400px) {
+  .current-work:has(.rush-short) .work-scene,
+  .current-work:has(.rush-short) .hs-now-icon {
+    display: none;
+  }
+  .current-work .el-button {
+    padding-inline: 6px;
+  }
+}
+</style>

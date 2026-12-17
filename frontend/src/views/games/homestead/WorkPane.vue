@@ -69,7 +69,7 @@
       </div>
     </div>
 
-    <ActionDialog v-model="isOpen" :title="row?.gatherAll ? row.name + ' · ' + $t('games.homestead.remake.gatherAll') : row?.name || ''">
+    <ActionDialog v-model="isOpen" :title="row?.name || ''">
       <template v-if="row">
         <div class="work-brief">
           <p class="work-metrics">
@@ -114,7 +114,7 @@
             </button>
           </section>
           <section v-if="gainRows.length" class="work-res-block">
-            <h3>{{ $t('games.homestead.preparation.gain') }}</h3>
+            <h3>{{ $t(row.gatherAll ? 'games.homestead.remake.oneOf' : 'games.homestead.preparation.gain') }}</h3>
             <button
               v-for="gain in gainRows"
               :key="gain.key"
@@ -145,6 +145,7 @@
           {{ $t('games.homestead.preparation.retry') }}
         </button>
         <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
+        <p v-if="extraExample" class="work-level">{{ extraExample }}</p>
         <ul v-if="bonusRows.length" class="work-bonus-list">
           <li v-for="entry in bonusRows" :key="entry.key">
             <small>{{ entry.label }}</small>
@@ -194,9 +195,10 @@ import GearIcon from './GearIcon.vue'
 import { itemArt } from './productionArt'
 import ActionDialog from './ActionDialog.vue'
 import ItemPicker from './ItemPicker.vue'
-import { buildRegions } from './workRegions'
+import { buildRegions, essencePercent } from './workRegions'
 import { skillArt } from './skillArt'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
+import { harvestExample } from '@/utils/games/homestead'
 const { t } = useI18n()
 const props = defineProps({
   actionRows: Array,
@@ -343,16 +345,18 @@ const qtyText = (amount) => {
 const gainRows = computed(() => {
   const job = row.value
   if (!job) return []
-  // 旧地区动作才会随机抽一件。一同采集按每种素材的区间分别出件。
-  const yields =
-    job.zone && !job.gatherAll
-      ? job.poolRows.map((out) => ({
-          key: 'pool:' + out.item,
-          item: out.item,
-          name: out.name,
-          value: Number(out.qtyMax) > Number(out.qty) ? `${qtyText(out)} · ${out.percent}%` : `${out.percent}%`,
-        }))
-      : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: qtyText(out) }))
+  // 工作预览返回当前装备和该门技能实际生效的增益，避免沿用其他技能的精华加成。
+  const previewBp = preview.value?.bonusRows
+    ? Object.values(preview.value.bonusRows).reduce((sum, stats) => sum + (Number(stats.essenceBp) || 0), 0)
+    : null
+  const yields = job.zone
+    ? job.poolRows.map((out) => ({
+        key: 'pool:' + out.item,
+        item: out.item,
+        name: out.name,
+        value: Number(out.qtyMax) > Number(out.qty) ? `${qtyText(out)} · ${out.percent}%` : `${out.percent}%`,
+      }))
+    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: qtyText(out) }))
   return [
     ...yields,
     ...job.rareRows.map((rare) => ({
@@ -362,15 +366,20 @@ const gainRows = computed(() => {
       value: `${rare.percent}%`,
       rare: true,
     })),
-    // 新采集动作按场景累计发现进度，旧动作和工坊仍按副产物概率显示。
     ...job.essenceRows.map((essence) => ({
       key: 'essence:' + essence.item,
       item: essence.item,
       name: t('games.homestead.preparation.essence') + ' · ' + essence.name,
-      value: job.code.startsWith('G2_') ? t('games.homestead.remake.discoveries') : `${essence.percent}%`,
+      value: (previewBp == null || essence.ppm == null ? essence.percent : essencePercent(essence.ppm, previewBp)) + '%',
       rare: true,
     })),
   ]
+})
+const extraExample = computed(() => {
+  const sample = harvestExample(row.value?.outputs?.[0] || row.value?.poolRows?.[0], preview.value?.yieldBp)
+  if (!sample) return ''
+  const key = !sample.guaranteed ? 'yieldChance' : sample.chance ? 'yieldBoth' : 'yieldWhole'
+  return t('games.homestead.preparation.' + key, sample)
 })
 const bonusRows = computed(() => {
   const entries = []

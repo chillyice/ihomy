@@ -124,7 +124,7 @@
     { "code": "PLANT_SPIRIT_RICE", "skill": "FARM", "name": "种灵稻", "name_en": "Plant Spirit Rice", "level": 100, "seconds": 36, "xp": 338, "yields": [ { "item": "SPIRIT_RICE", "qty": 5, "qty_max": 11 } ], "rares": [ { "item": "OLD_COIN", "qty": 1 }, { "item": "FIVE_COLOR_COTTON", "qty": 1 } ] }
   ],
   "processing": [
-    { "code": "CRAFT_ALT_T1", "skill": "CRAFT", "name": "桑木锯板", "name_en": "Saw Mulberry Planks", "level": 1, "seconds": 5, "xp": 8, "inputs": [ { "item": "MULBERRY_BRANCH", "qty": 2 } ], "yields": [ { "item": "WOOD_PLANK", "qty": 2 } ] },
+    { "code": "CRAFT_ALT_T1", "skill": "CRAFT", "name": "桑木锯板", "name_en": "Saw Mulberry Planks", "level": 1, "seconds": 5, "xp": 8, "inputs": [ { "item": "MULBERRY_BRANCH", "qty": 6 } ], "yields": [ { "item": "WOOD_PLANK", "qty": 3 } ] },
     { "code": "CRAFT_ALT_T2", "skill": "CRAFT", "name": "枣木压条", "name_en": "Split Jujube Strips", "level": 13, "seconds": 8, "xp": 17, "inputs": [ { "item": "JUJUBE_WOOD", "qty": 6 } ], "yields": [ { "item": "JUJUBE_STRIP", "qty": 3 } ] },
     { "code": "CRAFT_ALT_T3", "skill": "CRAFT", "name": "柏木削杆", "name_en": "Shave Cypress Rods", "level": 25, "seconds": 12, "xp": 33, "inputs": [ { "item": "CYPRESS_WOOD", "qty": 7 } ], "yields": [ { "item": "CYPRESS_ROD", "qty": 4 } ] },
     { "code": "CRAFT_ALT_T4", "skill": "CRAFT", "name": "楠木拼梁", "name_en": "Joint Nanmu Beams", "level": 37, "seconds": 16, "xp": 54, "inputs": [ { "item": "NANMU_WOOD", "qty": 8 } ], "yields": [ { "item": "NANMU_BEAM", "qty": 4 } ], "rares": [ { "item": "LU_BAN_RULER", "qty": 1 } ] },
@@ -154,7 +154,7 @@
     { "code": "FISHERY_ALT_T8", "skill": "FISHERY", "name": "旗鱼刨片", "name_en": "Shave Sailfish Flakes", "level": 88, "seconds": 44, "xp": 282, "inputs": [ { "item": "SAILFISH", "qty": 16 } ], "yields": [ { "item": "SAILFISH_FLAKES", "qty": 7 } ], "rares": [ { "item": "FISH_MAW", "qty": 1 }, { "item": "STURGEON_ROE_CRYSTAL", "qty": 1 } ] },
     { "code": "FISHERY_ALT_T9", "skill": "FISHERY", "name": "灵鳝取籽", "name_en": "Take Spirit Eel Roe", "level": 100, "seconds": 54, "xp": 406, "inputs": [ { "item": "SPIRIT_EEL", "qty": 20 } ], "yields": [ { "item": "SPIRIT_EEL_ROE", "qty": 9 } ], "rares": [ { "item": "FISH_MAW", "qty": 1 }, { "item": "STURGEON_ROE_CRYSTAL", "qty": 1 } ] },
 
-    { "code": "SMITH_ALT_T1", "skill": "SMITH", "name": "燧石制磨", "name_en": "Make Flint Grindstone", "level": 1, "seconds": 10, "xp": 27, "inputs": [ { "item": "FLINT", "qty": 4 } ], "yields": [ { "item": "ROUGH_GRIND", "qty": 2 } ] },
+    { "code": "SMITH_ALT_T1", "skill": "SMITH", "name": "燧石制磨", "name_en": "Make Flint Grindstone", "level": 1, "seconds": 10, "xp": 27, "inputs": [ { "item": "FLINT", "qty": 8 } ], "yields": [ { "item": "ROUGH_GRIND", "qty": 3 } ] },
     { "code": "SMITH_ALT_T2", "skill": "SMITH", "name": "石墨筛砂", "name_en": "Sift Graphite Sand", "level": 13, "seconds": 15, "xp": 53, "inputs": [ { "item": "GRAPHITE", "qty": 5 } ], "yields": [ { "item": "GRAPHITE_SAND", "qty": 3 } ] },
     { "code": "SMITH_ALT_T3", "skill": "SMITH", "name": "白云石炼油", "name_en": "Distill Dolomite Oil", "level": 25, "seconds": 22, "xp": 101, "inputs": [ { "item": "DOLOMITE", "qty": 7 } ], "yields": [ { "item": "DOLOMITE_OIL", "qty": 4 } ] },
     { "code": "SMITH_ALT_T4", "skill": "SMITH", "name": "蛋白石调膏", "name_en": "Mix Opal Paste", "level": 37, "seconds": 30, "xp": 171, "inputs": [ { "item": "OPAL", "qty": 8 } ], "yields": [ { "item": "OPAL_PASTE", "qty": 4 } ], "rares": [ { "item": "STAR_VEIN_IRON", "qty": 1 } ] },

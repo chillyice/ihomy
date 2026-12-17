@@ -19,11 +19,8 @@ def verify_gathering(page, sample):
             cards = scenes.nth(tier - 1).locator(".work-cards button")
             materials = [row["name"] for row in sample["materials"] if row["skill"] == skill and row["tier"] == tier]
             expect(cards.locator("strong")).to_have_text([*materials, place])
-            expect(cards.last).to_contain_text("一同采集")
-            band = (tier - 1) // 3
-            qty = ["×2–6", "×4–8", "×5–10"][band]
-            together = ["每种 ×1–2", "每种 ×1–3", "每种 ×2–3"][band]
-            expect(cards.locator("b")).to_have_text([qty, qty, qty, together])
+            expect(cards.locator("b")).to_have_text(["×4–8", "×8–16", "×8–16", "各 33.3%"])
+            expect(cards.locator(".gather-copy small")).to_have_text(["精华 0.0833%"] * 4)
 
     page.evaluate("fixture.skill='WOOD'")
     dialog = page.get_by_role("dialog")
@@ -32,21 +29,24 @@ def verify_gathering(page, sample):
     expect(scenes.first.locator("h3")).to_have_text("桑树坡")
     assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 1
     page.set_viewport_size({"width": 320, "height": 720})
-    for locale, name in (("en", "Gather all"), ("zh-CN", "一同采集")):
+    for locale, name in (("en", "33.3% each"), ("zh-CN", "各 33.3%")):
         page.evaluate("locale => fixtureLocale.value = locale", locale)
         expect(first.last).to_contain_text(name)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 2
 
     first.last.click()
-    expect(dialog).to_have_accessible_name("桑树坡 · 一同采集")
-    expect(dialog.locator(".work-res-row b")).to_have_text(["×1–2"] * 3)
+    expect(dialog).to_have_accessible_name("桑树坡")
+    expect(dialog).to_contain_text("随机获得一种材料")
+    expect(dialog).to_contain_text("多收 +1% · 例如采到 8 件，有 8% 概率再得 1 件。")
+    pool = ["×4–8 · 33.3%", "×8–16 · 33.3%", "×8–16 · 33.3%", "0.1249%"]
+    expect(dialog.locator(".work-res-row b")).to_have_text(pool)
     dialog.get_by_role("button", name="加入队列").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_ALL", 0, None]
     page.evaluate("fixture.request='G2_WOOD_T9_ALL'; fixture.seq++")
     expect(dialog).to_be_visible()
     expect(last.last).to_be_in_viewport()
-    expect(dialog.locator(".work-res-row b")).to_have_text(["×2–3"] * 3)
+    expect(dialog.locator(".work-res-row b")).to_have_text(pool)
     dialog.locator(".hs-card-go").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T9_ALL", 7, None]
 
@@ -57,9 +57,10 @@ def verify_gathering(page, sample):
     dialog.get_by_role("button", name="加入队列").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_B", 7, None]
     first.nth(2).click()
+    expect(dialog.locator(".work-res-row b")).to_have_text(["×8–16", "0.1249%"])
     dialog.locator(".hs-card-go").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T1_B", 0, None]
-    method = page.get_by_label("主材工法")
+    method = page.get_by_label("采集工法")
     for code in ("G2_WOOD_M120", "G2_WOOD_M140"):
         method.select_option(code)
         expect(last.first.locator("strong")).to_have_text("铁桦木")
@@ -121,6 +122,14 @@ def verify():
         page.set_default_timeout(30_000)
         verify_gathering(page, sample)
         verify_workshops(page, sample)
+        page.evaluate("fixtureLocale.value='zh-CN'; fixture.page='bag'")
+        estimate = page.locator(".hs-qty-panel [aria-live=polite]")
+        expect(estimate).to_contain_text("预计到账 9 铜板")
+        expect(estimate).to_contain_text("余数 0.92 → 0")
+        page.evaluate("fixture.saleCount=7")
+        expect(estimate).to_contain_text("余数 0.92 → 0.99")
+        page.evaluate("fixture.saleMode='TRADE'")
+        expect(page.locator(".hs-inspector")).to_contain_text("谈成按原价的 151%")
         page.evaluate("fixture.page='explore'")
         supply = page.locator("select")
         expect(supply).to_have_value("")
@@ -130,7 +139,7 @@ def verify():
         assert page.evaluate("fixtureCalls.filter(c => c[0]==='dispatch')") == [
             ["dispatch", "HILL_PATH", ""], ["dispatch", "HILL_PATH", "P2_WOOD_T1_FIELD_ITEM"],
         ]
-        print("PASS 54 scenes, 216 cards, yield ranges, start/queue, jumps, T9 mastery, memory, locks, mobile, unpaged workshops and optional field supply")
+        print("PASS 54 scenes, 216 cards, yield ranges and essence odds, start/queue, jumps, T9 mastery, memory, locks, mobile, unpaged workshops and optional field supply")
 
 
 if __name__ == "__main__":

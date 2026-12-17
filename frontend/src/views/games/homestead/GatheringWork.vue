@@ -6,7 +6,7 @@
           <header class="gather-heading">
             <h3>{{ band.name || $t('games.homestead.remake.harvestTier') }}</h3>
             <small
-              >T{{ band.tier }} ·
+              >{{ $t('games.homestead.remake.gatherTier', { n: band.tier }) }} ·
               {{ $t(level < band.level ? 'games.homestead.actionLocked' : 'games.homestead.level', { n: band.level }) }}</small
             >
             <label v-if="band.last && masteryRows.length">
@@ -34,10 +34,12 @@
               </span>
               <span class="gather-copy">
                 <strong>{{ row.gatherAll ? row.name : itemName(row.item) }}</strong>
-                <small>{{ row.gatherAll ? $t('games.homestead.remake.gatherAll') : $t('games.homestead.remake.lines.' + row.line) }}</small>
                 <b>{{
-                  row.gatherAll ? $t('games.homestead.remake.eachMaterial', { qty: qtyText(row.outputs[0]) }) : qtyText(row.outputs[0])
+                  row.gatherAll ? $t('games.homestead.remake.gatherOdds', { p: row.poolRows[0].percent }) : qtyText(row.outputs[0])
                 }}</b>
+                <small v-for="essence in row.essenceRows" :key="essence.item">
+                  {{ $t('games.homestead.remake.essenceOdds', { p: essence.percent }) }}
+                </small>
                 <small v-if="row.current">{{ $t('games.homestead.current') }}</small>
                 <small v-else-if="row.tagText && (row.state !== 'LOCKED' || row.level > band.level)">{{ row.tagText }}</small>
               </span>

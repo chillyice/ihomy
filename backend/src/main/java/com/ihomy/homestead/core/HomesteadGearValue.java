@@ -35,10 +35,16 @@ public final class HomesteadGearValue {
     /** 卖货加成保留在蓝本和迁移时已有的强化价值上；新投入的强化增值只回收一次。 */
     public static long sellValue(HomesteadContent content, int tier, String quality, String family, int level,
                                  int legacyEnhance, HomesteadBonus.Bonus merchant) {
+        return quote(content, tier, quality, family, level, legacyEnhance, merchant, 0).coins();
+    }
+
+    public static HomesteadBonus.SaleQuote quote(HomesteadContent content, int tier, String quality, String family,
+                                                  int level, int legacyEnhance, HomesteadBonus.Bonus merchant, long carryBp) {
         long fullValue = sellValue(content, tier, quality, family, level, legacyEnhance);
         int retainedLevel = Math.min(level, legacyEnhance);
         long retainedValue = sellValue(content, tier, quality, family, retainedLevel, legacyEnhance);
-        return merchant.sellCoins(retainedValue) + fullValue - retainedValue;
+        var sale = HomesteadBonus.saleQuote(retainedValue, merchant.sellBonusBp(), carryBp);
+        return new HomesteadBonus.SaleQuote(sale.coins() + fullValue - retainedValue, sale.carryBp());
     }
 
     public static long sellValue(HomesteadContent content, int tier, String quality, String family, int enhance, int legacyEnhance) {

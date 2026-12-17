@@ -31,3 +31,9 @@ export function buildRegions(rows) {
   for (const group of groups) group.rows.sort((a, b) => a.level - b.level)
   return groups
 }
+
+// 服务端以整数 ppm 掷点。保留四位小数，避免把小概率显示成 0%。
+export function essencePercent(ppm, essenceBp = 0) {
+  const scaled = Math.floor(((Number(ppm) || 0) * (10000 + Math.min(5000, Math.max(0, Number(essenceBp) || 0)))) / 10000)
+  return Math.min(1000000, scaled) / 10000
+}

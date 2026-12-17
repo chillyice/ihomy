@@ -39,6 +39,36 @@ def verify(screenshots=None):
         music.click()
         expect(levels[0]).to_be_disabled()
         expect(levels[1]).to_be_enabled()
+        # 音效打开、音乐关闭时，连续工作不会创建声音节点。
+        page.add_style_tag(content=(Path(__file__).parents[2] / "frontend/src/views/games/Homestead.vue")
+                           .read_text(encoding="utf-8").split("<style>")[1].split("</style>")[0])
+        page.evaluate("document.getElementById('app').classList.add('hs-wrap'); demo.start()")
+        before = page.evaluate("soundStats.starts")
+        bar = page.locator(".current-work .hs-progress-fill")
+        cost = page.locator(".current-work .hs-now-sub")
+        expect(cost).to_have_text("消耗 4 秒")
+        expect(page.locator(".current-work .latest-result")).to_have_text("本次多收 燧石 ×1")
+        progress = bar.evaluate("""async el => {
+            const anim = el.getAnimations()[0]
+            await anim.ready
+            const first = anim.currentTime
+            const duration = anim.effect.getTiming().duration
+            await new Promise(done => setTimeout(done, 1800))
+            return [duration, anim.currentTime - first, anim.effect.getTiming().easing]
+        }""")
+        assert progress[0] == 4000 and progress[1] > 1000 and progress[2] == "linear"
+        expect(cost).to_have_text("消耗 4 秒")
+        expect(page.locator(".work-contact")).to_have_count(0)
+        assert page.evaluate("soundStats.starts") == before
+        page.set_viewport_size({"width": 320, "height": 640})
+        expect(page.locator(".current-work .latest-count")).to_be_visible()
+        expect(page.locator(".current-work .latest-count")).to_have_text("+1")
+        assert page.locator(".current-work").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        page.evaluate("demo.start(true)")
+        expect(cost).to_have_text("消耗 4 秒")
+        assert bar.evaluate("el => el.getAnimations()[0].effect.getTiming().iterations === 1")
+        assert page.locator(".current-work").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        page.set_viewport_size({"width": 740, "height": 700})
         page.get_by_role("button", name="试听").click()
         page.wait_for_function("soundStats.starts>0")
         effects.click()
@@ -72,8 +102,8 @@ def verify(screenshots=None):
             page.locator(".hs-action-dialog").screenshot(path=screenshots / "music-mobile.png")
         page.keyboard.press("Escape")
         expect(panel).to_be_hidden()
-        page.evaluate("demo.paused.value=false")
-        page.wait_for_function("soundStats.starts > 0")
+        page.evaluate("demo.start()")
+        expect(page.locator(".work-contact")).to_have_count(0)
         page.evaluate("demo.paused.value=true; window.dispatchEvent(new Event('pagehide'))")
         page.wait_for_function("audioInstance.state==='suspended'")
         page.evaluate("window.dispatchEvent(new Event('pageshow'))")
@@ -81,7 +111,7 @@ def verify(screenshots=None):
         assert page.evaluate("soundStats.contexts") == 1
         page.evaluate("demo.exit()")
         page.wait_for_function("audioInstance.state==='closed'")
-        print("PASS music and SFX controls, scene choice, persistence, mute, work contact, narrow layout and audio cleanup")
+        print("PASS music and SFX controls, scene choice, persistence, mute, silent work, smooth progress, narrow layout and audio cleanup")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRegions } from './workRegions'
+import { buildRegions, essencePercent } from './workRegions'
 
 const LEVELS = [1, 13, 25, 37, 50, 62, 75, 88, 100]
 const zone = (skill, tier, name) => ({
@@ -36,4 +36,12 @@ describe('buildRegions', () => {
     const regions = buildRegions([{ ...zone('WOOD', 1, '桑树坡'), state: 'LOCKED' }])
     expect(regions[0].locked).toBe(true)
   })
+})
+
+it('精华按服务端截断后的整数 ppm 显示，保留极小概率和加成上限', () => {
+  expect(essencePercent(1)).toBe(0.0001)
+  expect(essencePercent(833)).toBe(0.0833)
+  expect(essencePercent(833, 5000)).toBe(0.1249)
+  expect(essencePercent(833, 9000)).toBe(0.1249)
+  expect(essencePercent(900000, 5000)).toBe(100)
 })

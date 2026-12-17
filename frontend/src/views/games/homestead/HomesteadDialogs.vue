@@ -29,7 +29,10 @@
               <GearIcon v-else-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
               <el-icon v-else><Handbag /></el-icon>
             </span>
-            <span class="hs-settle-name">{{ row.name }}</span>
+            <span class="hs-settle-name"
+              >{{ row.name }}
+              <small v-if="row.extraYield">{{ $t('games.homestead.offline.includedYield', { n: row.extraYield }) }}</small>
+            </span>
             <b class="hs-settle-value">×{{ compact(row.qty) }}</b>
           </li>
         </ul>

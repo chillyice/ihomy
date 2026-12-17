@@ -217,11 +217,11 @@ export function createHomesteadAudio(report, createContext = () => new (window.A
       if ((music || effects) && (!context || sleeping)) activate()
       else reconcile()
     },
-    effect(cue, work = false) {
+    effect(cue) {
       if (!cue || !effects || !effectsBus || context?.state !== 'running' || disposed) return
       const now = context.currentTime
-      // 连续伤害、连锁反弹或同时结算多件物品只提示一次。
-      const cooldown = work ? 0.8 : 0.09
+      // 连续伤害和连锁反弹短时间内只提示一次。
+      const cooldown = 0.09
       if (now - (played.get(cue) ?? -Infinity) < cooldown) return
       played.set(cue, now)
       playEffect(context, effectsBus, cue, variation++)

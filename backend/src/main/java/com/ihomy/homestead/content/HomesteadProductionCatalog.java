@@ -132,7 +132,7 @@ public final class HomesteadProductionCatalog {
     public FieldSupply fieldSupply(String item) { return item == null ? null : fieldSupplies.get(item); }
     public boolean gatheringAction(String code) { return code != null && discoveries.containsKey(code); }
 
-    /** 场景同采用多产出动作。旧 ZONE_ 队列仍按原来的随机池结算。 */
+    /** 场景动作保留已入队的 _ALL 编码，结算从本阶三种素材中等权取一种。 */
     public boolean gatherAll(String code) { return gatheringAction(code) && code.endsWith("_ALL"); }
 
     /** A selected target is a concrete normal action code, so current queues can persist it directly. */
@@ -165,14 +165,34 @@ public final class HomesteadProductionCatalog {
         return claimableDiscoveries;
     }
 
-    public void addDiscoveryProgress(Map<String, Long> counters, String action, long completed, int rareBp,
-                                     int essenceBp, boolean guaranteed) {
+    /** 学徒按整段期望累积发现进度，不同时取得玩家的随机精华。 */
+    public void addApprenticeDiscoveries(Map<String, Long> counters, String action, long completed) {
         for (Discovery reward : discoveries(action)) {
-            boolean essence = reward.item().startsWith("ESSENCE_");
-            long points = !essence && guaranteed ? reward.points()
-                    : DISCOVERY_POINTS_PER_ACTION + Math.clamp(essence ? essenceBp : rareBp, 0, 5_000);
-            counters.merge(discoveryKey(action, reward.item()), points * completed, Long::sum);
+            counters.merge(discoveryKey(action, reward.item()), DISCOVERY_POINTS_PER_ACTION * completed, Long::sum);
         }
+    }
+
+    /**
+     * 玩家精华按单次实际掉率结算；旧存档及学徒的零头只保底下一件。
+     * 首次命中或攒满时直接发一件并清除零头，已经攒满而未领取的整份不动。
+     */
+    public boolean advanceDiscoveries(Map<String, Long> counters, String action, int rareBp,
+                                      int essenceBp, boolean guaranteed, boolean essenceHit) {
+        for (Discovery reward : discoveries(action)) {
+            String key = discoveryKey(action, reward.item());
+            if (!reward.item().startsWith("ESSENCE_")) {
+                long points = guaranteed ? reward.points() : DISCOVERY_POINTS_PER_ACTION + Math.clamp(rareBp, 0, 5_000);
+                counters.merge(key, points, Long::sum);
+                continue;
+            }
+            long saved = counters.getOrDefault(key, 0L);
+            long partial = saved % reward.points();
+            if (partial == 0) continue;
+            long step = DISCOVERY_POINTS_PER_ACTION + Math.clamp(essenceBp, 0, 5_000);
+            if (partial + step >= reward.points()) essenceHit = true;
+            counters.put(key, essenceHit ? saved - partial : saved + step);
+        }
+        return essenceHit;
     }
 
     /** Old wearable and recipe inventories continue to own their original ids. */

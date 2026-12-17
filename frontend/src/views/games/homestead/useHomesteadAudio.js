@@ -60,7 +60,6 @@ export function provideHomesteadAudio({ shellEl, pane, activeSkill, activity, ot
   })
 
   let stage
-  const workEnabled = computed(() => !!effects.value && !fight.value)
   const api = {
     settings,
     scene,
@@ -68,11 +67,7 @@ export function provideHomesteadAudio({ shellEl, pane, activeSkill, activity, ot
     state,
     otherMusic,
     unlock,
-    workEnabled,
     sample: () => engine.effect('finish'),
-    work(skill) {
-      if (workEnabled.value) engine.effect(skill, true)
-    },
     reward(before, after) {
       if (effects.value) engine.effect(rewardCue(before, after))
     },

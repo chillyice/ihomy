@@ -120,8 +120,8 @@ describe('homestead display helpers', () => {
         { kind: 'MYSTERY', bp: 900 },
       ],
     }
-    expect(toolContribution(tool, 0)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 })
-    expect(toolContribution(tool, 3)).toEqual({ speed: 900, xp: 0, yield: 0, rare: 300, efficiency: 0, save: 150 })
+    expect(toolContribution(tool, 0)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, essence: 0, efficiency: 0, save: 0 })
+    expect(toolContribution(tool, 3)).toEqual({ speed: 900, xp: 0, yield: 0, rare: 300, essence: 0, efficiency: 0, save: 150 })
     expect(toolContribution(null, 5).speed).toBe(0)
     // 效果从 min_tier 起才生效,按阶累加(与后端 HomesteadBonus 同口径)
     const gated = {
@@ -130,9 +130,16 @@ describe('homestead display helpers', () => {
         { kind: 'RARE', bp: 50, minTier: 7 },
       ],
     }
-    expect(toolContribution(gated, 4)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, efficiency: 0, save: 0 })
+    expect(toolContribution(gated, 4)).toEqual({ speed: 0, xp: 0, yield: 0, rare: 0, essence: 0, efficiency: 0, save: 0 })
     expect(toolContribution(gated, 5).yield).toBe(50)
     expect(toolContribution(gated, 9).rare).toBe(150)
+  })
+
+  it('精华概率保留全身加成，切换工具不会变为 NaN', () => {
+    const tool = { effects: [{ kind: 'ESSENCE', bp: 150 }] }
+    expect(actionBonus({ essenceBp: 500 }, null, 0, null, 0).essenceBp).toBe(500)
+    expect(actionBonus({ essenceBp: 500 }, tool, 2, null, 0).essenceBp).toBe(200)
+    expect(actionBonus({ essenceBp: 500 }, null, 0, tool, 1).essenceBp).toBe(650)
   })
 
   it('action bonus swaps only the tool share of the folded total', () => {

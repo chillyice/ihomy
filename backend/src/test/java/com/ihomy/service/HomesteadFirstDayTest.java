@@ -37,9 +37,10 @@ class HomesteadFirstDayTest {
     private final HomesteadBuildingMapper buildings = mock(HomesteadBuildingMapper.class);
     private final HomesteadQuestMetaMapper meta = mock(HomesteadQuestMetaMapper.class);
     private final HomesteadGearMapper gear = mock(HomesteadGearMapper.class);
+    private final HomesteadRareStatMapper counters = mock(HomesteadRareStatMapper.class);
     private final HomesteadService service = new HomesteadService(new HomesteadContent(), players, skills, items,
             tools, gear, wear, buildings, mock(HomesteadBuffMapper.class),
-            mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class), mock(HomesteadRareStatMapper.class),
+            mock(HomesteadLoadoutMapper.class), mock(HomesteadExpeditionMapper.class), counters,
             mock(HomesteadEnhanceStatMapper.class), mock(HomesteadCarryMapper.class), mock(HomesteadQuestStateMapper.class),
             meta, mock(HomesteadQuestExchangeMapper.class), mock(HomesteadApprenticeMapper.class),
             mock(HomesteadWeeklyMapper.class), mock(StringRedisTemplate.class), mock(PointsService.class), json);
@@ -47,7 +48,7 @@ class HomesteadFirstDayTest {
     private final HomesteadPlayerMapper.SettlementRows rows = new HomesteadPlayerMapper.SettlementRows(
             track(skills, HomesteadSkill.class), track(items, HomesteadItem.class), track(tools, HomesteadTool.class),
             track(wear, HomesteadWear.class), track(buildings, HomesteadBuilding.class), List.of(), List.of(),
-            List.of(), List.of(), track(meta, HomesteadQuestMeta.class), List.of(), List.of());
+            List.of(), List.of(), track(meta, HomesteadQuestMeta.class), List.of(), track(counters, HomesteadRareStat.class));
 
     private <T> List<T> track(BaseMapper<T> mapper, Class<T> type) {
         List<T> saved = new ArrayList<>();
@@ -138,12 +139,52 @@ class HomesteadFirstDayTest {
     }
 
     @Test
+    void marketBonusFractionsSurviveReloadAndAreOnlySettledOnSale() {
+        var yard = new HomesteadBuilding();
+        yard.setUserId(USER);
+        yard.setBuildingCode("DRYING_YARD");
+        yard.setLevel(1);
+        rows.buildings().add(yard);
+        work("G2_WOOD_T1_B", 4);
+        player.setMarketDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
+        player.setMarketUsed(60);
+        long before = player.getCoins();
+        for (long expected : List.of(3600L, 7200L, 800L)) {
+            var sale = service.sell(USER, FAMILY, "MULBERRY_BRANCH", 8, null, false, null);
+            assertEquals(expected, ((Map<?, ?>) sale.get("bonus")).get("sellCarryBp"));
+            var next = service.state(USER, FAMILY);
+            assertEquals(expected, ((Map<?, ?>) next.get("bonus")).get("sellCarryBp"));
+        }
+        assertEquals(73L, player.getCoins() - before, "3 笔各 24 铜，卖价 +1.5% 额外入账 1 铜");
+        verify(counters, times(1)).insert(argThat((HomesteadRareStat r) -> r.getItemCode().equals("SELL_CARRY_BP")));
+    }
+
+    @Test
+    void startingOneRunAtATimeKeepsTheSameDrawsAsAnOfflineBatch() {
+        var batch = new HomesteadFirstDayTest();
+        batch.setUp();
+        String scene = "G2_WOOD_T1_ALL";
+        batch.work(scene, 24);
+        for (int i = 0; i < 24; i++) work(scene, 1);
+        for (String item : List.of("SMALL_TIMBER", "PINE_TWIG", "MULBERRY_BRANCH")) {
+            assertTrue(count(item) > 0, item);
+            assertEquals(batch.count(item), count(item), item);
+        }
+        assertEquals(batch.count("ESSENCE_WOOD"), count("ESSENCE_WOOD"));
+        assertEquals(24L, player.getTotalActions());
+        assertEquals(0L, player.getActionSeq());
+        assertEquals(0L, player.getActionProgressMs());
+    }
+
+    @Test
     void fromEmptySaveToFirstTrailCraft() {
         assertEquals(0, player.getCoins());
         assertTrue(rows.items().isEmpty());
 
-        // 同采按最低产量也能拿够 20 根原木、10 根松枝，以及可余售的 20 根桑枝。
-        work("G2_WOOD_T1_ALL", 20);
+        // 按引导逐项补缺，取最低产量仍能制斧、卖桑枝筹钱。
+        work("G2_WOOD_T1_MAIN", 5);
+        work("G2_WOOD_T1_A", 2);
+        work("G2_WOOD_T1_B", 3);
         assertTrue(count("SMALL_TIMBER") >= 20 && count("PINE_TWIG") >= 10);
         assertTrue(count("MULBERRY_BRANCH") >= 20);
         service.sell(USER, FAMILY, "MULBERRY_BRANCH", 20, null, false, null);
@@ -161,8 +202,8 @@ class HomesteadFirstDayTest {
         assertTrue(rows.wear().stream().anyMatch(row -> "T_WOOD".equals(row.getToolCode())));
 
         // 装斧后按单采保底数量补到 40 松枝，再卖 16 根桑枝筹 48 铜板。
-        work("G2_WOOD_T1_A", 15);
-        work("G2_WOOD_T1_B", 8);
+        work("G2_WOOD_T1_A", 5);
+        work("G2_WOOD_T1_B", 2);
         service.sell(USER, FAMILY, "MULBERRY_BRANCH", 16, null, false, null);
         long coins = player.getCoins();
         assertTrue(coins >= 48);
@@ -171,7 +212,8 @@ class HomesteadFirstDayTest {
         var yard = rows.buildings().stream().filter(row -> "LUMBER_YARD".equals(row.getBuildingCode())).findFirst().orElseThrow();
         assertTrue(yard.getFinishAt() > 0);
         // 开工不占工作位，不需要等待一天完工再做饭。
-        work("G2_FARM_T1_ALL", 2);
+        work("G2_FARM_T1_MAIN", 1);
+        work("G2_FARM_T1_K", 1);
         work("P2_FOOD_T1_PREP", 1);
         work("P2_FOOD_T1_FINISH_1", 1);
         assertTrue(count("P2_FOOD_T1_1") >= 3);
@@ -184,7 +226,7 @@ class HomesteadFirstDayTest {
         assertTrue(count("BOOK_COMMON_STRIKE") >= 1);
 
         // 船坞第一期需十二根原木和四根松枝，回赠四根原木，正好可用于交信。
-        if (count("SMALL_TIMBER") < 12) work("G2_WOOD_T1_MAIN", (int) Math.ceil((12 - count("SMALL_TIMBER")) / 2.0));
+        if (count("SMALL_TIMBER") < 12) work("G2_WOOD_T1_MAIN", (int) Math.ceil((12 - count("SMALL_TIMBER")) / 4.0));
         if (count("PINE_TWIG") < 4) work("G2_WOOD_T1_A", 2);
         var river = service.river(USER, FAMILY);
         var repair = service.visitRiver(USER, FAMILY, new HomesteadRiverDTO((Integer) river.get("version"),

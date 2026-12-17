@@ -153,7 +153,9 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
-    void newSceneOrdersUseAllThreeMaterialsAndOldZoneCodesKeepWorking() {
+    void scenePreviewAveragesTheThreeChoicesAndOldZoneCodesKeepWorking() {
+        var preview = service.actionPreview(USER, "G2_WOOD_T1_ALL");
+        assertEquals(12_000L, preview.get("outputPerHour"), "(6 + 12 + 12) ÷ 3 份，每小时 1,200 次");
         service.startAction(USER, 1L, "ZONE_WOOD_T1", 3, null);
         assertEquals("G2_WOOD_T1_ALL", player.getActionCode());
         service.enqueueAction(USER, 1L, "G2_WOOD_T1_B", 2, null);

@@ -41,14 +41,11 @@ export function rewardCue(before, after) {
   if (!before || !after || after.offline?.completions) return null
   // 战斗自己在回放结尾报喜，避免提前泄露结果。
   if (after.battleReport || (after.battle?.id && after.battle.id !== before.battle?.id)) return null
-  if (after.player?.blueprints?.length > before.player?.blueprints?.length || (after.workFinds && Object.keys(after.workFinds).length))
-    return 'rare'
-  if (after.combatSkills?.levelUps?.length || after.skills?.some((s) => s.level > before.skills?.find((old) => old.code === s.code)?.level))
-    return 'level'
+  // 工作循环、逐件结算与生活技能升级均静默，保留战斗和手动领奖的反馈。
+  if (after.player?.blueprints?.length > before.player?.blueprints?.length) return 'rare'
+  if (after.combatSkills?.levelUps?.length) return 'level'
   if (after.weeklyClaim || after.opened || after.expedition?.fresh?.length) return 'reward'
   if (after.wildReceipt || after.trailReceipt || after.riverReceipt) return 'finish'
-  const done = after.serviceDone
-  if (done?.id && done.id !== before.serviceDone?.id && !done.stopped && done.kind !== 'DUNGEON') return 'finish'
   return null
 }
 
@@ -66,7 +63,7 @@ function noiseBuffer(ctx) {
   return buffer
 }
 
-// 短促的接触声由带通噪声和物体共振叠加，连续工作时略微改变力度与音高。
+// 短促的接触声由带通噪声和物体共振叠加，每次出招略微改变音高。
 export function playEffect(ctx, output, cue, variation = 0) {
   const start = ctx.currentTime + 0.004
   const tuning = [1, 1.027, 0.986, 1.009][variation % 4]
@@ -124,89 +121,6 @@ export function playEffect(ctx, output, cue, variation = 0) {
   }
 
   switch (cue) {
-    case 'WOOD':
-      wood(230)
-      swish(1400, 530, 0.27, 0.11, 0.025)
-      break
-    case 'FORAGE':
-      swish(2600, 800, 0.23, 0.19, 0, 0.03)
-      swish(1650, 3200, 0.12, 0.1, 0.095)
-      break
-    case 'FARM':
-      swish(940, 380, 0.24, 0.28)
-      tone(132, 0.15, 0.11, 0, 81)
-      break
-    case 'RANCH':
-      bell(554 * tuning, 0.42, 0.069)
-      bell(740, 0.33, 0.041, 0.08)
-      break
-    case 'STONE':
-      wood(180)
-      metal(840)
-      metal(1240, 0.064)
-      break
-    case 'FISHING':
-      swish(820, 2100, 0.29, 0.23)
-      drop(390)
-      drop(580, 0.073)
-      break
-    case 'CRAFT':
-      wood(350)
-      wood(442, 0.118)
-      break
-    case 'SMITH':
-      metal(620)
-      tone(154, 0.21, 0.15, 0, 82)
-      break
-    case 'SEWING':
-      swish(3700, 1400, 0.14, 0.12)
-      tone(850, 0.052, 0.04, 0.021)
-      tone(620, 0.045, 0.04, 0.104)
-      break
-    case 'COOKING':
-      swish(4100, 1750, 0.36, 0.15, 0, 0.04)
-      swish(5100, 2800, 0.17, 0.1, 0.08)
-      drop(715, 0.195)
-      break
-    case 'BREWING':
-    case 'DAIRY':
-      drop(312)
-      drop(540, 0.115)
-      drop(410, 0.194)
-      break
-    case 'FISHERY':
-      swish(1850, 640, 0.22, 0.19)
-      wood(282, 0.11)
-      break
-    case 'MILL':
-      swish(400, 190, 0.34, 0.29, 0, 0.045)
-      swish(1180, 510, 0.31, 0.14, 0.07)
-      break
-    case 'ALCHEMY':
-      drop(460)
-      bell(880, 0.45, 0.065, 0.09)
-      break
-    case 'GEMCUTTING':
-      metal(1175)
-      bell(1568, 0.41, 0.054, 0.084)
-      break
-    case 'STARGAZING':
-      notes([81, 86, 88], 0.129, 0.048)
-      break
-    case 'TRADE':
-    case 'EXCHANGE':
-      metal(1080)
-      metal(1350, 0.066)
-      break
-    case 'CONVERT':
-    case 'ENHANCE':
-      bell(659)
-      bell(988, 0.38, 0.068, 0.07)
-      break
-    case 'SALVAGE':
-      wood(378)
-      metal(887, 0.085)
-      break
     case 'strike':
     case 'hit':
       swish(1300, 180, 0.135, 0.42)

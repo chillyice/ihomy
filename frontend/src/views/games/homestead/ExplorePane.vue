@@ -21,11 +21,12 @@
       <PlaceArt :code="activeTrip.region" :size="28" />
       <div class="hs-now-text">
         <b class="hs-now-title">{{ $t('games.homestead.explore.onTrip', { name: activeRegionName }) }}</b>
-        <span class="hs-now-sub">
-          {{ $t('games.homestead.explore.tripLeft', { m: activeLeft.minutes, s: pad2(activeLeft.seconds) }) }}
+        <span v-if="tripTimer" class="hs-now-sub">
+          {{ $t('games.homestead.explore.tripCost', { m: tripTimer.unit / 60000 }) }}
         </span>
       </div>
     </div>
+    <WorkProgress v-if="tripTimer" :timer="tripTimer" :label="activeRegionName" />
   </section>
 
   <h2 class="hs-pane-title">
@@ -107,6 +108,7 @@ import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
+import WorkProgress from './WorkProgress.vue'
 
 const kits = reactive({})
 const selectedKit = (row) => (row.fieldSupplies?.some((kit) => kit.item === kits[row.code]) ? kits[row.code] : '')
@@ -117,7 +119,7 @@ const { locale } = useI18n()
 const props = defineProps({
   initialRegion: String,
   wildIndex: Array,
-  activeLeft: null,
+  tripTimer: Object,
   activeRegionName: null,
   activeTrip: null,
   busy: null,
@@ -126,7 +128,6 @@ const props = defineProps({
   expResetText: null,
   expedition: null,
   openReport: null,
-  pad2: null,
   pane: null,
   points: null,
   power: null,

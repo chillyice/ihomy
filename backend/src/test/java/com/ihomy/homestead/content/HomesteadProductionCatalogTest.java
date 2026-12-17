@@ -41,10 +41,10 @@ class HomesteadProductionCatalogTest {
         String first = "G2_WOOD_T1_A";
         String second = "G2_WOOD_T1_B";
         Map<String, Long> progress = new HashMap<>();
-        CATALOG.addDiscoveryProgress(progress, first, 3, 0, 0, false);
-        CATALOG.addDiscoveryProgress(progress, second, 2, 0, 500, false);
         String essenceKey = CATALOG.discoveryKey(first, "ESSENCE_WOOD");
-        assertEquals(51_000L, progress.get(essenceKey));
+        CATALOG.addApprenticeDiscoveries(progress, first, 3);
+        assertFalse(CATALOG.advanceDiscoveries(progress, second, 0, 500, false, false));
+        assertEquals(40_500L, progress.get(essenceKey));
         assertEquals(essenceKey, CATALOG.discoveryKey(second, "ESSENCE_WOOD"));
         assertTrue(CATALOG.action(first).rares().isEmpty());
         assertEquals(1, CATALOG.action(second).yields().size());
@@ -53,13 +53,13 @@ class HomesteadProductionCatalogTest {
         var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
                 target, 1, 0, 0, 0, start, start + target.baseMs() * 4, Map.of()), CONTENT);
         assertEquals(4, result.completions());
-        assertEquals(1, result.gained().size());
+        assertFalse(result.rareSinceAfter().containsKey(essenceKey));
         long units = result.gained().get("MULBERRY_BRANCH");
-        assertTrue(units >= 8 && units <= 24);
+        assertTrue(units >= 32 && units <= 64);
     }
 
     @Test
-    void allSitesOfferThreeSingleHarvestsAndOneMixedHaulWithSharedDiscoveries() {
+    void allSitesOfferThreeDirectedHarvestsAndOneEqualDrawWithSharedDiscoveries() {
         var scenes = CATALOG.actions().stream().filter(a -> CATALOG.gatherAll(a.code())).toList();
         assertEquals(54, scenes.size());
         for (var scene : scenes) {
@@ -75,15 +75,53 @@ class HomesteadProductionCatalogTest {
             var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(scene, scene.level(), 0, 0,
                     0, 1000, 1000 + scene.baseMs(), Map.of()), CONTENT, null, null, 1);
             assertEquals(1L, result.completions(), scene.code());
-            assertEquals(3, result.gained().size());
+            assertEquals(singles.stream().map(a -> a.yields().getFirst()).toList(), scene.yields());
+            assertEquals(1, result.zonePicks().size(), scene.code());
+            var selected = result.zonePicks().keySet().iterator().next();
+            assertEquals(1L, result.zonePicks().get(selected));
             for (var out : scene.yields()) {
+                if (!selected.equals(out.item())) {
+                    assertFalse(result.gained().containsKey(out.item()));
+                    continue;
+                }
                 long qty = result.gained().get(out.item());
-                assertTrue(out.ranged() && qty >= out.qty() && qty <= out.maxQty(), scene.code());
-                assertEquals(1L, result.zonePicks().get(out.item()));
+                assertTrue(qty >= out.qty() && qty <= out.maxQty(), scene.code());
             }
             String essenceKey = CATALOG.discoveryKey(main.code(), "ESSENCE_" + scene.skill());
-            assertEquals(10_000L, result.rareSinceAfter().get(essenceKey));
+            assertFalse(result.rareSinceAfter().containsKey(essenceKey));
         }
+    }
+
+    @Test
+    void sceneDrawsOneMaterialPerRunAndRollsEssenceSeparately() {
+        var scene = CATALOG.action("G2_WOOD_T1_ALL");
+        var input = new HomesteadEngine.SettleInput(scene, 1, 0, 0, 0, 1000,
+                1000 + 8 * 3_600_000L, Map.of(), null, List.of(), 8 * 3_600_000L, 7L);
+        var settled = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(settled.completions(), settled.zonePicks().values().stream().mapToLong(Long::longValue).sum());
+        for (var out : scene.yields()) {
+            double ratio = settled.zonePicks().get(out.item()) / (double) settled.completions();
+            assertTrue(Math.abs(ratio - 1.0 / 3) < 0.025, out.item());
+        }
+        assertTrue(settled.gained().getOrDefault("ESSENCE_WOOD", 0L) > 0);
+        assertEquals(settled.gained(), HomesteadEngine.settle(input, CONTENT).gained());
+    }
+
+    @Test
+    void oldEssenceProgressProtectsTheFirstDropAndKeepsUnclaimedRewards() {
+        String action = "G2_WOOD_T1_A";
+        String key = CATALOG.discoveryKey(action, "ESSENCE_WOOD");
+        long threshold = CATALOG.claimableDiscoveries().get(key).points();
+        Map<String, Long> counters = new HashMap<>();
+        assertFalse(CATALOG.advanceDiscoveries(counters, action, 0, 0, false, false));
+        assertFalse(counters.containsKey(key));
+        counters.put(key, threshold * 2 - 10_000);
+        assertTrue(CATALOG.advanceDiscoveries(counters, action, 0, 0, false, false));
+        assertEquals(threshold, counters.get(key));
+        assertFalse(CATALOG.advanceDiscoveries(counters, action, 0, 0, false, false));
+        counters.put(key, threshold + 10_000);
+        assertTrue(CATALOG.advanceDiscoveries(counters, action, 0, 0, false, true));
+        assertEquals(threshold, counters.get(key));
     }
 
     @Test
@@ -91,6 +129,9 @@ class HomesteadProductionCatalogTest {
         for (var action : CATALOG.actions()) {
             if (!CATALOG.gatheringAction(action.code())) continue;
             for (var out : action.yields()) {
+                boolean main = "MAIN".equals(CATALOG.material(out.item()).line());
+                assertEquals(main ? 4 : 8, out.qty(), action.code());
+                assertEquals(main ? 8 : 16, out.maxQty(), action.code());
                 long low = Long.MAX_VALUE;
                 long high = 0;
                 for (int seed = 0; seed < 256; seed++) {

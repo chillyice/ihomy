@@ -8,6 +8,7 @@
     <p v-if="row.effectText" class="hs-tool-effect">{{ row.effectText }}</p>
     <p v-if="row.unlockText" class="hs-tool-desc">{{ row.unlockText }}</p>
     <p v-if="row.scheduleText" class="hs-tool-desc">{{ row.scheduleText }}</p>
+    <WorkProgress v-if="row.timer" :timer="row.timer" :label="row.name" />
     <div v-if="row.phaseText" class="hs-tool-foot">
       <strong>{{ row.phaseText }}</strong>
       <span>{{ row.finishText }}</span>
@@ -40,6 +41,8 @@
 </template>
 
 <script setup>
+import WorkProgress from './WorkProgress.vue'
+
 defineProps({ row: Object, itemName: Function, busy: Boolean, upgradeBuilding: Function })
 defineEmits(['inspect'])
 </script>

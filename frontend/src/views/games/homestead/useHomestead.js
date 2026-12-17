@@ -3,11 +3,13 @@
 // 产出/经验/稀有掉落/探险判定一律以服务端为准(utils/games/homestead.js 只放展示侧纯函数),
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { projectTiming, workClock, workPercent, workTiming } from './workProgress'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { homesteadApi } from '@/api'
+import { essencePercent } from './workRegions'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
 import {
@@ -41,7 +43,6 @@ import {
   pickDesc,
   pickName,
   processedItemCodes,
-  progressOf,
   serviceEta,
   serviceJobProgress,
   snapshotAnchor,
@@ -100,7 +101,7 @@ export function useHomestead(onSettlement) {
   /** 进度条动画锚点:拿到 /state 的本地时刻;nowTick 每秒推进(只喂数字与到点对账) */
   const anchorAt = ref(performance.now())
   const nowTick = ref(anchorAt.value)
-  const progressTick = ref(anchorAt.value)
+  provide(workClock, nowTick)
   let syncedAt = 0
 
   const offlineOpen = ref(false)
@@ -301,6 +302,7 @@ export function useHomestead(onSettlement) {
   const buildingLevel = (code) => (code ? levelByBuilding.value[code] || 0 : 0)
   /** 服务端折叠好的当前动作加成(工具 + 穿戴 + 场地 + 生效 buff) */
   const bonus = computed(() => state.value?.bonus || {})
+  const skillEssence = computed(() => Object.fromEntries((state.value?.skills || []).map((row) => [row.code, row.essenceBp])))
   const riverBonuses = computed(() => Object.fromEntries((state.value?.skills || []).map((row) => [row.code, row.riverBonus || {}])))
   const trailSpeeds = computed(() => Object.fromEntries((state.value?.skills || []).map((row) => [row.code, row.trailSpeedBp || 0])))
   const riverBenefits = computed(() => {
@@ -379,13 +381,6 @@ export function useHomestead(onSettlement) {
     return Math.min(100, Math.round(scaled * 100) / 100)
   }
 
-  /** 技能精华概率:与稀有同口径(ppm 折百分比再乘 ESSENCE 加成,封顶 100%),每次完成恒出 1 件 */
-  const essencePercent = (ppm, essenceBp = 0) => {
-    const percent = (Number(ppm) || 0) / 10000
-    const scaled = (percent * (10000 + Math.max(0, Number(essenceBp) || 0))) / 10000
-    return Math.min(100, Math.round(scaled * 100) / 100)
-  }
-
   /** 稀有引子(RARE_GUARANTEE)是否覆盖这门技能:target 可以是 ALL / 技能码 / 技能类别 */
   const rareGuaranteed = (skill) => {
     const kind = skillMap.value[skill]?.kind
@@ -417,9 +412,11 @@ export function useHomestead(onSettlement) {
     return max > min ? `×${min}–${max}` : `×${min}`
   }
 
-  const currentYieldText = computed(() =>
-    (currentAction.value?.yields || []).map((out) => `${itemName(out.item)} ${qtyText(out)}`).join(listSep.value),
-  )
+  const currentYieldText = computed(() => {
+    const job = currentAction.value
+    const outputs = (job?.yields || []).map((out) => `${itemName(out.item)} ${qtyText(out)}`)
+    return outputs.join(job?.gatherAll ? ' / ' : listSep.value)
+  })
 
   const elapsedMs = computed(() => Math.max(0, nowTick.value - anchorAt.value))
   /** 材料断了就不再让进度条空转(服务端那一刻的 progressMs 是 0,动画只是误导) */
@@ -434,15 +431,8 @@ export function useHomestead(onSettlement) {
       ) === 'MATERIALS'
     )
   })
-  const progress = computed(() =>
-    currentMaterialsOut.value ? { ratio: 0, remainingMs: 0, due: 0 } : progressOf(state.value, progressTick.value - anchorAt.value),
-  )
-  const remainingSec = computed(() => Math.max(1, Math.ceil(progress.value.remainingMs / 1000)))
-
-  const progressStyle = computed(() => ({ transform: `scaleX(${progress.value.ratio})` }))
-
   // ---------- 服务类工作(换物/换钱/强化/分解/兑换/副本):单工作位,逐件补算 ----------
-  // 开工即占工作位,产出只在每件走完时入账;进度条与倒计时锚在服务端快照上按本地流逝插值。
+  // 开工即占工作位,产出只在每件走完时入账;读条以服务端冻结的单件时长和相位为准。
   const serviceJob = computed(() => state.value?.serviceJob || null)
   const serviceTimes = computed(() => state.value?.serviceTimes || {})
   /** 制造单件工期:服务端按本门手艺(等级/工具/装备/场地/buff)算好的表,按阶取;取不到返回 0,由调用方回落内容基准 */
@@ -452,9 +442,6 @@ export function useHomestead(onSettlement) {
     return Number.isFinite(value) && value > 0 ? value : 0
   }
   const serviceProgress = computed(() => serviceJobProgress(serviceJob.value, elapsedMs.value))
-  // 倒计时跟进度条同口径:都是「当前这一件」还剩多久,不是整批
-  const serviceRemainingSec = computed(() => Math.max(1, Math.ceil(serviceProgress.value.unitRemainingMs / 1000)))
-  const serviceProgressStyle = computed(() => ({ transform: `scaleX(${serviceProgress.value.ratio})` }))
   const serviceKindText = (kind) => t('games.homestead.serviceJob.kinds.' + kind)
   /** 最近一次完成回执的逐件结果:开工的那条消失后,详情页还能回看做过什么 */
   const serviceReceiptRuns = ref({ id: '', kind: '', runs: [] })
@@ -570,12 +557,7 @@ export function useHomestead(onSettlement) {
   function servicePendingText(kind, target) {
     const job = serviceJob.value
     if (!job || job.kind !== kind || String(job.target) !== String(target)) return ''
-    const progress = serviceProgress.value
-    return t('games.homestead.workshop.crafting', {
-      done: progress.done,
-      qty: progress.qty,
-      eta: etaText(progress.remainingMs),
-    })
+    return t('games.homestead.workshop.crafting', { done: job.done, qty: job.qty, s: perText(job.perMs) })
   }
 
   const buffRows = computed(() =>
@@ -626,9 +608,9 @@ export function useHomestead(onSettlement) {
         })
       } else if (state_ === 'MATERIALS') tagText = t('games.homestead.actionLack')
       const battle = def.battle || null
-      // 旧地区动作随机抽一种，新场景同采会同时交付三种材料。
+      // 场景工作每次等权抽取一种，数量与同阶定向采集相同。
       const zone = !!def.zone
-      const pool = zone && !def.gatherAll ? def.yields || [] : []
+      const pool = zone ? def.yields || [] : []
       return {
         code: def.code,
         skill: def.skill,
@@ -661,13 +643,14 @@ export function useHomestead(onSettlement) {
           percent: rarePercent(rare, own.rareBp, rareGuaranteed(def.skill)),
           text: amountText(rare),
         })),
-        // 技能精华走副产物通道(不在 rares 里):服务端给 item + ppm,每次完成恒出 1 件
+        // 技能精华走副产物通道(不在 rares 里):服务端给 item + ppm,命中时获得 1 件
         essenceRows: def.essence
           ? [
               {
                 item: def.essence.item,
                 name: itemName(def.essence.item),
-                percent: essencePercent(def.essence.ppm, own.essenceBp),
+                ppm: def.essence.ppm,
+                percent: essencePercent(def.essence.ppm, skillEssence.value[def.skill] ?? own.essenceBp),
               },
             ]
           : [],
@@ -786,16 +769,33 @@ export function useHomestead(onSettlement) {
    * 正在做的工作还能做几次:本批剩余次数与背包材料(加工/制作按 inputs 折算)取更紧的一个。
    * 采集类不耗材料,只看本批还剩几次;两边都不限(次数为 0)时返回空字符串。
    */
+  const actionLimits = computed(() => {
+    const head = queueRows.value.find((row) => !row.battle && row.action === currentCode.value)
+    const batch = Number(head?.times) || 0
+    const batchLeft = batch > 0 ? Math.max(0, batch - (Number(head?.done) || 0)) : 0
+    const inputs = currentAction.value?.inputs || []
+    const material = inputs.length ? ingredientRuns(inputs, inventory.value) : 0
+    return { head, batchLeft, material }
+  })
+  const currentTimer = computed(() => {
+    if (currentAction.value) {
+      if (currentMaterialsOut.value) return null
+      const { batchLeft, material } = actionLimits.value
+      return workTiming(
+        anchorAt.value,
+        currentPerMs.value,
+        state.value.player.progressMs,
+        Math.min(batchLeft || Infinity, material || Infinity),
+      )
+    }
+    const job = serviceJob.value
+    if (!job) return null
+    const left = Math.max(0, job.qty - (job.done || 0))
+    return workTiming(anchorAt.value, job.perMs, left ? job.unitElapsedMs : job.perMs, left || 1)
+  })
   const currentRunsText = computed(() => {
     if (currentAction.value) {
-      const head = queueRows.value.find((row) => !row.battle && row.action === currentCode.value)
-      const batch = Number(head?.times) || 0
-      const batchLeft = batch > 0 ? Math.max(0, batch - (Number(head?.done) || 0)) : 0
-      const inputs = currentAction.value.inputs || []
-      let material = 0
-      if (inputs.length) {
-        material = ingredientRuns(inputs, inventory.value)
-      }
+      const { head, batchLeft, material } = actionLimits.value
       const remaining =
         batchLeft && (!material || batchLeft <= material)
           ? t('games.homestead.runs.batch', { n: batchLeft })
@@ -1114,7 +1114,7 @@ export function useHomestead(onSettlement) {
       })
     }
     const qty = inventory.value[def.code] || 0
-    const price = sellCoinsWithBonus(def.sellPrice || 0, bonus.value.sellBonusBp)
+    const price = sellCoinsWithBonus(def.sellPrice || 0, bonus.value.sellBonusBp, bonus.value.sellCarryBp)
     const meta = []
     const tier = Number(def.tier) || 0
     if (tier > 0) meta.push({ label: t('games.homestead.level'), value: 'T' + tier })
@@ -1166,9 +1166,12 @@ export function useHomestead(onSettlement) {
             name: pickName(def, locale.value),
             qty: Number(row.qty) || 0,
             // 赶集日额度内显示溢价,再叠上卖价加成(实际入账仍以服务端返回为准)
-            price: sellCoinsWithBonus((boosted ? order.price : def.sellPrice) || 0, bonus.value.sellBonusBp),
+            price: sellCoinsWithBonus((boosted ? order.price : def.sellPrice) || 0, bonus.value.sellBonusBp, bonus.value.sellCarryBp),
             basePrice: def.sellPrice || 0,
             sellBonusBp: bonus.value.sellBonusBp,
+            sellCarryBp: bonus.value.sellCarryBp,
+            bargainPremiumBp: bonus.value.bargainPremiumBp,
+            bargainSaveBp: bonus.value.bargainSaveBp,
             boosted,
             tier: def.tier || 0,
             swapFee: def.swapFee || 0,
@@ -1291,13 +1294,13 @@ export function useHomestead(onSettlement) {
   function projectText(kind, target) {
     const project = state.value?.player?.projects?.find((row) => row.kind === kind && row.target === String(target))
     if (!project) return ''
-    const minutes = Math.max(0, Math.ceil((project.finishAt - state.value.serverNow - elapsedMs.value) / 60000))
-    const remaining = t('games.homestead.workshop.projectTime', {
+    const minutes = Math.max(0, Math.ceil((project.finishAt - project.startedAt) / 60000))
+    const duration = t('games.homestead.workshop.projectTime', {
       days: Math.floor(minutes / 1440),
       hours: Math.floor((minutes % 1440) / 60),
       minutes: minutes % 60,
     })
-    return remaining + ' · ' + t('games.homestead.yard.finishAt', { date: new Date(project.finishAt).toLocaleString(locale.value) })
+    return duration + ' · ' + t('games.homestead.yard.finishAt', { date: new Date(project.finishAt).toLocaleString(locale.value) })
   }
   const research = computed(() => {
     const player = state.value?.player || {}
@@ -1916,17 +1919,20 @@ export function useHomestead(onSettlement) {
     }
     return next
   })
-  const buildDuration = (left) => (left.days ? t('games.homestead.yard.duration', left) : left.clock)
-  function buildSchedule(project, step) {
-    if (!project) {
-      if (!step) return ''
-      if (!step.planningDays) return t('games.homestead.yard.buildOnly', { build: step.buildingDays })
-      return t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
+  // 施工状态只在筹建结束或竣工时变化，不要每秒重新生成全部场地与材料清单。
+  const sitePhaseAt = computed(() => {
+    let checkpoint = Number(state.value?.serverNow) || 0
+    const now = checkpoint + elapsedMs.value
+    for (const site of state.value?.buildings || []) {
+      if (site.constructionAt > checkpoint && site.constructionAt <= now) checkpoint = site.constructionAt
+      if (site.finishAt > checkpoint && site.finishAt <= now) checkpoint = site.finishAt
     }
-    if (project.phase === 'confirming') return ''
-    const total = t('games.homestead.yard.remaining', { time: buildDuration(project.remaining) })
-    if (!project.planning) return total
-    return t('games.homestead.yard.untilBuild', { time: buildDuration(project.planning) }) + ' · ' + total
+    return checkpoint
+  })
+  function buildSchedule(step) {
+    if (!step) return ''
+    if (!step.planningDays) return t('games.homestead.yard.buildOnly', { build: step.buildingDays })
+    return t('games.homestead.yard.schedule', { plan: step.planningDays, build: step.buildingDays })
   }
   const buildingRows = computed(() =>
     (content.value?.buildings || []).map((def) => {
@@ -1937,7 +1943,7 @@ export function useHomestead(onSettlement) {
       const gap = costGap(step, coins.value, inventory.value)
       const action = def.unlockAction ? actionMap.value[def.unlockAction] : null
       const site = state.value?.buildings?.find((row) => row.code === def.code)
-      const project = site?.finishAt ? buildingProject(site, Number(state.value.serverNow) + elapsedMs.value) : null
+      const project = site?.finishAt ? buildingProject(site, sitePhaseAt.value) : null
       const phaseText = project ? t('games.homestead.yard.' + project.phase, { n: site.targetLevel }) : ''
       const finishText = project ? t('games.homestead.yard.finishAt', { date: new Date(site.finishAt).toLocaleString(locale.value) }) : ''
       return {
@@ -1954,7 +1960,11 @@ export function useHomestead(onSettlement) {
         alternate: alternateCost(step?.alternate, !project && !maxed),
         phaseText,
         finishText,
-        scheduleText: buildSchedule(project, step),
+        scheduleText: buildSchedule(step),
+        timer:
+          project && step
+            ? projectTiming(anchorAt.value, state.value.serverNow, site.finishAt, (step.planningDays + step.buildingDays) * 86400000)
+            : null,
         costText: step ? t('games.homestead.costCoins', { coins: compact(step.coins) }) : '',
         materials: step?.materials || [],
         lackText: maxed ? '' : lackTextOf(gap),
@@ -1981,7 +1991,11 @@ export function useHomestead(onSettlement) {
     const code = activeTrip.value?.region
     return code ? pickName(regionMap.value[code], locale.value) : ''
   })
-  const activeLeft = computed(() => countdownParts(Math.max(0, Number(activeTrip.value?.remainingMs) || 0) - elapsedMs.value))
+  const tripTimer = computed(() => {
+    const trip = activeTrip.value
+    if (!trip) return null
+    return projectTiming(anchorAt.value, state.value.serverNow, trip.endsAt, regionMap.value[trip.region]?.minutes * 60000)
+  })
   /** 每日余次的重置时刻:以服务端 serverNow 为锚,本地只补流逝 */
   const expResetText = computed(() => {
     const resetAt = Number(expedition.value.resetAt) || 0
@@ -2452,7 +2466,7 @@ export function useHomestead(onSettlement) {
   const offlineItemRows = computed(() =>
     (offlineInfo.value?.items || [])
       .filter((row) => Number(row.qty) > 0)
-      .map((row) => ({ code: row.code, name: itemName(row.code), qty: Number(row.qty) })),
+      .map((row) => ({ code: row.code, name: itemName(row.code), qty: Number(row.qty), extraYield: row.extraYield })),
   )
   // 经验按服务端给的「工作所属技能」逐条列;老存档只回总量时退回当前工作的技能
   const offlineXpRows = computed(() => {
@@ -2490,6 +2504,12 @@ export function useHomestead(onSettlement) {
         else ElMessage.success(message)
       }
     }
+    // 连续工作的多收直接记在顶部，避免高增产时每轮弹消息。完工收起工作条后才单独提示。
+    if (res.extraYield && !res.offline && prevSnapshot && (textMode.value || !res.player?.actionCode)) {
+      const text = extraHarvestText(res.extraYield)
+      if (textMode.value) pushTextLog({ text, tone: 'rare' })
+      else ElMessage.success(text)
+    }
     // 挂机动作的稀有挂点:服务类工作的发现随完成回执下发(见 serviceReceiptText)
     const finds = new Map()
     for (const [code, qty] of Object.entries(res.workFinds || {})) finds.set(code, (finds.get(code) || 0) + qty)
@@ -2514,7 +2534,7 @@ export function useHomestead(onSettlement) {
     anchorAt.value = snapshotAnchor(state.value && { at: anchorAt.value, serverNow: state.value.serverNow }, res.serverNow, sent, received)
     state.value = res
     prevSnapshot = res
-    progressTick.value = nowTick.value = performance.now()
+    nowTick.value = performance.now()
     // 内容表按 contentVersion 复用:服务端换了内容(扩表/调数值)就悄悄再拉一次
     if (content.value && res.contentVersion !== content.value.version) loadContent(true)
     if (!selectedSkill.value) {
@@ -2572,6 +2592,13 @@ export function useHomestead(onSettlement) {
       .filter(([, qty]) => Number(qty) > 0)
       .map(([code, qty]) => `${itemName(code)} ×${qty}`)
       .join(listSep.value)
+
+  const extraHarvestText = (yields) => t('games.homestead.preparation.extraHarvest', { items: receiptItems(yields) })
+  const extraHarvest = computed(() => {
+    const yields = state.value?.extraYield
+    if (!yields || state.value.offline) return null
+    return { text: extraHarvestText(yields), qty: Object.values(yields).reduce((sum, qty) => sum + Number(qty), 0) }
+  })
 
   /** 服务完成回执的文案:每类一句结果,中途停工再补一句原因与做成几件 */
   function serviceReceiptText(receipt) {
@@ -3201,19 +3228,20 @@ export function useHomestead(onSettlement) {
         skillPickSeq.push(['gather', 'process'].includes(group.key) ? { type: 'skill', code: row.code } : null)
       }
     }
+    const pct = workPercent(currentTimer.value, nowTick.value)
     const workRows = currentAction.value
       ? workLines({
           name: pickName(currentAction.value, locale.value),
-          progressText: remainingSec.value + 's',
-          done: Math.round(progress.value.ratio * 100),
+          progressText: t('games.homestead.village.cost', { n: perText(currentPerMs.value) }),
+          done: pct,
           total: 100,
           detail: t('games.homestead.actionMeta', { s: perText(currentPerMs.value), xp: currentXp.value }),
         })
       : serviceJob.value
         ? workLines({
             name: serviceKindText(serviceJob.value.kind) + ' · ' + serviceTargetName.value,
-            progressText: serviceRemainingSec.value + 's',
-            done: Math.round(serviceProgress.value.ratio * 100),
+            progressText: t('games.homestead.village.cost', { n: perText(serviceJob.value.perMs) }),
+            done: pct,
             total: 100,
             detail: t('games.homestead.serviceJob.meta', {
               s: perText(serviceJob.value.perMs),
@@ -3222,7 +3250,6 @@ export function useHomestead(onSettlement) {
             }),
           })
         : [t('games.homestead.textMode.idle')]
-    const pct = Math.round((currentAction.value ? progress.value.ratio : serviceProgress.value.ratio) * 100)
     // 战斗只从战斗页发起,文字模式也不列战斗动作(入口合并)
     const listedActions = actionRows.value.filter((row) => !row.battle)
     const actionTextRows = actionLines(
@@ -3606,22 +3633,15 @@ export function useHomestead(onSettlement) {
   const tick = () => {
     if (document.hidden) return
     const now = performance.now()
-    if (currentCode.value && !currentMaterialsOut.value) progressTick.value = now
     if (now - nowTick.value >= 1000) nowTick.value = now
     // 场地施工不占工作位。空闲或切到其他页也要在竣工时对账，服务端确认后才升阶。
+    if (Date.now() - syncedAt <= DUE_SYNC_GAP_MS) return
+    const timer = currentTimer.value
+    const tripDue = activeTrip.value?.endsAt <= arenaClock.value
     const siteDue = nextSiteFinish.value <= arenaClock.value
-    if ((siteDue || progress.value.due >= 1) && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
-    // 服务工作本地插值到点:拉一次把完成回执取回来(服务端才是入账方)
-    if (serviceJob.value && serviceProgress.value.remainingMs <= 0 && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
-    // 每走完一件也拉一次:逐件结果要当场显示,别攒到整批结束或下一轮 60 秒轮询
-    else if (
-      serviceJob.value &&
-      serviceProgress.value.done > (Number(serviceJob.value.done) || 0) &&
-      Date.now() - syncedAt > DUE_SYNC_GAP_MS
-    )
-      refreshState()
+    if (siteDue || tripDue || (timer && now >= timer.start + timer.unit)) refreshState()
     // 队头是排队战斗:战斗瞬时结算,队头还在就马上对账,把填的场次连续打完(休养中先不催)
-    else if (queueRows.value[0]?.battle && !campaignResting.value && Date.now() - syncedAt > DUE_SYNC_GAP_MS) refreshState()
+    else if (queueRows.value[0]?.battle && !campaignResting.value) refreshState()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()
@@ -3757,22 +3777,16 @@ export function useHomestead(onSettlement) {
     activeSkill,
     currentIcon,
     perText,
-    pad2,
     currentPerMs,
     currentXp,
     currentYieldText,
+    extraHarvest,
     currentMaterialsOut,
     currentRunsText,
-    remainingSec,
-    /** 进度相位锚点:小院首页用它当 CSS 动画的重新对账标记(每次快照同步换一次) */
-    anchorAt,
-    progressStyle,
+    currentTimer,
     serviceJob,
     serviceTargetName,
     serviceKindText,
-    serviceProgress,
-    serviceProgressStyle,
-    serviceRemainingSec,
     serviceRunRows,
     serviceRunText,
     serviceEtaText,
@@ -3780,7 +3794,6 @@ export function useHomestead(onSettlement) {
     buffRows,
     actionRows,
     idleChoices,
-    progress,
     inventory,
     market,
     marketBonusPercent,
@@ -3829,7 +3842,7 @@ export function useHomestead(onSettlement) {
     expedition,
     activeTrip,
     activeRegionName,
-    activeLeft,
+    tripTimer,
     expResetText,
     questInfo,
     questResetText,

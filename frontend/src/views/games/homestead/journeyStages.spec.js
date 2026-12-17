@@ -34,8 +34,9 @@ function start() {
           yields: [material('TIMBER', 1), material('PINE_TWIG', 1), material('MULBERRY_BRANCH', 1)],
         },
         { ...action('G2_FARM_T1_ALL', '', [], 'FARM'), yields: [material('BEAN', 1), material('PEA', 1)] },
-        action('twig', 'PINE_TWIG', [], 'WOOD'),
-        action('beans', 'BEAN', [], 'FARM'),
+        { ...action('wood', 'TIMBER', [], 'WOOD'), yields: [material('TIMBER', 4)] },
+        { ...action('twig', 'PINE_TWIG', [], 'WOOD'), yields: [material('PINE_TWIG', 8)] },
+        { ...action('beans', 'BEAN', [], 'FARM'), yields: [material('BEAN', 4)] },
         action('peas', 'PEA', [], 'FARM'),
         { ...action('P2_FOOD_T1_PREP', 'FLOUR', [material('BEAN', 2)]), yields: [material('FLOUR', 4)] },
         action('P2_FOOD_T1_FINISH_1', 'BREAD', [material('FLOUR', 2), material('PEA', 1)]),
@@ -58,17 +59,17 @@ function next(state) {
     .find((goal) => !goal.done && !goal.optional)
 }
 describe('从存档接续历程', () => {
-  it('两样全缺先去同采，够了直达木作，缺钱改去交易', () => {
+  it('两样全缺按最低产量依次定向采集，够了直达木作，缺钱改去交易', () => {
     const state = start()
-    expect(next(state).next).toMatchObject({ code: 'G2_WOOD_T1_ALL', runs: 20 })
+    expect(next(state).next).toMatchObject({ code: 'wood', runs: 5 })
     state.inventory.TIMBER = 20
-    expect(next(state).next.code).toBe('twig')
+    expect(next(state).next).toMatchObject({ code: 'twig', runs: 2 })
     state.inventory.PINE_TWIG = 10
     expect(next(state)).toMatchObject({ craft: 'CRAFT', tool: 'T_WOOD' })
     state.coins = 20
     expect(next(state).next).toMatchObject({ name: 'trade', pane: 'TRADE', gap: 40 })
   })
-  it('开工后可直接首战，选做备饭从田作同采到灶台两道工序', () => {
+  it('开工后可直接首战，选做备饭从田作定向采集到灶台两道工序', () => {
     const state = start()
     state.toolRows[0].tier = 1
     expect(next(state)).toMatchObject({ name: 'equip', hand: true })
@@ -78,7 +79,7 @@ describe('从存档接续历程', () => {
     const meal = () => journeyStages(state)[1].goals[1]
     expect(next(state).name).toBe('fight')
     expect(meal().optional).toBe(true)
-    expect(meal()).toMatchObject({ code: 'G2_FARM_T1_ALL', runs: 2 })
+    expect(meal()).toMatchObject({ code: 'beans', runs: 1 })
     state.inventory.BEAN = 2
     expect(meal().code).toBe('peas')
     state.inventory.PEA = 1
