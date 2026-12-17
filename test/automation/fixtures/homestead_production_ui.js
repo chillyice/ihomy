@@ -24,6 +24,15 @@ const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': z
 Object.assign(window, { fixture: state, fixtureCalls: calls, fixtureLocale: i18n.global.locale })
 const itemMap = Object.fromEntries([...data.materials, ...data.items].map((item) => [item.item || item.code, item]))
 const name = (code) => (i18n.global.locale.value === 'en' ? itemMap[code]?.nameEn : itemMap[code]?.name) || (code.startsWith('ESSENCE_') ? '精华' : code)
+function rareRowsFor(action) {
+  return (data.discoveries?.[action.code] || [])
+    .filter((row) => !row.item.startsWith('ESSENCE_'))
+    .map((row) => {
+      const ppm = Math.max(1, Math.min(1_000_000, Math.round((10000 / row.points) * 1_000_000)))
+      const percent = Math.min(100, Math.round((ppm / 10000) * 10000) / 10000)
+      return { item: row.item, name: name(row.item), percent, text: name(row.item) + ' ×' + row.qty }
+    })
+}
 function gatherRows() {
   return data.actions.filter((row) => row.skill === state.skill).map((action) => {
     const scene = data.zones.find((zone) => action.code === 'G2_' + zone.skill + '_T' + zone.tier + '_ALL')
@@ -32,7 +41,7 @@ function gatherRows() {
       ...action, state: action.level > state.level ? 'LOCKED' : 'READY', currentLevel: state.level, per: action.seconds,
       name: i18n.global.locale.value === 'en' ? action.name_en : action.name,
       inputs: [], outputs, poolRows: scene ? outputs.map((out) => ({ ...out, percent: 33.3 })) : [],
-      zone: !!scene, gatherAll: !!scene, zoneTier: scene?.tier, rareRows: [],
+      zone: !!scene, gatherAll: !!scene, zoneTier: scene?.tier, rareRows: rareRowsFor(action),
       essenceRows: [{ item: 'ESSENCE_' + action.skill, name: '精华', ppm: 833, percent: 0.0833 }],
     }
   })

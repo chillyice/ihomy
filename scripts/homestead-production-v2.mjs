@@ -194,6 +194,8 @@ function buildGathering(skill, tier) {
   const [names, namesEn] = namePair(materialNames[skill][tier - 1])
   const prior = oldJobs.filter((job) => job.skill === skill && job.level === level && !(job.inputs?.length))
   assert.deepEqual(new Set(ids), new Set(prior.flatMap((job) => job.yields.map((out) => out.item))))
+  // 同阶三种素材同价，三张开工用品配方(2/1/1、1/2/1、1/1/2)成本才对等；取原三价的中间价
+  const materialPrice = ids.map((legacyItem) => oldItems.get(legacyItem).sell_price).sort((a, b) => a - b)[1]
   const prefix = `G2_${skill}_T${tier}`
   const [mainName, mainEn, auxName, auxEn] = gatherNames[skill]
   const group = ids.map((legacyItem, index) => {
@@ -205,7 +207,9 @@ function buildGathering(skill, tier) {
     materials.push({ item, legacyItem, skill, tier, line, name: names[index], nameEn: namesEn[index] })
     if (item !== legacyItem) {
       items.push({ code: item, name: names[index], name_en: namesEn[index], category: 'MATERIAL',
-        sell_price: previous.sell_price, min_level: level })
+        sell_price: materialPrice, min_level: level })
+    } else {
+      assert.equal(previous.sell_price, materialPrice, `${skill} T${tier} ${item} 素材价格应与同阶一致`)
     }
     recipe(action, skill, names[index], namesEn[index], tier, [], item)
     const rareRewards = new Map()
@@ -239,14 +243,24 @@ function buildGathering(skill, tier) {
 
 function buildGatheringMastery(skill) {
   const tier = levels.length
-  const source = `G2_${skill}_T${tier}_MAIN`
   const mainItem = rawCode(skill, tier, 0)
+  const essence = `ESSENCE_${skill}`
   for (const prior of oldJobs.filter((job) => job.skill === skill && job.level > levels.at(-1))) {
     const code = `G2_${skill}_M${prior.level}`
+    const seconds = prior.seconds
     actions.push({ code, skill, name: prior.name, name_en: prior.name_en, level: prior.level,
-      seconds: prior.seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, true)] })
+      seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, true)] })
     legacyGather[prior.code] = code
-    discoveries[code] = discoveries[source]
+    // 精修沿用旧动作自己的 300 小时稀有与精华，不能照抄九阶表
+    const rareRewards = new Map()
+    for (const rare of [...(prior.rares ?? []), ...(prior.rare ? [prior.rare] : [])]) {
+      const hours = rare.expectedHours ?? oldItems.get(rare.item)?.expected_hours
+      if (hours > 0) {
+        rareRewards.set(rare.item, { item: rare.item, points: Math.ceil(hours * 3600 / seconds) * 10000, qty: rare.qty })
+      }
+    }
+    rareRewards.set(essence, { item: essence, points: Math.ceil(essenceHours[tier - 1] * 3600 / seconds) * 10000, qty: 1 })
+    discoveries[code] = [...rareRewards.values()]
   }
 }
 

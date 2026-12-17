@@ -3280,7 +3280,7 @@
       "name": "兔绒",
       "name_en": "Rabbit Down",
       "category": "MATERIAL",
-      "sell_price": 9,
+      "sell_price": 7,
       "min_level": 1
     },
     {
@@ -3430,7 +3430,7 @@
       "name": "甜菜",
       "name_en": "Sugar Beet",
       "category": "MATERIAL",
-      "sell_price": 2,
+      "sell_price": 3,
       "min_level": 1
     },
     {
@@ -3556,7 +3556,7 @@
       "name": "杨木",
       "name_en": "Poplar Wood",
       "category": "MATERIAL",
-      "sell_price": 7,
+      "sell_price": 10,
       "min_level": 13
     },
     {
@@ -3606,7 +3606,7 @@
       "name": "黄铜矿",
       "name_en": "Yellow Copper Ore",
       "category": "MATERIAL",
-      "sell_price": 7,
+      "sell_price": 10,
       "min_level": 13
     },
     {
@@ -3664,7 +3664,7 @@
       "name": "山羊乳",
       "name_en": "Goat Milk",
       "category": "MATERIAL",
-      "sell_price": 22,
+      "sell_price": 27,
       "min_level": 13
     },
     {
@@ -3730,7 +3730,7 @@
       "name": "野茴香",
       "name_en": "Wild Fennel",
       "category": "MATERIAL",
-      "sell_price": 32,
+      "sell_price": 10,
       "min_level": 13
     },
     {
@@ -3940,7 +3940,7 @@
       "name": "细杉木",
       "name_en": "Fine Fir",
       "category": "MATERIAL",
-      "sell_price": 23,
+      "sell_price": 35,
       "min_level": 25
     },
     {
@@ -3990,7 +3990,7 @@
       "name": "褐铁矿",
       "name_en": "Brown Iron Ore",
       "category": "MATERIAL",
-      "sell_price": 46,
+      "sell_price": 35,
       "min_level": 25
     },
     {
@@ -4040,7 +4040,7 @@
       "name": "鹅绒",
       "name_en": "Goose Down",
       "category": "MATERIAL",
-      "sell_price": 107,
+      "sell_price": 90,
       "min_level": 25
     },
     {
@@ -4106,7 +4106,7 @@
       "name": "草果",
       "name_en": "Black Cardamom",
       "category": "MATERIAL",
-      "sell_price": 107,
+      "sell_price": 35,
       "min_level": 25
     },
     {
@@ -4198,7 +4198,7 @@
       "name": "胭脂米",
       "name_en": "Red Rice",
       "category": "MATERIAL",
-      "sell_price": 23,
+      "sell_price": 35,
       "min_level": 25
     },
     {
@@ -4324,7 +4324,7 @@
       "name": "白蜡木",
       "name_en": "White Ash",
       "category": "MATERIAL",
-      "sell_price": 133,
+      "sell_price": 98,
       "min_level": 37
     },
     {
@@ -4374,7 +4374,7 @@
       "name": "锰矿",
       "name_en": "Manganese Ore",
       "category": "MATERIAL",
-      "sell_price": 64,
+      "sell_price": 98,
       "min_level": 37
     },
     {
@@ -4382,7 +4382,7 @@
       "name": "玉砂",
       "name_en": "Jade Grit",
       "category": "MATERIAL",
-      "sell_price": 133,
+      "sell_price": 98,
       "min_level": 37
     },
     {
@@ -4440,7 +4440,7 @@
       "name": "水牛乳脂",
       "name_en": "Buffalo Milk Fat",
       "category": "MATERIAL",
-      "sell_price": 295,
+      "sell_price": 246,
       "min_level": 37
     },
     {
@@ -4800,7 +4800,7 @@
       "name": "羊驼绒",
       "name_en": "Alpaca Down",
       "category": "MATERIAL",
-      "sell_price": 785,
+      "sell_price": 651,
       "min_level": 50
     },
     {
@@ -4858,7 +4858,7 @@
       "name": "紫苏叶",
       "name_en": "Perilla Leaf",
       "category": "MATERIAL",
-      "sell_price": 785,
+      "sell_price": 259,
       "min_level": 50
     },
     {
@@ -4958,7 +4958,7 @@
       "name": "山葡萄",
       "name_en": "Wild Grape",
       "category": "MATERIAL",
-      "sell_price": 175,
+      "sell_price": 259,
       "min_level": 50
     },
     {
@@ -5100,7 +5100,7 @@
       "name": "山榉木",
       "name_en": "Mountain Beech",
       "category": "MATERIAL",
-      "sell_price": 426,
+      "sell_price": 639,
       "min_level": 62
     },
     {
@@ -5292,7 +5292,7 @@
       "name": "霜蚌",
       "name_en": "Frost Mussel",
       "category": "MATERIAL",
-      "sell_price": 852,
+      "sell_price": 639,
       "min_level": 62
     },
     {
@@ -5476,7 +5476,7 @@
       "name": "阴沉木",
       "name_en": "Sunken Wood",
       "category": "MATERIAL",
-      "sell_price": 1014,
+      "sell_price": 1521,
       "min_level": 75
     },
     {
@@ -5534,7 +5534,7 @@
       "name": "黑纹玉",
       "name_en": "Black Vein Jade",
       "category": "MATERIAL",
-      "sell_price": 1014,
+      "sell_price": 1521,
       "min_level": 75
     },
     {
@@ -5584,7 +5584,7 @@
       "name": "春鹿绒",
       "name_en": "Spring Deer Down",
       "category": "MATERIAL",
-      "sell_price": 4562,
+      "sell_price": 3790,
       "min_level": 75
     },
     {
@@ -5642,7 +5642,7 @@
       "name": "青葛丝",
       "name_en": "Green Kudzu",
       "category": "MATERIAL",
-      "sell_price": 4562,
+      "sell_price": 1521,
       "min_level": 75
     },
     {
@@ -5750,7 +5750,7 @@
       "name": "蜜枣",
       "name_en": "Honey Jujube",
       "category": "MATERIAL",
-      "sell_price": 1014,
+      "sell_price": 1521,
       "min_level": 75
     },
     {
@@ -5950,7 +5950,7 @@
       "name": "星铁矿",
       "name_en": "Star Iron Ore",
       "category": "MATERIAL",
-      "sell_price": 2380,
+      "sell_price": 3570,
       "min_level": 88
     },
     {
@@ -6000,7 +6000,7 @@
       "name": "雪狐绒",
       "name_en": "Snow Fox Down",
       "category": "MATERIAL",
-      "sell_price": 10669,
+      "sell_price": 8863,
       "min_level": 88
     },
     {
@@ -6108,7 +6108,7 @@
       "name": "旋壳螺",
       "name_en": "Whorl Snail",
       "category": "MATERIAL",
-      "sell_price": 2380,
+      "sell_price": 3570,
       "min_level": 88
     },
     {
@@ -6116,7 +6116,7 @@
       "name": "深湖油鱼",
       "name_en": "Lake Oilfish",
       "category": "MATERIAL",
-      "sell_price": 4760,
+      "sell_price": 3570,
       "min_level": 88
     },
     {
@@ -6166,7 +6166,7 @@
       "name": "雪梨",
       "name_en": "Snow Pear",
       "category": "MATERIAL",
-      "sell_price": 2380,
+      "sell_price": 3570,
       "min_level": 88
     },
     {
@@ -6408,7 +6408,7 @@
       "name": "麟绒",
       "name_en": "Qilin Down",
       "category": "MATERIAL",
-      "sell_price": 23787,
+      "sell_price": 19811,
       "min_level": 100
     },
     {
@@ -22730,204 +22730,264 @@
     "G2_WOOD_M120": [
       {
         "item": "PINE_RESIN",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "DRAGON_AMBER",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "MILLENNIUM_EBONY",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_WOOD",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_WOOD_M140": [
       {
         "item": "PINE_RESIN",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "DRAGON_AMBER",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "MILLENNIUM_EBONY",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_WOOD",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ],
     "G2_STONE_M120": [
       {
         "item": "AGATE",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "STAR_DUST",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "SKY_PATCH_STONE",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_STONE",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_STONE_M140": [
       {
         "item": "AGATE",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "STAR_DUST",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "SKY_PATCH_STONE",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_STONE",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ],
     "G2_RANCH_M120": [
       {
         "item": "AMBER",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "GOLDEN_EGG",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "QILIN_HORN_HEART",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_RANCH",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_RANCH_M140": [
       {
         "item": "AMBER",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "GOLDEN_EGG",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "QILIN_HORN_HEART",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_RANCH",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ],
     "G2_FORAGE_M120": [
       {
         "item": "FOUR_LEAF",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "JADE_LOTUS",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "NINE_LEAF_GANODERMA",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FORAGE",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_FORAGE_M140": [
       {
         "item": "FOUR_LEAF",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "JADE_LOTUS",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "NINE_LEAF_GANODERMA",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FORAGE",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ],
     "G2_FISHING_M120": [
       {
         "item": "PEARL",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "NIGHT_PEARL",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "DRAGON_SINEW",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FISHING",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_FISHING_M140": [
       {
         "item": "PEARL",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "NIGHT_PEARL",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "DRAGON_SINEW",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FISHING",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ],
     "G2_FARM_M120": [
       {
         "item": "OLD_COIN",
-        "points": 2000000,
+        "points": 1640000,
         "qty": 1
       },
       {
         "item": "FIVE_COLOR_COTTON",
-        "points": 12000000,
+        "points": 9820000,
+        "qty": 1
+      },
+      {
+        "item": "AUSPICIOUS_GRAIN",
+        "points": 245460000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FARM",
-        "points": 300000,
+        "points": 250000,
         "qty": 1
       }
     ],
     "G2_FARM_M140": [
       {
         "item": "OLD_COIN",
-        "points": 2000000,
+        "points": 1390000,
         "qty": 1
       },
       {
         "item": "FIVE_COLOR_COTTON",
-        "points": 12000000,
+        "points": 8310000,
+        "qty": 1
+      },
+      {
+        "item": "AUSPICIOUS_GRAIN",
+        "points": 207700000,
         "qty": 1
       },
       {
         "item": "ESSENCE_FARM",
-        "points": 300000,
+        "points": 210000,
         "qty": 1
       }
     ]

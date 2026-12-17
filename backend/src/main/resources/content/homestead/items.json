@@ -279,7 +279,7 @@
       "name": "松枝",
       "name_en": "Pine Twig",
       "category": "MATERIAL",
-      "sell_price": 2
+      "sell_price": 3
     },
     {
       "code": "DRY_WOOD",
@@ -300,14 +300,14 @@
       "name": "香樟木",
       "name_en": "Camphor Wood",
       "category": "MATERIAL",
-      "sell_price": 64
+      "sell_price": 98
     },
     {
       "code": "REDWOOD",
       "name": "红杉木",
       "name_en": "Redwood",
       "category": "MATERIAL",
-      "sell_price": 175
+      "sell_price": 259
     },
     {
       "code": "SUNKEN_WOOD",
@@ -328,14 +328,14 @@
       "name": "乌木",
       "name_en": "Black Ebony",
       "category": "MATERIAL",
-      "sell_price": 2380
+      "sell_price": 3570
     },
     {
       "code": "IRON_BIRCH",
       "name": "铁桦木",
       "name_en": "Iron Birch",
       "category": "MATERIAL",
-      "sell_price": 5302
+      "sell_price": 7952
     },
     {
       "code": "PINE_RESIN",
@@ -501,35 +501,35 @@
       "name": "溪鱼",
       "name_en": "Stream Fish",
       "category": "MATERIAL",
-      "sell_price": 4
+      "sell_price": 3
     },
     {
       "code": "RIVER_SHRIMP",
       "name": "河虾",
       "name_en": "River Shrimp",
       "category": "MATERIAL",
-      "sell_price": 14
+      "sell_price": 10
     },
     {
       "code": "ROCK_FISH",
       "name": "石斑",
       "name_en": "Rock Fish",
       "category": "MATERIAL",
-      "sell_price": 46
+      "sell_price": 35
     },
     {
       "code": "SILVER_FISH",
       "name": "银鳞鱼",
       "name_en": "Silver Fish",
       "category": "MATERIAL",
-      "sell_price": 133
+      "sell_price": 98
     },
     {
       "code": "STURGEON",
       "name": "鲟鱼",
       "name_en": "Sturgeon",
       "category": "MATERIAL",
-      "sell_price": 351
+      "sell_price": 259
     },
     {
       "code": "KOI",
@@ -543,7 +543,7 @@
       "name": "鳗鲡",
       "name_en": "Eel",
       "category": "MATERIAL",
-      "sell_price": 2028
+      "sell_price": 1521
     },
     {
       "code": "SHARK",
@@ -557,7 +557,7 @@
       "name": "龙鱼",
       "name_en": "Dragon Fish",
       "category": "MATERIAL",
-      "sell_price": 10603
+      "sell_price": 7952
     },
     {
       "code": "PEARL",
@@ -612,21 +612,21 @@
       "name": "卵石",
       "name_en": "Pebble",
       "category": "MATERIAL",
-      "sell_price": 2
+      "sell_price": 3
     },
     {
       "code": "BLUESTONE",
       "name": "青石",
       "name_en": "Bluestone",
       "category": "MATERIAL",
-      "sell_price": 23
+      "sell_price": 35
     },
     {
       "code": "WHETSTONE",
       "name": "磨石",
       "name_en": "Whetstone",
       "category": "MATERIAL",
-      "sell_price": 14
+      "sell_price": 10
     },
     {
       "code": "INKSTONE",
@@ -647,28 +647,28 @@
       "name": "石英",
       "name_en": "Quartz",
       "category": "MATERIAL",
-      "sell_price": 351
+      "sell_price": 259
     },
     {
       "code": "INK_JADE",
       "name": "墨玉",
       "name_en": "Ink Jade",
       "category": "MATERIAL",
-      "sell_price": 852
+      "sell_price": 639
     },
     {
       "code": "METEOR_IRON",
       "name": "陨铁",
       "name_en": "Meteor Iron",
       "category": "MATERIAL",
-      "sell_price": 2028
+      "sell_price": 1521
     },
     {
       "code": "STAR_CORE_STONE",
       "name": "星髓石",
       "name_en": "Star Core Stone",
       "category": "MATERIAL",
-      "sell_price": 4760
+      "sell_price": 3570
     },
     {
       "code": "AGATE",
@@ -723,7 +723,7 @@
       "name": "鲜奶",
       "name_en": "Fresh Milk",
       "category": "MATERIAL",
-      "sell_price": 6
+      "sell_price": 7
     },
     {
       "code": "EGG",
@@ -737,7 +737,7 @@
       "name": "羊毛",
       "name_en": "Wool",
       "category": "MATERIAL",
-      "sell_price": 32
+      "sell_price": 27
     },
     {
       "code": "CREAM",
@@ -758,7 +758,7 @@
       "name": "驼绒",
       "name_en": "Camel Wool",
       "category": "MATERIAL",
-      "sell_price": 1903
+      "sell_price": 1576
     },
     {
       "code": "MUSK",
@@ -834,63 +834,63 @@
       "name": "豆子",
       "name_en": "Bean",
       "category": "MATERIAL",
-      "sell_price": 4
+      "sell_price": 3
     },
     {
       "code": "WHEAT",
       "name": "麦子",
       "name_en": "Wheat",
       "category": "MATERIAL",
-      "sell_price": 14
+      "sell_price": 10
     },
     {
       "code": "MILLET",
       "name": "小米",
       "name_en": "Millet",
       "category": "MATERIAL",
-      "sell_price": 46
+      "sell_price": 35
     },
     {
       "code": "BARLEY",
       "name": "大麦",
       "name_en": "Barley",
       "category": "MATERIAL",
-      "sell_price": 133
+      "sell_price": 98
     },
     {
       "code": "BUCKWHEAT",
       "name": "荞麦",
       "name_en": "Buckwheat",
       "category": "MATERIAL",
-      "sell_price": 351
+      "sell_price": 259
     },
     {
       "code": "RICE",
       "name": "稻米",
       "name_en": "Rice",
       "category": "MATERIAL",
-      "sell_price": 852
+      "sell_price": 639
     },
     {
       "code": "SESAME",
       "name": "芝麻",
       "name_en": "Sesame",
       "category": "MATERIAL",
-      "sell_price": 2028
+      "sell_price": 1521
     },
     {
       "code": "BLACK_SESAME",
       "name": "黑芝麻",
       "name_en": "Black sesame",
       "category": "MATERIAL",
-      "sell_price": 4760
+      "sell_price": 3570
     },
     {
       "code": "IMMORTAL_PEACH",
       "name": "仙桃",
       "name_en": "Immortal Peach",
       "category": "MATERIAL",
-      "sell_price": 5302
+      "sell_price": 7952
     },
     {
       "code": "OLD_COIN",
@@ -2573,7 +2573,7 @@
       "name": "绵羊奶",
       "name_en": "Ewe's milk",
       "category": "MATERIAL",
-      "sell_price": 72
+      "sell_price": 90
     },
     {
       "code": "DUCK_EGG",
@@ -2587,7 +2587,7 @@
       "name": "钨矿",
       "name_en": "Tungsten ore",
       "category": "MATERIAL",
-      "sell_price": 10603
+      "sell_price": 7952
     },
     {
       "code": "CLOUDBERRY",
@@ -2601,7 +2601,7 @@
       "name": "亚麻",
       "name_en": "Flax",
       "category": "MATERIAL",
-      "sell_price": 9
+      "sell_price": 3
     },
     {
       "code": "SILK_LEAF",
@@ -2622,14 +2622,14 @@
       "name": "小径原木",
       "name_en": "Small timber",
       "category": "MATERIAL",
-      "sell_price": 4
+      "sell_price": 3
     },
     {
       "code": "IRON_ORE",
       "name": "铁矿石",
       "name_en": "Iron ore",
       "category": "MATERIAL",
-      "sell_price": 4
+      "sell_price": 3
     },
     {
       "code": "COAL",
@@ -4211,14 +4211,14 @@
       "name": "柳条",
       "name_en": "willow",
       "category": "MATERIAL",
-      "sell_price": 14
+      "sell_price": 10
     },
     {
       "code": "BAMBOO",
       "name": "青竹",
       "name_en": "bamboo",
       "category": "MATERIAL",
-      "sell_price": 46
+      "sell_price": 35
     },
     {
       "code": "RATTAN",
@@ -4232,49 +4232,49 @@
       "name": "榆木",
       "name_en": "elm",
       "category": "MATERIAL",
-      "sell_price": 351
+      "sell_price": 259
     },
     {
       "code": "FIR",
       "name": "杉木",
       "name_en": "fir",
       "category": "MATERIAL",
-      "sell_price": 852
+      "sell_price": 639
     },
     {
       "code": "BOXWOOD",
       "name": "黄杨木",
       "name_en": "boxwood",
       "category": "MATERIAL",
-      "sell_price": 2028
+      "sell_price": 1521
     },
     {
       "code": "LACQUER_WOOD",
       "name": "漆木",
       "name_en": "lacquer wood",
       "category": "MATERIAL",
-      "sell_price": 4760
+      "sell_price": 3570
     },
     {
       "code": "ROSEWOOD",
       "name": "花梨木",
       "name_en": "rosewood",
       "category": "MATERIAL",
-      "sell_price": 10603
+      "sell_price": 7952
     },
     {
       "code": "RAMIE",
       "name": "苎麻",
       "name_en": "ramie",
       "category": "MATERIAL",
-      "sell_price": 295
+      "sell_price": 98
     },
     {
       "code": "KUDZU",
       "name": "葛藤",
       "name_en": "kudzu",
       "category": "MATERIAL",
-      "sell_price": 1903
+      "sell_price": 639
     },
     {
       "code": "WILD_COCOON",
@@ -4288,63 +4288,63 @@
       "name": "木棉絮",
       "name_en": "kapok",
       "category": "MATERIAL",
-      "sell_price": 10669
+      "sell_price": 3570
     },
     {
       "code": "LOTUS_FIBER",
       "name": "藕丝",
       "name_en": "lotus fiber",
       "category": "MATERIAL",
-      "sell_price": 23787
+      "sell_price": 7952
     },
     {
       "code": "POND_SNAIL",
       "name": "田螺",
       "name_en": "pond snail",
       "category": "MATERIAL",
-      "sell_price": 2
+      "sell_price": 3
     },
     {
       "code": "RIVER_CLAM",
       "name": "河蚬",
       "name_en": "river clam",
       "category": "MATERIAL",
-      "sell_price": 7
+      "sell_price": 10
     },
     {
       "code": "CRAYFISH",
       "name": "溪螯虾",
       "name_en": "crayfish",
       "category": "MATERIAL",
-      "sell_price": 23
+      "sell_price": 35
     },
     {
       "code": "RIVER_CRAB",
       "name": "河蟹",
       "name_en": "river crab",
       "category": "MATERIAL",
-      "sell_price": 64
+      "sell_price": 98
     },
     {
       "code": "LAKE_PRAWN",
       "name": "湖虾",
       "name_en": "lake prawn",
       "category": "MATERIAL",
-      "sell_price": 175
+      "sell_price": 259
     },
     {
       "code": "WHITEBAIT",
       "name": "冰鱼",
       "name_en": "whitebait",
       "category": "MATERIAL",
-      "sell_price": 426
+      "sell_price": 639
     },
     {
       "code": "MUSSEL",
       "name": "贻贝",
       "name_en": "mussel",
       "category": "MATERIAL",
-      "sell_price": 1014
+      "sell_price": 1521
     },
     {
       "code": "SQUID",
@@ -4358,7 +4358,7 @@
       "name": "珊瑚蟹",
       "name_en": "coral crab",
       "category": "MATERIAL",
-      "sell_price": 5302
+      "sell_price": 7952
     },
     {
       "code": "CLAY",
@@ -4372,14 +4372,14 @@
       "name": "铜矿",
       "name_en": "copper ore",
       "category": "MATERIAL",
-      "sell_price": 175
+      "sell_price": 259
     },
     {
       "code": "TIN_ORE",
       "name": "锡矿",
       "name_en": "tin ore",
       "category": "MATERIAL",
-      "sell_price": 426
+      "sell_price": 639
     },
     {
       "code": "EMERY",
@@ -4400,7 +4400,7 @@
       "name": "水晶砂",
       "name_en": "crystal sand",
       "category": "MATERIAL",
-      "sell_price": 5302
+      "sell_price": 7952
     },
     {
       "code": "GOOSE_EGG",
@@ -4414,42 +4414,42 @@
       "name": "水牛乳",
       "name_en": "buffalo milk",
       "category": "MATERIAL",
-      "sell_price": 197
+      "sell_price": 246
     },
     {
       "code": "YAK_MILK",
       "name": "牦牛乳",
       "name_en": "yak milk",
       "category": "MATERIAL",
-      "sell_price": 518
+      "sell_price": 651
     },
     {
       "code": "CAMEL_MILK",
       "name": "驼乳",
       "name_en": "camel milk",
       "category": "MATERIAL",
-      "sell_price": 1264
+      "sell_price": 1576
     },
     {
       "code": "DEER_MILK",
       "name": "鹿乳",
       "name_en": "deer milk",
       "category": "MATERIAL",
-      "sell_price": 3041
+      "sell_price": 3790
     },
     {
       "code": "MARE_MILK",
       "name": "马乳",
       "name_en": "mare milk",
       "category": "MATERIAL",
-      "sell_price": 7099
+      "sell_price": 8863
     },
     {
       "code": "QILIN_MILK",
       "name": "麟乳",
       "name_en": "qilin milk",
       "category": "MATERIAL",
-      "sell_price": 15905
+      "sell_price": 19811
     },
     {
       "code": "SCALLION",
@@ -4463,7 +4463,7 @@
       "name": "酒花",
       "name_en": "hops",
       "category": "MATERIAL",
-      "sell_price": 7
+      "sell_price": 10
     },
     {
       "code": "GINGER",
@@ -4477,7 +4477,7 @@
       "name": "青梅",
       "name_en": "plum",
       "category": "MATERIAL",
-      "sell_price": 64
+      "sell_price": 98
     },
     {
       "code": "PERILLA",
@@ -4491,7 +4491,7 @@
       "name": "赤豆",
       "name_en": "red bean",
       "category": "MATERIAL",
-      "sell_price": 426
+      "sell_price": 639
     },
     {
       "code": "LOTUS_SEED",
@@ -4512,7 +4512,7 @@
       "name": "寒地稻",
       "name_en": "cold rice",
       "category": "MATERIAL",
-      "sell_price": 10603
+      "sell_price": 7952
     },
     {
       "code": "FIELD_WRAP",

@@ -10548,6 +10548,23 @@ public class HomesteadService {
         // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
         view.put("rare", rares.isEmpty() ? null : rares.get(0));
         view.put("rares", rares);
+        // 生产版采集的稀有物挂在 discoveries 里(不分走旧 rares,避免与旧引擎重复掷点)
+        List<Map<String, Object>> discoveries = new ArrayList<>();
+        if (content.production() != null) {
+            long seconds = Math.max(1L, def.seconds());
+            for (var reward : content.production().discoveries(def.code())) {
+                if (reward.item().startsWith("ESSENCE_") || reward.points() <= 0 || reward.qty() <= 0) continue;
+                double perAction = (double) HomesteadProductionCatalog.DISCOVERY_POINTS_PER_ACTION / reward.points();
+                Map<String, Object> rare = new LinkedHashMap<>();
+                rare.put("item", reward.item());
+                rare.put("qty", reward.qty());
+                rare.put("chanceBp", 0);
+                rare.put("chancePpm", Math.max(1L, Math.min(1_000_000L, Math.round(perAction * 1_000_000d))));
+                rare.put("expectedHours", Math.round(perAction * seconds / 36.0) / 100.0);
+                discoveries.add(rare);
+            }
+        }
+        view.put("discoveries", discoveries);
         // 技能精华:每条动作按「技能 × 动作档位」下发单次 ppm,前端按 ESSENCE 加成折成百分比展示
         String essenceCode = def.skill() == null ? null : content.essenceItem(def.skill());
         if (essenceCode == null) {

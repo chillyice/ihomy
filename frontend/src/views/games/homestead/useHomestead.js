@@ -336,6 +336,10 @@ export function useHomestead(onSettlement) {
   const skillRows = computed(() => (content.value?.production ? skills.value.filter((row) => !retiredSkills.has(row.code)) : skills.value))
 
   const currentAction = computed(() => (currentCode.value ? actionMap.value[currentCode.value] || null : null))
+  const currentSkillKind = computed(() => {
+    const def = skillMap.value[currentAction.value?.skill]
+    return def?.kind || (currentAction.value?.battle ? 'COMBAT' : '')
+  })
   const currentTool = computed(() => toolOf(currentAction.value))
   const currentTier = computed(() => (currentTool.value ? tierByTool.value[currentTool.value.code] || 0 : 0))
   const workingSkill = computed(() => currentAction.value?.skill || '')
@@ -379,7 +383,7 @@ export function useHomestead(onSettlement) {
     if (guaranteed) return 100
     const percent = Number(rare?.chancePpm) > 0 ? Number(rare.chancePpm) / 10000 : (Number(rare?.chanceBp) || 0) / 100
     const scaled = (percent * (10000 + Math.max(0, Number(rareBp) || 0))) / 10000
-    return Math.min(100, Math.round(scaled * 100) / 100)
+    return Math.min(100, Math.round(scaled * 10000) / 10000)
   }
 
   /** 稀有引子(RARE_GUARANTEE)是否覆盖这门技能:target 可以是 ALL / 技能码 / 技能类别 */
@@ -568,6 +572,8 @@ export function useHomestead(onSettlement) {
         item: buff.item,
         name: itemName(buff.item),
         kind: buff.kind,
+        target: buff.target,
+        expireAt: buff.expireAt,
         bp: Number(buff.bp) || 0,
         leftText: t('games.homestead.buffLeft', {
           m: left.minutes,
@@ -598,7 +604,7 @@ export function useHomestead(onSettlement) {
       const state_ = stateOfAction(def)
       const tool = toolOf(def)
       const tier = tool ? tierByTool.value[tool.code] || 0 : 0
-      const rares = def.rares || (def.rare ? [def.rare] : [])
+      const rares = [...(def.rares || (def.rare ? [def.rare] : [])), ...(def.discoveries || [])]
       let tagText = ''
       if (state_ === 'LOCKED') tagText = t('games.homestead.actionLocked', { n: def.level })
       else if (state_ === 'BUILDING') {
@@ -640,6 +646,7 @@ export function useHomestead(onSettlement) {
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
         rareRows: rares.map((rare) => ({
           item: rare.item,
+          name: itemName(rare.item),
           // 稀有概率要含 RARE 加成与引子保底(服务端按 ppm×(10000+rareBp)/10000 掷,封顶 100%)
           percent: rarePercent(rare, own.rareBp, rareGuaranteed(def.skill)),
           text: amountText(rare),
@@ -1717,6 +1724,34 @@ export function useHomestead(onSettlement) {
     }),
   )
 
+  /** 增益气泡:各加成来源里真正在意的名字(穿过的主手工具/副手/穿戴装备/已建场地)。 */
+  const bonusProviderNames = computed(() => {
+    const gear = [
+      ...new Set(
+        gearInstRows.value
+          .filter((row) => row.wornSlot)
+          .map((row) => row.name)
+          .filter(Boolean),
+      ),
+    ]
+    const tool = workHands.value.primary ? workHands.value.primary.split(' · ')[0] : ''
+    const offhand = workHands.value.secondary?.name || ''
+    const buildings = [
+      ...new Set(
+        (state.value?.buildings || [])
+          .filter((row) => Number(row.level) > 0)
+          .map((row) => pickName(buildingMap.value[row.code], locale.value))
+          .filter(Boolean),
+      ),
+    ]
+    return {
+      GEAR: gear,
+      TOOL: tool ? [tool] : [],
+      OFFHAND: offhand ? [offhand] : [],
+      BUILDING: buildings,
+    }
+  })
+
   const gearRows = computed(() =>
     gearInstRows.value
       .filter((row) => filterFamily.value === 'ALL' || row.family === filterFamily.value)
@@ -2493,7 +2528,7 @@ export function useHomestead(onSettlement) {
   const opKey = () =>
     globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
-  const { workGain, showGains, clearGains } = useWorkGains((code) =>
+  const { workGains, showGains, clearGains } = useWorkGains((code) =>
     pickName(itemMap.value[code] || gearMap.value[code] || gemMap.value[code], locale.value),
   )
 
@@ -3762,6 +3797,7 @@ export function useHomestead(onSettlement) {
     slotName,
     skillRows,
     currentAction,
+    currentSkillKind,
     workingSkill,
     activeSkill,
     currentIcon,
@@ -3769,7 +3805,9 @@ export function useHomestead(onSettlement) {
     currentPerMs,
     currentXp,
     currentYieldText,
-    workGain,
+    workGains,
+    bonus,
+    bonusProviderNames,
     currentMaterialsOut,
     currentRunsText,
     currentTimer,

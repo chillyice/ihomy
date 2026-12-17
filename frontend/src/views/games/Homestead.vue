@@ -162,23 +162,26 @@
 
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
       <CurrentWork
-        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queuePending.length || workGain)"
+        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queuePending.length || workGains.length)"
         :loadout-name="villageActivity?.loadoutName"
         @enter="enterGame"
         v-bind="{
           bpToPercent,
-          readBuffs,
           busy,
           combat,
           attackStyle,
           currentAction,
+          currentSkillKind,
           currentIcon,
           currentMaterialsOut,
           currentPerMs,
           currentRunsText,
           currentXp,
           currentYieldText,
-          workGain,
+          workGains,
+          bonus,
+          bonusProviderNames,
+          buffs: buffRows,
           locale,
           perText,
           pickName,
@@ -1001,6 +1004,7 @@ const {
   slotName,
   skillRows,
   currentAction,
+  currentSkillKind,
   workingSkill,
   activeSkill,
   currentIcon,
@@ -1008,7 +1012,9 @@ const {
   currentPerMs,
   currentXp,
   currentYieldText,
-  workGain,
+  workGains,
+  bonus,
+  bonusProviderNames,
   idleChoices,
   currentMaterialsOut,
   currentRunsText,
@@ -1182,8 +1188,6 @@ const {
   devReset,
 } = useHomestead((before, after) => sound.reward(before, after))
 provideToolGrowth(toolRows, content)
-// 打开工作详情才订阅增益倒计时，避免整页跟着每秒刷新。
-const readBuffs = () => buffRows.value
 const yardFocus = ref('')
 
 const { t } = useI18n()

@@ -30,7 +30,7 @@ class HomesteadTradeTest {
         var toOre = HomesteadTrade.directedOffer("IRON_ORE", twig, ore, 1);
         var toWood = HomesteadTrade.directedOffer("PINE_TWIG", ore, twig, 1);
         var sale = HomesteadTrade.bargain(7, 0, 1, 1, toOre.targetQty(), ore);
-        assertEquals(-20L, sale.coins() - toOre.sourceQty() * twig - toOre.coins());
+        assertEquals(-21L, sale.coins() - toOre.sourceQty() * twig - toOre.coins());
 
         var frame = content.gear("WORK_STONE_1");
         var material = new java.util.HashMap<String, Long>();
@@ -42,7 +42,7 @@ class HomesteadTradeTest {
         assertEquals(List.of("IRON_ORE"), recycled.stream().map(row -> row.item()).toList());
         long leftoverOre = unspentOre + recycled.getFirst().qty() - toWood.sourceQty();
         assertTrue(leftoverOre >= 0);
-        assertEquals(-141L, leftoverOre * ore + toWood.targetQty() * twig - inputValue);
+        assertEquals(-119L, leftoverOre * ore + toWood.targetQty() * twig - inputValue);
     }
 
     @Test

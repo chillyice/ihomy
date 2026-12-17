@@ -156,8 +156,11 @@ public final class HomesteadProductionCatalog {
     /** Different raw targets at the same site accumulate the same discoveries. */
     public String discoveryKey(String actionCode, String item) {
         ActionDef concrete = action(actionCode);
+        // 精修(M120/M140)沿用九阶进度带,但各精修点有不同的 300 小时稀有与耗时,必须按等级单列;
+        // 普通动作仍按技能+阶共享,旧存档里的发现进度键不变。
+        String band = concrete.level() > 100 ? "M" + concrete.level() : String.valueOf(HomesteadTier.of(concrete.level()));
         // The legacy rare-stat key column holds 24 characters. Validate compressed ids when loading.
-        return "D2_" + concrete.skill() + "_" + HomesteadTier.of(concrete.level()) + "_"
+        return "D2_" + concrete.skill() + "_" + band + "_"
                 + Integer.toUnsignedString(item.hashCode(), 36);
     }
 

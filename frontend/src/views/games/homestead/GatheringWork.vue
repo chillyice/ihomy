@@ -1,6 +1,6 @@
 <template>
   <WorkPane :key="memoryKey" v-bind="$attrs" :initial-work="concreteRequest" :action-rows="rows">
-    <template #catalog="{ selected, open, qtyText }">
+    <template #catalog="{ selected, open }">
       <div ref="catalog" class="gather-catalog">
         <section v-for="band in bands" :key="band.tier" class="gather-scene">
           <header class="gather-heading">
@@ -34,12 +34,6 @@
               </span>
               <span class="gather-copy">
                 <strong>{{ row.gatherAll ? row.name : itemName(row.item) }}</strong>
-                <b>{{
-                  row.gatherAll ? $t('games.homestead.remake.gatherOdds', { p: row.poolRows[0].percent }) : qtyText(row.outputs[0])
-                }}</b>
-                <small v-for="essence in row.essenceRows" :key="essence.item">
-                  {{ $t('games.homestead.remake.essenceOdds', { p: essence.percent }) }}
-                </small>
                 <small v-if="row.current">{{ $t('games.homestead.current') }}</small>
                 <small v-else-if="row.tagText && (row.state !== 'LOCKED' || row.level > band.level)">{{ row.tagText }}</small>
               </span>

@@ -42,10 +42,10 @@ def verify_gathering(page, sample):
         expect(scenes.locator("h3")).to_have_text(names)
         for tier, place in enumerate(names, 1):
             cards = scenes.nth(tier - 1).locator(".work-cards button")
-            materials = [row["name"] for row in sample["materials"] if row["skill"] == skill and row["tier"] == tier]
-            expect(cards.locator("strong")).to_have_text([*materials, place])
-            expect(cards.locator("b")).to_have_text(["×4–8", "×8–16", "×8–16", "各 33.3%"])
-            expect(cards.locator(".gather-copy small")).to_have_text(["精华 0.0833%"] * 4)
+            materials = [row for row in sample["materials"] if row["skill"] == skill and row["tier"] == tier]
+            expect(cards.locator("strong")).to_have_text([*[row["name"] for row in materials], place])
+            expect(cards.locator("b")).to_have_count(0)
+            expect(cards.locator(".gather-copy small")).to_have_count(0)
 
     page.evaluate("fixture.skill='WOOD'")
     dialog = page.get_by_role("dialog")
@@ -54,9 +54,8 @@ def verify_gathering(page, sample):
     expect(scenes.first.locator("h3")).to_have_text("桑树坡")
     assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 1
     page.set_viewport_size({"width": 320, "height": 720})
-    for locale, name in (("en", "33.3% each"), ("zh-CN", "各 33.3%")):
+    for locale in ("en", "zh-CN"):
         page.evaluate("locale => fixtureLocale.value = locale", locale)
-        expect(first.last).to_contain_text(name)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert first.evaluate_all("cards => new Set(cards.map(c => c.offsetTop)).size") == 2
 
@@ -87,7 +86,7 @@ def verify_gathering(page, sample):
     dialog.get_by_role("button", name="加入队列").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["queue", "G2_WOOD_T1_B", 7, None]
     first.nth(2).click()
-    expect(dialog.locator(".work-res-row b")).to_have_text(["×8–16", "0.1249%"])
+    expect(dialog.locator(".work-res-row b")).to_have_text(["×8–16 · 100%", "0.1249%"])
     dialog.locator(".hs-card-go").click()
     assert page.evaluate("fixtureCalls.at(-1)") == ["start", "G2_WOOD_T1_B", 0, None]
     method = page.get_by_label("采集工法")
@@ -145,6 +144,7 @@ def verify():
     catalog = json.loads((directory / "production-v2.json").read_text(encoding="utf-8"))
     sample = dict(
         actions=[row for row in catalog["actions"] if row["code"].startswith("G2_")],
+        discoveries=catalog["discoveries"],
         materials=catalog["materials"], items=catalog["items"], gatheringJobs=catalog["gatheringJobs"],
         skills=json.loads((directory / "skills.json").read_text(encoding="utf-8"))["skills"],
         work=[row for row in catalog["actions"] if row["skill"] in ("COOKING", "BREWING")],

@@ -921,7 +921,7 @@ class HomesteadConstructionTest {
         var work = currentProject();
         assertEquals("ASCEND", work.kind());
         assertEquals(2 * DAY, work.finishAt() - work.startedAt());
-        assertEquals(2000000L - 472L, player.getCoins());
+        assertEquals(2000000L - 337L, player.getCoins());
         assertEquals(1L, stones.getQty());
         assertEquals(1L, crystals.getQty());
         finish(work);
@@ -932,7 +932,7 @@ class HomesteadConstructionTest {
         service.refineGear(USER, 1L, 9L, null);
         assertEquals(0L, crystals.getQty());
         assertEquals(1L, stones.getQty());
-        assertEquals(2000000L - 472L, player.getCoins());
+        assertEquals(2000000L - 337L, player.getCoins());
         assertNotNull(badge.getRefine());
         assertThrows(com.ihomy.common.BizException.class, () -> service.refineGear(USER, 1L, 9L, null));
     }

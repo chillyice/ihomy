@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -182,6 +184,36 @@ class HomesteadProductionCatalogTest {
         assertEquals(1, result.completions());
         assertEquals(Map.of("DRY_WOOD", 1L, "M2_WOOD_T2_MAIN", 3L, "WILLOW", 3L), result.consumed());
         assertEquals(Map.of("WILLOW_STRIP", 4L), result.gained());
+    }
+
+    @Test
+    void sameSkillTierMaterialsShareOnePriceAndDiscoveryRaresFollowTheTierBands() {
+        Map<String, Set<Long>> prices = new HashMap<>();
+        for (var material : CATALOG.materials()) {
+            long price = CONTENT.item(material.item()).sellPrice();
+            assertTrue(price > 0, material.item());
+            prices.computeIfAbsent(material.skill() + '#' + material.tier(), key -> new HashSet<>()).add(price);
+        }
+        assertEquals(54, prices.size());
+        prices.forEach((group, values) -> assertEquals(1, values.size(), group + ' ' + values));
+        for (String skill : List.of("WOOD", "FORAGE", "FISHING", "STONE", "RANCH", "FARM")) {
+            for (int tier = 1; tier <= 9; tier++) {
+                String main = "G2_" + skill + "_T" + tier + "_MAIN";
+                var rows = CATALOG.discoveries(main);
+                long rares = rows.stream().filter(row -> !row.item().startsWith("ESSENCE_")).count();
+                long essences = rows.stream().filter(row -> row.item().startsWith("ESSENCE_")).count();
+                assertEquals(1, essences, main);
+                assertEquals(tier <= 3 ? 0 : tier <= 6 ? 1 : 2, rares, main);
+                assertTrue(rows.stream().allMatch(row -> row.points() > 0 && row.qty() > 0), main);
+                assertEquals(rows, CATALOG.discoveries("G2_" + skill + "_T" + tier + "_ALL"));
+            }
+            for (String mastery : List.of("M120", "M140")) {
+                String code = "G2_" + skill + "_" + mastery;
+                var rows = CATALOG.discoveries(code);
+                assertEquals(3, rows.stream().filter(row -> !row.item().startsWith("ESSENCE_")).count(), code);
+                assertEquals(1, rows.stream().filter(row -> row.item().startsWith("ESSENCE_")).count(), code);
+            }
+        }
     }
 
     @Test
