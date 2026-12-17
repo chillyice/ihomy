@@ -335,22 +335,34 @@ function settle(state) {
 }
 
 /**
- * 给出一个建议走法:优先收进花色堆,其次是能露出背面牌的搬运,最后才翻牌堆。
- * 返回 {from,to} 或 {kind:'draw'};没有建议时返回 null。
+ * 列出当前局面所有可给出的提示,按优先级从高到低排序:
+ * 优先收进花色堆,其次是能露出背面牌的搬运,最后才翻牌堆。
+ * 同一来源搬往多个等价空列只留第一个代表;没有提示时返回空数组。
  */
-export function findHint(state) {
-  if (!state || state.status !== STATUS.PLAYING) return null
+export function findHints(state) {
+  if (!state || state.status !== STATUS.PLAYING) return []
   const candidates = []
-  const add = (score, from, to) => candidates.push({ score, from, to })
+  const seen = new Set()
+  const add = (score, hint) => {
+    const key = hintKey(hint)
+    if (seen.has(key)) return
+    seen.add(key)
+    candidates.push({ score, hint })
+  }
 
   if (state.waste.length) {
     const card = state.waste[state.waste.length - 1]
-    if (canPutOnFoundation(state, card)) add(120, { type: 'waste' }, { type: 'foundation', suit: card.suit })
+    if (canPutOnFoundation(state, card)) add(120, { from: { type: 'waste' }, to: { type: 'foundation', suit: card.suit } })
+    let emptyTarget = false
     for (let pi = 0; pi < state.tableau.length; pi++) {
       const pile = state.tableau[pi]
       const top = pile.length ? pile[pile.length - 1] : null
       if (!canStackOnTableau(top, card)) continue
-      add(top ? 80 : 60, { type: 'waste' }, { type: 'tableau', pile: pi })
+      if (!top) {
+        if (emptyTarget) continue
+        emptyTarget = true
+      }
+      add(top ? 80 : 60, { from: { type: 'waste' }, to: { type: 'tableau', pile: pi } })
     }
   }
 
@@ -361,28 +373,45 @@ export function findHint(state) {
       const cards = sequenceAt(state, pi, index)
       if (!cards) continue
       if (cards.length === 1 && canPutOnFoundation(state, cards[0])) {
-        add(110, { type: 'tableau', pile: pi, index }, { type: 'foundation', suit: cards[0].suit })
+        add(110, { from: { type: 'tableau', pile: pi, index }, to: { type: 'foundation', suit: cards[0].suit } })
       }
+      let emptyTarget = false
       for (let pj = 0; pj < state.tableau.length; pj++) {
         if (pj === pi) continue
         const target = state.tableau[pj]
         const top = target.length ? target[target.length - 1] : null
         if (!canStackOnTableau(top, cards[0])) continue
         if (!top && index === 0) continue
+        if (!top) {
+          if (emptyTarget) continue
+          emptyTarget = true
+        }
         let score = 50
         if (revealsHidden(pile, index)) score += 40
         if (!top) score -= 10
-        add(score, { type: 'tableau', pile: pi, index }, { type: 'tableau', pile: pj })
+        add(score, { from: { type: 'tableau', pile: pi, index }, to: { type: 'tableau', pile: pj } })
       }
     }
   }
 
-  if (candidates.length) {
-    candidates.sort((a, b) => b.score - a.score)
-    return { from: candidates[0].from, to: candidates[0].to }
-  }
-  if (state.stock.length || state.waste.length) return { kind: 'draw' }
-  return null
+  if (state.stock.length || state.waste.length) candidates.push({ score: -1, hint: { kind: 'draw' } })
+  candidates.sort((a, b) => b.score - a.score)
+  return candidates.map((item) => item.hint)
+}
+
+/** 给出一个建议走法(所有提示里的第一条);没有建议时返回 null */
+export function findHint(state) {
+  const hints = findHints(state)
+  return hints.length ? hints[0] : null
+}
+
+const hintKey = (hint) => {
+  if (hint.kind) return hint.kind
+  const from = hint.from
+  const to = hint.to
+  const fromKey =
+    from.type === 'tableau' ? `${from.type}:${from.pile}:${from.index}` : from.type === 'waste' ? 'waste' : `foundation:${from.suit}`
+  return `${fromKey}>${to.type}:${to.type === 'tableau' ? to.pile : to.suit}`
 }
 
 const isCard = (c) =>

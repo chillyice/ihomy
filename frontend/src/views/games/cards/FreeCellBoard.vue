@@ -1,5 +1,5 @@
 <template>
-  <div class="sol-card game-surface" @contextmenu.prevent @dblclick.prevent>
+  <div class="sol-card game-surface" :class="{ 'is-replaying': replaying }" @contextmenu.prevent @dblclick.prevent>
     <div class="sol-toolbar">
       <div class="sol-stats">
         <div class="sol-stat">
@@ -16,11 +16,11 @@
         </div>
       </div>
       <div class="sol-actions">
-        <el-button size="small" round @click="showHint">{{ $t('games.freecell.hint') }}</el-button>
-        <el-button v-if="!play.active" size="small" round :disabled="!history.length" @click="undo">{{
+        <el-button size="small" round :disabled="busy" @click="showHint">{{ $t('games.freecell.hint') }}</el-button>
+        <el-button v-if="!play.active" size="small" round :disabled="busy || !history.length" @click="undo">{{
           $t('games.freecell.undo')
         }}</el-button>
-        <el-button size="small" round @click="autoFinishAll">{{ $t('games.freecell.autoFinish') }}</el-button>
+        <el-button size="small" round :disabled="busy" @click="autoFinishAll">{{ $t('games.freecell.autoFinish') }}</el-button>
       </div>
     </div>
 
@@ -111,9 +111,17 @@
       <div v-if="isWon || isLost" class="sol-overlay game-overlay">
         <div class="sol-overlay-card game-overlay-card">
           <div class="sol-overlay-icon">{{ isWon ? '🏆' : '🚫' }}</div>
-          <div class="sol-overlay-title">{{ isWon ? $t('games.freecell.win') : $t('games.freecell.lose') }}</div>
+          <div class="sol-overlay-title">
+            {{ isWon ? $t('games.freecell.win') : solvedOut ? $t('games.cards.solveOut') : $t('games.freecell.lose') }}
+          </div>
           <div class="sol-overlay-meta">
-            {{ isWon ? $t('games.freecell.winMeta', { moves: game.moves }) : $t('games.freecell.loseMeta', { moves: game.moves }) }}
+            {{
+              isWon
+                ? $t('games.freecell.winMeta', { moves: game.moves })
+                : solvedOut
+                  ? $t('games.cards.solveOutMeta', { moves: game.moves })
+                  : $t('games.freecell.loseMeta', { moves: game.moves })
+            }}
           </div>
           <div v-if="rewardMsg" class="sol-overlay-reward">{{ rewardMsg }}</div>
           <div class="sol-overlay-actions">
@@ -124,6 +132,10 @@
       </div>
     </Transition>
 
+    <div v-if="busy" class="sol-replay-status" aria-live="polite">
+      {{ solving ? $t('games.cards.solving') : $t('games.cards.replaying') }}
+    </div>
+
     <CardDragGhost :drag="drag" />
   </div>
 </template>
@@ -131,7 +143,7 @@
 <script setup>
 // 自由纸牌(FreeCell):发牌/叠牌/整段搬运上限/自动收纳/提示/无路可走判定全在 utils/games/freecell.js。
 // 本组件负责点选与拖动移动、双击自动收纳、撤销快照、计时与最少步数纪录;牌面统一由 PlayingCard 渲染。
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { gameApi } from '@/api'
@@ -152,13 +164,15 @@ import {
   cardColor,
   cloneState,
   deal,
-  findHint,
+  findHints,
   isStuck,
   isValidState,
   isWon as isWonState,
   move,
   sourceCards,
 } from '@/utils/games/freecell'
+import { solveFreeCell } from '@/utils/games/freecellSolver'
+import { replayStepDelay, replayWait, verifyReplay } from '@/utils/games/cardReplay'
 import CardDragGhost from './CardDragGhost.vue'
 
 const BEST_KEY = 'ihomy:games:freecell:best:v1'
@@ -181,6 +195,12 @@ const rewardMsg = ref('')
 const selected = ref(null)
 const history = ref([])
 const hint = ref(null)
+/** 破局:求解中 / 回放中 / 本局由破局回放结束(判负) */
+const solving = ref(false)
+const replaying = ref(false)
+const solvedOut = ref(false)
+const busy = computed(() => solving.value || replaying.value)
+let replayToken = 0
 
 const isWon = computed(() => game.value.status === STATUS.WON)
 const isLost = computed(() => game.value.status === STATUS.LOST)
@@ -337,21 +357,36 @@ const loadState = () => {
   }
 }
 
-// ---------- 提示 ----------
+// ---------- 提示:同一次局面内重复点击轮询所有提示 ----------
 let hintTimer = null
+let hintList = []
+let hintIndex = -1
 const clearHint = () => {
   if (hintTimer) {
     clearTimeout(hintTimer)
     hintTimer = null
   }
   hint.value = null
+  hintList = []
+  hintIndex = -1
 }
 const showHint = () => {
-  if (game.value.status !== STATUS.PLAYING) return
-  clearHint()
-  const next = findHint(game.value)
-  hint.value = next
-  if (!next) ElMessage.info(t('games.cards.hintNone'))
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
+  if (hintTimer) {
+    clearTimeout(hintTimer)
+    hintTimer = null
+  }
+  if (!hintList.length) {
+    hintList = findHints(game.value)
+    hintIndex = -1
+  }
+  if (!hintList.length) {
+    hint.value = null
+    ElMessage.info(t('games.cards.hintNone'))
+    return
+  }
+  hintIndex = (hintIndex + 1) % hintList.length
+  hint.value = hintList[hintIndex]
   hintTimer = setTimeout(() => {
     hint.value = null
     hintTimer = null
@@ -359,7 +394,15 @@ const showHint = () => {
 }
 
 // ---------- 游戏流程 ----------
+const stopReplay = () => {
+  replayToken++
+  replaying.value = false
+  solving.value = false
+}
+
 const startNew = () => {
+  stopReplay()
+  solvedOut.value = false
   stopTimer()
   clearHint()
   rng = play.active ? seededRng(play.seed) : null
@@ -406,7 +449,7 @@ const finishLose = () => {
 }
 
 const commit = (next) => {
-  if (!next || next === game.value) return false
+  if (busy.value || !next || next === game.value) return false
   history.value.push(cloneState(game.value))
   if (history.value.length > MAX_HISTORY) history.value.shift()
   game.value = next
@@ -417,8 +460,60 @@ const commit = (next) => {
   return true
 }
 
+// ---------- 破局:按求解器解法回放当前牌局,回放结束后本局判负 ----------
+const applyReplayStep = (state, step) => move(state, step.from, step.to)
+
+const solveAndReplay = async () => {
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
+  stopReplay()
+  const token = replayToken
+  solving.value = true
+  clearHint()
+  selected.value = null
+  cancelDrag()
+  await nextTick()
+  await replayWait(40)
+  if (token !== replayToken) return
+  const steps = solveFreeCell(game.value)
+  if (token !== replayToken) return
+  solving.value = false
+  if (!steps || !verifyReplay(game.value, steps, applyReplayStep, isWonState)) {
+    ElMessage.info(t('games.cards.solveNone'))
+    return
+  }
+  replaying.value = true
+  history.value = []
+  stopTimer()
+  clearState()
+  const total = steps.length
+  const delay = replayStepDelay(total)
+  let current = game.value
+  if (!total) {
+    game.value = { ...current, status: STATUS.LOST }
+  } else {
+    for (let i = 0; i < total; i++) {
+      if (token !== replayToken) return
+      await replayWait(delay)
+      if (token !== replayToken) return
+      const next = applyReplayStep(current, steps[i])
+      if (!next) {
+        replaying.value = false
+        ElMessage.info(t('games.cards.solveNone'))
+        return
+      }
+      current = next
+      game.value = i === total - 1 ? { ...next, status: STATUS.LOST } : next
+    }
+  }
+  if (token !== replayToken) return
+  replaying.value = false
+  solvedOut.value = true
+  finishLose()
+}
+
 const undo = () => {
-  if (game.value.status === STATUS.WON || !history.value.length) return
+  if (busy.value || game.value.status === STATUS.WON || !history.value.length) return
+  solvedOut.value = false
   clearHint()
   game.value = history.value.pop()
   selected.value = null
@@ -427,7 +522,7 @@ const undo = () => {
 }
 
 const autoFinishAll = () => {
-  if (game.value.status !== STATUS.PLAYING) return
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
   selected.value = null
   commit(autoFinish(game.value))
 }
@@ -436,7 +531,7 @@ const autoFinishAll = () => {
 const { drag, startDrag, shouldIgnoreClick, cancelDrag } = useCardDrag({
   getCards: (from) => sourceCards(game.value, from),
   onDrop: (from, to) => {
-    if (!to || game.value.status !== STATUS.PLAYING) return
+    if (busy.value || !to || game.value.status !== STATUS.PLAYING) return
     selected.value = null
     if (to.type === 'foundation') commit(move(game.value, from, { type: 'foundation', suit: to.suit }))
     else if (to.type === 'free') commit(move(game.value, from, { type: 'free', cell: to.cell }))
@@ -461,7 +556,7 @@ const isDoubleTap = (key) => {
 
 const onFreeClick = (cell) => {
   if (shouldIgnoreClick()) return
-  if (game.value.status !== STATUS.PLAYING) return
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
   const card = game.value.freeCells[cell]
   // 双击自由格的牌:自动收进花色堆,其次找能叠的桌面列(与桌面列双击同口径)
   if (card && isDoubleTap(`c${cell}`)) {
@@ -481,7 +576,7 @@ const onFreeClick = (cell) => {
 
 const onFoundationClick = (suit) => {
   if (shouldIgnoreClick()) return
-  if (game.value.status !== STATUS.PLAYING) return
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
   if (selected.value) {
     const from = selected.value
     selected.value = null
@@ -492,13 +587,13 @@ const onFoundationClick = (suit) => {
 }
 
 const onCardPointerDown = (pile, index, card, event) => {
-  if (game.value.status !== STATUS.PLAYING || !card.faceUp) return
+  if (busy.value || game.value.status !== STATUS.PLAYING || !card.faceUp) return
   startDrag({ type: 'tableau', pile, index }, event)
 }
 
 const onCardClick = (pile, index) => {
   if (shouldIgnoreClick()) return
-  if (game.value.status !== STATUS.PLAYING) return
+  if (busy.value || game.value.status !== STATUS.PLAYING) return
   if (isDoubleTap(`f${pile}-${index}`)) {
     selected.value = null
     commit(autoMove(game.value, { type: 'tableau', pile, index }))
@@ -520,7 +615,7 @@ const onCardClick = (pile, index) => {
 
 const onPileClick = (pile) => {
   if (shouldIgnoreClick()) return
-  if (!selected.value || game.value.status !== STATUS.PLAYING) return
+  if (busy.value || !selected.value || game.value.status !== STATUS.PLAYING) return
   const from = selected.value
   selected.value = null
   commit(move(game.value, from, { type: 'tableau', pile }))
@@ -536,7 +631,7 @@ const onVisibility = () => {
   if (!hiddenAt) return
   const missed = Math.floor((Date.now() - hiddenAt) / 1000)
   hiddenAt = 0
-  if (missed > 0 && game.value.status === STATUS.PLAYING) elapsed.value += missed
+  if (missed > 0 && game.value.status === STATUS.PLAYING && !busy.value) elapsed.value += missed
 }
 const onResize = () => measureFelt()
 
@@ -547,10 +642,21 @@ const stats = computed(() => [
   { label: t('games.freecell.best'), value: best.value || '—' },
   { label: t('games.freecell.time'), value: formatClock(elapsed.value) },
 ])
-const canUndo = computed(() => game.value.status === STATUS.PLAYING && history.value.length > 0)
+const canUndo = computed(() => !busy.value && game.value.status === STATUS.PLAYING && history.value.length > 0)
 
 // 头部/控件行那份控件由 Cards.vue 渲染,棋盘只交出动作与数据
-defineExpose({ startNew, stats, canUndo, showHint, undo, autoFinishAll, status: computed(() => game.value.status) })
+defineExpose({
+  startNew,
+  stats,
+  canUndo,
+  showHint,
+  undo,
+  autoFinishAll,
+  solveAndReplay,
+  solving,
+  replaying,
+  status: computed(() => game.value.status),
+})
 
 onMounted(async () => {
   document.addEventListener('visibilitychange', onVisibility)
@@ -568,6 +674,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopReplay()
   stopTimer()
   clearHint()
   cancelDrag()

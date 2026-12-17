@@ -10,6 +10,7 @@ import {
   deal,
   drawStock,
   findHint,
+  findHints,
   isStuck,
   isWon,
   isValidState,
@@ -243,6 +244,20 @@ describe('纸牌接龙提示与无路可走', () => {
     state.stock = [{ ...card('S', 1), faceUp: false }]
     const hint = findHint(state)
     expect(hint).toEqual({ kind: 'draw' })
+  })
+
+  it('列举当前局面所有提示,首个与 findHint 一致', () => {
+    const state = blankState()
+    state.foundations.S = [card('S', 1)]
+    state.tableau[0] = [card('S', 2)]
+    state.tableau[1] = [card('H', 3)]
+    state.stock = [{ ...card('D', 5), faceUp: false }]
+    const hints = findHints(state)
+    expect(hints.length).toBeGreaterThan(1)
+    expect(hints[0]).toEqual(findHint(state))
+    expect(hints.some((hint) => hint.to && hint.to.type === 'foundation')).toBe(true)
+    expect(hints.some((hint) => hint.kind === 'draw')).toBe(true)
+    expect(new Set(hints.map((hint) => JSON.stringify(hint))).size).toBe(hints.length)
   })
 
   it('52 张全在桌面且没有任何合法移动时判输', () => {

@@ -312,5 +312,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', syncHoverInput, true)
 })
 
-defineExpose({ pageEl, bodyEl, isFullscreen, isWide, toggleFullscreen, toggleWide, refit })
+const closeRules = () => {
+  rulesOpen.value = false
+}
+
+defineExpose({ pageEl, bodyEl, isFullscreen, isWide, toggleFullscreen, toggleWide, refit, closeRules })
 </script>

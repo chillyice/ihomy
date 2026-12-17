@@ -268,43 +268,58 @@ function settle(state) {
 }
 
 /**
- * 给出一个建议走法:优先搬走能露出背面牌的序列,其次同花色接续,最后才发新牌。
- * 返回 {from,to} 或 {kind:'deal'};没有建议时返回 null。
+ * 列出当前局面所有可给出的提示,按优先级从高到低排序:
+ * 优先搬走能露出背面牌的序列,其次同花色接续,最后才发新牌。
+ * 同一来源搬往多个等价空列只留第一个代表;没有提示时返回空数组。
  */
-export function findHint(state) {
-  if (!state || state.status !== STATUS.PLAYING) return null
-  let best = null
-  let bestScore = -1
+export function findHints(state) {
+  if (!state || state.status !== STATUS.PLAYING) return []
+  const candidates = []
+  const seen = new Set()
+  const add = (score, hint) => {
+    const key = hint.kind ? hint.kind : `${hint.from.pile}:${hint.from.index}>${hint.to.type === 'tableau' ? hint.to.pile : hint.to.suit}`
+    if (seen.has(key)) return
+    seen.add(key)
+    candidates.push({ score, hint })
+  }
   for (let from = 0; from < COLUMNS; from++) {
     const pile = state.tableau[from]
     for (let index = 0; index < pile.length; index++) {
       if (!pile[index].faceUp) continue
       const cards = sequenceAt(state, from, index)
       if (!cards) continue
+      let emptyTarget = false
       for (let to = 0; to < COLUMNS; to++) {
         if (to === from) continue
         const target = state.tableau[to]
         const top = target.length ? target[target.length - 1] : null
         if (!canStackOnTableau(top, cards[0])) continue
         if (!top && index === 0) continue
+        if (!top) {
+          if (emptyTarget) continue
+          emptyTarget = true
+        }
         let score = Math.min(cards.length, 10)
         if (index > 0 && !pile[index - 1].faceUp) score += 100
         if (top && top.suit === cards[0].suit) score += 50
         if (index > 0) score += 20
         if (top) score += 10
-        if (score > bestScore) {
-          bestScore = score
-          best = {
-            from: { type: 'tableau', pile: from, index },
-            to: { type: 'tableau', pile: to },
-          }
-        }
+        add(score, {
+          from: { type: 'tableau', pile: from, index },
+          to: { type: 'tableau', pile: to },
+        })
       }
     }
   }
-  if (best) return best
-  if (canDealStock(state)) return { kind: 'deal' }
-  return null
+  if (canDealStock(state)) candidates.push({ score: -1, hint: { kind: 'deal' } })
+  candidates.sort((a, b) => b.score - a.score)
+  return candidates.map((item) => item.hint)
+}
+
+/** 给出一个建议走法(所有提示里的第一条);没有建议时返回 null */
+export function findHint(state) {
+  const hints = findHints(state)
+  return hints.length ? hints[0] : null
 }
 
 const isCard = (c) =>

@@ -3773,6 +3773,13 @@ export default {
       bestMoves: '最少 {n} 步',
       noBest: '暂无纪录',
       hintNone: '当前没有可用的提示',
+      solve: '破局',
+      solving: '求解中…',
+      replaying: '破局回放中…',
+      solveTip: '按通关解法自动回放当前牌局，回放完成后本局直接判负，不计最高分与奖励',
+      solveNone: '当前牌局未找到通关解法',
+      solveOut: '破局结束，本局判负',
+      solveOutMeta: '已回放 {moves} 步',
     },
     solitaire: {
       title: '纸牌接龙',

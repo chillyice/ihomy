@@ -7,6 +7,7 @@ import {
   canStackOnTableau,
   deal,
   findHint,
+  findHints,
   isStuck,
   isValidState,
   isWon,
@@ -138,5 +139,17 @@ describe('自由纸牌无路可走与提示', () => {
     const hint = findHint(state)
     expect(hint.from).toEqual({ type: 'tableau', pile: 0, index: 0 })
     expect(hint.to).toEqual({ type: 'tableau', pile: 1 })
+  })
+
+  it('列举所有可走提示,首个与 findHint 一致且无重复', () => {
+    const state = blankState()
+    state.tableau[0] = [card('S', 9)]
+    state.tableau[1] = [card('H', 10)]
+    state.tableau[2] = [card('D', 10)]
+    state.freeCells[0] = card('C', 8)
+    const hints = findHints(state)
+    expect(hints.length).toBeGreaterThan(1)
+    expect(hints[0]).toEqual(findHint(state))
+    expect(new Set(hints.map((hint) => JSON.stringify(hint))).size).toBe(hints.length)
   })
 })

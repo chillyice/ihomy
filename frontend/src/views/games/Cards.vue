@@ -12,11 +12,23 @@
   >
     <template #rules>
       <p>{{ $t(modeRules[currentGame]) }}</p>
+      <div v-if="!inRoom" class="cards-rule-solve">
+        <p class="cards-rule-solve-tip">{{ $t('games.cards.solveTip') }}</p>
+        <el-button type="warning" plain size="small" round :disabled="!canSolve" @click="onSolve">
+          {{ $t('games.cards.solve') }}
+        </el-button>
+      </div>
     </template>
 
     <!-- 模式筛选(翻牌数/难度)贴在游戏名后面:竖屏、桌面、手机横屏同一位置 -->
     <template #titleExtra>
-      <el-select v-if="currentGame === 'klondike'" v-model="drawCount" class="cards-mode" :teleported="!isFullscreen" :disabled="inRoom">
+      <el-select
+        v-if="currentGame === 'klondike'"
+        v-model="drawCount"
+        class="cards-mode"
+        :teleported="!isFullscreen"
+        :disabled="inRoom || boardBusy"
+      >
         <el-option :value="1" :label="$t('games.solitaire.draw1')" />
         <el-option :value="3" :label="$t('games.solitaire.draw3')" />
       </el-select>
@@ -25,7 +37,7 @@
         v-model="difficulty"
         class="cards-mode"
         :teleported="!isFullscreen"
-        :disabled="inRoom"
+        :disabled="inRoom || boardBusy"
       >
         <el-option v-for="d in DIFFICULTIES" :key="d" :value="d" :label="difficultyLabel(d)" />
       </el-select>
@@ -41,9 +53,13 @@
 
     <!-- 棋盘左侧放不下的操作按钮:手机横屏进外壳左栏第三行;竖屏用工具条 -->
     <template #actions>
-      <el-button size="small" round @click="board?.showHint?.()">{{ $t(labels.hint) }}</el-button>
-      <el-button v-if="!inRoom" size="small" round :disabled="!board?.canUndo" @click="board?.undo?.()">{{ $t(labels.undo) }}</el-button>
-      <el-button v-if="labels.autoFinish" size="small" round @click="board?.autoFinishAll?.()">{{ $t(labels.autoFinish) }}</el-button>
+      <el-button size="small" round :disabled="boardBusy" @click="board?.showHint?.()">{{ $t(labels.hint) }}</el-button>
+      <el-button v-if="!inRoom" size="small" round :disabled="boardBusy || !board?.canUndo" @click="board?.undo?.()">
+        {{ $t(labels.undo) }}
+      </el-button>
+      <el-button v-if="labels.autoFinish" size="small" round :disabled="boardBusy" @click="board?.autoFinishAll?.()">
+        {{ $t(labels.autoFinish) }}
+      </el-button>
     </template>
 
     <div class="cards-stage">
@@ -126,6 +142,14 @@ const initialMode = savedMode()
 const currentGame = computed(() => (Object.hasOwn(modes, route.params.game) ? route.params.game : initialMode))
 const labels = computed(() => modeLabels[currentGame.value])
 const boardStats = computed(() => board.value?.stats || [])
+/** 破局求解/回放进行中:外壳与工具条按钮统一禁用 */
+const boardBusy = computed(() => !!(board.value?.solving || board.value?.replaying))
+const canSolve = computed(() => !inRoom.value && board.value?.status === 'PLAYING' && !boardBusy.value)
+const onSolve = () => {
+  if (!canSolve.value) return
+  shellEl.value?.closeRules?.()
+  board.value?.solveAndReplay?.()
+}
 const difficultyLabel = (d) =>
   ({ 1: t('games.spider.oneSuit'), 2: t('games.spider.twoSuits'), 4: t('games.spider.fourSuits') })[d] || String(d)
 
@@ -212,5 +236,24 @@ onBeforeUnmount(() => sunLight?.restoreEffects())
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.cards-rule-solve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.cards-rule-solve-tip {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

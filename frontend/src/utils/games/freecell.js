@@ -267,30 +267,41 @@ function settle(state) {
 }
 
 /**
- * 给出一个建议走法:优先收进花色堆,其次是能从自由格/列里腾出牌的操作。
- * 返回 {from,to};没有建议时返回 null。
+ * 列出当前局面所有可给出的提示,按优先级从高到低排序:
+ * 优先收进花色堆,其次是能从自由格/列里腾出牌的操作。
+ * 同一来源搬往多个等价空列只留第一个代表;没有提示时返回空数组。
  */
-export function findHint(state) {
-  if (!state || state.status !== STATUS.PLAYING) return null
-  let best = null
-  let bestScore = -1
+export function findHints(state) {
+  if (!state || state.status !== STATUS.PLAYING) return []
+  const candidates = []
+  const seen = new Set()
+  const add = (score, hint) => {
+    const from = hint.from
+    const to = hint.to
+    const fromKey =
+      from.type === 'tableau'
+        ? `tableau:${from.pile}:${from.index}`
+        : from.type === 'free'
+          ? `free:${from.cell}`
+          : `foundation:${from.suit}`
+    const toKey = to.type === 'tableau' ? `tableau:${to.pile}` : to.type === 'free' ? `free:${to.cell}` : `foundation:${to.suit}`
+    const key = `${fromKey}>${toKey}`
+    if (seen.has(key)) return
+    seen.add(key)
+    candidates.push({ score, hint })
+  }
   for (const from of sourceEntries(state)) {
     const cards = sourceCards(state, from)
     if (!cards || !cards.length) continue
     const head = cards[0]
-    const consider = (score, to) => {
-      if (score > bestScore) {
-        bestScore = score
-        best = { from, to }
-      }
-    }
     if (cards.length === 1 && canPutOnFoundation(state, head)) {
-      consider(120, { type: 'foundation', suit: head.suit })
+      add(120, { from, to: { type: 'foundation', suit: head.suit } })
     }
     if (cards.length === 1 && from.type !== 'free') {
       const cell = state.freeCells.findIndex((card) => !card)
-      if (cell >= 0) consider(from.type === 'foundation' ? 20 : 50, { type: 'free', cell })
+      if (cell >= 0) add(from.type === 'foundation' ? 20 : 50, { from, to: { type: 'free', cell } })
     }
+    let emptyTarget = false
     for (let pile = 0; pile < COLUMNS; pile++) {
       if (from.type === 'tableau' && from.pile === pile) continue
       const target = state.tableau[pile]
@@ -298,13 +309,24 @@ export function findHint(state) {
       if (!canStackOnTableau(top, head)) continue
       if (!top && from.type === 'tableau' && cards.length === state.tableau[from.pile].length) continue
       if (cards.length > maxMoveCount(state, !top)) continue
+      if (!top) {
+        if (emptyTarget) continue
+        emptyTarget = true
+      }
       let score = top ? 70 : 40
       if (from.type === 'free') score += 10
       if (from.type === 'tableau' && from.index > 0) score += 10
-      consider(score, { type: 'tableau', pile })
+      add(score, { from, to: { type: 'tableau', pile } })
     }
   }
-  return best
+  candidates.sort((a, b) => b.score - a.score)
+  return candidates.map((item) => item.hint)
+}
+
+/** 给出一个建议走法(所有提示里的第一条);没有建议时返回 null */
+export function findHint(state) {
+  const hints = findHints(state)
+  return hints.length ? hints[0] : null
 }
 
 const isCard = (c) =>

@@ -597,6 +597,26 @@ html.dark .sol-overlay {
   background: rgba(20, 20, 20, 0.72);
 }
 
+/* 破局回放:锁住牌桌交互,并在底部给出求解/回放进度提示 */
+.sol-card.is-replaying .sol-felt {
+  pointer-events: none;
+}
+.sol-replay-status {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 4;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.66);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
 @media (max-width: 560px) {
   .sol-stat-label {
     font-size: 9px;

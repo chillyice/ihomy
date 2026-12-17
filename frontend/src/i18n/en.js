@@ -3856,6 +3856,14 @@ export default {
       bestMoves: 'Best {n} moves',
       noBest: 'No record yet',
       hintNone: 'No hint available right now',
+      solve: 'Solve',
+      solving: 'Solving…',
+      replaying: 'Replaying solution…',
+      solveTip:
+        'Automatically replays a winning solution for the current deal; the round is marked as a loss afterwards, with no best score or reward',
+      solveNone: 'No winning solution found for this deal',
+      solveOut: 'Solution replayed — this round counts as a loss',
+      solveOutMeta: '{moves} moves replayed',
     },
     solitaire: {
       title: 'Solitaire',

@@ -10,6 +10,7 @@ import {
   deal,
   dealStock,
   findHint,
+  findHints,
   isStuck,
   isValidState,
   isWon,
@@ -195,6 +196,18 @@ describe('蜘蛛纸牌收组翻牌', () => {
     tops.forEach((top, i) => state.tableau[i].push({ ...top, faceUp: true }))
     expect(isStuck(state)).toBe(true)
     expect(findHint(state)).toBeNull()
+  })
+
+  it('列举所有可走提示,首个与 findHint 一致', () => {
+    const state = blankState()
+    state.tableau[0] = [card('S', 9, true, 1)]
+    state.tableau[1] = [card('H', 10, true, 2)]
+    state.tableau[2] = [card('S', 10, true, 3)]
+    state.tableau[3] = [card('H', 11, true, 4)]
+    const hints = findHints(state)
+    expect(hints.length).toBeGreaterThan(1)
+    expect(hints[0]).toEqual(findHint(state))
+    expect(new Set(hints.map((hint) => JSON.stringify(hint))).size).toBe(hints.length)
   })
 })
 
