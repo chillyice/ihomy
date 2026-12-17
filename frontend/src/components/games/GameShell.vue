@@ -241,6 +241,9 @@ const openRules = () => {
   rulesOpen.value = true
 }
 
+const pageEl = ref(null)
+const bodyEl = ref(null)
+
 // 新游戏:对局进行中先确认(取消则原局不动),确认后才交给页面
 const onNewGame = async () => {
   if (props.newGameConfirm) {
@@ -248,6 +251,8 @@ const onNewGame = async () => {
       await ElMessageBox.confirm(t('games.newGameConfirm'), t('games.newGame'), {
         type: 'warning',
         closeOnClickModal: true,
+        // 全屏时只有整页(全屏元素)会被绘制,消息框默认挂 body 会看不见,改挂回整页(与规则弹窗同处理)
+        appendTo: isFullscreen.value ? pageEl.value : undefined,
       })
     } catch (e) {
       return
@@ -255,8 +260,6 @@ const onNewGame = async () => {
   }
   emit('newGame')
 }
-const pageEl = ref(null)
-const bodyEl = ref(null)
 
 // 触屏/手写笔没有真正的悬停:iPad/安卓点完按钮会一直停在 hover 上(底色、抬起阴影),像没松手。
 // 指针类型按 pointerdown 判定(Safari 的 hover/pointer 媒体查询在 iPad 上不可靠),鼠标按下才恢复悬停反馈。

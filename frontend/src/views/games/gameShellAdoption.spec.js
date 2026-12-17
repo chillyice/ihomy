@@ -110,6 +110,12 @@ describe('统一游戏外壳守门', () => {
     expect(firstVisitActions).toMatch(/<el-button\b[^>]*\bdata-back-to-parent\b[^>]*@click="navigateBack\(router\)"/)
   })
 
+  it('全屏时「新游戏」确认框挂回整页,不挂 body', () => {
+    // 全屏元素(body 之外)才是被绘制的范围,消息框默认挂 body 会看不见
+    const shell = read(join(SRC, 'components/games/GameShell.vue'))
+    expect(shell).toMatch(/ElMessageBox\.confirm[\s\S]*?appendTo:\s*isFullscreen\.value\s*\?\s*pageEl\.value/)
+  })
+
   it('外壳样式唯一来源是 main.css 的统一游戏外壳段', () => {
     const css = read(join(SRC, 'styles/main.css'))
     for (const sel of ['.page.game-shell', '.gs-head', '.gs-controls', '.gs-body']) {
