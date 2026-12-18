@@ -1,6 +1,6 @@
 # ihomy 桌面宠物
 
-团子是一只暖居画风的 Windows 桌面小猫。它住在独立的透明置顶窗口里，关闭浏览器后也能继续活动。只有点击快捷入口时才需要访问 ihomy。
+团子是一只暖居画风的 Windows 桌面小猫。它住在独立的透明置顶窗口里，关闭浏览器后也能继续活动。托盘图标是团子的猫脸；点击快捷入口时优先在应用内小窗打开 ihomy 页面，不再默认拉起浏览器。
 
 团子能朝八个方向四脚站立和行走。横走时能看到侧脸，斜向上走时头稍微背向你，斜向下走时头稍微转向你。左前爪和右后爪先迈步，落地后稍停，再换另一对。直行时后爪踩进同侧前爪留下的脚印。默认大小和步速下，两对爪走完一轮用时 1.44 秒；走得较远时会加快步频改成小跑，尾巴跟着步子甩动，落地时身体会轻轻下沉。
 
@@ -10,13 +10,13 @@
 
 ## 启动
 
-在 Windows 10 或 11 上，从仓库根目录用 PowerShell 编译。使用系统自带的 .NET Framework 4.8 和 WPF，无需安装 npm 包或运行后端。
+在 Windows 10 或 11 上，从仓库根目录用 PowerShell 编译。使用系统自带的 .NET Framework 4.8 和 WPF，无需安装 npm 包或运行后端。`desktop-pet\lib\` 内置 WebView2 SDK 程序集，构建时会随 exe 复制到 `bin\`；内嵌页面使用系统已安装的 Microsoft Edge WebView2 运行时。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\desktop-pet\build.ps1
 ```
 
-双击 `desktop-pet\bin\ihomy-pet.exe` 启动。也可以单独复制这个 exe 到其他电脑。更新前请先从托盘退出旧版，再重新编译。
+双击 `desktop-pet\bin\ihomy-pet.exe` 启动。复制到其他电脑时请复制整个 `bin` 目录（至少包含 exe 与同目录的 WebView2 DLL）；若系统缺少 WebView2 运行时或相关 DLL，快捷入口会回退到默认浏览器打开。更新前请先从托盘退出旧版，再重新编译。
 
 ## 和团子相处
 
@@ -26,13 +26,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\desktop-pet\build.ps1
 | 鼠标停在小猫附近 | 小猫会追着光标看，停住片刻会朝光标轻扑一小步。 |
 | 按住左键拖动 | 移动到指定位置，也能换到另一块显示器。松手后在这块屏幕的工作区活动。 |
 | 左键单击 | 弹出快捷菜单。点空白处或按 Esc 收起。 |
+| 点击快捷入口 | 在应用内小窗打开天气、聊天、任务、日程等页面；小窗可拖动和缩放，顶部可后退、刷新、在浏览器中打开或最小化。 |
 | 选择「停在这里」 | 只保留待机动作。选择「自由行走」继续散步。 |
-| 右键单击或选择「编辑宠物」 | 预览毛色、配饰和大小，修改名字、步速、行走开关、站点和快捷菜单。保存后生效，取消或按 Esc 放弃本次修改。 |
-| 单击系统托盘的 ihomy 窗扇图标 | 回到主屏。右键托盘图标也能编辑或退出。 |
+| 右键单击或选择「编辑宠物」 | 预览毛色、配饰和大小，修改名字、步速、行走开关和快捷菜单；按住标题或面板空白处可拖动设置窗口。保存后生效，取消或按 Esc 放弃本次修改。 |
+| 单击系统托盘的猫脸图标 | 回到主屏。右键托盘图标也能编辑或退出。 |
 
-首次使用的站点为 `https://ihomy.top`，私有部署请在编辑器中填写自己的 HTTP 或 HTTPS 根地址，可包含端口，例如 `http://localhost:5173`。快捷菜单从 12 个现有模块中选择 1 至 6 个。取消某个入口再选中，它会排到最后。
+桌宠默认连接 `https://ihomy.top`。如使用私有部署，可在本机 `preferences.json` 中把 `Site` 改为自己的 HTTP 或 HTTPS 根地址，设置页不再显示该字段。快捷菜单从 12 个现有模块中选择 1 至 6 个。取消某个入口再选中，它会排到最后。
 
-快捷入口通过系统默认浏览器打开。登录、家庭权限和功能开关由 ihomy 网页处理。桌宠不读取账号和令牌。偏好只保存在本机 `%LOCALAPPDATA%\ihomy\DesktopPet\preferences.json`，重启后从主屏开始活动。退出后删除该文件即可恢复默认设置。
+快捷入口优先在应用内小窗通过 WebView2 加载，登录、家庭权限和功能开关仍由 ihomy 网页处理；首次在内嵌小窗中访问需要登录一次，登录状态保存在本机 `%LOCALAPPDATA%\ihomy\DesktopPet\WebView2`。桌宠不读取账号和令牌。偏好只保存在本机 `%LOCALAPPDATA%\ihomy\DesktopPet\preferences.json`，重启后从主屏开始活动。退出后删除偏好文件即可恢复默认设置，删除 `WebView2` 目录可清空内嵌页面登录状态。
 
 ## 验证
 
@@ -40,4 +41,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\desktop-pet\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\desktop-pet\build.ps1 -Test
 ```
 
-测试独立编译，无需退出运行中的桌宠。覆盖八向步态逐帧渲染、足印重合、支撑脚位置、落地缓冲、待机动作与打盹调度、扑跳落点、屏幕边界、配置读写、菜单、编辑器和窗口初始化。在 `desktop-pet\bin\` 查看八向站姿和行走图 `eight-directions.png`、待机与配饰图 `poses.png`、小动作与睡姿图 `moods.png`，以及菜单和编辑器的浅深色预览。
+测试独立编译，无需退出运行中的桌宠。覆盖八向步态逐帧渲染、足印重合、支撑脚位置、落地缓冲、待机动作与打盹调度、扑跳落点、内嵌小窗位置、屏幕边界、配置读写、菜单、编辑器和窗口初始化。在 `desktop-pet\bin\` 查看八向站姿和行走图 `eight-directions.png`、待机与配饰图 `poses.png`、小动作与睡姿图 `moods.png`，以及菜单和编辑器的浅深色预览。

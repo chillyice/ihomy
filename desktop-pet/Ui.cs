@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Microsoft.Win32;
 
@@ -86,7 +87,11 @@ namespace Ihomy.DesktopPet
             { "exit", "M12 2 V11 M6 5 A9 9 0 1 0 18 5" },
             { "close", "M6 6 L18 18 M18 6 L6 18" },
             { "pause", "M8 5 V19 M16 5 V19" }, { "go", "M6 4 L20 12 6 20 Z" },
-            { "check", "M4 12 L10 18 20 6" }
+            { "check", "M4 12 L10 18 L20 6" },
+            { "back", "M15 5 L8 12 L15 19" },
+            { "reload", "M20 12 A8 8 0 1 1 17 6 M17 2 V7 H12" },
+            { "external", "M14 4 H20 V10 M20 4 L11 13 M9 6 H5 Q3 6 3 8 V19 Q3 21 5 21 H16 Q18 21 18 19 V15" },
+            { "min", "M6 12 H18" }
         };
 
         internal static Viewbox Icon(string key, double size, string color)
@@ -135,6 +140,106 @@ namespace Ihomy.DesktopPet
                 if (args.Key == Key.Escape) { args.Handled = true; window.Close(); }
             };
             return window;
+        }
+
+        internal static ImageSource WindowIcon()
+        {
+            try
+            {
+                using (var stream = typeof(Ui).Assembly.GetManifestResourceStream("tray.ico"))
+                {
+                    if (stream == null) return null;
+                    var decoder = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                    BitmapFrame best = null;
+                    foreach (var frame in decoder.Frames)
+                        if (best == null || frame.PixelWidth > best.PixelWidth) best = frame;
+                    if (best != null && best.CanFreeze) best.Freeze();
+                    return best;
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // Drag a frameless window from non-interactive areas such as a title bar.
+        internal static void DragWindow(UIElement handle)
+        {
+            Window window = null;
+            double left = 0, top = 0;
+            Point start = new Point();
+            bool dragging = false;
+            Action stop = delegate {
+                dragging = false;
+                window = null;
+                if (handle.IsMouseCaptured) handle.ReleaseMouseCapture();
+            };
+            handle.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
+                if (e.ChangedButton != MouseButton.Left || e.Handled) return;
+                if (Interactive(e.OriginalSource as DependencyObject)) return;
+                Window target = Window.GetWindow(handle);
+                if (target == null) return;
+                window = target;
+                left = target.Left;
+                top = target.Top;
+                start = CursorPosition(handle);
+                dragging = true;
+                if (!handle.CaptureMouse())
+                {
+                    dragging = false;
+                    window = null;
+                    return;
+                }
+                e.Handled = true;
+            };
+            handle.MouseMove += delegate(object sender, MouseEventArgs e) {
+                if (!dragging || window == null) return;
+                if (e.LeftButton != MouseButtonState.Pressed) { stop(); return; }
+                Point now = CursorPosition(handle);
+                window.Left = left + (now.X - start.X);
+                window.Top = top + (now.Y - start.Y);
+            };
+            handle.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e) {
+                if (dragging) stop();
+            };
+            handle.LostMouseCapture += delegate { dragging = false; window = null; };
+        }
+
+        private static Point CursorPosition(Visual visual)
+        {
+            var cursor = System.Windows.Forms.Cursor.Position;
+            var source = PresentationSource.FromVisual(visual);
+            if (source == null || source.CompositionTarget == null) return new Point(cursor.X, cursor.Y);
+            return source.CompositionTarget.TransformFromDevice.Transform(new Point(cursor.X, cursor.Y));
+        }
+
+        private static bool Interactive(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is ButtonBase || source is TextBoxBase || source is Slider || source is ScrollBar) return true;
+                if (source is ContentElement)
+                {
+                    var content = (ContentElement)source;
+                    DependencyObject parent = ContentOperations.GetParent(content);
+                    if (parent == null)
+                    {
+                        var framework = content as FrameworkContentElement;
+                        if (framework != null) parent = framework.Parent;
+                    }
+                    source = parent;
+                }
+                else if (source is Visual || source is System.Windows.Media.Media3D.Visual3D)
+                {
+                    source = VisualTreeHelper.GetParent(source);
+                }
+                else
+                {
+                    source = LogicalTreeHelper.GetParent(source);
+                }
+            }
+            return false;
         }
     }
 }

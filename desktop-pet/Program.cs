@@ -29,7 +29,7 @@ namespace Ihomy.DesktopPet
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 Ui.Theme();
                 var pet = new PetWindow(Preferences.Load());
-                using (var icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath))
+                using (var icon = LoadTrayIcon())
                 using (var tray = new Forms.NotifyIcon { Icon = icon, Text = "ihomy · " + Ui.T("桌面宠物", "Desktop pet") })
                 using (var actions = new Forms.ContextMenuStrip())
                 {
@@ -46,6 +46,15 @@ namespace Ihomy.DesktopPet
                 }
             }
         }
+
+        private static System.Drawing.Icon LoadTrayIcon()
+        {
+            using (var stream = typeof(Program).Assembly.GetManifestResourceStream("tray.ico"))
+            {
+                if (stream != null) return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
+            }
+            return (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+        }
     }
 
     internal sealed class PetWindow : Window
@@ -58,6 +67,10 @@ namespace Ihomy.DesktopPet
         private Preferences prefs;
         private Window menu, settings;
         private Editor editor;
+        private PageView viewer;
+        private Rect viewerBounds;
+        private bool viewerPlaced;
+        private Point? editorLocation;
         private Rect workArea;
         private Matrix toDip;
         private Point pressedAt;
@@ -136,7 +149,6 @@ namespace Ihomy.DesktopPet
             Place(new Point(workArea.Right - Width - 70, workArea.Bottom - Height - 32));
             if (settings != null)
             {
-                CenterEditor();
                 settings.Activate();
             }
         }
@@ -318,12 +330,40 @@ namespace Ihomy.DesktopPet
         private void Open(string route)
         {
             menu.Close();
+            if (viewer != null)
+            {
+                viewer.Go(route);
+                return;
+            }
             try
             {
-                Process.Start(new ProcessStartInfo(prefs.Link(route)) { UseShellExecute = true });
+                PageView page = new PageView(prefs, this, workArea,
+                    viewerPlaced ? (Rect?)viewerBounds : null, OpenUrl, delegate(Rect bounds) {
+                        viewerBounds = bounds;
+                        viewerPlaced = bounds.Width > 0;
+                        viewer = null;
+                    });
+                viewer = page;
+                page.Go(route);
             }
-            catch (Win32Exception)
+            catch (Exception ex)
             {
+                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is TypeLoadException
+                    || ex is BadImageFormatException || ex is FileNotFoundException || ex is FileLoadException)) throw;
+                viewer = null;
+                OpenUrl(prefs.Link(route));
+            }
+        }
+
+        private void OpenUrl(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is Win32Exception || ex is InvalidOperationException)) throw;
                 MessageBox.Show(this, Ui.T("无法打开链接，请检查默认浏览器。", "Check your default browser."), Title);
             }
         }
@@ -344,7 +384,12 @@ namespace Ihomy.DesktopPet
             settings = Ui.Popup(Ui.T("编辑宠物", "Edit pet"), editor.View, 510, true);
             settings.Owner = this;
             editor.Close = settings.Close;
-            settings.Closed += delegate { settings = null; editor = null; };
+            settings.Closed += delegate {
+                if (settings != null && settings.WindowState == WindowState.Normal)
+                    editorLocation = new Point(settings.Left, settings.Top);
+                settings = null;
+                editor = null;
+            };
             CenterEditor();
             settings.Show();
             settings.Activate();
@@ -353,8 +398,14 @@ namespace Ihomy.DesktopPet
         private void CenterEditor()
         {
             editor.View.Measure(new Size(settings.Width, double.PositiveInfinity));
-            settings.Left = workArea.Left + (workArea.Width - settings.Width) / 2;
-            settings.Top = workArea.Top + (workArea.Height - editor.View.DesiredSize.Height) / 2;
+            double width = settings.Width;
+            double height = editor.View.DesiredSize.Height;
+            double left = editorLocation.HasValue
+                ? editorLocation.Value.X : workArea.Left + (workArea.Width - width) / 2;
+            double top = editorLocation.HasValue
+                ? editorLocation.Value.Y : workArea.Top + (workArea.Height - height) / 2;
+            settings.Left = Math.Max(workArea.Left, Math.Min(left, workArea.Right - width));
+            settings.Top = Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - height));
         }
 
         private void Apply(Preferences p)

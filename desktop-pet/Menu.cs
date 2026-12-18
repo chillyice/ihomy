@@ -41,7 +41,6 @@ namespace Ihomy.DesktopPet
                 button.Padding = new Thickness(1, 8, 1, 8);
                 button.Margin = new Thickness(3);
                 button.Background = Ui.ColorOf("Pad");
-                button.ToolTip = prefs.Link(route);
                 items.Children.Add(button);
             }
             body.Children.Add(items);

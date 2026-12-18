@@ -200,11 +200,11 @@ namespace Ihomy.DesktopPet
             Click(menu, Ui.T("停在这里", "Stay here"));
             Check(action == "stay", "Pause action");
             var fields = Children<TextBox>(editor.View).ToArray();
-            fields[0].Text = "可可";
-            fields[1].Text = "file:///test";
+            Check(fields.Length == 1, "Editor no longer shows the site field");
+            fields[0].Text = " ";
             Click(editor.View, Ui.T("保存", "Save"));
-            Check(!closed && saved == null, "Reject bad site before closing");
-            fields[1].Text = "http://localhost:5173";
+            Check(!closed && saved == null, "Reject empty name before closing");
+            fields[0].Text = "可可";
             Children<RadioButton>(editor.View).ElementAt(2).IsChecked = true;
             Children<RadioButton>(editor.View).ElementAt(5).IsChecked = true;
             var sliders = Children<Slider>(editor.View).ToArray();
@@ -220,6 +220,7 @@ namespace Ihomy.DesktopPet
             Click(editor.View, Ui.T("保存", "Save"));
             Check(closed && saved.Name == "可可" && saved.Coat == 2 && saved.Accessory == 1, "Save appearance");
             Check(saved.Size == 175 && saved.Speed == 75 && !saved.Roam, "Save motion");
+            Check(saved.Site == prefs.Site, "Site stays internal");
             Check(saved.Shortcuts.Last() == "/music" && !saved.Shortcuts.Contains("/home"), "Save menu");
 
             var compact = new Editor(saved, p => false, 480);
@@ -228,6 +229,34 @@ namespace Ihomy.DesktopPet
             var popup = Ui.Popup("Menu", menu, 300, false);
             new WindowInteropHelper(popup).EnsureHandle();
             popup.Close();
+        }
+
+        private static void Icons()
+        {
+            Check(Ui.WindowIcon() != null, "Cat window icon missing");
+            using (var stream = typeof(Ui).Assembly.GetManifestResourceStream("tray.ico"))
+            {
+                Check(stream != null, "Tray icon resource missing");
+                if (stream == null) return;
+                using (var icon = new System.Drawing.Icon(stream, new System.Drawing.Size(16, 16)))
+                    Check(icon.Width == 16 && icon.Height == 16, "Tray icon size");
+            }
+        }
+
+        private static void PageBounds()
+        {
+            var works = new[] {
+                new Rect(0, 0, 1920, 1040), new Rect(-1280, -100, 1280, 480), new Rect(100, 50, 320, 240)
+            };
+            foreach (var work in works)
+            {
+                Rect start = PageView.StartBounds(work);
+                Check(work.Contains(start) && start.Width > 0 && start.Height > 0, "Viewer outside work area");
+                Rect fit = PageView.Fit(new Rect(work.Right + 500, work.Bottom + 500, 1000, 800), work);
+                Check(work.Contains(fit), "Remembered viewer outside work area");
+                Check(fit.Width >= Math.Min(420, work.Width) && fit.Height >= Math.Min(320, work.Height),
+                    "Remembered viewer too small");
+            }
         }
 
         private static void ScreenBounds()
@@ -262,6 +291,8 @@ namespace Ihomy.DesktopPet
                 new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 RoamingTests.Run();
                 MoodsTests.Run();
+                Icons();
+                PageBounds();
                 PreferencesTests.Run();
                 RenderCats();
                 RenderMoods();

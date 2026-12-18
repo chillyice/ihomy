@@ -16,7 +16,6 @@ namespace Ihomy.DesktopPet
         private readonly Func<Preferences, bool> save;
         private readonly List<string> selected;
         private readonly TextBox name = new TextBox { MaxLength = Preferences.MaxNameLength };
-        private readonly TextBox site = new TextBox { MaxLength = 512 };
         private readonly TextBlock count = Ui.Text("", 13, "Dim");
         private readonly TextBlock error = Ui.Text("", 12, "Alert");
         private readonly Cat preview = new Cat { Rest = 3 };
@@ -40,13 +39,6 @@ namespace Ihomy.DesktopPet
             content.Children.Add(Appearance());
             content.Children.Add(Motion());
             content.Children.Add(Shortcuts());
-            string url = Ui.T("ihomy 站点地址", "ihomy site");
-            AutomationProperties.SetName(site, url);
-            site.Text = draft.Site;
-            var label = Ui.Text(url, 14, "Ink", true);
-            label.Margin = new Thickness(0, 15, 0, 7);
-            content.Children.Add(label);
-            content.Children.Add(site);
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = content,
                 MaxHeight = Math.Max(90, maxHeight - 166), Focusable = false };
@@ -54,15 +46,14 @@ namespace Ihomy.DesktopPet
                 Ui.Action(Ui.T("关闭", "Close"), Ui.Icon("close", 19, "Dim"), () => Close()));
             header.Background = Brushes.Transparent;
             header.Margin = new Thickness(0, 0, 0, 14);
-            header.MouseLeftButtonDown += delegate {
-                var window = Window.GetWindow(header);
-                if (window != null && Mouse.LeftButton == MouseButtonState.Pressed) window.DragMove();
-            };
+            header.Cursor = Cursors.SizeAll;
             var panel = new StackPanel();
             panel.Children.Add(header);
             panel.Children.Add(scroll);
             panel.Children.Add(Footer());
             View = Ui.Sheet(panel, 20);
+            Ui.DragWindow(header);
+            Ui.DragWindow(View);
         }
 
         private DockPanel Appearance()
@@ -229,7 +220,6 @@ namespace Ihomy.DesktopPet
         private void Apply()
         {
             draft.Name = name.Text.Trim();
-            draft.Site = site.Text.Trim();
             draft.Speed = (int)speed.Value;
             draft.Roam = roam.IsChecked == true;
             draft.Shortcuts = selected.ToArray();
@@ -241,12 +231,10 @@ namespace Ihomy.DesktopPet
                     error.Text = Ui.T("请填写宠物名字。", "Enter a name.");
                     name.Focus();
                 }
-                else if (invalid == "Site")
-                {
-                    error.Text = Ui.T("请填写站点根地址，如 https://ihomy.top", "Use a site URL like https://ihomy.top");
-                    site.Focus();
-                }
-                else error.Text = Ui.T("请选择 1 至 6 个快捷入口。", "Choose 1 to 6 shortcuts.");
+                else if (invalid == "Shortcuts")
+                    error.Text = Ui.T("请选择 1 至 6 个快捷入口。", "Choose 1 to 6 shortcuts.");
+                else
+                    error.Text = Ui.T("当前设置无效，请重试。", "These settings are invalid.");
                 return;
             }
             if (save(draft)) Close();
