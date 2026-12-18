@@ -65,7 +65,7 @@ def build(output, project, version):
     output.mkdir(parents=True, exist_ok=True)
     ipa = output / f"ihomy-V{version}-{sha}-unsigned.ipa"
     with tempfile.TemporaryDirectory(dir=IOS, suffix=".xcodeproj") as copy, \
-            tempfile.TemporaryDirectory() as work:
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         (Path(copy) / PROJECT.name).write_text(project, encoding="utf-8")
         derived = Path(work) / "DerivedData"
         subprocess.run(["xcodebuild", "-version"], check=True)
