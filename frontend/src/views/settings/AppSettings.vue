@@ -9,6 +9,7 @@
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.aboutTitle') }}</div>
         <div class="opt-meta">{{ $t('appSettings.currentVersion', { version: appVersion }) }}</div>
+        <div v-if="pageVersion" class="opt-meta">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
         <div class="opt-desc">{{ isIOS ? $t('appSettings.updateDescIos') : $t('appSettings.updateDesc') }}</div>
       </div>
       <el-button v-if="!isIOS" type="primary" plain :loading="checking" @click="onCheckUpdate">
@@ -251,6 +252,8 @@ const status = ref({ granted: false, count: 0, last: null })
 const busy = ref(false)
 /** 客户端版本:先给构建期版本号,进页后再取安装包 versionName 覆盖 */
 const appVersion = ref(getWebVersion())
+/** 热更包版本(仅热更生效且与壳版本不同时显示) */
+const pageVersion = ref('')
 const checking = ref(false)
 /** 保险箱指纹门:本机是否具备可用指纹/人脸 + 开关状态 */
 const bioAvailable = ref(false)
@@ -729,13 +732,20 @@ async function onClearDiagnostics() {
   }
 }
 
-/** 版本号以安装包为准(与更新检查同一来源),取不到就保留构建期版本 */
+/** 版本号以安装包为准(与更新检查同一来源),取不到就保留构建期版本;热更生效时另显示页面版本 */
 async function loadVersion() {
   try {
     const m = await import('@/native/version')
     appVersion.value = await m.getAppVersion()
   } catch (e) {
     /* 保留构建期版本号 */
+  }
+  try {
+    const u = await import('@/native/updater')
+    const info = await u.getWebInfo()
+    pageVersion.value = info && info.hot && info.version && info.version !== appVersion.value ? info.version : ''
+  } catch (e) {
+    pageVersion.value = ''
   }
 }
 

@@ -53,6 +53,49 @@ export async function cleanupApks(keep) {
   }
 }
 
+// ---- 小更新(Web 资源包):不装 APK,校验后切到本地目录加载 ----
+
+/** 当前页面根目录信息:{ hot, version, path };老壳没有此方法返回 null(调用方据此禁用热更) */
+export async function getWebInfo() {
+  try {
+    const res = await IhomyUpdater.webInfo()
+    return res || null
+  } catch (e) {
+    return null
+  }
+}
+
+/** 交给系统下载器后台下载 Web 资源包;返回 { id, file } */
+export async function startWebDownload({ url, file }) {
+  const res = await IhomyUpdater.downloadWeb({ url, file })
+  return res || null
+}
+
+/** 查 Web 资源包下载进度:返回 { status, bytes, total, size, file };查询失败返回 null */
+export async function queryWebDownload() {
+  try {
+    const res = await IhomyUpdater.webDownloadStatus()
+    return res || null
+  } catch (e) {
+    return null
+  }
+}
+
+/** 校验并应用 Web 资源包(原生解压并切换页面根目录,约 300ms 后重载页面) */
+export async function applyWeb({ file, sha256, version }) {
+  await IhomyUpdater.applyWeb({ file, sha256, version })
+}
+
+/** 清理下载目录里的旧 Web 资源包(默认保留 keep) */
+export async function cleanupWebs(keep) {
+  try {
+    const res = await IhomyUpdater.cleanupWeb({ keep: keep || '' })
+    return (res && res.removed) || 0
+  } catch (e) {
+    return 0
+  }
+}
+
 /**
  * 设置页:闲时自动更新开关 + 本机能不能真静默安装。
  * 开关/排期/去重都在原生(WidgetPrefs + WorkManager),这里只读写。

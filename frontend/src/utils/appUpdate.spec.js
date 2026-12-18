@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { parseVersion, compareVersion, apkFileName, updatePlan, formatBytes, downloadPercent, webRefreshNeeded } from './appUpdate'
+import {
+  parseVersion,
+  compareVersion,
+  apkFileName,
+  webFileName,
+  updatePlan,
+  chooseUpdate,
+  formatBytes,
+  downloadPercent,
+  webRefreshNeeded,
+} from './appUpdate'
 
 describe('parseVersion 版本号解析', () => {
   it('标准形态 V<主>.<次>', () => {
@@ -40,6 +50,161 @@ describe('apkFileName 安装包缓存文件名', () => {
 
   it('版本号非法时返回空串(调用方据此放弃下载)', () => {
     expect(apkFileName('latest')).toBe('')
+  })
+})
+
+describe('webFileName Web 资源包缓存文件名', () => {
+  it('版本号合法时给出纯文件名', () => {
+    expect(webFileName('V17.98')).toBe('ihomy-web-V17.98.zip')
+  })
+
+  it('版本号非法时返回空串', () => {
+    expect(webFileName('latest')).toBe('')
+    expect(webFileName('')).toBe('')
+  })
+})
+
+describe('chooseUpdate 分级更新判定', () => {
+  const web = (version, minShell = 'V17.84') => ({ version, minShell, sha256: 'a'.repeat(64), size: 1000 })
+
+  it('APK 有新版本时优先走大更新(即使 web 也更新)', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.90',
+        minSupported: 'V17.80',
+        web: web('V17.95'),
+      }),
+    ).toEqual({ kind: 'apk', required: false, version: 'V17.90' })
+  })
+
+  it('低于最低支持版本时标记强制更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.70',
+        pageVersion: 'V17.70',
+        apkLatest: 'V17.90',
+        minSupported: 'V17.80',
+        web: web('V17.95'),
+      }),
+    ).toEqual({ kind: 'apk', required: true, version: 'V17.90' })
+  })
+
+  it('壳已是最新 APK,web 更新且壳满足 minShell:走小更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.84',
+        web: web('V17.98', 'V17.84'),
+      }),
+    ).toEqual({ kind: 'web', required: false, version: 'V17.98' })
+  })
+
+  it('已热更到更高页面版本:不重复提示', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.98',
+        apkLatest: 'V17.84',
+        web: web('V17.98'),
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.99',
+        apkLatest: 'V17.84',
+        web: web('V17.98'),
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+  })
+
+  it('页面热更版本低于 web 最新版:继续小更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.98',
+        apkLatest: 'V17.84',
+        web: web('V17.99'),
+      }),
+    ).toEqual({ kind: 'web', required: false, version: 'V17.99' })
+  })
+
+  it('壳版本低于 web.minShell:不推小更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.84',
+        web: web('V18.0', 'V17.99'),
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+  })
+
+  it('老壳不支持热更(webSupported=false):忽略 web 信息', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.84',
+        web: web('V17.98'),
+        webSupported: false,
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+  })
+
+  it('服务端没有 APK 信息但 web 可用:仍按 web 判定', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: '',
+        web: web('V17.98'),
+      }),
+    ).toEqual({ kind: 'web', required: false, version: 'V17.98' })
+  })
+
+  it('壳版本解析失败:不下结论', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'unknown',
+        pageVersion: 'unknown',
+        apkLatest: 'V17.90',
+        web: web('V17.98'),
+      }).kind,
+    ).toBe('unknown')
+  })
+
+  it('web 信息不合法:忽略且不误报更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.84',
+        web: { version: 'V17.98', minShell: 'bad' },
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.84',
+        pageVersion: 'V17.84',
+        apkLatest: 'V17.84',
+        web: null,
+      }),
+    ).toEqual({ kind: 'none', required: false, version: '' })
+  })
+
+  it('壳版本比服务端 APK 新(开发自装包):不降级,但可走 web 更新', () => {
+    expect(
+      chooseUpdate({
+        shellVersion: 'V17.90',
+        pageVersion: 'V17.90',
+        apkLatest: 'V17.84',
+        web: web('V17.91', 'V17.84'),
+      }),
+    ).toEqual({ kind: 'web', required: false, version: 'V17.91' })
   })
 })
 

@@ -32,6 +32,7 @@ import top.ihomy.app.share.ShareIntake;
 import top.ihomy.app.speech.SpeechPlugin;
 import top.ihomy.app.updater.AutoUpdateWorker;
 import top.ihomy.app.updater.UpdaterPlugin;
+import top.ihomy.app.updater.WebBundle;
 import top.ihomy.app.widget.WidgetBridgePlugin;
 import top.ihomy.app.window.SystemInsetsForwarder;
 import top.ihomy.app.window.WindowBarsPlugin;
@@ -112,11 +113,22 @@ public class MainActivity extends BridgeActivity {
      * 前端起不来(JS 报错/卡住)时最多等 8 秒——宁可露一次白页,也不能一直停在启动页。
      */
     private void watchFirstPaint(WebView webView) {
-        final long deadline = SystemClock.uptimeMillis() + 8000;
+        final long[] deadline = { SystemClock.uptimeMillis() + 8000 };
+        final boolean[] healed = { false };
         final Runnable[] tick = new Runnable[1];
         tick[0] = () -> {
             if (bootPainted) return;
-            if (SystemClock.uptimeMillis() >= deadline) {
+            if (SystemClock.uptimeMillis() >= deadline[0]) {
+                // 正在从热更包启动却一直没上屏:清掉持久化路径切回内置资源再等一轮;
+                // 内置资源再起不来就撤启动页——宁可露一次白页,也不能一直停在启动页。
+                if (!healed[0] && bridge != null && WebBundle.hasActive(MainActivity.this)) {
+                    healed[0] = true;
+                    WebBundle.clearActive(MainActivity.this);
+                    deadline[0] = SystemClock.uptimeMillis() + 8000;
+                    bridge.setServerAssetPath("public");
+                    bootHandler.postDelayed(tick[0], 200);
+                    return;
+                }
                 bootPainted = true;
                 return;
             }

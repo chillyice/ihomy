@@ -17,9 +17,21 @@ import i18n from '@/i18n'
 import request from '@/api/request'
 import { serverUrl } from '@/utils/assetUrl'
 import { isAndroidApp, isIOSApp } from '@/utils/platform'
-import { apkFileName, downloadPercent, updatePlan } from '@/utils/appUpdate'
+import { apkFileName, chooseUpdate, downloadPercent, webFileName } from '@/utils/appUpdate'
 import { getAppVersion } from './version'
-import { canInstallApk, cleanupApks, installApk, openInstallSettings, queryApkDownload, startApkDownload } from './updater'
+import {
+  applyWeb,
+  canInstallApk,
+  cleanupApks,
+  cleanupWebs,
+  getWebInfo,
+  installApk,
+  openInstallSettings,
+  queryApkDownload,
+  queryWebDownload,
+  startApkDownload,
+  startWebDownload,
+} from './updater'
 
 const t = (key, params) => i18n.global.t(key, params)
 
@@ -31,15 +43,19 @@ const POLL_MS = 1000
 /**
  * 更新弹窗状态。phase:
  * - idle        没在更新
- * - available   已发现新版本,等用户点「立即更新」(downloaded=true 时是「立即安装」)
+ * - available   已发现新版本,等用户点「立即更新」(downloaded=true 时 APK 为「立即安装」)
  * - downloading 下载中(带 percent;可以锁屏/切后台)
- * - installer   已调起系统安装器
- * - permission  缺「安装未知应用」授权,等用户去系统设置
+ * - applying    Web 资源包下载完成,正在校验并应用(随后原生会重载页面)
+ * - installer   已调起系统安装器(仅 APK)
+ * - permission  缺「安装未知应用」授权,等用户去系统设置(仅 APK)
  * - error       下载/安装失败,可重试
+ *
+ * kind 区分通道:`apk` = 大更新(装安装包),`web` = 小更新(下载 Web 资源包,不重装)。
  */
 export const updateState = reactive({
   visible: false,
   phase: 'idle',
+  kind: 'apk',
   version: '',
   notes: '',
   required: false,
@@ -56,6 +72,7 @@ let info = null
 let fileName = ''
 let pollTimer = null
 let pollResolve = null
+let pollScope = 'apk'
 let downloading = false
 let resumeHooked = false
 
@@ -102,14 +119,56 @@ export async function checkAppUpdate({ interactive = false } = {}) {
     if (interactive) ElMessage.warning(t('appUpdate.checkFailed'))
     return
   }
-  const current = await getAppVersion()
-  const plan = updatePlan({ current, latest: data.version, minSupported: data.minSupported })
+  const shellVersion = await getAppVersion()
+  // 热更能力探测:老壳没有 webInfo 方法返回 null;没有它就不能走 Web 资源包通道
+  const webInfo = await getWebInfo()
+  const pageVersion = webInfo && webInfo.hot && webInfo.version ? webInfo.version : shellVersion
+  const plan = chooseUpdate({
+    shellVersion,
+    pageVersion,
+    apkLatest: data.version,
+    minSupported: data.minSupported,
+    web: webInfo ? data.web : null,
+    webSupported: !!webInfo,
+  })
   if (plan.kind === 'none') {
     if (interactive) ElMessage.success(t('appUpdate.latest'))
     return
   }
   if (plan.kind === 'unknown') {
     if (interactive) ElMessage.warning(t('appUpdate.checkFailed'))
+    return
+  }
+  if (plan.kind === 'web') {
+    const web = data.web || {}
+    const file = webFileName(web.version)
+    if (!file || !web.url || !web.sha256) {
+      if (interactive) ElMessage.warning(t('appUpdate.checkFailed'))
+      return
+    }
+    info = data
+    fileName = file
+    // 上次的下载还在跑 / 已经下好:接着用,别从头再拉整包;校验和由原生 applyWeb 把关
+    const pending = await queryWebDownload()
+    const sameFile = !!(pending && pending.file === fileName)
+    const ready = sameFile && pending.status === 'SUCCESSFUL' && Number(pending.size) > 0
+    const running = sameFile && ['PENDING', 'RUNNING', 'PAUSED'].includes(pending.status)
+    if (pending && !running) cleanupWebs(ready ? fileName : '')
+    hookResume()
+    Object.assign(updateState, {
+      visible: true,
+      phase: 'available',
+      kind: 'web',
+      version: web.version,
+      notes: web.notes || '',
+      required: false,
+      downloaded: ready,
+      percent: 0,
+      done: 0,
+      total: 0,
+      error: '',
+    })
+    if (running) resumeDownload('web')
     return
   }
   info = data
@@ -128,6 +187,7 @@ export async function checkAppUpdate({ interactive = false } = {}) {
   Object.assign(updateState, {
     visible: true,
     phase: 'available',
+    kind: 'apk',
     version: data.version,
     notes: data.notes || '',
     required: plan.required,
@@ -137,7 +197,7 @@ export async function checkAppUpdate({ interactive = false } = {}) {
     total: 0,
     error: '',
   })
-  if (running) resumeDownload()
+  if (running) resumeDownload('apk')
 }
 
 /** 把一次进度响应落到界面状态上(查询失败不算失败,继续等) */
@@ -161,7 +221,7 @@ function stopPolling() {
 
 /** 查一次进度;读到终态(成功/失败/任务没了)就结束轮询并把结果交回去 */
 async function tick() {
-  const st = await queryApkDownload()
+  const st = pollScope === 'web' ? await queryWebDownload() : await queryApkDownload()
   if (!st) return
   applyStatus(st)
   if (st.status === 'SUCCESSFUL' || st.status === 'FAILED' || st.status === 'NONE') {
@@ -172,7 +232,8 @@ async function tick() {
 }
 
 /** 轮询到终态为止;锁屏时定时器会被系统挂起,回前台由 hookResume 补一次 */
-function pollDownload() {
+function pollDownload(scope = 'apk') {
+  pollScope = scope
   return new Promise((resolve) => {
     pollResolve = resolve
     pollTimer = setInterval(tick, POLL_MS)
@@ -180,9 +241,24 @@ function pollDownload() {
   })
 }
 
-/** 开始应用内下载(系统托管);完成后自动调起安装器 */
+/** 校验并应用 Web 资源包;原生校验通过后会切换页面根目录并重载整个 WebView */
+async function applyWebNow() {
+  if (!info || !info.web || !fileName) return
+  Object.assign(updateState, { phase: 'applying', error: '' })
+  try {
+    await applyWeb({ file: fileName, sha256: info.web.sha256, version: info.web.version })
+  } catch (e) {
+    const code = String((e && e.message) || '')
+    if (code.includes('file-missing')) updateState.downloaded = false
+    updateState.phase = 'error'
+    updateState.error = code.includes('file-missing') ? t('appUpdate.fileMissing') : t('appUpdate.webFailed')
+  }
+}
+
+/** 开始应用内下载(系统托管):APK 完成后调起安装器,Web 资源包完成后自动校验并重载 */
 export async function startDownload() {
   if (downloading || !info || !fileName) return
+  const web = updateState.kind === 'web'
   downloading = true
   Object.assign(updateState, {
     phase: 'downloading',
@@ -193,30 +269,50 @@ export async function startDownload() {
     error: '',
   })
   try {
-    await startApkDownload({ url: serverUrl(info.url), file: fileName })
-    const st = await pollDownload()
-    if (st.status !== 'SUCCESSFUL') throw new Error(st.status)
-    // 系统下载器已按 Content-Length 校验过,这里再按「大小下限」兜一层(防错误页落盘)
-    if (Number(st.size) < MIN_APK_BYTES) throw new Error('incomplete-apk')
-    updateState.percent = 100
-    await installNow()
+    if (web) {
+      if (!info.web || !info.web.url) throw new Error('missing-web')
+      await startWebDownload({ url: serverUrl(info.web.url), file: fileName })
+      const st = await pollDownload('web')
+      if (st.status !== 'SUCCESSFUL') throw new Error(st.status)
+      updateState.percent = 100
+      await applyWebNow()
+    } else {
+      await startApkDownload({ url: serverUrl(info.url), file: fileName })
+      const st = await pollDownload('apk')
+      if (st.status !== 'SUCCESSFUL') throw new Error(st.status)
+      // 系统下载器已按 Content-Length 校验过,这里再按「大小下限」兜一层(防错误页落盘)
+      if (Number(st.size) < MIN_APK_BYTES) throw new Error('incomplete-apk')
+      updateState.percent = 100
+      await installNow()
+    }
   } catch (e) {
-    console.warn('[appUpdate] 下载安装包失败', e)
+    console.warn('[appUpdate] 下载更新包失败', e)
     updateState.phase = 'error'
-    updateState.error = t('appUpdate.failed')
+    updateState.error = web ? t('appUpdate.webFailed') : t('appUpdate.failed')
   } finally {
     downloading = false
     stopPolling()
   }
 }
 
-/** 上次的下载还在跑(比如锁屏期间被系统续上):接着看进度,下完直接装 */
-async function resumeDownload() {
+/** 上次的下载还在跑(比如锁屏期间被系统续上):接着看进度,下完直接装/直接应用 */
+async function resumeDownload(scope = 'apk') {
   if (downloading || !fileName) return
+  const web = scope === 'web'
   downloading = true
   Object.assign(updateState, { phase: 'downloading', downloaded: false, error: '' })
   try {
-    const st = await pollDownload()
+    const st = await pollDownload(scope)
+    if (web) {
+      if (st.status === 'SUCCESSFUL' && Number(st.size) > 0) {
+        updateState.percent = 100
+        await applyWebNow()
+      } else {
+        updateState.phase = 'error'
+        updateState.error = t('appUpdate.webFailed')
+      }
+      return
+    }
     if (st.status === 'SUCCESSFUL' && Number(st.size) >= MIN_APK_BYTES) {
       updateState.percent = 100
       await installNow()
@@ -230,9 +326,13 @@ async function resumeDownload() {
   }
 }
 
-/** 调起系统安装器(缺授权时切到授权引导) */
+/** 调起系统安装器(缺授权时切到授权引导);Web 资源包通道则直接校验并应用 */
 export async function installNow() {
   if (!fileName) return
+  if (updateState.kind === 'web') {
+    await applyWebNow()
+    return
+  }
   Object.assign(updateState, { phase: 'installer', error: '' })
   if (!(await canInstallApk())) {
     updateState.phase = 'permission'

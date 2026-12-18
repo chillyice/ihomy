@@ -12,7 +12,7 @@
   >
     <div class="upd-body">
       <p class="upd-tip" :class="{ 'is-required': state.required }">
-        {{ state.required ? $t('appUpdate.requiredTip') : $t('appUpdate.available') }}
+        {{ state.required ? $t('appUpdate.requiredTip') : state.kind === 'web' ? $t('appUpdate.webAvailable') : $t('appUpdate.available') }}
       </p>
 
       <div v-if="state.notes" class="upd-notes">
@@ -28,26 +28,35 @@
             >· {{ $t('appUpdate.downloadingSize', { done: formatBytes(state.done), total: formatBytes(state.total) }) }}</span
           >
         </div>
-        <div class="upd-hint">{{ $t('appUpdate.keepForeground') }}</div>
+        <div class="upd-hint">
+          {{ state.kind === 'web' ? $t('appUpdate.webKeepForeground') : $t('appUpdate.keepForeground') }}
+        </div>
       </div>
 
       <div v-else-if="state.phase === 'installer'" class="upd-hint">{{ $t('appUpdate.installerTip') }}</div>
       <div v-else-if="state.phase === 'permission'" class="upd-hint is-warn">{{ $t('appUpdate.permissionTip') }}</div>
+      <div v-else-if="state.phase === 'applying'" class="upd-hint">{{ $t('appUpdate.webApplying') }}</div>
       <div v-else-if="state.phase === 'error'" class="upd-hint is-error">{{ state.error }}</div>
     </div>
 
     <template #footer>
       <div class="upd-actions">
-        <el-button v-if="!state.required && state.phase !== 'downloading'" @click="dismissUpdate">
+        <el-button v-if="!state.required && state.phase !== 'downloading' && state.phase !== 'applying'" @click="dismissUpdate">
           {{ $t('appUpdate.later') }}
         </el-button>
 
         <el-button v-if="state.phase === 'available'" type="primary" @click="onPrimary">
-          {{ state.downloaded ? $t('appUpdate.installReady') : $t('appUpdate.installNow') }}
+          {{
+            state.kind === 'web' ? $t('appUpdate.installNow') : state.downloaded ? $t('appUpdate.installReady') : $t('appUpdate.installNow')
+          }}
         </el-button>
 
         <el-button v-else-if="state.phase === 'downloading'" type="primary" disabled>
           {{ $t('appUpdate.downloading', { percent: state.percent }) }}
+        </el-button>
+
+        <el-button v-else-if="state.phase === 'applying'" type="primary" disabled>
+          {{ $t('appUpdate.applying') }}
         </el-button>
 
         <el-button v-else-if="state.phase === 'installer'" type="primary" @click="installNow">

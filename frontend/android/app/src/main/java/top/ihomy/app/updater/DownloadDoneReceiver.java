@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.util.Log;
 
+import java.util.Locale;
+
 /**
  * 两条原生回调都落在同一个接收器:
  *
@@ -46,6 +48,8 @@ public class DownloadDoneReceiver extends BroadcastReceiver {
             try {
                 ApkDownloads.State st = ApkDownloads.query(context);
                 if (st.id != id || st.file.isEmpty()) return;
+                // Web 资源包走独立的下载通道,下完后由页面自己应用,绝不交给安装器
+                if (!st.file.toLowerCase(Locale.ROOT).endsWith(".apk")) return;
                 if (!"SUCCESSFUL".equals(st.status)) return;
                 if (st.size < ApkDownloads.MIN_BYTES) {
                     Log.w(TAG, "下载完成但包体积异常:" + st.size);

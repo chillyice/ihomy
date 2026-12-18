@@ -9765,6 +9765,7 @@ export default {
     // About / in-app update
     aboutTitle: 'Client version',
     currentVersion: 'Current version {version}',
+    pageVersion: 'Page version {version}',
     updateDesc: 'New versions can be downloaded and installed right here.',
     updateDescIos: 'New versions ship through the App Store. Open ihomy in the App Store to update.',
   },
@@ -10160,6 +10161,12 @@ export default {
     failed: 'The download did not finish. Check your network and try again.',
     fileMissing: 'The package is gone. Please download again.',
     noInstaller: 'This device does not support in-app install. Please update from the download page.',
+    webAvailable: 'No reinstall needed — the new version is verified and loaded automatically after download.',
+    webKeepForeground:
+      'You can lock the screen or switch apps — the download keeps going and the new version loads automatically when it finishes.',
+    webApplying: 'Verifying and applying the update. The page will reload in a moment…',
+    applying: 'Applying…',
+    webFailed: 'Could not verify or apply the update. Please try again.',
     latest: 'You are on the latest version',
     checkFailed: 'Could not check for updates. Please try again later.',
     check: 'Check for updates',

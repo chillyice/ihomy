@@ -159,6 +159,122 @@ public class UpdaterPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    // ---- 小更新(Web 资源包):不动 APK、不调系统安装器 ----
+
+    /**
+     * 当前页面根目录信息。热更生效时 {@code hot=true} 且 {@code version} 为热更包版本;
+     * 跑内置资源时 {@code hot=false}、{@code version} 为空(由 JS 用壳版本号兜底)。
+     */
+    @PluginMethod
+    public void webInfo(PluginCall call) {
+        File dir = WebBundle.activeDir(getContext());
+        JSObject ret = new JSObject();
+        ret.put("hot", dir != null);
+        ret.put("version", dir == null ? "" : dir.getName());
+        ret.put("path", dir == null ? "" : dir.getAbsolutePath());
+        call.resolve(ret);
+    }
+
+    /**
+     * 入队 Web 资源包下载(系统 DownloadManager 托管,锁屏/切后台继续)。
+     * 参数 {@code url}(http/https)+ {@code file}(纯文件名,如 ihomy-web-V17.98.zip),与 APK 分账不互相顶掉。
+     */
+    @PluginMethod
+    public void downloadWeb(PluginCall call) {
+        String url = call.getString("url", "");
+        String name = ApkDownloads.safeName(ApkDownloads.SCOPE_WEB, call.getString("file", ""));
+        if (!ApkDownloads.isHttpUrl(url)) {
+            call.reject("bad-url");
+            return;
+        }
+        if (name == null) {
+            call.reject("bad-file");
+            return;
+        }
+        try {
+            // 先清掉别的版本的旧 zip,避免每版几十 MB 的包越攒越大
+            ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, name);
+            long id = ApkDownloads.enqueue(getContext(), ApkDownloads.SCOPE_WEB, url, name, true);
+            JSObject ret = new JSObject();
+            ret.put("id", id);
+            ret.put("file", name);
+            call.resolve(ret);
+        } catch (IllegalStateException e) {
+            call.reject("no-download-manager");
+        } catch (Exception e) {
+            Log.w(TAG, "Web 资源包入队下载失败", e);
+            call.reject("enqueue-failed");
+        }
+    }
+
+    /** 查询 Web 资源包下载进度(返回字段与 {@link #downloadStatus} 一致) */
+    @PluginMethod
+    public void webDownloadStatus(PluginCall call) {
+        ApkDownloads.State st = ApkDownloads.query(getContext(), ApkDownloads.SCOPE_WEB);
+        JSObject ret = new JSObject();
+        ret.put("status", st.status);
+        ret.put("file", st.file);
+        ret.put("bytes", st.bytes);
+        ret.put("total", st.total);
+        ret.put("size", st.size);
+        if ("FAILED".equals(st.status)) ret.put("reason", st.reason);
+        call.resolve(ret);
+    }
+
+    /**
+     * 校验并启用已下载的 Web 资源包:参数 {@code file} / {@code sha256} / {@code version}。
+     * 校验和解压都在这里做,成功后持久化新根目录并重载 WebView(约 300ms 后,让本次 resolve 先回到 JS)。
+     * 失败码:{@code file-missing} / {@code bad-version} / {@code checksum-mismatch} / {@code extract-failed}。
+     */
+    @PluginMethod
+    public void applyWeb(PluginCall call) {
+        String file = call.getString("file", "");
+        String sha256 = call.getString("sha256", "").trim();
+        String version = call.getString("version", "").trim();
+        File zip = ApkDownloads.find(getContext(), ApkDownloads.SCOPE_WEB, file);
+        if (zip == null || zip.length() <= 0) {
+            call.reject("file-missing");
+            return;
+        }
+        if (!WebBundle.validVersion(version)) {
+            call.reject("bad-version");
+            return;
+        }
+        File target;
+        try {
+            target = WebBundle.stage(zip, sha256, version, WebBundle.root(getContext()));
+            WebBundle.activate(getContext(), target);
+        } catch (Exception e) {
+            String message = String.valueOf(e.getMessage());
+            Log.w(TAG, "应用 Web 资源包失败:" + message, e);
+            if (message.contains("checksum")) {
+                call.reject("checksum-mismatch");
+            } else {
+                call.reject("extract-failed");
+            }
+            return;
+        }
+        ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, "");
+        WebBundle.cleanupOld(getContext(), version);
+        JSObject ret = new JSObject();
+        ret.put("version", version);
+        ret.put("path", target.getAbsolutePath());
+        call.resolve(ret);
+        // 切换本地服务根目录会立刻重载页面:延后一点,让上面的 resolve 先回到 WebView
+        if (bridge != null && bridge.getWebView() != null) {
+            String path = target.getAbsolutePath();
+            bridge.getWebView().postDelayed(() -> bridge.setServerBasePath(path), 300);
+        }
+    }
+
+    /** 清理下载目录里的旧 Web 资源包(默认保留 {@code keep} 指定的那个) */
+    @PluginMethod
+    public void cleanupWeb(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("removed", ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, call.getString("keep", "")));
+        call.resolve(ret);
+    }
+
     /** 设置页:闲时自动更新开关 + 本机是否设备所有者(只有它能真静默安装) */
     @PluginMethod
     public void getAutoUpdate(PluginCall call) {
