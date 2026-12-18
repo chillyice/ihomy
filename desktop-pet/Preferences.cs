@@ -28,21 +28,13 @@ namespace Ihomy.DesktopPet
     {
         public const int MaxNameLength = 12;
 
-        // 对应 frontend/src/router/index.js；前六项也是首次启动的菜单。
+        // Stable IDs let existing menu preferences survive the move to native panes.
         public static readonly ReadOnlyCollection<Shortcut> Catalog = Array.AsReadOnly(new[]
         {
-            new Shortcut("/home", "首页", "Home"),
+            new Shortcut("/home", "今日概览", "Today"),
             new Shortcut("/plan", "日程", "Schedule"),
-            new Shortcut("/album", "相册", "Albums"),
-            new Shortcut("/book", "记账", "Ledger"),
-            new Shortcut("/weather", "天气", "Weather"),
-            new Shortcut("/chat", "聊天", "Chat"),
-            new Shortcut("/music", "音乐", "Music"),
-            new Shortcut("/cinema", "影院", "Cinema"),
             new Shortcut("/task", "任务", "Tasks"),
-            new Shortcut("/kitchen", "厨房", "Kitchen"),
-            new Shortcut("/tools", "工具", "Tools"),
-            new Shortcut("/games", "游戏", "Games")
+            new Shortcut("/weather", "天气", "Weather")
         });
 
         public const int DogSpecies = 0;
@@ -65,7 +57,7 @@ namespace Ihomy.DesktopPet
             {
                 Name = "团子", Species = DogSpecies, Size = 120, Speed = 50, Roam = true,
                 Site = "https://ihomy.top",
-                Shortcuts = Catalog.Take(6).Select(item => item.Path).ToArray()
+                Shortcuts = Catalog.Select(item => item.Path).ToArray()
             };
         }
 
@@ -101,22 +93,20 @@ namespace Ihomy.DesktopPet
             else if (Size < 80 || Size > 200) error = "Size";
             else if (Speed < 20 || Speed > 100) error = "Speed";
             else if (!IsValidSite()) error = "Site";
-            else if (Shortcuts == null || Shortcuts.Length < 1 || Shortcuts.Length > 6
+            else if (Shortcuts == null || Shortcuts.Length < 1 || Shortcuts.Length > Catalog.Count
                 || !Shortcuts.All(IsShortcut) || Shortcuts.Distinct().Count() != Shortcuts.Length) error = "Shortcuts";
             return error == null;
         }
 
-        public string Link(string path)
+        private void MigrateShortcuts()
         {
-            if (!IsShortcut(path)) throw new ArgumentException("Shortcuts");
-            if (!IsValidSite()) throw new InvalidOperationException("Site");
-            return new Uri(new Uri(Site), path).AbsoluteUri;
-        }
-
-        public string LoginLink()
-        {
-            if (!IsValidSite()) throw new InvalidOperationException("Site");
-            return new Uri(new Uri(Site), "/login?redirect=/").AbsoluteUri;
+            if (Shortcuts == null || Shortcuts.Length == 0 || Shortcuts.Length > 6) return;
+            var oldDefault = new[] { "/home", "/plan", "/album", "/book", "/weather", "/chat" };
+            var legacy = new[] { "/album", "/book", "/chat", "/music", "/cinema", "/kitchen", "/tools", "/games" };
+            if (!Shortcuts.Any(legacy.Contains)) return;
+            var kept = Shortcuts.Where(IsShortcut).Distinct().ToArray();
+            Shortcuts = kept.Length == 0 || Shortcuts.SequenceEqual(oldDefault)
+                ? Defaults().Shortcuts : kept;
         }
 
         private static readonly string FilePath = Path.Combine(
@@ -136,7 +126,11 @@ namespace Ihomy.DesktopPet
                     var serializer = new DataContractJsonSerializer(typeof(Preferences));
                     var prefs = serializer.ReadObject(stream) as Preferences;
                     string error;
-                    if (prefs != null && prefs.TryValidate(out error)) return prefs;
+                    if (prefs != null)
+                    {
+                        prefs.MigrateShortcuts();
+                        if (prefs.TryValidate(out error)) return prefs;
+                    }
                 }
             }
             catch (IOException) { }

@@ -12,7 +12,7 @@ using System.Windows.Media.Imaging;
 
 namespace Ihomy.DesktopPet
 {
-    internal static class Tests
+    internal static partial class Tests
     {
         private static void Check(bool success, string message)
         {
@@ -240,7 +240,7 @@ namespace Ihomy.DesktopPet
             species[0].IsChecked = true;
             dog = Children<Dog>(editor.View).Single();
 
-            foreach (var item in Preferences.Catalog.Take(6))
+            foreach (var item in Preferences.Catalog)
             {
                 Click(menu, Ui.T(item.Label, item.English));
                 Check(action == item.Path, "Wrong menu target");
@@ -261,7 +261,7 @@ namespace Ihomy.DesktopPet
             sliders[0].Value = 175;
             sliders[1].Value = 75;
             var shortcuts = Children<ToggleButton>(editor.View).Where(b => b.GetType() == typeof(ToggleButton)).ToArray();
-            foreach (var toggle in new[] { shortcuts[0], shortcuts[1], shortcuts[7] })
+            foreach (var toggle in new[] { shortcuts[0], shortcuts[1], shortcuts[2], shortcuts[2] })
             {
                 toggle.IsChecked = !toggle.IsChecked;
                 toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -271,7 +271,7 @@ namespace Ihomy.DesktopPet
             Check(closed && saved.Name == "可可" && saved.Coat == 2 && saved.Accessory == 1, "Save appearance");
             Check(saved.Size == 175 && saved.Speed == 75 && !saved.Roam, "Save motion");
             Check(saved.Site == prefs.Site, "Site stays internal");
-            Check(saved.Shortcuts.Last() == "/music" && !saved.Shortcuts.Contains("/home"), "Save menu");
+            Check(saved.Shortcuts.Last() == "/plan" && !saved.Shortcuts.Contains("/home"), "Save menu");
 
             var compact = new Editor(saved, p => false, 480);
             compact.View.Measure(new Size(510, double.PositiveInfinity));
@@ -303,11 +303,11 @@ namespace Ihomy.DesktopPet
             };
             foreach (var work in works)
             {
-                Rect start = PageView.StartBounds(work);
+                Rect start = DesktopWindow.StartBounds(work);
                 Check(work.Contains(start) && start.Width > 0 && start.Height > 0, "Viewer outside work area");
-                Rect fit = PageView.Fit(new Rect(work.Right + 500, work.Bottom + 500, 1000, 800), work);
+                Rect fit = DesktopWindow.Fit(new Rect(work.Right + 500, work.Bottom + 500, 1000, 800), work);
                 Check(work.Contains(fit), "Remembered viewer outside work area");
-                Check(fit.Width >= Math.Min(420, work.Width) && fit.Height >= Math.Min(320, work.Height),
+                Check(fit.Width >= Math.Min(360, work.Width) && fit.Height >= Math.Min(320, work.Height),
                     "Remembered viewer too small");
             }
         }
@@ -354,12 +354,15 @@ namespace Ihomy.DesktopPet
                 Icons();
                 PageBounds();
                 PreferencesTests.Run();
+                ApiTests.Run();
                 RenderDogs();
                 RenderCats();
                 RenderWalkCycle();
                 RenderMoods();
                 RenderPanels(false);
                 RenderPanels(true);
+                DesktopPanels(false);
+                DesktopPanels(true);
                 ScreenBounds();
                 Console.WriteLine("Desktop pet tests passed.");
                 return 0;

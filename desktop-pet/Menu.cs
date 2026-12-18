@@ -42,7 +42,7 @@ namespace Ihomy.DesktopPet
             }
             else
             {
-                int columns = Math.Min(3, prefs.Shortcuts.Length);
+                int columns = prefs.Shortcuts.Length == 4 ? 2 : prefs.Shortcuts.Length;
                 var items = new UniformGrid { Columns = columns };
                 foreach (var route in prefs.Shortcuts)
                 {

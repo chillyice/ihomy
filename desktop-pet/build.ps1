@@ -24,25 +24,14 @@ $header += [BitConverter]::GetBytes($png.Length)
 $header += [BitConverter]::GetBytes(22) # image offset = 6-byte header + 16-byte directory entry
 [IO.File]::WriteAllBytes("$bin\ihomy.ico", $header + $png)
 
-$lib = Join-Path $PSScriptRoot 'lib'
-foreach ($name in 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.Wpf.dll', 'WebView2Loader.dll') {
-    $source = Join-Path $lib $name
-    $target = Join-Path $bin $name
-    $same = (Test-Path -LiteralPath $target) -and
-        ((Get-FileHash -LiteralPath $source).Hash -eq (Get-FileHash -LiteralPath $target).Hash)
-    if (-not $same) { Copy-Item -LiteralPath $source -Destination $target -Force }
-}
-
 $options = @('/nologo', '/noconfig', '/codepage:65001', '/utf8output', '/langversion:5', '/optimize+', "/win32icon:$bin\ihomy.ico")
 foreach ($name in 'System', 'System.Core', 'System.Xml', 'System.Runtime.Serialization',
-                   'System.Xaml', 'System.Drawing', 'System.Windows.Forms') {
+                   'System.Xaml', 'System.Drawing', 'System.Windows.Forms',
+                   'System.Net.Http', 'System.Security', 'System.Web.Extensions') {
     $options += "/reference:$framework\$name.dll"
 }
 foreach ($name in 'WindowsBase', 'PresentationCore', 'PresentationFramework') {
     $options += "/reference:$framework\WPF\$name.dll"
-}
-foreach ($name in 'Microsoft.Web.WebView2.Core', 'Microsoft.Web.WebView2.Wpf') {
-    $options += "/reference:$lib\$name.dll"
 }
 foreach ($xaml in Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.xaml') {
     $options += "/resource:$($xaml.FullName),$($xaml.Name)"

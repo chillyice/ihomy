@@ -75,6 +75,28 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <Style TargetType="PasswordBox">
+    <Setter Property="Height" Value="35"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Background" Value="{DynamicResource Pad}"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Padding" Value="9,0"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="PasswordBox">
+          <Border x:Name="box" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Line}"
+                  Background="{TemplateBinding Background}">
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style TargetType="Slider">
     <Setter Property="Height" Value="26"/>
     <Setter Property="IsMoveToPointEnabled" Value="True"/>

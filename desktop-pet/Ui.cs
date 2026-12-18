@@ -73,16 +73,8 @@ namespace Ihomy.DesktopPet
         private static readonly Dictionary<string, string> Icons = new Dictionary<string, string> {
             { "/home", "M3 10 L12 3 21 10 V21 H15 V14 H9 V21 H3 Z" },
             { "/plan", "M3 6 Q3 5 5 5 H19 Q21 5 21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 Z M7 3 V7 M17 3 V7 M3 10 H21 M8 15 L11 18 16 13" },
-            { "/album", "M3 4 H21 V20 H3 Z M3 17 L8 12 11 15 16 10 21 15 M9 9 A1.5 1.5 0 1 1 6 9 A1.5 1.5 0 1 1 9 9" },
-            { "/book", "M20 9 V7 H5 Q2 7 4 5 L17 2 V7 M3 6 V18 Q3 20 5 20 H20 V16 M21 11 H16 Q11 13.5 16 16 H21 Z" },
             { "/weather", "M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6 6 M18 18 L19 19 M5 19 L6 18 M18 6 L19 5" },
-            { "/chat", "M4 16 C-3 2 22 -3 22 11 Q22 21 10 19 L4 22 Z M8 10 V11 M12 10 V11 M16 10 V11" },
-            { "/music", "M9 18 V5 L20 3 V16 M9 9 L20 7 M9 18 A3 3 0 1 1 3 18 A3 3 0 1 1 9 18 M20 16 A3 3 0 1 1 14 16 A3 3 0 1 1 20 16" },
-            { "/cinema", "M2 5 H22 V19 H2 Z M10 9 L15 12 10 15 Z" },
             { "/task", "M8 5 H4 V21 H20 V5 H16 M8 3 H16 V7 H8 Z M8 14 L11 17 16 11" },
-            { "/kitchen", "M5 13 C-2 12 2 3 7 6 Q12 -2 17 6 C22 3 26 12 19 13 V21 H5 Z M5 17 H19" },
-            { "/tools", "M14 4 Q11 0 8 4 L12 8 8 12 4 8 Q0 16 10 15 L16 21 Q22 23 21 17 L14 10 Q16 7 14 4 Z" },
-            { "/games", "M2 16 L4 8 Q5 5 8 6 H16 Q20 5 20 9 L22 16 Q21 22 16 16 H8 Q2 22 2 16 Z M6 11 H10 M8 9 V13 M15 12 V12.5 M18 10 V10.5" },
             { "edit", "M4 16 L17 3 21 7 8 20 3 21 Z M14 6 L18 10" },
             { "exit", "M12 2 V11 M6 5 A9 9 0 1 0 18 5" },
             { "close", "M6 6 L18 18 M18 6 L6 18" },
@@ -90,7 +82,6 @@ namespace Ihomy.DesktopPet
             { "check", "M4 12 L10 18 L20 6" },
             { "back", "M15 5 L8 12 L15 19" },
             { "reload", "M20 12 A8 8 0 1 1 17 6 M17 2 V7 H12" },
-            { "external", "M14 4 H20 V10 M20 4 L11 13 M9 6 H5 Q3 6 3 8 V19 Q3 21 5 21 H16 Q18 21 18 19 V15" },
             { "min", "M6 12 H18" },
             { "login", "M14 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H14 M3 12 H15 M11 8 L15 12 11 16" }
         };
@@ -141,6 +132,17 @@ namespace Ihomy.DesktopPet
                 if (args.Key == Key.Escape) { args.Handled = true; window.Close(); }
             };
             return window;
+        }
+
+        internal static PetView Portrait(Preferences prefs)
+        {
+            PetView pet = prefs.Species == Preferences.CatSpecies ? (PetView)new Cat() : new Dog();
+            pet.Coat = prefs.Coat;
+            pet.Accessory = prefs.Accessory;
+            pet.Rest = 3;
+            pet.Width = pet.Height = 95;
+            pet.IsHitTestVisible = false;
+            return pet;
         }
 
         internal static ImageSource WindowIcon()
@@ -219,7 +221,7 @@ namespace Ihomy.DesktopPet
         {
             while (source != null)
             {
-                if (source is ButtonBase || source is TextBoxBase || source is Slider || source is ScrollBar) return true;
+                if (source is ButtonBase || source is TextBoxBase || source is PasswordBox || source is Slider || source is ScrollBar) return true;
                 if (source is ContentElement)
                 {
                     var content = (ContentElement)source;

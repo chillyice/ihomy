@@ -222,7 +222,7 @@ namespace Ihomy.DesktopPet
             var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             panel.Children.Add(Ui.Pair(Ui.Text(Ui.T("快捷菜单", "Shortcuts"), 15, "Ink", true), count));
             var grid = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 5, -3, -3) };
-            count.Text = selected.Count + " / 6";
+            count.Text = selected.Count + " / " + Preferences.Catalog.Count;
             foreach (var item in Preferences.Catalog)
             {
                 string label = Ui.T(item.Label, item.English);
@@ -232,14 +232,9 @@ namespace Ihomy.DesktopPet
                 AutomationProperties.SetName(button, label);
                 button.Click += delegate {
                     error.Text = "";
-                    if (button.IsChecked == true && selected.Count == 6)
-                    {
-                        button.IsChecked = false;
-                        error.Text = Ui.T("最多选 6 个，请先取消一项。", "Remove a shortcut to add another.");
-                    }
-                    else if (button.IsChecked == true) selected.Add(item.Path);
+                    if (button.IsChecked == true) selected.Add(item.Path);
                     else selected.Remove(item.Path);
-                    count.Text = selected.Count + " / 6";
+                    count.Text = selected.Count + " / " + Preferences.Catalog.Count;
                 };
                 grid.Children.Add(button);
             }
@@ -280,7 +275,7 @@ namespace Ihomy.DesktopPet
                     name.Focus();
                 }
                 else if (invalid == "Shortcuts")
-                    error.Text = Ui.T("请选择 1 至 6 个快捷入口。", "Choose 1 to 6 shortcuts.");
+                    error.Text = Ui.T("请至少选择一个快捷入口。", "Choose at least one shortcut.");
                 else
                     error.Text = Ui.T("当前设置无效，请重试。", "These settings are invalid.");
                 return;
