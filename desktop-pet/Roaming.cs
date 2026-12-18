@@ -9,41 +9,62 @@ namespace Ihomy.DesktopPet
     internal struct Stride
     {
         public const double Length = 102;
-        public readonly double Lift, Turn, Travel, Impact;
-        private readonly double shift, advance;
-        private readonly bool walking, first;
+        public readonly double Travel, Impact, BodyBob, HeadBob;
+        private readonly double cycles;
+        private readonly bool walking;
 
         public Stride(double cycles)
         {
             walking = cycles >= 0;
-            double beat = walking ? 2 * cycles : 0;
-            double half = Math.Floor(beat);
-            first = half % 2 == 0;
-            // Each diagonal pair lands after 13/16 of a beat, then all four feet rest.
-            double t = Math.Min(1, (beat - half) * 16 / 13);
-            const double r = .18;
-            double weight = t < r ? t * t / (2 * r * (1 - r))
-                : t > 1 - r ? 1 - (1 - t) * (1 - t) / (2 * r * (1 - r))
-                : (t - r / 2) / (1 - r);
-            double smooth = t * t * t * (10 + t * (-15 + 6 * t));
-            Lift = t < 1 ? Math.Pow(Math.Sin(Math.PI * t), 1.35) : 0;
-            Turn = walking ? 1 - 2 * t : 0;
-            Travel = Length * (half + weight) / 2;
-            // A short weight drop as the landing pair settles on the floor.
-            double landing = beat - Math.Floor(beat) - 13.0 / 16;
-            if (landing < -.5) landing += 1;
-            if (landing > .5) landing -= 1;
-            double shock = Math.Abs(landing);
-            Impact = walking && shock < .2 ? .5 * (1 + Math.Cos(Math.PI * shock / .2)) : 0;
-            shift = walking ? Length * (.25 - .5 * weight) : 0;
-            advance = Length * (smooth - .5);
+            this.cycles = walking ? cycles : 0;
+            Travel = walking ? Length * cycles : 0;
+            double phase = walking ? this.cycles - Math.Floor(this.cycles) : 0;
+            BodyBob = walking ? MocapGait.BodyAt(phase) : 0;
+            HeadBob = walking ? MocapGait.HeadAt(phase) : 0;
+            Impact = walking ? Math.Min(1, Math.Max(0, BodyBob / 1.2)) : 0;
         }
 
-        public bool Swings(bool front, bool left) { return walking && (front == left) == first; }
+        private double Local(bool front, bool left)
+        {
+            double phase = MocapGait.Phase(front, left);
+            double local = cycles - phase;
+            return local - Math.Floor(local);
+        }
+
+        public bool Swings(bool front, bool left)
+        {
+            return walking && Local(front, left) >= MocapGait.Duty;
+        }
 
         public double Foot(bool front, bool left)
         {
-            return (front ? 81 : -72) + shift + (Swings(front, left) ? advance : 0);
+            double axis = front ? 81 : -72;
+            if (!walking) return axis;
+            // The supporting paw slides back by exactly the body travel during stance,
+            // so a planted paw stays fixed on screen. During swing the mocap reach curve
+            // carries it forward, with the slight toe-off drag and braking overshoot.
+            double range = MocapGait.Duty * Length;
+            double local = Local(front, left);
+            if (local < MocapGait.Duty)
+                return axis + range * (.5 - local / MocapGait.Duty);
+            double u = (local - MocapGait.Duty) / (1 - MocapGait.Duty);
+            return axis + range * (-.5 + MocapGait.ReachAt(u));
+        }
+
+        public double Lift(bool front, bool left)
+        {
+            if (!walking) return 0;
+            double local = Local(front, left);
+            if (local < MocapGait.Duty) return 0;
+            return MocapGait.Lift(front, (local - MocapGait.Duty) / (1 - MocapGait.Duty));
+        }
+
+        public double Turn(bool front, bool left)
+        {
+            if (!walking) return 0;
+            double local = Local(front, left);
+            if (local < MocapGait.Duty) return 0;
+            return 1 - 2 * (local - MocapGait.Duty) / (1 - MocapGait.Duty);
         }
 
         // Keep the 1.44-second reference cycle at the default speed and size.
@@ -163,13 +184,13 @@ namespace Ihomy.DesktopPet
                 limits.Intersect(new Rect(Position.X - 260, Position.Y - 150, 520, 300));
 
             // Pick uniformly among directions with enough room. A tiny work area
-            // may only allow part of one beat, so keep the longest ray as fallback.
+            // may only allow part of one cycle, so keep the longest ray as fallback.
             double minimum = Math.Min(60, Math.Max(limits.Width, limits.Height) / 4);
             double capacity = 0, longest = 0;
             int choices = 0;
             foreach (Vector direction in Directions)
             {
-                Vector step = direction * (size / 320 * Stride.Length / 2);
+                Vector step = direction * (size / 320 * Stride.Length);
                 double room = Math.Min(Room(Position.X, limits.Left, limits.Right, step.X),
                                        Room(Position.Y, limits.Top, limits.Bottom, step.Y));
                 if (Math.Floor(room) * step.Length >= minimum)
@@ -186,16 +207,16 @@ namespace Ihomy.DesktopPet
             View = projection.Y == 0 ? Heading.Side
                 : projection.X == 0 ? (projection.Y < 0 ? Heading.Back : Heading.Front)
                 : projection.Y < 0 ? Heading.Away : Heading.Toward;
-            int beats = choices == 0 ? 1 : random.Next(
-                (int)Math.Ceiling(minimum * 2 / (projection.Length * Stride.Length)), (int)capacity + 1);
-            Cycles = startCycles = Math.Ceiling(Cycles * 2) / 2;
-            endCycles = startCycles + beats * .5;
+            int cycles = choices == 0 ? 1 : random.Next(
+                (int)Math.Ceiling(minimum / (projection.Length * Stride.Length)), (int)capacity + 1);
+            Cycles = startCycles = Math.Ceiling(Cycles);
+            endCycles = startCycles + cycles;
             origin = Position;
             walkSize = size;
-            endTravel = Stride.Length * .5 * Math.Min(beats, capacity);
+            endTravel = Stride.Length * Math.Min(cycles, capacity);
             target = Clamp(origin + projection * endTravel, area);
             Walking = true;
-            Brisk = beats >= 5;
+            Brisk = cycles >= 3;
             RestTime = 0;
         }
     }

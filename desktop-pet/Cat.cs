@@ -114,7 +114,7 @@ namespace Ihomy.DesktopPet
                 SitSettle = sitting && !Hello && !Lifted && !Stretching
                     ? 1 - Smooth(Clamp01((Rest - 2) / .34)) : 0;
                 Bob = Walking
-                    ? (-2.95 * stride.Lift + 1.55 * stride.Impact) * (Brisk ? 1.12 : 1) * WalkEase
+                    ? 1.45 * stride.BodyBob * (Brisk ? 1.12 : 1) * WalkEase
                     : 1.25 * Math.Sin(Time * 2.45);
                 Mantle = Gradient(150, Side ? 92 : 62, 145, Side ? 241 : 205,
                     Fur("#ef9848"), Fur("#f4ac5a"), Fur("#f7b76b"), Fur("#ed9549"));
@@ -147,7 +147,7 @@ namespace Ihomy.DesktopPet
                 double x = Side ? 255 : End ? 160 : Back ? 233 : 225;
                 double y = Side ? 87 : End ? (Back ? 66 : 135) : (Back ? 65 : 117);
                 x += (Walking ? 1.5 * Math.Cos(2 * phase) * c : 0) + 2 * Wave * s;
-                y += Bob * .73 + (Walking ? .8 * Math.Sin(2 * phase - .9) + 1.0 * stride.Impact * WalkEase : 0);
+                y += Bob * .73 + (Walking ? .5 * stride.HeadBob * WalkEase : 0);
                 if (!Back) Bell(x + (Side ? -4 : Diagonal ? -9 : 0), y + (Side ? 39 : 38), .85);
                 Layer(x, y, Walking ? .023 * Math.Sin(2 * phase + .5) : .02 * Wave);
                 DrawFace();

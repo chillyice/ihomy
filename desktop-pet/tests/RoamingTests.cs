@@ -18,34 +18,60 @@ namespace Ihomy.DesktopPet
         {
             var still = new Stride(-1);
             Check(still.Foot(true, true) == 81 && still.Foot(false, false) == -72
-                && !still.Swings(true, true) && still.Lift == 0, "Rest pose");
+                && !still.Swings(true, true) && still.Lift(true, true) == 0
+                && still.BodyBob == 0 && still.HeadBob == 0 && still.Impact == 0, "Rest pose");
             Check(Math.Abs(Stride.CyclesPerSecond(50, 120) * 1.44 - 1) < 1e-10
                 && Stride.CyclesPerSecond(100, 80) <= 2.1, "Reference tempo and upper limit");
+            Check(MocapGait.PhaseLH < MocapGait.PhaseLF && MocapGait.PhaseLF < MocapGait.PhaseRH
+                && MocapGait.PhaseRH < MocapGait.PhaseRF && MocapGait.Duty > .5 && MocapGait.Duty < .7,
+                "Mocap four-beat footfall order");
+            Check(Math.Abs(new Stride(3).Travel - 3 * Stride.Length) < 1e-9, "Linear body travel");
 
-            for (int beat = 0; beat < 8; ++beat)
+            var legs = new[] { new[] { true, true }, new[] { true, false }, new[] { false, true }, new[] { false, false } };
+            double range = MocapGait.Duty * Stride.Length;
+            double minBody = 0, maxBody = 0, minHead = 0, maxHead = 0;
+            for (int cycle = 0; cycle < 8; ++cycle)
             {
-                double start = beat * .5;
-                bool left = beat % 2 == 0;
-                var middle = new Stride(start + 13.0 / 64);
-                Check(middle.Swings(true, left) && middle.Swings(false, !left)
-                    && !middle.Swings(true, !left) && !middle.Swings(false, left), "Diagonal paw pair");
-                Check(middle.Lift == 1 && middle.Turn == 0, "Mid-swing pose");
-                var land = new Stride(start + 13.0 / 32);
-                var hind = new Stride(start + 1.5 + 13.0 / 32);
-                Check(land.Lift == 0 && land.Travel == 51 * (beat + 1), "All feet land before switching pairs");
-                var impact = new Stride(13.0 / 32 + beat * .5);
-                Check(Math.Abs(impact.Impact - 1) < 1e-9, "Landing impact peaks on the hold");
-                Check(new Stride(.25 + beat * .5).Impact == 0, "No impact in mid-swing");
-                Check(land.Foot(true, left) + land.Travel == hind.Foot(false, left) + hind.Travel,
-                    "Hind paw lands in the same-side foreprint three beats later");
-                for (int frame = 0; frame < 32; ++frame)
+                foreach (bool[] leg in legs)
                 {
-                    var gait = new Stride(start + frame / 64.0);
-                    Check(Math.Abs(gait.Foot(true, !left) + gait.Travel - (106.5 + beat * 51)) < 1e-8
-                        && Math.Abs(gait.Foot(false, left) + gait.Travel - (-46.5 + beat * 51)) < 1e-8,
-                        "Supporting paws stay planted through swing and hold");
+                    bool front = leg[0], left = leg[1];
+                    double axis = front ? 81 : -72;
+                    double phase = cycle + MocapGait.Phase(front, left);
+                    Check(!new Stride(phase + MocapGait.Duty * .5).Swings(front, left)
+                        && new Stride(phase + MocapGait.Duty * .5).Lift(front, left) == 0, "Stance pose");
+                    var middle = new Stride(phase + MocapGait.Duty + (1 - MocapGait.Duty) * .5);
+                    Check(middle.Swings(front, left) && Math.Abs(middle.Turn(front, left)) < 1e-9
+                        && middle.Lift(front, left) > .5, "Mid-swing pose");
+                    var start = new Stride(phase + MocapGait.Duty + 1e-9);
+                    var end = new Stride(phase + 1 - 1e-6);
+                    Check(start.Swings(front, left) && start.Lift(front, left) < 1e-6
+                        && Math.Abs(start.Foot(front, left) - (axis - range / 2)) < 1e-5
+                        && Math.Abs(end.Foot(front, left) - (axis + range / 2)) < 1e-3
+                        && end.Lift(front, left) < 1e-4, "Swing lifts off and lands smoothly");
+                }
+                for (int frame = 0; frame < 64; ++frame)
+                {
+                    double clock = cycle + frame / 64.0;
+                    var gait = new Stride(clock);
+                    minBody = Math.Min(minBody, gait.BodyBob);
+                    maxBody = Math.Max(maxBody, gait.BodyBob);
+                    minHead = Math.Min(minHead, gait.HeadBob);
+                    maxHead = Math.Max(maxHead, gait.HeadBob);
+                    Check(gait.Impact >= 0 && gait.Impact <= 1, "Compression stays bounded");
+                    foreach (bool[] leg in legs)
+                        if (!gait.Swings(leg[0], leg[1]))
+                        {
+                            double phase = MocapGait.Phase(leg[0], leg[1]);
+                            double planted = gait.Foot(leg[0], leg[1]) + gait.Travel;
+                            double axis = leg[0] ? 81 : -72;
+                            double footprint = axis + range / 2
+                                + Stride.Length * (phase + Math.Floor(clock - phase));
+                            Check(Math.Abs(planted - footprint) < 1e-8,
+                                "Supporting paws stay planted through stance");
+                        }
                 }
             }
+            Check(maxBody - minBody > .5 && maxHead - minHead > 1, "Mocap body bob and head nod");
         }
 
         private static void PlaceAndPause()
@@ -103,7 +129,7 @@ namespace Ihomy.DesktopPet
             var tiny = new Rect(-4, 0, 3, 0);
             pet.Place(tiny.TopLeft, tiny);
             pet.Tick(1.9, tiny, true, 100, 200);
-            Check(pet.Position == tiny.TopRight && !pet.Walking, "Stop at the edge when a beat cannot fit");
+            Check(pet.Position == tiny.TopRight && !pet.Walking, "Stop at the edge when a cycle cannot fit");
             var fractional = new Rect(0, .1, 0, .2);
             pet.Place(fractional.TopLeft, fractional);
             pet.Tick(1.9, fractional, true, 100, 200);
@@ -131,11 +157,25 @@ namespace Ihomy.DesktopPet
                     : new Vector(sign, view == Heading.Away ? -.56 : .56) * Math.Sqrt(.5);
                 seen.Add(axis);
                 Vector scale = axis * (size / 320);
-                Point planted = pet.Position + scale * new Stride(pet.Cycles).Foot(true, false);
+                Point beforePosition = pet.Position;
+                double beforeCycles = pet.Cycles;
+                var beforeStride = new Stride(beforeCycles);
                 pet.Tick(.18, area, true, 50, size);
                 Check(pet.Walking && pet.View == view, "Keep the view for the whole walk");
-                Point later = pet.Position + scale * new Stride(pet.Cycles).Foot(true, false);
-                Check((later - planted).Length < 1e-8, "No screen-space slip for any heading or size");
+                var afterStride = new Stride(pet.Cycles);
+                bool checkedPaw = false;
+                foreach (bool front in new[] { false, true })
+                    foreach (bool left in new[] { false, true })
+                    {
+                        double phase = MocapGait.Phase(front, left);
+                        if (beforeStride.Swings(front, left) || afterStride.Swings(front, left)
+                            || Math.Floor(beforeCycles - phase) != Math.Floor(pet.Cycles - phase)) continue;
+                        Point planted = beforePosition + scale * beforeStride.Foot(front, left);
+                        Point later = pet.Position + scale * afterStride.Foot(front, left);
+                        Check((later - planted).Length < 1e-8, "No screen-space slip for any heading or size");
+                        checkedPaw = true;
+                    }
+                Check(checkedPaw, "A supporting paw covers the whole step");
             }
             Check(seen.Count == 8, "All eight directions occur in open space");
         }
@@ -162,7 +202,7 @@ namespace Ihomy.DesktopPet
                 if (walking && !pet.Walking)
                 {
                     ++stops;
-                    Check(pet.Cycles * 2 == Math.Floor(pet.Cycles * 2), "Finish on a complete beat");
+                    Check(pet.Cycles == Math.Floor(pet.Cycles), "Finish on a complete cycle");
                 }
                 if (pet.Walking) Check(pet.RestTime == 0, "Reset idle clock");
                 if (pet.RestTime >= 10) napped = true;

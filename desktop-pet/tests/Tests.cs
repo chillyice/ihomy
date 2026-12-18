@@ -147,6 +147,22 @@ namespace Ihomy.DesktopPet
             }
         }
 
+        private static void RenderWalkCycle()
+        {
+            var views = new[] { Heading.Side, Heading.Front, Heading.Back, Heading.Toward };
+            var gallery = new UniformGrid { Columns = 8, Background = Brushes.OldLace };
+            foreach (var view in views)
+                for (int i = 0; i < 8; ++i)
+                {
+                    double cycles = i / 8.0;
+                    gallery.Children.Add(new Cat {
+                        View = view, Right = true, Walking = true, Cycles = cycles,
+                        Time = 1.44 * cycles, Accessory = 3
+                    });
+                }
+            Render(gallery, "walk-cycle", 960, 480);
+        }
+
         private static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
@@ -301,6 +317,7 @@ namespace Ihomy.DesktopPet
                 PageBounds();
                 PreferencesTests.Run();
                 RenderCats();
+                RenderWalkCycle();
                 RenderMoods();
                 RenderPanels(false);
                 RenderPanels(true);

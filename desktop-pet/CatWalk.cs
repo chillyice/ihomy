@@ -27,8 +27,8 @@ namespace Ihomy.DesktopPet
                 // Mirroring flips the visible flank, but not the stepping order.
                 bool left = mirrored ? flank < 0 : flank > 0;
                 bool swing = Walking && stride.Swings(front, left);
-                double l = swing ? stride.Lift : 0;
-                double turn = swing ? stride.Turn : 0;
+                double l = swing ? stride.Lift(front, left) : 0;
+                double turn = swing ? stride.Turn(front, left) : 0;
                 double axis = front ? 81 : -72;
                 double dx = Walking ? stride.Foot(front, left) - axis
                     : front ? (Side ? -19 - flank * 11 : -11) : Side ? flank * 13 : 0;
