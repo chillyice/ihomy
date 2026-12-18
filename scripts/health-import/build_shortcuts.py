@@ -47,7 +47,7 @@ METRICS = (
     ("垂直振幅", "Running Vertical Oscillation", "RUNNING_VERTICAL_OSCILLATION", "Day", "cm"),
     ("心率恢复", "Heart Rate Recovery, 1 min", "HEART_RATE_RECOVERY", "Day", "count"),
 )
-DEFAULT = "睡眠 步数 距离 能量 体重 身高 小时心率 静息心率"
+DEFAULT = "步数 距离 能量 睡眠 小时心率 静息心率 体重 身高"
 SLOT = "\ufffc"
 ENDPOINT = "https://ihomy.top/api/health/ingest"
 
@@ -98,9 +98,13 @@ def comment(value):
     return action("comment", WFCommentActionText=value)
 
 
-def branch(item, yes, no=None, word=None):
+def branch(item, yes, no=None, word=None, *, unless_equal=None):
     group = uid()
-    opts = {"WFCondition": 99, "WFConditionalActionString": word} if word else {"WFCondition": 100}
+    opts = {"WFCondition": 100}
+    if word:
+        opts = {"WFCondition": 99, "WFConditionalActionString": word}
+    elif unless_equal is not None:
+        opts = {"WFCondition": 5, "WFConditionalActionString": unless_equal}
     start = action("conditional", GroupingIdentifier=group, WFControlFlowMode=0,
                    WFInput={"Type": "Variable", "Variable": attach(item)}, **opts)
     actions = [start, *yes]
@@ -144,8 +148,7 @@ def preview_row(key, label, unit):
     first = action("getitemfromlist", UUID=uid(), WFItemSpecifier="First Item", WFInput=attach(query))
     line = tokens(key + " → @", output(first, "Type")) if label == "Sleep" else tokens(
         key + " → @  @", output(first, "Type"), output(first, "Unit"))
-    return [query, *branch(query, [first, *append("类型清单", line)],
-                           append("类型清单", key + " → 近 7 天无可读样本"))]
+    return [query, *branch(query, [first, *append("类型清单", line)])]
 
 
 def date(ref, day=False):
@@ -153,10 +156,9 @@ def date(ref, day=False):
                   WFDateFormat="yyyy-MM-dd" if day else "yyyy-MM-dd'T'HH:mm:ss", WFDate=tokens("@", ref))
 
 
-def upload_rows(label, code, group, unit):
-    query = find(label, group, unit, False)
+def upload_rows(query, code, group):
     loop = uid()
-    rows = [query, action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=0, WFInput=attach(query))]
+    rows = [action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=0, WFInput=attach(query))]
     start = date(output(None, "Start Date"), group == "Day")
     rows.append(start)
     if code == "SLEEP" or group == "Hour":
@@ -165,7 +167,6 @@ def upload_rows(label, code, group, unit):
     if code == "SLEEP":
         line = tokens('{"stage":"@","start":"@","end":"@","source":"APPLE"}',
                       output(None), output(start), output(end))
-        rows += append("分期列表", line)
     else:
         sample = dict(metric=code, period="DAY" if group == "Day" else "POINT", source="APPLE")
         if group == "Hour":
@@ -175,39 +176,59 @@ def upload_rows(label, code, group, unit):
             sample["date" if group == "Day" else "at"] = "@"
             fields = [output(start)]
         line = tokens(json.dumps(sample)[:-1] + ',"value":@}', *fields, output(None, "Value"))
-        rows += append("指标列表", line)
+    # 每个循环最后的文本是本轮输出。用本循环的结果，避免不同指标共用列表。
+    rows.append(text(line))
     return [*rows, action("repeat.each", GroupingIdentifier=loop, WFControlFlowMode=2, UUID=uid())]
 
 
-def post(token, body):
+def request_action(token, body):
     headers = [
         dict(WFItemType=0, WFKey=tokens("Authorization"), WFValue=tokens("Bearer @", output(token))),
         dict(WFItemType=0, WFKey=tokens("Content-Type"), WFValue=tokens("application/json")),
     ]
-    request = action("downloadurl", UUID=uid(), WFHTTPMethod="POST", WFHTTPBodyType="File",
-                     WFRequestVariable=attach(body), WFURL=ENDPOINT, ShowHeaders=True,
-                     WFHTTPHeaders=state("WFDictionaryFieldValue", {"WFDictionaryFieldValueItems": headers}))
-    return [request, action("showresult", Text=tokens("@", output(request)))]
+    return action("downloadurl", UUID=uid(), WFHTTPMethod="POST", WFHTTPBodyType="File",
+                  WFRequestVariable=attach(body), WFURL=ENDPOINT, ShowHeaders=True,
+                  WFHTTPHeaders=state("WFDictionaryFieldValue", {"WFDictionaryFieldValueItems": headers}))
 
 
-def health(token):
-    enabled = text(DEFAULT)
-    choices = " ".join(row[0] for row in METRICS)
-    intro = comment("第二处文本是启用清单，空格分隔。只填想同步的词，没记录的可删去。"
-                    "留空令牌先确认读取权限、类型和单位。填入令牌后同步近 7 天。\n可用词：\n" + choices)
+def upload_metric(token, key, label, code, group, unit):
+    # 系统可能在“查找”动作内部中断，后置判断只能处理正常返回的空列表。
+    # 每项查询后立即提交一个批次，后续项目失败不影响已提交的批次。
+    query = find(label, group, unit, False)
+    rows = upload_rows(query, code, group)
+    joined = action("text.combine", UUID=uid(), WFTextSeparator="Custom",
+                    WFTextCustomSeparator=",", text=attach(rows[-1]))
+    field = "sleep" if code == "SLEEP" else "samples"
+    body = text(tokens('{"provider":"SHORTCUT","timezone":"+08:00","' + field + '":[@]}', output(joined)))
+    request = request_action(token, body)
+    status = action("getvalueforkey", UUID=uid(), WFDictionaryKey="code", WFInput=attach(request))
+    rejected = action("getvalueforkey", UUID=uid(), WFDictionaryKey="data.rejected", WFInput=attach(request))
+    result = text(tokens("@/@", output(status), output(rejected)))
+    error = action("showresult", Text=tokens(key + " 上报异常：@", output(request)))
+    send = [body, request, status, rejected, result, *branch(result, [error], unless_equal="0/0")]
+    return [query, *branch(query, [*rows, joined, *branch(joined, send)])]
+
+
+def health(token, only=None, exclude=""):
+    by_key = {row[0]: row for row in METRICS}
+    keys = list(dict.fromkeys(only.split())) if only is not None else list(dict.fromkeys([*DEFAULT.split(), *by_key]))
+    skip = set(exclude.split())
+    keys = [key for key in keys if key not in skip]
+    if not keys or (set(keys) | skip) - by_key.keys():
+        raise ValueError("需指定已有的指标关键词：" + " ".join(by_key))
+    enabled = text(" ".join(key for key in keys if only is not None or key in DEFAULT.split()))
+    intro = comment("第二处文本是启用清单，词之间留空格。运行顺序按下方列表。"
+                    "每项近 7 天的数据单独上报。若 iOS 提示未找到样本，请从启用清单删除对应的词。"
+                    "\n本文件可用词：\n" + " ".join(keys))
     upload, preview = [], []
-    for key, label, code, group, unit in METRICS:
-        upload += branch(enabled, upload_rows(label, code, group, unit), word=key)
+    for key in keys:
+        _, label, code, group, unit = by_key[key]
+        upload += branch(enabled, upload_metric(token, key, label, code, group, unit), word=key)
         preview += branch(enabled, preview_row(key, label, unit), word=key)
-    samples, sleep = combine("指标列表"), combine("分期列表")
-    body = text(tokens('{"provider":"SHORTCUT","timezone":"+08:00","samples":[@],"sleep":[@]}',
-                       output(samples), output(sleep)))
-    available = text(tokens("@@", output(samples), output(sleep)))
-    upload += [samples, sleep, available, *branch(available, [body, *post(token, body)],
-                                                 [action("showresult", Text="没有可上报的样本。")])]
     summary = combine("类型清单", "\n")
-    preview += [summary, action("showresult", Text=tokens("仅本机检查，每项最多 1 条，未上报。\n@", output(summary)))]
-    return [intro, enabled, *branch(token, upload, preview)]
+    show = action("showresult", Text=tokens("仅本机检查，每项最多 1 条，未上报。\n@", output(summary)))
+    preview += [summary, *branch(summary, [show])]
+    return [intro, enabled, *branch(token, upload, preview), action("nothing")]
 
 
 def workout(token):
@@ -224,8 +245,10 @@ def workout(token):
                        output(begin), output(finish), output(km)))
     confirm = action("alert", WFAlertActionTitle="确认向 ihomy 补录这次跑步？",
                      WFAlertActionMessage=summary, WFAlertActionCancelButtonShown=True)
+    request = request_action(token, body)
+    result = action("showresult", Text=tokens("@", output(request)))
     return [comment("只补录未导入的跑步。时长按起止时间计算。请勿与导出包重复录入。"),
-            start, end, km, begin, finish, *branch(token, [confirm, body, *post(token, body)],
+            start, end, km, begin, finish, *branch(token, [confirm, body, request, result],
                                                   [action("showresult", Text=summary)])]
 
 
@@ -246,9 +269,12 @@ def build(factory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="未签名文件的输出目录")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--only", help="只生成这些类型的查询并默认启用，按空格分隔，按输入顺序上报")
+    group.add_argument("--exclude", default="", help="从指令中移除这些类型的查询，按空格分隔")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, factory in [("ihomy-Health-v4", health), ("ihomy-Run-Manual", workout)]:
+    for name, factory in [("ihomy-Health-v5", lambda t: health(t, args.only, args.exclude)), ("ihomy-Run-Manual", workout)]:
         path = args.out / (name + "-unsigned.shortcut")
         path.write_bytes(plistlib.dumps(build(factory), fmt=plistlib.FMT_BINARY))
         print(path)

@@ -13,18 +13,27 @@ def params(action):
     return action["WFWorkflowActionParameters"]
 
 
-def path(doc, token, enabled="", has_result=True):
+def path(doc, token, enabled=None, has_result=True, response="0/0"):
     """静态展开条件和一次循环，检查可达的查询及网络动作，不模拟 HealthKit。"""
     actions = doc["WFWorkflowActions"]
     values = {params(actions[1])["UUID"]: token}
-    if enabled:
-        values[params(actions[3])["UUID"]] = enabled
+    settings = params(actions[3])
+    if "WFTextActionText" in settings:
+        values[settings["UUID"]] = settings["WFTextActionText"] if enabled is None else enabled
     active = [True]
+    appended = set()
     for action in actions:
         name = action["WFWorkflowActionIdentifier"].split(".")[-1]
         opts = params(action)
         if name != "conditional":
             if all(active):
+                if name == "quantity" and isinstance(has_result, set):
+                    rows = opts["WFContentItemFilter"]["Value"]["WFActionParameterFilterTemplates"]
+                    values[opts["UUID"]] = rows[0]["Values"]["Enumeration"]["Value"] in has_result
+                if name == "appendvariable":
+                    appended.add(opts["WFVariableName"])
+                if name == "combine" and "VariableName" in opts["text"]["Value"]:
+                    values[opts["UUID"]] = opts["text"]["Value"]["VariableName"] in appended
                 yield name, opts
             continue
         mode = opts["WFControlFlowMode"]
@@ -33,6 +42,8 @@ def path(doc, token, enabled="", has_result=True):
             value = values.get(ref, has_result)
             if opts["WFCondition"] == 99:
                 active.append(opts["WFConditionalActionString"] in value)
+            elif opts["WFCondition"] == 5:
+                active.append(response != opts["WFConditionalActionString"])
             elif opts["WFCondition"] == 100:
                 active.append(bool(value))
             else:
@@ -53,8 +64,9 @@ class ShortcutTest(unittest.TestCase):
         for doc in (self.health, self.workout):
             data = plistlib.dumps(doc)
             self.assertNotIn(b"hk_", data)
-            self.assertEqual(data.count(b"https://"), 1)
-            self.assertIn(b"https://ihomy.top/api/health/ingest", data)
+            requests = [params(a)["WFURL"] for a in doc["WFWorkflowActions"] if "WFURL" in params(a)]
+            self.assertEqual(len(requests), len(sc.METRICS) if doc is self.health else 1)
+            self.assertEqual(set(requests), {"https://ihomy.top/api/health/ingest"})
             question, = doc["WFWorkflowImportQuestions"]
             self.assertEqual(question["DefaultValue"], "")
             self.assertEqual(params(doc["WFWorkflowActions"][question["ActionIndex"]])[question["ParameterKey"]], "")
@@ -93,6 +105,11 @@ class ShortcutTest(unittest.TestCase):
                         self.assertEqual(query.get("WFHKSampleFilteringUnit", ""), unit)
                         self.assertEqual(query.get("WFHKSampleFilteringGroupBy", ""), group if token else "")
                         self.assertEqual(sum(name == "downloadurl" for name, _ in steps), int(bool(token) and present))
+                        self.assertEqual(sum(name == "showresult" for name, _ in steps), int(not token and present))
+                        if not present:
+                            self.assertNotIn("repeat.each", str(steps))
+                            self.assertNotIn("getitemfromlist", str(steps))
+                            continue
                         if not token:
                             self.assertTrue(query["WFContentItemLimitEnabled"])
                             self.assertEqual(query["WFContentItemLimitNumber"], 1)
@@ -108,6 +125,42 @@ class ShortcutTest(unittest.TestCase):
                             self.assertEqual(sample["metric"], code)
                             self.assertEqual(sample["period"], periods[code])
                             self.assertEqual(sample["value"], 1)
+
+    def test_partial_data_posts_before_next_query(self):
+        doc = sc.build(lambda token: sc.health(token, only="步数 睡眠 锻炼 体重"))
+        steps = list(path(doc, "test", has_result={"Steps", "Sleep", "Weight"}))
+        events = []
+        for name, args in steps:
+            if name == "quantity":
+                filters = args["WFContentItemFilter"]["Value"]["WFActionParameterFilterTemplates"]
+                events.append(filters[0]["Values"]["Enumeration"]["Value"])
+            elif name == "downloadurl":
+                events.append("POST")
+        self.assertEqual(events, ["Steps", "POST", "Sleep", "POST", "Exercise Time", "Weight", "POST"])
+        templates = [a["WFTextActionText"]["Value"]["string"] for op, a in steps
+                     if op == "gettext" and '"provider"' in str(a)]
+        bodies = [json.loads(t.replace(sc.SLOT, '{"test":1}')) for t in templates]
+        self.assertEqual([sorted(b.keys() - {"provider", "timezone"}) for b in bodies],
+                         [["samples"], ["sleep"], ["samples"]])
+        self.assertNotIn("showresult", dict(steps))
+        self.assertIn("showresult", dict(path(self.health, "test", "步数", response="0/1")))
+        self.assertIn("showresult", dict(path(self.health, "test", "步数", response="401/")))
+
+    def test_omitted_queries_are_absent_even_during_preview(self):
+        doc = sc.build(lambda token: sc.health(token, exclude="锻炼 血氧 体温 变异性 呼吸 摄氧量"))
+        for missing in ("Exercise Time", "Oxygen Saturation", "Body Temperature",
+                        "Heart Rate Variability", "Respiratory Rate", "VO2 Max"):
+            self.assertNotIn(f"<string>{missing}</string>".encode(), plistlib.dumps(doc))
+        for token in ("", "test"):
+            self.assertEqual(sum(op == "quantity" for op, _ in path(doc, token)), 8)
+            self.assertNotIn("quantity", dict(path(doc, token, "锻炼")))
+            self.assertNotIn("showresult", dict(path(doc, token, has_result=False)))
+            self.assertNotIn("downloadurl", dict(path(doc, token, has_result=False)))
+            self.assertNotIn("showresult", dict(path(doc, token, "步数", {"Weight"})))
+        single = sc.build(lambda token: sc.health(token, only="锻炼"))
+        self.assertEqual(sum(op == "quantity" for op, _ in path(single, "test")), 1)
+        with self.assertRaises(ValueError):
+            sc.health(sc.text(""), only="未知指标")
 
     def test_running_and_workouts(self):
         labels = {code: name for _, name, code, _, _ in sc.METRICS}
