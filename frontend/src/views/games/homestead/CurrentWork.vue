@@ -27,7 +27,7 @@
               : $t('games.homestead.queue.endless')
           }}</span>
         </button>
-        <div v-if="workGains.length" class="hs-now-gains" role="status" aria-live="polite">
+        <div class="hs-now-gains" :class="{ 'is-empty': !workGains.length }" role="status" aria-live="polite">
           <span
             v-for="gain in workGains"
             :key="gain.code + ':' + gain.id + ':' + gain.qty"
@@ -433,17 +433,25 @@ watch(
   min-height: 30px;
   flex: none;
 }
-/* 获取的物品并排展示在标题下方，不再绝对定位遮挡标题或耗时。 */
+/* 获取的物品占固定高度槽位并排展示，出现和消失都不改变工作栏与页面高度。 */
 .hs-now-gains {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px 6px;
   min-width: 0;
+  height: 22px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.hs-now-gains::-webkit-scrollbar {
+  display: none;
 }
 .work-gain {
   --hs-material-size: 18px;
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 3px;
   max-width: 100%;
@@ -469,12 +477,10 @@ watch(
 @keyframes gain-fade {
   0% {
     opacity: 0;
-    transform: translateY(2px);
   }
   10%,
   82% {
     opacity: 1;
-    transform: none;
   }
   100% {
     opacity: 0;

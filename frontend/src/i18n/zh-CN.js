@@ -1946,7 +1946,7 @@ export default {
         mergeInheritance: '两件输入将用于合并。品质取高，强化保留较高值的 70%（向下取整），已镶宝石回到背包。',
         harvestTier: '采集阶段',
         gatherTier: '第{n}阶',
-        oneOf: '随机获得一种材料',
+        oneOf: '每种材料独立获得',
         discoveries: '采集发现',
         claim: '领取已完成的发现',
         currentMaterial: '现用辅材 · {item}',

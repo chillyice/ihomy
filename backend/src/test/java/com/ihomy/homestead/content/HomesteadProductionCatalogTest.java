@@ -61,7 +61,7 @@ class HomesteadProductionCatalogTest {
     }
 
     @Test
-    void allSitesOfferThreeDirectedHarvestsAndOneEqualDrawWithSharedDiscoveries() {
+    void allSitesOfferThreeDirectedHarvestsAndOneSceneWithSharedDiscoveries() {
         var scenes = CATALOG.actions().stream().filter(a -> CATALOG.gatherAll(a.code())).toList();
         assertEquals(54, scenes.size());
         for (var scene : scenes) {
@@ -78,16 +78,17 @@ class HomesteadProductionCatalogTest {
                     0, 1000, 1000 + scene.baseMs(), Map.of()), CONTENT, null, null, 1);
             assertEquals(1L, result.completions(), scene.code());
             assertEquals(singles.stream().map(a -> a.yields().getFirst()).toList(), scene.yields());
-            assertEquals(1, result.zonePicks().size(), scene.code());
-            var selected = result.zonePicks().keySet().iterator().next();
-            assertEquals(1L, result.zonePicks().get(selected));
-            for (var out : scene.yields()) {
-                if (!selected.equals(out.item())) {
-                    assertFalse(result.gained().containsKey(out.item()));
-                    continue;
-                }
-                long qty = result.gained().get(out.item());
+            for (var picked : result.zonePicks().entrySet()) {
+                assertEquals(1L, picked.getValue(), scene.code());
+                var out = scene.yields().stream().filter(one -> one.item().equals(picked.getKey()))
+                        .findFirst().orElseThrow();
+                long qty = result.gained().getOrDefault(picked.getKey(), 0L);
                 assertTrue(qty >= out.qty() && qty <= out.maxQty(), scene.code());
+            }
+            for (var out : scene.yields()) {
+                if (!result.zonePicks().containsKey(out.item())) {
+                    assertFalse(result.gained().containsKey(out.item()), scene.code());
+                }
             }
             String essenceKey = CATALOG.discoveryKey(main.code(), "ESSENCE_" + scene.skill());
             assertFalse(result.rareSinceAfter().containsKey(essenceKey));
@@ -95,18 +96,29 @@ class HomesteadProductionCatalogTest {
     }
 
     @Test
-    void sceneDrawsOneMaterialPerRunAndRollsEssenceSeparately() {
+    void sceneRollsEachMaterialIndependentlyAndRollsEssenceSeparately() {
         var scene = CATALOG.action("G2_WOOD_T1_ALL");
         var input = new HomesteadEngine.SettleInput(scene, 1, 0, 0, 0, 1000,
                 1000 + 8 * 3_600_000L, Map.of(), null, List.of(), 8 * 3_600_000L, 7L);
         var settled = HomesteadEngine.settle(input, CONTENT);
-        assertEquals(settled.completions(), settled.zonePicks().values().stream().mapToLong(Long::longValue).sum());
         for (var out : scene.yields()) {
-            double ratio = settled.zonePicks().get(out.item()) / (double) settled.completions();
+            double ratio = settled.zonePicks().getOrDefault(out.item(), 0L) / (double) settled.completions();
             assertTrue(Math.abs(ratio - 1.0 / 3) < 0.025, out.item());
         }
         assertTrue(settled.gained().getOrDefault("ESSENCE_WOOD", 0L) > 0);
         assertEquals(settled.gained(), HomesteadEngine.settle(input, CONTENT).gained());
+        int several = 0, all = 0, none = 0;
+        for (long seed = 0; seed < 300; seed++) {
+            var one = HomesteadEngine.settle(new HomesteadEngine.SettleInput(scene, 1, 0, 0, 0, 1000,
+                    1000 + scene.baseMs(), Map.of(), null, List.of(), scene.baseMs(), seed), CONTENT, null, null, 1);
+            long hits = one.zonePicks().values().stream().mapToLong(Long::longValue).sum();
+            if (hits == 0) none++;
+            if (hits >= 2) several++;
+            if (hits == scene.yields().size()) all++;
+        }
+        assertTrue(several > 0, "同一次应能获得多种材料");
+        assertTrue(all > 0, "应存在一次同时获得三种材料的样本");
+        assertTrue(none > 0, "独立判定也可能一种都没获得");
     }
 
     @Test

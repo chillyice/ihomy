@@ -1990,7 +1990,7 @@ export default {
           'Combines both pieces. Keeps the higher quality and 70% of the higher enhancement, rounded down. Socketed gems return to inventory.',
         harvestTier: 'Gathering tier',
         gatherTier: 'Tier {n}',
-        oneOf: 'One random material',
+        oneOf: 'Each material rolls independently',
         discoveries: 'Field discoveries',
         claim: 'Claim completed discoveries',
         currentMaterial: 'In use · {item}',

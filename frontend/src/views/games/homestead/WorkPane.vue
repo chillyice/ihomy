@@ -356,7 +356,12 @@ const gainRows = computed(() => {
         name: out.name,
         value: `${qtyText(out)} · ${out.percent}%`,
       }))
-    : job.outputs.map((out) => ({ key: 'out:' + out.item, item: out.item, name: out.name, value: `${qtyText(out)} · 100%` }))
+    : job.outputs.map((out) => ({
+        key: 'out:' + out.item,
+        item: out.item,
+        name: out.name,
+        value: `${qtyText(out)} · ${job.gatherAll ? Math.round(1000 / Math.max(1, job.outputs.length)) / 10 : 100}%`,
+      }))
   return [
     ...yields,
     ...job.rareRows.map((rare) => ({

@@ -43,7 +43,7 @@ public final class HomesteadEngine {
     static final long SALT_RARE = 0xBF58476D1CE4E5B9L;
     static final long SALT_BATTLE = 0xC4CEB9FE1A85EC53L;
     static final long SALT_STONE = 0x9FB21C651E98DF25L;
-    /** 地区采集的「取池中哪一件」掷点盐:与多收/省料/稀有互不相关 */
+    /** 采集抽取盐:地区采集取池中哪一件、场地一起采集各材料是否独立命中,与多收/省料/稀有互不相关 */
     static final long SALT_ZONE = 0x2545F4914F6CDD1DL;
     /** 区间产量的「在 qty..qty_max 里掷几件」盐:与多收/省料/稀有/取池互不相关 */
     static final long SALT_QTY = 0xDB4F0B9175AE2165L;
@@ -168,7 +168,7 @@ public final class HomesteadEngine {
             long wins, long wonDamage,
             /** 本件停在中途时窗口里没用完的毫秒(做满次数/材料断掉),交给队列下一件接着算 */
             long leftoverMs,
-            /** 地区采集每次只取池中一件:这里记每件产物被抽中的次数(任务进度按实际抽到的产物匹配) */
+            /** 采集命中计数:地区采集每次只取池中一件,场地一起采集按各材料独立命中累计(任务进度按实际抽到的产物匹配) */
             Map<String, Long> zonePicks,
             /** 多收实际入账的部分，已计入 gained，不再另发。 */
             Map<String, Long> extraYield,
@@ -302,7 +302,7 @@ public final class HomesteadEngine {
         var production = content.production();
         boolean gatheringDiscovery = production != null && production.gatheringAction(action.code());
         boolean gatherAll = gatheringDiscovery && production.gatherAll(action.code());
-        boolean pool = gatherAll || isZone(action);
+        boolean pool = isZone(action);
 
         // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
         String skillKind = action.battle() != null ? SkillDef.KIND_COMBAT : skillKindOf(content, action.skill());
@@ -390,11 +390,21 @@ public final class HomesteadEngine {
                 for (int rep = 0; rep <= extraWork; rep++) {
                     long repRoll = rep == 0 ? baseRoll : derived(baseRoll, SALT_WORK, rep);
                     if (pool && !yields.isEmpty()) {
-                        // 场景每次等权抽取一种，沿用该素材的定向区间。效率额外产出不重复推进新场景委托。
+                        // 地区采集每次等权抽取一种，沿用该素材的定向区间。效率额外产出不重复推进新场景委托。
                         ActionDef.ItemAmount output = poolOutput(yields, repRoll, rep);
-                        if (!gatherAll || rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
+                        zonePicks.merge(output.item(), 1L, Long::sum);
                         long base = rollQty(output, repRoll, rep);
                         addHarvest(earned, extraYield, output.item(), base, yieldBp, repRoll, rep);
+                    } else if (gatherAll && !yields.isEmpty()) {
+                        // 场地一起采集：每种材料各自独立按 1/3 概率判定，同一次可能同时获得多种。
+                        for (int i = 0; i < yields.size(); i++) {
+                            long draw = derived(repRoll, SALT_ZONE, (i << 3) + rep);
+                            if (Long.remainderUnsigned(draw, yields.size()) != 0) continue;
+                            ActionDef.ItemAmount output = yields.get(i);
+                            if (rep == 0) zonePicks.merge(output.item(), 1L, Long::sum);
+                            long base = rollQty(output, repRoll, (i << 3) + rep);
+                            addHarvest(earned, extraYield, output.item(), base, yieldBp, repRoll, (i << 3) + rep);
+                        }
                     } else {
                         // 多收:每条主产物各掷一次,同样整除必得 + 余数掷点
                         for (int i = 0; i < yields.size(); i++) {
