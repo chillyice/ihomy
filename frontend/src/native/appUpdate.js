@@ -1,5 +1,5 @@
 // App 内更新(仅原生壳):检查 → 应用内下载 → 交给系统安装器,全程不离开 ihomy。
-// iOS 走 App Store 更新:不走 APK 下载流程,手动检查只给一句引导。
+// iOS 个人版仅检查同仓库的 IPA 构建，安装交给电脑上的签名工具。
 //
 // 口径:
 // - 启动时静默检查一次(见 native/index.js),设置页可手动查;
@@ -104,10 +104,9 @@ function hookResume() {
  * 检查更新。`interactive = true` 时无论结果都给反馈(设置页手动检查用),静默检查只在新版本时弹窗。
  */
 export async function checkAppUpdate({ interactive = false } = {}) {
-  // iOS 只能在 App Store 更新:不跑 APK 流程,手动检查给一句引导
   if (isIOSApp()) {
-    if (interactive) ElMessage.info(t('appUpdate.iosAppStore'))
-    return
+    const { checkIosUpdate } = await import('./iosUpdate')
+    return checkIosUpdate(interactive)
   }
   // 只有 Android 壳能装 APK;Web 不打扰
   if (!isAndroidApp()) {

@@ -44,6 +44,7 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(IhomyPhotoBackupPlugin())
         bridge.registerPluginInstance(IhomySharePlugin())
         bridge.registerPluginInstance(IhomyDiagnosticsPlugin())
+        bridge.registerPluginInstance(IhomyHealthPlugin())
 
         bridge.registerPluginInstance(IhomyWidgetsPlugin())
         bridge.registerPluginInstance(IhomyUpdaterPlugin())

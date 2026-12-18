@@ -887,8 +887,10 @@ enum IhomyBackground {
         // 先排下一次,避免任务被系统终止后整个链路断掉
         schedule()
         let work = Task {
+            async let health: Void = IhomyHealthSync.shared.refreshIfNeeded(background: true)
             await runBackgroundSync()
-            task.setTaskCompleted(success: true)
+            await health
+            task.setTaskCompleted(success: !Task.isCancelled)
         }
         task.expirationHandler = {
             work.cancel()

@@ -5,7 +5,7 @@
      敏感指标同意开关与「谁看过我的数据」同页管理,授权以服务端为准。 -->
 <template>
   <div>
-    <!-- ① 连接:Android 壳直连健康连接;Android 浏览器去装 App;iOS 走快捷指令(指向导入段) -->
+    <!-- ① 原生端直连，iOS 保留快捷指令与导出包入口 -->
     <div v-if="entryKind !== HEALTH_ENTRY.OTHER" class="card settings-card health-connect">
       <div class="section-label">{{ connectTitle }}</div>
 
@@ -59,11 +59,16 @@
         </router-link>
       </div>
 
-      <div v-else class="connect-row">
-        <span class="share-tip">{{ $t('settings.health.connectAppleHint') }}</span>
-        <el-button size="small" type="primary" plain @click="openShortcutImport">{{ $t('settings.health.connectAppleAction') }}</el-button>
-        <span class="result-time">{{ lastIngestText }}</span>
-      </div>
+      <template v-else>
+        <AppleHealthSync v-if="appleApp" :key="appleOwnerId" :tokens="tokens" @changed="load" />
+        <div class="connect-row">
+          <span class="share-tip">{{ $t('settings.health.connectAppleHint') }}</span>
+          <el-button size="small" type="primary" plain @click="openShortcutImport">{{
+            $t('settings.health.connectAppleAction')
+          }}</el-button>
+          <span class="result-time">{{ lastIngestText }}</span>
+        </div>
+      </template>
     </div>
 
     <!-- ② 同步:通用关联方式(上报令牌),iOS 快捷指令也从这里取令牌 -->
@@ -188,19 +193,24 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { healthApi } from '@/api'
 import { formatDateTime } from '@/utils/datetime'
 import { HEALTH_ENTRY, healthEntryKind } from '@/utils/healthPlatform'
-import { isNativeApp, nativePlatform } from '@/utils/platform'
+import { isIOSApp, isNativeApp, nativePlatform } from '@/utils/platform'
+import { useUserStore } from '@/stores/user'
 import { copyText as copyToClipboard } from '@/utils/clipboard'
 import HealthImport from './HealthImport.vue'
 import HealthExport from './HealthExport.vue'
 
 const { t } = useI18n()
+const AppleHealthSync = defineAsyncComponent(() => import('./AppleHealthSync.vue'))
+const appleApp = isIOSApp()
+const user = useUserStore()
+const appleOwnerId = computed(() => (appleApp && user.isLoggedIn ? user.userInfo?.id : null))
 
 // 入口形态决定「连接」段展示哪种方法;桌面浏览器整段不出现
 const entryKind = healthEntryKind({
@@ -352,8 +362,10 @@ const onAutoSyncChange = async (on) => {
   }
 }
 
-// 上传地址按当前站点域名拼,内嵌壳与局域网访问都对得上
-const endpoint = computed(() => `${window.location.origin}/api/health/ingest`)
+// iOS 壳的 origin 是 capacitor://localhost，快捷指令需要真实服务地址。
+const endpoint = computed(
+  () => new URL(`${(import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '')}/health/ingest`, window.location.href).href,
+)
 
 const rejectedDetail = computed(() => {
   const list = lastResult.value?.rejectedDetail
@@ -373,9 +385,11 @@ const scopeText = (row) => {
 }
 
 const load = async () => {
+  const ownerId = appleOwnerId.value
   loading.value = true
   try {
     const data = await healthApi.tokens()
+    if (ownerId !== appleOwnerId.value) return
     tokens.value = data?.tokens || []
     lastResult.value = data?.lastResult || null
   } finally {
@@ -384,8 +398,10 @@ const load = async () => {
 }
 
 const loadConsent = async () => {
+  const ownerId = appleOwnerId.value
   try {
     const data = await healthApi.consent()
+    if (ownerId !== appleOwnerId.value) return
     reproductive.value = !!data?.reproductive
   } catch (e) {
     /* 读不到就按默认关处理,不阻塞其它卡片 */
@@ -393,9 +409,11 @@ const loadConsent = async () => {
 }
 
 const createToken = async () => {
+  const ownerId = appleOwnerId.value
   creating.value = true
   try {
     const data = await healthApi.createToken(tokenName.value ? { name: tokenName.value } : {})
+    if (ownerId !== appleOwnerId.value) return
     plainToken.value = data?.token || ''
     tokenName.value = ''
     await load()
@@ -470,9 +488,11 @@ const clearData = async () => {
 }
 
 const loadViewLog = async () => {
+  const ownerId = appleOwnerId.value
   loadingViewLog.value = true
   try {
     const data = await healthApi.viewLog(30)
+    if (ownerId !== appleOwnerId.value) return
     viewLogs.value = Array.isArray(data) ? data : []
     viewLogLoaded.value = true
   } catch (e) {
@@ -481,6 +501,24 @@ const loadViewLog = async () => {
     loadingViewLog.value = false
   }
 }
+
+watch(
+  appleOwnerId,
+  (ownerId) => {
+    tokens.value = []
+    lastResult.value = null
+    tokenName.value = ''
+    plainToken.value = ''
+    viewLogs.value = []
+    viewLogLoaded.value = false
+    reproductive.value = false
+    if (ownerId) {
+      load()
+      loadConsent()
+    }
+  },
+  { flush: 'sync' },
+)
 
 onMounted(() => {
   load()

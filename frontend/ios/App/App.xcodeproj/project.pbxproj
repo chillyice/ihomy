@@ -19,6 +19,9 @@
 		B1000001B1000001B1000001 /* IhomyShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001A1000001A1000001 /* IhomyShared.swift */; };
 		B1000002B1000002B1000002 /* IhomyPluginsLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000002A1000002A1000002 /* IhomyPluginsLite.swift */; };
 		B1000003B1000003B1000003 /* IhomyPluginsData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000003A1000003A1000003 /* IhomyPluginsData.swift */; };
+		B1000013B1000013B1000013 /* IhomyHealthBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000013A1000013A1000013 /* IhomyHealthBatch.swift */; };
+		B1000012B1000012B1000012 /* IhomyHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000012A1000012A1000012 /* IhomyHealthPlugin.swift */; };
+		B1000011B1000011B1000011 /* IhomyHealthReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000011A1000011A1000011 /* IhomyHealthReader.swift */; };
 		B1000004B1000004B1000004 /* IhomyPluginsSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000004A1000004A1000004 /* IhomyPluginsSystem.swift */; };
 		B1000005B1000005B1000005 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000005A1000005A1000005 /* MainViewController.swift */; };
 		B1000006B1000006B1000006 /* IhomyWidgetSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000007A1000007A1000007 /* IhomyWidgetSupport.swift */; };
@@ -77,6 +80,9 @@
 		A1000001A1000001A1000001 /* IhomyShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyShared.swift; sourceTree = "<group>"; };
 		A1000002A1000002A1000002 /* IhomyPluginsLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyPluginsLite.swift; sourceTree = "<group>"; };
 		A1000003A1000003A1000003 /* IhomyPluginsData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyPluginsData.swift; sourceTree = "<group>"; };
+		A1000013A1000013A1000013 /* IhomyHealthBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyHealthBatch.swift; sourceTree = "<group>"; };
+		A1000012A1000012A1000012 /* IhomyHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyHealthPlugin.swift; sourceTree = "<group>"; };
+		A1000011A1000011A1000011 /* IhomyHealthReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyHealthReader.swift; sourceTree = "<group>"; };
 		A1000004A1000004A1000004 /* IhomyPluginsSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IhomyPluginsSystem.swift; sourceTree = "<group>"; };
 		A1000005A1000005A1000005 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A1000006A1000006A1000006 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -145,6 +151,9 @@
 				A1000001A1000001A1000001 /* IhomyShared.swift */,
 				A1000002A1000002A1000002 /* IhomyPluginsLite.swift */,
 				A1000003A1000003A1000003 /* IhomyPluginsData.swift */,
+				A1000013A1000013A1000013 /* IhomyHealthBatch.swift */,
+				A1000012A1000012A1000012 /* IhomyHealthPlugin.swift */,
+				A1000011A1000011A1000011 /* IhomyHealthReader.swift */,
 				A1000004A1000004A1000004 /* IhomyPluginsSystem.swift */,
 				A1000006A1000006A1000006 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -325,6 +334,9 @@
 				B1000001B1000001B1000001 /* IhomyShared.swift in Sources */,
 				B1000002B1000002B1000002 /* IhomyPluginsLite.swift in Sources */,
 				B1000003B1000003B1000003 /* IhomyPluginsData.swift in Sources */,
+				B1000013B1000013B1000013 /* IhomyHealthBatch.swift in Sources */,
+				B1000012B1000012B1000012 /* IhomyHealthPlugin.swift in Sources */,
+				B1000011B1000011B1000011 /* IhomyHealthReader.swift in Sources */,
 				B1000004B1000004B1000004 /* IhomyPluginsSystem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -497,7 +509,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_ENTITLEMENTS = App/HealthApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -520,7 +532,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_ENTITLEMENTS = App/HealthApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;

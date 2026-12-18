@@ -6,10 +6,75 @@ import {
   webFileName,
   updatePlan,
   chooseUpdate,
+  iosCandidates,
+  iosBuildUrl,
   formatBytes,
   downloadPercent,
   webRefreshNeeded,
 } from './appUpdate'
+
+describe('iOS 个人版更新候选', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z')
+  const ref = { id: 501, repository_id: 1, head_repository_id: 1, head_branch: 'codex/ios-ipa', head_sha: 'a'.repeat(40) }
+  const artifact = { name: 'ihomy-ios-V18.10-7-unsigned', expired: false, expires_at: '2026-12-24T12:00:00Z', workflow_run: ref }
+  const repo = { full_name: 'chillyice/ihomy' }
+  const run = {
+    ...ref,
+    repository: repo,
+    head_repository: repo,
+    event: 'push',
+    run_number: 7,
+    status: 'completed',
+    conclusion: 'success',
+    path: '.github/workflows/ios-ipa.yml',
+    html_url: 'https://other.invalid/build',
+  }
+
+  it('兼容 iOS 原生版本与构建版本，按数字排序，跳过同版和降级', () => {
+    const list = [9, 8, 11, 10, 7].map((n) => ({ ...artifact, name: 'ihomy-ios-V18.' + n + '-7-unsigned' }))
+    for (const current of ['18.8', 'V18.8']) {
+      expect(iosCandidates(current, list, now).map((x) => x.version)).toEqual(['V18.11', 'V18.10', 'V18.9'])
+    }
+    expect(iosCandidates('unknown', list, now)).toEqual([])
+  })
+
+  it('拒绝过期、旧命名、非法分支和外仓产物', () => {
+    const invalid = [
+      { expired: true },
+      { expires_at: new Date(now).toISOString() },
+      { name: 'ihomy-ios-7-unsigned' },
+      { name: 'ihomy-ios-V18.10-7-unsigned.zip' },
+      { workflow_run: { ...ref, head_branch: 'other' } },
+      { workflow_run: { ...ref, head_repository_id: 2 } },
+      { workflow_run: { ...ref, id: '501/other' } },
+    ]
+    expect(
+      iosCandidates(
+        '18.1',
+        invalid.map((x) => ({ ...artifact, ...x })),
+        now,
+      ),
+    ).toEqual([])
+  })
+
+  it('仅打开受信构建地址，拒绝失败或不匹配的工作流', () => {
+    const [candidate] = iosCandidates('18.1', [artifact], now)
+    expect(iosBuildUrl(candidate, run)).toBe('https://github.com/chillyice/ihomy/actions/runs/501')
+    for (const bad of [
+      { event: 'pull_request' },
+      { status: 'pending' },
+      { conclusion: 'failure' },
+      { head_repository: { full_name: 'fork/ihomy' } },
+      { head_branch: 'main' },
+      { id: 502 },
+      { head_sha: 'b'.repeat(40) },
+      { run_number: 8 },
+      { path: '.github/workflows/ci.yml' },
+    ]) {
+      expect(iosBuildUrl(candidate, { ...run, ...bad })).toBe('')
+    }
+  })
+})
 
 describe('parseVersion 版本号解析', () => {
   it('标准形态 V<主>.<次>', () => {
