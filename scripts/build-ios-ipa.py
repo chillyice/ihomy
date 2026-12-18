@@ -75,8 +75,9 @@ def prepare_for_resigning(app, work):
     subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none",
                     "--entitlements", path, "--generate-entitlement-der", app], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-    signed = subprocess.check_output(["codesign", "-d", "--entitlements", "-", app])
-    if plistlib.loads(signed) != entitlements:
+    # Recent macOS prints a human-readable representation unless XML is requested.
+    signed = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", app])
+    if plistlib.loads(signed.strip(), fmt=plistlib.FMT_XML) != entitlements:
         raise ValueError("Personal build must request only HealthKit")
 
 
