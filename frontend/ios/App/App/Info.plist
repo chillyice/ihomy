@@ -51,6 +51,8 @@
 	<string>拍摄照片后直接上传到家庭相册,或用于更换头像与封面。</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>用面容 ID 打开家庭保险箱,校验只在本机进行。</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>读取你选择的运动、心率、睡眠、身体测量和体能训练记录，同步到你本人在 ihomy 的健康报告。未选择的项目会跳过。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>语音记账、语音搜索和家庭通话需要录音。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

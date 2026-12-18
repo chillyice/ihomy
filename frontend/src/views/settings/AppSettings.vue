@@ -12,12 +12,19 @@
         <div v-if="pageVersion" class="opt-meta">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
         <div class="opt-desc">{{ isIOS ? $t('appSettings.updateDescIos') : $t('appSettings.updateDesc') }}</div>
       </div>
-      <el-button v-if="!isIOS" type="primary" plain :loading="checking" @click="onCheckUpdate">
+      <el-button type="primary" plain :loading="checking" @click="onCheckUpdate">
         {{ $t('appUpdate.check') }}
       </el-button>
     </div>
 
-    <div v-if="isAndroid" class="opt">
+    <div v-if="isIOS" class="opt">
+      <div class="opt-main">
+        <div class="opt-title">{{ $t('appSettings.iosAutoCheck') }}</div>
+        <div class="opt-desc">{{ $t('appSettings.iosAutoCheckDesc') }}</div>
+      </div>
+      <el-switch v-model="autoUpdate" :aria-label="$t('appSettings.iosAutoCheck')" @change="onAutoUpdateChange" />
+    </div>
+    <div v-else-if="isAndroid" class="opt">
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.autoUpdateTitle') }}</div>
         <div class="opt-desc">{{ $t('appSettings.autoUpdateDesc') }}</div>
@@ -244,7 +251,7 @@ import { getWebVersion, isAndroidApp, isIOSApp } from '@/utils/platform'
 import { haptic, hapticsEnabled, setHapticsEnabled } from '@/utils/haptics'
 
 const { t } = useI18n()
-/** 平台能力差异只在原生壳内出现:Android 有 APK 自更新,其余更新一律走 App Store */
+/** Android 在壳内更新，iOS 个人版仅检查新 IPA。 */
 const isAndroid = isAndroidApp()
 const isIOS = isIOSApp()
 
@@ -437,16 +444,31 @@ const updaterNative = () => import('@/native/updater')
 
 async function loadAutoUpdate() {
   try {
+    if (isIOS) {
+      const m = await import('@/native/iosUpdate')
+      autoUpdate.value = m.iosAutoCheckEnabled()
+      return
+    }
     const m = await updaterNative()
     const st = await m.getAutoUpdate()
     autoUpdate.value = !!st.enabled
     autoUpdateDeviceOwner.value = !!st.deviceOwner
   } catch (e) {
-    autoUpdate.value = true
+    autoUpdate.value = !isIOS
   }
 }
 
-function onAutoUpdateChange(v) {
+async function onAutoUpdateChange(v) {
+  if (isIOS) {
+    try {
+      const m = await import('@/native/iosUpdate')
+      m.setIosAutoCheck(v)
+    } catch {
+      autoUpdate.value = !v
+      ElMessage.error(t('appSettings.fail'))
+    }
+    return
+  }
   updaterNative().then((m) => m.setAutoUpdate(!!v))
 }
 
@@ -740,6 +762,7 @@ async function loadVersion() {
   } catch (e) {
     /* 保留构建期版本号 */
   }
+  if (isIOS) return
   try {
     const u = await import('@/native/updater')
     const info = await u.getWebInfo()

@@ -37,6 +37,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        Task { await IhomyHealthSync.shared.refreshIfNeeded() }
         // 分享扩展/通知点进来时可能没有走 openURL:回到前台补投一次。
         IhomyLaunch.flushPending(after: 0.2)
     }

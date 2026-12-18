@@ -21,6 +21,38 @@ export function compareVersion(a, b) {
   return 0
 }
 
+export const IOS_REPO = 'chillyice/ihomy'
+const IPA_NAME = /^ihomy-ios-(V\d{1,4}\.\d{1,4})-([1-9]\d*)-(?:resign|unsigned)$/
+const IPA_WORKFLOW = '.github/workflows/ios-ipa.yml'
+
+/** 个人试装包只有短期下载链接。先筛选版本并剔除过期、非目标分支及外仓产物。 */
+export function iosCandidates(current, artifacts, now = Date.now()) {
+  // iOS CFBundleShortVersionString 没有 V 前缀，构建期版本有。
+  const installed = /^v/i.test(current) ? current : 'V' + current
+  if (!parseVersion(installed) || !Array.isArray(artifacts)) return []
+  const candidates = []
+  for (const artifact of artifacts) {
+    const ref = artifact?.workflow_run
+    const match = IPA_NAME.exec(artifact?.name || '')
+    if (!match || compareVersion(match[1], installed) !== 1) continue
+    if (artifact.expired !== false || !(Date.parse(artifact.expires_at) > now)) continue
+    if (!Number.isSafeInteger(ref?.id) || ref.id <= 0 || !['main', 'codex/ios-ipa'].includes(ref.head_branch)) continue
+    if (!Number.isSafeInteger(ref.repository_id) || ref.repository_id !== ref.head_repository_id) continue
+    if (!/^[a-f0-9]{40}$/.test(ref.head_sha)) continue
+    candidates.push({ version: match[1], number: Number(match[2]), ref })
+  }
+  return candidates.sort((a, b) => compareVersion(b.version, a.version) || b.number - a.number)
+}
+
+/** 只打开仓库自身 push 成功的 iOS 构建，不信任返回的跳转地址或下载地址。 */
+export function iosBuildUrl({ ref, number }, run) {
+  if (run?.id !== ref.id || run.run_number !== number || run.head_sha !== ref.head_sha || run.head_branch !== ref.head_branch) return ''
+  if (run.repository?.full_name !== IOS_REPO || run.head_repository?.full_name !== IOS_REPO) return ''
+  if (run.event !== 'push' || run.status !== 'completed' || run.conclusion !== 'success') return ''
+  if (![IPA_WORKFLOW, IPA_WORKFLOW + '@' + ref.head_branch, IPA_WORKFLOW + '@refs/heads/' + ref.head_branch].includes(run.path)) return ''
+  return 'https://github.com/' + IOS_REPO + '/actions/runs/' + ref.id
+}
+
 /** 安装包缓存文件名;版本号非法时返回空串(调用方据此放弃下载) */
 export function apkFileName(version) {
   const v = parseVersion(version)

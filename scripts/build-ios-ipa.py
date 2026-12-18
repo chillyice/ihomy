@@ -54,16 +54,38 @@ def verify_package(ipa, version):
         for resource in ("public/index.html", "capacitor.config.json"):
             if not archive.getinfo(prefix + resource).file_size:
                 raise ValueError(f"Empty resource: {resource}")
-        if any(".appex/" in path or path.endswith("embedded.mobileprovision")
-               or path.startswith(prefix + "_CodeSignature/") for path in archive.namelist()):
-            raise ValueError("Unexpected extension, provisioning profile or main signature")
+        if any(".appex/" in path or path.endswith("embedded.mobileprovision") for path in archive.namelist()):
+            raise ValueError("Unexpected extension or provisioning profile")
+        if not info.get("NSHealthShareUsageDescription") or info.get("NSHealthUpdateUsageDescription"):
+            raise ValueError("Expected read-only HealthKit usage description")
+        archive.getinfo(prefix + "_CodeSignature/CodeResources")
+
+
+def prepare_for_resigning(app, work):
+    # An ad-hoc signature carries the requested capabilities to the local signing
+    # tool. Installation still requires an Apple provisioning profile and re-sign.
+    main = plistlib.loads((IOS / "App/HealthApp.entitlements").read_bytes())
+    entitlements = {"com.apple.developer.healthkit": True}
+    if main.get("com.apple.developer.healthkit") is not True:
+        raise ValueError("Missing HealthKit capability on App")
+    path = Path(work) / "personal.entitlements"
+    path.write_bytes(plistlib.dumps(entitlements))
+    for framework in sorted((app / "Frameworks").glob("*.framework")):
+        subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", framework], check=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none",
+                    "--entitlements", path, "--generate-entitlement-der", app], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    # Recent macOS prints a human-readable representation unless XML is requested.
+    signed = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", app])
+    if plistlib.loads(signed.strip(), fmt=plistlib.FMT_XML) != entitlements:
+        raise ValueError("Personal build must request only HealthKit")
 
 
 def build(output, project, version):
     sha = subprocess.check_output(["git", "rev-parse", "--short=10", "HEAD"],
                                   cwd=ROOT, text=True).strip()
     output.mkdir(parents=True, exist_ok=True)
-    ipa = output / f"ihomy-V{version}-{sha}-unsigned.ipa"
+    ipa = output / f"ihomy-V{version}-{sha}-resign.ipa"
     with tempfile.TemporaryDirectory(dir=IOS, suffix=".xcodeproj") as copy, \
             tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         (Path(copy) / PROJECT.name).write_text(project, encoding="utf-8")
@@ -84,6 +106,7 @@ def build(output, project, version):
         shutil.move(derived / "Build/Products/Release-iphoneos/App.app", app)
         executable = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleExecutable"]
         subprocess.run(["xcrun", "lipo", app / executable, "-verify_arch", "arm64"], check=True)
+        prepare_for_resigning(app, work)
         subprocess.run(["ditto", "-c", "-k", "--norsrc", "--keepParent", payload, ipa], check=True)
         verify_package(ipa, version)
     digest = hashlib.sha256()

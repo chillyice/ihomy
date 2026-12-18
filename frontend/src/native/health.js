@@ -1,4 +1,4 @@
-// 健康数据原生桥(仅 Android 壳):Health Connect 授权、立即同步、每日自动同步。
+// 两端共用一次 HealthData 插件注册。以下实现用于 Android，iOS 逻辑在 appleHealth.js。
 // 只做「把本机健康数据读出来交给服务端」;指纹/聚合/可见性全在后端,与 iOS 快捷指令同一套口径。
 import { registerPlugin } from '@capacitor/core'
 import { watch } from 'vue'
@@ -6,7 +6,7 @@ import { healthApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { isAndroidApp } from '@/utils/platform'
 
-const IhomyHealth = registerPlugin('HealthData')
+export const IhomyHealth = registerPlugin('HealthData')
 
 /** 授权分组:与后端 HealthMetric.group、原生 HealthConnectReader.GROUPS 一致 */
 export const HEALTH_GROUPS = ['SLEEP', 'ACTIVITY', 'VITALS', 'BODY']

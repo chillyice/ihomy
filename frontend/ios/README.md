@@ -15,24 +15,36 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 
 [`iOS personal IPA`](../../.github/workflows/ios-ipa.yml) 在包含此工作流的 `codex/ios-ipa` 或 `main` 分支收到前端、打包脚本或工作流变更时自动运行，跳过仅 Android 的改动。工作流进入默认分支后也能在 Actions 页面手动触发。
 
-1. 在 GitHub 的 Actions 页面打开对应提交的 **iOS personal IPA**，下载 Artifacts 里的 `ihomy-ios-<序号>-unsigned`。解压 ZIP 一次，保留里面的 `.ipa` 和 `.sha256`。产物保存 7 天。
+1. 在 GitHub 的 Actions 页面打开对应提交的 **iOS personal IPA**，下载 Artifacts 里的 `ihomy-ios-<版本>-<序号>-resign`。解压 ZIP 一次，保留里面的 `.ipa` 和 `.sha256`。产物保存 7 天。
 2. 在 Windows 上用 `Get-FileHash -Algorithm SHA256 <IPA路径>` 和校验文件核对。安装前确认产物来自自己信任的提交。
 3. [Sideloadly](https://sideloadly.io/) 是第三方本地签名工具。用数据线连接并信任电脑，选中自己的设备与 IPA，在本机完成 Apple 账户签名安装。不要把密码或验证码提交到仓库或云端构建。
 4. 按 iPhone 提示在“设置 → 通用 → VPN 与设备管理”中信任自己的开发者身份。iOS 16 及以上如有提示，在“设置 → 隐私与安全性 → 开发者模式”开启并重启确认。[免费个人签名](https://developer.apple.com/help/account/basics/about-your-developer-account)有效期为 7 天，到期需重新签名。更新时沿用同一账户和应用标识。
 
-个人版使用仓库 `VERSION` 和正式 API，云端不需要 Apple 证书或业务令牌。脚本在临时工程中仅构建 Release 主应用，关闭 App Group 访问，省略小组件和分享扩展。它检查真机 arm64、网页资源和包结构。签名及启动仍需在自己的手机上验证。
+个人版使用仓库 `VERSION` 和正式 API，云端不需要 Apple 证书或业务令牌。脚本在临时工程中仅构建 Release 主应用，关闭 App Group 访问，省略小组件和分享扩展。它检查真机 arm64、网页资源和包结构。云端用临时签名携带 HealthKit 权限，不包含个人证书或描述文件。请在电脑上重新签名安装，确认签名工具保留了这项权限。
 
 在仓库根执行 `python scripts/build-ios-ipa.py --check` 可检查目标依赖。macOS 上先在 `frontend` 安装依赖并执行 `npm run ios:sync`，再回到根目录运行 `python3 scripts/build-ios-ipa.py /tmp/ihomy-ipa`。
+
+## 同步 Apple 健康
+
+- 登录自己的账号，在「设置 → 健康数据」点「请求读取权限」。系统只会询问是否允许读取，具体项目由本人选择。iOS 对拒绝读取和没有记录可能返回同样的空结果。可在「健康」App 的个人头像下调整权限。
+- 「同步最近 7 天」读取含今天的 7 个本地自然日。只有非空批次才会上传，按 2,000 条分批。心率按小时聚合，跑步步频由跑步期间的步数和有效时长推算。未开通生殖健康读取，也不会把样本写回手机。
+- 「自动同步最近 7 天」默认关闭。开启时自动创建限权上报令牌，存入设备钥匙串。启动、回前台和系统允许的后台刷新可触发同步，自动尝试间隔至少一小时。系统锁屏保护、低电量或关闭后台刷新都可能延迟同步。
+- 关闭自动同步会清除本机凭证并请求吊销令牌。退出登录或切换账号会清除本机凭证。若需清理服务器上的旧令牌，可在设置中手动吊销。原生层在上报前通过 `/health/ping` 核对账号，只向 `https://ihomy.top/api/health/ingest` 提交数据，页面只收到本机统计摘要。
+- 若签名工具未保留 `com.apple.developer.healthkit`，主应用仍可使用快捷指令和导出包导入。请勿同时用多个渠道上报同一时段的数据。
+
+## 检查个人试装包更新
+
+在「设置」的客户端更新区可手动检查，或关闭「自动检查新版 IPA」。默认在打开应用和回前台时匿名访问 GitHub 公开接口，每 24 小时最多自动检查一次。仅提示本仓库指定分支已成功构建且未过期的较新版本。确认后打开 GitHub 构建页。新包仍须在电脑上签名并覆盖安装。签名续期时可以复用原 IPA，无需重新打包。
 
 ## 三个 target
 
 | target | Bundle ID | 产物 | 说明 |
 |--------|-----------|------|------|
-| `App` | `top.ihomy.app` | App.app | Capacitor WebView 壳 + 13 个本地插件 |
+| `App` | `top.ihomy.app` | App.app | Capacitor WebView 壳 + 14 个本地插件 |
 | `IhomyWidgets` | `top.ihomy.app.IhomyWidgets` | .appex | WidgetKit 四张卡(今日/提醒/纪念日/记账),`@main IhomyWidgetsBundle` |
 | `IhomyShare` | `top.ihomy.app.IhomyShare` | .appex | 分享扩展,收图/视频/文件/文本/URL 落 App Group 收件箱 |
 
-App Group 统一 `group.top.ihomy.app`,三 target 共用同一份 `App/App.entitlements`(只有 App Group 一项)。
+App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.entitlements` 并额外启用 HealthKit。两个扩展只使用 `App/App.entitlements`。
 共享代码在 `App/App/IhomyShared.swift`(App Group 读写、`IhomyAPI`、`IhomyWidgetStore`、`IhomyWeather`、
 `IhomyNotify`、`IhomyBackground`、`IhomyShareStore`、`IhomyCrashStore`),**两个扩展是独立进程,不加载 Capacitor**,
 靠 `SWIFT_ACTIVE_COMPILATION_CONDITIONS = IHOMY_EXTENSION` 把主 App 专属代码挡在外面。
@@ -40,7 +52,7 @@ App Group 统一 `group.top.ihomy.app`,三 target 共用同一份 `App/App.entit
 部署目标 iOS 15.0 / Swift 5.0;iOS 16、17 的 API(`requestFullAccessToEvents`、`containerBackground`、
 `Button(intent:)`、`AppIntent`)全部 `#available` 包裹,低版本走退化分支。
 
-## 13 个插件 ↔ 前端调用点
+## 14 个插件 ↔ 前端调用点
 
 插件**必须**与 `frontend/src/native/*.js` 的 `registerPlugin('...')` 同名同参,并且在
 `MainViewController.capacitorDidLoad()` 里 `bridge.registerPluginInstance(...)` —— 壳里没有插件清单,
@@ -54,18 +66,18 @@ App Group 统一 `group.top.ihomy.app`,三 target 共用同一份 `App/App.entit
 | `IhomyCall` | IhomyPluginsLite | `native/call.js` | 麦克风/摄像头权限 |
 | `IhomySpeech` | IhomyPluginsLite | `native/speech.js` | 语音识别(`SFSpeechRecognizer`) |
 | `IhomyCamera` | IhomyPluginsLite | `native/camera.js` | 拍照(`UIImagePickerController`) |
+| `HealthData` | IhomyHealthPlugin / IhomyHealthReader | `native/appleHealth.js` | 只读授权、同步、自动上报和本机摘要 |
 | `IhomyCalendar` | IhomyPluginsData | `native/calendarExport.js` | EventKit 导出/清理/读事件 |
 | `IhomyPhotoBackup` | IhomyPluginsData | `native/photoBackup.js` | PhotoKit 增量备份 |
 | `IhomyShare` | IhomyPluginsData | `native/shareInbox.js` | 分享扩展收件箱 |
 | `IhomyDiagnostics` | IhomyPluginsData | `native/diagnostics.js` | 崩溃日志列表/读取/清理 |
 | `IhomyWidgets` | IhomyPluginsSystem | `native/widgets.js`、`native/live.js` | 卡片令牌/缓存刷新/常驻卡片/天气推送设置 |
-| `IhomyUpdater` | IhomyPluginsSystem | `native/updater.js` | App Store 模式:`canInstall` 恒 false,下载安装一律 `not-supported` |
+| `IhomyUpdater` | IhomyPluginsSystem | `native/updater.js` | iOS 禁用 APK 安装，个人版检查由 `native/iosUpdate.js` 负责 |
 | `IhomyPip` | IhomyPluginsSystem | `native/pip.js` | 画中画(JS 注入 `webkitSetPresentationMode`) |
 
 ## 与 Android 的三处差异(不要「补齐」)
 
-1. **应用内自更新 → App Store**:iOS 不允许 App 自己装包,设置页在 iOS 只显示「去 App Store」;
-   `IhomyUpdater` 保留同名方法只为 JS 分支不炸。
+1. **更新**。个人版检查 GitHub 构建，确认后由用户在电脑上重签安装。iOS 不加载 Android 的 Web 热更新包。
 2. **下拉栏磁贴 → 无对应物**:不实现,iOS 没有等价入口。
 3. **30 秒常驻前台服务 → `BGAppRefresh`**:`top.ihomy.app.refresh` 由系统按使用习惯调度,**不保证频率**;
    标识必须与 `Info.plist` 的 `BGTaskSchedulerPermittedIdentifiers` 一致,否则 `register()` 直接崩。
@@ -113,7 +125,7 @@ App Group 统一 `group.top.ihomy.app`,三 target 共用同一份 `App/App.entit
 
 ## 验证范围
 
-个人版主应用已在 [GitHub Actions](https://github.com/chillyice/ihomy/actions/runs/50226190915) 用 Xcode 26.6 完成真机 arm64 Release 编译和未签名 IPA 校验。完整版的扩展仍需单独编译验证。
+个人版主应用已在 [GitHub Actions](https://github.com/chillyice/ihomy/actions/runs/50235819551) 用 Xcode 26.6 完成真机 arm64 Release 编译、模拟健康数据分批测试和临时签名 IPA 校验。已核对主程序的 HealthKit 权限，个人重签后仍须在设备上验证。完整版的扩展仍需单独编译验证。
 
 签名安装、启动、Face ID、EventKit 授权、PhotoKit 增量、后台刷新是否真被调度、四张卡片、
 分享扩展、画中画这几条只能上机走查。架构、方法与参数已与 `frontend/src/native/*.js` 逐一对齐,
