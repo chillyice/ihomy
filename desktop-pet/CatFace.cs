@@ -98,27 +98,42 @@ namespace Ihomy.DesktopPet
                 Layer(Diagonal ? 16 : 0, 12);
                 Fill("M-4 -1 Q0 -3 4 -1 Q4 1 0 3 Q-4 1 -4 -1", Solid("#774233"));
                 Fill("M-3 -1 Q0 -2 3 -1 L0 1Z", Solid("#ec9781"));
-                Stroke("M0 2 L0 4 Q-3 8 -6 5 M0 4 Q3 7 6 5", Solid("#774233"), 1.1);
+                if (MouthOpen > .06)
+                {
+                    double o = MouthOpen;
+                    Stroke("M-4 3.2 Q0 5 4 3.2", Solid("#774233"), 1.05);
+                    Oval(0, 4.8 + 5.4 * o, 3.2 + 3.3 * o, 1.4 + 7.2 * o, Solid("#6b352c"));
+                    Oval(0, 4.2 + 9.4 * o, 1.0 + 2.0 * o, .5 + 3.2 * o, Solid("#e58a80"));
+                    if (o > .45)
+                        Fill("M-3 4.4 L-1.6 7.2 L-.3 4.8 Z M3 4.4 L1.6 7.2 L.3 4.8 Z", Solid("#fff7e6"));
+                }
+                else
+                {
+                    Stroke("M0 2 L0 4 Q-3 8 -6 5 M0 4 Q3 7 6 5", Solid("#774233"), 1.1);
+                }
                 Pop();
             }
 
             private void Eye(double x, double y, double sx, double sy, double angle)
             {
                 Layer(x, y, angle, sx, sy);
-                if (Sleeping || Blink || Hello)
+                if (Sleeping || Blink || Hello || ClosedEyes)
                 {
-                    Stroke(Hello ? "M-7 1 Q0 -8 7 1" : "M-7 0 Q0 7 7 0",
+                    bool happy = Hello || ClosedEyes;
+                    Stroke(happy ? "M-7 1 Q0 -8 7 1" : "M-7 0 Q0 7 7 0",
                         Solid(Coat == 3 ? "#fff0d5" : "#583222"), 2.2);
                 }
                 else
                 {
+                    double gx = EyeGazeX * 1.6, gy = EyeGazeY * 1.4;
                     Fill("M-8 -3 Q-3 -10 3 -6 Q8 -3 7 3 Q2 9 -4 5 Q-7 3 -8 -3Z", Solid("#583222"));
-                    Oval(.1, .2, 6.1, 5.95, Gradient(0, -5, 1, 6, Solid("#4e4830"), Solid("#a29c53"), Solid("#eed16e")));
-                    Oval(.75, -.55, 3.8, 5.65, Solid("#34251e"));
+                    Oval(.1 + gx, .2 + gy, 6.1, 5.95,
+                        Gradient(gx - 2, gy - 5, gx + 1, gy + 6, Solid("#4e4830"), Solid("#a29c53"), Solid("#eed16e")));
+                    Oval(.75 + gx, -.55 + gy, 3.8, 5.65, Solid("#34251e"));
                     Stroke("M-8 -4 Q1 -11 7 -3", Solid(Coat == 3 ? "#e5cda9" : "#663623"), 1.45);
                     Stroke("M-5 5 Q.5 9 5 5", Solid("#ffdd9b"), 1.4);
-                    Oval(-1.6, -3.3, 1.58, 1.58, Solid("#fffbea"));
-                    Oval(3.2, 2, .63, .63, Solid("#fff7dd"));
+                    Oval(-1.6 + gx * .8, -3.3 + gy * .8, 1.58, 1.58, Solid("#fffbea"));
+                    Oval(3.2 + gx * .8, 2 + gy * .8, .63, .63, Solid("#fff7dd"));
                 }
                 Pop();
             }

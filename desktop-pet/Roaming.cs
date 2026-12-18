@@ -9,7 +9,7 @@ namespace Ihomy.DesktopPet
     internal struct Stride
     {
         public const double Length = 102;
-        public readonly double Lift, Turn, Travel;
+        public readonly double Lift, Turn, Travel, Impact;
         private readonly double shift, advance;
         private readonly bool walking, first;
 
@@ -29,6 +29,12 @@ namespace Ihomy.DesktopPet
             Lift = t < 1 ? Math.Pow(Math.Sin(Math.PI * t), 1.35) : 0;
             Turn = walking ? 1 - 2 * t : 0;
             Travel = Length * (half + weight) / 2;
+            // A short weight drop as the landing pair settles on the floor.
+            double landing = beat - Math.Floor(beat) - 13.0 / 16;
+            if (landing < -.5) landing += 1;
+            if (landing > .5) landing -= 1;
+            double shock = Math.Abs(landing);
+            Impact = walking && shock < .2 ? .5 * (1 + Math.Cos(Math.PI * shock / .2)) : 0;
             shift = walking ? Length * (.25 - .5 * weight) : 0;
             advance = Length * (smooth - .5);
         }
@@ -73,6 +79,7 @@ namespace Ihomy.DesktopPet
         public double Cycles { get; private set; }
         public double Distance { get; private set; }
         public double RestTime { get; private set; }
+        public bool Brisk { get; private set; }
 
         public Roaming(Random random)
         {
@@ -119,7 +126,7 @@ namespace Ihomy.DesktopPet
             }
 
             // The body advances exactly as far as the supporting feet move backwards.
-            double rate = Stride.CyclesPerSecond(speed, size);
+            double rate = Stride.CyclesPerSecond(speed * (Brisk ? 1.18 : 1), size);
             double pending = Cycles + seconds * rate;
             Cycles = Math.Min(endCycles, pending);
             Point previous = Position;
@@ -138,6 +145,7 @@ namespace Ihomy.DesktopPet
         private void Rest(double duration)
         {
             Walking = false;
+            Brisk = false;
             RestTime = 0;
             restDuration = duration;
         }
@@ -187,6 +195,7 @@ namespace Ihomy.DesktopPet
             endTravel = Stride.Length * .5 * Math.Min(beats, capacity);
             target = Clamp(origin + projection * endTravel, area);
             Walking = true;
+            Brisk = beats >= 5;
             RestTime = 0;
         }
     }

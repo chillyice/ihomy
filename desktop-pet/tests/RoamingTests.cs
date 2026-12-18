@@ -33,6 +33,9 @@ namespace Ihomy.DesktopPet
                 var land = new Stride(start + 13.0 / 32);
                 var hind = new Stride(start + 1.5 + 13.0 / 32);
                 Check(land.Lift == 0 && land.Travel == 51 * (beat + 1), "All feet land before switching pairs");
+                var impact = new Stride(13.0 / 32 + beat * .5);
+                Check(Math.Abs(impact.Impact - 1) < 1e-9, "Landing impact peaks on the hold");
+                Check(new Stride(.25 + beat * .5).Impact == 0, "No impact in mid-swing");
                 Check(land.Foot(true, left) + land.Travel == hind.Foot(false, left) + hind.Travel,
                     "Hind paw lands in the same-side foreprint three beats later");
                 for (int frame = 0; frame < 32; ++frame)

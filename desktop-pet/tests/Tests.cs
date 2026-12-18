@@ -40,7 +40,7 @@ namespace Ihomy.DesktopPet
             {
                 gallery.Children.Add(new Cat {
                     Coat = i % 4, Accessory = i % 4, Time = .35 * i, Right = i % 4 < 2,
-                    Walking = i >= 4, Cycles = i / 8.0, Rest = i == 2 ? 8 : 3,
+                    Walking = i >= 4, Cycles = i / 8.0, Rest = i == 2 ? 8 : 3, Sleeping = i == 2,
                     View = (Heading)Math.Max(0, i / 4 - 1), Lifted = i == 3, Hello = i == 1
                 });
             }
@@ -60,6 +60,59 @@ namespace Ihomy.DesktopPet
             Render(angles, "eight-directions", 1120, 1120);
             foreach (var cat in angles.Children.OfType<Cat>().Skip(8))
                 CheckWalkCycle(cat.View, cat.Right);
+        }
+
+        private static void CheckPose(Cat cat, string label)
+        {
+            const int size = 160;
+            cat.Measure(new Size(size, size));
+            cat.Arrange(new Rect(0, 0, size, size));
+            cat.InvalidateVisual();
+            cat.UpdateLayout();
+            var target = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            target.Render(cat);
+            var pixels = new byte[size * size * 4];
+            target.CopyPixels(pixels, 4 * size, 0);
+            int visible = 0;
+            for (int p = 0; p < size * size; ++p)
+            {
+                if (pixels[4 * p + 3] < 64) continue;
+                ++visible;
+                if (p % size == 0 || p % size == size - 1 || p < size || p >= size * (size - 1))
+                    throw new Exception("Clipped pose " + label);
+            }
+            Check(visible > size * size / 12, "Missing pose " + label);
+        }
+
+        private static void RenderMoods()
+        {
+            var poses = new[] {
+                new Cat { Rest = 3, Motion = PetMotion.LookAround, MotionProgress = .25, Time = .4 },
+                new Cat { Rest = 3, Motion = PetMotion.EarFlick, MotionProgress = .5, Time = .9 },
+                new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 },
+                new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 },
+                new Cat { Rest = 3, Motion = PetMotion.Knead, MotionProgress = .25, Time = .7 },
+                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .15, Time = .2 },
+                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 },
+                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .88, Time = .35 },
+                new Cat { Rest = 8, Sleeping = true, Time = 1.1 },
+                new Cat { Rest = 8, Sleeping = true, Time = 4.2, Coat = 2, Accessory = 1 },
+                new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 },
+                new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .2, Time = .4, Coat = 1 },
+                new Cat { Rest = 3, GazeX = 1, GazeY = -.4, Time = .1, Accessory = 2 },
+                new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Coat = 2, Accessory = 1, Time = 2.1 },
+                new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Coat = 3, Accessory = 3, Time = 2.4 },
+                new Cat { Rest = 8, Sleeping = true, Coat = 3, Accessory = 2, Time = 2.8 }
+            };
+            var gallery = new UniformGrid { Columns = 4, Background = Brushes.OldLace };
+            foreach (var cat in poses) gallery.Children.Add(cat);
+            Render(gallery, "moods", 800, 800);
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 }, "yawn");
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 }, "groom");
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 }, "pounce");
+            CheckPose(new Cat { Rest = 8, Sleeping = true, Time = 1.1 }, "sleep");
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 }, "stretch");
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .25, Time = .4, Coat = 3 }, "stretch-early");
         }
 
         private static void CheckWalkCycle(Heading view, bool right)
@@ -208,8 +261,10 @@ namespace Ihomy.DesktopPet
             {
                 new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 RoamingTests.Run();
+                MoodsTests.Run();
                 PreferencesTests.Run();
                 RenderCats();
+                RenderMoods();
                 RenderPanels(false);
                 RenderPanels(true);
                 ScreenBounds();

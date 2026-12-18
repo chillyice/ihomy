@@ -179,6 +179,10 @@ namespace Ihomy.DesktopPet
 
             private void DrawOnPaws()
             {
+                double squashX = .055 * StopSettle + .045 * PreSit + .03 * stride.Impact * WalkEase;
+                double squashY = .075 * StopSettle + .055 * PreSit + .04 * stride.Impact * WalkEase;
+                bool squash = squashX > .0001 || squashY > .0001;
+                if (squash) ScaleAbout(origin.X, origin.Y, 1 + squashX, 1 - squashY);
                 var legs = new[] { PositionLeg(false, 1), PositionLeg(false, -1), PositionLeg(true, 1), PositionLeg(true, -1) };
                 Array.Sort(legs, (a, b) => a.Depth.CompareTo(b.Depth));
                 Layer(origin.X, origin.Y, Math.Atan2(s * pitch, c), 1, Side ? .123 : .28);
@@ -197,6 +201,7 @@ namespace Ihomy.DesktopPet
                 foreach (var leg in legs) if (leg.Near) PaintLeg(leg);
                 if (!Back) Head();
                 if (Back) DrawTail();
+                if (squash) Pop();
             }
         }
     }

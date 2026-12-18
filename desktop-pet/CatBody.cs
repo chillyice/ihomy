@@ -88,7 +88,7 @@ namespace Ihomy.DesktopPet
             {
                 int x = Side ? 69 : End ? 160 : 104;
                 int y = Side ? 120 : End ? (Back ? 131 : 76) : (Back ? 134 : 79);
-                Layer(x, y + Bob, Wave * .115, End && Back ? -1.25 : 1, End && !Back ? .92 : 1);
+                Layer(x, y + Bob, TailWave * .115, End && Back ? -1.25 : 1, End && !Back ? .92 : 1);
                 string shape = TailOutline();
                 Fill(shape, Gradient(-48, -65, -6, 9, Fur("#f3ad60"), Fur("#e58944"), Fur("#e8994f")));
                 if (!Back) Stroke(shape, Fur("#c6753f5c"), .75);

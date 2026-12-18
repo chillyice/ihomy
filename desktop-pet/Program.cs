@@ -51,6 +51,7 @@ namespace Ihomy.DesktopPet
     internal sealed class PetWindow : Window
     {
         private readonly Roaming path = new Roaming(new Random());
+        private readonly Moods moods = new Moods(new Random());
         private readonly Cat cat = new Cat();
         private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -63,6 +64,9 @@ namespace Ihomy.DesktopPet
         private Vector offset;
         private bool held, dragging;
         private double lastTick, checkScreen, lastDismiss = -1;
+        private Point stillAnchor, pounceStart, pounceTo;
+        private double stillTime, gazeX, gazeY;
+        private bool pouncing, gazeActive;
 
         internal PetWindow(Preferences initial)
         {
@@ -108,6 +112,23 @@ namespace Ihomy.DesktopPet
             return new Rect(work.X, work.Y, Math.Max(0, work.Width - size), Math.Max(0, work.Height - size));
         }
 
+        // A pounce hops toward the pointer without landing on it or leaving the work area.
+        internal static Point PounceTarget(Point position, Point cursor, double size, Rect limits)
+        {
+            const double stop = 108, reach = 46;
+            Point center = new Point(position.X + size * .5, position.Y + size * .5);
+            Vector to = cursor - center;
+            double distance = to.Length;
+            Point next = position;
+            if (distance > stop)
+            {
+                Vector step = to * (Math.Min(reach, distance - stop) / distance);
+                next = new Point(center.X + step.X - size * .5, center.Y + step.Y - size * .5);
+            }
+            return new Point(Math.Max(limits.Left, Math.Min(next.X, limits.Right)),
+                             Math.Max(limits.Top, Math.Min(next.Y, limits.Bottom)));
+        }
+
         internal void Recall()
         {
             if (menu != null) menu.Close();
@@ -141,7 +162,7 @@ namespace Ihomy.DesktopPet
             // A press on an outline may leave the hit area before the drag threshold.
             if (held && !dragging) UpdateDrag();
             bool busy = held || IsMouseOver || menu != null || settings != null;
-            if (!busy)
+            if (!busy && !pouncing)
             {
                 path.Tick(dt, Limits(workArea, Width), prefs.Roam, prefs.Speed, Width);
                 Left = path.Position.X;
@@ -152,15 +173,77 @@ namespace Ihomy.DesktopPet
             cat.View = path.View;
             cat.Walking = path.Walking && !busy;
             cat.Cycles = path.Cycles;
+            cat.Brisk = path.Brisk;
+            cat.WalkTime = cat.Walking ? cat.WalkTime + dt : 0;
             // Even while parked, alternate between looking around and short naps.
             cat.Rest = busy ? 0 : (prefs.Roam ? path.RestTime : path.RestTime % 16);
             cat.Hello = menu != null || (IsMouseOver && !held && settings == null);
             cat.Lifted = dragging;
+
+            Point pointer = Pointer();
+            Point center = new Point(Left + Width * .5, Top + Height * .5);
+            double range = Math.Max(110, Width);
+            double targetX = Math.Max(-1, Math.Min(1, (pointer.X - center.X) / range));
+            double targetY = Math.Max(-1, Math.Min(1, (pointer.Y - center.Y) / range));
+            double ease = 1 - Math.Exp(-dt * 7);
+            gazeX += (targetX - gazeX) * ease;
+            gazeY += (targetY - gazeY) * ease;
+            gazeActive = Math.Abs(targetX - gazeX) > .04 || Math.Abs(targetY - gazeY) > .04;
+            cat.GazeX = gazeX;
+            cat.GazeY = gazeY;
+
+            bool seated = !cat.Walking && cat.Rest >= 2 && !busy;
+            if (!pouncing && seated && moods.Motion != PetMotion.Stretch && !moods.Sleeping)
+            {
+                double distance = (pointer - center).Length;
+                if (distance >= 80 && distance <= 230)
+                {
+                    if ((pointer - stillAnchor).Length > 6)
+                    {
+                        stillAnchor = pointer;
+                        stillTime = 0;
+                    }
+                    stillTime += dt;
+                    if (stillTime >= .75 && moods.TryPounce())
+                    {
+                        stillTime = 0;
+                        pouncing = true;
+                        pounceStart = new Point(Left, Top);
+                        pounceTo = PounceTarget(pounceStart, pointer, Width, Limits(workArea, Width));
+                    }
+                }
+                else
+                {
+                    stillAnchor = pointer;
+                    stillTime = 0;
+                }
+            }
+
+            moods.Update(dt, seated, busy, cat.Rest);
+            if (pouncing)
+            {
+                if (moods.Motion == PetMotion.Pounce && !busy)
+                {
+                    double u = Moods.PounceMove(moods.Progress);
+                    Left = pounceStart.X + (pounceTo.X - pounceStart.X) * u;
+                    Top = pounceStart.Y + (pounceTo.Y - pounceStart.Y) * u;
+                }
+                else
+                {
+                    pouncing = false;
+                    Place(new Point(Left, Top));
+                    cat.Rest = 0;
+                }
+            }
+            cat.Sleeping = moods.Sleeping;
+            cat.Motion = moods.Motion;
+            cat.MotionProgress = moods.Progress;
             cat.InvalidateVisual();
             if (editor != null && SystemParameters.ClientAreaAnimation) editor.Animate(dt);
 
             // The stride and window share the same elapsed clock, even after a delayed tick.
-            int ms = cat.Walking || dragging || editor != null || cat.Hello ? 32 : 85;
+            int ms = cat.Walking || dragging || editor != null || cat.Hello || pouncing || gazeActive
+                || moods.Motion != PetMotion.None ? 32 : 85;
             if (timer.Interval.TotalMilliseconds != ms) timer.Interval = TimeSpan.FromMilliseconds(ms);
         }
 

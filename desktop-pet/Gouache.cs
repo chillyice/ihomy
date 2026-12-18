@@ -115,6 +115,17 @@ namespace Ihomy.DesktopPet
                 dc.PushTransform(new MatrixTransform(c * sx, s * sx, -s * sy, c * sy, x, y));
             }
 
+            private void ScaleAbout(double x, double y, double sx, double sy)
+            {
+                dc.PushTransform(new MatrixTransform(sx, 0, 0, sy, x * (1 - sx), y * (1 - sy)));
+            }
+
+            private void RotateAbout(double x, double y, double radians)
+            {
+                double c = Math.Cos(radians), s = Math.Sin(radians);
+                dc.PushTransform(new MatrixTransform(c, s, -s, c, x - c * x + s * y, y - s * x - c * y));
+            }
+
             private void Pop() { dc.Pop(); }
             private void Clip(string path) { dc.PushClip(Shape(path)); }
             private void Fill(string path, Brush color) { dc.DrawGeometry(color, null, Shape(path)); }

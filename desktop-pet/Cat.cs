@@ -9,8 +9,11 @@ namespace Ihomy.DesktopPet
     {
         internal int Coat, Accessory;
         internal double Time, Cycles, Rest;
-        internal bool Right = true, Walking, Lifted, Hello;
+        internal bool Right = true, Walking, Lifted, Hello, Sleeping;
         internal Heading View = Heading.Side;
+        internal PetMotion Motion;
+        internal double MotionProgress, GazeX, GazeY, WalkTime = 1;
+        internal bool Brisk;
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -22,14 +25,26 @@ namespace Ihomy.DesktopPet
             dc.Pop();
         }
 
+        private static double Clamp01(double value)
+        {
+            return value < 0 ? 0 : value > 1 ? 1 : value;
+        }
+
+        private static double Smooth(double t)
+        {
+            return t * t * (3 - 2 * t);
+        }
+
         private sealed partial class Pose
         {
             internal static Brush HoverArea { get { return Solid("#ffffff01"); } }
             private readonly DrawingContext dc;
             private readonly bool Side, Back, End, Diagonal, Walking, mirrored, sitting;
-            private readonly bool Hello, Lifted, Sleeping, Blink;
+            private readonly bool Hello, Lifted, Sleeping, Blink, ClosedEyes, Stretching, Pouncing, Brisk;
             private readonly int Coat, accessory;
-            private readonly double Time, Rest, Bob, Wave, phase;
+            private readonly double Time, Rest, Bob, Wave, TailWave, phase;
+            private readonly double ActionT, MouthOpen, GazeX, GazeY, EyeGazeX, EyeGazeY, WalkEase, StopSettle, PreSit, SitSettle;
+            private readonly PetMotion Action;
             private readonly Brush Mantle;
             private readonly Point origin;
             private readonly double c, s, pitch, zScale;
@@ -44,13 +59,37 @@ namespace Ihomy.DesktopPet
                 Rest = cat.Rest;
                 Lifted = cat.Lifted;
                 Hello = cat.Hello && !Lifted;
-                Walking = cat.Walking && !Hello && !Lifted;
-                sitting = Hello || Lifted || (!Walking && Rest >= 2);
-                Sleeping = sitting && !Hello && !Lifted && Rest > 6.45;
-                double blink = Time % 4.9;
-                Blink = (blink > 3.95 && blink < 4.12) || (blink > 4.34 && blink < 4.46);
+                Action = cat.Motion;
+                ActionT = Clamp01(cat.MotionProgress);
+                Stretching = Action == PetMotion.Stretch && !Hello && !Lifted && !cat.Walking;
+                Pouncing = Action == PetMotion.Pounce && !Hello && !Lifted && !cat.Walking;
+                Walking = cat.Walking && !Hello && !Lifted && !cat.Sleeping;
+                Sleeping = cat.Sleeping && !Hello && !Lifted && !Walking && !Stretching;
+                sitting = Hello || Lifted || Stretching || Sleeping || (!Walking && Rest >= 2);
+                Brisk = cat.Brisk;
 
-                Heading view = sitting ? Heading.Front : cat.View;
+                double blink = Time % 4.9;
+                Blink = !Pouncing && !Stretching && !Sleeping
+                    && ((blink > 3.95 && blink < 4.12) || (blink > 4.34 && blink < 4.46));
+                MouthOpen = Action == PetMotion.Yawn
+                    ? Smooth(Clamp01((ActionT - .12) / .22)) * (1 - Smooth(Clamp01((ActionT - .68) / .22))) : 0;
+                ClosedEyes = Stretching || Action == PetMotion.Groom
+                    || (Action == PetMotion.Yawn && MouthOpen > .12)
+                    || (Action == PetMotion.EarFlick && ActionT > .22 && ActionT < .78);
+                GazeX = Math.Max(-1, Math.Min(1, cat.GazeX));
+                GazeY = Math.Max(-1, Math.Min(1, cat.GazeY));
+                EyeGazeX = GazeX;
+                EyeGazeY = GazeY;
+                if (Action == PetMotion.LookAround)
+                {
+                    double env = Math.Sin(Math.PI * ActionT);
+                    EyeGazeX = Math.Sin(ActionT * Math.PI * 2) * env * .9;
+                    EyeGazeY = -.15 * env;
+                }
+
+                Heading view = Stretching ? Heading.Side : sitting ? Heading.Front : cat.View;
+                // Just before sitting the cat turns toward the viewer.
+                if (!Walking && !sitting && !Hello && !Lifted && Rest >= 1.75) view = Heading.Toward;
                 Side = view == Heading.Side;
                 Back = view == Heading.Back || view == Heading.Away;
                 End = view == Heading.Front || view == Heading.Back;
@@ -66,13 +105,33 @@ namespace Ihomy.DesktopPet
                 stride = new Stride(Walking ? cat.Cycles : -1);
                 phase = (cat.Cycles % 1) * 2 * Math.PI;
                 Wave = Walking ? Math.Sin(phase) : .65 * Math.Sin(Time * 2.4);
-                Bob = Walking ? -2.95 * stride.Lift : 1.25 * Math.Sin(Time * 2.45);
+                TailWave = Walking
+                    ? (Math.Sin(phase - .82) * .9 + .13 * Math.Sin(2 * phase - .35)) * (Brisk ? 1.25 : 1)
+                    : Wave;
+                WalkEase = Walking ? Smooth(Clamp01(cat.WalkTime / .28)) : 1;
+                StopSettle = !Walking && !sitting ? 1 - Smooth(Clamp01(Rest / .32)) : 0;
+                PreSit = !Walking && !sitting ? Smooth(Clamp01((Rest - 1.6) / .4)) : 0;
+                SitSettle = sitting && !Hello && !Lifted && !Stretching
+                    ? 1 - Smooth(Clamp01((Rest - 2) / .34)) : 0;
+                Bob = Walking
+                    ? (-2.95 * stride.Lift + 1.55 * stride.Impact) * (Brisk ? 1.12 : 1) * WalkEase
+                    : 1.25 * Math.Sin(Time * 2.45);
                 Mantle = Gradient(150, Side ? 92 : 62, 145, Side ? 241 : 205,
                     Fur("#ef9848"), Fur("#f4ac5a"), Fur("#f7b76b"), Fur("#ed9549"));
             }
 
             internal void Draw()
             {
+                if (Sleeping)
+                {
+                    Lie();
+                    return;
+                }
+                if (Stretching)
+                {
+                    Stretch();
+                    return;
+                }
                 if (sitting)
                 {
                     Sit();
@@ -88,7 +147,7 @@ namespace Ihomy.DesktopPet
                 double x = Side ? 255 : End ? 160 : Back ? 233 : 225;
                 double y = Side ? 87 : End ? (Back ? 66 : 135) : (Back ? 65 : 117);
                 x += (Walking ? 1.5 * Math.Cos(2 * phase) * c : 0) + 2 * Wave * s;
-                y += Bob * .73 + (Walking ? .8 * Math.Sin(2 * phase - .9) : 0);
+                y += Bob * .73 + (Walking ? .8 * Math.Sin(2 * phase - .9) + 1.0 * stride.Impact * WalkEase : 0);
                 if (!Back) Bell(x + (Side ? -4 : Diagonal ? -9 : 0), y + (Side ? 39 : 38), .85);
                 Layer(x, y, Walking ? .023 * Math.Sin(2 * phase + .5) : .02 * Wave);
                 DrawFace();
