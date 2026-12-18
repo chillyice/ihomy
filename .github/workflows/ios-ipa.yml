@@ -7,9 +7,11 @@ on:
     paths:
       - '.github/workflows/ios-ipa.yml'
       - 'scripts/build-ios-ipa.py'
-      - 'VERSION'
-      - 'frontend/**'
-      - '!frontend/android/**'
+      - 'frontend/ios/**'
+      - '!frontend/ios/**/*.md'
+      - 'frontend/capacitor.config.json'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
 
 permissions:
   contents: read
@@ -41,6 +43,11 @@ jobs:
         run: |
           xcrun swiftc frontend/ios/App/App/IhomyHealthBatch.swift frontend/ios/Tests/HealthBatchTests.swift -o "$RUNNER_TEMP/health-tests"
           "$RUNNER_TEMP/health-tests"
+      - name: Test signed web updates and startup rollback
+        run: |
+          python3 frontend/ios/Tests/web_fixtures.py "$RUNNER_TEMP/web-fixtures"
+          xcrun swiftc frontend/ios/App/App/IhomyWeb{Archive,Release}.swift frontend/ios/Tests/WebUpdateTests.swift -o "$RUNNER_TEMP/web-tests"
+          "$RUNNER_TEMP/web-tests" "$RUNNER_TEMP/web-fixtures"
       - name: Build iPhone IPA for local re-signing
         run: |
           python3 scripts/build-ios-ipa.py "$RUNNER_TEMP/ipa"

@@ -32,7 +32,9 @@ import top.ihomy.app.share.ShareIntake;
 import top.ihomy.app.speech.SpeechPlugin;
 import top.ihomy.app.updater.AutoUpdateWorker;
 import top.ihomy.app.updater.UpdaterPlugin;
+import top.ihomy.app.updater.LockedWebView;
 import top.ihomy.app.updater.WebBundle;
+import top.ihomy.app.updater.WebLaunch;
 import top.ihomy.app.widget.WidgetBridgePlugin;
 import top.ihomy.app.window.SystemInsetsForwarder;
 import top.ihomy.app.window.WindowBarsPlugin;
@@ -66,6 +68,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SpeechPlugin.class);
         // 应用内更新:前端下好安装包后,由原生把它交给系统安装器
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(LockedWebView.class);
         // 诊断:设置页查看/导出时读原生落盘的崩溃与前端错误
         registerPlugin(DiagnosticsPlugin.class);
         // 保险箱防截屏 / 看板常亮:按页面进出开关窗口 Flag,离开即清
@@ -84,6 +87,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HealthDataPlugin.class);
         // 冷启动时先把分享意图接住,JS 起来后再取(getPending 只读,确认落地才清)
         ShareIntake.capture(getIntent());
+        // Capacitor 在 super 内读取页面根目录，待更新必须在此之前选定。
+        String webVersion = WebLaunch.start(this);
         super.onCreate(savedInstanceState);
         splash.setKeepOnScreenCondition(() -> !bootPainted);
         // 闲时自动更新:周期任务在这里兜一次(插件 load 也会调,幂等);开关关着就撤排期
@@ -100,6 +105,7 @@ public class MainActivity extends BridgeActivity {
             // 撤启动页到业务首帧之间不再露白:WebView 自绘底色取启动页同一颜色(跟深浅色走)
             bridge.getWebView().setBackgroundColor(ContextCompat.getColor(this, R.color.logo_splash_canvas));
             watchFirstPaint(bridge.getWebView());
+            watchWebReady(webVersion);
         }
         // 安全区转发:接管 Capacitor SystemBars 的 insets 处理(配置里已 disable),
         // 消掉华为 WebView 上 decorView padding 造成的横屏顶部空区,并注入真实安全区变量
@@ -113,22 +119,11 @@ public class MainActivity extends BridgeActivity {
      * 前端起不来(JS 报错/卡住)时最多等 8 秒——宁可露一次白页,也不能一直停在启动页。
      */
     private void watchFirstPaint(WebView webView) {
-        final long[] deadline = { SystemClock.uptimeMillis() + 8000 };
-        final boolean[] healed = { false };
+        final long deadline = SystemClock.uptimeMillis() + 8000;
         final Runnable[] tick = new Runnable[1];
         tick[0] = () -> {
-            if (bootPainted) return;
-            if (SystemClock.uptimeMillis() >= deadline[0]) {
-                // 正在从热更包启动却一直没上屏:清掉持久化路径切回内置资源再等一轮;
-                // 内置资源再起不来就撤启动页——宁可露一次白页,也不能一直停在启动页。
-                if (!healed[0] && bridge != null && WebBundle.hasActive(MainActivity.this)) {
-                    healed[0] = true;
-                    WebBundle.clearActive(MainActivity.this);
-                    deadline[0] = SystemClock.uptimeMillis() + 8000;
-                    bridge.setServerAssetPath("public");
-                    bootHandler.postDelayed(tick[0], 200);
-                    return;
-                }
+            if (bootPainted || isFinishing() || isDestroyed()) return;
+            if (SystemClock.uptimeMillis() >= deadline) {
                 bootPainted = true;
                 return;
             }
@@ -138,6 +133,28 @@ public class MainActivity extends BridgeActivity {
             });
         };
         bootHandler.postDelayed(tick[0], 60);
+    }
+
+    /** 首帧只决定何时撤启动页。必须等 Vue 明确确认版本就绪，超时则按上一版、内置依次兜底。 */
+    private void watchWebReady(String version) {
+        if (version.isEmpty()) return;
+        bootHandler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed() || bridge == null) return;
+            String fallback = WebLaunch.timeout(this, version);
+            if (fallback == null) return;
+            if (fallback.isEmpty()) {
+                bridge.setServerAssetPath("public");
+            } else {
+                bridge.setServerBasePath(WebBundle.dirFor(this, fallback).getAbsolutePath());
+                watchWebReady(fallback);
+            }
+        }, 20_000);
+    }
+
+    @Override
+    public void onDestroy() {
+        bootHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     /**

@@ -216,9 +216,7 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 // MARK: - 应用内更新
 
-/// iOS 不允许侧载,自动更新只能走 App Store。
-/// 保持 Android 同名插件的字段形状(`status`/`getAutoUpdate`/`downloadStatus`),
-/// 但 `canInstall` 恒为 false、下载与安装一律返回 `not-supported`,前端据此不显示「立即更新」。
+/// 原生安装入口仅供 Android。两端共用签名 Web 资源更新，iOS 实现在 IhomyWebLaunch.swift。
 @objc(IhomyUpdaterPlugin)
 class IhomyUpdaterPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "IhomyUpdaterPlugin"
@@ -231,7 +229,10 @@ class IhomyUpdaterPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "install", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cleanup", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getAutoUpdate", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setAutoUpdate", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setAutoUpdate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "webInfo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "webReady", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stageWeb", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func status(_ call: CAPPluginCall) {

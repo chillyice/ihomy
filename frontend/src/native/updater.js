@@ -55,7 +55,7 @@ export async function cleanupApks(keep) {
 
 // ---- 小更新(Web 资源包):不装 APK,校验后切到本地目录加载 ----
 
-/** 当前页面根目录信息:{ hot, version, path };老壳没有此方法返回 null(调用方据此禁用热更) */
+/** 当前页面根目录信息。signedUpdates 表示原生支持双端共包、验签和下次启动试用。 */
 export async function getWebInfo() {
   try {
     const res = await IhomyUpdater.webInfo()
@@ -63,6 +63,15 @@ export async function getWebInfo() {
   } catch (e) {
     return null
   }
+}
+
+export function notifyWebReady(version) {
+  return IhomyUpdater.webReady({ version })
+}
+
+/** 原生用内置公钥验签，按版本拼接固定下载地址并暂存，不切换当前页面。 */
+export function stageWeb(manifest) {
+  return IhomyUpdater.stageWeb(manifest)
 }
 
 /** 交给系统下载器后台下载 Web 资源包;返回 { id, file } */

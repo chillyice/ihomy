@@ -1,5 +1,6 @@
 package top.ihomy.app.updater;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -13,6 +14,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.ihomy.app.widget.WidgetPrefs;
 
@@ -161,118 +164,71 @@ public class UpdaterPlugin extends Plugin {
 
     // ---- 小更新(Web 资源包):不动 APK、不调系统安装器 ----
 
-    /**
-     * 当前页面根目录信息。热更生效时 {@code hot=true} 且 {@code version} 为热更包版本;
-     * 跑内置资源时 {@code hot=false}、{@code version} 为空(由 JS 用壳版本号兜底)。
-     */
+    private static final AtomicBoolean staging = new AtomicBoolean();
+
     @PluginMethod
     public void webInfo(PluginCall call) {
-        File dir = WebBundle.activeDir(getContext());
+        WebLaunch.State state = WebLaunch.load(getContext());
         JSObject ret = new JSObject();
-        ret.put("hot", dir != null);
-        ret.put("version", dir == null ? "" : dir.getName());
-        ret.put("path", dir == null ? "" : dir.getAbsolutePath());
+        ret.put("signedUpdates", true);
+        ret.put("hot", !state.active.isEmpty());
+        ret.put("version", state.active);
+        ret.put("pendingVersion", state.pending);
+        ret.put("failedVersion", state.failed);
         call.resolve(ret);
     }
 
-    /**
-     * 入队 Web 资源包下载(系统 DownloadManager 托管,锁屏/切后台继续)。
-     * 参数 {@code url}(http/https)+ {@code file}(纯文件名,如 ihomy-web-V17.98.zip),与 APK 分账不互相顶掉。
-     */
+    /** 仅接受签名清单。下载、验包和解压完成后暂存，不重载正在使用的页面。 */
+    @PluginMethod
+    public void stageWeb(PluginCall call) {
+        Object size = call.getData().opt("size");
+        if (!(size instanceof Integer || size instanceof Long)) {
+            call.reject("invalid-manifest");
+            return;
+        }
+        WebRelease release = new WebRelease(call.getString("version"), call.getString("sha256"),
+                ((Number) size).longValue(), call.getString("minShell"), call.getString("minIOS"),
+                call.getString("signature"));
+        if (!staging.compareAndSet(false, true)) {
+            call.reject("busy");
+            return;
+        }
+        Context app = getContext().getApplicationContext();
+        WebLaunch.FILES.execute(() -> {
+            try {
+                WebLaunch.stage(app, release);
+                JSObject ret = new JSObject();
+                ret.put("pendingVersion", release.version);
+                call.resolve(ret);
+            } catch (IOException e) {
+                String reason = e.getMessage();
+                call.reject(reason != null && reason.matches("[a-z-]{1,40}") ? reason : "stage-failed");
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Web 资源包暂存失败", e);
+                call.reject("stage-failed");
+            } finally {
+                staging.set(false);
+            }
+        });
+    }
+
+    /** 路由和首屏准备好后才能确认本次启动，版本号必须与原生选择的目录一致。 */
+    @PluginMethod
+    public void webReady(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("ok", WebLaunch.ready(getContext(), call.getString("version", "")));
+        call.resolve(ret);
+    }
+
+    /** 旧版网页不得通过传入 URL 和哈希值绕过签名检查。 */
     @PluginMethod
     public void downloadWeb(PluginCall call) {
-        String url = call.getString("url", "");
-        String name = ApkDownloads.safeName(ApkDownloads.SCOPE_WEB, call.getString("file", ""));
-        if (!ApkDownloads.isHttpUrl(url)) {
-            call.reject("bad-url");
-            return;
-        }
-        if (name == null) {
-            call.reject("bad-file");
-            return;
-        }
-        try {
-            // 先清掉别的版本的旧 zip,避免每版几十 MB 的包越攒越大
-            ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, name);
-            long id = ApkDownloads.enqueue(getContext(), ApkDownloads.SCOPE_WEB, url, name, true);
-            JSObject ret = new JSObject();
-            ret.put("id", id);
-            ret.put("file", name);
-            call.resolve(ret);
-        } catch (IllegalStateException e) {
-            call.reject("no-download-manager");
-        } catch (Exception e) {
-            Log.w(TAG, "Web 资源包入队下载失败", e);
-            call.reject("enqueue-failed");
-        }
+        call.reject("signed-update-required");
     }
 
-    /** 查询 Web 资源包下载进度(返回字段与 {@link #downloadStatus} 一致) */
-    @PluginMethod
-    public void webDownloadStatus(PluginCall call) {
-        ApkDownloads.State st = ApkDownloads.query(getContext(), ApkDownloads.SCOPE_WEB);
-        JSObject ret = new JSObject();
-        ret.put("status", st.status);
-        ret.put("file", st.file);
-        ret.put("bytes", st.bytes);
-        ret.put("total", st.total);
-        ret.put("size", st.size);
-        if ("FAILED".equals(st.status)) ret.put("reason", st.reason);
-        call.resolve(ret);
-    }
-
-    /**
-     * 校验并启用已下载的 Web 资源包:参数 {@code file} / {@code sha256} / {@code version}。
-     * 校验和解压都在这里做,成功后持久化新根目录并重载 WebView(约 300ms 后,让本次 resolve 先回到 JS)。
-     * 失败码:{@code file-missing} / {@code bad-version} / {@code checksum-mismatch} / {@code extract-failed}。
-     */
     @PluginMethod
     public void applyWeb(PluginCall call) {
-        String file = call.getString("file", "");
-        String sha256 = call.getString("sha256", "").trim();
-        String version = call.getString("version", "").trim();
-        File zip = ApkDownloads.find(getContext(), ApkDownloads.SCOPE_WEB, file);
-        if (zip == null || zip.length() <= 0) {
-            call.reject("file-missing");
-            return;
-        }
-        if (!WebBundle.validVersion(version)) {
-            call.reject("bad-version");
-            return;
-        }
-        File target;
-        try {
-            target = WebBundle.stage(zip, sha256, version, WebBundle.root(getContext()));
-            WebBundle.activate(getContext(), target);
-        } catch (Exception e) {
-            String message = String.valueOf(e.getMessage());
-            Log.w(TAG, "应用 Web 资源包失败:" + message, e);
-            if (message.contains("checksum")) {
-                call.reject("checksum-mismatch");
-            } else {
-                call.reject("extract-failed");
-            }
-            return;
-        }
-        ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, "");
-        WebBundle.cleanupOld(getContext(), version);
-        JSObject ret = new JSObject();
-        ret.put("version", version);
-        ret.put("path", target.getAbsolutePath());
-        call.resolve(ret);
-        // 切换本地服务根目录会立刻重载页面:延后一点,让上面的 resolve 先回到 WebView
-        if (bridge != null && bridge.getWebView() != null) {
-            String path = target.getAbsolutePath();
-            bridge.getWebView().postDelayed(() -> bridge.setServerBasePath(path), 300);
-        }
-    }
-
-    /** 清理下载目录里的旧 Web 资源包(默认保留 {@code keep} 指定的那个) */
-    @PluginMethod
-    public void cleanupWeb(PluginCall call) {
-        JSObject ret = new JSObject();
-        ret.put("removed", ApkDownloads.cleanup(getContext(), ApkDownloads.SCOPE_WEB, call.getString("keep", "")));
-        call.resolve(ret);
+        call.reject("signed-update-required");
     }
 
     /** 设置页:闲时自动更新开关 + 本机是否设备所有者(只有它能真静默安装) */

@@ -3,6 +3,7 @@ package top.ihomy.app.updater;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -98,6 +99,19 @@ public class WebBundleTest {
         }
         File evil = new File(tmp.getRoot(), "evil.txt");
         assertFalse(evil.exists());
+    }
+
+    @Test
+    public void stageRejectsInvalidIndexAndDuplicatePaths() throws Exception {
+        File root = tmp.newFolder("staged");
+        File empty = zip("empty.zip", mapOf("index.html", ""));
+        File directory = zip("directory.zip", mapOf("index.html/file", "file"));
+        File duplicate = zip("duplicate.zip", mapOf("index.html", INDEX, "./index.html", "other"));
+        for (File file : new File[]{empty, directory, duplicate}) {
+            assertThrows(IOException.class, () -> WebBundle.stage(file, WebBundle.sha256(file), "V18.4", root));
+            assertFalse(new File(root, "V18.4").exists());
+            assertFalse(new File(root, ".staging-V18.4").exists());
+        }
     }
 
     @Test

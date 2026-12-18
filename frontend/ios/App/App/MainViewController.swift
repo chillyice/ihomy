@@ -16,6 +16,18 @@ import Capacitor
 
 class MainViewController: CAPBridgeViewController {
 
+    override func instanceDescriptor() -> InstanceDescriptor {
+        // 仅使用原生层已校验的目录，忽略 WebView 插件中遗留的持久化路径。
+        let descriptor = InstanceDescriptor()
+        descriptor.appLocation = IhomyWebLaunch.shared.select(builtIn: descriptor.appLocation)
+        return descriptor
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        IhomyWebLaunch.shared.watch(self)
+    }
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
 
@@ -48,6 +60,7 @@ class MainViewController: CAPBridgeViewController {
 
         bridge.registerPluginInstance(IhomyWidgetsPlugin())
         bridge.registerPluginInstance(IhomyUpdaterPlugin())
+        bridge.registerPluginInstance(IhomyLockedWebView())
         bridge.registerPluginInstance(IhomyPipPlugin())
 
         // 后台刷新链路在第一帧之后才开始排,避免和启动请求抢网络。

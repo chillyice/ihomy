@@ -1,10 +1,7 @@
 package top.ihomy.app.updater;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.util.Log;
-
-import com.getcapacitor.plugin.WebView;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -14,36 +11,28 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * 小更新(Web 资源包)的本地管理:校验 SHA-256 → 安全解压到 {@code files/web/<版本>/} → 记录为当前页面根目录。
- *
- * <p>页面根目录的持久化与 Capacitor 内置 {@code WebView} 插件同口径(SharedPreferences
- * {@code CapWebViewSettings.serverBasePath}):冷启动时 {@link com.getcapacitor.Bridge} 看到这个路径存在,
- * 就改从该目录加载页面;APK 升级(versionCode/versionName 变化)时 Capacitor 会自动清掉它,
- * 回落到新 APK 内置的 {@code assets/public}——大更新装完之后天然回到内置资源,不需要额外协调。
- *
- * <p>内置资源始终保留作兜底:热更包缺 {@code index.html}、启动 8 秒没上屏(见 MainActivity.watchFirstPaint)
- * 或用户主动恢复时,清掉持久化路径即可回到内置页面。
- */
+/** 将已签名的 Web 包校验、解压至应用私有目录。启动切换与回滚由 WebLaunch 负责。 */
 public final class WebBundle {
 
     private static final String TAG = "IhomyWebBundle";
     /** 资源包解压根目录(内部私有目录,与 WebView.hostFiles 要求的应用数据目录一致) */
     public static final String DIR = "web";
-    /** 安全上限:真包约 1–1.5 万个文件 / 50MB 上下,留足余量防恶意/坏包 */
-    static final long MAX_ENTRIES = 20_000L;
-    static final long MAX_TOTAL_BYTES = 300L * 1024 * 1024;
+    static final long MAX_ENTRIES = 10_000L;
+    static final long MAX_TOTAL_BYTES = 256L * 1024 * 1024;
 
     private WebBundle() {
     }
 
-    /** 资源包根目录:context.getFilesDir()/web */
+    /** 资源包根目录:context.getNoBackupFilesDir()/web */
     public static File root(Context context) {
-        return new File(context.getFilesDir(), DIR);
+        return new File(context.getNoBackupFilesDir(), DIR);
     }
 
     /** 某版本解压后的页面目录 */
@@ -51,13 +40,18 @@ public final class WebBundle {
         return new File(root(context), version);
     }
 
-    /** 版本号只认 V<主>.<次>(与 AppVersion 同口径) */
+    /** 版本号只认 V<主>.<次> */
     public static boolean validVersion(String version) {
-        return AppVersion.code(version) >= 0;
+        return WebRelease.number(version) >= 0;
     }
 
     public static boolean validSha256(String sha) {
         return sha != null && sha.matches("^[0-9a-fA-F]{64}$");
+    }
+
+    static boolean hasIndex(File dir) {
+        File index = new File(dir, "index.html");
+        return index.isFile() && index.length() > 0;
     }
 
     /** 计算文件 SHA-256(小写十六进制) */
@@ -86,13 +80,14 @@ public final class WebBundle {
     static File stage(File zip, String expectedSha, String version, File rootDir) throws IOException {
         if (!validVersion(version)) throw new IOException("bad-version");
         if (!validSha256(expectedSha)) throw new IOException("bad-sha");
+        if (zip.length() > WebRelease.MAX_SIZE) throw new IOException("bundle-too-large");
         if (!sha256(zip).equalsIgnoreCase(expectedSha)) throw new IOException("checksum-mismatch");
         File staging = new File(rootDir, ".staging-" + version);
         deleteTree(staging);
         if (!staging.mkdirs()) throw new IOException("staging-mkdir-failed");
         try {
             extract(zip, staging);
-            if (!new File(staging, "index.html").isFile()) throw new IOException("missing-index");
+            if (!hasIndex(staging)) throw new IOException("missing-index");
             File target = new File(rootDir, version);
             deleteTree(target);
             if (!staging.renameTo(target)) {
@@ -112,6 +107,7 @@ public final class WebBundle {
     static long extract(File zip, File targetDir) throws IOException {
         if (!targetDir.exists() && !targetDir.mkdirs()) throw new IOException("mkdirs-failed");
         String canonicalRoot = targetDir.getCanonicalPath() + File.separator;
+        Set<String> seen = new HashSet<>();
         long total = 0;
         long count = 0;
         byte[] buf = new byte[64 * 1024];
@@ -123,7 +119,11 @@ public final class WebBundle {
                 String name = entry.getName();
                 boolean dirEntry = entry.isDirectory() || name.endsWith("/") || name.endsWith("\\");
                 String relative = safeRelative(name);
-                if (dirEntry || relative == null) continue;
+                if (dirEntry) {
+                    if (zin.read() >= 0) throw new IOException("bad-entry");
+                    continue;
+                }
+                if (relative == null || !seen.add(relative)) throw new IOException("bad-entry");
                 File out = new File(targetDir, relative);
                 if (!out.getCanonicalPath().startsWith(canonicalRoot)) throw new IOException("zip-slip");
                 File parent = out.getParentFile();
@@ -157,61 +157,12 @@ public final class WebBundle {
         return sb.length() == 0 ? null : sb.toString();
     }
 
-    /** 记录为当前页面根目录(与 Capacitor WebView.persistServerBasePath 同口径) */
-    public static void activate(Context context, File dir) {
-        SharedPreferences prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putString(WebView.CAP_SERVER_PATH, dir.getAbsolutePath()).apply();
-    }
-
-    /** 当前持久化的热更目录;没有或已失效返回 null(此时页面跑的是内置资源) */
-    public static File activeDir(Context context) {
-        try {
-            SharedPreferences prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Context.MODE_PRIVATE);
-            String path = prefs.getString(WebView.CAP_SERVER_PATH, null);
-            if (path == null || path.isEmpty()) return null;
-            File dir = new File(path);
-            if (!dir.isDirectory() || !new File(dir, "index.html").isFile()) return null;
-            return dir;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** 当前热更版本;跑内置资源时返回空串 */
-    public static String activeVersion(Context context) {
-        File dir = activeDir(context);
-        return dir == null ? "" : dir.getName();
-    }
-
-    /** 是否持久化过热更目录(不管目录是否还有效,自愈时需要清掉) */
-    public static boolean hasActive(Context context) {
-        try {
-            SharedPreferences prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Context.MODE_PRIVATE);
-            String path = prefs.getString(WebView.CAP_SERVER_PATH, "");
-            return path != null && !path.isEmpty();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** 清掉持久化的热更目录:下次启动(或调用方立刻切回)走内置资源 */
-    public static void clearActive(Context context) {
-        try {
-            SharedPreferences prefs = context.getSharedPreferences(WebView.WEBVIEW_PREFS_NAME, Context.MODE_PRIVATE);
-            prefs.edit().putString(WebView.CAP_SERVER_PATH, "").apply();
-        } catch (Exception e) {
-            Log.w(TAG, "清除热更路径失败", e);
-        }
-    }
-
-    /** 清掉除 {@code keepVersion} 外的旧版本与暂存目录,避免每版 50MB 的包越攒越大 */
-    public static void cleanupOld(Context context, String keepVersion) {
+    /** 当前、上一稳定版本和待启动版本之外的目录均可回收。 */
+    static void cleanupOld(Context context, String... keep) {
         File[] files = root(context).listFiles();
         if (files == null) return;
         for (File f : files) {
-            if (!f.isDirectory()) continue;
-            if (keepVersion != null && f.getName().equals(keepVersion)) continue;
-            deleteTree(f);
+            if (!Arrays.asList(keep).contains(f.getName())) deleteTree(f);
         }
     }
 

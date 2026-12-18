@@ -13,7 +13,7 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 
 ## 个人 iPhone 试装
 
-[`iOS personal IPA`](../../.github/workflows/ios-ipa.yml) 在包含此工作流的 `codex/ios-ipa` 或 `main` 分支收到前端、打包脚本或工作流变更时自动运行，跳过仅 Android 的改动。工作流进入默认分支后也能在 Actions 页面手动触发。
+[`iOS personal IPA`](../../.github/workflows/ios-ipa.yml) 在包含此工作流的 `codex/ios-ipa` 或 `main` 分支收到 iOS 原生代码、Capacitor 配置、前端依赖清单、打包脚本或工作流变更时自动运行。单改页面或样式无需重打 IPA。工作流进入默认分支后也能在 Actions 页面手动触发。
 
 1. 在 GitHub 的 Actions 页面打开对应提交的 **iOS personal IPA**，下载 Artifacts 里的 `ihomy-ios-<版本>-<序号>-resign`。解压 ZIP 一次，保留里面的 `.ipa` 和 `.sha256`。产物保存 7 天。
 2. 在 Windows 上用 `Get-FileHash -Algorithm SHA256 <IPA路径>` 和校验文件核对。安装前确认产物来自自己信任的提交。
@@ -35,6 +35,21 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 ## 检查个人试装包更新
 
 在「设置」的客户端更新区可手动检查，或关闭「自动检查新版 IPA」。默认在打开应用和回前台时匿名访问 GitHub 公开接口，每 24 小时最多自动检查一次。仅提示本仓库指定分支已成功构建且未过期的较新版本。确认后打开 GitHub 构建页。新包仍须在电脑上签名并覆盖安装。签名续期时可以复用原 IPA，无需重新打包。
+
+## iOS 与 Android 共用 Web 更新
+
+首次分别安装 V18.2 或以上的个人版 IPA 和 Android APK。两端默认开启「设置 → 手机客户端 → 自动更新页面」，启动或回前台时每小时最多检查一次，也可点「检查页面更新」。下载可能使用移动数据。更新不会打断当前页面，完全退出后重新打开即可启用。若试运行期间未在前台约 20 秒内确认首屏就绪，或确认前进程退出，系统会回到可用版本，并跳过该故障版本。
+
+仅调整现有功能的页面、样式或前端逻辑时，将根目录 `VERSION` 提升到高于现有页面及目标安装包的版本。在保有发布密钥和服务器 SSH 权限的 Windows 用户下，从仓库根执行一次下列命令。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-web.ps1
+```
+
+- 脚本构建 app 模式产物并本地签名，上传一份 ZIP 和签名清单。源站核对哈希后切换 `/files/app/web/latest.json`，脚本再回验公开地址和兼容接口。网页与 PWA 仍单独部署。
+- 追加 `-PackageOnly` 仅生成并验证本机产物，默认目录为 `frontend/android/app/build/outputs/web`。追加 `-VerifyOnly` 用已生成的同版本产物回验线上状态。修复已发布的错误版本时提高版本号，勿覆盖原包。
+- `scripts/web-release.json` 的 `minShell` 和 `minIOS` 分别限制 Android 和 iOS 的最低安装版本。可用 `-MinShell`、`-MinIOS` 提高门槛，发布时沿用线上更高值。改动原生插件、权限或 HealthKit 要先更新对应安装包。Web 发布不延长 Apple 个人签名有效期。
+- 两端内置相同的 ECDSA P-256 公钥，独立校验清单签名、版本、ZIP 长度、SHA-256 和解压路径。私钥由当前 Windows 用户的 CNG 密钥容器 `ihomy.web.release.v1` 保管，设为不可导出。更换电脑或重装系统前需规划公钥轮换、清单迁移和两个新安装包。仅复制仓库无法恢复发布权限。
 
 ## 三个 target
 
@@ -72,12 +87,12 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 | `IhomyShare` | IhomyPluginsData | `native/shareInbox.js` | 分享扩展收件箱 |
 | `IhomyDiagnostics` | IhomyPluginsData | `native/diagnostics.js` | 崩溃日志列表/读取/清理 |
 | `IhomyWidgets` | IhomyPluginsSystem | `native/widgets.js`、`native/live.js` | 卡片令牌/缓存刷新/常驻卡片/天气推送设置 |
-| `IhomyUpdater` | IhomyPluginsSystem | `native/updater.js` | iOS 禁用 APK 安装，个人版检查由 `native/iosUpdate.js` 负责 |
+| `IhomyUpdater` | IhomyPluginsSystem | `native/updater.js` | 双端签名 Web 包由 `native/webUpdate.js` 检查，个人版 IPA 由 `native/iosUpdate.js` 检查 |
 | `IhomyPip` | IhomyPluginsSystem | `native/pip.js` | 画中画(JS 注入 `webkitSetPresentationMode`) |
 
 ## 与 Android 的三处差异(不要「补齐」)
 
-1. **更新**。个人版检查 GitHub 构建，确认后由用户在电脑上重签安装。iOS 不加载 Android 的 Web 热更新包。
+1. **原生安装包**。个人版检查 GitHub 构建，确认后由用户在电脑上重签安装。两端的 Web 页面更新共用一份签名资源包。
 2. **下拉栏磁贴 → 无对应物**:不实现,iOS 没有等价入口。
 3. **30 秒常驻前台服务 → `BGAppRefresh`**:`top.ihomy.app.refresh` 由系统按使用习惯调度,**不保证频率**;
    标识必须与 `Info.plist` 的 `BGTaskSchedulerPermittedIdentifiers` 一致,否则 `register()` 直接崩。
@@ -125,7 +140,7 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 
 ## 验证范围
 
-个人版主应用已在 [GitHub Actions](https://github.com/chillyice/ihomy/actions/runs/50235819551) 用 Xcode 26.6 完成真机 arm64 Release 编译、模拟健康数据分批测试和临时签名 IPA 校验。已核对主程序的 HealthKit 权限，个人重签后仍须在设备上验证。完整版的扩展仍需单独编译验证。
+个人版主应用已在 [GitHub Actions](https://github.com/chillyice/ihomy/actions/runs/50239370882) 用 Xcode 26.6 完成真机 arm64 Release 编译、模拟健康数据分批测试、Web 清单验签与解压及回滚测试和临时签名 IPA 校验。已核对主程序的 HealthKit 权限，个人重签后仍须在设备上验证。完整版的扩展仍需单独编译验证。
 
 签名安装、启动、Face ID、EventKit 授权、PhotoKit 增量、后台刷新是否真被调度、四张卡片、
 分享扩展、画中画这几条只能上机走查。架构、方法与参数已与 `frontend/src/native/*.js` 逐一对齐,

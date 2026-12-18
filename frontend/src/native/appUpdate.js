@@ -1,5 +1,5 @@
 // App 内更新(仅原生壳):检查 → 应用内下载 → 交给系统安装器,全程不离开 ihomy。
-// iOS 个人版仅检查同仓库的 IPA 构建，安装交给电脑上的签名工具。
+// iOS 个人版检查同仓库的 IPA，安装交给电脑上的签名工具。新版两端的页面更新独立走 webUpdate.js。
 //
 // 口径:
 // - 启动时静默检查一次(见 native/index.js),设置页可手动查;
@@ -119,8 +119,9 @@ export async function checkAppUpdate({ interactive = false } = {}) {
     return
   }
   const shellVersion = await getAppVersion()
-  // 热更能力探测:老壳没有 webInfo 方法返回 null;没有它就不能走 Web 资源包通道
-  const webInfo = await getWebInfo()
+  // 旧安卓包仍支持手动热更。支持签名包的新壳只在 webUpdate.js 处理页面，不能降级到旧通道。
+  const infoFromShell = await getWebInfo()
+  const webInfo = infoFromShell?.signedUpdates ? null : infoFromShell
   const pageVersion = webInfo && webInfo.hot && webInfo.version ? webInfo.version : shellVersion
   const plan = chooseUpdate({
     shellVersion,
