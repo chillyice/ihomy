@@ -9,6 +9,7 @@
 
 import Foundation
 import UIKit
+import Capacitor
 import EventKit
 import Photos
 import Network
@@ -408,10 +409,9 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         let excluded = call.getArray("excludeFolders") as? [String] ?? []
         queue.async {
             let options = PHFetchOptions()
+            let since = NSDate(timeIntervalSince1970: sinceMs / 1000)
             options.predicate = NSPredicate(format: "mediaType == %d AND (creationDate >= %@ OR modificationDate >= %@)",
-                                            PHAssetMediaType.image.rawValue,
-                                            Date(timeIntervalSince1970: sinceMs / 1000),
-                                            Date(timeIntervalSince1970: sinceMs / 1000))
+                                            PHAssetMediaType.image.rawValue, since, since)
             let result = PHAsset.fetchAssets(with: options)
             let hidden = self.hiddenIdentifiers(excluded)
             if hidden.isEmpty {
@@ -731,7 +731,7 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         let result = PHAsset.fetchAssets(with: options)
         for index in 0..<result.count {
             let asset = result.object(at: index)
-            let id = mediaId(for: asset)
+            let id = self.mediaId(for: asset)
             manifest[String(id)] = asset.localIdentifier
             if id == mediaId {
                 saveManifest(manifest)
@@ -760,7 +760,7 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         var trimmed = manifest
         if trimmed.count > Self.maxManifestEntries {
             // 超出上限只保留最后写入的一批(JSON 字典无序,足够 prepare 反查最近照片)
-            trimmed = Dictionary(uniqueKeysWithValues: Array(trimmed).suffix(Self.maxManifestEntries))
+            trimmed = Dictionary(uniqueKeysWithValues: trimmed.suffix(Self.maxManifestEntries).map { ($0.key, $0.value) })
         }
         guard let data = try? JSONSerialization.data(withJSONObject: trimmed) else { return }
         try? data.write(to: url, options: .atomic)
@@ -953,12 +953,12 @@ enum IhomyCrashStore {
 
         openPendingFile()
         for sig in [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP] {
-            signal(sig) { signal in
+            signal(sig) { signalNumber in
                 if pendingFD >= 0 {
                     signalText.withCString { _ = write(pendingFD, $0, strlen($0)) }
                 }
-                signal(signal, SIG_DFL)
-                raise(signal)
+                signal(signalNumber, SIG_DFL)
+                raise(signalNumber)
             }
         }
     }

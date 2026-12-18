@@ -30,15 +30,21 @@ enum IhomyAppGroup {
     static let identifier = "group.top.ihomy.app"
 
     static var defaults: UserDefaults {
+        #if IHOMY_PERSONAL
+        UserDefaults.standard
+        #else
         UserDefaults(suiteName: identifier) ?? UserDefaults.standard
+        #endif
     }
 
     /// 共享容器:相册备份缓存、分享收件、诊断文件都放这里。
     /// 没有授权(或在模拟器上签名不完整)时回落到 App 自己的 caches,功能退化但不崩。
     static var containerURL: URL? {
+        #if !IHOMY_PERSONAL
         if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) {
             return url
         }
+        #endif
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     }
 
@@ -925,12 +931,12 @@ enum IhomyBackground {
         guard distance <= 180 else { return }
         if today == IhomyPrefs.lastWeatherDate {
             // 已经发过:仍刷新一次重复通知的文案,保证明天到点内容是新的
-            if let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token), let snapshot {
+            if let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) {
                 IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
             }
             return
         }
-        guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token), let snapshot else { return }
+        guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else { return }
         let allowed = await IhomyNotify.ensureAuthorization()
         guard allowed else { return }
         IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))

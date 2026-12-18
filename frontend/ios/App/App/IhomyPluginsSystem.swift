@@ -11,6 +11,9 @@ import Foundation
 import UIKit
 import AVKit
 import AVFoundation
+import Capacitor
+import UserNotifications
+import WebKit
 
 // MARK: - 桌面卡片桥
 
@@ -159,7 +162,7 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("network")
                 return
             }
-            guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token), let snapshot else {
+            guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else {
                 call.reject("network")
                 return
             }
@@ -205,7 +208,7 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         guard IhomyPrefs.dailyWeatherEnabled else { return }
         Task {
             guard await IhomyNotify.ensureAuthorization() else { return }
-            guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token), let snapshot else { return }
+            guard let snapshot = try? await IhomyWeather.fetch(token: IhomyPrefs.token) else { return }
             IhomyNotify.scheduleDailyWeather(title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot))
         }
     }
