@@ -279,11 +279,11 @@
             <div class="stat-row">
               <span class="stat-inline">
                 {{ $t('health.trend.latest') }}
-                <b>{{ withUnit(selected[pane.name], formatMetric(selected[pane.name], paneLatest(pane.name))) }}</b>
+                <b>{{ trendValue(selected[pane.name], paneLatest(pane.name)) }}</b>
               </span>
               <span class="stat-inline">
                 {{ $t('health.trend.avg') }}
-                <b>{{ withUnit(selected[pane.name], formatMetric(selected[pane.name], paneAvg(pane.name))) }}</b>
+                <b>{{ trendValue(selected[pane.name], paneAvg(pane.name)) }}</b>
               </span>
             </div>
             <HealthTrendChart
@@ -538,7 +538,8 @@ const paneLatest = (name) => {
 }
 const paneAvg = (name) => avgOf(paneSeries(name).values)
 
-const valueFormat = (code) => (v) => (v == null || v === '' ? '' : withUnit(code, formatMetric(code, v)))
+const trendValue = (code, value) => withUnit(code, formatMetric(code, value), t)
+const valueFormat = (code) => (v) => (v == null || v === '' ? '' : trendValue(code, v))
 const sleepFormat = (v) => (v == null ? '' : sleepText(t, v))
 const bedtimeFormat = (night) => (night ? `${clockText(night.startTime)} · ${sleepText(t, night.totalMin)}` : '')
 

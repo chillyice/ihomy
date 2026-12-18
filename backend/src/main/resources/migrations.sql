@@ -5016,3 +5016,14 @@ SET @hs_craft_column := IF(EXISTS(SELECT 1 FROM information_schema.columns
 PREPARE hs_craft_stmt FROM @hs_craft_column;
 EXECUTE hs_craft_stmt;
 DEALLOCATE PREPARE hs_craft_stmt;
+
+-- 2026-12-18 V17.96 健康日指标：跑步、运动后心率恢复、站立分钟。
+INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
+('health_metric', 'STAND_TIME_MIN',                '站立分钟'),
+('health_metric', 'HEART_RATE_RECOVERY',           '运动后 1 分钟心率恢复'),
+('health_metric', 'RUNNING_SPEED',                 '跑步速度'),
+('health_metric', 'RUNNING_POWER',                 '跑步功率'),
+('health_metric', 'RUNNING_STRIDE_LENGTH',         '跑步步长'),
+('health_metric', 'RUNNING_GROUND_CONTACT_TIME',   '跑步触地时间'),
+('health_metric', 'RUNNING_VERTICAL_OSCILLATION',  '跑步垂直振幅'),
+('health_metric', 'RUNNING_CADENCE',               '跑步步频');

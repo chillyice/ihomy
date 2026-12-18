@@ -7,8 +7,8 @@
  * 归一规则与 scripts/health-import/apple_health_import.py 完全一致(那份脚本是同一套规则的
  * 命令行版),要点:
  *  - 心率逐点 → 按「小时 × 来源」聚合,每小时只留样本最多的那个来源(多设备重叠不能相加)
- *  - 步数/距离/爬楼层 → 按「天 × 来源」求和,取当天求和最大的来源
- *  - 活动消耗/锻炼/站立 → 优先取 ActivitySummary 的活动圆环(Apple 已按来源优先级去重)
+ *  - 步数/距离/爬楼层/站立分钟 → 按「天 × 来源」求和,取当天求和最大的来源
+ *  - 活动消耗/锻炼/站立小时 → 优先取 ActivitySummary 的活动圆环(Apple 已按来源优先级去重)
  *  - 体重/身高 → POINT 原样上报,坏值交给服务端合理范围挡掉
  *  - 睡眠 → 分期区间原样上报,会话由服务端聚合(三端同口径)
  */
@@ -32,6 +32,7 @@ const DAY_SUM_TYPES = {
   HKQuantityTypeIdentifierFlightsClimbed: 'FLIGHTS',
   HKQuantityTypeIdentifierBasalEnergyBurned: 'BASAL_ENERGY',
   HKQuantityTypeIdentifierActiveEnergyBurned: 'ACTIVE_ENERGY',
+  HKQuantityTypeIdentifierAppleStandTime: 'STAND_TIME_MIN',
 }
 
 const POINT_TYPES = {
@@ -41,7 +42,7 @@ const POINT_TYPES = {
 }
 
 /**
- * 按天取平均的指标(步态/音量):导出里一天几十条样本,报「平均水平」而不是累加。
+ * 步态、音量、跑步和运动后一分钟心率恢复按天取平均。
  * scale=100 的是 Apple 用 0~1 小数存的百分比(双支撑/不对称/稳定性),
  * 兼容个别版本直接给百分数:值 >1.5 就当已经是百分比。
  */
@@ -53,6 +54,32 @@ const DAY_AVG_TYPES = {
   HKQuantityTypeIdentifierAppleWalkingSteadiness: { metric: 'WALKING_STEADINESS', scale: 100 },
   HKQuantityTypeIdentifierHeadphoneAudioExposure: { metric: 'HEADPHONE_AUDIO', scale: 1 },
   HKQuantityTypeIdentifierEnvironmentalAudioExposure: { metric: 'AMBIENT_AUDIO', scale: 1 },
+  HKQuantityTypeIdentifierRunningSpeed: { metric: 'RUNNING_SPEED' },
+  HKQuantityTypeIdentifierRunningPower: { metric: 'RUNNING_POWER' },
+  HKQuantityTypeIdentifierRunningStrideLength: { metric: 'RUNNING_STRIDE_LENGTH' },
+  HKQuantityTypeIdentifierRunningGroundContactTime: { metric: 'RUNNING_GROUND_CONTACT_TIME' },
+  HKQuantityTypeIdentifierRunningVerticalOscillation: { metric: 'RUNNING_VERTICAL_OSCILLATION' },
+  HKQuantityTypeIdentifierHeartRateRecoveryOneMinute: { metric: 'HEART_RATE_RECOVERY' },
+}
+
+// Apple 导出单位受地区设置影响。先换算每条记录再聚合，无法辨认单位的记录跳过。
+const UNIT_FACTORS = {
+  RUNNING_SPEED: { 'km/hr': 1, 'km/h': 1, 'm/s': 3.6, 'mi/hr': 1.609344, 'mi/h': 1.609344, mph: 1.609344 },
+  RUNNING_POWER: { w: 1, kw: 1000 },
+  RUNNING_STRIDE_LENGTH: { m: 1, cm: 0.01, ft: 0.3048, in: 0.0254 },
+  RUNNING_GROUND_CONTACT_TIME: { ms: 1, s: 1000, sec: 1000 },
+  RUNNING_VERTICAL_OSCILLATION: { cm: 1, m: 100, mm: 0.1, in: 2.54 },
+  HEART_RATE_RECOVERY: { count: 1, 'count/min': 1, bpm: 1 },
+  STAND_TIME_MIN: { min: 1, s: 1 / 60, sec: 1 / 60, hr: 60, h: 60 },
+}
+
+function dailyValue(metric, attrs) {
+  const value = toNum(attrs.value)
+  const factors = UNIT_FACTORS[metric]
+  if (value == null || !factors) return value
+  const factor = factors[(attrs.unit || '').trim().toLowerCase()]
+  const converted = value * factor
+  return Number.isFinite(converted) && converted >= 0 ? converted : null
 }
 
 // 声级 0 是「没播/没收音」的占位,不是真实环境声,写进去会把日均拉成 0
@@ -145,9 +172,9 @@ export function createCollector() {
   return {
     // `${hourMs}` → Map(source → { total, count, min, max })
     hr: new Map(),
-    // `${metric}|${day}|${source}` → 和 (STEPS 等累加量) 或 { total, count }(DAY_AVG)
+    // `${metric}|${day}|${source}` → 和 (STEPS 等累加量)
     daySum: new Map(),
-    // `${metric}|${day}|${source}` → { total, count }:步态/音量的日均值
+    // `${metric}|${day}|${source}` → { total, count }:日均值
     dayAvg: new Map(),
     // day → { ACTIVE_ENERGY, EXERCISE_MIN, STAND_HOUR }
     rings: new Map(),
@@ -209,7 +236,7 @@ function handleRecord(c, a) {
 
   const sumMetric = DAY_SUM_TYPES[type]
   if (sumMetric) {
-    const value = toNum(a.value)
+    const value = dailyValue(sumMetric, a)
     if (value == null) return
     const key = `${sumMetric}|${dayOf(start)}|${unescapeXml(a.sourceName || '')}`
     c.daySum.set(key, (c.daySum.get(key) || 0) + value)
@@ -228,7 +255,7 @@ function handleRecord(c, a) {
 
   const avgDef = DAY_AVG_TYPES[type]
   if (avgDef) {
-    let value = toNum(a.value)
+    let value = dailyValue(avgDef.metric, a)
     if (value == null) return
     if (avgDef.scale === 100 && value <= 1.5) value *= 100
     if (ZERO_IS_EMPTY.has(avgDef.metric) && value <= 0) return
@@ -323,7 +350,7 @@ function handleWorkoutStatistic(c, a) {
     else if (unit === 'km' || unit === '') w.distanceKm = sum
   } else if (w.energyKcal == null && sum != null && /EnergyBurned/i.test(type)) {
     w.energyKcal = unit === 'kj' ? sum * 0.2390057 : sum
-  } else if (w.avgHr == null && avg != null && /HeartRate/i.test(type)) {
+  } else if (w.avgHr == null && avg != null && type === 'HKQuantityTypeIdentifierHeartRate') {
     w.avgHr = avg
   }
 }
@@ -420,21 +447,16 @@ export function buildSamples(c) {
   }
 
   const daily = {}
-  for (const metric of ['STEPS', 'DISTANCE', 'FLIGHTS', 'BASAL_ENERGY', 'ACTIVE_ENERGY']) {
+  for (const metric of Object.values(DAY_SUM_TYPES)) {
     daily[metric] = bestSourceDay(c.daySum, metric)
   }
 
   // 活动消耗的日子取「日求和」与「圆环」的并集:有的日子只有第三方 App 写了圆环、没有原始样本
   const ringActiveDays = [...c.rings].filter(([, rings]) => rings.ACTIVE_ENERGY != null).map(([day]) => day)
-  const activityDays = {
-    STEPS: [],
-    DISTANCE: [],
-    FLIGHTS: [],
-    ACTIVE_ENERGY: [...new Set([...daily.ACTIVE_ENERGY.keys(), ...ringActiveDays])],
-  }
-  for (const metric of ['STEPS', 'DISTANCE', 'FLIGHTS', 'ACTIVE_ENERGY']) {
-    const days = metric === 'ACTIVE_ENERGY' ? activityDays.ACTIVE_ENERGY : [...daily[metric].keys()]
-    for (const day of days.sort()) {
+  const activeDays = [...new Set([...daily.ACTIVE_ENERGY.keys(), ...ringActiveDays])].sort()
+  for (const metric of ['STEPS', 'DISTANCE', 'FLIGHTS', 'STAND_TIME_MIN', 'ACTIVE_ENERGY']) {
+    const days = metric === 'ACTIVE_ENERGY' ? activeDays : [...daily[metric].keys()].sort()
+    for (const day of days) {
       const ring = c.rings.get(day)?.[metric]
       // 活动消耗优先用圆环(Apple 已按来源优先级去重),其余用日求和
       const value = metric === 'ACTIVE_ENERGY' && ring != null ? ring : daily[metric].get(day)
@@ -446,7 +468,7 @@ export function buildSamples(c) {
 
   // 总消耗 = 活动 + 基础(导出里没有 total,只能相加;两项都按天取单一来源,不叠设备)
   const basal = daily.BASAL_ENERGY
-  for (const day of activityDays.ACTIVE_ENERGY.sort()) {
+  for (const day of activeDays) {
     let active = c.rings.get(day)?.ACTIVE_ENERGY
     if (active == null) active = daily.ACTIVE_ENERGY.get(day)
     if (active == null) continue
@@ -508,7 +530,7 @@ export function buildSamples(c) {
     stats.RESTING_HR = (stats.RESTING_HR || 0) + 1
   }
 
-  // 步态/音量:同一天多来源时只信样本最多的那台(与心率同口径),再按来源取平均
+  // 同一天多来源时只信样本最多的那台(与心率同口径),再按来源取平均
   const avgByDay = new Map()
   for (const [key, acc] of c.dayAvg) {
     const first = key.indexOf('|')

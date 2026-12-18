@@ -335,6 +335,75 @@ describe('步态/音量/BMI', () => {
   })
 })
 
+describe('跑步、心率恢复和站立时间', () => {
+  function record(type, value, unit, source = 'Apple Watch') {
+    return rec('HKQuantityTypeIdentifier' + type, `sourceName="${source}" unit="${unit}" startDate="2024-06-01 00:01:00 +0800"`, value)
+  }
+
+  it('各条先换算单位，再按当地日选择有效样本最多的来源取平均', () => {
+    const xml =
+      HEAD +
+      record('RunningSpeed', 3, 'm/s') +
+      record('RunningSpeed', 12, 'km/hr') +
+      record('RunningSpeed', 8, 'km/hr', 'Garmin') +
+      record('RunningSpeed', 3, 'min/km') +
+      record('RunningPower', 255, 'W') +
+      record('RunningPower', -50, 'W') +
+      record('RunningStrideLength', 125, 'cm') +
+      record('RunningGroundContactTime', 0.21, 's') +
+      record('RunningVerticalOscillation', 0.084, 'm') +
+      record('HeartRateRecoveryOneMinute', 28, 'count/min') +
+      record('HeartRateRecoveryOneMinute', 25, 'count') +
+      record('HeartRateRecoveryOneMinute', 31, 'bpm') +
+      record('HeartRateRecoveryOneMinute', -3, 'bpm') +
+      record('StepCount', 2300, 'count') +
+      FOOT
+    const plan = buildImportPlan(collect(xml, 7))
+    const samples = plan.sampleBatches.flat()
+    expect(samples.every((s) => s.period === 'DAY' && s.date === '2024-06-01')).toBe(true)
+    expect(Object.fromEntries(samples.map((s) => [s.metric, s.value]))).toEqual({
+      RUNNING_SPEED: 11.4,
+      RUNNING_POWER: 255,
+      RUNNING_STRIDE_LENGTH: 1.25,
+      RUNNING_GROUND_CONTACT_TIME: 210,
+      RUNNING_VERTICAL_OSCILLATION: 8.4,
+      HEART_RATE_RECOVERY: 28,
+      STEPS: 2300,
+    })
+    expect(plan.workoutRows).toBe(0)
+  })
+
+  it('站立分钟按来源累加后只留最大值，不覆盖活动圆环的站立小时数', () => {
+    const xml =
+      HEAD +
+      record('AppleStandTime', 90, 's') +
+      record('AppleStandTime', 4, 'min') +
+      record('AppleStandTime', 5, 'min', 'Garmin') +
+      '<ActivitySummary dateComponents="2024-06-01" appleStandHours="3"/>' +
+      FOOT
+    const { samples } = buildSamples(collect(xml))
+    expect(samples.find((s) => s.metric === 'STAND_TIME_MIN')?.value).toBe(5.5)
+    expect(samples.find((s) => s.metric === 'STAND_HOUR')?.value).toBe(3)
+  })
+
+  it('导入实际跑步训练，运动后心率恢复不代替训练平均心率', () => {
+    const xml =
+      HEAD +
+      '<Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="24" durationUnit="min" startDate="2024-06-01 06:00:00 +0800">' +
+      '<WorkoutStatistics type="HKQuantityTypeIdentifierHeartRateRecoveryOneMinute" average="31" unit="count/min"/>' +
+      '<WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" average="145" unit="count/min"/>' +
+      '<WorkoutStatistics type="HKQuantityTypeIdentifierDistanceWalkingRunning" sum="4250" unit="m"/>' +
+      '</Workout>' +
+      FOOT
+    expect(buildImportPlan(collect(xml)).workoutBatches[0][0]).toMatchObject({
+      type: 'HKWorkoutActivityTypeRunning',
+      avgHr: 145,
+      durationMin: 24,
+      distanceKm: 4.25,
+    })
+  })
+})
+
 describe('训练记录', () => {
   const doc =
     HEAD +

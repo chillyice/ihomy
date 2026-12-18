@@ -35,11 +35,38 @@ describe('healthMetrics 目录', () => {
     for (const [tab, codes] of Object.entries(TAB_METRICS)) {
       expect(codes.length, tab).toBeGreaterThan(0)
       for (const code of codes) {
-        expect(HEALTH_METRICS[code], `${tab}/${code}`).toBeTruthy()
+        expect(HEALTH_METRICS[code]?.group, `${tab}/${code}`).toBe(tab)
         expect(seen.has(code), `${code} 重复`).toBe(false)
         seen.add(code)
       }
     }
+    expect([...seen].sort()).toEqual(
+      Object.keys(HEALTH_METRICS)
+        .filter((code) => code !== 'SLEEP')
+        .sort(),
+    )
+  })
+
+  it.each([
+    ['RUNNING_SPEED', 'ACTIVITY', 10.126, '10.13 km/h'],
+    ['RUNNING_POWER', 'ACTIVITY', 230, '230 W'],
+    ['RUNNING_STRIDE_LENGTH', 'ACTIVITY', 1.24, '1.24 m'],
+    ['RUNNING_GROUND_CONTACT_TIME', 'ACTIVITY', 245, '245 ms'],
+    ['RUNNING_VERTICAL_OSCILLATION', 'ACTIVITY', 8.6, '8.6 cm'],
+    ['RUNNING_CADENCE', 'ACTIVITY', 173, '173 步/分'],
+    ['HEART_RATE_RECOVERY', 'VITAL', 23, '23 bpm'],
+    ['STAND_TIME_MIN', 'ACTIVITY', 73, '73 min'],
+    ['STAND_HOUR', 'ACTIVITY', 11, '11.0 h'],
+  ])('%s 按日展示，页签和单位与采样口径一致', (code, tab, value, text) => {
+    expect(periodOf(code)).toBe('DAY')
+    expect(TAB_METRICS[tab]).toContain(code)
+    expect(withUnit(code, formatMetric(code, value))).toBe(text)
+  })
+
+  it('步频和呼吸频率的文字单位随语言切换', () => {
+    expect(withUnit('RUNNING_CADENCE', '165', t)).toBe('165 health.units.stepsPerMin')
+    expect(withUnit('RESP_RATE', '18', t)).toBe('18 health.units.breathsPerMin')
+    expect(withUnit('RUNNING_CADENCE', '—', t)).toBe('—')
   })
 
   it('读值口径:缺数据给 —,小数位按目录', () => {

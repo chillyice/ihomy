@@ -7,11 +7,11 @@
 
   * 心率 387k 逐点 → 按「小时 × 来源」聚合,每小时只留样本最多的那个来源
     (Apple 导出里手环/手表/手机多来源重叠,直接相加会翻倍)
-  * 步数/距离/爬楼层 → 按「天 × 来源」求和,取当天求和最大的来源(同上)
-  * 活动消耗/锻炼/站立 → 优先取 ActivitySummary(Apple 已在「活动」圆环里按优先级去重),
+  * 步数/距离/爬楼层/站立分钟 → 按「天 × 来源」求和,取当天求和最大的来源(同上)
+  * 活动消耗/锻炼/站立小时 → 优先取 ActivitySummary(Apple 已在「活动」圆环里按优先级去重),
     没有圆环的日子回落到原始样本
   * 体重/身高/体质指数 → POINT 原样上报(服务端的合理范围会挡掉 0.35kg 这类坏值)
-  * 步态五项(速度/步长/双支撑/不对称/稳定性)与耳机、环境音量 → 按「天 × 来源」取平均,
+  * 步态、音量、跑步和运动后一分钟心率恢复 → 按「天 × 来源」取平均,
     同一天只信样本最多的那台;Apple 用 0~1 小数存的百分比在这里 ×100
   * 训练 → 一次训练一行(类型/起止/时长/距离/消耗/平均心率),服务端按开始时间幂等覆盖
   * 睡眠 → 分期区间交给服务端聚合(客户端不算会话,三端同口径)
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 import urllib.error
@@ -47,13 +48,13 @@ DAY_SUM_TYPES = {
     "HKQuantityTypeIdentifierFlightsClimbed": "FLIGHTS",
     "HKQuantityTypeIdentifierBasalEnergyBurned": "BASAL_ENERGY",
     "HKQuantityTypeIdentifierActiveEnergyBurned": "ACTIVE_ENERGY",
+    "HKQuantityTypeIdentifierAppleStandTime": "STAND_TIME_MIN",
 }
 POINT_TYPES = {
     "HKQuantityTypeIdentifierBodyMass": "WEIGHT",
     "HKQuantityTypeIdentifierHeight": "HEIGHT",
     "HKQuantityTypeIdentifierBodyMassIndex": "BMI",
 }
-# 步态/音量:导出里一天几十条,报「平均水平」而不是累加。
 # scale=100 的是 Apple 用 0~1 小数存的百分比(值 >1.5 就当已经是百分数)。
 DAY_AVG_TYPES = {
     "HKQuantityTypeIdentifierWalkingSpeed": ("WALKING_SPEED", 1),
@@ -63,6 +64,22 @@ DAY_AVG_TYPES = {
     "HKQuantityTypeIdentifierAppleWalkingSteadiness": ("WALKING_STEADINESS", 100),
     "HKQuantityTypeIdentifierHeadphoneAudioExposure": ("HEADPHONE_AUDIO", 1),
     "HKQuantityTypeIdentifierEnvironmentalAudioExposure": ("AMBIENT_AUDIO", 1),
+    "HKQuantityTypeIdentifierRunningSpeed": ("RUNNING_SPEED", 1),
+    "HKQuantityTypeIdentifierRunningPower": ("RUNNING_POWER", 1),
+    "HKQuantityTypeIdentifierRunningStrideLength": ("RUNNING_STRIDE_LENGTH", 1),
+    "HKQuantityTypeIdentifierRunningGroundContactTime": ("RUNNING_GROUND_CONTACT_TIME", 1),
+    "HKQuantityTypeIdentifierRunningVerticalOscillation": ("RUNNING_VERTICAL_OSCILLATION", 1),
+    "HKQuantityTypeIdentifierHeartRateRecoveryOneMinute": ("HEART_RATE_RECOVERY", 1),
+}
+# Apple 导出单位受地区设置影响。先换算每条记录再聚合，无法辨认单位的记录跳过。
+UNIT_FACTORS = {
+    "RUNNING_SPEED": {"km/hr": 1, "km/h": 1, "m/s": 3.6, "mi/hr": 1.609344, "mi/h": 1.609344, "mph": 1.609344},
+    "RUNNING_POWER": {"w": 1, "kw": 1000},
+    "RUNNING_STRIDE_LENGTH": {"m": 1, "cm": 0.01, "ft": 0.3048, "in": 0.0254},
+    "RUNNING_GROUND_CONTACT_TIME": {"ms": 1, "s": 1000, "sec": 1000},
+    "RUNNING_VERTICAL_OSCILLATION": {"cm": 1, "m": 100, "mm": 0.1, "in": 2.54},
+    "HEART_RATE_RECOVERY": {"count": 1, "count/min": 1, "bpm": 1},
+    "STAND_TIME_MIN": {"min": 1, "s": 1 / 60, "sec": 1 / 60, "hr": 60, "h": 60},
 }
 # 声级 0 是「没播/没收音」的占位,写进去会把日均拉成 0
 ZERO_IS_EMPTY = {"HEADPHONE_AUDIO", "AMBIENT_AUDIO"}
@@ -105,6 +122,20 @@ def _num(raw):
         return None
 
 
+def daily_value(metric, el):
+    value = _num(el.get("value"))
+    if value is None or not math.isfinite(value):
+        return None
+    factors = UNIT_FACTORS.get(metric)
+    if not factors:
+        return value
+    factor = factors.get((el.get("unit") or "").strip().lower())
+    if factor is None or value < 0:
+        return None
+    converted = value * factor
+    return converted if math.isfinite(converted) else None
+
+
 def vendor_of(source_name):
     s = (source_name or "").upper()
     for key in ("HUAWEI", "GARMIN", "ZEPP", "AMAZFIT", "APPLE", "XIAOMI", "OPPO", "SAMSUNG", "HONOR", "VIVO"):
@@ -128,7 +159,7 @@ class Collector:
         self.hr = defaultdict(lambda: [0.0, 0, None, None])
         # (指标, 日期, 来源) -> 和
         self.day_sum = defaultdict(float)
-        # (指标, 日期, 来源) -> [和, 条数]:步态/音量的日均值
+        # (指标, 日期, 来源) -> [和, 条数]:日均值
         self.day_avg = defaultdict(lambda: [0.0, 0])
         # (指标, 日期) -> 圆环值
         self.rings = {}
@@ -186,10 +217,7 @@ def collect(path, c, from_dt=None, to_dt=None):
                         c.day_sum[key] = value
             elif rtype in DAY_SUM_TYPES:
                 metric = DAY_SUM_TYPES[rtype]
-                try:
-                    value = float(el.get("value") or "")
-                except ValueError:
-                    value = None
+                value = daily_value(metric, el)
                 if value is not None:
                     c.seen[metric] += 1
                     c.day_sum[(metric, start.date().isoformat(), el.get("sourceName") or "")] += value
@@ -207,10 +235,7 @@ def collect(path, c, from_dt=None, to_dt=None):
                     c.points.append((metric, iso(start), value, el.get("sourceName") or ""))
             elif rtype in DAY_AVG_TYPES:
                 metric, scale = DAY_AVG_TYPES[rtype]
-                try:
-                    value = float(el.get("value") or "")
-                except ValueError:
-                    value = None
+                value = daily_value(metric, el)
                 if value is not None and scale == 100 and value <= 1.5:
                     value *= 100
                 if value is not None and metric in ZERO_IS_EMPTY and value <= 0:
@@ -273,7 +298,7 @@ def collect(path, c, from_dt=None, to_dt=None):
                             distance = s_sum * 1.609344 if sunit == "mi" else s_sum / 1000 if sunit == "m" else s_sum
                         elif energy is None and s_sum is not None and "EnergyBurned" in stype:
                             energy = s_sum * 0.2390057 if sunit == "kj" else s_sum
-                        elif avg_hr is None and s_avg is not None and "HeartRate" in stype:
+                        elif avg_hr is None and s_avg is not None and stype == "HKQuantityTypeIdentifierHeartRate":
                             avg_hr = s_avg
                     c.exercises.append({
                         "type": el.get("workoutActivityType") or "",
@@ -321,15 +346,11 @@ def build_samples(c):
         })
         stats["HEART_RATE"] += 1
 
-    day_metrics = {
-        "STEPS": "STEPS", "DISTANCE": "DISTANCE", "FLIGHTS": "FLIGHTS",
-        "BASAL_ENERGY": "BASAL_ENERGY", "ACTIVE_ENERGY": "ACTIVE_ENERGY",
-    }
-    daily = {m: best_source_day(c, m) for m in day_metrics}
+    daily = {m: best_source_day(c, m) for m in DAY_SUM_TYPES.values()}
 
     # 活动消耗的日子取「日求和」与「圆环」的并集:有的日子只有第三方 App 写了圆环、没有原始样本
     active_days = set(daily["ACTIVE_ENERGY"]) | {d for d, r in c.rings.items() if "ACTIVE_ENERGY" in r}
-    for metric in ("STEPS", "DISTANCE", "FLIGHTS", "ACTIVE_ENERGY"):
+    for metric in ("STEPS", "DISTANCE", "FLIGHTS", "STAND_TIME_MIN", "ACTIVE_ENERGY"):
         days = sorted(active_days) if metric == "ACTIVE_ENERGY" else sorted(daily[metric])
         for day in days:
             ring = c.rings.get(day, {}).get(metric)
@@ -387,7 +408,7 @@ def build_samples(c):
                         "sourceApp": source_app_of(src)})
         stats[metric] += 1
 
-    # 步态/音量:同一天多来源只信样本最多的那台(与心率同口径),再按来源取平均
+    # 同一天多来源只信样本最多的那台(与心率同口径),再按来源取平均
     by_day = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
     for (metric, day, src), (total, n) in c.day_avg.items():
         acc = by_day[(metric, day)][src]

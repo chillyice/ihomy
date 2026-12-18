@@ -93,10 +93,13 @@ public final class HealthMetric {
         put("FLIGHTS", "ACTIVITY", PERIOD_DAY, "层", 0, 1000);
         put("EXERCISE_MIN", "ACTIVITY", PERIOD_DAY, "min", 0, 1440);
         put("STAND_HOUR", "ACTIVITY", PERIOD_DAY, "h", 0, 24);
+        // 站立时长按分钟累计,与达标小时数 STAND_HOUR 独立。
+        put("STAND_TIME_MIN", "ACTIVITY", PERIOD_DAY, "min", 0, 1440);
         put("MINDFUL_MIN", "ACTIVITY", PERIOD_DAY, "min", 0, 1440);
         // 心脏/体征
         put("HEART_RATE", "VITAL", PERIOD_POINT, "bpm", 20, 250);
         put("RESTING_HR", "VITAL", PERIOD_DAY, "bpm", 25, 150);
+        put("HEART_RATE_RECOVERY", "VITAL", PERIOD_DAY, "bpm", 0, 250);
         put("HRV", "VITAL", PERIOD_DAY, "ms", 1, 400);
         put("SPO2", "VITAL", PERIOD_POINT, "%", 50, 100);
         put("RESP_RATE", "VITAL", PERIOD_DAY, "次/分", 4, 80);
@@ -122,6 +125,13 @@ public final class HealthMetric {
         put("AMBIENT_AUDIO", "AUDIO", PERIOD_DAY, "dB", 0, 150);
         // 体能
         put("VO2MAX", "FITNESS", PERIOD_DAY, "ml/kg/min", 5, 100);
+        // 跑步日均值由上报端聚合,与步行步态、单次训练记录分开。
+        put("RUNNING_SPEED", "FITNESS", PERIOD_DAY, "km/h", 0, 60);
+        put("RUNNING_POWER", "FITNESS", PERIOD_DAY, "W", 0, 5000);
+        put("RUNNING_STRIDE_LENGTH", "FITNESS", PERIOD_DAY, "m", 0, 5);
+        put("RUNNING_GROUND_CONTACT_TIME", "FITNESS", PERIOD_DAY, "ms", 0, 2000);
+        put("RUNNING_VERTICAL_OSCILLATION", "FITNESS", PERIOD_DAY, "cm", 0, 100);
+        put("RUNNING_CADENCE", "FITNESS", PERIOD_DAY, "步/分", 0, 400);
         // 敏感组:默认不采,成员自开后仅本人可见
         DEFS.put(MENSTRUAL_FLOW, new Def(MENSTRUAL_FLOW, "SENSITIVE", PERIOD_DAY, "级", 0, 4, true));
     }
