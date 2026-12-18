@@ -199,11 +199,12 @@
                 v-for="row in candidates"
                 :key="row.id"
                 type="button"
-                class="hs-filter-chip"
+                class="hs-filter-chip is-candidate"
                 :disabled="busy"
                 @click="startTrial(row, selectedSlot, $event)"
               >
-                {{ row.name }} · +{{ row.enhance }} · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}
+                <span>{{ row.name }} · +{{ row.enhance }} · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}</span>
+                <small v-if="row.attrsText" class="hs-candidate-attrs">{{ row.attrsText }}</small>
               </button>
             </div>
           </template>

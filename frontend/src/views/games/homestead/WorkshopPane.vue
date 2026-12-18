@@ -92,6 +92,7 @@
             @quoted="quote = $event"
             @inspect="$emit('inspect', $event)"
           />
+          <p v-if="entry.row.attrsText" class="hs-inst-attrs">{{ entry.row.attrsText }}</p>
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
           <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
           <p>
@@ -224,6 +225,7 @@
           </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
+          <p v-if="entry.row.attrsText" class="hs-inst-attrs">{{ entry.row.attrsText }}</p>
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
           <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
           <p>

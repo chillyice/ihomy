@@ -985,6 +985,7 @@ export function useHomestead(onSettlement) {
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
         gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
+        ...attrLines(gear.stats),
         bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
@@ -1548,11 +1549,13 @@ export function useHomestead(onSettlement) {
    * 属性摘要:stats 是服务端下发的「属性 id → 数值」表(键名与 CombatStat 同名,顺序即目录顺序)。
    * limit 只影响装备页那一行招牌,详情/套装里给全量。
    */
+  function attrLines(stats, limit = 99) {
+    if (!stats) return []
+    return topStats(stats, limit).map((row) => t(statKey(row.id)) + ' ' + row.text)
+  }
+
   function attrsTextOf(stats, limit = 99) {
-    if (!stats) return ''
-    const rows = topStats(stats, limit)
-    if (!rows.length) return ''
-    return rows.map((row) => t(statKey(row.id)) + ' ' + row.text).join(listSep.value)
+    return attrLines(stats, limit).join(listSep.value)
   }
 
   /** 分解产出按品质倍率折算,和后端 HomesteadLoot.dismantle 同一口径(只用于预览) */
@@ -1878,6 +1881,8 @@ export function useHomestead(onSettlement) {
           name: pickName(def, locale.value),
           slotName: weaponSlotName(def),
           power: Number(def.power) || 0,
+          stats: def.stats,
+          attrsText: attrsTextOf(def.stats),
           // 材质是蓝本维度:同格两件(主材版/特产版)靠它区分,名称前缀也已不同
           material: def.material || '',
           materialName: def.material ? itemName(def.material) : '',

@@ -2552,6 +2552,25 @@ watch([activeSkill, pane, textMode], () => {
   color: var(--gs-accent);
   font-weight: 600;
 }
+/* 换装候选:具体属性另起一行,不被战力挤压 */
+.hs-shell .hs-filter-chip.is-candidate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 27px;
+  padding-block: 4px;
+  border-radius: 12px;
+  text-align: start;
+}
+.hs-candidate-attrs {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
 
 /* 我的装备(实例卡) */
 .hs-inst-grid {
