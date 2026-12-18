@@ -143,7 +143,7 @@ namespace Ihomy.DesktopPet
             bool busy = held || IsMouseOver || menu != null || settings != null;
             if (!busy)
             {
-                path.Tick(dt, Limits(workArea, Width), prefs.Roam, prefs.Speed);
+                path.Tick(dt, Limits(workArea, Width), prefs.Roam, prefs.Speed, Width);
                 Left = path.Position.X;
                 Top = path.Position.Y;
             }
@@ -151,7 +151,7 @@ namespace Ihomy.DesktopPet
             cat.Right = path.FacingRight;
             cat.View = path.View;
             cat.Walking = path.Walking && !busy;
-            cat.Distance = path.Distance;
+            cat.Cycles = path.Cycles;
             // Even while parked, alternate between looking around and short naps.
             cat.Rest = busy ? 0 : (prefs.Roam ? path.RestTime : path.RestTime % 16);
             cat.Hello = menu != null || (IsMouseOver && !held && settings == null);
@@ -159,7 +159,7 @@ namespace Ihomy.DesktopPet
             cat.InvalidateVisual();
             if (editor != null && SystemParameters.ClientAreaAnimation) editor.Animate(dt);
 
-            // Limit redraws while resting. Use elapsed time for the stride and the actual distance.
+            // The stride and window share the same elapsed clock, even after a delayed tick.
             int ms = cat.Walking || dragging || editor != null || cat.Hello ? 32 : 85;
             if (timer.Interval.TotalMilliseconds != ms) timer.Interval = TimeSpan.FromMilliseconds(ms);
         }

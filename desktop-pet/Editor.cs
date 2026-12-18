@@ -19,7 +19,11 @@ namespace Ihomy.DesktopPet
         private readonly TextBox site = new TextBox { MaxLength = 512 };
         private readonly TextBlock count = Ui.Text("", 13, "Dim");
         private readonly TextBlock error = Ui.Text("", 12, "Alert");
-        private readonly Cat preview = new Cat();
+        private readonly Cat preview = new Cat { Rest = 3 };
+        private static readonly Heading[] Views = {
+            Heading.Side, Heading.Away, Heading.Back, Heading.Away,
+            Heading.Side, Heading.Toward, Heading.Front, Heading.Toward
+        };
         private readonly Slider size = new Slider { Minimum = 80, Maximum = 200, TickFrequency = 5 };
         private readonly Slider speed = new Slider { Minimum = 20, Maximum = 100, TickFrequency = 5 };
         private readonly ToggleButton roam = new ToggleButton();
@@ -89,7 +93,7 @@ namespace Ihomy.DesktopPet
             var group = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             group.Children.Add(Ui.Text(title, 13, "Dim"));
             var choices = new UniformGrid { Columns = 4, Margin = new Thickness(-2, 4, -2, 0) };
-            var colors = new[] { "#D69A59", "#929D9D", "#F8E8CE", "#59463C" };
+            var colors = new[] { "#F4AC5A", "#92A1A8", "#F6DCB4", "#584842" };
             for (int i = 0; i < options.Length; i++)
             {
                 int choice = i;
@@ -125,12 +129,16 @@ namespace Ihomy.DesktopPet
         internal void Animate(double seconds)
         {
             preview.Time += seconds;
-            // Start face-on for outfit changes, then preview the three walk angles.
-            int pose = (int)(preview.Time / 3) % 4;
-            preview.Walking = roam.IsChecked == true && pose != 0;
+            // First show the outfit seated, then turn through all eight headings.
+            int pose = (int)(preview.Time / 3) % (Views.Length + 1);
+            preview.Walking = pose > 0 && roam.IsChecked == true;
+            preview.Rest = preview.Walking ? 0 : 3;
             if (preview.Walking)
-                preview.View = pose == 1 ? Heading.Side : pose == 2 ? Heading.Away : Heading.Toward;
-            if (preview.Walking) preview.Distance += seconds * speed.Value;
+            {
+                preview.View = Views[pose - 1];
+                preview.Right = pose <= 2 || pose >= 7;
+                preview.Cycles += seconds * Stride.CyclesPerSecond(speed.Value, draft.Size);
+            }
             preview.InvalidateVisual();
         }
 

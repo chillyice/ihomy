@@ -40,11 +40,58 @@ namespace Ihomy.DesktopPet
             {
                 gallery.Children.Add(new Cat {
                     Coat = i % 4, Accessory = i % 4, Time = .35 * i, Right = i % 4 < 2,
-                    Walking = i >= 4, Distance = 14 * i, Rest = i == 2 ? 8 : 0,
+                    Walking = i >= 4, Cycles = i / 8.0, Rest = i == 2 ? 8 : 3,
                     View = (Heading)Math.Max(0, i / 4 - 1), Lifted = i == 3, Hello = i == 1
                 });
             }
             Render(gallery, "poses", 800, 800);
+
+            var headings = new[] { Heading.Front, Heading.Back, Heading.Side, Heading.Side,
+                Heading.Toward, Heading.Away, Heading.Toward, Heading.Away };
+            var angles = new UniformGrid { Columns = 4, Background = Brushes.OldLace };
+            for (int i = 0; i < 16; ++i)
+            {
+                int angle = i % 8;
+                angles.Children.Add(new Cat {
+                    Accessory = 3, View = headings[angle], Right = angle != 2 && angle != 4 && angle != 5,
+                    Walking = i >= 8, Cycles = 0
+                });
+            }
+            Render(angles, "eight-directions", 1120, 1120);
+            foreach (var cat in angles.Children.OfType<Cat>().Skip(8))
+                CheckWalkCycle(cat.View, cat.Right);
+        }
+
+        private static void CheckWalkCycle(Heading view, bool right)
+        {
+            const int size = 120;
+            var cat = new Cat { Walking = true, View = view, Right = right };
+            cat.Measure(new Size(size, size));
+            cat.Arrange(new Rect(0, 0, size, size));
+            var target = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            var pixels = new byte[size * size * 4];
+            byte[] contact = null;
+            for (int frame = 0; frame < 32; ++frame)
+            {
+                cat.Cycles = frame / 32.0;
+                cat.Time = 1.44 * cat.Cycles;
+                cat.InvalidateVisual();
+                cat.UpdateLayout();
+                target.Clear();
+                target.Render(cat);
+                target.CopyPixels(pixels, 4 * size, 0);
+                int visible = 0;
+                for (int p = 0; p < size * size; ++p)
+                {
+                    if (pixels[4 * p + 3] < 64) continue;
+                    ++visible;
+                    if (p % size == 0 || p % size == size - 1 || p < size || p >= size * (size - 1))
+                        throw new Exception("Clipped cat " + view + " at frame " + frame);
+                }
+                Check(visible > size * size / 10, "Missing walking cat");
+                if (frame == 0) contact = (byte[])pixels.Clone();
+                if (frame == 7) Check(!pixels.SequenceEqual(contact), "Static walk " + view);
+            }
         }
 
         private static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
@@ -77,6 +124,18 @@ namespace Ihomy.DesktopPet
             string theme = dark ? "-dark" : "";
             Render(editor.View, "editor" + theme, 510, 650);
             Render(menu, "menu" + theme, 300, 270);
+
+            var cat = Children<Cat>(editor.View).Single();
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 8; ++i)
+            {
+                editor.Animate(3);
+                Check(cat.Walking && cat.Cycles > 0, "Editor animates the selected coat");
+                seen.Add(cat.View + ":" + cat.Right);
+            }
+            Check(seen.Count == 8, "Editor shows all eight directions");
+            editor.Animate(3);
+            Check(!cat.Walking && cat.Rest >= 2, "Editor returns to the seated pose");
 
             foreach (var item in Preferences.Catalog.Take(6))
             {
