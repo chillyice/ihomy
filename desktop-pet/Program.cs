@@ -70,6 +70,8 @@ namespace Ihomy.DesktopPet
         private PageView viewer;
         private Rect viewerBounds;
         private bool viewerPlaced;
+        private bool loggedIn;
+        private bool awaitingLogin;
         private Point? editorLocation;
         private Rect workArea;
         private Matrix toDip;
@@ -93,6 +95,7 @@ namespace Ihomy.DesktopPet
             Cursor = Cursors.Hand;
             Content = cat;
             Left = Top = 0;
+            loggedIn = Session.Load();
             Apply(initial);
             SourceInitialized += delegate {
                 var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
@@ -307,7 +310,7 @@ namespace Ihomy.DesktopPet
         private void ShowMenu()
         {
             if (menu != null || settings != null) return;
-            var content = Menu.Build(prefs, Open, Edit, Toggle, Close, () => menu.Close());
+            var content = Menu.Build(prefs, loggedIn, OpenLogin, Open, Edit, Toggle, Close, () => menu.Close());
             var popup = Ui.Popup(Title, content, 300, false);
             menu = popup;
             popup.Owner = this;
@@ -337,22 +340,73 @@ namespace Ihomy.DesktopPet
             }
             try
             {
-                PageView page = new PageView(prefs, this, workArea,
-                    viewerPlaced ? (Rect?)viewerBounds : null, OpenUrl, delegate(Rect bounds) {
-                        viewerBounds = bounds;
-                        viewerPlaced = bounds.Width > 0;
-                        viewer = null;
-                    });
-                viewer = page;
-                page.Go(route);
+                ShowViewer(page => page.Go(route));
             }
             catch (Exception ex)
             {
-                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is TypeLoadException
-                    || ex is BadImageFormatException || ex is FileNotFoundException || ex is FileLoadException)) throw;
+                if (!WebViewUnavailable(ex)) throw;
                 viewer = null;
                 OpenUrl(prefs.Link(route));
             }
+        }
+
+        private void OpenLogin()
+        {
+            menu.Close();
+            awaitingLogin = true;
+            if (viewer != null)
+            {
+                viewer.GoLogin();
+                return;
+            }
+            try
+            {
+                ShowViewer(page => page.GoLogin());
+            }
+            catch (Exception ex)
+            {
+                if (!WebViewUnavailable(ex)) throw;
+                awaitingLogin = false;
+                viewer = null;
+                OpenUrl(prefs.LoginLink());
+            }
+        }
+
+        private void ShowViewer(Action<PageView> navigate)
+        {
+            PageView page = new PageView(prefs, this, workArea,
+                viewerPlaced ? (Rect?)viewerBounds : null, OpenUrl, OnAuth, delegate(Rect bounds) {
+                    viewerBounds = bounds;
+                    viewerPlaced = bounds.Width > 0;
+                    viewer = null;
+                });
+            viewer = page;
+            navigate(page);
+        }
+
+        private static bool WebViewUnavailable(Exception ex)
+        {
+            return ex is IOException || ex is UnauthorizedAccessException || ex is TypeLoadException
+                || ex is BadImageFormatException || ex is FileNotFoundException || ex is FileLoadException;
+        }
+
+        private void OnAuth(bool hasToken)
+        {
+            if (loggedIn != hasToken)
+            {
+                loggedIn = hasToken;
+                Session.Save(hasToken);
+            }
+            if (!hasToken)
+            {
+                awaitingLogin = true;
+                return;
+            }
+            if (!awaitingLogin) return;
+            awaitingLogin = false;
+            PageView page = viewer;
+            if (page != null) page.Close();
+            ShowMenu();
         }
 
         private void OpenUrl(string url)

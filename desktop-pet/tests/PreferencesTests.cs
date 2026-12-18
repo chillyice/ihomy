@@ -29,12 +29,14 @@ namespace Ihomy.DesktopPet
             Check(Preferences.Catalog.Select(s => s.Path).Distinct().Count() == 12, "Invalid catalog");
             foreach (var item in Preferences.Catalog)
                 Check(defaults.Link(item.Path) == "https://ihomy.top" + item.Path, "Invalid link " + item.Path);
+            Check(defaults.LoginLink() == "https://ihomy.top/login?redirect=/", "Invalid login link");
 
             var draft = defaults.Copy();
             draft.Shortcuts[0] = "/tools";
             Check(defaults.Shortcuts[0] == "/home", "Editing the draft changed the live menu");
             draft.Site = "http://localhost:5173/";
             Check(draft.Link("/tools") == "http://localhost:5173/tools", "Local development server");
+            Check(draft.LoginLink() == "http://localhost:5173/login?redirect=/", "Local login link");
             draft.Site = "https://[::1]:8443";
             Check(new Uri(draft.Link("/chat")) == new Uri("https://[::1]:8443/chat"), "IPv6 server");
 
@@ -93,6 +95,12 @@ namespace Ihomy.DesktopPet
                     File.WriteAllText(file, broken);
                     Check(Preferences.Load(file).Name == defaults.Name, "Bad settings did not recover");
                 }
+                string session = Path.Combine(dir, "session");
+                Check(!Session.Load(session), "Login starts signed out");
+                Session.Save(session, true);
+                Check(Session.Load(session), "Login state saved");
+                Session.Save(session, false);
+                Check(!Session.Load(session), "Logout clears login state");
                 Check(Directory.GetFiles(dir).Length == 1, "Temporary files left behind");
             }
             finally

@@ -172,11 +172,17 @@ namespace Ihomy.DesktopPet
             string action = "";
             var editor = new Editor(prefs, p => { saved = p; return true; }, 900);
             editor.Close = () => closed = true;
-            var menu = Menu.Build(prefs, p => action = p, () => action = "edit", () => action = "stay",
-                () => action = "exit", () => action = "close");
+            var menu = Menu.Build(prefs, true, () => action = "login", p => action = p,
+                () => action = "edit", () => action = "stay", () => action = "exit", () => action = "close");
+            var guest = Menu.Build(prefs, false, () => action = "login", p => action = p,
+                () => action = "edit", () => action = "stay", () => action = "exit", () => action = "close");
             string theme = dark ? "-dark" : "";
             Render(editor.View, "editor" + theme, 510, 650);
             Render(menu, "menu" + theme, 300, 270);
+            Render(guest, "menu-guest" + theme, 300, 230);
+            Click(guest, Ui.T("登录", "Sign in"));
+            Check(action == "login", "Login action");
+            action = "";
 
             var cat = Children<Cat>(editor.View).Single();
             var seen = new HashSet<string>();

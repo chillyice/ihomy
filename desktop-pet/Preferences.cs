@@ -107,6 +107,12 @@ namespace Ihomy.DesktopPet
             return new Uri(new Uri(Site), path).AbsoluteUri;
         }
 
+        public string LoginLink()
+        {
+            if (!IsValidSite()) throw new InvalidOperationException("Site");
+            return new Uri(new Uri(Site), "/login?redirect=/").AbsoluteUri;
+        }
+
         private static readonly string FilePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ihomy", "DesktopPet", "preferences.json");

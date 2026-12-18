@@ -8,8 +8,8 @@ namespace Ihomy.DesktopPet
 {
     internal static class Menu
     {
-        internal static Border Build(Preferences prefs, Action<string> open, Action edit, Action toggle,
-                                     Action exit, Action close)
+        internal static Border Build(Preferences prefs, bool loggedIn, Action login, Action<string> open,
+                                     Action edit, Action toggle, Action exit, Action close)
         {
             var body = new StackPanel();
             var name = Ui.Text(prefs.Name, 16, "Ink", true);
@@ -25,25 +25,43 @@ namespace Ihomy.DesktopPet
             title.Margin = new Thickness(6, 0, 0, 4);
             body.Children.Add(title);
 
-            int columns = Math.Min(3, prefs.Shortcuts.Length);
-            var items = new UniformGrid { Columns = columns };
-            foreach (var route in prefs.Shortcuts)
+            if (!loggedIn)
             {
-                var shortcut = Preferences.Catalog.First(item => item.Path == route);
-                string label = Ui.T(shortcut.Label, shortcut.English);
+                string loginLabel = Ui.T("登录", "Sign in");
                 var caption = new StackPanel();
-                caption.Children.Add(Ui.Icon(route, 22, "Accent"));
-                var text = Ui.Text(label, 13);
+                caption.Children.Add(Ui.Icon("login", 22, "Accent"));
+                var text = Ui.Text(loginLabel, 13);
                 text.Margin = new Thickness(0, 5, 0, 0);
                 text.HorizontalAlignment = HorizontalAlignment.Center;
                 caption.Children.Add(text);
-                var button = Ui.Action(label, caption, () => open(route));
-                button.Padding = new Thickness(1, 8, 1, 8);
+                var button = Ui.Action(loginLabel, caption, login);
+                button.Padding = new Thickness(1, 12, 1, 12);
                 button.Margin = new Thickness(3);
                 button.Background = Ui.ColorOf("Pad");
-                items.Children.Add(button);
+                body.Children.Add(button);
             }
-            body.Children.Add(items);
+            else
+            {
+                int columns = Math.Min(3, prefs.Shortcuts.Length);
+                var items = new UniformGrid { Columns = columns };
+                foreach (var route in prefs.Shortcuts)
+                {
+                    var shortcut = Preferences.Catalog.First(item => item.Path == route);
+                    string label = Ui.T(shortcut.Label, shortcut.English);
+                    var caption = new StackPanel();
+                    caption.Children.Add(Ui.Icon(route, 22, "Accent"));
+                    var text = Ui.Text(label, 13);
+                    text.Margin = new Thickness(0, 5, 0, 0);
+                    text.HorizontalAlignment = HorizontalAlignment.Center;
+                    caption.Children.Add(text);
+                    var button = Ui.Action(label, caption, () => open(route));
+                    button.Padding = new Thickness(1, 8, 1, 8);
+                    button.Margin = new Thickness(3);
+                    button.Background = Ui.ColorOf("Pad");
+                    items.Children.Add(button);
+                }
+                body.Children.Add(items);
+            }
             body.Children.Add(new Border { Background = Ui.ColorOf("Line"), Height = 1, Margin = new Thickness(4, 10, 4, 4) });
             var actions = new DockPanel();
             string editLabel = Ui.T("编辑宠物", "Edit pet");

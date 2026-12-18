@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shell;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -17,7 +18,9 @@ namespace Ihomy.DesktopPet
         private readonly Rect workArea;
         private readonly Rect? remembered;
         private readonly Action<string> openUrl;
+        private readonly Action<bool> onAuth;
         private readonly Action<Rect> onClosed;
+        private readonly DispatcherTimer authTimer = new DispatcherTimer();
         private readonly Window window = new Window();
         private readonly WebView2 web = new WebView2();
         private readonly TextBlock title = Ui.Text("", 15, "Ink", true);
@@ -26,18 +29,23 @@ namespace Ihomy.DesktopPet
         };
         private Button backButton, reloadButton;
         private bool initializing, ready, failed, closedWindow;
+        private bool loadedOnce, authBusy;
+        private bool? lastAuth;
         private string currentRoute;
-        private Uri pendingUri;
+        private Uri pendingUri, currentTarget;
         private Rect? closingBounds;
 
         internal PageView(Preferences prefs, Window owner, Rect workArea, Rect? remembered,
-                          Action<string> openUrl, Action<Rect> onClosed)
+                          Action<string> openUrl, Action<bool> onAuth, Action<Rect> onClosed)
         {
             this.prefs = prefs;
             this.workArea = workArea;
             this.remembered = remembered;
             this.openUrl = openUrl;
+            this.onAuth = onAuth;
             this.onClosed = onClosed;
+            authTimer.Interval = TimeSpan.FromMilliseconds(700);
+            authTimer.Tick += delegate { PollAuth(); };
             window.Title = "ihomy";
             window.Owner = owner;
             window.Topmost = true;
@@ -151,10 +159,24 @@ namespace Ihomy.DesktopPet
         internal void Go(string route)
         {
             if (closedWindow) return;
-            currentRoute = route;
             var shortcut = Preferences.Catalog.FirstOrDefault(item => item.Path == route);
-            if (shortcut != null) UpdateHeading(shortcut);
-            Uri target = new Uri(prefs.Link(route));
+            if (shortcut == null) throw new ArgumentException("Shortcuts");
+            currentRoute = route;
+            UpdateHeading(Ui.T(shortcut.Label, shortcut.English), shortcut.Path);
+            ShowAndNavigate(new Uri(prefs.Link(route)));
+        }
+
+        internal void GoLogin()
+        {
+            if (closedWindow) return;
+            currentRoute = null;
+            UpdateHeading(Ui.T("登录", "Sign in"), "login");
+            ShowAndNavigate(new Uri(prefs.LoginLink()));
+        }
+
+        private void ShowAndNavigate(Uri target)
+        {
+            currentTarget = target;
             if (ready && web.CoreWebView2 != null) web.CoreWebView2.Navigate(target.AbsoluteUri);
             else pendingUri = target;
             if (!window.IsVisible)
@@ -175,11 +197,11 @@ namespace Ihomy.DesktopPet
             window.Activate();
         }
 
-        private void UpdateHeading(Shortcut shortcut)
+        private void UpdateHeading(string label, string iconKey)
         {
-            iconHost.Content = Ui.Icon(shortcut.Path, 18, "Accent");
-            title.Text = Ui.T(shortcut.Label, shortcut.English);
-            window.Title = title.Text + " · ihomy";
+            iconHost.Content = Ui.Icon(iconKey, 18, "Accent");
+            title.Text = label;
+            window.Title = label + " · ihomy";
         }
 
         private async void Start()
@@ -204,9 +226,14 @@ namespace Ihomy.DesktopPet
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreDevToolsEnabled = false;
                 core.SourceChanged += OnSourceChanged;
+                core.NavigationStarting += delegate { loadedOnce = false; };
                 core.NavigationCompleted += OnNavigationCompleted;
                 core.NewWindowRequested += OnNewWindowRequested;
+                try { await core.AddScriptToExecuteOnDocumentCreatedAsync(EmbedScript); }
+                catch (Exception) { }
+                if (closedWindow) return;
                 ready = true;
+                authTimer.Start();
                 UpdateButtons();
                 Uri target = pendingUri;
                 pendingUri = null;
@@ -226,7 +253,7 @@ namespace Ihomy.DesktopPet
         private void Fail()
         {
             if (closedWindow) return;
-            string url = currentRoute == null ? null : prefs.Link(currentRoute);
+            string url = currentTarget == null ? null : currentTarget.AbsoluteUri;
             closedWindow = true;
             window.Close();
             if (!string.IsNullOrEmpty(url) && openUrl != null) openUrl(url);
@@ -235,6 +262,7 @@ namespace Ihomy.DesktopPet
         private void Closed(object sender, EventArgs e)
         {
             closedWindow = true;
+            authTimer.Stop();
             try { web.Dispose(); } catch (Exception) { }
             if (onClosed != null)
             {
@@ -253,17 +281,49 @@ namespace Ihomy.DesktopPet
             if (!Uri.TryCreate(web.CoreWebView2.Source, UriKind.Absolute, out uri)) return;
             string path = uri.AbsolutePath;
             if (path.Length > 1 && path.EndsWith("/", StringComparison.Ordinal)) path = path.TrimEnd('/');
+            if (path == "/login")
+            {
+                currentRoute = null;
+                UpdateHeading(Ui.T("登录", "Sign in"), "login");
+                return;
+            }
             var shortcut = Preferences.Catalog.FirstOrDefault(item => item.Path == path);
             if (shortcut != null)
             {
                 currentRoute = shortcut.Path;
-                UpdateHeading(shortcut);
+                UpdateHeading(Ui.T(shortcut.Label, shortcut.English), shortcut.Path);
             }
         }
 
         private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
         {
             UpdateButtons();
+            if (!e.IsSuccess) return;
+            loadedOnce = true;
+            PollAuth();
+        }
+
+        private async void PollAuth()
+        {
+            if (authBusy || !ready || !loadedOnce || closedWindow || web.CoreWebView2 == null) return;
+            authBusy = true;
+            try
+            {
+                string result = await web.CoreWebView2.ExecuteScriptAsync(
+                    "(function(){try{return !!localStorage.getItem('token');}catch(e){return false;}})()");
+                if (closedWindow) return;
+                bool logged = result != null && result.IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!lastAuth.HasValue || lastAuth.Value != logged)
+                {
+                    lastAuth = logged;
+                    if (onAuth != null) onAuth(logged);
+                }
+            }
+            catch (Exception) { }
+            finally
+            {
+                authBusy = false;
+            }
         }
 
         private void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -304,8 +364,93 @@ namespace Ihomy.DesktopPet
             string url = null;
             if (ready && web.CoreWebView2 != null) url = web.CoreWebView2.Source;
             if (string.IsNullOrEmpty(url) || url == "about:blank")
-                url = currentRoute == null ? null : prefs.Link(currentRoute);
+                url = currentTarget == null ? null : currentTarget.AbsoluteUri;
             if (!string.IsNullOrEmpty(url) && openUrl != null) openUrl(url);
         }
+
+        // Hide the ihomy shell and ambient floating layers so a shortcut shows only its own page.
+        private const string EmbedScript = @"
+(function () {
+  var css = `
+html.ihomy-pet-embed .sun-light-layer,
+html.ihomy-pet-embed .site-footer,
+html.ihomy-pet-embed .gc-weatherbg,
+html.ihomy-pet-embed .window-desk,
+html.ihomy-pet-embed .paw-trail,
+html.ihomy-pet-embed .garden-note,
+html.ihomy-pet-embed .last-doing-float,
+html.ihomy-pet-embed .chat-float-ball,
+html.ihomy-pet-embed .chat-float-panel,
+html.ihomy-pet-embed .chat-float-sheet,
+html.ihomy-pet-embed .chat-float-bubble,
+html.ihomy-pet-embed .back-to-top,
+html.ihomy-pet-embed .install-prompt,
+html.ihomy-pet-embed .web-update,
+html.ihomy-pet-embed .gc-drag-ghost,
+html.ihomy-pet-embed .music-player,
+html.ihomy-pet-embed .window-player,
+html.ihomy-pet-embed .child-lock,
+html.ihomy-pet-embed .morning-overlay,
+html.ihomy-pet-embed .ss,
+html.ihomy-pet-embed .door-sign,
+html.ihomy-pet-embed .gc-topbar .gc-brand,
+html.ihomy-pet-embed .gc-topbar .gc-back,
+html.ihomy-pet-embed .gc-topbar .gc-ctl,
+html.ihomy-pet-embed .gc-side,
+html.ihomy-pet-embed .app-sidebar,
+html.ihomy-pet-embed .window-rail,
+html.ihomy-pet-embed .window-top,
+html.ihomy-pet-embed .mobile-header,
+html.ihomy-pet-embed .mobile-tabbar,
+html.ihomy-pet-embed .mobile-game-chrome { display: none !important; }
+html.ihomy-pet-embed .gc-wrap {
+  max-width: none !important; margin: 0 !important; padding: 0 !important; height: 100vh !important;
+}
+html.ihomy-pet-embed .gc-studio {
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--color-bg) !important;
+}
+html.ihomy-pet-embed .gc-app { display: block !important; height: 100% !important; }
+html.ihomy-pet-embed .gc-topbar {
+  height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+}
+html.ihomy-pet-embed .gc-topbar:not(:has(.gc-pin > *)) { display: none !important; }
+html.ihomy-pet-embed .gc-pin {
+  height: auto !important; padding: 8px 12px 0 !important; box-sizing: border-box !important;
+}
+html.ihomy-pet-embed .gc-main {
+  box-sizing: border-box !important; height: 100% !important; padding: 14px 16px !important;
+}
+html.ihomy-pet-embed .gc-main > .page {
+  max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important;
+}
+html.ihomy-pet-embed .gc-main > .home-page { min-height: 0 !important; }
+html.ihomy-pet-embed .gc-main > .gc-home { max-width: none !important; }
+html.ihomy-pet-embed .gc-main .login-page { min-height: 100% !important; }
+html.ihomy-pet-embed .app-main { min-height: 100vh !important; margin-left: 0 !important; }
+html.ihomy-pet-embed .app-main > .page { max-width: none !important; }
+html.ihomy-pet-embed .window-shell { display: block !important; min-height: 100vh !important; }
+html.ihomy-pet-embed .window-content { width: 100% !important; }
+html.ihomy-pet-embed .mobile-layout { min-height: 100vh !important; }
+html.ihomy-pet-embed .mobile-sub-content { padding: 0 !important; min-height: 100vh !important; }
+html.ihomy-pet-embed .mobile-tab-content { padding-bottom: 0 !important; min-height: 100vh !important; }
+html.ihomy-pet-embed .chat-box { height: calc(100vh - 36px) !important; min-height: 0 !important; }
+html.ihomy-pet-embed.theme-warm .chat-page {
+  height: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
+}
+html.ihomy-pet-embed.theme-warm .chat-box { height: 100% !important; }
+`;
+  function apply() {
+    var root = document.documentElement;
+    if (!root) return;
+    root.classList.add(""ihomy-pet-embed"");
+    if (document.getElementById(""ihomy-pet-embed-style"")) return;
+    var style = document.createElement(""style"");
+    style.id = ""ihomy-pet-embed-style"";
+    style.textContent = css;
+    (document.head || root).appendChild(style);
+  }
+  apply();
+  if (document.readyState === ""loading"") document.addEventListener(""DOMContentLoaded"", apply);
+})();";
     }
 }

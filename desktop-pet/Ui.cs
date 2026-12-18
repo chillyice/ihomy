@@ -91,7 +91,8 @@ namespace Ihomy.DesktopPet
             { "back", "M15 5 L8 12 L15 19" },
             { "reload", "M20 12 A8 8 0 1 1 17 6 M17 2 V7 H12" },
             { "external", "M14 4 H20 V10 M20 4 L11 13 M9 6 H5 Q3 6 3 8 V19 Q3 21 5 21 H16 Q18 21 18 19 V15" },
-            { "min", "M6 12 H18" }
+            { "min", "M6 12 H18" },
+            { "login", "M14 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H14 M3 12 H15 M11 8 L15 12 11 16" }
         };
 
         internal static Viewbox Icon(string key, double size, string color)
