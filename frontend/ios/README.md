@@ -1,7 +1,7 @@
 # ihomy iOS 客户端(Capacitor 8 壳)
 
 把 `frontend/` 的 Web 产物装进 iOS 容器,并把 Android 侧已有的原生能力在 iOS 上补齐。
-**只在 macOS + Xcode 15+ 上编译**(Windows 上只能改代码与静态复核)。
+编译需要 macOS 和 [Xcode 26 或更高版本](https://capacitorjs.com/docs/v8/getting-started/environment-setup)。使用 Windows 时可通过下方的 GitHub Actions 打包。
 
 ```bash
 cd frontend
@@ -10,6 +10,19 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 ```
 
 依赖走 **SPM**(`App/CapApp-SPM/Package.swift`),**没有 CocoaPods / Podfile**。
+
+## 个人 iPhone 试装
+
+[`iOS personal IPA`](../../.github/workflows/ios-ipa.yml) 在包含此工作流的 `codex/ios-ipa` 或 `main` 分支收到前端、打包脚本或工作流变更时自动运行，跳过仅 Android 的改动。工作流进入默认分支后也能在 Actions 页面手动触发。
+
+1. 在 GitHub 的 Actions 页面打开对应提交的 **iOS personal IPA**，下载 Artifacts 里的 `ihomy-ios-<序号>-unsigned`。解压 ZIP 一次，保留里面的 `.ipa` 和 `.sha256`。产物保存 7 天。
+2. 在 Windows 上用 `Get-FileHash -Algorithm SHA256 <IPA路径>` 和校验文件核对。安装前确认产物来自自己信任的提交。
+3. [Sideloadly](https://sideloadly.io/) 是第三方本地签名工具。用数据线连接并信任电脑，选中自己的设备与 IPA，在本机完成 Apple 账户签名安装。不要把密码或验证码提交到仓库或云端构建。
+4. 按 iPhone 提示在“设置 → 通用 → VPN 与设备管理”中信任自己的开发者身份。iOS 16 及以上如有提示，在“设置 → 隐私与安全性 → 开发者模式”开启并重启确认。[免费个人签名](https://developer.apple.com/help/account/basics/about-your-developer-account)有效期为 7 天，到期需重新签名。更新时沿用同一账户和应用标识。
+
+个人版使用仓库 `VERSION` 和正式 API，云端不需要 Apple 证书或业务令牌。脚本在临时工程中仅构建 Release 主应用，关闭 App Group 访问，省略小组件和分享扩展。它检查真机 arm64、网页资源和包结构。签名及启动仍需在自己的手机上验证。
+
+在仓库根执行 `python scripts/build-ios-ipa.py --check` 可检查目标依赖。macOS 上先在 `frontend` 安装依赖并执行 `npm run ios:sync`，再回到根目录运行 `python3 scripts/build-ios-ipa.py /tmp/ihomy-ipa`。
 
 ## 三个 target
 
@@ -98,9 +111,11 @@ App Group 统一 `group.top.ihomy.app`,三 target 共用同一份 `App/App.entit
 桌面图标以 1024×1024 RGB 格式铺满画布，由 iOS 裁切圆角。iOS 18 起可选用深色桌面图标。
 启动图按系统外观选图，在 2732×2732 画布中央显示圆角图标，浅色画布为米白，深色画布为棕色。
 
-## 尚未验证(需真机 / macOS)
+## 验证范围
 
-`xcodebuild` 实编与签名;Face ID、EventKit 授权、PhotoKit 增量、后台刷新是否真被调度、四张卡片、
+个人版主应用已在 [GitHub Actions](https://github.com/chillyice/ihomy/actions/runs/50226190915) 用 Xcode 26.6 完成真机 arm64 Release 编译和未签名 IPA 校验。完整版的扩展仍需单独编译验证。
+
+签名安装、启动、Face ID、EventKit 授权、PhotoKit 增量、后台刷新是否真被调度、四张卡片、
 分享扩展、画中画这几条只能上机走查。架构、方法与参数已与 `frontend/src/native/*.js` 逐一对齐,
 `IhomyShared.swift` 里打点用的接口字段也已与后端核对(`/schedule/occurrences`、`/public/calendar`、
 `/public/weather`、`/book/summary`、`/notification/unread-count`、`/chat/unread`、

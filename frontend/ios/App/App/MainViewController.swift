@@ -11,6 +11,7 @@
 //
 
 import UIKit
+import WebKit
 import Capacitor
 
 class MainViewController: CAPBridgeViewController {

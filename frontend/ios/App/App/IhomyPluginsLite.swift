@@ -9,6 +9,7 @@
 
 import Foundation
 import UIKit
+import Capacitor
 import LocalAuthentication
 import AVFoundation
 import Speech

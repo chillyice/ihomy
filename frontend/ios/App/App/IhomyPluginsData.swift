@@ -9,6 +9,7 @@
 
 import Foundation
 import UIKit
+import Capacitor
 import EventKit
 import Photos
 import Network
@@ -71,13 +72,10 @@ class IhomyCalendarPlugin: CAPPlugin, CAPBridgedPlugin {
             if status == .fullAccess { return "granted" }
             // 只写权限无法回读事件,但导出本身可用;为保持前端「能用」的判定,按已授权处理。
             if status == .writeOnly { return "granted" }
+        } else if status == .authorized {
+            return "granted"
         }
-        switch status {
-        case .authorized: return "granted"
-        case .denied, .restricted: return "denied"
-        case .notDetermined: return "prompt"
-        @unknown default: return "denied"
-        }
+        return status == .notDetermined ? "prompt" : "denied"
     }
 
     // MARK: 查询
@@ -408,10 +406,9 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         let excluded = call.getArray("excludeFolders") as? [String] ?? []
         queue.async {
             let options = PHFetchOptions()
+            let since = NSDate(timeIntervalSince1970: sinceMs / 1000)
             options.predicate = NSPredicate(format: "mediaType == %d AND (creationDate >= %@ OR modificationDate >= %@)",
-                                            PHAssetMediaType.image.rawValue,
-                                            Date(timeIntervalSince1970: sinceMs / 1000),
-                                            Date(timeIntervalSince1970: sinceMs / 1000))
+                                            PHAssetMediaType.image.rawValue, since, since)
             let result = PHAsset.fetchAssets(with: options)
             let hidden = self.hiddenIdentifiers(excluded)
             if hidden.isEmpty {
@@ -731,7 +728,7 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         let result = PHAsset.fetchAssets(with: options)
         for index in 0..<result.count {
             let asset = result.object(at: index)
-            let id = mediaId(for: asset)
+            let id = self.mediaId(for: asset)
             manifest[String(id)] = asset.localIdentifier
             if id == mediaId {
                 saveManifest(manifest)
@@ -760,7 +757,7 @@ class IhomyPhotoBackupPlugin: CAPPlugin, CAPBridgedPlugin {
         var trimmed = manifest
         if trimmed.count > Self.maxManifestEntries {
             // 超出上限只保留最后写入的一批(JSON 字典无序,足够 prepare 反查最近照片)
-            trimmed = Dictionary(uniqueKeysWithValues: Array(trimmed).suffix(Self.maxManifestEntries))
+            trimmed = Dictionary(uniqueKeysWithValues: trimmed.suffix(Self.maxManifestEntries).map { ($0.key, $0.value) })
         }
         guard let data = try? JSONSerialization.data(withJSONObject: trimmed) else { return }
         try? data.write(to: url, options: .atomic)
@@ -930,7 +927,6 @@ enum IhomyCrashStore {
     /// 崩溃现场只能 `write()`:安装时装好一个预打开的文件描述符。
     private static var pendingFD: Int32 = -1
     private static var pendingURL: URL?
-    private static let signalText = "ihomy crashed\n"
 
     static func install() {
         guard !installed else { return }
@@ -944,21 +940,23 @@ enum IhomyCrashStore {
             var text = "time: \(formatter.string(from: Date()))\n"
             text += "model: \(UIDevice.current.model)\n"
             text += "system: \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)\n"
-            text += "app: \(appVersion())\n"
+            text += "app: \(IhomyCrashStore.appVersion())\n"
             text += "thread: \(Thread.current.name ?? "?")\n"
             text += "---\n\(exception.name.rawValue): \(exception.reason ?? "")\n"
             text += exception.callStackSymbols.joined(separator: "\n")
-            writeCrash(text)
+            IhomyCrashStore.writeCrash(text)
         }
 
         openPendingFile()
         for sig in [SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP] {
-            signal(sig) { signal in
-                if pendingFD >= 0 {
-                    signalText.withCString { _ = write(pendingFD, $0, strlen($0)) }
+            signal(sig) { signalNumber in
+                let fd = IhomyCrashStore.pendingFD
+                if fd >= 0 {
+                    let message: StaticString = "ihomy crashed\n"
+                    _ = write(fd, message.utf8Start, message.utf8CodeUnitCount)
                 }
-                signal(signal, SIG_DFL)
-                raise(signal)
+                signal(signalNumber, SIG_DFL)
+                raise(signalNumber)
             }
         }
     }
