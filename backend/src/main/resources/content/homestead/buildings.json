@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活场地表:11 座技能工坊 + 仓房/晒场/井台,共 14 栋。max_level=10,每级按 effects 的 bp/hours 线性累加;工坊 5 级解锁本技能第 6 个动作(unlock_action)。",
+  "comment": "小院慢生活场地表:30 座可升级场地与 19 座 1 级工坊摆件，共 49 栋。max_level=10,每级按 effects 的 bp/hours 线性累加;技能场地的效果只指本技能或 ALL，所有场地等级合计每级另给全局经验/稀有 +1bp。",
   "buildings": [
     {
       "code": "LUMBER_YARD",
@@ -12,12 +12,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "WOOD",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "WOOD",
           "bp": 180
         }
       ],
@@ -206,12 +206,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "FORAGE",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "FORAGE",
           "bp": 180
         }
       ],
@@ -400,12 +400,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "FISHING",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "FISHING",
           "bp": 180
         }
       ],
@@ -594,12 +594,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "STONE",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "STONE",
           "bp": 180
         }
       ],
@@ -788,12 +788,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "RANCH",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "RANCH",
           "bp": 180
         }
       ],
@@ -982,12 +982,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "GATHER",
+          "target": "FARM",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "GATHER",
+          "target": "FARM",
           "bp": 180
         }
       ],
@@ -1176,12 +1176,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "COOKING",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "COOKING",
           "bp": 180
         }
       ],
@@ -1370,12 +1370,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "BREWING",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "BREWING",
           "bp": 180
         }
       ],
@@ -1564,12 +1564,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "DAIRY",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "DAIRY",
           "bp": 180
         }
       ],
@@ -1758,12 +1758,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "SEWING",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "SEWING",
           "bp": 180
         }
       ],
@@ -1952,12 +1952,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "CRAFT",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "CRAFT",
           "bp": 180
         }
       ],
@@ -2710,12 +2710,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "REFINE",
+          "target": "ALCHEMY",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "REFINE",
+          "target": "ALCHEMY",
           "bp": 180
         }
       ],
@@ -4729,12 +4729,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "MILL",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "MILL",
           "bp": 180
         },
         {
@@ -4900,12 +4900,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "PROCESS",
+          "target": "FISHERY",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "PROCESS",
+          "target": "FISHERY",
           "bp": 180
         },
         {
@@ -5071,12 +5071,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "SERVICE",
+          "target": "CONVERT",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "SERVICE",
+          "target": "CONVERT",
           "bp": 180
         },
         {
@@ -5234,12 +5234,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "SERVICE",
+          "target": "TRADE",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "SERVICE",
+          "target": "TRADE",
           "bp": 180
         },
         {
@@ -5397,12 +5397,12 @@
       "effects": [
         {
           "kind": "SPEED",
-          "target": "SERVICE",
+          "target": "ENHANCE",
           "bp": 250
         },
         {
           "kind": "XP",
-          "target": "SERVICE",
+          "target": "ENHANCE",
           "bp": 180
         },
         {

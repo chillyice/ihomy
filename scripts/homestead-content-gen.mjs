@@ -1540,8 +1540,8 @@ const SITE_COIN_FACTORS = [1, 2, 3, 8, 10, 15, 25, 35, 45, 80];
 
 /**
  * 第四轮补齐的专属场地:鱼作/磨坊两条加工分线 + 换物/换钱/强化三门服务。
- * SPEED/XP 按类目给(PROCESS/SERVICE),第三条才用技能码做区分;
- * 服务场地刻意不用本门服务特产施工,避免「先有产出才能建场地、场地又加成产出」。
+ * 主增益 SPEED/XP 与第三条效果都只指本技能;服务场地刻意不用本门服务特产施工,
+ * 避免「先有产出才能建场地、场地又加成产出」。
  */
 const PRODUCE_SITE_STOCK = [4, 16, 36, 28, 45, 60, 80, 100, 144, 280];
 const SERVICE_SITES = [
@@ -1549,7 +1549,7 @@ const SERVICE_SITES = [
     code: 'MILL_HOUSE', name: '磨坊', name_en: 'Mill House', icon: '🌾', skill: 'MILL',
     desc: '石碾吱呀转个不停的磨坊，麦豆进来、粉面出去。',
     desc_en: 'A mill whose stone roller never stops, turning grain into flour.',
-    effects: [['SPEED', 'PROCESS', 250], ['XP', 'PROCESS', 180], ['SAVE', 'MILL', 150]],
+    effects: [['SPEED', 'MILL', 250], ['XP', 'MILL', 180], ['SAVE', 'MILL', 150]],
     stock: ['BEAN_MEAL', 'WHEAT_FLOUR', 'MILLET_FLOUR', 'BARLEY_GRITS', 'BUCKWHEAT_FLOUR',
       'RICE_FLOUR', 'SESAME_OIL', 'SESAME_PASTE', 'FINE_RICE_FLOUR', 'PEACH_RICE_CAKE'],
   },
@@ -1557,7 +1557,7 @@ const SERVICE_SITES = [
     code: 'FISHERY_SHED', name: '鱼作棚', name_en: 'Fishery Shed', icon: '🐟', skill: 'FISHERY',
     desc: '晒架挂满鱼干的鱼作棚，剖洗腌熏一站做完。',
     desc_en: 'A shed lined with drying racks, where fish are cleaned, cured and smoked.',
-    effects: [['SPEED', 'PROCESS', 250], ['XP', 'PROCESS', 180], ['SAVE', 'FISHERY', 150]],
+    effects: [['SPEED', 'FISHERY', 250], ['XP', 'FISHERY', 180], ['SAVE', 'FISHERY', 150]],
     stock: ['SALTED_MINNOW', 'SHRIMP_PASTE', 'ROCKFISH_FILLET', 'SILVER_FISH_SAUCE', 'CURED_STURGEON',
       'KOI_BROTH', 'BUTTERFLIED_EEL', 'SHARK_FLAKES', 'CURED_DRAGON_ROE', 'CURED_DRAGON_ROE'],
   },
@@ -1565,21 +1565,21 @@ const SERVICE_SITES = [
     code: 'CONVERT_STAND', name: '换物台', name_en: 'Swap Stand', icon: '⚖️', skill: 'CONVERT',
     desc: '一杆秤、两排货的换物台，同阶之间以物易物。',
     desc_en: 'A scale and two shelves of goods for swapping items of the same tier.',
-    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['EFFICIENCY', 'CONVERT', 150]],
+    effects: [['SPEED', 'CONVERT', 250], ['XP', 'CONVERT', 180], ['EFFICIENCY', 'CONVERT', 150]],
     main: 'WOOD_PLANK',
   },
   {
     code: 'TRADE_OFFICE', name: '商号', name_en: 'Trade Office', icon: '🧾', skill: 'TRADE',
     desc: '算盘声不断的商号，收货议价都在这一间。',
     desc_en: 'An office of clicking abacuses where goods are bought and bargained.',
-    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['SELL_BONUS', 'TRADE', 100]],
+    effects: [['SPEED', 'TRADE', 250], ['XP', 'TRADE', 180], ['SELL_BONUS', 'TRADE', 100]],
     main: 'WOOD_PLANK',
   },
   {
     code: 'QUENCH_ROOM', name: '淬火间', name_en: 'Quench Room', icon: '🔥', skill: 'ENHANCE',
     desc: '炉火与油槽并排的淬火间，成败就在一瞬。',
     desc_en: 'A room of furnace and oil bath, where an upgrade succeeds or fails in a flash.',
-    effects: [['SPEED', 'SERVICE', 250], ['XP', 'SERVICE', 180], ['EFFICIENCY', 'ENHANCE', 200]],
+    effects: [['SPEED', 'ENHANCE', 250], ['XP', 'ENHANCE', 180], ['EFFICIENCY', 'ENHANCE', 200]],
     main: 'IRON_INGOT',
   },
 ];
@@ -1698,18 +1698,17 @@ function buildBuildings() {
   const before = file.buildings.length;
   file.buildings = file.buildings.filter((b) => !retired.has(b.code));
   const removed = before - file.buildings.length;
-  const defs = REFINE_BUILDINGS.map((d) => ({ ...d, target: 'REFINE' }));
   let added = 0;
-  for (const def of defs) {
+  for (const def of REFINE_BUILDINGS) {
     if (known.has(def.code)) {
       continue;
     }
     const effects = [
-      { kind: 'SPEED', target: def.target, bp: 250 },
-      { kind: 'XP', target: def.target, bp: 180 },
+      { kind: 'SPEED', target: def.skill, bp: 250 },
+      { kind: 'XP', target: def.skill, bp: 180 },
     ];
     if (def.efficiency) {
-      effects.push({ kind: 'EFFICIENCY', target: def.target, bp: def.efficiency });
+      effects.push({ kind: 'EFFICIENCY', target: def.skill, bp: def.efficiency });
     }
     file.buildings.push({
       code: def.code, name: def.name, name_en: def.name_en, icon: def.icon,
@@ -1740,8 +1739,19 @@ function buildBuildings() {
   // 生活技能场地一律吃本门产出(V16.75):原先 11 栋全用同一套木石施工料,与本门工作脱节。
   // group 场地(1 级摆件等)只有一条建造步,不能被主场地那 10 档配方覆盖。
   let retuned = 0;
+  const siteKinds = new Set(['GATHER', 'PROCESS', 'REFINE', 'SERVICE', 'COMBAT']);
   for (const site of file.buildings) {
-    if (!TRADE_SITE_SKILLS.has(site.skill) || site.group) {
+    if (!site.skill || site.group) {
+      continue;
+    }
+    // 场地主增益只指本技能：读旧内容时把类别 target 归一到本技能码（2026-12-18 口径）
+    for (const effect of site.effects || []) {
+      if (siteKinds.has(effect.target)) {
+        effect.target = site.skill;
+        retuned++;
+      }
+    }
+    if (!TRADE_SITE_SKILLS.has(site.skill)) {
       continue;
     }
     site.steps = tradeSiteSteps(site.skill);

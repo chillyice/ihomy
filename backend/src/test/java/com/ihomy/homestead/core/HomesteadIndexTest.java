@@ -14,10 +14,10 @@ class HomesteadIndexTest {
 
     @Test
     void levelsCoinsAndHalfPriceInventory() {
-        // 一个 3 级技能 = 3000;铜板 500;松枝 10 × 2 半价 = 10
+        // 一个 3 级技能 = 3000;铜板 500;松枝 10 × 3 半价 = 15
         long score = HomesteadIndex.compute(
                 Map.of("WOOD", 3), 500, Map.of("PINE_TWIG", 10L), CONTENT);
-        assertEquals(3510, score);
+        assertEquals(3515, score);
     }
 
     @Test

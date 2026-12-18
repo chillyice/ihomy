@@ -707,7 +707,8 @@ public final class HomesteadBonus {
                 }
                 int level = Math.min(entry.getValue(), building.maxLevel());
                 for (BuildingDef.EffectDef effect : building.effects()) {
-                    if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
+                    // 场地主增益只认本技能码（不走服务技能共享映射），或显式 ALL 的全局效果
+                    if (!matchesBuilding(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
                         continue;
                     }
                     int value = effect.bp() * level;
@@ -732,7 +733,7 @@ public final class HomesteadBonus {
             }
         }
 
-        // 5) 场地整体等级:每升一级都小幅提高经验与稀有获取(全满 25 栋 × 10 级 ≈ +2.5%)
+        // 5) 所有场地(含技能场地/摆件)的等级合计：每升一级都小幅提高经验与稀有获取(全局小额增益)
         int totalBuildingLevels = totalBuildingLevels(content, buildingLevels);
         xp += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
         rare += totalBuildingLevels * BUILDING_LEVEL_GLOBAL_BP;
@@ -1025,6 +1026,22 @@ public final class HomesteadBonus {
             return target.equals(skillKind);
         }
         return HomesteadTrade.sharedServiceSkill(target).equals(HomesteadTrade.sharedServiceSkill(skillCode));
+    }
+
+    /**
+     * 场地效果的目标匹配：ALL 恒命中；类别目标比技能类别；
+     * 技能码目标按字面精确比较（服务技能共享进度不共享场地加成，CONVERT_STAND 只给 CONVERT）。
+     */
+    private static boolean matchesBuilding(String target, String skillCode, String skillKind) {
+        if (target == null || EffectKind.TARGET_ALL.equals(target)) {
+            return true;
+        }
+        if (EffectKind.TARGET_GATHER.equals(target) || EffectKind.TARGET_PROCESS.equals(target)
+                || EffectKind.TARGET_COMBAT.equals(target) || EffectKind.TARGET_REFINE.equals(target)
+                || EffectKind.TARGET_SERVICE.equals(target)) {
+            return target.equals(skillKind);
+        }
+        return target.equals(skillCode);
     }
 
     /** 离线上限不区分技能类别;卖价按 target 定向(ALL 才通吃,CONVERT/TRADE 挂饰只作用于对应服务) */

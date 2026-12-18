@@ -195,6 +195,59 @@ class HomesteadBonusTest {
     }
 
     @Test
+    void venueBonusesOnlyAffectOwnSkillAndEveryVenueGivesSmallGlobalBonus() {
+        Map<String, Integer> levels = Map.of(
+                "LUMBER_YARD", 4, "HERB_SHED", 3, "CONVERT_STAND", 5, "TRADE_OFFICE", 3);
+        HomesteadBonus.Bonus wood = HomesteadBonus.resolve(
+                CONTENT, CONTENT.action("PICK_TWIG"), 0, List.of(), levels);
+        // 木料场 4 级只作用于拾柴，不叠加采药棚；所有场地等级合计 15 级仍给全局 +15bp 经验/稀有
+        assertEquals(4 * 250, wood.speedBp());
+        assertEquals(4 * 180 + 15, wood.xpBp());
+        assertEquals(15, wood.rareBp());
+        HomesteadBonus.Bonus forage = HomesteadBonus.resolve(
+                CONTENT, CONTENT.action("PICK_BERRY"), 0, List.of(), levels);
+        assertEquals(3 * 250, forage.speedBp());
+        assertEquals(3 * 180 + 15, forage.xpBp());
+        assertEquals(15, forage.rareBp());
+        HomesteadBonus.Bonus cook = HomesteadBonus.resolve(
+                CONTENT, CONTENT.action("COOK_RICE"), 0, List.of(), levels);
+        assertEquals(0, cook.speedBp(), "没有灶房时其他技能场地不给速度");
+        assertEquals(15, cook.xpBp(), "没有本技能场地仍有全场等级全局小额经验");
+        assertEquals(15, cook.rareBp());
+    }
+
+    @Test
+    void serviceVenuesMatchTheirOwnOperationInsteadOfSharedServiceSkill() {
+        Map<String, Integer> tradeLevels = Map.of("CONVERT_STAND", 5, "TRADE_OFFICE", 3);
+        HomesteadBonus.Bonus convert = HomesteadBonus.resolveForSkill(
+                CONTENT, "CONVERT", 0, 0, List.of(), tradeLevels, java.util.Set.of());
+        assertEquals(5 * 250, convert.speedBp(), "换物台只给换物，不叠加商号");
+        assertEquals(5 * 180 + 8, convert.xpBp());
+        assertEquals(5 * 150, convert.efficiencyBp());
+        assertEquals(0, convert.sellBonusBp(), "商号的卖价效果不应作用到换物");
+        HomesteadBonus.Bonus trade = HomesteadBonus.resolveForSkill(
+                CONTENT, "TRADE", 0, 0, List.of(), tradeLevels, java.util.Set.of());
+        assertEquals(3 * 250, trade.speedBp(), "商号只给换钱，不叠加换物台");
+        assertEquals(3 * 180 + 8, trade.xpBp());
+        assertEquals(3 * 100, trade.sellBonusBp());
+        assertEquals(0, trade.efficiencyBp());
+
+        Map<String, Integer> enhanceLevels = Map.of("SALVAGE_SHED", 4, "QUENCH_ROOM", 2);
+        HomesteadBonus.Bonus salvage = HomesteadBonus.resolveForSkill(
+                CONTENT, "SALVAGE", 0, 0, List.of(), enhanceLevels, java.util.Set.of());
+        assertEquals(4 * 250, salvage.speedBp(), "拆解棚只给拆解，不叠加淬火间");
+        assertEquals(4 * 180 + 6, salvage.xpBp());
+        assertEquals(4 * 200, salvage.saveBp());
+        assertEquals(0, salvage.efficiencyBp());
+        HomesteadBonus.Bonus enhance = HomesteadBonus.resolveForSkill(
+                CONTENT, "ENHANCE", 0, 0, List.of(), enhanceLevels, java.util.Set.of());
+        assertEquals(2 * 250, enhance.speedBp(), "淬火间只给强化，不叠加拆解棚");
+        assertEquals(2 * 180 + 6, enhance.xpBp());
+        assertEquals(2 * 200, enhance.efficiencyBp());
+        assertEquals(0, enhance.saveBp());
+    }
+
+    @Test
     void sevenDimensionBuildingsRaiseLevelAndXpShareOnlyForTheirDimension() {
         Map<String, Integer> levels = Map.of("VITALITY", 3, "MELEE", 10);
         assertEquals(Map.of("VITALITY", 3, "MELEE", 10), HomesteadBonus.professionLevelBonus(CONTENT, levels));

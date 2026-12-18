@@ -801,6 +801,29 @@ class HomesteadContentTest {
     }
 
     @Test
+    void venueEffectsOnlyTargetOwnSkillOrAll() {
+        for (BuildingDef building : CONTENT.buildings()) {
+            for (BuildingDef.EffectDef effect : building.effects()) {
+                if (building.skill() == null) {
+                    assertEquals(EffectKind.TARGET_ALL, effect.target(), "无技能场地只能给全局效果:" + building.code());
+                } else {
+                    assertTrue(EffectKind.TARGET_ALL.equals(effect.target()) || building.skill().equals(effect.target()),
+                            "技能场地只能指向本技能或 ALL:" + building.code() + "/" + effect.kind());
+                }
+            }
+        }
+        // 主增益已从类别目标收窄到本技能码：同类采集/加工场地不再互相叠加
+        assertEquals("WOOD", CONTENT.building("LUMBER_YARD").effects().get(0).target());
+        assertEquals("FORAGE", CONTENT.building("HERB_SHED").effects().get(0).target());
+        assertEquals("COOKING", CONTENT.building("STOVE_HOUSE").effects().get(0).target());
+        assertEquals("ALCHEMY", CONTENT.building("ALCHEMY_LAB").effects().get(0).target());
+        assertEquals("MILL", CONTENT.building("MILL_HOUSE").effects().get(0).target());
+        assertEquals("CONVERT", CONTENT.building("CONVERT_STAND").effects().get(0).target());
+        assertEquals("TRADE", CONTENT.building("TRADE_OFFICE").effects().get(0).target());
+        assertEquals("ENHANCE", CONTENT.building("QUENCH_ROOM").effects().get(0).target());
+    }
+
+    @Test
     void everySkillHasOneLevelDecorThatOnlyBoostsItsOwnSpeed() {
         var decor = CONTENT.buildings().stream()
                 .filter(building -> BuildingDef.GROUP_DECOR.equals(building.group()))

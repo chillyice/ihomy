@@ -5304,7 +5304,8 @@ public class HomesteadService {
         String skill = HomesteadTrade.sharedServiceSkill(skillCode);
         ToolDef def = content.tool(wornToolCode(profile, HomesteadHands.MAIN));
         boolean toolOn = def != null && skill.equals(HomesteadTrade.sharedServiceSkill(def.skill()));
-        HomesteadBonus.Bonus base = HomesteadBonus.resolveForSkill(content, skill, toolOn ? def : null,
+        // 场地按原始技能码精确命中（换物/换钱共享进度但各有专属场地）
+        HomesteadBonus.Bonus base = HomesteadBonus.resolveForSkill(content, skillCode, toolOn ? def : null,
                 toolOn ? toolTier(profile, def.code()) : 0,
                 toolOn ? toolEnhance(profile, def.code()) : 0,
                 wornList(profile), buildingLevels(profile), crownedSets(profile));
@@ -5320,11 +5321,6 @@ public class HomesteadService {
         }
         long now = System.currentTimeMillis();
         return HomesteadBonus.withBuffs(base, skill, skillKind(skill), activeBuffSpans(profile, now), now);
-    }
-
-    private static void keepServiceBuilding(Map<String, Integer> levels, String primary, String legacy) {
-        if (levels.getOrDefault(legacy, 0) > levels.getOrDefault(primary, 0)) levels.remove(primary);
-        else levels.remove(legacy);
     }
 
     // ---------------------------------------------------------------- 服务工作位
@@ -9737,8 +9733,6 @@ public class HomesteadService {
     private Map<String, Integer> buildingLevels(Profile profile) {
         Map<String, Integer> levels = new HashMap<>();
         profile.buildings.forEach(row -> levels.put(row.getBuildingCode(), nzInt(row.getLevel())));
-        keepServiceBuilding(levels, "TRADE_OFFICE", "CONVERT_STAND");
-        keepServiceBuilding(levels, "QUENCH_ROOM", "SALVAGE_SHED");
         return levels;
     }
 

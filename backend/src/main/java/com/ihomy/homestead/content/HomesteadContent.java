@@ -2003,6 +2003,16 @@ public class HomesteadContent {
             }
             for (BuildingDef.EffectDef effect : building.effects()) {
                 validateEffect("场地 " + building.code(), effect.kind(), effect.target(), effect.bp(), effect.hours());
+                // 场地口径：技能专属场地的主增益只指本技能，所有场地可另给 ALL 全局小额增益
+                if (building.skill() == null && !EffectKind.TARGET_ALL.equals(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:无技能场地 " + building.code()
+                            + " 只能指向 ALL");
+                }
+                if (building.skill() != null && !EffectKind.TARGET_ALL.equals(effect.target())
+                        && !building.skill().equals(effect.target())) {
+                    throw new IllegalStateException("homestead content 非法:场地 " + building.code()
+                            + " 的效果只能指向本技能 " + building.skill() + " 或 ALL");
+                }
             }
             for (BuildingDef.BuildingStep step : building.steps()) {
                 if (step.coins() < 0) {
