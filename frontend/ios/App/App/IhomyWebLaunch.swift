@@ -117,8 +117,13 @@ final class IhomyWebLaunch {
                 let name = url.lastPathComponent
                 return name.hasPrefix(".stage-") || (IhomyWebRelease.rank(name) >= 0 && !keep.contains(name))
             }
+        // 先原子改名，再异步清理。防止旧版本目录清理时误删刚好同名的新下载。
+        let discarded = old.compactMap { path -> URL? in
+            let trash = dir.appendingPathComponent(".stage-" + UUID().uuidString)
+            do { try FileManager.default.moveItem(at: path, to: trash); return trash } catch { return nil }
+        }
         Task.detached(priority: .utility) {
-            for path in old { try? FileManager.default.removeItem(at: path) }
+            for path in discarded { try? FileManager.default.removeItem(at: path) }
         }
     }
 
@@ -190,7 +195,7 @@ extension IhomyUpdaterPlugin {
     }
 
     @objc func stageWeb(_ call: CAPPluginCall) {
-        guard let bytes = try? JSONSerialization.data(withJSONObject: call.options ?? [:]),
+        guard let bytes = try? JSONSerialization.data(withJSONObject: call.jsObjectRepresentation),
               let release = try? JSONDecoder().decode(IhomyWebRelease.self, from: bytes) else {
             call.reject("invalid-manifest")
             return
@@ -212,7 +217,7 @@ extension IhomyUpdaterPlugin {
 final class IhomyLockedWebView: CAPPlugin, CAPBridgedPlugin {
     let identifier = "IhomyLockedWebView"
     let jsName = "WebView"
-    let pluginMethods = ["setServerAssetPath", "setServerBasePath", "persistServerBasePath", "getServerBasePath"]
+    let pluginMethods: [CAPPluginMethod] = ["setServerAssetPath", "setServerBasePath", "persistServerBasePath", "getServerBasePath"]
         .map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     @objc func setServerAssetPath(_ call: CAPPluginCall) { call.reject("disabled") }
