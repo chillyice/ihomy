@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -159,6 +160,17 @@ class HomesteadQuestBoardTest {
         assertEquals(3, QuestBoard.progress(3, 1000), "3 次 ×1.1 向下取整");
         assertEquals(3, QuestBoard.progress(3, 0));
         assertEquals(0, QuestBoard.progress(0, 5000));
+    }
+
+    @Test
+    void sameWorkProgressFillsQuestsOneAfterAnother() {
+        assertArrayEquals(new int[]{2, 1}, QuestBoard.sequenceProgress(new int[]{2, 3}, new int[]{0, 0}, 3),
+                "先补满第一条,溢出的才轮到第二条");
+        assertArrayEquals(new int[]{0, 2}, QuestBoard.sequenceProgress(new int[]{2, 3}, new int[]{2, 1}, 4),
+                "已满的任务不再吃进度");
+        assertArrayEquals(new int[]{0, 0}, QuestBoard.sequenceProgress(new int[]{2, 3}, new int[]{2, 3}, 5),
+                "全满后进度作废");
+        assertArrayEquals(new int[]{1, 0}, QuestBoard.sequenceProgress(new int[]{2, 3}, new int[]{1, 0}, 1));
     }
 
     @Test

@@ -404,6 +404,23 @@ public final class QuestBoard {
         return (int) Math.min(Integer.MAX_VALUE, completions * bp / HomesteadConst.BP_BASE);
     }
 
+    /**
+     * 同一项工作的多条任务共用一份进度:按任务板显示顺序先补满前一条,溢出的才算给下一条。
+     * targets/progresses 按同一顺序给出,返回值每个下标是这一条本次应加的进度。
+     */
+    public static int[] sequenceProgress(int[] targets, int[] progresses, int credit) {
+        int size = targets == null || progresses == null ? 0 : Math.min(targets.length, progresses.length);
+        int[] adds = new int[size];
+        long remaining = Math.max(0L, credit);
+        for (int i = 0; i < size && remaining > 0; i++) {
+            int room = Math.max(0, targets[i] - Math.max(0, progresses[i]));
+            int add = (int) Math.min(room, remaining);
+            adds[i] = add;
+            remaining -= add;
+        }
+        return adds;
+    }
+
     /** 任务装备三件套奖励加成:穿满三格 +5%(只放大铜板与材料,凭证不变) */
     public static int rewardBp(QuestDef.QuestsFile quests, int pieces) {
         int base = HomesteadConst.BP_BASE;

@@ -3699,6 +3699,12 @@ public class HomesteadService {
     /** 任务凭证余额上限(与其它计数列同口径,防溢出) */
     private static final int MAX_TASK_TOKENS = 999_999;
 
+    /** 任务板显示顺序(与 questView 一致):先按生成轮次,再按行 id,最后按槽号 */
+    private static final Comparator<HomesteadQuestState> QUEST_BOARD_ORDER =
+            Comparator.comparingLong((HomesteadQuestState r) -> nz(r.getSpawnEpoch()))
+                    .thenComparingLong(r -> nz(r.getId()))
+                    .thenComparingInt(r -> nzInt(r.getSlot()));
+
     /** 任务板当前轮次(默认 6 小时一轮,内容不落库、同轮重算逐字段一致) */
     private int questSpawnHours(Profile profile, QuestDef.Board board) {
         return board.spawnSteps().get(Math.clamp(profile.upgrades.getOrDefault("SPAWN", 0), 0, board.spawnSteps().size() - 1));
@@ -4263,19 +4269,27 @@ public class HomesteadService {
      * 讨伐按胜场伤害 ×(1 + TASK_DAMAGE);交付类的进度看背包,不在这里累计。
      * 地区采集(ZONE_*)一次只抽一件产物:抽到任务目标的主产物才算一次,
      * 所以「柏树岗」扫到柏木同样累计「伐柏木」这类单采任务。
+     * 同一项工作同时挂着多条任务时必须一条接一条做:按任务板显示顺序先补满前一条,
+     * 溢出的进度才算给下一条,不再并行累计。
      */
     private void advanceQuests(Profile profile, ActionDef action, HomesteadEngine.SettleResult settle) {
         if (content.questContent() == null || settle == null || action == null) return;
         var buffs = QuestBoard.taskBonus(content, taskGearList(profile));
         Map<String, Long> zonePicks = settle.zonePicks();
-        for (HomesteadQuestState row : profile.quests) {
+        List<HomesteadQuestState> ordered = new ArrayList<>(profile.quests);
+        ordered.sort(QUEST_BOARD_ORDER);
+        Map<String, List<HomesteadQuestState>> groups = new LinkedHashMap<>();
+        Map<String, Integer> credits = new LinkedHashMap<>();
+        for (HomesteadQuestState row : ordered) {
             if (!QuestDef.STATE_ACTIVE.equals(questState(row)) && !QuestDef.STATE_QUEUED.equals(questState(row))) continue;
             if (QuestDef.TYPE_HUNT.equals(row.getType())) {
                 if (!action.code().equals(row.getActionCode())) continue;
-                int progress = QuestBoard.isDungeonBoss(action.code())
-                        ? (settle.wins() > 0 ? nzInt(row.getTarget()) : 0)
+                String key = "HUNT|" + row.getActionCode() + "|" + row.getTargetCode();
+                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(row);
+                int credit = QuestBoard.isDungeonBoss(action.code())
+                        ? (int) Math.min(Integer.MAX_VALUE, settle.wins())
                         : QuestBoard.damage(settle.wonDamage(), buffs[1]);
-                addQuestProgress(row, progress);
+                credits.merge(key, credit, Math::max);
                 continue;
             }
             if (!QuestDef.TYPE_PRACTICE.equals(row.getType()) && !QuestDef.TYPE_REFINE.equals(row.getType())) continue;
@@ -4289,7 +4303,44 @@ public class HomesteadService {
                 continue;
             }
             if (completions <= 0) continue;
-            addQuestProgress(row, QuestBoard.progress(completions, buffs[0]));
+            String key = "WORK|" + currentWorkCode(row.getActionCode());
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(row);
+            credits.merge(key, QuestBoard.progress(completions, buffs[0]), Math::max);
+        }
+        for (var entry : groups.entrySet()) {
+            int credit = credits.getOrDefault(entry.getKey(), 0);
+            if (entry.getKey().startsWith("HUNT|") && QuestBoard.isDungeonBoss(action.code())) {
+                advanceBossSequential(entry.getValue(), credit);
+            } else {
+                advanceSequential(entry.getValue(), credit);
+            }
+        }
+    }
+
+    /** 同一项工作的多条任务按任务板顺序依次灌进度:前一条做满才轮到下一条。 */
+    private void advanceSequential(List<HomesteadQuestState> rows, int credit) {
+        if (rows.isEmpty() || credit <= 0) return;
+        int[] targets = new int[rows.size()];
+        int[] progresses = new int[rows.size()];
+        for (int i = 0; i < rows.size(); i++) {
+            targets[i] = nzInt(rows.get(i).getTarget());
+            progresses[i] = nzInt(rows.get(i).getProgress());
+        }
+        int[] adds = QuestBoard.sequenceProgress(targets, progresses, credit);
+        for (int i = 0; i < rows.size(); i++) {
+            if (adds[i] > 0) addQuestProgress(rows.get(i), adds[i]);
+        }
+    }
+
+    /** 首领按胜场依次完成:一场胜利只完成第一条还没满的任务,多出的胜场再给下一条。 */
+    private void advanceBossSequential(List<HomesteadQuestState> rows, int wins) {
+        int remaining = wins;
+        for (HomesteadQuestState row : rows) {
+            if (remaining <= 0) break;
+            int room = Math.max(0, nzInt(row.getTarget()) - nzInt(row.getProgress()));
+            if (room <= 0) continue;
+            addQuestProgress(row, room);
+            remaining--;
         }
     }
 
@@ -4304,20 +4355,28 @@ public class HomesteadService {
         return best;
     }
 
-    /** 讨伐单按地图累计:一场副本结束后,把命中的怪物伤害记到对应地图的委托上 */
+    /** 讨伐单按地图累计:一场副本结束后,把命中的怪物伤害记到对应地图的委托上(同一怪物的多条委托依次推进) */
     private void advanceDungeonQuests(Profile profile, String mapCode, List<HomesteadCampaign.Wave> waves) {
         var buffs = QuestBoard.taskBonus(content, taskGearList(profile));
-        for (HomesteadQuestState row : profile.quests) {
+        List<HomesteadQuestState> ordered = new ArrayList<>(profile.quests);
+        ordered.sort(QUEST_BOARD_ORDER);
+        Map<String, List<HomesteadQuestState>> groups = new LinkedHashMap<>();
+        for (HomesteadQuestState row : ordered) {
             if ((!QuestDef.STATE_ACTIVE.equals(questState(row)) && !QuestDef.STATE_QUEUED.equals(questState(row)))
                     || !QuestDef.TYPE_HUNT.equals(row.getType())
                     || !mapCode.equals(row.getTargetCode())) continue;
-            long gained = 0;
+            groups.computeIfAbsent(String.valueOf(row.getActionCode()), k -> new ArrayList<>()).add(row);
+        }
+        for (var entry : groups.entrySet()) {
+            long damage = 0;
+            int bossWins = 0;
             for (var wave : waves) {
-                if (wave.result().won() && wave.monster().equals(row.getActionCode())) {
-                    gained += wave.boss() ? nzInt(row.getTarget()) : QuestBoard.damage(wave.result().damage(), buffs[1]);
-                }
+                if (!wave.result().won() || !entry.getKey().equals(wave.monster())) continue;
+                if (wave.boss()) bossWins++;
+                else damage += QuestBoard.damage(wave.result().damage(), buffs[1]);
             }
-            addQuestProgress(row, Math.clamp(gained, 0, Integer.MAX_VALUE));
+            advanceSequential(entry.getValue(), (int) Math.min(Integer.MAX_VALUE, damage));
+            advanceBossSequential(entry.getValue(), bossWins);
         }
     }
 

@@ -285,6 +285,37 @@ class HomesteadQuestFlowTest {
         return row;
     }
 
+    private HomesteadQuestState activePracticeRow(int slot, long spawnEpoch, String actionCode, int target) {
+        var row = idleRow(slot, spawnEpoch, 0);
+        row.setState(QuestDef.STATE_ACTIVE);
+        row.setType(QuestDef.TYPE_PRACTICE);
+        row.setActionCode(actionCode);
+        row.setTargetCode("WOOD");
+        row.setQuestCode("Q_PRACTICE_C");
+        row.setRarity(QuestBoard.RARITY_COMMON);
+        row.setTarget(target);
+        row.setProgress(0);
+        row.setHits(0);
+        row.setMinutes(30);
+        row.setCoins(10L);
+        row.setTokens(1);
+        row.setAcceptedAt(LocalDateTime.now());
+        return row;
+    }
+
+    @Test
+    void sameWorkQuestsAdvanceOneAfterAnother() {
+        long epoch = currentEpoch();
+        metaRow(epoch);
+        var first = activePracticeRow(0, epoch, "G2_WOOD_T1_A", 2);
+        var second = activePracticeRow(1, epoch, "G2_WOOD_T1_A", 3);
+        service.startAction(USER, 1L, "PICK_TWIG", 3, null);
+        player.setLastSettleAt(LocalDateTime.now().minusSeconds(10));
+        service.state(USER, 1L);
+        assertEquals(2, first.getProgress(), "先在第一条上做满");
+        assertEquals(1, second.getProgress(), "溢出的那一次才轮到第二条,不再两条一起涨");
+    }
+
     private HomesteadQuestState idleRow(int slot, long spawnEpoch, int nonce) {
         HomesteadQuestState row = new HomesteadQuestState();
         row.setUserId(USER);
