@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Ihomy.DesktopPet
 {
@@ -43,6 +44,8 @@ namespace Ihomy.DesktopPet
             Invalid("Name", p => p.Name = "  ");
             Invalid("Name", p => p.Name = "A\nB");
             Invalid("Name", p => p.Name = new string('A', Preferences.MaxNameLength + 1));
+            Invalid("Species", p => p.Species = -1);
+            Invalid("Species", p => p.Species = 2);
             Invalid("Size", p => p.Size = 79);
             Invalid("Speed", p => p.Speed = 101);
             Invalid("Coat", p => p.Coat = -1);
@@ -70,6 +73,7 @@ namespace Ihomy.DesktopPet
                 Check(Preferences.Load(file).Name == defaults.Name, "Missing file");
                 defaults.Save(file);
                 draft.Name = "麻薯🐾";
+                draft.Species = Preferences.CatSpecies;
                 draft.Coat = 3;
                 draft.Accessory = 1;
                 draft.Size = 200;
@@ -78,9 +82,13 @@ namespace Ihomy.DesktopPet
                 draft.Shortcuts = new[] { "/games", "/plan" };
                 draft.Save(file);
                 var loaded = Preferences.Load(file);
-                Check(loaded.Name == draft.Name && loaded.Coat == 3 && loaded.Accessory == 1
+                Check(loaded.Name == draft.Name && loaded.Species == Preferences.CatSpecies
+                    && loaded.Coat == 3 && loaded.Accessory == 1
                     && loaded.Size == 200 && loaded.Speed == 20 && !loaded.Roam
                     && loaded.Site == draft.Site && loaded.Shortcuts.SequenceEqual(draft.Shortcuts), "Settings round trip");
+                string legacy = Regex.Replace(File.ReadAllText(file), "\"Species\":\\d+,?", "");
+                File.WriteAllText(file, legacy);
+                Check(Preferences.Load(file).Species == Preferences.DogSpecies, "Legacy settings default to dog");
                 draft.Site = "file:///test";
                 try
                 {

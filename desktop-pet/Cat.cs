@@ -5,16 +5,8 @@ using System.Windows.Media;
 namespace Ihomy.DesktopPet
 {
     // One vector illustration shared by the transparent window and the editor.
-    internal sealed partial class Cat : FrameworkElement
+    internal sealed partial class Cat : PetView
     {
-        internal int Coat, Accessory;
-        internal double Time, Cycles, Rest;
-        internal bool Right = true, Walking, Lifted, Hello, Sleeping;
-        internal Heading View = Heading.Side;
-        internal PetMotion Motion;
-        internal double MotionProgress, GazeX, GazeY, WalkTime = 1;
-        internal bool Brisk;
-
         protected override void OnRender(DrawingContext dc)
         {
             // The raised paw pose is narrower than a walking cat. Keep the pointer

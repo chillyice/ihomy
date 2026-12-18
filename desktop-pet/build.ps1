@@ -48,6 +48,7 @@ foreach ($xaml in Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.xaml
     $options += "/resource:$($xaml.FullName),$($xaml.Name)"
 }
 $options += "/resource:$PSScriptRoot\tray.ico,tray.ico"
+$options += "/resource:$PSScriptRoot\tray-cat.ico,tray-cat.ico"
 
 $sources = @("$bin\Version.cs")
 $sources += (Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.cs').FullName

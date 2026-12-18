@@ -45,7 +45,12 @@ namespace Ihomy.DesktopPet
             new Shortcut("/games", "游戏", "Games")
         });
 
+        public const int DogSpecies = 0;
+        public const int CatSpecies = 1;
+
         [DataMember(IsRequired = true)] public string Name { get; set; }
+        // 旧版本配置没有该字段，缺省按小狗处理。
+        [DataMember] public int Species { get; set; }
         [DataMember(IsRequired = true)] public int Coat { get; set; }
         [DataMember(IsRequired = true)] public int Accessory { get; set; }
         [DataMember(IsRequired = true)] public int Size { get; set; }
@@ -58,7 +63,7 @@ namespace Ihomy.DesktopPet
         {
             return new Preferences
             {
-                Name = "团子", Size = 120, Speed = 50, Roam = true,
+                Name = "团子", Species = DogSpecies, Size = 120, Speed = 50, Roam = true,
                 Site = "https://ihomy.top",
                 Shortcuts = Catalog.Take(6).Select(item => item.Path).ToArray()
             };
@@ -90,6 +95,7 @@ namespace Ihomy.DesktopPet
         {
             error = null;
             if (string.IsNullOrWhiteSpace(Name) || Name.Length > MaxNameLength || Name.Any(char.IsControl)) error = "Name";
+            else if (Species < DogSpecies || Species > CatSpecies) error = "Species";
             else if (Coat < 0 || Coat > 3) error = "Coat";
             else if (Accessory < 0 || Accessory > 3) error = "Accessory";
             else if (Size < 80 || Size > 200) error = "Size";

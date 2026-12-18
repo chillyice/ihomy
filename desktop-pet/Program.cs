@@ -29,10 +29,16 @@ namespace Ihomy.DesktopPet
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 Ui.Theme();
                 var pet = new PetWindow(Preferences.Load());
-                using (var icon = LoadTrayIcon())
-                using (var tray = new Forms.NotifyIcon { Icon = icon, Text = "ihomy · " + Ui.T("桌面宠物", "Desktop pet") })
+                using (var dogIcon = LoadTrayIcon("tray.ico"))
+                using (var catIcon = LoadTrayIcon("tray-cat.ico"))
+                using (var tray = new Forms.NotifyIcon { Text = "ihomy · " + Ui.T("桌面宠物", "Desktop pet") })
                 using (var actions = new Forms.ContextMenuStrip())
                 {
+                    Action updateIcon = delegate {
+                        tray.Icon = pet.Species == Preferences.CatSpecies ? catIcon : dogIcon;
+                    };
+                    pet.SpeciesChanged = updateIcon;
+                    updateIcon();
                     actions.Items.Add(Ui.T("回到主屏", "Return to main screen"), null, delegate { pet.Recall(); });
                     actions.Items.Add(Ui.T("编辑宠物", "Edit pet"), null, delegate { pet.Edit(); });
                     actions.Items.Add(Ui.T("退出桌宠", "Quit pet"), null, delegate { pet.Close(); });
@@ -47,9 +53,9 @@ namespace Ihomy.DesktopPet
             }
         }
 
-        private static System.Drawing.Icon LoadTrayIcon()
+        private static System.Drawing.Icon LoadTrayIcon(string name)
         {
-            using (var stream = typeof(Program).Assembly.GetManifestResourceStream("tray.ico"))
+            using (var stream = typeof(Program).Assembly.GetManifestResourceStream(name))
             {
                 if (stream != null) return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
             }
@@ -61,7 +67,10 @@ namespace Ihomy.DesktopPet
     {
         private readonly Roaming path = new Roaming(new Random());
         private readonly Moods moods = new Moods(new Random());
-        private readonly Cat cat = new Cat();
+        private PetView pet;
+        private int species = Preferences.DogSpecies;
+        internal Action SpeciesChanged;
+        internal int Species { get { return species; } }
         private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private Preferences prefs;
@@ -93,7 +102,6 @@ namespace Ihomy.DesktopPet
             Topmost = true;
             ShowInTaskbar = ShowActivated = false;
             Cursor = Cursors.Hand;
-            Content = cat;
             Left = Top = 0;
             loggedIn = Session.Load();
             Apply(initial);
@@ -183,17 +191,17 @@ namespace Ihomy.DesktopPet
                 Left = path.Position.X;
                 Top = path.Position.Y;
             }
-            cat.Time += dt;
-            cat.Right = path.FacingRight;
-            cat.View = path.View;
-            cat.Walking = path.Walking && !busy;
-            cat.Cycles = path.Cycles;
-            cat.Brisk = path.Brisk;
-            cat.WalkTime = cat.Walking ? cat.WalkTime + dt : 0;
+            pet.Time += dt;
+            pet.Right = path.FacingRight;
+            pet.View = path.View;
+            pet.Walking = path.Walking && !busy;
+            pet.Cycles = path.Cycles;
+            pet.Brisk = path.Brisk;
+            pet.WalkTime = pet.Walking ? pet.WalkTime + dt : 0;
             // Even while parked, alternate between looking around and short naps.
-            cat.Rest = busy ? 0 : (prefs.Roam ? path.RestTime : path.RestTime % 16);
-            cat.Hello = menu != null || (IsMouseOver && !held && settings == null);
-            cat.Lifted = dragging;
+            pet.Rest = busy ? 0 : (prefs.Roam ? path.RestTime : path.RestTime % 16);
+            pet.Hello = menu != null || (IsMouseOver && !held && settings == null);
+            pet.Lifted = dragging;
 
             Point pointer = Pointer();
             Point center = new Point(Left + Width * .5, Top + Height * .5);
@@ -204,10 +212,10 @@ namespace Ihomy.DesktopPet
             gazeX += (targetX - gazeX) * ease;
             gazeY += (targetY - gazeY) * ease;
             gazeActive = Math.Abs(targetX - gazeX) > .04 || Math.Abs(targetY - gazeY) > .04;
-            cat.GazeX = gazeX;
-            cat.GazeY = gazeY;
+            pet.GazeX = gazeX;
+            pet.GazeY = gazeY;
 
-            bool seated = !cat.Walking && cat.Rest >= 2 && !busy;
+            bool seated = !pet.Walking && pet.Rest >= 2 && !busy;
             if (!pouncing && seated && moods.Motion != PetMotion.Stretch && !moods.Sleeping)
             {
                 double distance = (pointer - center).Length;
@@ -234,7 +242,7 @@ namespace Ihomy.DesktopPet
                 }
             }
 
-            moods.Update(dt, seated, busy, cat.Rest);
+            moods.Update(dt, seated, busy, pet.Rest);
             if (pouncing)
             {
                 if (moods.Motion == PetMotion.Pounce && !busy)
@@ -247,17 +255,17 @@ namespace Ihomy.DesktopPet
                 {
                     pouncing = false;
                     Place(new Point(Left, Top));
-                    cat.Rest = 0;
+                    pet.Rest = 0;
                 }
             }
-            cat.Sleeping = moods.Sleeping;
-            cat.Motion = moods.Motion;
-            cat.MotionProgress = moods.Progress;
-            cat.InvalidateVisual();
+            pet.Sleeping = moods.Sleeping;
+            pet.Motion = moods.Motion;
+            pet.MotionProgress = moods.Progress;
+            pet.InvalidateVisual();
             if (editor != null && SystemParameters.ClientAreaAnimation) editor.Animate(dt);
 
             // The stride and window share the same elapsed clock, even after a delayed tick.
-            int ms = cat.Walking || dragging || editor != null || cat.Hello || pouncing || gazeActive
+            int ms = pet.Walking || dragging || editor != null || pet.Hello || pouncing || gazeActive
                 || moods.Motion != PetMotion.None ? 32 : 85;
             if (timer.Interval.TotalMilliseconds != ms) timer.Interval = TimeSpan.FromMilliseconds(ms);
         }
@@ -466,9 +474,28 @@ namespace Ihomy.DesktopPet
         {
             prefs = p;
             Width = Height = p.Size;
-            cat.Coat = p.Coat;
-            cat.Accessory = p.Accessory;
-            System.Windows.Automation.AutomationProperties.SetName(cat, p.Name);
+            if (pet == null || p.Species != species)
+            {
+                PetView next;
+                if (p.Species == Preferences.CatSpecies)
+                {
+                    var cat = new Cat();
+                    next = cat;
+                }
+                else
+                {
+                    var dog = new Dog();
+                    next = dog;
+                }
+                if (pet != null) next.CopyStateFrom(pet);
+                species = p.Species;
+                pet = next;
+                Content = pet;
+                if (SpeciesChanged != null) SpeciesChanged();
+            }
+            pet.Coat = p.Coat;
+            pet.Accessory = p.Accessory;
+            System.Windows.Automation.AutomationProperties.SetName(pet, p.Name);
         }
 
         private bool Save(Preferences updated)

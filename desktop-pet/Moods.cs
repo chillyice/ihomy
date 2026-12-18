@@ -4,7 +4,7 @@ namespace Ihomy.DesktopPet
 {
     internal enum PetMotion { None, LookAround, EarFlick, Yawn, Groom, Knead, Stretch, Pounce }
 
-    // Picks the small things the cat does while it sits still. Walking, hovering,
+    // Picks the small things the pet does while it sits still. Walking, hovering,
     // dragging and menus arrive here as busy or unseated, so those states cancel
     // the current motion. All timing lives here and is covered by the unit tests.
     internal sealed class Moods
@@ -133,7 +133,7 @@ namespace Ihomy.DesktopPet
                     Progress = 0;
                 }
                 sleepTime += seconds;
-                // A long rest wakes into one stretch, then the cat sits awake.
+                // A long rest wakes into one stretch, then the pet sits awake.
                 if (sleepTime >= 3.8)
                 {
                     Sleeping = false;

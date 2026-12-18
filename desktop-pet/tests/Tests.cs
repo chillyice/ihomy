@@ -33,12 +33,12 @@ namespace Ihomy.DesktopPet
                 encoder.Save(stream);
         }
 
-        private static void RenderCats()
+        private static void RenderDogs()
         {
             var gallery = new UniformGrid { Columns = 4, Background = Brushes.OldLace };
             for (int i = 0; i < 16; ++i)
             {
-                gallery.Children.Add(new Cat {
+                gallery.Children.Add(new Dog {
                     Coat = i % 4, Accessory = i % 4, Time = .35 * i, Right = i % 4 < 2,
                     Walking = i >= 4, Cycles = i / 8.0, Rest = i == 2 ? 8 : 3, Sleeping = i == 2,
                     View = (Heading)Math.Max(0, i / 4 - 1), Lifted = i == 3, Hello = i == 1
@@ -52,25 +52,43 @@ namespace Ihomy.DesktopPet
             for (int i = 0; i < 16; ++i)
             {
                 int angle = i % 8;
-                angles.Children.Add(new Cat {
+                angles.Children.Add(new Dog {
                     Accessory = 3, View = headings[angle], Right = angle != 2 && angle != 4 && angle != 5,
                     Walking = i >= 8, Cycles = 0
                 });
             }
             Render(angles, "eight-directions", 1120, 1120);
-            foreach (var cat in angles.Children.OfType<Cat>().Skip(8))
-                CheckWalkCycle(cat.View, cat.Right);
+            foreach (var dog in angles.Children.OfType<Dog>().Skip(8))
+                CheckWalkCycle(dog.View, dog.Right);
         }
 
-        private static void CheckPose(Cat cat, string label)
+        private static void RenderCats()
+        {
+            var gallery = new UniformGrid { Columns = 4, Background = Brushes.OldLace };
+            for (int i = 0; i < 16; ++i)
+            {
+                gallery.Children.Add(new Cat {
+                    Coat = i % 4, Accessory = i % 4, Time = .35 * i, Right = i % 4 < 2,
+                    Walking = i >= 4, Cycles = i / 8.0, Rest = i == 2 ? 8 : 3, Sleeping = i == 2,
+                    View = (Heading)Math.Max(0, i / 4 - 1), Lifted = i == 3, Hello = i == 1
+                });
+            }
+            Render(gallery, "poses-cat", 800, 800);
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 }, "cat-yawn");
+            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 }, "cat-stretch");
+            CheckPose(new Cat { Rest = 8, Sleeping = true, Time = 1.1 }, "cat-sleep");
+            CheckPose(new Cat { Rest = 3, Hello = true, Time = .4 }, "cat-hello");
+        }
+
+        private static void CheckPose(PetView pet, string label)
         {
             const int size = 160;
-            cat.Measure(new Size(size, size));
-            cat.Arrange(new Rect(0, 0, size, size));
-            cat.InvalidateVisual();
-            cat.UpdateLayout();
+            pet.Measure(new Size(size, size));
+            pet.Arrange(new Rect(0, 0, size, size));
+            pet.InvalidateVisual();
+            pet.UpdateLayout();
             var target = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
-            target.Render(cat);
+            target.Render(pet);
             var pixels = new byte[size * size * 4];
             target.CopyPixels(pixels, 4 * size, 0);
             int visible = 0;
@@ -87,51 +105,51 @@ namespace Ihomy.DesktopPet
         private static void RenderMoods()
         {
             var poses = new[] {
-                new Cat { Rest = 3, Motion = PetMotion.LookAround, MotionProgress = .25, Time = .4 },
-                new Cat { Rest = 3, Motion = PetMotion.EarFlick, MotionProgress = .5, Time = .9 },
-                new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 },
-                new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 },
-                new Cat { Rest = 3, Motion = PetMotion.Knead, MotionProgress = .25, Time = .7 },
-                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .15, Time = .2 },
-                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 },
-                new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .88, Time = .35 },
-                new Cat { Rest = 8, Sleeping = true, Time = 1.1 },
-                new Cat { Rest = 8, Sleeping = true, Time = 4.2, Coat = 2, Accessory = 1 },
-                new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 },
-                new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .2, Time = .4, Coat = 1 },
-                new Cat { Rest = 3, GazeX = 1, GazeY = -.4, Time = .1, Accessory = 2 },
-                new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Coat = 2, Accessory = 1, Time = 2.1 },
-                new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Coat = 3, Accessory = 3, Time = 2.4 },
-                new Cat { Rest = 8, Sleeping = true, Coat = 3, Accessory = 2, Time = 2.8 }
+                new Dog { Rest = 3, Motion = PetMotion.LookAround, MotionProgress = .25, Time = .4 },
+                new Dog { Rest = 3, Motion = PetMotion.EarFlick, MotionProgress = .5, Time = .9 },
+                new Dog { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 },
+                new Dog { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 },
+                new Dog { Rest = 3, Motion = PetMotion.Knead, MotionProgress = .25, Time = .7 },
+                new Dog { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .15, Time = .2 },
+                new Dog { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 },
+                new Dog { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .88, Time = .35 },
+                new Dog { Rest = 8, Sleeping = true, Time = 1.1 },
+                new Dog { Rest = 8, Sleeping = true, Time = 4.2, Coat = 2, Accessory = 1 },
+                new Dog { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 },
+                new Dog { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .2, Time = .4, Coat = 1 },
+                new Dog { Rest = 3, GazeX = 1, GazeY = -.4, Time = .1, Accessory = 2 },
+                new Dog { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Coat = 2, Accessory = 1, Time = 2.1 },
+                new Dog { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Coat = 3, Accessory = 3, Time = 2.4 },
+                new Dog { Rest = 8, Sleeping = true, Coat = 3, Accessory = 2, Time = 2.8 }
             };
             var gallery = new UniformGrid { Columns = 4, Background = Brushes.OldLace };
-            foreach (var cat in poses) gallery.Children.Add(cat);
+            foreach (var dog in poses) gallery.Children.Add(dog);
             Render(gallery, "moods", 800, 800);
-            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 }, "yawn");
-            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 }, "groom");
-            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 }, "pounce");
-            CheckPose(new Cat { Rest = 8, Sleeping = true, Time = 1.1 }, "sleep");
-            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 }, "stretch");
-            CheckPose(new Cat { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .25, Time = .4, Coat = 3 }, "stretch-early");
+            CheckPose(new Dog { Rest = 3, Motion = PetMotion.Yawn, MotionProgress = .45, Time = 1.2 }, "yawn");
+            CheckPose(new Dog { Rest = 3, Motion = PetMotion.Groom, MotionProgress = .5, Time = 1.5 }, "groom");
+            CheckPose(new Dog { Rest = 3, Motion = PetMotion.Pounce, MotionProgress = .5, Time = .3 }, "pounce");
+            CheckPose(new Dog { Rest = 8, Sleeping = true, Time = 1.1 }, "sleep");
+            CheckPose(new Dog { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .5, Time = .8 }, "stretch");
+            CheckPose(new Dog { Rest = 3, Motion = PetMotion.Stretch, MotionProgress = .25, Time = .4, Coat = 3 }, "stretch-early");
         }
 
         private static void CheckWalkCycle(Heading view, bool right)
         {
             const int size = 120;
-            var cat = new Cat { Walking = true, View = view, Right = right };
-            cat.Measure(new Size(size, size));
-            cat.Arrange(new Rect(0, 0, size, size));
+            var dog = new Dog { Walking = true, View = view, Right = right };
+            dog.Measure(new Size(size, size));
+            dog.Arrange(new Rect(0, 0, size, size));
             var target = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             var pixels = new byte[size * size * 4];
             byte[] contact = null;
             for (int frame = 0; frame < 32; ++frame)
             {
-                cat.Cycles = frame / 32.0;
-                cat.Time = 1.44 * cat.Cycles;
-                cat.InvalidateVisual();
-                cat.UpdateLayout();
+                dog.Cycles = frame / 32.0;
+                dog.Time = 1.44 * dog.Cycles;
+                dog.InvalidateVisual();
+                dog.UpdateLayout();
                 target.Clear();
-                target.Render(cat);
+                target.Render(dog);
                 target.CopyPixels(pixels, 4 * size, 0);
                 int visible = 0;
                 for (int p = 0; p < size * size; ++p)
@@ -139,9 +157,9 @@ namespace Ihomy.DesktopPet
                     if (pixels[4 * p + 3] < 64) continue;
                     ++visible;
                     if (p % size == 0 || p % size == size - 1 || p < size || p >= size * (size - 1))
-                        throw new Exception("Clipped cat " + view + " at frame " + frame);
+                        throw new Exception("Clipped dog " + view + " at frame " + frame);
                 }
-                Check(visible > size * size / 10, "Missing walking cat");
+                Check(visible > size * size / 10, "Missing walking dog");
                 if (frame == 0) contact = (byte[])pixels.Clone();
                 if (frame == 7) Check(!pixels.SequenceEqual(contact), "Static walk " + view);
             }
@@ -155,7 +173,7 @@ namespace Ihomy.DesktopPet
                 for (int i = 0; i < 8; ++i)
                 {
                     double cycles = i / 8.0;
-                    gallery.Children.Add(new Cat {
+                    gallery.Children.Add(new Dog {
                         View = view, Right = true, Walking = true, Cycles = cycles,
                         Time = 1.44 * cycles, Accessory = 3
                     });
@@ -200,17 +218,27 @@ namespace Ihomy.DesktopPet
             Check(action == "login", "Login action");
             action = "";
 
-            var cat = Children<Cat>(editor.View).Single();
+            var dog = Children<Dog>(editor.View).Single();
             var seen = new HashSet<string>();
             for (int i = 0; i < 8; ++i)
             {
                 editor.Animate(3);
-                Check(cat.Walking && cat.Cycles > 0, "Editor animates the selected coat");
-                seen.Add(cat.View + ":" + cat.Right);
+                Check(dog.Walking && dog.Cycles > 0, "Editor animates the selected coat");
+                seen.Add(dog.View + ":" + dog.Right);
             }
             Check(seen.Count == 8, "Editor shows all eight directions");
             editor.Animate(3);
-            Check(!cat.Walking && cat.Rest >= 2, "Editor returns to the seated pose");
+            Check(!dog.Walking && dog.Rest >= 2, "Editor returns to the seated pose");
+
+            var species = Children<RadioButton>(editor.View)
+                .Where(b => AutomationProperties.GetName(b).StartsWith(Ui.T("物种", "Species"))).ToArray();
+            Check(species.Length == 2, "Editor shows species choices");
+            species[1].IsChecked = true;
+            var cat = Children<Cat>(editor.View).Single();
+            editor.Animate(3.5);
+            Check(cat.Walking && cat.Cycles > 0, "Editor previews the cat");
+            species[0].IsChecked = true;
+            dog = Children<Dog>(editor.View).Single();
 
             foreach (var item in Preferences.Catalog.Take(6))
             {
@@ -227,8 +255,8 @@ namespace Ihomy.DesktopPet
             Click(editor.View, Ui.T("保存", "Save"));
             Check(!closed && saved == null, "Reject empty name before closing");
             fields[0].Text = "可可";
-            Children<RadioButton>(editor.View).ElementAt(2).IsChecked = true;
-            Children<RadioButton>(editor.View).ElementAt(5).IsChecked = true;
+            Children<RadioButton>(editor.View).ElementAt(4).IsChecked = true;
+            Children<RadioButton>(editor.View).ElementAt(7).IsChecked = true;
             var sliders = Children<Slider>(editor.View).ToArray();
             sliders[0].Value = 175;
             sliders[1].Value = 75;
@@ -255,13 +283,16 @@ namespace Ihomy.DesktopPet
 
         private static void Icons()
         {
-            Check(Ui.WindowIcon() != null, "Cat window icon missing");
-            using (var stream = typeof(Ui).Assembly.GetManifestResourceStream("tray.ico"))
+            Check(Ui.WindowIcon() != null, "Window icon missing");
+            foreach (string name in new[] { "tray.ico", "tray-cat.ico" })
             {
-                Check(stream != null, "Tray icon resource missing");
-                if (stream == null) return;
-                using (var icon = new System.Drawing.Icon(stream, new System.Drawing.Size(16, 16)))
-                    Check(icon.Width == 16 && icon.Height == 16, "Tray icon size");
+                using (var stream = typeof(Ui).Assembly.GetManifestResourceStream(name))
+                {
+                    Check(stream != null, name + " resource missing");
+                    if (stream == null) continue;
+                    using (var icon = new System.Drawing.Icon(stream, new System.Drawing.Size(16, 16)))
+                        Check(icon.Width == 16 && icon.Height == 16, name + " size");
+                }
             }
         }
 
@@ -286,6 +317,7 @@ namespace Ihomy.DesktopPet
             var host = new PetWindow(Preferences.Defaults());
             new WindowInteropHelper(host).EnsureHandle();
             Check(host.Topmost && host.AllowsTransparency && !host.ShowInTaskbar, "Overlay window");
+            Check(host.Species == Preferences.DogSpecies && host.Content is Dog, "Default pet is a dog");
             var areas = System.Windows.Forms.Screen.AllScreens.Select(s => s.WorkingArea)
                 .Select(r => new Rect(r.Left, r.Top, r.Width, r.Height)).ToList();
             Console.WriteLine("Work areas: " + string.Join(" / ", areas));
@@ -303,6 +335,12 @@ namespace Ihomy.DesktopPet
                 }
             }
             host.Close();
+            var catPrefs = Preferences.Defaults();
+            catPrefs.Species = Preferences.CatSpecies;
+            var catHost = new PetWindow(catPrefs);
+            new WindowInteropHelper(catHost).EnsureHandle();
+            Check(catHost.Species == Preferences.CatSpecies && catHost.Content is Cat, "Pet window selects the cat");
+            catHost.Close();
         }
 
         [STAThread]
@@ -316,6 +354,7 @@ namespace Ihomy.DesktopPet
                 Icons();
                 PageBounds();
                 PreferencesTests.Run();
+                RenderDogs();
                 RenderCats();
                 RenderWalkCycle();
                 RenderMoods();

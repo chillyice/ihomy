@@ -18,7 +18,9 @@ namespace Ihomy.DesktopPet
         private readonly TextBox name = new TextBox { MaxLength = Preferences.MaxNameLength };
         private readonly TextBlock count = Ui.Text("", 13, "Dim");
         private readonly TextBlock error = Ui.Text("", 12, "Alert");
-        private readonly Cat preview = new Cat { Rest = 3 };
+        private PetView preview;
+        private Grid stage;
+        private RadioButton coatFirst;
         private static readonly Heading[] Views = {
             Heading.Side, Heading.Away, Heading.Back, Heading.Away,
             Heading.Side, Heading.Toward, Heading.Front, Heading.Toward
@@ -60,7 +62,7 @@ namespace Ihomy.DesktopPet
         {
             var backdrop = (Grid)Ui.Resource("Backdrop.xaml");
             backdrop.Margin = new Thickness(0, 0, 17, 0);
-            ((Grid)backdrop.FindName("Stage")).Children.Add(preview);
+            stage = (Grid)backdrop.FindName("Stage");
             var fields = new StackPanel();
             string label = Ui.T("名字", "Name");
             fields.Children.Add(Ui.Text(label, 13, "Dim"));
@@ -68,7 +70,8 @@ namespace Ihomy.DesktopPet
             AutomationProperties.SetName(name, label);
             name.Margin = new Thickness(0, 4, 0, 0);
             fields.Children.Add(name);
-            fields.Children.Add(Choices(Ui.T("毛色", "Coat"), new[] { Ui.T("橘糖", "Ginger"), Ui.T("雾蓝", "Blue"),
+            fields.Children.Add(SpeciesChoices());
+            fields.Children.Add(Choices(Ui.T("毛色", "Coat"), new[] { Ui.T("焦糖", "Caramel"), Ui.T("雾蓝", "Blue"),
                 Ui.T("奶油", "Cream"), Ui.T("夜色", "Midnight") }, draft.Coat, true));
             fields.Children.Add(Choices(Ui.T("配饰", "Accessory"), new[] { Ui.T("铃铛", "Bell"), Ui.T("蝴蝶结", "Bow"),
                 Ui.T("小芽", "Leaf"), Ui.T("无", "None") }, draft.Accessory, false));
@@ -77,6 +80,30 @@ namespace Ihomy.DesktopPet
             row.Children.Add(backdrop);
             row.Children.Add(fields);
             return row;
+        }
+
+        private StackPanel SpeciesChoices()
+        {
+            var group = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            string title = Ui.T("物种", "Species");
+            group.Children.Add(Ui.Text(title, 13, "Dim"));
+            var choices = new UniformGrid { Columns = 2, Margin = new Thickness(-2, 4, -2, 0) };
+            string[] options = { Ui.T("小狗", "Dog"), Ui.T("小猫", "Cat") };
+            for (int i = 0; i < options.Length; i++)
+            {
+                int choice = i;
+                var button = new RadioButton { GroupName = "Species", IsChecked = draft.Species == i,
+                    Margin = new Thickness(2, 0, 2, 0), Height = 33, Padding = new Thickness(0),
+                    Background = Ui.ColorOf("Pad"), Content = options[i] };
+                AutomationProperties.SetName(button, title + " " + options[i]);
+                button.Checked += delegate {
+                    draft.Species = choice;
+                    UpdatePreview();
+                };
+                choices.Children.Add(button);
+            }
+            group.Children.Add(choices);
+            return group;
         }
 
         private StackPanel Choices(string title, string[] options, int index, bool fur)
@@ -95,6 +122,7 @@ namespace Ihomy.DesktopPet
                 if (fur)
                 {
                     button.ToolTip = options[i];
+                    if (i == 0) coatFirst = button;
                     button.Content = new Ellipse { Width = 21, Height = 21, Stroke = Ui.ColorOf("Line"),
                         Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i])) };
                 }
@@ -111,6 +139,26 @@ namespace Ihomy.DesktopPet
 
         private void UpdatePreview()
         {
+            bool cat = draft.Species == Preferences.CatSpecies;
+            if (preview == null || (preview is Cat) != cat)
+            {
+                PetView next;
+                if (cat)
+                {
+                    var kitten = new Cat { Rest = 3 };
+                    next = kitten;
+                }
+                else
+                {
+                    var puppy = new Dog { Rest = 3 };
+                    next = puppy;
+                }
+                if (preview != null && stage != null) stage.Children.Remove(preview);
+                preview = next;
+                if (stage != null) stage.Children.Add(preview);
+            }
+            if (coatFirst != null)
+                coatFirst.ToolTip = cat ? Ui.T("橘糖", "Ginger") : Ui.T("焦糖", "Caramel");
             preview.Coat = draft.Coat;
             preview.Accessory = draft.Accessory;
             preview.Height = preview.Width = 58 + draft.Size * .47;
