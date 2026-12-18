@@ -1777,7 +1777,6 @@ export default {
       },
       title: '瓦舍炊烟',
       backToSite: '返回 ihomy',
-      activityDetails: '进度详情',
       village: {
         map: '我的小院',
         choose: '选件活儿',
@@ -2567,7 +2566,7 @@ export default {
       materialsAuto: '材料不够了：补上材料就会自己接着做。',
       runs: {
         batch: '本批还剩 {n} 次',
-        material: '材料只够 {n} 次',
+        material: '剩余 {n} 次',
       },
       actionLocked: '要 {n} 级',
       actionBuilding: '要{name} Lv.{n}',
@@ -2581,7 +2580,6 @@ export default {
       queue: {
         title: '动作队列',
         workTitle: '工作队列 · {n}',
-        upNext: '接下来 {n} 项',
         slots: '{n}/{max} 格',
         expand: '加一格 · {n} 铜板',
         expandMax: '队列已经到 {n} 格上限',
@@ -2618,7 +2616,6 @@ export default {
         coinsCost: '{n} 铜板',
         queueBuy: '扩容一格',
       },
-      workBuffs: '当前增益',
       buffs: '料理加成',
       buffNone: '没有生效中的加成',
       buffText: '{kind} +{p}% · 每份 {m} 分钟',

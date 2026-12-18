@@ -1819,7 +1819,6 @@ export default {
       },
       title: 'Hearthside Village',
       backToSite: 'Back to ihomy',
-      activityDetails: 'Activity details',
       village: {
         map: 'My homestead',
         choose: 'Choose an activity',
@@ -2632,7 +2631,7 @@ export default {
       materialsAuto: 'Out of materials; it resumes by itself once you have more.',
       runs: {
         batch: '{n} left this batch',
-        material: 'materials cover {n}',
+        material: '{n} runs left',
       },
       actionLocked: 'Needs Lv.{n}',
       actionBuilding: 'Needs {name} Lv.{n}',
@@ -2646,7 +2645,6 @@ export default {
       queue: {
         title: 'Action queue',
         workTitle: 'Work queue · {n}',
-        upNext: 'Up next · {n}',
         slots: '{n}/{max} slots',
         expand: 'Add slot · {n} coins',
         expandMax: 'Queue is at its {n}-slot limit',
@@ -2683,7 +2681,6 @@ export default {
         coinsCost: '{n} coins',
         queueBuy: 'Add a slot',
       },
-      workBuffs: 'Active buffs',
       buffs: 'Food buffs',
       buffNone: 'No buffs active',
       buffText: '{kind} +{p}% · {m} min per serving',

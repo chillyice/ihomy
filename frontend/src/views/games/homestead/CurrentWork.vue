@@ -27,27 +27,58 @@
               : $t('games.homestead.queue.endless')
           }}</span>
         </button>
-        <div class="hs-now-gains" :class="{ 'is-empty': !workGains.length }" role="status" aria-live="polite">
-          <span
-            v-for="gain in workGains"
-            :key="gain.code + ':' + gain.id + ':' + gain.qty"
-            class="work-gain"
-            :style="{ animationDuration: gain.duration + 'ms' }"
-            :title="gain.name"
-          >
-            <MaterialIcon :code="gain.code" />
-            <span class="gain-name">{{ gain.name }}</span>
-            <b>×{{ gain.qty }}</b>
-          </span>
+        <div class="hs-now-meta">
+          <div v-if="buffIcons.length" class="hs-now-buffs" @mouseleave="clearHover">
+            <div class="hs-buff-row">
+              <button
+                v-for="buff in buffIcons"
+                :key="buff.key"
+                type="button"
+                class="hs-buff-icon"
+                :class="{ 'is-open': activeBuff?.key === buff.key }"
+                :aria-label="buff.label"
+                :aria-expanded="activeBuff?.key === buff.key"
+                :aria-controls="'hs-buff-popover-' + buff.key"
+                @pointerenter="hoverBuff(buff.key, $event)"
+                @click.stop="toggleBuff(buff.key)"
+                @keydown.esc="closeBuff(buff.key)"
+              >
+                <span aria-hidden="true">{{ buff.icon }}</span>
+              </button>
+            </div>
+            <div
+              v-if="activeBuff"
+              :id="'hs-buff-popover-' + activeBuff.key"
+              class="hs-buff-popover"
+              role="dialog"
+              :aria-label="activeBuff.label"
+            >
+              <b class="hs-buff-popover-title">
+                {{ activeBuff.label }}
+                <template v-if="activeBuff.value > 0"> +{{ bpToPercent(activeBuff.value) }}%</template>
+              </b>
+              <span v-for="(entry, index) in activeBuff.providers" :key="index" class="hs-buff-provider">
+                <span>{{ providerText(entry) }}</span>
+                <em v-if="entry.guaranteed">{{ $t('games.homestead.buffKind.RARE_GUARANTEE') }}</em>
+                <em v-else>+{{ bpToPercent(entry.value) }}%</em>
+              </span>
+            </div>
+          </div>
+          <div class="hs-now-gains" :class="{ 'is-empty': !workGains.length }" role="status" aria-live="polite">
+            <span
+              v-for="gain in workGains"
+              :key="gain.code + ':' + gain.id + ':' + gain.qty"
+              class="work-gain"
+              :style="{ animationDuration: gain.duration + 'ms' }"
+              :title="gain.name"
+            >
+              <MaterialIcon :code="gain.code" />
+              <span class="gain-name">{{ gain.name }}</span>
+              <b>×{{ gain.qty }}</b>
+            </span>
+          </div>
         </div>
       </div>
-      <button v-if="queuePending?.length" type="button" class="hs-now-queue-chip" @click="showDetails">
-        <span class="queue-chip-long">{{ $t('games.homestead.queue.upNext', { n: queuePending.length }) }}</span>
-        <span class="queue-chip-short">+{{ queuePending.length }}</span>
-      </button>
-      <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
-        {{ $t('games.homestead.stop') }}
-      </el-button>
       <span v-if="latestUpgrade" class="hs-now-run latest-result" :class="{ 'is-fail': !latestUpgrade.ok }">
         {{ serviceRunText(latestUpgrade, serviceKind) }}
       </span>
@@ -62,20 +93,17 @@
         <span class="rush-long">{{ $t('games.homestead.serviceJob.rush', { name: rushTicket.name, n: rushTicket.qty }) }}</span>
         <span class="rush-short">{{ $t('games.homestead.serviceJob.rushShort') }}</span>
       </el-button>
-      <el-button v-if="!receiptOnly" size="small" round @click="showDetails">
-        {{ $t('games.homestead.activityDetails') }}
+      <button v-if="queuePending?.length" type="button" class="hs-now-queue-chip" @click="showDetails">
+        <span class="queue-chip-label">{{ $t('games.homestead.queue.workTitle', { n: queuePending.length }) }}</span>
+      </button>
+      <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
+        {{ $t('games.homestead.stop') }}
       </el-button>
     </div>
     <WorkProgress v-if="currentAction || serviceJob" :timer="currentTimer" :label="$t('games.homestead.village.progress')" />
-    <ActionDialog
-      v-model="details"
-      :title="currentAction ? pickName(currentAction, locale) : serviceTargetName || $t('games.homestead.current')"
-    >
+    <ActionDialog v-model="details" :title="$t('games.homestead.queue.workTitle', { n: queuePending?.length || 0 })">
       <div class="hs-work-detail">
         <div v-if="queuePending?.length" class="hs-now-queue">
-          <div class="hs-now-queue-head">
-            <span class="hs-now-queue-label">{{ $t('games.homestead.queue.upNext', { n: queuePending.length }) }}</span>
-          </div>
           <span v-for="(item, index) in queuePending" :key="item.index ?? index" class="hs-now-queue-item">
             <b>{{ item.name }}</b>
             <em>{{
@@ -123,41 +151,6 @@
             </span>
           </span>
         </div>
-        <div v-if="currentAction || serviceJob" class="hs-work-detail-actions">
-          <el-button size="small" round :disabled="busy" @click="stopAction">
-            {{ $t('games.homestead.stop') }}
-          </el-button>
-        </div>
-        <section v-if="buffIcons.length" class="hs-work-buffs">
-          <span class="hs-buffs-label">{{ $t('games.homestead.workBuffs') }}</span>
-          <div class="hs-buff-icons">
-            <button
-              v-for="buff in buffIcons"
-              :key="buff.key"
-              type="button"
-              class="hs-buff-icon"
-              :class="{ 'is-open': openBuff === buff.key }"
-              :title="buff.label"
-              :aria-label="buff.label"
-              :aria-pressed="openBuff === buff.key"
-              @click="toggleBuff(buff.key)"
-            >
-              <span aria-hidden="true">{{ buff.icon }}</span>
-              <small v-if="buff.value > 0">+{{ bpToPercent(buff.value) }}%</small>
-            </button>
-          </div>
-          <div v-if="activeBuff" class="hs-buff-popover" role="dialog" :aria-label="activeBuff.label">
-            <b class="hs-buff-popover-title">
-              {{ activeBuff.label }}
-              <template v-if="activeBuff.value > 0"> +{{ bpToPercent(activeBuff.value) }}%</template>
-            </b>
-            <span v-for="(entry, index) in activeBuff.providers" :key="index" class="hs-buff-provider">
-              <span>{{ entry.names.join(' · ') }}</span>
-              <em v-if="entry.guaranteed">{{ $t('games.homestead.buffKind.RARE_GUARANTEE') }}</em>
-              <em v-else>+{{ bpToPercent(entry.value) }}%</em>
-            </span>
-          </div>
-        </section>
       </div>
     </ActionDialog>
   </header>
@@ -225,7 +218,7 @@ function rowIndex(item, index) {
   return Number.isFinite(value) ? value : index
 }
 function showDetails() {
-  openBuff.value = ''
+  closeBuff()
   details.value = true
 }
 
@@ -311,10 +304,12 @@ const essenceForAction = computed(() => {
 const statKeys = computed(() => {
   const action = props.currentAction
   if (!action) return []
-  const keys = ['speedBp', 'xpBp', 'yieldBp']
+  const keys = ['speedBp']
+  if (Number(action.xp) > 0) keys.push('xpBp')
+  if (props.currentSkillKind === 'GATHER') keys.push('yieldBp')
   if (rareItemsForAction.value.length) keys.push('rareBp')
   if (essenceForAction.value) keys.push('essenceBp')
-  keys.push('efficiencyBp')
+  if (!action.battle) keys.push('efficiencyBp')
   if ((action.inputs || []).length) keys.push('saveBp')
   if (action.battle) keys.push('powerBp', 'taskSpeedBp', 'taskDamageBp')
   return keys
@@ -328,6 +323,14 @@ function buffMatchesTarget(buff) {
   return false
 }
 const guaranteeBuffs = computed(() => (props.buffs || []).filter((buff) => buff.kind === 'RARE_GUARANTEE' && buffMatchesTarget(buff)))
+function sourceLabel(source) {
+  const key = 'games.homestead.preparation.' + source
+  return te(key) ? t(key) : ''
+}
+function providerText(entry) {
+  const names = entry.names.join(' · ')
+  return entry.label && entry.label !== names ? `${entry.label} · ${names}` : names
+}
 function providerNamesFor(source, stat) {
   if (source === 'BUFF') {
     const kind = STAT_KIND[stat]
@@ -353,10 +356,15 @@ const buffIcons = computed(() => {
       const value = Number(stats?.[stat]) || 0
       if (!(value > 0)) continue
       total += value
-      providers.push({ names: providerNamesFor(source, stat), value, guaranteed: false })
+      providers.push({ label: sourceLabel(source), names: providerNamesFor(source, stat), value, guaranteed: false })
     }
     if (stat === 'rareBp' && guaranteeBuffs.value.length) {
-      providers.push({ names: guaranteeBuffs.value.map((buff) => buff.name).filter(Boolean), value: 0, guaranteed: true })
+      providers.push({
+        label: sourceLabel('BUFF'),
+        names: guaranteeBuffs.value.map((buff) => buff.name).filter(Boolean),
+        value: 0,
+        guaranteed: true,
+      })
     }
     if (total <= 0 && !providers.length) continue
     icons.push({
@@ -369,18 +377,38 @@ const buffIcons = computed(() => {
   }
   return icons
 })
+// 鼠标悬停即时展示来源,触屏点击固定展开;移动端不把 pointerenter 当成悬停。
 const openBuff = ref('')
-const activeBuff = computed(() => buffIcons.value.find((buff) => buff.key === openBuff.value) || null)
+const hoverBuffKey = ref('')
+const activeBuffKey = computed(() => hoverBuffKey.value || openBuff.value)
+const activeBuff = computed(() => buffIcons.value.find((buff) => buff.key === activeBuffKey.value) || null)
+function hoverBuff(key, event) {
+  if (event?.pointerType && event.pointerType !== 'mouse') return
+  hoverBuffKey.value = key
+}
+function clearHover() {
+  hoverBuffKey.value = ''
+}
 function toggleBuff(key) {
   openBuff.value = openBuff.value === key ? '' : key
 }
+function closeBuff(key = '') {
+  if (!key || hoverBuffKey.value === key) hoverBuffKey.value = ''
+  if (!key || openBuff.value === key) openBuff.value = ''
+}
 watch(buffIcons, (icons) => {
-  if (openBuff.value && !icons.some((buff) => buff.key === openBuff.value)) openBuff.value = ''
+  if (activeBuffKey.value && !icons.some((buff) => buff.key === activeBuffKey.value)) closeBuff()
 })
 watch(
   () => props.currentAction?.code,
   () => {
-    openBuff.value = ''
+    closeBuff()
+  },
+)
+watch(
+  () => props.queuePending?.length || 0,
+  (length) => {
+    if (!length) details.value = false
   },
 )
 </script>
@@ -433,9 +461,83 @@ watch(
   min-height: 30px;
   flex: none;
 }
+/* 当前增益图标与收获槽共用一行，不额外撑高工作栏。 */
+.hs-now-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+}
+.hs-now-buffs {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.hs-buff-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.hs-buff-row::-webkit-scrollbar {
+  display: none;
+}
+.hs-buff-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: rgba(var(--color-card-rgb), 0.7);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.hs-buff-icon.is-open,
+.hs-buff-icon:hover {
+  border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 12%, var(--color-card));
+}
+.hs-buff-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 72px));
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card);
+  box-shadow: 0 4px 14px rgba(var(--color-brand-rgb), 0.16);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: normal;
+}
+/* 透明桥接条盖住图标行与气泡之间的 4px 空隙，鼠标移进气泡查看来源时不会先触发容器 mouseleave。 */
+.hs-buff-popover::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 0;
+  left: 0;
+  height: 5px;
+}
 /* 获取的物品占固定高度槽位并排展示，出现和消失都不改变工作栏与页面高度。 */
 .hs-now-gains {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: nowrap;
   align-items: center;
   gap: 4px 6px;
@@ -502,9 +604,6 @@ watch(
 .hs-now-queue-chip:hover {
   border-color: var(--gs-accent);
 }
-.queue-chip-short {
-  display: none;
-}
 .current-work .latest-result {
   max-width: 32%;
   overflow: hidden;
@@ -514,7 +613,7 @@ watch(
 .current-work .rush-short {
   display: none;
 }
-/* 进度详情:队列和收工紧跟工作标题，空出来的位置放当前工作真实生效的增益图标。 */
+/* 工作队列弹窗:工作栏已经直接展示增益与收工，这里只做队列排布。 */
 .hs-work-detail {
   display: flex;
   flex-direction: column;
@@ -528,11 +627,6 @@ watch(
   border-top: 0;
   font-size: 12px;
 }
-.hs-now-queue-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 .hs-work-detail .hs-now-queue-item {
   display: flex;
   align-items: center;
@@ -543,67 +637,6 @@ watch(
 }
 .hs-work-detail .hs-now-queue-ops {
   margin-left: auto;
-}
-.hs-work-detail-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.hs-work-detail-actions .el-button {
-  margin: 0;
-}
-.hs-work-buffs {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-  padding-top: 9px;
-  border-top: 1px dashed var(--color-border);
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-}
-.hs-buff-icons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.hs-buff-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: rgba(var(--color-card-rgb), 0.7);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.hs-buff-icon small {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--gs-accent);
-  font-variant-numeric: tabular-nums;
-}
-.hs-buff-icon.is-open,
-.hs-buff-icon:hover {
-  border-color: var(--gs-accent);
-  background: color-mix(in srgb, var(--gs-accent) 12%, var(--color-card));
-}
-.hs-buff-popover {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-self: stretch;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-card);
-  box-shadow: 0 4px 14px rgba(var(--color-brand-rgb), 0.16);
-  color: var(--color-text-secondary);
 }
 .hs-buff-popover-title {
   color: var(--color-text);
@@ -649,12 +682,6 @@ watch(
   }
   .current-work .work-progress {
     height: 5px;
-  }
-  .queue-chip-long {
-    display: none;
-  }
-  .queue-chip-short {
-    display: inline;
   }
 }
 @media (max-width: 400px) {
