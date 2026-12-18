@@ -10,7 +10,6 @@
       <div class="section-label">{{ connectTitle }}</div>
 
       <template v-if="entryKind === HEALTH_ENTRY.ANDROID_APP">
-        <div class="share-tip">{{ $t('settings.health.connectHcHint') }}</div>
         <div v-if="native.provider" class="share-tip">
           {{
             $t('settings.health.androidSource', {
@@ -31,10 +30,7 @@
           </div>
 
           <div class="privacy-row">
-            <div class="privacy-text">
-              <div class="row-title">{{ $t('settings.health.androidAuto') }}</div>
-              <div class="share-tip">{{ $t('settings.health.androidAutoHint') }}</div>
-            </div>
+            <div class="row-title">{{ $t('settings.health.androidAuto') }}</div>
             <el-switch v-model="autoSync" :loading="savingAuto" @change="onAutoSyncChange" />
           </div>
 
@@ -53,7 +49,6 @@
       </template>
 
       <div v-else-if="entryKind === HEALTH_ENTRY.ANDROID_WEB" class="connect-row">
-        <span class="share-tip">{{ $t('settings.health.connectAndroidWeb') }}</span>
         <router-link to="/app">
           <el-button size="small" type="primary" plain>{{ $t('settings.health.appDownload') }}</el-button>
         </router-link>
@@ -62,7 +57,6 @@
       <template v-else>
         <AppleHealthSync v-if="appleApp" :key="appleOwnerId" :tokens="tokens" @changed="load" />
         <div class="connect-row">
-          <span class="share-tip">{{ $t('settings.health.connectAppleHint') }}</span>
           <el-button size="small" type="primary" plain @click="openShortcutImport">{{
             $t('settings.health.connectAppleAction')
           }}</el-button>
@@ -74,7 +68,6 @@
     <!-- ② 同步:通用关联方式(上报令牌),iOS 快捷指令也从这里取令牌 -->
     <div class="card settings-card health-sync" v-loading="loading">
       <div class="section-label">{{ $t('settings.health.syncTitle') }}</div>
-      <div class="share-tip">{{ $t('settings.health.syncHint') }}</div>
 
       <div class="health-endpoint">
         <span class="endpoint-label">{{ $t('settings.health.endpoint') }}</span>
@@ -146,18 +139,12 @@
       <div class="section-label">{{ $t('settings.health.privacyTitle') }}</div>
 
       <div class="privacy-row">
-        <div class="privacy-text">
-          <div class="row-title">{{ $t('settings.health.reproductive') }}</div>
-          <div class="share-tip">{{ $t('settings.health.reproductiveHint') }}</div>
-        </div>
+        <div class="row-title">{{ $t('settings.health.reproductive') }}</div>
         <el-switch v-model="reproductive" :loading="savingConsent" @change="onConsentChange" />
       </div>
 
       <div class="privacy-row">
-        <div class="privacy-text">
-          <div class="row-title">{{ $t('settings.health.clearTitle') }}</div>
-          <div class="share-tip">{{ $t('settings.health.clearHint') }}</div>
-        </div>
+        <div class="row-title">{{ $t('settings.health.clearTitle') }}</div>
         <div class="clear-row">
           <el-select v-model="clearSource" class="clear-select">
             <el-option v-for="s in SOURCES" :key="s.value" :label="$t(s.labelKey)" :value="s.value" />
@@ -167,10 +154,7 @@
       </div>
 
       <div class="privacy-row">
-        <div class="privacy-text">
-          <div class="row-title">{{ $t('settings.health.viewLog') }}</div>
-          <div class="share-tip">{{ $t('settings.health.viewLogHint') }}</div>
-        </div>
+        <div class="row-title">{{ $t('settings.health.viewLog') }}</div>
         <el-button size="small" :loading="loadingViewLog" @click="loadViewLog">{{ $t('settings.health.viewLogShow') }}</el-button>
       </div>
 

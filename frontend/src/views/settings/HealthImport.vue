@@ -6,14 +6,13 @@
 <template>
   <div ref="rootRef" class="card settings-card health-import" v-loading="phase === 'parse'">
     <div class="section-label">{{ $t('settings.health.importTitle') }}</div>
-    <div class="share-tip">{{ $t('settings.health.importHint') }}</div>
 
     <div class="import-row">
       <el-button type="primary" :disabled="busy" @click="fileInput?.click()">
         <el-icon><UploadFilled /></el-icon>
         <span>{{ $t('settings.health.importPick') }}</span>
       </el-button>
-      <span class="import-file">{{ fileName || $t('settings.health.importNoFile') }}</span>
+      <span v-if="fileName" class="import-file">{{ fileName }}</span>
       <input ref="fileInput" type="file" accept=".zip,.xml" hidden @change="onFile" />
     </div>
 
@@ -33,7 +32,6 @@
           $t('settings.health.importWorkouts', { count: plan.workoutRows })
         }}</el-tag>
       </div>
-      <div class="share-tip">{{ $t('settings.health.importPlanHint') }}</div>
     </template>
 
     <div v-if="phase === 'send'" class="import-progress">
@@ -62,8 +60,6 @@
       </router-link>
     </div>
 
-    <div class="share-tip retention-tip">{{ $t('settings.health.importRetention') }}</div>
-
     <!-- 第二种办法:快捷指令自动上报(仅 iOS;默认收起,桌面看不到) -->
     <template v-if="showShortcut">
       <div class="import-divider" />
@@ -72,14 +68,11 @@
         <el-icon class="toggle-icon" :class="{ open: shortcutOpen }"><ArrowDown /></el-icon>
       </button>
       <div class="shortcut-import-row">
-        <div class="share-tip">
-          {{ $t('settings.health.importShortcutHint') }}
-          <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
-        </div>
         <el-button type="primary" tag="a" :href="shortcutImportUrl">
           <el-icon><Download /></el-icon>
           <span>{{ $t('settings.health.tplFileImport') }}</span>
         </el-button>
+        <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
       </div>
 
       <div v-show="shortcutOpen" class="method-body">
@@ -325,9 +318,6 @@ defineExpose({ openShortcut })
   font-size: 12.5px;
   color: var(--color-text-secondary);
 }
-.retention-tip {
-  margin-top: 6px;
-}
 .import-divider {
   margin: 16px 0 12px;
   border-top: 1px solid var(--color-border);
@@ -355,10 +345,7 @@ defineExpose({ openShortcut })
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-}
-.shortcut-import-row > .share-tip {
-  flex: 1;
-  min-width: 220px;
+  margin-top: 8px;
 }
 .method-body {
   margin-top: 6px;

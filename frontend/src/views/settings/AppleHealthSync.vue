@@ -3,7 +3,6 @@
     <div v-if="action === 'init'" class="hint">{{ $t('common.loading') }}</div>
     <template v-else>
       <template v-if="state.available">
-        <div class="hint">{{ $t('settings.health.appleScope') }}</div>
         <div class="actions">
           <el-button :type="last.requested ? 'default' : 'primary'" :loading="action === 'access'" :disabled="!!action" @click="authorize">
             {{ $t('settings.health.appleAccess') }}
@@ -12,15 +11,11 @@
             {{ $t('settings.health.appleSync') }}
           </el-button>
         </div>
-        <div v-if="last.requested" class="hint">{{ $t('settings.health.appleManage') }}</div>
       </template>
       <div v-else class="hint">{{ $t(errorKey(state.status || 'UNAVAILABLE')) }}</div>
 
       <div v-if="state.available || last.auto" class="auto">
-        <div>
-          <div class="label">{{ $t('settings.health.appleAuto') }}</div>
-          <div class="hint">{{ $t('settings.health.appleAutoHint') }}</div>
-        </div>
+        <div class="label">{{ $t('settings.health.appleAuto') }}</div>
         <el-switch
           :model-value="!!last.auto"
           :aria-label="$t('settings.health.appleAuto')"

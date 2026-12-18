@@ -1,10 +1,8 @@
 <!-- 健康数据导出(设置 → 健康数据 → 导出):把最近 90 天的睡眠、分期与样本导成一份 CSV。
-     与「导入」分开一张卡,是为了让设置页的顺序与阅读顺序一致(连接 → 同步 → 导入 → 导出 → 隐私)。
-     导出范围与报表页原先一致,都是近 90 天;逐点数据的保留期见导入卡的说明。 -->
+     与「导入」分开一张卡,是为了让设置页的顺序与阅读顺序一致(连接 → 同步 → 导入 → 导出 → 隐私)。 -->
 <template>
   <div class="card settings-card health-export">
     <div class="section-label">{{ $t('settings.health.exportTitle') }}</div>
-    <div class="share-tip">{{ $t('settings.health.exportHint') }}</div>
     <div class="export-row">
       <el-button :loading="exporting" @click="exportCsv">
         <el-icon><Download /></el-icon>
