@@ -284,7 +284,13 @@ watch(
   async (ready) => {
     if (!ready) return
     await nextTick()
-    requestAnimationFrame(() => requestAnimationFrame(() => (window.__ihomyBootPainted = true)))
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        window.__ihomyBootPainted = true
+        // 试用新页面时，首屏真正绘制后立即确认启动成功。离线和关闭自动更新也要确认。
+        if (isNative) import('@/native/webUpdate').then((m) => m.webPainted()).catch(() => {})
+      }),
+    )
   },
   { once: true },
 )

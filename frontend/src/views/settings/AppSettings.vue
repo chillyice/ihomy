@@ -9,13 +9,37 @@
       <div class="opt-main">
         <div class="opt-title">{{ $t('appSettings.aboutTitle') }}</div>
         <div class="opt-meta">{{ $t('appSettings.currentVersion', { version: appVersion }) }}</div>
-        <div v-if="pageVersion" class="opt-meta">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
+        <div v-if="!web?.supported" class="opt-meta">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
         <div class="opt-desc">{{ isIOS ? $t('appSettings.updateDescIos') : $t('appSettings.updateDesc') }}</div>
       </div>
       <el-button type="primary" plain :loading="checking" @click="onCheckUpdate">
         {{ $t('appUpdate.check') }}
       </el-button>
     </div>
+
+    <template v-if="web?.supported">
+      <div class="opt">
+        <div class="opt-main">
+          <div class="opt-title">{{ $t('appSettings.pageVersion', { version: pageVersion }) }}</div>
+          <div class="opt-desc" role="status" aria-live="polite">
+            <template v-if="web.downloading">{{ $t('appSettings.pageDownloading') }}</template>
+            <template v-else-if="web.pendingVersion">{{ $t('appSettings.pagePending', { version: web.pendingVersion }) }}</template>
+            <template v-else-if="web.failedVersion">{{ $t('appSettings.pageRollback', { version: web.failedVersion }) }}</template>
+            <template v-else>{{ $t('appSettings.pageDesc') }}</template>
+          </div>
+        </div>
+        <el-button type="primary" plain :loading="web.checking" @click="onCheckPage">
+          {{ $t('appSettings.checkPage') }}
+        </el-button>
+      </div>
+      <div class="opt">
+        <div class="opt-main">
+          <div class="opt-title">{{ $t('appSettings.pageAuto') }}</div>
+          <div class="opt-desc">{{ $t('appSettings.pageAutoDesc') }}</div>
+        </div>
+        <el-switch :model-value="web.auto" :aria-label="$t('appSettings.pageAuto')" @change="onPageAutoChange" />
+      </div>
+    </template>
 
     <div v-if="isIOS" class="opt">
       <div class="opt-main">
@@ -244,14 +268,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getWebVersion, isAndroidApp, isIOSApp } from '@/utils/platform'
 import { haptic, hapticsEnabled, setHapticsEnabled } from '@/utils/haptics'
 
 const { t } = useI18n()
-/** Android 在壳内更新，iOS 个人版仅检查新 IPA。 */
+/** 页面资源共用同一更新通道，原生安装包分别检查 APK 和 IPA。 */
 const isAndroid = isAndroidApp()
 const isIOS = isIOSApp()
 
@@ -259,8 +283,9 @@ const status = ref({ granted: false, count: 0, last: null })
 const busy = ref(false)
 /** 客户端版本:先给构建期版本号,进页后再取安装包 versionName 覆盖 */
 const appVersion = ref(getWebVersion())
-/** 热更包版本(仅热更生效且与壳版本不同时显示) */
-const pageVersion = ref('')
+const pageVersion = getWebVersion()
+const webUpdater = shallowRef(null)
+const web = computed(() => webUpdater.value?.webUpdateState)
 const checking = ref(false)
 /** 保险箱指纹门:本机是否具备可用指纹/人脸 + 开关状态 */
 const bioAvailable = ref(false)
@@ -754,22 +779,33 @@ async function onClearDiagnostics() {
   }
 }
 
-/** 版本号以安装包为准(与更新检查同一来源),取不到就保留构建期版本;热更生效时另显示页面版本 */
+/** 原生版本来自安装包，页面版本来自实际加载的资源。 */
 async function loadVersion() {
   try {
     const m = await import('@/native/version')
-    appVersion.value = await m.getAppVersion()
+    const raw = await m.getAppVersion()
+    appVersion.value = /^\d+\.\d+$/.test(raw) ? 'V' + raw : raw
   } catch (e) {
     /* 保留构建期版本号 */
   }
-  if (isIOS) return
+}
+
+function onPageAutoChange(value) {
   try {
-    const u = await import('@/native/updater')
-    const info = await u.getWebInfo()
-    pageVersion.value = info && info.hot && info.version && info.version !== appVersion.value ? info.version : ''
-  } catch (e) {
-    pageVersion.value = ''
+    webUpdater.value.setWebAutoUpdate(value)
+    if (value) webUpdater.value.checkWebUpdate()
+  } catch {
+    ElMessage.error(t('appSettings.fail'))
   }
+}
+
+async function onCheckPage() {
+  const result = await webUpdater.value.checkWebUpdate(true)
+  if (result === 'latest') ElMessage.success(t('appSettings.pageLatest'))
+  else if (result === 'pending') ElMessage.success(t('appSettings.pagePending', { version: web.value.pendingVersion }))
+  else if (result === 'rolledBack') ElMessage.warning(t('appSettings.pageRollback', { version: web.value.failedVersion }))
+  else if (result === 'requiresShell') ElMessage.info(t('appSettings.pageNeedsShell'))
+  else ElMessage.warning(t('appSettings.pageFailed'))
 }
 
 /** 手动检查更新:有新版本会弹出更新弹窗,已是最新/失败给一条轻提示 */
@@ -790,6 +826,7 @@ async function onCheckUpdate() {
 onMounted(async () => {
   load()
   loadVersion()
+  import('@/native/webUpdate').then((m) => (webUpdater.value = m)).catch(() => {})
   loadDiagnostics()
   loadUnreadNotify()
   loadDailyWeather()
