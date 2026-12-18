@@ -56,8 +56,9 @@
         $t('settings.health.importStart')
       }}</el-button>
       <el-button v-if="plan && !result" :disabled="phase === 'send'" @click="reset">{{ $t('common.cancel') }}</el-button>
+      <el-button v-if="result?.failed" type="primary" :loading="phase === 'send'" @click="startImport">{{ $t('common.retry') }}</el-button>
       <router-link v-if="result" to="/health">
-        <el-button type="primary">{{ $t('settings.health.importToReport') }}</el-button>
+        <el-button :type="result.failed ? 'default' : 'primary'">{{ $t('settings.health.importToReport') }}</el-button>
       </router-link>
     </div>
 
@@ -148,6 +149,9 @@ const total = ref(0)
 const plan = ref(null)
 const result = ref(null)
 const shortcutOpen = ref(false)
+// 上传进度与累计结果:失败后重试从断点继续,已送达的批次不重发;换文件时由 reset 清空
+let batchCursor = 0
+let batchAcc = null
 
 const busy = computed(() => phase.value === 'parse' || phase.value === 'send')
 
@@ -180,6 +184,8 @@ const reset = () => {
   sendPercent.value = 0
   sent.value = 0
   total.value = 0
+  batchCursor = 0
+  batchAcc = null
 }
 
 /** 选文件后先只解析,把「要导多少」摆给用户看,再让他点开始 */
@@ -214,36 +220,50 @@ const onFile = async (e) => {
   }
 }
 
+/** 按顺序取出第 index 个请求体:样本 → 睡眠 → 训练,与解析阶段的批次顺序一致 */
+const requestBodyAt = (p, index) => {
+  const sampleCount = p.sampleBatches.length
+  const sleepCount = p.sleepBatches.length
+  if (index < sampleCount) return { samples: p.sampleBatches[index] }
+  if (index < sampleCount + sleepCount) return { sleep: sleepPayload(p.sleepBatches[index - sampleCount]) }
+  return { workouts: p.workoutBatches[index - sampleCount - sleepCount] }
+}
+
 const startImport = async () => {
   if (!plan.value) return
-  const acc = { accepted: 0, duplicated: 0, rejected: 0, skipped: 0, failed: 0, message: '' }
-  const post = async (body) => {
-    const data = await healthApi.ingest({ provider: IMPORT_PROVIDER, timezone: tzOffset(), ...body })
-    acc.accepted += data?.accepted || 0
-    acc.duplicated += data?.duplicated || 0
-    acc.rejected += data?.rejected || 0
-    acc.skipped += data?.skipped || 0
-    sent.value += 1
-    sendPercent.value = Math.round((sent.value / total.value) * 100)
-  }
+  if (!batchAcc) batchAcc = { accepted: 0, duplicated: 0, rejected: 0, skipped: 0, failed: 0, message: '' }
+  const acc = batchAcc
 
   phase.value = 'send'
-  sent.value = 0
   total.value = plan.value.requests
-  sendPercent.value = 0
+  sent.value = batchCursor
+  sendPercent.value = total.value ? Math.round((sent.value / total.value) * 100) : 0
+  result.value = null
   try {
-    for (const samples of plan.value.sampleBatches) await post({ samples })
-    for (const batch of plan.value.sleepBatches) await post({ sleep: sleepPayload(batch) })
-    for (const workouts of plan.value.workoutBatches) await post({ workouts })
-    if (!acc.failed) acc.message = ''
+    while (batchCursor < total.value) {
+      const data = await healthApi.ingest({
+        provider: IMPORT_PROVIDER,
+        timezone: tzOffset(),
+        ...requestBodyAt(plan.value, batchCursor),
+      })
+      acc.accepted += data?.accepted || 0
+      acc.duplicated += data?.duplicated || 0
+      acc.rejected += data?.rejected || 0
+      acc.skipped += data?.skipped || 0
+      batchCursor += 1
+      sent.value = batchCursor
+      sendPercent.value = Math.round((batchCursor / total.value) * 100)
+    }
+    acc.failed = 0
+    acc.message = ''
     ElMessage.success(t('settings.health.importCompleted'))
   } catch (err) {
-    // 中途断了也算一次结果:已受理的批次不会回滚,重跑同一份文件只会覆盖
-    acc.failed = Math.max(1, total.value - sent.value)
+    // 中途断了也算一次结果:已受理的批次不会回滚,点重试从断点继续剩余批次
+    acc.failed = Math.max(1, total.value - batchCursor)
     acc.message = err?.message || ''
     ElMessage.error(t('settings.health.importInterrupted', { message: acc.message || t('common.failed') }))
   } finally {
-    result.value = acc
+    result.value = { ...acc }
     phase.value = 'idle'
   }
 }

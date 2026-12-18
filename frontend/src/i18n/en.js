@@ -5817,7 +5817,7 @@ export default {
       importResult: 'Import result',
       importCompleted: 'Import finished',
       importFailed: '{count} requests not delivered',
-      importInterrupted: 'Import stopped: {message}. Delivered batches are not rolled back; pick the same file again to continue.',
+      importInterrupted: 'Import stopped: {message}. Delivered batches are not rolled back; click Retry to continue the remaining batches.',
       importToReport: 'Open reports',
       importEmpty: 'This file has no health records to import; make sure it came out of the Health app.',
       importErrZip: 'This archive cannot be read; unzip it on the phone first, then choose 导出.xml',

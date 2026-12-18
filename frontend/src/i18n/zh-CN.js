@@ -5553,7 +5553,7 @@ export default {
       importResult: '导入结果',
       importCompleted: '导入完成',
       importFailed: '{count} 次没送达',
-      importInterrupted: '导入中断:{message};已经送达的部分不会回滚,重新选同一份文件再导一次就行',
+      importInterrupted: '导入中断:{message};已经送达的部分不会回滚,点「重试」继续剩余批次',
       importToReport: '去看报表',
       importEmpty: '这个文件里没有可导入的健康记录,确认一下选的是「健康」App 导出的文件',
       importErrZip: '这个压缩包读不出来,先在手机上解压,再选里面的 导出.xml',
