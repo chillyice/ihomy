@@ -179,7 +179,7 @@ watch(
 
 .filter-bar {
   position: sticky;
-  top: 0;
+  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   z-index: 10;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);
@@ -258,16 +258,12 @@ html.dark .filter-chip::after {
 }
 .warm-feed {
   display: flow-root;
-  padding-top: var(--safe-area-inset-top);
 }
 .feed-heading {
   margin: 18px 16px 8px;
   font-size: 17px;
   line-height: 1.4;
   color: var(--color-text);
-}
-.warm-feed .filter-bar {
-  top: var(--safe-area-inset-top);
 }
 .warm-feed .filter-scroll {
   gap: 8px;
