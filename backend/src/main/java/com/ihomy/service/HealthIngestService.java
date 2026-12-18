@@ -29,10 +29,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 健康数据上报管道(唯一写入口):归一 → 校验 → 样本 upsert / 睡眠整窗重算,单事务。
@@ -212,9 +214,11 @@ public class HealthIngestService {
             acceptedIntervals++;
         }
 
-        int sessionCount = byApp.values().stream()
-                .mapToInt(list -> HealthSleepAggregator.aggregate(list).size()).sum();
-        checkDailyCap(userId, rows.size() + sessionCount + workoutRows.size());
+        // 睡眠每个来源 App 只聚合一次,额度去重与整窗重算共用同一份结果
+        Map<String, List<HealthSleepAggregator.Session>> sleepSessions = new LinkedHashMap<>();
+        for (Map.Entry<String, List<HealthSleepAggregator.Interval>> e : byApp.entrySet()) {
+            sleepSessions.put(e.getKey(), HealthSleepAggregator.aggregate(e.getValue()));
+        }
 
         // 同一成员的重算串行化:两路上报同时到达时「整窗删 + 重插」会互相踩(计划 §4.4)
         String lockKey = "ihomy:health:lock:" + userId;
@@ -224,12 +228,38 @@ public class HealthIngestService {
         }
         int duplicated = 0;
         try {
-            if (!rows.isEmpty()) sampleMapper.upsertBatch(rows);
-            if (!workoutRows.isEmpty()) workoutMapper.upsertBatch(workoutRows);
+            // 每日额度只统计真正新增的行:重复导入(同唯一键)与睡眠整窗覆盖都不占额度
+            int freshRows = countNewSamples(userId, rows) + countNewWorkouts(userId, workoutRows);
+            Map<String, List<Long>> sleepOverlaps = new HashMap<>();
+            for (Map.Entry<String, List<HealthSleepAggregator.Session>> e : sleepSessions.entrySet()) {
+                List<HealthSleepAggregator.Session> sessions = e.getValue();
+                if (sessions.isEmpty()) continue;
+                LocalDateTime from = sessions.get(0).start();
+                LocalDateTime to = sessions.get(0).end();
+                for (HealthSleepAggregator.Session sx : sessions) {
+                    if (sx.start().isBefore(from)) from = sx.start();
+                    if (sx.end().isAfter(to)) to = sx.end();
+                }
+                List<Long> overlapping = sleepMapper.selectOverlappingIds(userId, e.getKey(),
+                        HealthTime.toServerZone(from, offset), HealthTime.toServerZone(to, offset));
+                if (overlapping == null) overlapping = List.of();
+                sleepOverlaps.put(e.getKey(), overlapping);
+                freshRows += Math.max(0, sessions.size() - overlapping.size());
+            }
+            boolean reserved = reserveDailyCap(userId, freshRows);
+            try {
+                if (!rows.isEmpty()) sampleMapper.upsertBatch(rows);
+                if (!workoutRows.isEmpty()) workoutMapper.upsertBatch(workoutRows);
 
-            for (Map.Entry<String, List<HealthSleepAggregator.Interval>> e : byApp.entrySet()) {
-                duplicated += rebuildSleep(userId, familyId, provider, offset,
-                        e.getKey(), appSource.get(e.getKey()), e.getValue(), futureLimit);
+                for (Map.Entry<String, List<HealthSleepAggregator.Session>> e : sleepSessions.entrySet()) {
+                    List<HealthSleepAggregator.Session> sessions = e.getValue();
+                    if (sessions.isEmpty()) continue;
+                    duplicated += rebuildSleep(userId, familyId, provider, offset,
+                            e.getKey(), appSource.get(e.getKey()), sessions, sleepOverlaps.get(e.getKey()));
+                }
+            } catch (RuntimeException ex) {
+                if (reserved) releaseDailyCap(userId, freshRows);
+                throw ex;
             }
         } finally {
             // 只释放自己拿到的锁,避免把别人的重算解锁
@@ -323,22 +353,11 @@ public class HealthIngestService {
      */
     private int rebuildSleep(Long userId, Long familyId, String provider, ZoneOffset offset,
                              String sourceApp, String source,
-                             List<HealthSleepAggregator.Interval> intervals, LocalDateTime futureLimit) {
-        List<HealthSleepAggregator.Session> sessions = HealthSleepAggregator.aggregate(intervals);
+                             List<HealthSleepAggregator.Session> sessions, List<Long> overlapping) {
         if (sessions.isEmpty()) return 0;
 
-        LocalDateTime from = sessions.get(0).start();
-        LocalDateTime to = sessions.get(0).end();
-        for (HealthSleepAggregator.Session sx : sessions) {
-            if (sx.start().isBefore(from)) from = sx.start();
-            if (sx.end().isAfter(to)) to = sx.end();
-        }
-        LocalDateTime serverFrom = HealthTime.toServerZone(from, offset);
-        LocalDateTime serverTo = HealthTime.toServerZone(to, offset);
-
-        List<Long> overlapping = sleepMapper.selectOverlappingIds(userId, sourceApp, serverFrom, serverTo);
         int replaced = 0;
-        if (!overlapping.isEmpty()) {
+        if (overlapping != null && !overlapping.isEmpty()) {
             stageMapper.deleteBySleepIds(overlapping);
             replaced = sleepMapper.deleteByIds(overlapping);
         }
@@ -398,16 +417,91 @@ public class HealthIngestService {
         }
     }
 
-    /** 每用户每日入库上限(防死循环自动化把库写爆) */
-    private void checkDailyCap(Long userId, int addRows) {
-        if (addRows <= 0) return;
-        String key = "ihomy:health:rows:" + userId + ":" + LocalDate.now();
+    /** 本批样本里第一次出现的唯一键数量(批内重复只算一次,库里已有不占额度) */
+    private int countNewSamples(Long userId, List<FamilyHealthSample> rows) {
+        if (rows.isEmpty()) return 0;
+        Map<String, Map<String, Object>> ranges = new LinkedHashMap<>();
+        for (FamilyHealthSample row : rows) {
+            Map<String, Object> r = ranges.get(row.getMetric());
+            if (r == null) {
+                r = new LinkedHashMap<>();
+                r.put("metric", row.getMetric());
+                r.put("from", row.getStartTime());
+                r.put("to", row.getStartTime());
+                ranges.put(row.getMetric(), r);
+            } else {
+                if (row.getStartTime().isBefore((LocalDateTime) r.get("from"))) r.put("from", row.getStartTime());
+                if (row.getStartTime().isAfter((LocalDateTime) r.get("to"))) r.put("to", row.getStartTime());
+            }
+        }
+        List<FamilyHealthSample> existing = sampleMapper.selectExistingKeys(userId, new ArrayList<>(ranges.values()));
+        Set<String> existingKeys = new HashSet<>();
+        if (existing != null) {
+            for (FamilyHealthSample e : existing) {
+                existingKeys.add(sampleKey(e.getMetric(), e.getStartTime(), e.getSourceApp()));
+            }
+        }
+        Set<String> seen = new HashSet<>();
+        int fresh = 0;
+        for (FamilyHealthSample row : rows) {
+            String key = sampleKey(row.getMetric(), row.getStartTime(), row.getSourceApp());
+            if (seen.add(key) && !existingKeys.contains(key)) fresh++;
+        }
+        return fresh;
+    }
+
+    /** 本批训练记录里第一次出现且库里没有的唯一键数量 */
+    private int countNewWorkouts(Long userId, List<FamilyHealthWorkout> rows) {
+        if (rows.isEmpty()) return 0;
+        LocalDateTime from = rows.get(0).getStartTime();
+        LocalDateTime to = from;
+        for (FamilyHealthWorkout row : rows) {
+            if (row.getStartTime().isBefore(from)) from = row.getStartTime();
+            if (row.getStartTime().isAfter(to)) to = row.getStartTime();
+        }
+        List<FamilyHealthWorkout> existing = workoutMapper.selectExistingKeys(userId, from, to);
+        Set<String> existingKeys = new HashSet<>();
+        if (existing != null) {
+            for (FamilyHealthWorkout e : existing) existingKeys.add(workoutKey(e.getStartTime(), e.getSourceApp()));
+        }
+        Set<String> seen = new HashSet<>();
+        int fresh = 0;
+        for (FamilyHealthWorkout row : rows) {
+            String key = workoutKey(row.getStartTime(), row.getSourceApp());
+            if (seen.add(key) && !existingKeys.contains(key)) fresh++;
+        }
+        return fresh;
+    }
+
+    private static String sampleKey(String metric, LocalDateTime start, String sourceApp) {
+        return metric + '\u0001' + start + '\u0001' + sourceApp;
+    }
+
+    private static String workoutKey(LocalDateTime start, String sourceApp) {
+        return start + "\u0001" + sourceApp;
+    }
+
+    private static String dailyCapKey(Long userId) {
+        return "ihomy:health:rows:" + userId + ":" + LocalDate.now();
+    }
+
+    /** 每用户每日入库上限(防死循环自动化把库写爆);只对新增行计数 */
+    private boolean reserveDailyCap(Long userId, int addRows) {
+        if (addRows <= 0) return false;
+        String key = dailyCapKey(userId);
         Long n = redis.opsForValue().increment(key, addRows);
         redis.expire(key, Duration.ofDays(2));
         if (n != null && n > MAX_DAILY_ROWS) {
             redis.opsForValue().decrement(key, addRows);
             throw new BizException(ResultCode.TOO_MANY_REQUESTS, "今日健康数据入库量已达上限,请稍后再试");
         }
+        return n != null;
+    }
+
+    /** 写库失败回滚额度占用,避免把失败请求算进当天的量 */
+    private void releaseDailyCap(Long userId, int addRows) {
+        if (addRows <= 0) return;
+        redis.opsForValue().decrement(dailyCapKey(userId), addRows);
     }
 
     private void addDetail(List<Map<String, Object>> detail, int index, String metric, String reason) {

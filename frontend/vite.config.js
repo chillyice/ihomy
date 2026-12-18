@@ -88,7 +88,7 @@ export default defineConfig(({ mode }) => {
                 // iframe 里的静态小游戏是独立的页面导航,不能被 SPA 的离线兜底顶成 /index.html(会显示成首页)。
                 // /api/ 与 /files/ 同理:安装包下载走 /api/public/product/download → 302 到 /files/<page>/<包名>,
                 // 一旦被兜底成 index.html,前端路由找不到这个路径就跳回首页——用户看到的是「点下载却打开了 ihomy」。
-                navigateFallbackDenylist: [/^\/mini-games\//, /^\/api\//, /^\/files\//],
+                navigateFallbackDenylist: [/^\/mini-games\//, /^\/api\//, /^\/files\//, /^\/shortcuts\//],
                 runtimeCaching: [
                   {
                     urlPattern: ({ url, sameOrigin }) =>

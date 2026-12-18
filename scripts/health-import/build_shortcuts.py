@@ -47,7 +47,9 @@ METRICS = (
     ("垂直振幅", "Running Vertical Oscillation", "RUNNING_VERTICAL_OSCILLATION", "Day", "cm"),
     ("心率恢复", "Heart Rate Recovery, 1 min", "HEART_RATE_RECOVERY", "Day", "count"),
 )
-DEFAULT = "步数 距离 能量 睡眠 小时心率 静息心率 体重 身高"
+DEFAULT = "步数 距离 能量 睡眠 小时心率 静息心率 体重 身高 锻炼"
+# 统一指令移除这五项容易在无样本时卡住的查询，保留锻炼、跑步等其余 31 项
+DEFAULT_EXCLUDE = "血氧 体温 变异性 呼吸 摄氧量"
 SLOT = "\ufffc"
 ENDPOINT = "https://ihomy.top/api/health/ingest"
 
@@ -271,10 +273,11 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path, help="未签名文件的输出目录")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--only", help="只生成这些类型的查询并默认启用，按空格分隔，按输入顺序上报")
-    group.add_argument("--exclude", default="", help="从指令中移除这些类型的查询，按空格分隔")
+    group.add_argument("--exclude", default=None, help="从指令中移除这些类型的查询，按空格分隔；不指定时移除预设五项")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for name, factory in [("ihomy-Health-v5", lambda t: health(t, args.only, args.exclude)), ("ihomy-Run-Manual", workout)]:
+    exclude = "" if args.only is not None else (DEFAULT_EXCLUDE if args.exclude is None else args.exclude)
+    for name, factory in [("ihomy-health", lambda t: health(t, args.only, exclude)), ("ihomy-Run-Manual", workout)]:
         path = args.out / (name + "-unsigned.shortcut")
         path.write_bytes(plistlib.dumps(build(factory), fmt=plistlib.FMT_BINARY))
         print(path)

@@ -71,9 +71,15 @@
         <span class="row-title">{{ $t('settings.health.importShortcutTitle') }}</span>
         <el-icon class="toggle-icon" :class="{ open: shortcutOpen }"><ArrowDown /></el-icon>
       </button>
-      <div class="share-tip">
-        {{ $t('settings.health.importShortcutHint') }}
-        <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
+      <div class="shortcut-import-row">
+        <div class="share-tip">
+          {{ $t('settings.health.importShortcutHint') }}
+          <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
+        </div>
+        <el-button type="primary" tag="a" :href="shortcutImportUrl">
+          <el-icon><Download /></el-icon>
+          <span>{{ $t('settings.health.tplFileImport') }}</span>
+        </el-button>
       </div>
 
       <div v-show="shortcutOpen" class="method-body">
@@ -101,8 +107,9 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, UploadFilled } from '@element-plus/icons-vue'
+import { ArrowDown, Download, UploadFilled } from '@element-plus/icons-vue'
 import { healthApi } from '@/api'
+import { SERVER_ORIGIN } from '@/utils/assetUrl'
 import { copyText as copyToClipboard } from '@/utils/clipboard'
 import { HEALTH_ENTRY, healthEntryKind } from '@/utils/healthPlatform'
 import { isNativeApp, nativePlatform } from '@/utils/platform'
@@ -129,6 +136,16 @@ const showShortcut = computed(() => entryKind === HEALTH_ENTRY.IOS)
 
 // 请求体示例与帮助页共用(utils/healthShortcut.js),这里有复制按钮直接取用
 const TPL_BODY = SHORTCUT_BODY
+
+// 统一快捷指令(健康 + 锻炼)已签名托管在 public/shortcuts;用快捷指令的导入 URL Scheme
+// 直接唤起系统「快捷指令」并拉取同源文件。壳内页面 origin 是 https://localhost,故用服务端 origin。
+const SHORTCUT_NAME = 'ihomy 健康上报'
+const shortcutImportUrl = computed(() => {
+  const origin = SERVER_ORIGIN || (typeof window === 'undefined' ? '' : window.location.origin)
+  const version = typeof __APP_VERSION__ === 'undefined' ? '' : `?v=${encodeURIComponent(__APP_VERSION__)}`
+  const fileUrl = `${origin}/shortcuts/ihomy-health.shortcut${version}`
+  return `shortcuts://import-shortcut?url=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(SHORTCUT_NAME)}`
+})
 
 // zip 解不开时给的具体说法(不同浏览器/压缩方式分开讲,别只丢一句「失败」)
 const ZIP_HINTS = {
@@ -332,6 +349,16 @@ defineExpose({ openShortcut })
 }
 .toggle-icon.open {
   transform: rotate(180deg);
+}
+.shortcut-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.shortcut-import-row > .share-tip {
+  flex: 1;
+  min-width: 220px;
 }
 .method-body {
   margin-top: 6px;

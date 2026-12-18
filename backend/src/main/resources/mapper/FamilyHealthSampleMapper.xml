@@ -30,6 +30,17 @@
             `provider` = VALUES(`provider`)
     </insert>
 
+    <select id="selectExistingKeys" resultType="com.ihomy.entity.FamilyHealthSample">
+        SELECT `metric`, `start_time` AS `startTime`, `source_app` AS `sourceApp`
+        FROM `family_health_sample`
+        WHERE `user_id` = #{userId}
+          AND (
+          <foreach collection="ranges" item="r" separator=" OR ">
+              (`metric` = #{r.metric} AND `start_time` &gt;= #{r.from} AND `start_time` &lt;= #{r.to})
+          </foreach>
+          )
+    </select>
+
     <delete id="deleteByProvider">
         DELETE FROM `family_health_sample`
         WHERE `user_id` = #{userId} AND `provider` = #{provider}

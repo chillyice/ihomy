@@ -27,6 +27,14 @@
             `provider` = VALUES(`provider`)
     </insert>
 
+    <select id="selectExistingKeys" resultType="com.ihomy.entity.FamilyHealthWorkout">
+        SELECT `start_time` AS `startTime`, `source_app` AS `sourceApp`
+        FROM `family_health_workout`
+        WHERE `user_id` = #{userId}
+          AND `start_time` &gt;= #{from}
+          AND `start_time` &lt;= #{to}
+    </select>
+
     <delete id="deleteByProvider">
         DELETE FROM `family_health_workout`
         WHERE `user_id` = #{userId} AND `provider` = #{provider}

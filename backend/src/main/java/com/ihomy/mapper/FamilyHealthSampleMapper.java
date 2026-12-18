@@ -17,6 +17,13 @@ public interface FamilyHealthSampleMapper extends BaseMapper<FamilyHealthSample>
 
     int upsertBatch(@Param("list") List<FamilyHealthSample> list);
 
+    /**
+     * 查这批指标在给定时间范围内已存在的唯一键(只取 metric/start_time/source_app)。
+     * 用于每日入库额度只统计新增行,重复导入不占额度;ranges 每项含 metric/from/to。
+     */
+    List<FamilyHealthSample> selectExistingKeys(@Param("userId") Long userId,
+                                                @Param("ranges") List<Map<String, Object>> ranges);
+
     /** 清除某成员某来源的全部样本(换设备/误配) */
     int deleteByProvider(@Param("userId") Long userId, @Param("provider") String provider);
 

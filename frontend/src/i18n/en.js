@@ -5801,14 +5801,15 @@ export default {
       viewlogScopeMetric: 'Metric trend',
       viewlogScopeExport: 'Data export',
       importShortcutTitle: 'iOS Shortcut (scheduled upload)',
-      importShortcutHint: 'No app needed: one automatic upload a day, made for iPhone.',
+      importShortcutHint:
+        'Health and exercise are merged into one shortcut (ihomy-health.shortcut). Tap the button to import it into Shortcuts.',
       tplMore: 'Full steps',
-      tplStep1: 'Create a Shortcut and add "Find Health Samples" for each item you want to sync (sleep, steps, heart rate…).',
+      tplFileImport: 'Import shortcut',
+      tplStep1: 'Tap "Import shortcut" above and confirm adding "ihomy 健康上报" in the Shortcuts screen.',
       tplStep2:
-        'Add "Get Contents of URL": use the upload address above, method POST, and an Authorization header with Bearer plus your token.',
-      tplStep3:
-        'Pick File for the request body and choose the template text (or pick JSON and paste the whole thing); follow the template: sleep as stage intervals, other metrics per day or per hour.',
-      tplStep4: 'Automate it daily; once "Last ingest" on this page shows a non-zero accepted count, it works.',
+        'On first run it asks for the upload token: paste the iOS upload token above (leave it blank to preview locally without sending), then allow health data access when prompted.',
+      tplStep3: 'Create a daily automation in Shortcuts → Automation, or run it manually when needed.',
+      tplStep4: 'Come back to this page; once "Last ingest" shows a non-zero accepted count, it works.',
       tplBodyLabel: 'Request body example (replace dates and values with Shortcut variables)',
       tplBodyNote:
         'Up to 2000 items per request; sleep intervals are merged into one night by the server, so you do not add up total time.',

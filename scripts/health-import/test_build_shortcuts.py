@@ -162,6 +162,15 @@ class ShortcutTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sc.health(sc.text(""), only="未知指标")
 
+    def test_unified_shortcut_merges_exercise(self):
+        doc = sc.build(lambda token: sc.health(token, exclude=sc.DEFAULT_EXCLUDE))
+        enabled = params(doc["WFWorkflowActions"][3])["WFTextActionText"].split()
+        self.assertEqual(enabled, ["步数", "距离", "能量", "睡眠", "小时心率", "静息心率", "体重", "身高", "锻炼"])
+        self.assertEqual(sum(op == "quantity" for op, _ in path(doc, "test")), 9)
+        requests = [a for a in doc["WFWorkflowActions"] if "WFURL" in params(a)]
+        self.assertEqual(len(requests), len(sc.METRICS) - len(sc.DEFAULT_EXCLUDE.split()))
+        self.assertNotIn(b"hk_", plistlib.dumps(doc))
+
     def test_running_and_workouts(self):
         labels = {code: name for _, name, code, _, _ in sc.METRICS}
         self.assertEqual(labels["WALKING_STEP_LENGTH"], "Step Length")
