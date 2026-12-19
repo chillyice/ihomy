@@ -26,6 +26,13 @@ export const BUILTIN_GAMES = [
     category: 'PUZZLE',
   },
   {
+    key: 'huarong',
+    titleKey: 'games.huarong.title',
+    descKey: 'games.huarong.desc',
+    path: '/games/huarong',
+    category: 'PUZZLE',
+  },
+  {
     key: '2048',
     titleKey: 'games.g2048.title',
     descKey: 'games.g2048.desc',

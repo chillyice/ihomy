@@ -15,6 +15,7 @@ export function isMobileHomePath(path) {
 const MOBILE_GAME_PREFIXES = [
   '/games/petlink',
   '/games/sudoku',
+  '/games/huarong',
   '/games/2048',
   '/games/minesweeper',
   '/games/cards',
@@ -118,6 +119,7 @@ const PREFIX_TITLE_RULES = [
   { prefix: '/games/gomoku', key: () => 'games.gomoku.title' },
   { prefix: '/games/eight-ball', key: () => 'games.eightBall.title' },
   { prefix: '/games/sudoku', key: () => 'games.sudoku.title' },
+  { prefix: '/games/huarong', key: () => 'games.huarong.title' },
   { prefix: '/games/2048', key: () => 'games.g2048.title' },
   { prefix: '/games/play', key: () => 'games.title' },
   { prefix: '/games/web', key: () => 'games.title' },

@@ -211,6 +211,8 @@ const routes = [
   { path: '/games/petlink', name: 'PetLinkLink', component: () => import('@/views/games/PetLinkLink.vue'), meta: { requiresAuth: true } },
   // 数独 H5(唯一解生成、笔记/提示/撤销,通关发积分),需登录
   { path: '/games/sudoku', name: 'Sudoku', component: () => import('@/views/games/Sudoku.vue'), meta: { requiresAuth: true } },
+  // 华容道(单机滑块解谜,本机续局)
+  { path: '/games/huarong', name: 'Huarong', component: () => import('@/views/games/Huarong.vue'), meta: { requiresAuth: true } },
   // 2048 H5(方向键/滑动合并数字,达成 2048 发积分),需登录
   { path: '/games/2048', name: 'Game2048', component: () => import('@/views/games/Game2048.vue'), meta: { requiresAuth: true } },
   // 扫雷 H5(首点安全/插旗/和弦,通关发积分),需登录

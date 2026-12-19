@@ -28,6 +28,7 @@ const MIGRATED = [
   'Gouji.vue',
   'Guandan.vue',
   'Homestead.vue',
+  'Huarong.vue',
   'Ludo.vue',
   'Mahjong.vue',
   'Mahjong3d.vue',
