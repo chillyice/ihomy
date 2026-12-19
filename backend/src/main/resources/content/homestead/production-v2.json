@@ -3492,7 +3492,7 @@
       "min_level": 1,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 420,
         "minutes": 19
       },
@@ -3530,7 +3530,7 @@
       "min_level": 1,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 420,
         "minutes": 19
       },
@@ -3545,7 +3545,7 @@
       "min_level": 1,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 570,
         "minutes": 14
       },
@@ -3876,7 +3876,7 @@
       "min_level": 13,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 540,
         "minutes": 23
       },
@@ -3914,7 +3914,7 @@
       "min_level": 13,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 540,
         "minutes": 23
       },
@@ -3929,7 +3929,7 @@
       "min_level": 13,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 690,
         "minutes": 18
       },
@@ -4260,7 +4260,7 @@
       "min_level": 25,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 660,
         "minutes": 27
       },
@@ -4298,7 +4298,7 @@
       "min_level": 25,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 660,
         "minutes": 27
       },
@@ -4313,7 +4313,7 @@
       "min_level": 25,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 810,
         "minutes": 22
       },
@@ -4690,7 +4690,7 @@
       "min_level": 37,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 780,
         "minutes": 31
       },
@@ -4705,7 +4705,7 @@
       "min_level": 37,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 930,
         "minutes": 26
       },
@@ -5074,7 +5074,7 @@
       "min_level": 50,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 900,
         "minutes": 35
       },
@@ -5089,7 +5089,7 @@
       "min_level": 50,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1050,
         "minutes": 30
       },
@@ -5450,7 +5450,7 @@
       "min_level": 62,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1020,
         "minutes": 39
       },
@@ -5465,7 +5465,7 @@
       "min_level": 62,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1170,
         "minutes": 34
       },
@@ -5882,7 +5882,7 @@
       "min_level": 75,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1140,
         "minutes": 43
       },
@@ -5897,7 +5897,7 @@
       "min_level": 75,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1290,
         "minutes": 38
       },
@@ -6298,7 +6298,7 @@
       "min_level": 88,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1260,
         "minutes": 47
       },
@@ -6313,7 +6313,7 @@
       "min_level": 88,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1410,
         "minutes": 42
       },
@@ -6682,7 +6682,7 @@
       "min_level": 100,
       "buff": {
         "kind": "SPEED",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1380,
         "minutes": 51
       },
@@ -6697,9 +6697,414 @@
       "min_level": 100,
       "buff": {
         "kind": "XP",
-        "target": "GATHER",
+        "target": "ALL",
         "bp": 1530,
         "minutes": 46
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T1_3",
+      "name": "丰收豆面饼",
+      "name_en": "Harvest Bean Griddle Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 1,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 325,
+        "minutes": 18
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T1_4",
+      "name": "巧作豆面饼",
+      "name_en": "Thrifty Bean Griddle Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 1,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 325,
+        "minutes": 18
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T1_3",
+      "name": "寻珍野莓饮",
+      "name_en": "Prospector Wild Berry Drink",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 1,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 325,
+        "minutes": 18
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T2_3",
+      "name": "丰收燕麦虾饼",
+      "name_en": "Harvest Oat Shrimp Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 13,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 400,
+        "minutes": 21
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T2_4",
+      "name": "巧作燕麦虾饼",
+      "name_en": "Thrifty Oat Shrimp Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 13,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 400,
+        "minutes": 21
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T2_3",
+      "name": "寻珍桑葚麦汁",
+      "name_en": "Prospector Mulberry Malt Drink",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 13,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 400,
+        "minutes": 21
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T3_3",
+      "name": "丰收粟香鱼饼",
+      "name_en": "Harvest Millet Fish Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 25,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 475,
+        "minutes": 24
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T3_4",
+      "name": "巧作粟香鱼饼",
+      "name_en": "Thrifty Millet Fish Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 25,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 475,
+        "minutes": 24
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T3_3",
+      "name": "寻珍山李米饮",
+      "name_en": "Prospector Plum Rice Drink",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 25,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 475,
+        "minutes": 24
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T4_3",
+      "name": "丰收银鳞鱼便当",
+      "name_en": "Harvest Silver Fish Bento",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 37,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 550,
+        "minutes": 27
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T4_4",
+      "name": "巧作银鳞鱼便当",
+      "name_en": "Thrifty Silver Fish Bento",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 37,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 550,
+        "minutes": 27
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T4_3",
+      "name": "寻珍青梅麦酿",
+      "name_en": "Prospector Green Plum Ale",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 37,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 550,
+        "minutes": 27
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T5_3",
+      "name": "丰收芡实鲟鱼饭",
+      "name_en": "Harvest Gorgon Sturgeon Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 50,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 625,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T5_4",
+      "name": "巧作芡实鲟鱼饭",
+      "name_en": "Thrifty Gorgon Sturgeon Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 50,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 625,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T5_3",
+      "name": "寻珍山葡萄酿",
+      "name_en": "Prospector Wild Grape Brew",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 50,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 625,
+        "minutes": 30
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T6_3",
+      "name": "丰收鲈鱼米糕",
+      "name_en": "Harvest Sea Bass Rice Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 62,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 700,
+        "minutes": 33
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T6_4",
+      "name": "巧作鲈鱼米糕",
+      "name_en": "Thrifty Sea Bass Rice Cake",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 62,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 33
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T6_3",
+      "name": "寻珍糯米清酒",
+      "name_en": "Prospector Sticky Rice Sake",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 62,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 700,
+        "minutes": 33
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T7_3",
+      "name": "丰收芝麻鳗脯",
+      "name_en": "Harvest Sesame Eel Jerky",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 75,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 775,
+        "minutes": 36
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T7_4",
+      "name": "巧作芝麻鳗脯",
+      "name_en": "Thrifty Sesame Eel Jerky",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 75,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 775,
+        "minutes": 36
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T7_3",
+      "name": "寻珍岩香熟酿",
+      "name_en": "Prospector Rockflower Aged Brew",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 75,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 775,
+        "minutes": 36
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T8_3",
+      "name": "丰收黑芝麻旗鱼饭",
+      "name_en": "Harvest Sesame Sailfish Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 88,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 850,
+        "minutes": 39
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T8_4",
+      "name": "巧作黑芝麻旗鱼饭",
+      "name_en": "Thrifty Sesame Sailfish Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 88,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 850,
+        "minutes": 39
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T8_3",
+      "name": "寻珍雪梨米酿",
+      "name_en": "Prospector Snow Pear Rice Brew",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 88,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 850,
+        "minutes": 39
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T9_3",
+      "name": "丰收龙鱼灵稻饭",
+      "name_en": "Harvest Dragon Fish Spirit Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 100,
+      "buff": {
+        "kind": "YIELD",
+        "target": "GATHER",
+        "bp": 925,
+        "minutes": 42
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_FOOD_T9_4",
+      "name": "巧作龙鱼灵稻饭",
+      "name_en": "Thrifty Dragon Fish Spirit Rice",
+      "category": "FOOD",
+      "sell_price": 0,
+      "min_level": 100,
+      "buff": {
+        "kind": "SAVE",
+        "target": "ALL",
+        "bp": 925,
+        "minutes": 42
+      },
+      "carry": true
+    },
+    {
+      "code": "P2_DRINK_T9_3",
+      "name": "寻珍仙桃陈酿",
+      "name_en": "Prospector Immortal Peach Brew",
+      "category": "DRINK",
+      "sell_price": 0,
+      "min_level": 100,
+      "buff": {
+        "kind": "RARE",
+        "target": "ALL",
+        "bp": 925,
+        "minutes": 42
       },
       "carry": true
     }
@@ -17514,6 +17919,625 @@
           "qty_max": 8
         }
       ]
+    },
+    {
+      "code": "P2_FOOD_T1_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收豆面饼",
+      "name_en": "Harvest Bean Griddle Cake",
+      "level": 1,
+      "seconds": 4,
+      "xp": 6,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T1_BASE",
+          "qty": 2
+        },
+        {
+          "item": "PEA",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T1_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T1_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作豆面饼",
+      "name_en": "Thrifty Bean Griddle Cake",
+      "level": 1,
+      "seconds": 4,
+      "xp": 6,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T1_BASE",
+          "qty": 2
+        },
+        {
+          "item": "PEA",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T1_4",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T1_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍野莓饮",
+      "name_en": "Prospector Wild Berry Drink",
+      "level": 1,
+      "seconds": 4,
+      "xp": 6,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T1_BASE",
+          "qty": 2
+        },
+        {
+          "item": "M2_FARM_T1_L",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T1_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T2_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收燕麦虾饼",
+      "name_en": "Harvest Oat Shrimp Cake",
+      "level": 13,
+      "seconds": 6,
+      "xp": 12,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T2_BASE",
+          "qty": 2
+        },
+        {
+          "item": "OAT",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T2_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T2_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作燕麦虾饼",
+      "name_en": "Thrifty Oat Shrimp Cake",
+      "level": 13,
+      "seconds": 6,
+      "xp": 12,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T2_BASE",
+          "qty": 2
+        },
+        {
+          "item": "OAT",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T2_4",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T2_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍桑葚麦汁",
+      "name_en": "Prospector Mulberry Malt Drink",
+      "level": 13,
+      "seconds": 6,
+      "xp": 12,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T2_BASE",
+          "qty": 2
+        },
+        {
+          "item": "WHEAT",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T2_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T3_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收粟香鱼饼",
+      "name_en": "Harvest Millet Fish Cake",
+      "level": 25,
+      "seconds": 8,
+      "xp": 23,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T3_BASE",
+          "qty": 2
+        },
+        {
+          "item": "MILLET",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T3_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T3_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作粟香鱼饼",
+      "name_en": "Thrifty Millet Fish Cake",
+      "level": 25,
+      "seconds": 8,
+      "xp": 23,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T3_BASE",
+          "qty": 2
+        },
+        {
+          "item": "MILLET",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T3_4",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T3_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍山李米饮",
+      "name_en": "Prospector Plum Rice Drink",
+      "level": 25,
+      "seconds": 8,
+      "xp": 23,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T3_BASE",
+          "qty": 2
+        },
+        {
+          "item": "M2_FARM_T3_L",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T3_3",
+          "qty": 3
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T4_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收银鳞鱼便当",
+      "name_en": "Harvest Silver Fish Bento",
+      "level": 37,
+      "seconds": 11,
+      "xp": 38,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T4_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T4_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T4_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作银鳞鱼便当",
+      "name_en": "Thrifty Silver Fish Bento",
+      "level": 37,
+      "seconds": 11,
+      "xp": 38,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T4_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T4_4",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T4_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍青梅麦酿",
+      "name_en": "Prospector Green Plum Ale",
+      "level": 37,
+      "seconds": 11,
+      "xp": 38,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T4_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T4_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T5_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收芡实鲟鱼饭",
+      "name_en": "Harvest Gorgon Sturgeon Rice",
+      "level": 50,
+      "seconds": 15,
+      "xp": 186,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T5_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T5_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T5_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作芡实鲟鱼饭",
+      "name_en": "Thrifty Gorgon Sturgeon Rice",
+      "level": 50,
+      "seconds": 15,
+      "xp": 186,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T5_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T5_4",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T5_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍山葡萄酿",
+      "name_en": "Prospector Wild Grape Brew",
+      "level": 50,
+      "seconds": 15,
+      "xp": 186,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T5_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T5_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T6_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收鲈鱼米糕",
+      "name_en": "Harvest Sea Bass Rice Cake",
+      "level": 62,
+      "seconds": 20,
+      "xp": 752,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T6_MIX_BASE",
+          "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T6_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T6_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作鲈鱼米糕",
+      "name_en": "Thrifty Sea Bass Rice Cake",
+      "level": 62,
+      "seconds": 20,
+      "xp": 752,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T6_MIX_BASE",
+          "qty": 2
+        },
+        {
+          "item": "RICE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T6_4",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T6_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍糯米清酒",
+      "name_en": "Prospector Sticky Rice Sake",
+      "level": 62,
+      "seconds": 20,
+      "xp": 752,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T6_MIX_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T6_3",
+          "qty": 4
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T7_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收芝麻鳗脯",
+      "name_en": "Harvest Sesame Eel Jerky",
+      "level": 75,
+      "seconds": 25,
+      "xp": 2466,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T7_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T7_3",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T7_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作芝麻鳗脯",
+      "name_en": "Thrifty Sesame Eel Jerky",
+      "level": 75,
+      "seconds": 25,
+      "xp": 2466,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T7_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T7_4",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T7_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍岩香熟酿",
+      "name_en": "Prospector Rockflower Aged Brew",
+      "level": 75,
+      "seconds": 25,
+      "xp": 2466,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T7_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T7_3",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T8_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收黑芝麻旗鱼饭",
+      "name_en": "Harvest Sesame Sailfish Rice",
+      "level": 88,
+      "seconds": 31,
+      "xp": 4728,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T8_MATURE_BASE",
+          "qty": 2
+        },
+        {
+          "item": "BLOOD_RICE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T8_3",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T8_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作黑芝麻旗鱼饭",
+      "name_en": "Thrifty Sesame Sailfish Rice",
+      "level": 88,
+      "seconds": 31,
+      "xp": 4728,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T8_MATURE_BASE",
+          "qty": 2
+        },
+        {
+          "item": "BLOOD_RICE",
+          "qty": 1
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T8_4",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T8_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍雪梨米酿",
+      "name_en": "Prospector Snow Pear Rice Brew",
+      "level": 88,
+      "seconds": 31,
+      "xp": 4728,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T8_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T8_3",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T9_FINISH_3",
+      "skill": "COOKING",
+      "name": "丰收龙鱼灵稻饭",
+      "name_en": "Harvest Dragon Fish Spirit Rice",
+      "level": 100,
+      "seconds": 38,
+      "xp": 9088,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T9_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T9_3",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_FOOD_T9_FINISH_4",
+      "skill": "COOKING",
+      "name": "巧作龙鱼灵稻饭",
+      "name_en": "Thrifty Dragon Fish Spirit Rice",
+      "level": 100,
+      "seconds": 38,
+      "xp": 9088,
+      "inputs": [
+        {
+          "item": "P2_FOOD_T9_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_FOOD_T9_4",
+          "qty": 5
+        }
+      ]
+    },
+    {
+      "code": "P2_DRINK_T9_FINISH_3",
+      "skill": "BREWING",
+      "name": "寻珍仙桃陈酿",
+      "name_en": "Prospector Immortal Peach Brew",
+      "level": 100,
+      "seconds": 38,
+      "xp": 9088,
+      "inputs": [
+        {
+          "item": "P2_DRINK_T9_MATURE_BASE",
+          "qty": 2
+        }
+      ],
+      "yields": [
+        {
+          "item": "P2_DRINK_T9_3",
+          "qty": 5
+        }
+      ]
     }
   ],
   "foodChains": [
@@ -17875,6 +18899,276 @@
         "P2_DRINK_T9_MIX",
         "P2_DRINK_T9_MATURE",
         "P2_DRINK_T9_FINISH_2"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T1_3",
+      "skill": "COOKING",
+      "tier": 1,
+      "actions": [
+        "P2_FOOD_T1_PREP",
+        "P2_FOOD_T1_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T1_4",
+      "skill": "COOKING",
+      "tier": 1,
+      "actions": [
+        "P2_FOOD_T1_PREP",
+        "P2_FOOD_T1_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T1_3",
+      "skill": "BREWING",
+      "tier": 1,
+      "actions": [
+        "P2_DRINK_T1_PREP",
+        "P2_DRINK_T1_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T2_3",
+      "skill": "COOKING",
+      "tier": 2,
+      "actions": [
+        "P2_FOOD_T2_PREP",
+        "P2_FOOD_T2_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T2_4",
+      "skill": "COOKING",
+      "tier": 2,
+      "actions": [
+        "P2_FOOD_T2_PREP",
+        "P2_FOOD_T2_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T2_3",
+      "skill": "BREWING",
+      "tier": 2,
+      "actions": [
+        "P2_DRINK_T2_PREP",
+        "P2_DRINK_T2_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T3_3",
+      "skill": "COOKING",
+      "tier": 3,
+      "actions": [
+        "P2_FOOD_T3_PREP",
+        "P2_FOOD_T3_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T3_4",
+      "skill": "COOKING",
+      "tier": 3,
+      "actions": [
+        "P2_FOOD_T3_PREP",
+        "P2_FOOD_T3_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T3_3",
+      "skill": "BREWING",
+      "tier": 3,
+      "actions": [
+        "P2_DRINK_T3_PREP",
+        "P2_DRINK_T3_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T4_3",
+      "skill": "COOKING",
+      "tier": 4,
+      "actions": [
+        "P2_FOOD_T4_PREP",
+        "P2_FOOD_T4_MIX",
+        "P2_FOOD_T4_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T4_4",
+      "skill": "COOKING",
+      "tier": 4,
+      "actions": [
+        "P2_FOOD_T4_PREP",
+        "P2_FOOD_T4_MIX",
+        "P2_FOOD_T4_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T4_3",
+      "skill": "BREWING",
+      "tier": 4,
+      "actions": [
+        "P2_DRINK_T4_PREP",
+        "P2_DRINK_T4_MIX",
+        "P2_DRINK_T4_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T5_3",
+      "skill": "COOKING",
+      "tier": 5,
+      "actions": [
+        "P2_FOOD_T5_PREP",
+        "P2_FOOD_T5_MIX",
+        "P2_FOOD_T5_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T5_4",
+      "skill": "COOKING",
+      "tier": 5,
+      "actions": [
+        "P2_FOOD_T5_PREP",
+        "P2_FOOD_T5_MIX",
+        "P2_FOOD_T5_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T5_3",
+      "skill": "BREWING",
+      "tier": 5,
+      "actions": [
+        "P2_DRINK_T5_PREP",
+        "P2_DRINK_T5_MIX",
+        "P2_DRINK_T5_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T6_3",
+      "skill": "COOKING",
+      "tier": 6,
+      "actions": [
+        "P2_FOOD_T6_PREP",
+        "P2_FOOD_T6_MIX",
+        "P2_FOOD_T6_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T6_4",
+      "skill": "COOKING",
+      "tier": 6,
+      "actions": [
+        "P2_FOOD_T6_PREP",
+        "P2_FOOD_T6_MIX",
+        "P2_FOOD_T6_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T6_3",
+      "skill": "BREWING",
+      "tier": 6,
+      "actions": [
+        "P2_DRINK_T6_PREP",
+        "P2_DRINK_T6_MIX",
+        "P2_DRINK_T6_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T7_3",
+      "skill": "COOKING",
+      "tier": 7,
+      "actions": [
+        "P2_FOOD_T7_PREP",
+        "P2_FOOD_T7_MIX",
+        "P2_FOOD_T7_MATURE",
+        "P2_FOOD_T7_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T7_4",
+      "skill": "COOKING",
+      "tier": 7,
+      "actions": [
+        "P2_FOOD_T7_PREP",
+        "P2_FOOD_T7_MIX",
+        "P2_FOOD_T7_MATURE",
+        "P2_FOOD_T7_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T7_3",
+      "skill": "BREWING",
+      "tier": 7,
+      "actions": [
+        "P2_DRINK_T7_PREP",
+        "P2_DRINK_T7_MIX",
+        "P2_DRINK_T7_MATURE",
+        "P2_DRINK_T7_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T8_3",
+      "skill": "COOKING",
+      "tier": 8,
+      "actions": [
+        "P2_FOOD_T8_PREP",
+        "P2_FOOD_T8_MIX",
+        "P2_FOOD_T8_MATURE",
+        "P2_FOOD_T8_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T8_4",
+      "skill": "COOKING",
+      "tier": 8,
+      "actions": [
+        "P2_FOOD_T8_PREP",
+        "P2_FOOD_T8_MIX",
+        "P2_FOOD_T8_MATURE",
+        "P2_FOOD_T8_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T8_3",
+      "skill": "BREWING",
+      "tier": 8,
+      "actions": [
+        "P2_DRINK_T8_PREP",
+        "P2_DRINK_T8_MIX",
+        "P2_DRINK_T8_MATURE",
+        "P2_DRINK_T8_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T9_3",
+      "skill": "COOKING",
+      "tier": 9,
+      "actions": [
+        "P2_FOOD_T9_PREP",
+        "P2_FOOD_T9_MIX",
+        "P2_FOOD_T9_MATURE",
+        "P2_FOOD_T9_FINISH_3"
+      ]
+    },
+    {
+      "item": "P2_FOOD_T9_4",
+      "skill": "COOKING",
+      "tier": 9,
+      "actions": [
+        "P2_FOOD_T9_PREP",
+        "P2_FOOD_T9_MIX",
+        "P2_FOOD_T9_MATURE",
+        "P2_FOOD_T9_FINISH_4"
+      ]
+    },
+    {
+      "item": "P2_DRINK_T9_3",
+      "skill": "BREWING",
+      "tier": 9,
+      "actions": [
+        "P2_DRINK_T9_PREP",
+        "P2_DRINK_T9_MIX",
+        "P2_DRINK_T9_MATURE",
+        "P2_DRINK_T9_FINISH_3"
       ]
     }
   ],

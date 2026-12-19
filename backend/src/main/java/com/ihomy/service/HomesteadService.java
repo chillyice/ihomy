@@ -723,19 +723,24 @@ public class HomesteadService {
         LocalDate today = LocalDate.now(ZONE);
         HomesteadMarket.Sale sale = HomesteadMarket.plan(
                 HomesteadMarket.orders(today, content), marketUsed(profile.player, today), item, qty);
+        long saleExtra = 0;
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), Map.of(itemCode, qty));
             // 行情与原价分段合计后才计加成，整笔计算一次，绝不逐件抹零。
             var bonus = effectiveBonus(profile, null, System.currentTimeMillis());
             var quote = HomesteadBonus.saleQuote(sale.coins(), bonus.sellBonusBp(), saleCarry(profile));
-            saveSaleCarry(profile, quote.carryBp());
-            long coins = quote.coins();
+            long coins = HomesteadBonus.directCoins(quote,
+                    java.util.concurrent.ThreadLocalRandom.current().nextInt(HomesteadConst.BP_BASE));
+            saleExtra = coins - sale.coins();
+            saveSaleCarry(profile, 0);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
             profile.player.setMarketDate(today);
             profile.player.setMarketUsed(sale.usedAfter());
             playerMapper.updateProgress(profile.player);
         }
-        return snapshot(profile, settle);
+        var result = snapshot(profile, settle);
+        if (saleExtra > 0) result.put("saleExtra", saleExtra);
+        return result;
     }
 
     /** 生活经验余数:复用稀有计数表(SELL_CARRY_BP 同机制),按玩家+归一技能独立存放 */

@@ -39,7 +39,11 @@ export function useWorkGains(nameOf) {
     const byCode = new Map(items.value.map((row) => [row.code, row]))
     for (const [code, qty] of nextCodes) {
       const current = byCode.get(code)
-      byCode.set(code, current ? { ...current, qty: current.qty + qty } : { id: ++serial, code, qty, duration: DISPLAY_MS })
+      const extraYield = (current?.extraYield || 0) + (snapshot.extraYield?.[code] || 0)
+      byCode.set(
+        code,
+        current ? { ...current, qty: current.qty + qty, extraYield } : { id: ++serial, code, qty, duration: DISPLAY_MS, extraYield },
+      )
       arm(code)
     }
     items.value = [...byCode.values()]

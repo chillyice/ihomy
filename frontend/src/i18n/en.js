@@ -2570,6 +2570,7 @@ export default {
         yieldChance: '+{percent}% yield · Gathering {qty} gives a {chance}% chance of one extra item.',
         yieldWhole: '+{percent}% yield · Gathering {qty} gives {guaranteed} extra.',
         yieldBoth: '+{percent}% yield · Gathering {qty} gives {guaranteed} extra and a {chance}% chance of one more.',
+        extraSale: 'Earned {n} extra coins on this sale',
         extraHarvest: 'Extra yield this round · {items}',
         bonuses: 'Bonus sources',
         GEAR: 'Equipment and sets',
@@ -2687,6 +2688,13 @@ export default {
       wearGuardText: 'Wear −{p}% · {m} min',
       rareGuaranteeText: '{target} · rares guaranteed · {m} min',
       buffLeft: '{m}:{s} left',
+      workshopLabels: {
+        life: 'Work gear',
+        battle: 'Combat gear',
+        both: 'Dual-purpose gear',
+        progress: 'Rare progress',
+        inactive: 'No rare drops for this job',
+      },
       buffKind: {
         SPEED: 'Speed',
         XP: 'XP',

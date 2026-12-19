@@ -21,7 +21,7 @@ describe('work bar receipts', () => {
   it('uses the entire fresh yield exactly once and never derives it from cumulative totals or extra yield', () => {
     showGains({ workGains: { WOOD: 9 }, extraYield: { WOOD: 1 } })
     const first = workGains.value[0]
-    expect(first).toMatchObject({ name: '原木', qty: 9 })
+    expect(first).toMatchObject({ name: '原木', qty: 9, extraYield: 1 })
     showGains({ extraYield: { WOOD: 1 }, serviceDone: { summary: { gained: { WOOD: 20 } } } })
     expect(workGains.value[0]).toBe(first)
     vi.advanceTimersByTime(first.duration)

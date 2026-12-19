@@ -339,7 +339,7 @@ function buildFood(tier, slot) {
     if (final || part === 1) {
       const label = final ? [names[slot], namesEn[slot]] : foodStageName(tier, drinks, step)
       const buff = { kind: drinks ? part === 1 ? 'SPEED' : 'XP' : part === 1 && tier < 4 ? 'SPEED' : 'HEAL',
-        target: drinks || (part === 1 && tier < 4) ? 'GATHER' : 'COMBAT',
+        target: drinks || (part === 1 && tier < 4) ? 'ALL' : 'COMBAT',
         bp: (part === 1 ? 300 : 450) + tier * 120, minutes: (part === 1 ? 15 : 10) + tier * 4 }
       product(output, ...label, tier, final ? family : 'PRODUCT', final ? buff : undefined)
       const inputs = [amount(input, 2)]
@@ -426,6 +426,24 @@ for (const job of oldJobs.filter((action) => ['COOKING', 'BREWING'].includes(act
   const chain = chains[/^MAKE_/.test(job.code) ? 1 : 0]
   const finished = oldItems.get(job.yields[0].item).category !== 'MATERIAL'
   legacyStation[job.code] = finished ? chain.actions.at(-1) : chain.actions[0]
+}
+// Append after legacy mapping so existing queues keep their original finish.
+for (const chain of foodChains.slice()) {
+  if (!chain.item.endsWith('_1')) continue
+  const { tier, skill } = chain
+  const source = actions.find(row => row.code === chain.actions.at(-1))
+  const options = skill === 'COOKING'
+    ? [['YIELD', 'GATHER', '丰收', 'Harvest'], ['SAVE', 'ALL', '巧作', 'Thrifty']]
+    : [['RARE', 'ALL', '寻珍', 'Prospector']]
+  for (const [index, [kind, target, label, english]] of options.entries()) {
+    const item = chain.item.slice(0, -1) + (3 + index)
+    const code = source.code.slice(0, -1) + (3 + index)
+    const names = [label + source.name, english + ' ' + source.name_en]
+    product(item, ...names, tier, skill === 'COOKING' ? 'FOOD' : 'DRINK',
+      { kind, target, bp: 250 + 75 * tier, minutes: 15 + tier * 3 })
+    recipe(code, skill, ...names, tier, source.inputs, item, source.yields[0].qty, 0.7)
+    foodChains.push({ item, skill, tier, actions: [...chain.actions.slice(0, -1), code] })
+  }
 }
 assert.ok(items.every((item) => item.code.length <= 24), 'Inventory codes must fit the save column')
 assert.ok([...items, ...actions].every((row) => !/\p{Script=Han}/u.test(row.name_en)), 'English names must be translated')

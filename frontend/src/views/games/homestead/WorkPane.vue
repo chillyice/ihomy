@@ -77,6 +77,7 @@
             {{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
           </p>
           <small class="work-level">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</small>
+          <strong v-for="effect in row.productEffects" :key="effect" style="grid-column: 1/-1">{{ effect }}</strong>
           <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
           <div v-if="!picker" class="work-fields">
             <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
@@ -262,7 +263,7 @@ const catalogGroups = computed(() => {
   const rows = all.map((r) => ({
     ...r,
     outputItem: r.outputs?.[0]?.item,
-    badge: catalogBadge(r),
+    badge: [catalogBadge(r), ...(r.productEffects || [])].filter(Boolean).join(' · '),
     accent: r.zone,
     muted: r.state !== 'READY',
   }))
@@ -368,7 +369,7 @@ const gainRows = computed(() => {
       key: 'rare:' + rare.item,
       item: rare.item,
       name: rare.text,
-      value: `${rare.percent}%`,
+      value: rare.progress ? t('games.homestead.workshopLabels.progress') + ' +' + rare.percent + '%' : `${rare.percent}%`,
       rare: true,
     })),
     ...job.essenceRows.map((essence) => ({
@@ -516,6 +517,14 @@ html.ht-mode .work-mark {
 }
 .work-brief {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.work-fields,
+.work-state {
+  grid-column: 1/-1;
+}
+.work-brief {
   gap: 6px;
 }
 .work-state,
@@ -711,7 +720,7 @@ p.work-level {
     max-height: min(52vh, 200px);
   }
   .work-cards.hs-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
     gap: 4px;
   }
   .work-cards :deep(.hs-tile) {
@@ -742,6 +751,7 @@ p.work-level {
     gap: 6px;
   }
   .work-res {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
     gap: 6px;
     margin-top: 6px;
   }

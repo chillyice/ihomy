@@ -42,6 +42,11 @@ public final class HomesteadBonus {
     /** 卖价加成不足一铜板的部分以万分之一铜板保存，换物品、换加成或分批卖都不丢。 */
     public record SaleQuote(long coins, long carryBp) {}
 
+    /** 普通直售整笔只掷一次，旧余数随首笔兑现。 */
+    public static long directCoins(SaleQuote quote, int drawBp) {
+        return quote.coins() + (drawBp < quote.carryBp() ? 1 : 0);
+    }
+
     public static SaleQuote saleQuote(long base, long bonusBp, long carryBp) {
         long amount = Math.max(0, base);
         long scaled = amount * Math.max(0, bonusBp) + Math.clamp(carryBp, 0, HomesteadConst.BP_BASE - 1);

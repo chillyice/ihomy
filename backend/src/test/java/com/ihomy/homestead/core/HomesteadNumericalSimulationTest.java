@@ -208,7 +208,7 @@ class HomesteadNumericalSimulationTest {
         Files.writeString(dir.resolve("craft-net.csv"), out, StandardCharsets.UTF_8);
     }
 
-    /** 36 条食饮路线:链首成品、档位、技能、中间/收尾工序与输入输出闭包。 */
+    /** 63 条食饮路线:链首成品、档位、技能、中间/收尾工序与输入输出闭包。 */
     private void foodChainReport(Path dir) throws IOException {
         StringBuilder out = new StringBuilder();
         out.append(row("chainItem", "skill", "tier", "actions", "steps", "inputItems", "outputItems",
@@ -233,8 +233,8 @@ class HomesteadNumericalSimulationTest {
             out.append(row(chain.item(), chain.skill(), chain.tier(), actions, actions.size(),
                     inputs, outputs, cost, finalMs));
         }
-        assertEquals(36, CONTENT.production().foodChains().size());
-        Files.writeString(dir.resolve("food-chains-36.csv"), out, StandardCharsets.UTF_8);
+        assertEquals(63, CONTENT.production().foodChains().size());
+        Files.writeString(dir.resolve("food-chains-63.csv"), out, StandardCharsets.UTF_8);
     }
 
     /** 同一件水泽护腕 8 小时:初始磨损 0 与 2000,快收/护线两种姿态。 */
@@ -479,7 +479,7 @@ class HomesteadNumericalSimulationTest {
         out.append("| gather-216.csv | 216 条标准采集入口:修改前(方案 CSV)与当前真实 Java 引擎逐列对照 |\n");
         out.append("| upgrade-hours.csv | 拾柴从零到 13/25/37/50/62/75/88/100/120/140/150 级累计工作小时 |\n");
         out.append("| craft-net.csv | `P2_` 加工与食饮:已有库存增值、每小时净值与素材闭包;零售价产物标 N/A/UNSELLABLE_USE_ONLY |\n");
-        out.append("| food-chains-36.csv | 36 条食饮路线的工序、食材闭包与原料机会成本 |\n");
+        out.append("| food-chains-63.csv | 63 条食饮路线的工序、食材闭包与原料机会成本 |\n");
         out.append("| gear-water-brace.csv | 水泽护腕快收/护线 × 起始磨损 0/2000 的 8 小时实测 |\n");
         out.append("| expedition.csv | 技能 20、战力 40、难度 105 的 2,001 档扰动穷举 |\n");
         out.append("| trade.csv | 行情拆价、议价期望、零价物品轮转修复前后对比 |\n");

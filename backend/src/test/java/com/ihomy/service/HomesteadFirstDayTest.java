@@ -139,7 +139,7 @@ class HomesteadFirstDayTest {
     }
 
     @Test
-    void marketBonusFractionsSurviveReloadAndAreOnlySettledOnSale() {
+    void marketBonusRollsOnEachSale() {
         var yard = new HomesteadBuilding();
         yard.setUserId(USER);
         yard.setBuildingCode("DRYING_YARD");
@@ -149,14 +149,14 @@ class HomesteadFirstDayTest {
         player.setMarketDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
         player.setMarketUsed(60);
         long before = player.getCoins();
-        for (long expected : List.of(3600L, 7200L, 800L)) {
+        for (int i = 0; i < 3; i++) {
             var sale = service.sell(USER, FAMILY, "MULBERRY_BRANCH", 8, null, false, null);
-            assertEquals(expected, ((Map<?, ?>) sale.get("bonus")).get("sellCarryBp"));
-            var next = service.state(USER, FAMILY);
-            assertEquals(expected, ((Map<?, ?>) next.get("bonus")).get("sellCarryBp"));
+            assertEquals(0L, ((Map<?, ?>) sale.get("bonus")).get("sellCarryBp"));
+            long paid = player.getCoins() - before;
+            assertTrue(paid == 24 || paid == 25);
+            assertEquals(paid - 24, sale.getOrDefault("saleExtra", 0L));
+            before = player.getCoins();
         }
-        assertEquals(73L, player.getCoins() - before, "3 笔各 24 铜，卖价 +1.5% 额外入账 1 铜");
-        verify(counters, times(1)).insert(argThat((HomesteadRareStat r) -> r.getItemCode().equals("SELL_CARRY_BP")));
     }
 
     @Test

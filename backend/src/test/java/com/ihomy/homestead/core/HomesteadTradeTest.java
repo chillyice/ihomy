@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HomesteadTradeTest {
     @Test
+    void directSaleRollsEvenOneCoinAndHonorsLegacyCredit() {
+        var quote = HomesteadBonus.saleQuote(1, 150, 0);
+        assertEquals(2L, HomesteadBonus.directCoins(quote, 149));
+        assertEquals(1L, HomesteadBonus.directCoins(quote, 150));
+        assertEquals(2L, HomesteadBonus.directCoins(HomesteadBonus.saleQuote(1, 150, 9850), 9999));
+    }
+
+    @Test
     void directedOfferUsesThreeForTwoAndRoundsThePriceDifferenceUp() {
         var equal = HomesteadTrade.directedOffer("TARGET", 10, 10, 1);
         assertEquals(3, equal.sourceQty());

@@ -282,7 +282,7 @@ const { t: saleLabel } = useI18n({
       offer: '直售立即到账，不占工作位。议价需要时间，成交价会有高低。',
       total: '卖出 {name} ×{qty}，预计到账 {coins} 铜板，剩余 {left} 件。',
       submit: '确认卖出 {qty} 件',
-      income: '卖价 +{rate}% · 本单含额外 {extra} 铜板。余数 {previous} → {next}，累计满 1 铜板自动到账。',
+      income: '卖价 +{rate}% · 已含额外 {extra} 铜板，本单另有 {next}% 概率再得 1 铜板。',
       premium: '谈成时额外溢价 +{rate}%，不足 1 铜板的加成会累计。目前余数 {carry} 铜板。',
     },
     en: {
@@ -290,7 +290,7 @@ const { t: saleLabel } = useI18n({
       offer: 'Sell now without using a work slot, or spend time bargaining for a variable price.',
       total: 'Sell {qty} × {name} for about {coins} coins. Keep {left}.',
       submit: 'Confirm sale of {qty}',
-      income: '+{rate}% price · Includes {extra} bonus coins. Remainder {previous} → {next}. Each whole coin is paid automatically.',
+      income: '+{rate}% price · Includes {extra} bonus coins. {next}% chance of one more coin on this sale.',
       premium: 'Successful bargains earn an extra {rate}%. Fractions add up to whole coins. Current remainder {carry}.',
     },
   },
@@ -366,8 +366,7 @@ const saleDetails = computed(() => {
         saleLabel('income', {
           rate: (row.sellBonusBp || 0) / 100,
           extra: sale.extra,
-          previous: (row.sellCarryBp || 0) / 10000,
-          next: sale.carryBp / 10000,
+          next: sale.carryBp / 100,
         })
     : total
 })

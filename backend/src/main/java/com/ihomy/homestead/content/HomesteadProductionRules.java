@@ -128,7 +128,7 @@ final class HomesteadProductionRules {
     private static void validateProductionCatalog(HomesteadContent content) {
         var catalog = content.production();
         if (catalog.version() != 2 || catalog.gatheringJobs().size() != 108 || catalog.materials().size() != 162
-                || catalog.foodChains().size() != 36 || catalog.legacyFood().size() != 111) {
+                || catalog.foodChains().size() != 63 || catalog.legacyFood().size() != 111) {
             throw new IllegalStateException("新版生产目录数量有误");
         }
         Set<String> allTargets = new HashSet<>();

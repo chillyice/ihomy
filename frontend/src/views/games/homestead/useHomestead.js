@@ -641,6 +641,17 @@ export function useHomestead(onSettlement) {
           qtyMax: out.qtyMax,
         })),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
+        productEffects: (def.yields || []).flatMap(({ item }) => {
+          const buff = itemMap.value[item]?.buff
+          if (!buff || !['FOOD', 'DRINK'].includes(itemMap.value[item].category)) return []
+          return [
+            t('games.homestead.buffText', {
+              kind: targetLabel(buff.target) + ' · ' + t('games.homestead.buffKind.' + buff.kind),
+              p: bpToPercent(buff.bp),
+              m: buff.minutes,
+            }),
+          ]
+        }),
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),
         inputsText: inputs.map(amountText).join(listSep.value),
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
@@ -648,7 +659,12 @@ export function useHomestead(onSettlement) {
           item: rare.item,
           name: itemName(rare.item),
           // 稀有概率要含 RARE 加成与引子保底(服务端按 ppm×(10000+rareBp)/10000 掷,封顶 100%)
-          percent: rarePercent(rare, own.rareBp, rareGuaranteed(def.skill)),
+          progress: def.discoveries?.includes(rare),
+          percent: rarePercent(
+            rare,
+            def.discoveries?.includes(rare) ? Math.min(5000, own.rareBp || 0) : own.rareBp,
+            rareGuaranteed(def.skill),
+          ),
           text: amountText(rare),
         })),
         // 技能精华走副产物通道(不在 rares 里):服务端给 item + ppm,命中时获得 1 件
@@ -1200,7 +1216,7 @@ export function useHomestead(onSettlement) {
                       m: buff.minutes,
                     })
                   : t('games.homestead.buffText', {
-                      kind: t('games.homestead.buffKind.' + buff.kind),
+                      kind: targetLabel(buff.target) + ' · ' + t('games.homestead.buffKind.' + buff.kind),
                       p: bpToPercent(buff.bp),
                       m: buff.minutes,
                     })
@@ -2548,6 +2564,11 @@ export function useHomestead(onSettlement) {
         if (textMode.value) pushTextLog({ text: message, tone: 'rare' })
         else ElMessage.success(message)
       }
+    }
+    if (res.saleExtra > 0) {
+      const text = t('games.homestead.preparation.extraSale', { n: res.saleExtra })
+      if (textMode.value) pushTextLog({ text, tone: 'rare' })
+      else ElMessage.success(text)
     }
     if (!textMode.value) showGains(res)
     else if (res.extraYield && !res.offline && prevSnapshot) {

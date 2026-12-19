@@ -43,7 +43,8 @@
                 @click.stop="toggleBuff(buff.key)"
                 @keydown.esc="closeBuff(buff.key)"
               >
-                <span aria-hidden="true">{{ buff.icon }}</span>
+                <span aria-hidden="true">{{ buff.icon }}</span
+                ><small v-if="buff.value">+{{ bpToPercent(buff.value) }}%</small>
               </button>
             </div>
             <div
@@ -75,6 +76,7 @@
               <MaterialIcon :code="gain.code" />
               <span class="gain-name">{{ gain.name }}</span>
               <b>×{{ gain.qty }}</b>
+              <small v-if="gain.extraYield">{{ $t('games.homestead.offline.includedYield', { n: gain.extraYield }) }}</small>
             </span>
           </div>
         </div>
@@ -307,7 +309,7 @@ const statKeys = computed(() => {
   const keys = ['speedBp']
   if (Number(action.xp) > 0) keys.push('xpBp')
   if (props.currentSkillKind === 'GATHER') keys.push('yieldBp')
-  if (rareItemsForAction.value.length) keys.push('rareBp')
+  keys.push('rareBp')
   if (essenceForAction.value) keys.push('essenceBp')
   if (!action.battle) keys.push('efficiencyBp')
   if ((action.inputs || []).length) keys.push('saveBp')
@@ -346,8 +348,8 @@ function providerNamesFor(source, stat) {
   return te(key) ? [t(key)] : [source]
 }
 const buffIcons = computed(() => {
-  if (!props.currentAction || !preview.value || preview.value.code !== props.currentAction.code) return []
-  const rows = Object.entries(preview.value.bonusRows || {})
+  if (!props.currentAction) return []
+  const rows = Object.entries(preview.value?.bonusRows || {})
   const icons = []
   for (const stat of statKeys.value) {
     const providers = []
@@ -366,11 +368,17 @@ const buffIcons = computed(() => {
         guaranteed: true,
       })
     }
+    total = Number(preview.value?.bonusTotal?.[stat] ?? (total || props.bonus?.[stat] || 0))
     if (total <= 0 && !providers.length) continue
     icons.push({
       key: stat,
       icon: STAT_ICONS[stat],
-      label: t('games.homestead.bonus.' + STAT_LABELS[stat]),
+      label:
+        stat === 'rareBp' && !rareItemsForAction.value.length
+          ? t('games.homestead.workshopLabels.inactive')
+          : stat === 'rareBp' && props.currentAction.discoveries?.length
+            ? t('games.homestead.workshopLabels.progress')
+            : t('games.homestead.bonus.' + STAT_LABELS[stat]),
       value: total,
       providers,
     })
@@ -478,6 +486,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 3px;
+  flex-wrap: wrap;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -489,9 +498,9 @@ watch(
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 22px;
+  grid-auto-flow: column;
   height: 22px;
-  padding: 0;
+  padding: 0 3px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
   background: rgba(var(--color-card-rgb), 0.7);

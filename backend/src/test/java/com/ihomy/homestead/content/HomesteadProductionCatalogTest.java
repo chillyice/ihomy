@@ -163,7 +163,7 @@ class HomesteadProductionCatalogTest {
 
     @Test
     void manualFoodStagesUseThePreviousOutputAndMapAllOldWork() {
-        assertEquals(36, CATALOG.foodChains().size());
+        assertEquals(63, CATALOG.foodChains().size());
         assertEquals(111, CATALOG.legacyFood().size());
         assertEquals(37, CATALOG.legacyFood().stream().filter(row -> "MILL".equals(row.legacySkill())).count());
         var drinks = CATALOG.legacyFood().stream().filter(row -> "BREWING".equals(row.station()))

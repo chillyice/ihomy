@@ -2505,6 +2505,7 @@ export default {
         yieldChance: '多收 +{percent}% · 例如采到 {qty} 件，有 {chance}% 概率再得 1 件。',
         yieldWhole: '多收 +{percent}% · 例如采到 {qty} 件，额外获得 {guaranteed} 件。',
         yieldBoth: '多收 +{percent}% · 例如采到 {qty} 件，额外获得 {guaranteed} 件，还有 {chance}% 概率再得 1 件。',
+        extraSale: '本单多卖 {n} 铜板',
         extraHarvest: '本次多收 {items}',
         bonuses: '查看加成来源',
         GEAR: '装备与套装',
@@ -2622,6 +2623,7 @@ export default {
       wearGuardText: '磨损 −{p}% · {m} 分钟',
       rareGuaranteeText: '{target} · 稀有必出 · {m} 分钟',
       buffLeft: '剩 {m}:{s}',
+      workshopLabels: { life: '生活装备', battle: '战斗装备', both: '生活与战斗兼用', progress: '稀有进度', inactive: '本工作无稀有产出' },
       buffKind: {
         SPEED: '速度',
         XP: '经验',

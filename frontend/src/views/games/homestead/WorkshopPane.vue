@@ -31,14 +31,9 @@
             @select="pickCraft($event.key)"
           />
         </section>
-        <section v-if="gearEntries.length" class="hs-bench-group">
-          <h3 class="hs-sub">{{ $t('games.homestead.category.GEAR') }}</h3>
-          <ItemTiles
-            :rows="gearEntries"
-            :selected="craftOpen ? entry?.key : ''"
-            :label="$t('games.homestead.category.GEAR')"
-            @select="pickCraft($event.key)"
-          />
+        <section v-for="group in gearGroups" :key="group.key" class="hs-bench-group gear-section">
+          <h3 class="hs-sub">{{ group.label }} · {{ group.rows.length }}</h3>
+          <ItemTiles :rows="group.rows" :selected="craftOpen ? entry?.key : ''" :label="group.label" @select="pickCraft($event.key)" />
         </section>
         <!-- 宝石:产物是背包里的材料,配方吃本族精华(一阶)或同族低一阶宝石(二至四阶) -->
         <section v-if="gemEntries.length" class="hs-bench-group">
@@ -401,6 +396,18 @@ const gearEntries = computed(() =>
       tool: false,
     })),
 )
+const gearGroups = computed(() => {
+  const groups = { life: [], battle: [], both: [] }
+  for (const entry of gearEntries.value) {
+    const row = entry.row
+    const battle = Object.values(row.stats || {}).some((n) => Number(n) > 0) || row.power > 0
+    const key = row.code.startsWith('WORK_') || !battle ? 'life' : row.effectText?.length ? 'both' : 'battle'
+    groups[key].push({ ...entry, badge: row.slotName + ' · ' + entry.badge })
+  }
+  return Object.entries(groups)
+    .filter(([, rows]) => rows.length)
+    .map(([key, rows]) => ({ key, rows, label: t('games.homestead.workshopLabels.' + key) }))
+})
 const entries = computed(() => [...toolEntries.value, ...gearEntries.value])
 // 宝石和工具/装备不是一类产物(直接进背包),单独一组、单独弹窗,不进 entries
 const gemEntries = computed(() =>
@@ -644,6 +651,19 @@ async function attempt(queued = false) {
 }
 </script>
 <style scoped>
+.gear-section :deep(.hs-tiles) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
+}
+.gear-section :deep(.hs-tile-count) {
+  position: static;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.gear-section :deep(.hs-tile) {
+  padding: 8px;
+  gap: 4px;
+}
+
 .hs-protect-slots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
