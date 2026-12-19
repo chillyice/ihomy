@@ -14,7 +14,7 @@
           <el-upload ref="coverUploadRef" :show-file-list="false" :auto-upload="false" :on-change="pickCover" accept="image/*">
             <el-button>{{ $t('settings.uploadCover') }}</el-button>
           </el-upload>
-          <img v-if="family.coverImage" :src="family.coverImage" class="cover-preview" :alt="$t('settings.cover')" />
+          <FamilyCover :src="family.coverImage" class="cover-preview" :alt="$t('settings.cover')" />
           <el-button v-if="family.coverImage" link type="danger" @click="family.coverImage = ''">{{ $t('common.remove') }}</el-button>
         </div>
         <div class="share-tip">{{ $t('settings.coverTip') }}</div>
@@ -214,9 +214,7 @@
     <div class="section-label">{{ $t('nav.switchFamily') }}</div>
     <div v-if="families.length" class="family-switch-list">
       <div v-for="f in families" :key="f.familyId" class="family-switch-item">
-        <el-avatar :size="56" shape="square" :src="f.coverImage || undefined" class="family-switch-cover">{{
-          (f.name || 'i').charAt(0)
-        }}</el-avatar>
+        <FamilyCover :size="56" :src="f.coverImage" class="family-switch-cover">{{ (f.name || 'i').charAt(0) }}</FamilyCover>
         <span class="family-switch-name">{{ f.name }}</span>
         <el-tag v-if="f.isCurrent" size="small" type="success">{{ $t('settings.currentFamily') }}</el-tag>
         <el-button v-else size="small" type="primary" plain @click="switchFamily(f.familyId)">{{ $t('settings.switchTo') }}</el-button>
@@ -297,6 +295,7 @@ import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import BgmSettings from './BgmSettings.vue'
 import AvatarCropper from '@/components/AvatarCropper.vue'
+import FamilyCover from '@/components/FamilyCover.vue'
 import { formatDateTime } from '@/utils/datetime'
 
 const { t } = useI18n()

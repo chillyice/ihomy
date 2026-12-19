@@ -10,11 +10,16 @@ public final class CoverImageUrl {
     private CoverImageUrl() {
     }
 
-    /** 表单值 → 落库值:空白(含空串)归一为 null;其余去首尾空白 */
-    public static String normalize(String incoming) {
+    /** 旧版原生客户端会把展示用的 HTTPS 地址原样交回。只还原本站的上传路径，避免误删同一张图。 */
+    public static String normalize(String incoming, String host) {
         if (incoming == null) return null;
         String v = incoming.trim();
-        return v.isEmpty() ? null : v;
+        if (v.isEmpty()) return null;
+        if (host != null && !host.isBlank()) {
+            String origin = "https://" + host;
+            if (v.startsWith(origin + "/files/")) v = v.substring(origin.length());
+        }
+        return v;
     }
 
     /**

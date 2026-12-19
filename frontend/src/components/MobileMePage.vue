@@ -1,7 +1,7 @@
 <template>
   <div class="mobile-me">
     <!-- 家庭封面:横图门脸,有封面才占位(无封面不留空框),不挂任何点击,避免与下面的设置入口抢手势 -->
-    <img v-if="appStore.family?.coverImage" :src="appStore.family.coverImage" class="me-cover" :alt="appStore.familyName" />
+    <FamilyCover :src="appStore.family?.coverImage" class="me-cover" :alt="appStore.familyName" />
 
     <!-- 用户信息 -->
     <div class="me-header paper-surface">
@@ -33,9 +33,7 @@
             :class="{ active: f.isCurrent }"
             @click="switchFamily(f.familyId)"
           >
-            <el-avatar :size="44" shape="square" :src="f.coverImage || undefined" class="family-item-cover">{{
-              (f.name || 'i').charAt(0)
-            }}</el-avatar>
+            <FamilyCover :size="44" :src="f.coverImage" class="family-item-cover">{{ (f.name || 'i').charAt(0) }}</FamilyCover>
             <span class="family-item-name">{{ f.name }}</span>
             <el-icon v-if="f.isCurrent"><Check /></el-icon>
           </div>
@@ -108,6 +106,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, Check } from '@element-plus/icons-vue'
 import { useAppStore } from '@/stores/app'
+import FamilyCover from '@/components/FamilyCover.vue'
 import { useUserStore } from '@/stores/user'
 import { authApi } from '@/api'
 import { useThemeStore } from '@/stores/theme'

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { isAndroidApp, isNativeApp } from '@/utils/platform'
+import { isNativeApp } from '@/utils/platform'
 
 export const APP_ICON_IDS = ['window-dark', 'window-light', 'leaf-dark', 'leaf-light']
 const DEFAULT_ICON = 'window-dark'
@@ -35,14 +35,14 @@ export const useAppIconStore = defineStore('appIcon', {
   actions: {
     async initialize() {
       applyLinks(this.id)
-      if (!isAndroidApp()) return
+      if (!isNativeApp()) return
       this.busy = true
       try {
         const { launcherIcon } = await import('@/native/appIcon')
         const { id } = await launcherIcon.getIcon()
         if (APP_ICON_IDS.includes(id) && this.id !== id) this.apply(id)
       } catch {
-        // An older Android shell has no launcher icon plugin.
+        // 旧版安装包没有图标插件。仅在用户主动切换时提示升级。
       } finally {
         this.busy = false
       }
@@ -56,7 +56,7 @@ export const useAppIconStore = defineStore('appIcon', {
       if (!APP_ICON_IDS.includes(id) || id === this.id || this.busy) return
       this.busy = true
       try {
-        if (isAndroidApp()) {
+        if (isNativeApp()) {
           const { launcherIcon } = await import('@/native/appIcon')
           await launcherIcon.setIcon({ id })
         }

@@ -50,7 +50,7 @@ async function selectIcon(id) {
   try {
     await appIcon.select(id)
   } catch (error) {
-    const key = error.code === 'UNIMPLEMENTED' ? 'updateAndroid' : 'changeFailed'
+    const key = error.code === 'UNIMPLEMENTED' ? 'updateApp' : 'changeFailed'
     ElMessage.error(t(`settings.appIcon.${key}`))
   }
 }

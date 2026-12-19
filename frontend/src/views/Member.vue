@@ -116,9 +116,7 @@
       </el-input>
       <div v-loading="searchLoading" class="search-result">
         <div v-for="f in searchResult" :key="f.id" class="search-item">
-          <el-avatar :size="56" shape="square" :src="f.coverImage || undefined" class="search-item-cover">{{
-            (f.name || 'F').charAt(0)
-          }}</el-avatar>
+          <FamilyCover :size="56" :src="f.coverImage" class="search-item-cover">{{ (f.name || 'F').charAt(0) }}</FamilyCover>
           <div class="search-item-info">
             <div class="search-item-name">
               {{ f.name }}
@@ -147,6 +145,7 @@ import { resolvePresence } from '@/utils/presence'
 import UserPresenceDot from '@/components/UserPresenceDot.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Breadcrumb from '@/components/Breadcrumb.vue'
+import FamilyCover from '@/components/FamilyCover.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import Tree from '@/views/tree/Tree.vue'
 import { useI18n } from 'vue-i18n'

@@ -21,6 +21,7 @@ import com.ihomy.service.FileService;
 import com.ihomy.service.MultiFamilyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -160,14 +161,14 @@ public class FamilyController {
     @RequirePermission("family:manage")
     @OperationLog(module = "FAMILY", operationType = "CONFIG", description = "更新家庭设置", saveArgs = false)
     @PutMapping
-    public Result<Family> update(@Valid @RequestBody FamilyDTO dto) {
+    public Result<Family> update(@Valid @RequestBody FamilyDTO dto, HttpServletRequest request) {
         SysUser user = securityHelper.currentUser();
         Family f = familyMapper.selectById(user.getFamilyId());
         if (f == null) throw new BizException(ResultCode.NOT_FOUND);
         if (dto.getName() != null && !dto.getName().isBlank()) f.setName(dto.getName());
         // 封面:null 表示本次不改;空串(老客户端「移除」)表示清除,归一为 NULL
         String oldCover = f.getCoverImage();
-        String newCover = dto.getCoverImage() == null ? oldCover : CoverImageUrl.normalize(dto.getCoverImage());
+        String newCover = dto.getCoverImage() == null ? oldCover : CoverImageUrl.normalize(dto.getCoverImage(), request.getHeader("Host"));
         f.setCoverImage(newCover);
         if (dto.getCoverText() != null) f.setCoverText(dto.getCoverText());
         if (dto.getCoverSubtitle() != null) f.setCoverSubtitle(dto.getCoverSubtitle());

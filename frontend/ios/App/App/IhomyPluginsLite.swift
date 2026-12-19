@@ -2,8 +2,8 @@
 //  IhomyPluginsLite.swift
 //  ihomy
 //
-//  轻量系统能力插件:生物识别、触觉、屏幕保护、通话权限、语音识别、相机直传。
-//  与 Android `top.ihomy.app.biometric|haptics|screen|call|speech|camera` 同名同参;
+//  轻量系统能力插件:生物识别、触觉、桌面图标、屏幕保护、通话权限、语音识别、相机直传。
+//  与 Android `top.ihomy.app.biometric|haptics|launcher|screen|call|speech|camera` 同名同参;
 //  iOS 无法等价实现的地方(防截屏、系统相机权限模型)按能力降级,接口形状保持不变。
 //
 
@@ -141,6 +141,54 @@ class IhomyHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
             call.resolve()
+        }
+    }
+}
+
+// MARK: - 桌面图标
+
+@objc(IhomyAppIconPlugin)
+final class IhomyAppIconPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "IhomyAppIconPlugin"
+    let jsName = "IhomyAppIcon"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getIcon", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setIcon", returnType: CAPPluginReturnPromise)
+    ]
+
+    // UIKit 用 nil 表示主图标，备用图标的资产名与设置页的 ID 一致。
+    private static let primary = "window-dark"
+    private static let alternates: Set<String> = ["window-light", "leaf-dark", "leaf-light"]
+
+    @objc func getIcon(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(["id": UIApplication.shared.alternateIconName ?? Self.primary])
+        }
+    }
+
+    @objc func setIcon(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), id == Self.primary || Self.alternates.contains(id) else {
+            call.reject("Unknown launcher icon")
+            return
+        }
+        let name: String? = id == Self.primary ? nil : id
+        DispatchQueue.main.async {
+            let app = UIApplication.shared
+            if app.alternateIconName == name {
+                call.resolve(["id": id])
+                return
+            }
+            guard app.supportsAlternateIcons else {
+                call.unavailable("Alternate app icons are unavailable")
+                return
+            }
+            app.setAlternateIconName(name) { error in
+                if let error {
+                    call.reject("Could not change the app icon", "ICON_CHANGE_FAILED", error)
+                } else {
+                    call.resolve(["id": id])
+                }
+            }
         }
     }
 }

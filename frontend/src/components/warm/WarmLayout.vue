@@ -14,7 +14,7 @@
       <!-- 顶栏:家庭名 + 返回按钮 + 工具栏(滚动时胞吐进来) + 晨暮叠放开关 -->
       <div class="gc-topbar">
         <div v-a11y-click class="gc-brand" :title="$t('warm.backHome')" @click="navigate('/')">
-          <img class="gc-logo" :src="familyCover || appIcon.image" alt="" />
+          <FamilyCover class="gc-logo" :src="appStore.family?.coverImage" :fallback="appIcon.image" />
           <div>
             <h1 class="gc-title">{{ familyName || 'ihomy' }}</h1>
             <p class="gc-sub">{{ familyDescription || $t('warm.tagline') }}</p>
@@ -172,6 +172,7 @@ import { computed, inject, watch, ref, onMounted, onBeforeUnmount, provide, next
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppIconStore } from '@/stores/appIcon'
+import FamilyCover from '@/components/FamilyCover.vue'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
@@ -211,7 +212,6 @@ const showDockCard = computed(() => userStore.isLoggedIn && lastDoingMode({ isMo
 
 const familyName = computed(() => appStore.familyName)
 const familyDescription = computed(() => appStore.family?.description || '')
-const familyCover = computed(() => appStore.family?.coverImage || '')
 
 // 台灯开关:光影总开关全关时没有灯可开,不摆一颗永远暗着的按钮
 const lampAvailable = computed(() => !!sunLight?.effectsEnabled?.value)

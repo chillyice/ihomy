@@ -30,6 +30,16 @@ export function assetUrl(url) {
   return url.startsWith('/files/') ? SERVER_ORIGIN + url : url
 }
 
+/** 仅还原本站上传地址，供保存表单和带登录凭证的文件读取使用。 */
+export function localFilePath(url) {
+  if (typeof url !== 'string') return null
+  const path = SERVER_ORIGIN && url.startsWith(SERVER_ORIGIN + '/files/') ? url.slice(SERVER_ORIGIN.length) : url
+  if (!path.startsWith('/files/')) return null
+  // URL 解析会折叠 ../ 等路径段，折叠后仍须落在 /files/ 下。
+  const parsed = new URL(path, SERVER_ORIGIN || 'https://localhost')
+  return parsed.pathname.startsWith('/files/') ? path : null
+}
+
 /**
  * 递归改写接口响应 / WS 消息里的文件地址(只动 /files/ 开头的字符串,原地修改)。
  * 深度上限防异常数据导致栈溢出。

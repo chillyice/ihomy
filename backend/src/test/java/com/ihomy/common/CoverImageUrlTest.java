@@ -10,10 +10,28 @@ class CoverImageUrlTest {
 
     @Test
     void normalize_trimsAndTurnsBlankIntoNull() {
-        assertEquals("/files/202611/abc.jpg", CoverImageUrl.normalize("  /files/202611/abc.jpg  "));
-        assertNull(CoverImageUrl.normalize(""));
-        assertNull(CoverImageUrl.normalize("   "));
-        assertNull(CoverImageUrl.normalize(null));
+        assertEquals("/files/202611/abc.jpg", CoverImageUrl.normalize("  /files/202611/abc.jpg  ", null));
+        assertNull(CoverImageUrl.normalize("", "ihomy.top"));
+        assertNull(CoverImageUrl.normalize("   ", "ihomy.top"));
+        assertNull(CoverImageUrl.normalize(null, "ihomy.top"));
+    }
+
+    @Test
+    void nativeRoundTrip_keepsTheExistingFileAndRelativePath() {
+        String old = "/files/files/202612/cover.jpg";
+        String saved = CoverImageUrl.normalize("https://ihomy.top" + old, "ihomy.top");
+        assertEquals(old, saved);
+        assertNull(CoverImageUrl.obsoleteFile(old, saved));
+        String changed = CoverImageUrl.normalize("https://ihomy.top/files/new.jpg", "ihomy.top");
+        assertEquals(old, CoverImageUrl.obsoleteFile(old, changed));
+    }
+
+    @Test
+    void normalize_leavesOtherHostsAndStaticImagesAlone() {
+        for (String url : new String[]{"https://ihomy.top.example/files/photo.jpg", "https://cdn.example/files/photo.jpg",
+                "https://ihomy.top/demo/photo.svg", "/demo/photo.svg"}) {
+            assertEquals(url, CoverImageUrl.normalize(url, "ihomy.top"));
+        }
     }
 
     @Test

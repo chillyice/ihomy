@@ -2,10 +2,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppIconStore } from './appIcon'
 import { launcherIcon } from '@/native/appIcon'
-import { isAndroidApp, isNativeApp } from '@/utils/platform'
 
 vi.mock('@/native/appIcon', () => ({ launcherIcon: { getIcon: vi.fn(), setIcon: vi.fn() } }))
-vi.mock('@/utils/platform', () => ({ isAndroidApp: vi.fn(), isNativeApp: vi.fn() }))
 
 describe('device app icon', () => {
   let saved, links
@@ -45,9 +43,9 @@ describe('device app icon', () => {
     expect(launcherIcon.setIcon).not.toHaveBeenCalled()
   })
 
-  it('restores the Android launcher choice and only saves a successful change', async () => {
-    isAndroidApp.mockReturnValue(true)
-    isNativeApp.mockReturnValue(true)
+  it.each(['android', 'ios'])('restores the %s launcher choice and only saves a successful change', async (platform) => {
+    vi.stubGlobal('window', { Capacitor: { platform } })
+    saved.set('ihomy:app-icon', 'leaf-light')
     launcherIcon.getIcon.mockResolvedValue({ id: 'window-light' })
     const store = useAppIconStore()
     await store.initialize()
@@ -55,8 +53,25 @@ describe('device app icon', () => {
     launcherIcon.setIcon.mockRejectedValueOnce(new Error('unavailable'))
     await expect(store.select('leaf-dark')).rejects.toThrow('unavailable')
     expect(saved.get('ihomy:app-icon')).toBe('window-light')
+    expect(store.busy).toBe(false)
     await store.select('leaf-dark')
     expect(launcherIcon.setIcon).toHaveBeenLastCalledWith({ id: 'leaf-dark' })
     expect(saved.get('ihomy:app-icon')).toBe('leaf-dark')
+    await store.select('window-dark')
+    expect(launcherIcon.setIcon).toHaveBeenLastCalledWith({ id: 'window-dark' })
+    expect(store.id).toBe('window-dark')
+  })
+
+  it('does not simulate a successful icon change on an old IPA without the plugin', async () => {
+    vi.stubGlobal('window', { Capacitor: { platform: 'ios' } })
+    const missing = Object.assign(new Error('Missing plugin'), { code: 'UNIMPLEMENTED' })
+    launcherIcon.getIcon.mockRejectedValueOnce(missing)
+    launcherIcon.setIcon.mockRejectedValueOnce(missing)
+    const store = useAppIconStore()
+    await store.initialize()
+    await expect(store.select('leaf-light')).rejects.toBe(missing)
+    expect(store.id).toBe('window-dark')
+    expect(saved.has('ihomy:app-icon')).toBe(false)
+    expect(store.busy).toBe(false)
   })
 })

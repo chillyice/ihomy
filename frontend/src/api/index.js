@@ -1,6 +1,6 @@
 // 各业务模块 API 汇总:统一走 request 实例,按模块导出供页面使用
 import request from '@/api/request'
-import { serverUrl } from '@/utils/assetUrl'
+import { localFilePath, serverUrl } from '@/utils/assetUrl'
 import { useUserStore } from '@/stores/user'
 import { activityRevision, sharedActivityRead } from './activity'
 
@@ -244,7 +244,14 @@ export const notificationApi = {
 export const familyApi = {
   get: () => request.get('/family'),
   create: (data) => request.post('/family', data),
-  update: (data) => request.put('/family', data),
+  update: (data) => {
+    const path = localFilePath(data.coverImage)
+    return request.put('/family', path ? { ...data, coverImage: path } : data)
+  },
+  coverBlob: (url, signal) => {
+    const path = localFilePath(url)
+    return path ? request.get(path, { responseType: 'blob', signal, isBackgroundRead: () => true }) : null
+  },
   search: (keyword) => request.get('/family/search', { params: { keyword } }),
   apply: (familyId, message) => request.post('/family/apply', { familyId, message }),
   applyList: () => request.get('/family/apply/list'),

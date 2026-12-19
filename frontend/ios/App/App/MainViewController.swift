@@ -47,6 +47,7 @@ class MainViewController: CAPBridgeViewController {
         // 与前端 `src/native/*.js` 的 registerPlugin 名一一对应,改名会直接让调用落空。
         bridge.registerPluginInstance(IhomyBiometricPlugin())
         bridge.registerPluginInstance(IhomyHapticsPlugin())
+        bridge.registerPluginInstance(IhomyAppIconPlugin())
         bridge.registerPluginInstance(IhomyScreenPlugin())
         bridge.registerPluginInstance(IhomyCallPlugin())
         bridge.registerPluginInstance(IhomySpeechPlugin())

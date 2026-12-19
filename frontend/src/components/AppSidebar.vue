@@ -5,7 +5,7 @@
     <!-- 顶部:家庭封面 + 家庭名 + 折叠按钮 -->
     <div class="sidebar-head">
       <span class="sidebar-brand" v-a11y-click @click="$router.push('/')">
-        <img :src="familyCover || appIcon.image" alt="" class="brand-cover" />
+        <FamilyCover :src="appStore.family?.coverImage" :fallback="appIcon.image" class="brand-cover" />
         <span class="brand-text">{{ familyName || 'ihomy' }}</span>
       </span>
       <span
@@ -253,6 +253,7 @@ import LastDoingCard from '@/components/lastdoing/LastDoingCard.vue'
 import { applyLocale } from '@/i18n'
 import { useThemeStore } from '@/stores/theme'
 import { useAppIconStore } from '@/stores/appIcon'
+import FamilyCover from '@/components/FamilyCover.vue'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
 import { warnLevelColor, topWarning } from '@/utils/dict'
 
@@ -332,7 +333,6 @@ const themeStore = useThemeStore()
 const appIcon = useAppIconStore()
 
 const familyName = computed(() => appStore.familyName)
-const familyCover = computed(() => appStore.family?.coverImage || '')
 const userInfo = computed(() => userStore.userInfo)
 
 // 导航分组:复用共享单一数据源(NAV_PATHS + 分组规则),此处只做渲染

@@ -2,10 +2,12 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -14,6 +16,24 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 IOS = ROOT / "frontend/ios/App"
 PROJECT = IOS / "App.xcodeproj/project.pbxproj"
+ALTERNATE_ICONS = {"window-light", "leaf-dark", "leaf-light"}
+
+
+def verify_icon_sets(project):
+    settings = re.findall(r"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES\s*=\s*([^;]+);", project)
+    if len(settings) != 2 or any(set(re.findall(r"[\w-]+", value)) != ALTERNATE_ICONS for value in settings):
+        raise ValueError("Check alternate app icons for Debug and Release")
+    for name in {"AppIcon"} | ALTERNATE_ICONS:
+        folder = IOS / "App/Assets.xcassets" / f"{name}.appiconset"
+        catalog = json.loads((folder / "Contents.json").read_text(encoding="utf-8"))
+        images = catalog["images"]
+        if len(images) != 1 or images[0].get("appearances"):
+            raise ValueError(f"Expected a single icon independent of system appearance: {name}")
+        with (folder / images[0]["filename"]).open("rb") as source:
+            header = source.read(26)
+        if (not header.startswith(b"\x89PNG\r\n\x1a\n")
+                or struct.unpack(">IIBB", header[16:26]) != (1024, 1024, 8, 2)):
+            raise ValueError(f"Expected a 1024x1024 RGB PNG: {name}")
 
 
 def personal_project():
@@ -48,6 +68,13 @@ def verify_package(ipa, version):
                 or info["CFBundleShortVersionString"] != version
                 or info["CFBundleSupportedPlatforms"] != ["iPhoneOS"]):
             raise ValueError("Incorrect application, version or platform")
+        for key in ("CFBundleIcons", "CFBundleIcons~ipad"):
+            if key == "CFBundleIcons~ipad" and key not in info:
+                continue
+            icons = info.get(key, {})
+            missing = ALTERNATE_ICONS.difference(icons.get("CFBundleAlternateIcons", {}))
+            if missing:
+                raise ValueError(f"Missing alternate app icons in {key}: {sorted(missing)}")
         executable = archive.getinfo(prefix + info["CFBundleExecutable"])
         if not (executable.external_attr >> 16) & 0o111:
             raise ValueError("App executable permissions lost")
@@ -127,6 +154,7 @@ def main():
     if not re.fullmatch(r"V\d+\.\d+", version):
         raise ValueError("Invalid project VERSION")
     project = personal_project()
+    verify_icon_sets(project)
     if args.check:
         print(f"Personal project ready ({version})")
     elif args.output:

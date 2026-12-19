@@ -1,7 +1,7 @@
 <!-- 家庭封面门脸:分享落地首屏的横幅(封面 + 族名 + 简介)。纯展示,不挂点击,不抢页面手势 -->
 <template>
   <div class="fc-banner" :class="{ 'fc-strip': height > 0 }" :style="bannerStyle">
-    <img class="fc-img" :src="family.coverImage" :alt="family.name || ''" />
+    <FamilyCover class="fc-img" :src="family.coverImage" :alt="family.name || ''" />
     <div class="fc-text">
       <div v-if="family.name" class="fc-name">{{ family.name }}</div>
       <div v-if="family.description" class="fc-desc">{{ family.description }}</div>
@@ -11,6 +11,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import FamilyCover from '@/components/FamilyCover.vue'
 
 const props = defineProps({
   /** 家庭信息(取 coverImage / name / description) */

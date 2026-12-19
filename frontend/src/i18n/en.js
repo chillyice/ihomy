@@ -5633,7 +5633,7 @@ export default {
       'window-light': 'Light window',
       'leaf-dark': 'Dark leaf',
       'leaf-light': 'Light leaf',
-      updateAndroid: 'Update the Android app to change its icon.',
+      updateApp: 'Install the latest version of the app to change its icon.',
       changeFailed: 'Couldn’t change the icon. Try again.',
     },
     avatarCropTitle: 'Crop avatar',

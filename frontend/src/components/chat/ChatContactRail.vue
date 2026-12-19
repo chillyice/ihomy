@@ -25,10 +25,11 @@
         :class="{ active: chatStore.activeKey === null }"
         @click="pickContact(chatStore.closeDm)"
       >
-        <img v-if="chatStore.ownFamily.coverImage" class="rail-avatar" :src="chatStore.ownFamily.coverImage" :alt="ownFamilyName" />
-        <span v-else class="rail-room-icon"
-          ><el-icon :size="16"><HomeFilled /></el-icon
-        ></span>
+        <FamilyCover class="rail-avatar" :src="chatStore.ownFamily.coverImage" :alt="ownFamilyName">
+          <span class="rail-room-icon"
+            ><el-icon :size="16"><HomeFilled /></el-icon
+          ></span>
+        </FamilyCover>
         <span class="rail-name">{{ ownFamilyName }}</span>
         <span v-if="chatStore.unread" class="rail-badge">{{ chatStore.unread > 99 ? '99+' : chatStore.unread }}</span>
       </button>
@@ -60,10 +61,11 @@
             :title="f.alias || f.familyName"
             @click="openRoom(f)"
           >
-            <img v-if="f.coverImage" class="rail-avatar" :src="f.coverImage" :alt="f.alias || f.familyName" />
-            <span v-else class="rail-room-icon"
-              ><el-icon :size="16"><HomeFilled /></el-icon
-            ></span>
+            <FamilyCover class="rail-avatar" :src="f.coverImage" :alt="f.alias || f.familyName">
+              <span class="rail-room-icon"
+                ><el-icon :size="16"><HomeFilled /></el-icon
+              ></span>
+            </FamilyCover>
             <span class="rail-name">{{ f.alias || f.familyName }}</span>
             <span v-if="roomUnread(f.familyId)" class="rail-badge">
               {{ roomUnread(f.familyId) > 99 ? '99+' : roomUnread(f.familyId) }}
@@ -107,6 +109,7 @@ import { useAssistantStore } from '@/stores/assistant'
 import { useUserStore } from '@/stores/user'
 import { resolvePresence } from '@/utils/presence'
 import UserPresenceDot from '@/components/UserPresenceDot.vue'
+import FamilyCover from '@/components/FamilyCover.vue'
 
 // narrow:对象列被拖到只剩头像宽时,名字/角标收起来(未读改成头像上的小红点)
 defineProps({ narrow: { type: Boolean, default: false } })

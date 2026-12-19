@@ -22,7 +22,7 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 
 个人版使用仓库 `VERSION` 和正式 API，云端不需要 Apple 证书或业务令牌。脚本在临时工程中仅构建 Release 主应用，关闭 App Group 访问，省略小组件和分享扩展。它检查真机 arm64、网页资源和包结构。云端用临时签名携带 HealthKit 权限，不包含个人证书或描述文件。请在电脑上重新签名安装，确认签名工具保留了这项权限。
 
-在仓库根执行 `python scripts/build-ios-ipa.py --check` 可检查目标依赖。macOS 上先在 `frontend` 安装依赖并执行 `npm run ios:sync`，再回到根目录运行 `python3 scripts/build-ios-ipa.py /tmp/ihomy-ipa`。
+在仓库根执行 `python scripts/build-ios-ipa.py --check` 可检查目标依赖、备用图标配置和图标资源。macOS 上先在 `frontend` 安装依赖并执行 `npm run ios:sync`，再回到根目录运行 `python3 scripts/build-ios-ipa.py /tmp/ihomy-ipa`。
 
 ## 同步 Apple 健康
 
@@ -55,7 +55,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-web.ps
 
 | target | Bundle ID | 产物 | 说明 |
 |--------|-----------|------|------|
-| `App` | `top.ihomy.app` | App.app | Capacitor WebView 壳 + 14 个本地插件 |
+| `App` | `top.ihomy.app` | App.app | Capacitor WebView 壳和本地插件 |
 | `IhomyWidgets` | `top.ihomy.app.IhomyWidgets` | .appex | WidgetKit 四张卡(今日/提醒/纪念日/记账),`@main IhomyWidgetsBundle` |
 | `IhomyShare` | `top.ihomy.app.IhomyShare` | .appex | 分享扩展,收图/视频/文件/文本/URL 落 App Group 收件箱 |
 
@@ -67,7 +67,7 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 部署目标 iOS 15.0 / Swift 5.0;iOS 16、17 的 API(`requestFullAccessToEvents`、`containerBackground`、
 `Button(intent:)`、`AppIntent`)全部 `#available` 包裹,低版本走退化分支。
 
-## 14 个插件 ↔ 前端调用点
+## 本地插件与前端调用点
 
 插件**必须**与 `frontend/src/native/*.js` 的 `registerPlugin('...')` 同名同参,并且在
 `MainViewController.capacitorDidLoad()` 里 `bridge.registerPluginInstance(...)` —— 壳里没有插件清单,
@@ -77,6 +77,7 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 |--------------|-----------|---------|------|
 | `IhomyBiometric` | IhomyPluginsLite | `native/biometric.js` | Face ID / Touch ID 校验 |
 | `IhomyHaptics` | IhomyPluginsLite | `native/haptics.js`、`utils/haptics.js` | 触感五档(`UIImpactFeedbackGenerator` 等) |
+| `IhomyAppIcon` | IhomyPluginsLite | `native/appIcon.js` | 查询和切换桌面图标 |
 | `IhomyScreen` | IhomyPluginsLite | `native/screen.js` | 防截屏(切后台/录屏遮罩)、常亮 |
 | `IhomyCall` | IhomyPluginsLite | `native/call.js` | 麦克风/摄像头权限 |
 | `IhomySpeech` | IhomyPluginsLite | `native/speech.js` | 语音识别(`SFSpeechRecognizer`) |
@@ -133,9 +134,10 @@ App Group 统一 `group.top.ihomy.app`,完整版主应用采用 `App/HealthApp.e
 
 ## 图标与启动图
 
-`AppIcon.appiconset` 与 `Splash.imageset` 使用 `frontend/src/assets/brand/` 下的 `ihomy-window.png` 和 `ihomy-window-dark.png`。
-左扇叶始终为牛油果绿。浅色图标为棕底、米白右扇，深色图标为米白底、棕色右扇。
-桌面图标以 1024×1024 RGB 格式铺满画布，由 iOS 裁切圆角。iOS 18 起可选用深色桌面图标。
+在「设置 → 外观与显示 → 应用图标」切换窗户或叶片的深、浅两款图标。旧版 IPA 需先覆盖安装带图标插件和备用资源的新版 IPA。验收时依次切换三款备用图标，再切回深色窗户，每次返回主屏幕核对图标，重启应用后检查设置页选中项。
+
+主图标 `AppIcon` 对应深色窗户 `window-dark`。按照 [Apple 备用图标配置说明](https://developer.apple.com/documentation/xcode/configuring-your-app-to-use-alternate-app-icons)，主应用的 Debug 和 Release 通过 `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` 声明 `window-light`、`leaf-dark` 和 `leaf-light`。打包时检查 IPA 内 `Info.plist` 的 `CFBundleAlternateIcons`。每款图标使用独立的 1024×1024 RGB 资源，由 iOS 裁切圆角。两款叶片沿用 `scripts/art/export-web-app-icons.py` 中的母图和底色搭配。
+
 启动图按系统外观选图，在 2732×2732 画布中央显示圆角图标，浅色画布为米白，深色画布为棕色。
 
 ## 验证范围

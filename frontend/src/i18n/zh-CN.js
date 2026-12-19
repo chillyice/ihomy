@@ -5852,7 +5852,7 @@ export default {
       'window-light': '浅色窗户',
       'leaf-dark': '深色叶片',
       'leaf-light': '浅色叶片',
-      updateAndroid: '请更新安卓应用后再切换图标。',
+      updateApp: '请安装新版应用后再切换桌面图标。',
       changeFailed: '图标切换失败，请重试。',
     },
     avatarCropTitle: '裁剪头像',
