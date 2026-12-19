@@ -4,7 +4,7 @@
 import { ref } from 'vue'
 import { aiApi, albumApi, photoApi } from '@/api'
 import { useUserStore } from '@/stores/user'
-import { readWeatherBgConfig, rememberAutoTheme, weatherArtwork } from '@/utils/weatherBackground'
+import { readWeatherBgConfig, rememberWeatherArtwork, weatherArtwork } from '@/utils/weatherBackground'
 
 const FEATURE = 'WEATHER_IMAGE'
 const CACHE_KEY = 'ihomy:weather-bg:v1'
@@ -129,7 +129,8 @@ export function useWeatherBg() {
     return albumPromise
   }
 
-  const generate = async (w, cfg, { prompt, key, autoTheme }) => {
+  const generate = async (w, cfg, artwork) => {
+    const { prompt, key } = artwork
     if (!aiStatusChecked) {
       aiImageAvail = !!(await aiApi.status())?.weatherImage?.available
       aiStatusChecked = true
@@ -142,7 +143,7 @@ export function useWeatherBg() {
     // 冷却命中时服务端回的是家里最新一张(带 cached 标记):直接展示,不再入册、不写本机缓存,
     // 这样下次加载还会去要家庭最新的一张,别把别人生成的图错记成本机这个天气键的缓存
     if (first.cached) return url
-    rememberAutoTheme(autoTheme)
+    rememberWeatherArtwork(artwork)
     const albumId = await ensureAlbum()
     if (albumId && (/^https?:\/\//i.test(url) || /^data:/i.test(url))) {
       try {

@@ -12,6 +12,7 @@ vi.mock('@/stores/user', () => ({ useUserStore: () => ({ isLoggedIn: true, userI
 
 const weather = { city: '济南', condition: 'rain', iconCode: '305', text: '小雨', precipLevel: 1 }
 const date = new Date(2026, 10, 25, 16)
+const framingKey = 'ihomy:weather-bg:framing:v1'
 
 describe('天气窗 AI 风景', () => {
   beforeEach(() => {
@@ -24,7 +25,10 @@ describe('天气窗 AI 风景', () => {
     photoApi.saveFromUrl.mockResolvedValue([{ url: '/files/weather.png' }])
   })
 
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
   it('uses physical cues and the same no-lettering direction in every preset', () => {
     const config = readWeatherBgConfig()
@@ -51,6 +55,42 @@ describe('天气窗 AI 风景', () => {
     expect(prompt).toContain('河岸')
     saveWeatherBgConfig({ ...config, style: 'missing' })
     expect(readWeatherBgConfig().style).toBe('photo')
+  })
+
+  it('varies the subject by distance and lets angle and direction change independently of the cache key', () => {
+    const config = { ...readWeatherBgConfig(), sceneTheme: 'coast' }
+    const random = vi.spyOn(Math, 'random')
+    const sample = (distance, composition, angle) => {
+      random.mockReturnValueOnce(0).mockReturnValueOnce(distance).mockReturnValueOnce(composition).mockReturnValueOnce(angle)
+      return weatherArtwork(weather, config, date)
+    }
+    const near = sample(0, 0, 0)
+    const reverse = sample(0, 0.2, 0)
+    const above = sample(0, 0, 0.3)
+    const medium = sample(0.5, 0, 0)
+    const wide = sample(0.9, 0, 0)
+    expect(near.prompt).toMatch(/藤壶.*平视.*从左向右/)
+    expect(reverse.prompt).toMatch(/藤壶.*平视.*从右向左/)
+    expect(above.prompt).toMatch(/藤壶.*斜俯.*从左向右/)
+    expect(medium.prompt).toMatch(/碎浪.*中景/)
+    expect(wide.prompt).toMatch(/海岬.*全景/)
+    for (const art of [near, reverse, above, medium, wide]) {
+      expect(art.key).toBe(near.key)
+      expect(art.prompt).toContain('潮间带礁盘')
+      expect(art.prompt).not.toContain('中部偏右')
+    }
+    expect(localStorage.getItem(framingKey)).toBeNull()
+  })
+
+  it('honors explicit custom framing without consuming the preset rotation', async () => {
+    const scene = '从河对岸平视，石桥在左侧'
+    saveWeatherBgConfig({ ...readWeatherBgConfig(), sceneTheme: 'custom', scene })
+    await useWeatherBg().load(weather)
+    const { prompt } = aiApi.image.mock.lastCall[0]
+    expect(prompt).toContain(scene)
+    expect(prompt).not.toMatch(/中部偏右|俯视|仰视|从右向左|从左向右/)
+    expect(localStorage.getItem(framingKey)).toBeNull()
+    expect(localStorage.getItem('ihomy:weather-bg:last-auto-scene')).toBeNull()
   })
 
   it('sends one paid request and album write for simultaneous consumers, then reuses the saved photo', async () => {
@@ -89,9 +129,11 @@ describe('天气窗 AI 风景', () => {
       const sample = { ...weather, city: 'test-' + i }
       await home.load(sample)
       const last = localStorage.getItem('ihomy:weather-bg:last-auto-scene')
+      const framing = localStorage.getItem(framingKey)
       chosen.push(last)
       await home.load(sample)
       expect(localStorage.getItem('ihomy:weather-bg:last-auto-scene')).toBe(last)
+      expect(localStorage.getItem(framingKey)).toBe(framing)
       expect(weatherArtwork(sample, config, date).key).toBe(
         [sample.city, sample.text, sample.iconCode, 'day', '秋', JSON.stringify(['rain', 'photo', '', '2048x2048', false])].join('|'),
       )
@@ -101,7 +143,34 @@ describe('天气窗 AI 风景', () => {
     expect(aiApi.image).toHaveBeenCalledTimes(themes.length + 1)
   })
 
+  it('cycles through six distinct places per theme and changes distance and composition even with identical random draws', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const home = useWeatherBg()
+    const themes = weatherSceneThemes.filter((id) => !['auto', 'custom'].includes(id))
+    let previous = {}
+    for (let round = 0; round < 7; round++) {
+      // 第六次选到最后一处，第七次仍抽末项，验证跨轮也不会重复。
+      if (round === 6) random.mockReturnValue(0.999)
+      for (const theme of themes) {
+        saveWeatherBgConfig({ ...readWeatherBgConfig(), sceneTheme: theme })
+        await home.load({ ...weather, city: 'test-' + round })
+        const current = JSON.parse(localStorage.getItem(framingKey))
+        const places = current.visited[theme]
+        expect(new Set(places).size).toBe((round % 6) + 1)
+        expect(places.at(-1)).not.toBe(previous.visited?.[theme]?.at(-1))
+        expect(current.distance).not.toBe(previous.distance)
+        expect(current.composition).not.toBe(previous.composition)
+        const { prompt } = aiApi.image.mock.lastCall[0]
+        expect(prompt).toContain(places.at(-1))
+        expect(prompt).toContain(current.composition)
+        expect(prompt).not.toContain('undefined')
+        previous = current
+      }
+    }
+  })
+
   it('keeps the chosen location independent of style, viewpoint, and a previous custom description', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const config = readWeatherBgConfig()
     saveWeatherBgConfig({ ...config, sceneTheme: 'cyber', scene: '旧的河岸取景' })
     const home = useWeatherBg()
@@ -128,6 +197,7 @@ describe('天气窗 AI 风景', () => {
     saveWeatherBgConfig(config)
     aiApi.image.mockRejectedValueOnce(new Error('unavailable'))
     await home.load(weather)
+    expect(localStorage.getItem(framingKey)).toBeNull()
     await home.load(weather)
     expect(aiApi.image).toHaveBeenCalledTimes(2)
     expect(home.weatherBg.value).toBe('/files/weather.png')
@@ -144,6 +214,7 @@ describe('天气窗 AI 风景', () => {
     expect(home.weatherBg.value).toBe('/files/family-latest.png')
     expect(photoApi.saveFromUrl).not.toHaveBeenCalled()
     expect(localStorage.getItem('ihomy:weather-bg:v1')).toBeNull()
+    expect(localStorage.getItem(framingKey)).toBeNull()
     // 冷却回图不写本机缓存:下次加载仍会再问一次,家里出新图时能跟上
     await home.load(weather)
     expect(aiApi.image).toHaveBeenCalledTimes(2)
