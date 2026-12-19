@@ -68,13 +68,15 @@
         <el-icon class="toggle-icon" :class="{ open: shortcutOpen }"><ArrowDown /></el-icon>
       </button>
       <div class="shortcut-import-row">
-        <el-button type="primary" tag="a" :href="shortcutImportUrl">
+        <el-button type="primary" tag="a" :href="shortcutFileUrl" target="_blank" rel="noopener noreferrer">
           <el-icon><Download /></el-icon>
           <span>{{ $t('settings.health.tplFileImport') }}</span>
         </el-button>
+        <el-button plain @click="copyText(shortcutFileUrl)">{{ $t('settings.health.tplCopyLink') }}</el-button>
         <router-link class="tpl-more" to="/help#health">{{ $t('settings.health.tplMore') }}</router-link>
       </div>
 
+      <p class="shortcut-hint">{{ $t('settings.health.importShortcutHint') }}</p>
       <div v-show="shortcutOpen" class="method-body">
         <ol class="tpl-steps">
           <li>{{ $t('settings.health.tplStep1') }}</li>
@@ -130,14 +132,10 @@ const showShortcut = computed(() => entryKind === HEALTH_ENTRY.IOS)
 // 请求体示例与帮助页共用(utils/healthShortcut.js),这里有复制按钮直接取用
 const TPL_BODY = SHORTCUT_BODY
 
-// 统一快捷指令(健康 + 锻炼)已签名托管在 public/shortcuts;用快捷指令的导入 URL Scheme
-// 直接唤起系统「快捷指令」并拉取同源文件。壳内页面 origin 是 https://localhost,故用服务端 origin。
-const SHORTCUT_NAME = 'ihomy 健康上报'
-const shortcutImportUrl = computed(() => {
+// iOS 可从「文件」打开已签名的 .shortcut。原生壳内应下载服务端文件。
+const shortcutFileUrl = computed(() => {
   const origin = SERVER_ORIGIN || (typeof window === 'undefined' ? '' : window.location.origin)
-  const version = typeof __APP_VERSION__ === 'undefined' ? '' : `?v=${encodeURIComponent(__APP_VERSION__)}`
-  const fileUrl = `${origin}/shortcuts/ihomy-health.shortcut${version}`
-  return `shortcuts://import-shortcut?url=${encodeURIComponent(fileUrl)}&name=${encodeURIComponent(SHORTCUT_NAME)}`
+  return `${origin}/shortcuts/ihomy-health.shortcut`
 })
 
 // zip 解不开时给的具体说法(不同浏览器/压缩方式分开讲,别只丢一句「失败」)
@@ -339,6 +337,11 @@ defineExpose({ openShortcut })
 }
 .toggle-icon.open {
   transform: rotate(180deg);
+}
+.shortcut-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 .shortcut-import-row {
   display: flex;

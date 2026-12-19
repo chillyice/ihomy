@@ -5865,11 +5865,11 @@ export default {
       viewlogScopeMetric: 'Metric trend',
       viewlogScopeExport: 'Data export',
       importShortcutTitle: 'iOS Shortcut (scheduled upload)',
-      importShortcutHint:
-        'Health and exercise are merged into one shortcut (ihomy-health.shortcut). Tap the button to import it into Shortcuts.',
+      importShortcutHint: 'Open ihomy-health.shortcut in Files and add it. If the download does not start, copy the link into Safari.',
       tplMore: 'Full steps',
-      tplFileImport: 'Import shortcut',
-      tplStep1: 'Tap "Import shortcut" above and confirm adding "ihomy 健康上报" in the Shortcuts screen.',
+      tplFileImport: 'Download shortcut',
+      tplCopyLink: 'Copy link',
+      tplStep1: 'Download and open ihomy-health.shortcut, then add “ihomy 健康上报”.',
       tplStep2:
         'On first run it asks for the upload token: paste the iOS upload token above (leave it blank to preview locally without sending), then allow health data access when prompted.',
       tplStep3: 'Create a daily automation in Shortcuts → Automation, or run it manually when needed.',

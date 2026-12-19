@@ -5,7 +5,7 @@
 
 ## 生成 iPhone 快捷指令
 
-在仓库根执行 `python scripts/health-import/build_shortcuts.py <输出目录>`，离线生成统一健康指令与手动补录跑步指令两份未签名文件。用 Mac 的 `shortcuts sign --mode anyone --input <未签名文件> --output <签名文件>` 签名，再传到 iPhone；统一指令已签名托管在 `frontend/public/shortcuts/ihomy-health.shortcut`，健康数据页可直接点击导入。生成器不读取健康记录，也不需要令牌。签名会将模板交给 Apple 验证。只在本机导入后填入令牌，请勿分享填过令牌的版本。
+在仓库根执行 `python scripts/health-import/build_shortcuts.py <输出目录>`，离线生成统一健康指令与手动补录跑步指令两份未签名文件。用 Mac 的 `shortcuts sign --mode anyone --input <未签名文件> --output <签名文件>` 签名，再传到 iPhone；统一指令已签名托管在 `frontend/public/shortcuts/ihomy-health.shortcut`，从健康数据页下载后，在「文件」中打开并添加。若下载未开始，可复制链接到 Safari 打开。生成器不读取健康记录，也不需要令牌。签名会将模板交给 Apple 验证。只在本机导入后填入令牌，请勿分享填过令牌的版本。
 
 - **ihomy-health**（导入后显示为「ihomy 健康上报」）是统一指令，合并了原健康与锻炼两条指令：包含锻炼及跑步等 31 项，默认启用步数、距离、能量、睡眠、小时心率、静息心率、体重、身高、锻炼。在第一个文本留空时，仅在本机预览每项至多一条记录的类型和单位。第二个文本用空格分隔中文启用词。要启用跑步，可追加 `跑步速度 跑步功率 跑步步长 触地时间 垂直振幅 心率恢复`。确认单位和授权后填入令牌，按东八区向 ihomy.top 上报近七天。多设备可能重复记录，首次使用请核对日汇总。
 - 每个有结果的指标独立提交一次，同一指标的多条数据合并成一个请求。令牌每小时限 60 次请求。正常返回的空列表跳过，不填零，不提交空包。成功时静默，接口错误或拒收仍提示。设置里的最近一次结果只反映最后一个请求。
