@@ -337,6 +337,10 @@ public class GameRoomService {
                 throw new BizException(ResultCode.BAD_REQUEST, "房主需留在球桌上主持对局");
             }
             GameRoomMember me = requireMember(id, userId);
+            if (GameConst.GAME_BUBBLE.equals(room.getGameCode())
+                    && (Objects.equals(room.getHostId(), userId) || me.getFinishedAt() != null)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "房主或已交卷的玩家不能让位");
+            }
             if (GameConst.ROOM_ROLE_SPECTATOR.equals(me.getRole())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "你在观战中,不需要让位");
             }
@@ -470,6 +474,19 @@ public class GameRoomService {
         if (GameConst.ROOM_ROLE_SPECTATOR.equals(member.getRole())) {
             return get(familyId, id);
         }
+        if (GameConst.GAME_BUBBLE.equals(room.getGameCode())) {
+            if (!String.valueOf(room.getSeed()).equals(roundToken)) {
+                throw new BizException(ResultCode.BAD_REQUEST, "这局泡泡龙已经结束了");
+            }
+            // 同一个玩法码支持两种结算。合作只有房主能收局，不写个人成绩或胜者。
+            if (GameConst.ROOM_MODE_COOP.equals(room.getMode())) {
+                if (!Objects.equals(room.getHostId(), userId)) {
+                    throw new BizException(ResultCode.BAD_REQUEST, "请由房主结束合作对局");
+                }
+                settle(finishRoom(room, null));
+                return get(familyId, id);
+            }
+        }
         boolean firstReport = memberMapper.update(null, new LambdaUpdateWrapper<GameRoomMember>()
                 .eq(GameRoomMember::getId, member.getId())
                 .isNull(GameRoomMember::getFinishedAt)
@@ -493,14 +510,16 @@ public class GameRoomService {
             return get(familyId, id);
         }
         // 高分制:所有玩家(观战不算)都上报后自动结算
-        List<GameRoomMember> members = members(id);
-        boolean allReported = members.stream()
-                .filter(m -> !GameConst.ROOM_ROLE_SPECTATOR.equals(m.getRole()))
-                .allMatch(m -> m.getFinishedAt() != null);
-        if (allReported) {
+        if (allPlayersReported(id)) {
             settle(finishByScore(room));
         }
         return get(familyId, id);
+    }
+
+    private boolean allPlayersReported(Long id) {
+        return members(id).stream()
+                .filter(m -> !GameConst.ROOM_ROLE_SPECTATOR.equals(m.getRole()))
+                .allMatch(m -> m.getFinishedAt() != null);
     }
 
     /** 房主结束:WAITING→CANCELLED;PLAYING→FINISHED(高分制按当前成绩判胜) */
@@ -590,7 +609,11 @@ public class GameRoomService {
             memberMapper.hardDelete(member.getId());
             boolean duelPlayerLeft = GameConst.GAME_EIGHT_BALL.equals(room.getGameCode())
                     && !GameConst.ROOM_ROLE_SPECTATOR.equals(member.getRole());
-            if (isHost || duelPlayerLeft) {
+            // 限发 PK 的最后一名未交卷玩家中途离开，剩余玩家已没有新的上报机会。
+            boolean bubbleDone = GameConst.GAME_BUBBLE.equals(room.getGameCode())
+                    && GameConst.ROOM_MODE_PK.equals(room.getMode()) && !isHost
+                    && !GameConst.ROOM_ROLE_SPECTATOR.equals(member.getRole()) && allPlayersReported(id);
+            if (isHost || duelPlayerLeft || bubbleDone) {
                 GameConst.RoomGame spec = GameConst.ROOM_GAMES.get(room.getGameCode());
                 String result = spec == null ? GameConst.ROOM_RESULT_SCORE : spec.result();
                 settle(GameConst.ROOM_RESULT_SCORE.equals(result) ? finishByScore(room) : finishRoom(room, null));
@@ -677,6 +700,7 @@ public class GameRoomService {
         }
         int updated = roomMapper.update(null, new LambdaUpdateWrapper<GameRoom>()
                 .eq(GameRoom::getId, room.getId())
+                .eq(GameRoom::getSeed, room.getSeed())
                 .eq(GameRoom::getStatus, GameConst.ROOM_PLAYING)
                 .set(GameRoom::getStatus, GameConst.ROOM_FINISHED)
                 .set(GameRoom::getWinnerId, winnerId)
@@ -687,6 +711,7 @@ public class GameRoomService {
     private GameRoom finishRoom(GameRoom room, Long winnerId) {
         int updated = roomMapper.update(null, new LambdaUpdateWrapper<GameRoom>()
                 .eq(GameRoom::getId, room.getId())
+                .eq(GameRoom::getSeed, room.getSeed())
                 .eq(GameRoom::getStatus, GameConst.ROOM_PLAYING)
                 .set(GameRoom::getStatus, GameConst.ROOM_FINISHED)
                 .set(GameRoom::getWinnerId, winnerId)
@@ -755,10 +780,14 @@ public class GameRoomService {
                 row.setIsWinner(m.getUserId() != null && m.getUserId().equals(room.getWinnerId()) ? 1 : 0);
                 row.setCreatedAt(LocalDateTime.now());
                 roundMapper.insert(row);
-                // 成就留痕:房间局每个参战成员一条(胜者 WIN,其余 LOSE),与房间榜同口径
+                // 泡泡龙合作只有共同完成的记录，没有个人输赢。
+                String result = Integer.valueOf(1).equals(row.getIsWinner())
+                        ? AchievementCatalog.RESULT_WIN : AchievementCatalog.RESULT_LOSE;
+                if (GameConst.GAME_BUBBLE.equals(room.getGameCode()) && GameConst.ROOM_MODE_COOP.equals(room.getMode())) {
+                    result = AchievementCatalog.RESULT_FINISH;
+                }
                 achievementService.recordGame(m.getUserId(), room.getFamilyId(), room.getGameCode(),
-                        AchievementCatalog.SOURCE_ROOM, Integer.valueOf(1).equals(row.getIsWinner())
-                                ? AchievementCatalog.RESULT_WIN : AchievementCatalog.RESULT_LOSE);
+                        AchievementCatalog.SOURCE_ROOM, result);
             }
         } catch (Exception e) {
             log.warn("房间排行榜记录失败 roomId={}", room.getId(), e);
@@ -907,7 +936,7 @@ public class GameRoomService {
             v.put("gameName", GameConst.ROOM_GAME_NAMES.getOrDefault(room.getGameCode(), room.getGameCode()));
             v.put("mode", room.getMode());
             v.put("seed", room.getSeed());
-            if (GameConst.GAME_EIGHT_BALL.equals(room.getGameCode())) {
+            if (GameConst.GAME_EIGHT_BALL.equals(room.getGameCode()) || GameConst.GAME_BUBBLE.equals(room.getGameCode())) {
                 v.put("roundToken", String.valueOf(room.getSeed()));
             }
             v.put("status", room.getStatus());

@@ -2,7 +2,7 @@
      三维弹球继续整包 iframe 直跑(public/mini-games/,wasm 引擎无法自研)。
      iframe 壳保留触控守卫与站内沉浸浮层;全屏由外壳统一提供 -->
 <template>
-  <component :is="localGame" v-if="localGame" />
+  <component :is="localGame" v-if="localGame" :key="String(route.query.room || '')" />
   <GameShell
     v-else
     ref="shellEl"

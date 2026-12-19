@@ -1,916 +1,764 @@
-<!-- Based on litegame-hub (MIT © 2026 DongGuoTao), localized as a Vue component.
-     泡泡龙:六边形错位网格 + 同色三连消除 + 断开掉落 + 天花下压;瞄准/发射/难度/最高分
-     逐字保留原实现(仍是命令式 canvas 渲染 + requestAnimationFrame 循环),本组件只换外壳、i18n 与 DOM 绑定。
-     规范见 docs/UI设计提示词.md §43;配色取自原版深蓝面板,收在 --bb-* 令牌里 -->
+<!-- 潮汐岛：原泡泡龙入口（原版基于 litegame-hub, MIT © 2026 DongGuoTao），独立的棋盘、绘制及房间逻辑。 -->
 <template>
   <GameShell
-    ref="shellEl"
     class="bb-shell gs-on-dark"
     :title="$t('games.embedded.bubble.title')"
-    body-align="center"
-    :new-game="true"
-    :new-game-disabled="newDisabled"
-    :new-game-confirm="state === 'playing'"
-    @new-game="restart"
+    :sound="true"
+    :default-wide="true"
+    :room-mode="play.active"
+    :on-back="play.active ? goBack : null"
+    :new-game="!play.active && !!state"
+    :new-game-confirm="screen === 'game' || screen === 'handoff'"
+    @new-game="home"
+    :rules-pages="[text('how'), text('special'), text('multi')]"
   >
-    <!-- 难度跟游戏名走(和象棋/黑白棋同一处),开局进行中锁定 -->
-    <template #titleExtra>
-      <el-select v-model="diffKey" class="bb-diff" :teleported="!isFullscreen" :disabled="diffLocked" @change="onDiffChange">
-        <el-option value="easy" :label="$t('games.embedded.bubble.diffEasy')" />
-        <el-option value="normal" :label="$t('games.embedded.bubble.diffNormal')" />
-        <el-option value="hard" :label="$t('games.embedded.bubble.diffHard')" />
-      </el-select>
+    <template #rules="{ page }">
+      <p v-for="line in rules[page]" :key="line">{{ text(line) }}</p>
     </template>
 
-    <template #rules>
-      <p>{{ $t('games.embedded.bubble.tip') }}</p>
-      <p>{{ $t('games.embedded.bubble.aimTip') }}</p>
-    </template>
+    <BubbleMenu v-if="screen === 'menu'" :text="text" :level="suggested" :locale="locale" @choose="choose" />
 
-    <!-- 计分芯片贴画布:竖屏与画布同宽排在画布上方;手机横屏收成画布左侧两列,得分压到栏底 -->
-    <div class="bb-layout" @contextmenu.prevent @dblclick.prevent>
-      <div class="bb-meta gs-on-dark-surface">
-        <div class="bb-chips">
-          <div class="bb-chip bb-chip--score">
-            <span>{{ $t('games.embedded.bubble.score') }}</span>
-            <b>{{ score }}</b>
-          </div>
-          <div class="bb-chip">
-            <span>{{ $t('games.embedded.bubble.shots') }}</span>
-            <b>{{ shots }}</b>
-          </div>
-          <div class="bb-chip">
-            <span>{{ $t('games.embedded.bubble.progress') }}</span>
-            <b>{{ progress }}</b>
-          </div>
-          <div class="bb-chip">
-            <span>{{ $t('games.embedded.bubble.best') }}</span>
-            <b>{{ best }}</b>
-          </div>
+    <section v-if="state" class="bb-game">
+      <div class="bb-meta">
+        <div class="bb-mission">
+          <span>{{ stageName }}</span>
+          <strong v-if="state.goal"><BubbleOrb :value="7" />{{ text('rescue') }} {{ state.saved }}/{{ state.goal }}</strong>
+          <strong v-else-if="state.mode === 'story'">{{ text('clear') }}</strong>
+          <strong v-else-if="local">{{ text(waitingOpponent ? 'turnHint' : 'left', { n: turnLeft }) }}</strong>
+          <strong v-else>{{ text('wave', { n: state.wave }) }}</strong>
+        </div>
+        <div class="bb-numbers">
+          <span
+            ><small>{{ text('score') }}</small
+            ><b>{{ state.score }}</b></span
+          >
+          <span v-if="state.limit"
+            ><small>{{ text('shots') }}</small
+            ><b :class="{ 'is-low': remaining <= 3 }">{{ remaining }}</b></span
+          >
+          <span v-if="state.untilPush"
+            ><small>{{ text('push') }}</small
+            ><b :class="{ 'is-low': state.untilPush === 1 }">{{ state.untilPush }}</b></span
+          >
+          <span v-if="!state.limit"
+            ><small>{{ text('best') }}</small
+            ><b>{{ progress.endless }}</b></span
+          >
         </div>
       </div>
+      <div class="bb-table">
+        <BubbleBoard
+          ref="board"
+          :state="state"
+          :text="text"
+          :hint="hint"
+          :sound="sound"
+          :active="active"
+          @fire="launch"
+          @settled="settled"
+        />
+        <div v-if="state.combo >= 2 && state.grid.length < 10" class="bb-combo">{{ text('combo') }} ×{{ state.combo }}</div>
+        <img :src="dragon" class="bb-sidekick" alt="" />
+      </div>
+      <div v-if="local" class="bb-opponents">
+        <span v-for="(b, i) in boards" :key="i" :class="{ 'is-me': i === player }"
+          >{{ text('player', { n: i + 1 }) }} <b>{{ b.score }}</b></span
+        >
+      </div>
+      <div v-else-if="play.active && !play.coop" class="bb-opponents">
+        <span v-for="s in scores" :key="s.userId" :class="{ 'is-me': s.userId === play.myId }"
+          >{{ s.name }} <b>{{ s.score }}</b></span
+        >
+      </div>
+    </section>
 
-      <div class="bb-frame">
-        <canvas
-          ref="cvRef"
-          class="bb-canvas"
-          @mousemove="onCanvasMove"
-          @click="onCanvasClick"
-          @touchstart.passive="onTouchStart"
-          @touchmove.prevent="onTouchMove"
-          @touchend.prevent="onTouchEnd"
-        ></canvas>
-
-        <div v-if="state === 'ready'" class="bb-overlay">
-          <div class="bb-panel">
-            <h2>{{ $t('games.embedded.bubble.title') }}</h2>
-            <p>{{ $t('games.embedded.bubble.aimTip') }}</p>
-            <el-button type="primary" size="large" round @click="startGame">
-              {{ $t('games.embedded.bubble.start') }}
-            </el-button>
+    <div v-if="screen !== 'menu' && (screen !== 'game' || roomPanel)" class="bb-cover" :class="{ 'over-board': !!state }">
+      <div class="bb-panel" :class="{ 'is-map': screen === 'levels' }">
+        <template v-if="screen === 'levels'">
+          <div class="bb-panel-title">
+            <h2>{{ text('map') }}</h2>
+            <b>★ {{ progress.stars.reduce((sum, n) => sum + n, 0) }} / {{ LEVEL_COUNT * 3 }}</b>
           </div>
-        </div>
-
-        <div v-else-if="resultVisible" class="bb-overlay" @click.self="resultVisible = false">
-          <div class="bb-panel">
-            <h2>{{ resultTitle }}</h2>
-            <p class="bb-result-sub">{{ resultSub }}</p>
-            <el-button type="primary" size="large" round @click="restart">
-              {{ $t('games.embedded.bubble.replay') }}
-            </el-button>
+          <div class="bb-levels">
+            <button type="button" v-for="n in LEVEL_COUNT" :key="n" :class="{ 'is-next': n === suggested }" @click="start('story', n)">
+              <b>{{ n }}</b
+              ><span>{{ text('names.' + (n - 1)) }}</span>
+              <span class="bb-stars"><i v-for="s in 3" :key="s" :class="{ lit: progress.stars[n - 1] >= s }">★</i></span>
+            </button>
           </div>
-        </div>
+          <button type="button" class="bb-secondary" @click="home">{{ text('back') }}</button>
+        </template>
+
+        <template v-else-if="screen === 'online'">
+          <h2>{{ text('friends') }}</h2>
+          <p>{{ text('onlineHint') }}</p>
+          <button
+            type="button"
+            v-for="mode of ['pk', 'coop']"
+            :key="mode"
+            class="bb-choice"
+            :disabled="opening"
+            @click="openRoom(mode.toUpperCase())"
+          >
+            <BubbleOrb :value="mode === 'pk' ? 1 : 7" />
+            <span
+              ><b>{{ text(mode) }}</b
+              ><small>{{ text(mode + 'Hint') }}</small></span
+            >
+            <el-icon><ArrowRightBold /></el-icon>
+          </button>
+          <button type="button" class="bb-secondary" :disabled="opening" @click="home">{{ text('back') }}</button>
+        </template>
+
+        <template v-else-if="screen === 'local' || screen === 'handoff'">
+          <h2>{{ screen === 'local' ? text('local') : text('turn', { n: player + 1 }) }}</h2>
+          <p>{{ screen === 'local' ? text('localHint') : text('left', { n: turnLeft }) }}</p>
+          <div class="bb-row">
+            <button type="button" class="bb-primary" @click="screen === 'local' ? start('duel') : resume()">
+              {{ screen === 'local' ? text('first') : text('ready') }}
+            </button>
+            <button v-if="screen === 'local'" type="button" class="bb-secondary" @click="home">{{ text('back') }}</button>
+          </div>
+        </template>
+
+        <template v-else-if="play.active">
+          <h2>{{ roomTitle }}</h2>
+          <p v-if="play.coop && state">{{ text('team') }} · {{ state.score }}</p>
+          <ol v-if="!play.coop && state && !invalidRoom" class="bb-standings">
+            <li v-for="s in scores" :key="s.userId" :class="{ 'is-me': s.userId === play.myId }">
+              <span>{{ s.name }}</span
+              ><small>{{ s.finished ? text('finished') : text('shotsCount', { n: s.shots }) }}</small
+              ><b>{{ s.score }}</b>
+            </li>
+          </ol>
+          <div class="bb-row">
+            <button v-if="reportFailed" type="button" class="bb-primary" @click="retryReport">{{ text('resend') }}</button>
+            <button v-else-if="syncing && !play.loading" type="button" class="bb-primary" @click="play.load()">
+              {{ text('reconnect') }}
+            </button>
+            <button type="button" class="bb-secondary" @click="goBack">{{ text('roomReturn') }}</button>
+          </div>
+        </template>
+
+        <template v-else-if="screen === 'result'">
+          <h2 aria-live="polite">{{ resultTitle }}</h2>
+          <div v-if="stars" class="bb-stars"><i v-for="s in 3" :key="s" :class="{ lit: stars >= s }">★</i></div>
+          <p v-if="local">
+            {{ text('player', { n: 1 }) }} <b>{{ boards[0].score }}</b> · {{ text('player', { n: 2 }) }} <b>{{ boards[1].score }}</b>
+          </p>
+          <p v-else>
+            {{ text('score') }} <b>{{ state.score }}</b> · {{ text('best') }}
+            <b>{{ state.mode === 'story' ? progress.scores[state.level - 1] : progress.endless }}</b>
+          </p>
+          <div class="bb-row">
+            <button type="button" v-if="stars && state.level < LEVEL_COUNT" class="bb-primary" @click="start('story', state.level + 1)">
+              {{ text('next') }}
+            </button>
+            <button
+              type="button"
+              :class="stars && state.level < LEVEL_COUNT ? 'bb-secondary' : 'bb-primary'"
+              @click="start(state.mode, state.level)"
+            >
+              {{ state.mode === 'story' ? text('again') : text('retry') }}
+            </button>
+            <button type="button" class="bb-secondary" @click="home">{{ text('menu') }}</button>
+          </div>
+        </template>
       </div>
     </div>
   </GameShell>
 </template>
-
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { ArrowRightBold } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
+import BubbleMenu from '@/components/games/bubble/BubbleMenu.vue'
+import BubbleBoard from '@/components/games/bubble/BubbleBoard.vue'
+import BubbleOrb from '@/components/games/bubble/BubbleOrb.vue'
+import messages from '@/components/games/bubble/messages'
+import { createGame, shoot, LEVEL_COUNT } from '@/utils/games/bubbleEngine'
+import { earnedStars, readProgress, recordProgress, nextPlayer, TURN_SIZE } from '@/utils/games/bubbleSession'
+import { createBubbleSound } from '@/utils/games/bubbleSound'
+import { gameMuted } from '@/utils/games/gameSound'
+import { useBubbleRoom } from '@/composables/useBubbleRoom'
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
+import dragon from '@/assets/games/bubble/dragon.svg'
 
-const { t, locale } = useI18n()
+const { t: text, locale } = useI18n({ useScope: 'local', messages })
+const rules = [
+  ['rulesAim', 'rulesKeyboard', 'rulesPop'],
+  ['rulesGoal', 'rulesBomb', 'rulesSpecial', 'rulesEndless'],
+  ['localHint', 'rulesRoom'],
+]
 const sunLight = inject(SUN_LIGHT_KEY, null)
-const shellEl = ref(null)
-const isFullscreen = computed(() => !!shellEl.value?.isFullscreen)
-/** 命名空间快捷取词 */
-const tt = (key, vars) => t(`games.embedded.bubble.${key}`, vars)
+const sound = createBubbleSound()
+watch(gameMuted, sound.mute)
+const board = ref(null)
+const state = shallowRef(null)
+const boards = shallowRef([])
+const screen = ref(useRoute().query.room ? 'game' : 'menu')
+const player = ref(0)
+const animating = ref(false)
+const { play, fire, canShoot, openRoom, opening, goBack, scores, syncing, reportFailed, retryReport } = useBubbleRoom({ onState })
+const progress = ref(readProgress(play.myId))
+const suggested = computed(() => {
+  const incomplete = progress.value.stars.indexOf(0)
+  return incomplete < 0 ? 1 : incomplete + 1
+})
+const remaining = computed(() => state.value.limit - state.value.shots)
+const waitingOpponent = computed(() => boards.value[1 - player.value]?.status === 'playing')
+const turnLeft = computed(() =>
+  waitingOpponent.value ? Math.min(remaining.value, TURN_SIZE - (state.value.shots % TURN_SIZE)) : remaining.value,
+)
+const local = computed(() => boards.value.length === 2)
+const stars = computed(() => earnedStars(state.value))
+const invalidRoom = computed(
+  () =>
+    play.gone ||
+    (play.room && (!play.myMember || play.roomGameCode !== 'game_bubble' || !play.room.roundToken || (!play.playing && !play.ended))),
+)
+const roomPanel = computed(
+  () =>
+    play.active &&
+    (invalidRoom.value ||
+      !state.value ||
+      reportFailed.value ||
+      syncing.value ||
+      (!animating.value && (play.ended || state.value.status !== 'playing' || (play.myMember?.finishedAt && !play.isSpectator)))),
+)
+const active = computed(
+  () =>
+    screen.value === 'game' &&
+    !animating.value &&
+    !roomPanel.value &&
+    !!state.value &&
+    state.value.status === 'playing' &&
+    (!play.active || canShoot.value),
+)
 
-/* ================= 几何常量(原版逐字保留) ================= */
-const R = 14 // 泡泡半径
-const COLS = 14 // 每行泡泡数
-const CELL = 2 * R // 偶数行相邻列的水平间距
-const FIELD_W = COLS * CELL + R // 场地宽(奇数行刚好放得下)
-const ROW_H = R * Math.sqrt(3) // 六边形密排的行高
-const CEIL_Y = 8 // 天花板线
-const FIELD_H = 600 // 画布高度
-const WARN_Y = FIELD_H - 56 // 低于这条线即判负
-const SHOOTER_X = FIELD_W / 2
-const SHOOTER_Y = FIELD_H - 22
-const SPEED = 7 // 每帧步长
-
-const PALETTE = ['#ef4444', '#f59e0b', '#06b6d4', '#22c55e', '#3b82f6', '#a855f7']
-const PALETTE_LIGHT = ['#fca5a5', '#fcd34d', '#67e8f9', '#86efac', '#93c5fd', '#d8b4fe']
-
-/* 原版另有 MAX_ROWS=60 的硬上限常量,但从未参与任何逻辑,迁移时省略 */
-const DIFF = {
-  easy: { colors: 4, initRows: 5, pushEvery: 8 },
-  normal: { colors: 5, initRows: 6, pushEvery: 6 },
-  hard: { colors: 6, initRows: 7, pushEvery: 5 },
-}
-
-/* ================= 状态 ================= */
-let grid = [] // grid[r][c] = 颜色下标,空为 -1
-const state = ref('ready') // 'ready' | 'playing' | 'over'
-const diffKey = ref('normal')
-let config = DIFF[diffKey.value]
-const score = ref(0)
-const shots = ref(0)
-const progress = ref(0)
-const best = ref(0)
-const resultKind = ref('gameover')
-const resultVisible = ref(false)
-let curColor = 0 // 炮口里的颜色
-let nextColor = 0 // NEXT 预览的颜色
-let flying = null // 飞行中的泡泡 / null
-let aimAngle = -Math.PI / 2 // 默认朝上
-let particles = [] // 爆泡泡的碎屑
-
-const newDisabled = computed(() => state.value === 'ready')
-const diffLocked = computed(() => state.value === 'playing')
-const resultTitle = computed(() => tt(resultKind.value))
-const resultSub = computed(() => tt('resultSub', { score: score.value, best: best.value }))
-
-/* ================= 画布 ================= */
-const cvRef = ref(null)
-let ctx = null
-let dpr = 1
-
-function setupCanvas() {
-  const cv = cvRef.value
-  if (!cv) return
-  ctx = cv.getContext('2d')
-  dpr = window.devicePixelRatio || 1
-  cv.width = Math.round(FIELD_W * dpr)
-  cv.height = Math.round(FIELD_H * dpr)
-  // 位图按 dpr 放大,绘制坐标始终是 406×600 的逻辑尺寸
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-}
-/** 缩放/跨屏后 dpr 变了才重建位图(尺寸本身交给 CSS 推导) */
-function onResize() {
-  const next = window.devicePixelRatio || 1
-  if (Math.abs(next - dpr) < 0.01) return
-  setupCanvas()
-  render()
-}
-
-/* ================= 网格工具 ================= */
-function centerX(r, c) {
-  return r % 2 === 0 ? c * CELL + R : c * CELL + 2 * R
-}
-function centerY(r) {
-  return CEIL_Y + R + r * ROW_H
-}
-
-/** (r,c) 的六个邻居:奇数行整体右移一列,所以上下三邻居的列号要 +1 */
-function neighbors(r, c) {
-  const even = r % 2 === 0
-  const raw = even
-    ? [
-        [r, c - 1],
-        [r, c + 1],
-        [r - 1, c - 1],
-        [r - 1, c],
-        [r + 1, c - 1],
-        [r + 1, c],
-      ]
-    : [
-        [r, c - 1],
-        [r, c + 1],
-        [r - 1, c],
-        [r - 1, c + 1],
-        [r + 1, c],
-        [r + 1, c + 1],
-      ]
-  const out = []
-  for (let i = 0; i < raw.length; i++) {
-    const nr = raw[i][0]
-    const nc = raw[i][1]
-    if (nr >= 0 && nc >= 0 && nc < COLS) out.push([nr, nc])
+const stageName = computed(() => {
+  if (play.isSpectator) return text('watch')
+  if (local.value) return text('player', { n: player.value + 1 })
+  if (play.active) return text(play.coop ? 'coop' : 'pk')
+  if (state.value.mode === 'endless') return text('endless')
+  const n = state.value.level
+  return text('level', { n }) + ' · ' + text('names.' + (n - 1))
+})
+const hint = computed(() => {
+  if (!active.value) return ''
+  const s = state.value
+  if (s.untilPush === 1) return text('dropHint')
+  if (s.level === 1 && s.mode === 'story' && s.charge === 100) return text('bombHint')
+  if (!s.shots && s.mode === 'story') {
+    if (s.level === 1) return text('initial')
+    if (s.level === 5) return text('rockHint')
+    if (s.level === 7) return text('iceHint')
+    if (s.goal && s.level <= 4) return text('rescueHint')
   }
-  return out
-}
-
-function getColor(r, c) {
-  if (r < 0 || r >= grid.length) return -1
-  if (c < 0 || c >= COLS) return -1
-  const v = grid[r][c]
-  return v == null ? -1 : v
-}
-function setColor(r, c, v) {
-  while (grid.length <= r) {
-    const row = []
-    for (let i = 0; i < COLS; i++) row[i] = -1
-    grid.push(row)
+  return ''
+})
+const resultTitle = computed(() => {
+  if (local.value) {
+    const first = boards.value[0].score
+    const second = boards.value[1].score
+    return first === second ? text('draw') : text('won', { n: first > second ? 1 : 2 })
   }
-  grid[r][c] = v
-}
-function totalFilled() {
-  let n = 0
-  for (let r = 0; r < grid.length; r++) {
-    if (!grid[r]) continue
-    for (let c = 0; c < COLS; c++) if (grid[r][c] >= 0) n++
+  if (state.value.status === 'won') {
+    if (!play.active && progress.value.stars.every(Boolean)) return text('allClear')
+    return text(state.value.goal ? 'rescued' : 'cleared')
   }
-  return n
-}
-
-/* ================= 消除 / 掉落规则 ================= */
-/** 从 (r,c) 出发,同色四连通泛洪 */
-function findGroup(r, c) {
-  const color = getColor(r, c)
-  if (color < 0) return []
-  const visited = {}
-  const stack = [[r, c]]
-  const out = []
-  while (stack.length) {
-    const p = stack.pop()
-    const key = p[0] + ',' + p[1]
-    if (visited[key]) continue
-    visited[key] = true
-    out.push(p)
-    const ns = neighbors(p[0], p[1])
-    for (let i = 0; i < ns.length; i++) {
-      const nr = ns[i][0]
-      const nc = ns[i][1]
-      const k2 = nr + ',' + nc
-      if (!visited[k2] && getColor(nr, nc) === color) stack.push([nr, nc])
-    }
-  }
-  return out
-}
-
-/** 与顶行(不论颜色)不连通的格子会整串掉落 */
-function findFloating() {
-  const visited = {}
-  const stack = []
-  for (let c = 0; c < COLS; c++) {
-    if (getColor(0, c) >= 0) {
-      visited['0,' + c] = true
-      stack.push([0, c])
-    }
-  }
-  while (stack.length) {
-    const p = stack.pop()
-    const ns = neighbors(p[0], p[1])
-    for (let i = 0; i < ns.length; i++) {
-      const nr = ns[i][0]
-      const nc = ns[i][1]
-      const k = nr + ',' + nc
-      if (!visited[k] && getColor(nr, nc) >= 0) {
-        visited[k] = true
-        stack.push([nr, nc])
-      }
-    }
-  }
-  const out = []
-  for (let r = 0; r < grid.length; r++) {
-    if (!grid[r]) continue
-    for (let cc = 0; cc < COLS; cc++) {
-      if (grid[r][cc] >= 0 && !visited[r + ',' + cc]) out.push([r, cc])
-    }
-  }
-  return out
-}
-
-/** 像素坐标 → 最近的空格(泡泡该粘在哪一格) */
-function resolveCell(x, y) {
-  let r = Math.round((y - CEIL_Y - R) / ROW_H)
-  if (r < 0) r = 0
-  const maxR = Math.floor((WARN_Y - CEIL_Y - R) / ROW_H)
-  if (r > maxR) r = maxR
-  let c = Math.round((x - (r % 2 === 0 ? R : 2 * R)) / CELL)
-  if (c < 0) c = 0
-  if (c > COLS - 1) c = COLS - 1
-  if (getColor(r, c) >= 0) {
-    let bestCell = null
-    let bestD = Infinity
-    const cands = [[r, c]].concat(neighbors(r, c))
-    for (let i = 0; i < cands.length; i++) {
-      const nr = cands[i][0]
-      const nc = cands[i][1]
-      if (nr < 0 || nc < 0 || nc >= COLS) continue
-      if (getColor(nr, nc) >= 0) continue
-      const dx = x - centerX(nr, nc)
-      const dy = y - centerY(nr)
-      const d = dx * dx + dy * dy
-      if (d < bestD) {
-        bestD = d
-        bestCell = [nr, nc]
-      }
-    }
-    if (bestCell) return bestCell
-  }
-  return [r, c]
-}
-
-/** 新粘上的泡泡走一遍「同色三连爆 + 断开掉落」,返回结果计数 */
-function applyMatches(r, c) {
-  const group = findGroup(r, c)
-  let removed = 0
-  let dropped = 0
-  if (group.length >= 3) {
-    for (let i = 0; i < group.length; i++) {
-      spawnParticles(centerX(group[i][0], group[i][1]), centerY(group[i][0]), getColor(group[i][0], group[i][1]))
-      setColor(group[i][0], group[i][1], -1)
-    }
-    removed = group.length
-    const floating = findFloating()
-    for (let j = 0; j < floating.length; j++) {
-      spawnParticles(centerX(floating[j][0], floating[j][1]), centerY(floating[j][0]), getColor(floating[j][0], floating[j][1]))
-      setColor(floating[j][0], floating[j][1], -1)
-    }
-    dropped = floating.length
-  }
-  return { removed: removed, dropped: dropped }
-}
-
-/* ================= 对局生命周期 ================= */
-function randColor() {
-  return Math.floor(Math.random() * config.colors)
-}
-
-function setupBoard() {
-  config = DIFF[diffKey.value]
-  grid = []
-  for (let r = 0; r < config.initRows; r++) {
-    for (let c = 0; c < COLS; c++) setColor(r, c, randColor())
-  }
-  score.value = 0
-  shots.value = 0
-  flying = null
-  particles = []
-  curColor = randColor()
-  nextColor = randColor()
-  aimAngle = -Math.PI / 2
-  state.value = 'ready'
-  resultVisible.value = false
-  updateHud()
-}
-
-function startGame() {
-  if (state.value === 'playing') return // 已在局中,忽略多余点击
-  loadBest()
-  state.value = 'playing'
-  resultVisible.value = false
-  updateHud()
-}
-
-function restart() {
-  setupBoard()
-  startGame()
-}
-
-function fire() {
-  if (state.value !== 'playing' || flying) return
-  const vx = Math.cos(aimAngle) * SPEED
-  const vy = Math.sin(aimAngle) * SPEED
-  flying = { x: SHOOTER_X, y: SHOOTER_Y, vx: vx, vy: vy, color: curColor }
-  shots.value++
-  curColor = nextColor
-  nextColor = randColor()
-  updateHud()
-}
-
-function stepPhysics() {
-  if (!flying) return
-  flying.x += flying.vx
-  flying.y += flying.vy
-  // 左右墙反弹(每帧至多一次,两侧都可能)
-  if (flying.x - R < 0) {
-    flying.x = R
-    flying.vx = -flying.vx
-  }
-  if (flying.x + R > FIELD_W) {
-    flying.x = FIELD_W - R
-    flying.vx = -flying.vx
-  }
-  // 顶到天花板 → 粘住
-  if (flying.y - R <= CEIL_Y) {
-    attach()
-    return
-  }
-  // 撞到已有泡泡 → 粘到最近的空格
-  let hit = false
-  for (let r = 0; r < grid.length; r++) {
-    const row = grid[r]
-    if (!row) continue
-    for (let c = 0; c < COLS; c++) {
-      if (row[c] < 0) continue
-      const dx = flying.x - centerX(r, c)
-      const dy = flying.y - centerY(r)
-      const reach = 2 * R * 0.92
-      if (dx * dx + dy * dy < reach * reach) {
-        hit = true
-        break
-      }
-    }
-    if (hit) break
-  }
-  if (hit) attach()
-}
-
-function attach() {
-  const cell = resolveCell(flying.x, flying.y)
-  const r = cell[0]
-  const c = cell[1]
-  setColor(r, c, flying.color)
-  flying = null
-
-  const res = applyMatches(r, c)
-  if (res.removed > 0) {
-    score.value += res.removed * 10 + res.dropped * 20 + (res.dropped > 0 ? 50 : 0)
-  }
-
-  // 每发射 N 次天花下压一行
-  if (shots.value % config.pushEvery === 0) pushRow()
-
-  if (score.value > best.value) {
-    best.value = score.value
-    saveBest()
-  }
-
-  if (totalFilled() === 0) endGame('cleared')
-  else checkGameOver()
-  updateHud()
-}
-
-function pushRow() {
-  const row = []
-  for (let c = 0; c < COLS; c++) row[c] = randColor()
-  grid.unshift(row) // 所有已有行的奇偶随之翻转,正是要的效果
-}
-
-function checkGameOver() {
-  for (let r = 0; r < grid.length; r++) {
-    if (!grid[r]) continue
-    for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] >= 0 && centerY(r) + R > WARN_Y) {
-        endGame('gameover')
-        return true
-      }
-    }
-  }
-  return false
-}
-
-function endGame(kind) {
-  state.value = 'over'
-  resultKind.value = kind === 'cleared' ? 'cleared' : 'gameover'
-  resultVisible.value = true
-  updateHud()
-}
-
-/* ================= 碎屑 ================= */
-function spawnParticles(cx, cy, color) {
-  if (color < 0) return
-  for (let i = 0; i < 6; i++) {
-    const a = Math.random() * Math.PI * 2
-    const sp = 1 + Math.random() * 2.5
-    particles.push({
-      x: cx,
-      y: cy,
-      vx: Math.cos(a) * sp,
-      vy: Math.sin(a) * sp,
-      life: 18 + Math.floor(Math.random() * 10),
-      color: color,
-    })
-  }
-}
-function updateParticles() {
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]
-    p.x += p.vx
-    p.y += p.vy
-    p.vy += 0.15
-    p.life--
-    if (p.life <= 0) particles.splice(i, 1)
-  }
-}
-
-/* ================= 渲染 ================= */
-function drawBubble(cx, cy, colorIdx, scale) {
-  if (colorIdx < 0) return
-  const rad = R * (scale || 1)
-  const col = PALETTE[colorIdx] || '#888'
-  const light = PALETTE_LIGHT[colorIdx] || '#bbb'
-  const g = ctx.createRadialGradient(cx - rad * 0.35, cy - rad * 0.35, rad * 0.15, cx, cy, rad)
-  g.addColorStop(0, light)
-  g.addColorStop(1, col)
-  ctx.beginPath()
-  ctx.arc(cx, cy, rad, 0, Math.PI * 2)
-  ctx.fillStyle = g
-  ctx.fill()
-  // 高光
-  ctx.beginPath()
-  ctx.arc(cx - rad * 0.3, cy - rad * 0.35, rad * 0.22, 0, Math.PI * 2)
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'
-  ctx.fill()
-}
-
-function render() {
-  if (!ctx) return
-  ctx.clearRect(0, 0, FIELD_W, FIELD_H)
-
-  // 天花板
-  ctx.fillStyle = 'rgba(124,156,255,0.25)'
-  ctx.fillRect(0, 0, FIELD_W, CEIL_Y)
-
-  // 警戒线
-  ctx.strokeStyle = 'rgba(248,113,113,0.55)'
-  ctx.setLineDash([8, 6])
-  ctx.beginPath()
-  ctx.moveTo(0, WARN_Y)
-  ctx.lineTo(FIELD_W, WARN_Y)
-  ctx.stroke()
-  ctx.setLineDash([])
-
-  // 已落位的泡泡
-  for (let r = 0; r < grid.length; r++) {
-    if (!grid[r]) continue
-    for (let c = 0; c < COLS; c++) {
-      if (grid[r][c] >= 0) drawBubble(centerX(r, c), centerY(r), grid[r][c], 1)
-    }
-  }
-
-  // 碎屑
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i]
-    ctx.globalAlpha = Math.max(0, p.life / 24)
-    drawBubble(p.x, p.y, p.color, 0.5)
-    ctx.globalAlpha = 1
-  }
-
-  // 飞行中的泡泡
-  if (flying) drawBubble(flying.x, flying.y, flying.color, 1)
-
-  // 炮座(画在装的泡泡底下,当前颜色才看得见)
-  ctx.fillStyle = '#2c3358'
-  ctx.beginPath()
-  ctx.arc(SHOOTER_X, SHOOTER_Y, R + 6, 0, Math.PI * 2)
-  ctx.fill()
-
-  // 瞄准虚线 + 炮口里的泡泡(只在局中且没有飞行泡泡时)
-  if (state.value === 'playing' && !flying) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'
-    ctx.setLineDash([4, 6])
-    ctx.beginPath()
-    ctx.moveTo(SHOOTER_X, SHOOTER_Y)
-    ctx.lineTo(SHOOTER_X + Math.cos(aimAngle) * 120, SHOOTER_Y + Math.sin(aimAngle) * 120)
-    ctx.stroke()
-    ctx.setLineDash([])
-    drawBubble(SHOOTER_X, SHOOTER_Y, curColor, 1)
-  }
-
-  // 右下角的 NEXT 预览(原版画布上的固定标记,不进 i18n)
-  const nx = FIELD_W - 30
-  const ny = FIELD_H - 24
-  ctx.fillStyle = 'rgba(255,255,255,0.06)'
-  ctx.beginPath()
-  ctx.arc(nx, ny, R + 8, 0, Math.PI * 2)
-  ctx.fill()
-  drawBubble(nx, ny, nextColor, 0.92)
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'
-  ctx.font = '10px sans-serif'
-  ctx.fillText('NEXT', nx - 12, ny - R - 12)
-}
-
-/* ================= 主循环 ================= */
-let rafId = 0
-function loop() {
-  if (state.value === 'playing' && flying) stepPhysics()
-  updateParticles()
-  render()
-  rafId = requestAnimationFrame(loop)
-}
-
-/* ================= 计分 HUD ================= */
-function loadBest() {
-  try {
-    const v = parseInt(localStorage.getItem('bubble_best') || '0', 10)
-    best.value = Number.isNaN(v) ? 0 : v
-  } catch {
-    best.value = 0
-  }
-}
-function saveBest() {
-  try {
-    localStorage.setItem('bubble_best', String(best.value))
-  } catch {
-    // 隐私模式/配额满:最高分只影响本机记忆,静默忽略
-  }
-}
-
-function updateHud() {
-  progress.value = config.pushEvery - (shots.value % config.pushEvery)
-}
-
-/* ================= 瞄准与事件 ================= */
-function clampAim() {
-  const min = -Math.PI + 0.12
-  const max = -0.12
-  if (aimAngle > max) aimAngle = max
-  if (aimAngle < min) aimAngle = min
-}
-
-function aimFromEvent(ev) {
-  if (typeof ev.clientX !== 'number' || typeof ev.clientY !== 'number') return
-  const cv = cvRef.value
-  if (!cv) return
-  const rect = cv.getBoundingClientRect()
-  // CSS 可缩放显示尺寸:按 rect 把视口坐标换算回 406×600 的逻辑坐标
-  const sx = rect.width ? FIELD_W / rect.width : 1
-  const sy = rect.height ? FIELD_H / rect.height : 1
-  const fx = (ev.clientX - rect.left) * sx
-  const fy = (ev.clientY - rect.top) * sy
-  const dx = fx - SHOOTER_X
-  const dy = fy - SHOOTER_Y
-  if (dy > -2) return // 永远不往下瞄
-  aimAngle = Math.atan2(dy, dx)
-  clampAim()
-}
-
-function onCanvasMove(ev) {
-  aimFromEvent(ev)
-}
-
-function onCanvasClick(ev) {
-  aimFromEvent(ev)
-  fire()
-}
-
-function onTouchStart(ev) {
-  const t2 = ev.changedTouches && ev.changedTouches[0]
-  if (t2) aimFromEvent(t2)
-}
-
-function onTouchMove(ev) {
-  const t2 = ev.changedTouches && ev.changedTouches[0]
-  if (t2) aimFromEvent(t2)
-}
-
-/** 松手即发射(原版同款:触摸拖动只调角度,不中途发射) */
-function onTouchEnd() {
-  fire()
-}
-
-function onDiffChange() {
-  if (state.value !== 'playing') setupBoard() // 局中不许换难度重摆
-}
-
-function onKeydown(ev) {
-  // 焦点在表单控件里时不抢键(难度下拉/规则弹窗)
-  if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select, [contenteditable="true"]')) return
-  const k = ev.key
-  if (state.value === 'ready' || state.value === 'over') {
-    if (k === ' ' || k === 'Enter') {
-      ev.preventDefault()
-      startGame()
-    }
-    return
-  }
-  if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
-    aimAngle -= 0.06
-    clampAim()
-    ev.preventDefault()
-  } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
-    aimAngle += 0.06
-    clampAim()
-    ev.preventDefault()
-  } else if (k === ' ') {
-    ev.preventDefault()
-    fire()
-  }
-}
-
-// 语言切换:结算文案是 computed 自动跟随,这里把 HUD 与画布再刷一遍
-watch(locale, () => {
-  updateHud()
-  render()
+  return text(state.value.limit && remaining.value === 0 ? 'spent' : 'lost')
+})
+const roomTitle = computed(() => {
+  if (invalidRoom.value) return text('invalid')
+  if (reportFailed.value) return text('report')
+  if (!state.value || syncing.value) return text('joining')
+  if (play.coop && state.value.status !== 'playing') return resultTitle.value
+  if (play.ended) return text(play.coop ? 'roomEnd' : 'standings')
+  return text('roomWait')
 })
 
-onMounted(() => {
-  sunLight?.suspendEffects()
-  setupCanvas()
-  setupBoard()
-  rafId = requestAnimationFrame(loop)
-  window.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', onResize, { passive: true })
-})
+function home() {
+  sound.click()
+  state.value = null
+  boards.value = []
+  animating.value = false
+  screen.value = 'menu'
+}
+function choose(mode) {
+  if (mode === 'story' || mode === 'endless') start(mode, suggested.value)
+  else {
+    sound.click()
+    screen.value = mode
+  }
+}
+function resume() {
+  sound.click()
+  board.value?.reset(true)
+  screen.value = 'game'
+  animating.value = false
+}
+function start(mode, level = 1) {
+  const seed = mode === 'story' ? level * 701 : Math.floor(Math.random() * 2147483647)
+  state.value = createGame({ mode, level, seed })
+  // 引擎每发返回新状态，开局共享同一个只读初始盘面。
+  boards.value = mode === 'duel' ? [state.value, state.value] : []
+  player.value = 0
+  resume()
+}
+function launch(action) {
+  if (!active.value) return
+  if (play.active) {
+    fire(action)
+    return
+  }
+  const result = shoot(state.value, action)
+  if (!result) return
+  if (local.value) {
+    const next = boards.value.slice()
+    next[player.value] = result.state
+    boards.value = next
+  } else recordProgress(play.myId, progress.value, result.state)
+  onState(result.state, result)
+}
+function onState(next, result) {
+  const before = state.value
+  state.value = next
+  if (before && result && board.value) {
+    animating.value = true
+    board.value.animate(before, result)
+  } else {
+    animating.value = false
+    board.value?.reset()
+  }
+}
+function settled() {
+  animating.value = false
+  if (play.active) return
+  if (!local.value) {
+    if (state.value.status !== 'playing') screen.value = 'result'
+    return
+  }
+  const next = nextPlayer(boards.value, player.value)
+  if (next === null) screen.value = 'result'
+  else if (next !== player.value) {
+    player.value = next
+    state.value = boards.value[next]
+    board.value.reset()
+    screen.value = 'handoff'
+  }
+}
 
+onMounted(() => sunLight?.suspendEffects())
 onBeforeUnmount(() => {
-  cancelAnimationFrame(rafId)
-  rafId = 0
-  window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', onResize)
+  sound.close()
   sunLight?.restoreEffects()
 })
 </script>
-
 <style scoped>
-/* 原版深蓝整页渐变(--gs-bg,必须同时给 dark 档);面板/气泡色取自原版调色板 */
-.bb-shell {
-  --bb-panel: #1a1f3a;
-  --bb-line: #2c3358;
-  --bb-muted: #9aa3c7;
-  --bb-ink: #eef1ff;
-  --bb-chip-ink: #b9c4ff;
-  --gs-accent: #7c9cff;
-  --gs-bg: radial-gradient(120% 120% at 50% 0%, #1b2148 0%, #0f1226 60%);
+.bb-shell.gs-on-dark {
+  --bb-span: 100%;
+  --gs-accent: #097d94;
+  --gs-bg: url('@/assets/games/bubble/reef.svg') center / var(--bb-span) 100% no-repeat #074475;
+  color: #f3ffff;
 }
-html.dark .bb-shell {
-  --gs-bg: radial-gradient(120% 120% at 50% 0%, #131834 0%, #070915 60%);
+html.dark .bb-shell.gs-on-dark {
+  --gs-bg: linear-gradient(#0316332e, #00204140), url('@/assets/games/bubble/reef.svg') center / var(--bb-span) 100% no-repeat #093960;
 }
-/* 深底上的标题/头部按钮统一交给全局 .gs-on-dark(见 main.css 的「深色游戏底」段) */
-.bb-diff {
-  width: 88px;
+@media (orientation: portrait) {
+  .bb-shell.gs-on-dark {
+    --bb-span: 150%;
+  }
 }
-
-/* 计分芯片 + 画布:竖屏自上而下、芯片横在画布上方;手机横屏收成画布左侧一列 */
-.bb-layout {
-  /* 画布宽 = min(容器宽, 440, 剩余高度 × 宽高比 406/600);44px 留给上方一行芯片与间隙
-     (「新游戏」在 V13.78 起交给外壳头部那颗,操作行随之取消) */
-  --bb-cv-w: min(100%, 440px, calc((100cqh - 44px) * 0.676667));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
+.bb-game {
+  --top: clamp(54px, 9cqh, 82px);
+  --foot: 16px;
+  --size: min(calc(100cqw - 18px), calc((100cqh - var(--top) - var(--foot)) * 5 / 7));
+  display: grid;
+  grid-template-areas: 'meta' 'board' 'vs';
+  grid-template-rows: var(--top) auto var(--foot);
+  width: var(--size);
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.bb-game:has(.bb-opponents) {
+  --foot: 50px;
 }
 .bb-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: var(--bb-cv-w);
-  min-width: 0;
-}
-.bb-chips {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-}
-/* 计分芯片:一行「标签左 · 数值右」的纯文字(无描边、无底色、无圆角,与上方按钮区分),
-   四块等分画布宽度;窄屏放不下时只收窄标签,数值永远完整 */
-.bb-chip {
-  flex: 1 1 0;
-  min-width: 0;
+  grid-area: meta;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--bb-chip-ink);
-  white-space: nowrap;
+  padding-bottom: 12px;
+  line-height: 1.15;
+  gap: 6px;
+  font-size: clamp(11px, 1.65cqh, 16px);
+  text-shadow:
+    0 1px 3px #003866,
+    0 1px 8px #002546;
 }
-.bb-chip > span {
+.bb-mission {
+  display: grid;
+  gap: 3px;
+  white-space: nowrap;
   min-width: 0;
+}
+.bb-mission > span {
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bb-chip b {
-  flex: 0 0 auto;
-  font-size: 13px;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
+.bb-mission strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffed93;
+  font-size: 1.2em;
 }
-
-/* 画布外框:原版深蓝面板 */
-.bb-frame {
+.bb-mission .bb-orb {
+  width: 1.35em;
+}
+.bb-numbers {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 2.4cqh, 24px);
+}
+.bb-numbers span {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+.bb-numbers b {
+  font-size: 1.45em;
+  font-weight: 900;
+}
+.bb-numbers small {
+  white-space: nowrap;
+  font-size: 1em;
+  font-weight: 600;
+}
+.bb-numbers b.is-low {
+  color: #ffac96;
+}
+.bb-table {
+  grid-area: board;
   position: relative;
-  width: var(--bb-cv-w);
-  box-sizing: border-box;
-  padding: 6px;
-  background: var(--bb-panel);
-  border: 1px solid var(--bb-line);
-  border-radius: 14px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
-}
-.bb-canvas {
-  display: block;
   width: 100%;
-  height: auto;
-  border: 1px solid var(--bb-line);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #141935, #0e1126);
-  touch-action: none;
-  user-select: none;
-  cursor: crosshair;
+  isolation: isolate;
 }
-
-/* 开始/结算遮罩:绝对定位盖画布(不用 el-dialog) */
-.bb-overlay {
+.bb-sidekick {
+  position: absolute;
+  width: 34%;
+  right: 101%;
+  bottom: 2%;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px #00294f55);
+}
+.bb-combo {
+  position: absolute;
+  right: 4%;
+  bottom: 24.7%;
+  transform: rotate(-5deg);
+  font-weight: 1000;
+  color: #ffec7d;
+  font-size: clamp(14px, 2.8cqh, 32px);
+  text-shadow:
+    0 2px #c34a17,
+    1px 3px #032951;
+  pointer-events: none;
+}
+.bb-opponents {
+  grid-area: vs;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding-top: 12px;
+  overflow: auto;
+  font-size: clamp(12px, 1.8cqh, 17px);
+  font-weight: 700;
+  text-shadow: 0 2px 3px #001c4d;
+  scrollbar-width: none;
+}
+.bb-opponents span {
+  white-space: nowrap;
+}
+.is-me,
+.bb-panel b {
+  color: #ffe480;
+}
+.bb-cover {
   position: absolute;
   inset: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
-  background: rgba(8, 10, 22, 0.66);
-  border-radius: 14px;
-  text-align: center;
+  color: white;
+}
+.bb-cover.over-board {
+  background: #00244e5c;
 }
 .bb-panel {
-  max-width: min(320px, 100%);
-  padding: 20px 18px;
-  background: var(--bb-panel);
-  border: 1px solid var(--bb-line);
-  border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  width: min(440px, 96%);
+  padding: clamp(16px, 4cqh, 34px) clamp(16px, 3cqw, 30px);
+  max-height: 96%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  background: linear-gradient(#10587af7, #063364fa);
+  border: 2px solid #73dfea;
+  box-shadow:
+    inset 0 0 0 4px #409bb24a,
+    0 6px 0 #052b54,
+    0 18px 34px #0220485e;
+  border-radius: 28px;
+  font-size: clamp(14px, 2cqh, 17px);
+  line-height: 1.6;
+  scrollbar-width: thin;
 }
 .bb-panel h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  color: var(--bb-ink);
+  margin: 0;
+  color: white;
+  font-size: clamp(21px, 4.2cqh, 30px);
+  line-height: 1.25;
+  font-weight: 950;
+  text-shadow: 0 3px #063668;
 }
 .bb-panel p {
-  margin: 0 0 14px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--bb-muted);
+  margin: 14px 0 18px;
+  color: #dcf7ff;
+  text-wrap: pretty;
 }
-.bb-result-sub {
-  font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-  color: var(--bb-chip-ink);
+.bb-panel p b {
+  font-size: 1.23em;
+  padding-inline: 4px;
 }
-
-/* 手机横屏:芯片收进画布左侧那一栏、排两列(和外壳左栏底边的计分板同一口径),
-   「得分」压到最后一行贴左栏底边(操作键已交给外壳头部的「新游戏」) */
-@media (orientation: landscape) and (max-height: 520px) {
-  .bb-layout {
-    /* 栏宽比芯片一列时宽一点:两列各得 ~78px,「最佳 12345」这类才并得下;
-       画布宽由高度定,加宽这一栏只吃掉横向留白,不挤画布 */
-    --bb-meta-w: 160px;
-    --bb-cv-w: min(100%, 440px, calc((100cqh - 22px) * 0.676667));
-    display: grid;
-    grid-template-columns: var(--bb-meta-w) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'meta frame';
-    column-gap: 10px;
-    width: min(100%, calc(var(--bb-meta-w) + 10px + var(--bb-cv-w) + 14px));
-    max-height: 100%;
+.bb-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 24px;
+  color: white;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 9px 18px;
+  border: 1px solid #9deaff78;
+  background: #2184ab69;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bb-panel button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.bb-panel button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.bb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.bb-panel .bb-primary,
+.bb-levels button.is-next {
+  background: linear-gradient(#fff18a, #ffb932);
+  border: 2px solid #fff3a8;
+  box-shadow: 0 4px #c9531a;
+  color: #753300;
+}
+.bb-panel button:enabled:active {
+  transform: translateY(2px);
+}
+.bb-panel .bb-choice {
+  display: flex;
+  width: 100%;
+  margin: 0 auto 15px;
+  text-align: left;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 18px;
+}
+.bb-choice span {
+  flex: 1;
+}
+.bb-choice b {
+  display: block;
+  font-size: 1.16em;
+  margin-bottom: 4px;
+}
+.bb-choice small {
+  font-weight: 500;
+  line-height: 1.35;
+}
+.bb-choice .bb-orb {
+  width: 42px;
+}
+.bb-panel.is-map {
+  width: min(610px, 97%);
+}
+.bb-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.bb-levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.bb-levels button {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  padding: 8px 1px;
+  gap: 4px;
+  font-size: clamp(10px, 1.9cqw, 14px);
+}
+.bb-levels b {
+  font-size: 1.7em;
+  color: inherit;
+}
+.bb-stars {
+  color: #729bb7;
+  font-size: 2em;
+  line-height: 1.16;
+  display: flex;
+  justify-content: center;
+  gap: 0.12em;
+  margin-top: 12px;
+}
+.bb-levels .bb-stars {
+  font-size: 1.15em;
+  margin-top: 0;
+}
+.bb-stars i {
+  font-style: normal;
+}
+.bb-stars i.lit {
+  color: #ffda4b;
+  text-shadow: 0 1px #de7c25;
+}
+.is-next .bb-stars {
+  color: #a75311;
+}
+.is-next .bb-stars i.lit {
+  color: #ffface;
+}
+.bb-standings {
+  padding: 0;
+  list-style: none;
+}
+.bb-standings li {
+  display: flex;
+  gap: 12px;
+  margin: 6px 0;
+  align-items: center;
+}
+.bb-standings li span {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .bb-panel button:hover {
+    border-color: white;
+    filter: brightness(1.12);
   }
-  /* 左栏占满画布高度:芯片行贴着画布底边那一侧排 */
-  .bb-meta {
-    grid-area: meta;
-    align-self: stretch;
-    width: 100%;
-    height: auto;
+}
+@container (width < 490px) {
+  .bb-levels {
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
-  /* 两列:每块占半栏,标签靠左、数值贴右;内容(min-width:max-content)放不进
-     半栏的那一块自己撑成整行,退回一列,不压缩文字(其余档的行内两/四块同理) */
-  .bb-chips {
-    flex: 1 1 auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: stretch;
-    align-content: flex-end;
-    gap: 4px;
-  }
-  /* 「得分」排到最末一行(发射/进度/最佳留在上面) */
-  .bb-chip--score {
-    order: 1;
-  }
-  .bb-chip {
-    flex: 1 1 calc(50% - 2px);
-    min-width: max-content;
-    max-width: 100%;
-    min-height: 24px;
-    padding: 0 2px;
-    gap: 4px;
-    font-size: 10.5px;
-  }
-  .bb-chip b {
+  .bb-levels button {
     font-size: 12px;
   }
-  .bb-frame {
-    grid-area: frame;
-    align-self: center;
-    max-width: 100%;
-  }
   .bb-panel {
-    padding: 14px 16px;
+    padding: 18px 12px;
   }
-  .bb-panel h2 {
-    font-size: 18px;
+  .bb-panel .bb-row button {
+    padding: 8px 13px;
+  }
+}
+@container (aspect-ratio < 1.24 / 1) {
+  .bb-sidekick {
+    display: none;
+  }
+}
+@container (height < 470px) and (aspect-ratio > 1.1 / 1) {
+  .bb-game,
+  .bb-game:has(.bb-opponents) {
+    --size: min(calc(100cqw - 148px), calc((100cqh - 22px) * 5 / 7));
+    grid-template-columns: 116px var(--size);
+    grid-template-areas: 'meta board' 'vs board';
+    grid-template-rows: 1fr auto;
+    gap: 10px 20px;
+    width: auto;
+  }
+  .bb-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 18px;
+    padding: 0;
+  }
+  .bb-numbers {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bb-numbers span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bb-opponents {
+    align-items: flex-start;
+    flex-direction: column;
+    max-height: 24cqh;
+    gap: 2px;
+    padding: 0;
+  }
+  .bb-sidekick {
+    display: none;
+  }
+  .bb-levels {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .bb-levels button {
+    display: grid;
+    grid-template-columns: 1.4em auto;
+    gap: 2px;
+    border-radius: 11px;
+    padding: 4px;
+  }
+  .bb-levels b {
+    grid-row: span 2;
+    font-size: 1.4em;
+  }
+  .bb-panel-title {
+    margin-bottom: 10px;
+  }
+  .bb-panel .bb-choice {
+    margin-bottom: 8px;
+    padding: 8px;
   }
   .bb-panel p {
-    margin-bottom: 10px;
+    margin: 8px 0;
   }
 }
 </style>

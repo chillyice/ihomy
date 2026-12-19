@@ -34,6 +34,15 @@ export const ROOM_GAMES = {
     maxSeats: 2,
     ai: false,
   },
+  game_bubble: {
+    code: 'game_bubble',
+    nameKey: 'games.embedded.bubble.title',
+    path: '/games/embed/bubble',
+    modes: [ROOM_MODE.PK, ROOM_MODE.COOP],
+    result: ROOM_RESULT.SCORE,
+    maxSeats: 6,
+    ai: false,
+  },
   game_petlink: {
     code: 'game_petlink',
     nameKey: 'games.petlink.title',

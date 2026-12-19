@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328" height="296" viewBox="0 -11 328 296" fill="none" stroke="#093858" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <radialGradient id="mint" cx=".59" cy=".19" r=".75">
+      <stop stop-color="#b0ffca"/>
+      <stop offset=".38" stop-color="#6ff6bc"/>
+      <stop offset=".75" stop-color="#22d5b6"/>
+      <stop offset="1" stop-color="#0ca2ac"/>
+    </radialGradient>
+    <linearGradient id="tail" x1=".4" y1=".1" x2=".28" y2="1">
+      <stop stop-color="#0f91a6"/>
+      <stop offset=".46" stop-color="#54f1b1"/>
+      <stop offset="1" stop-color="#0589a2"/>
+    </linearGradient>
+    <linearGradient id="fin" x1="0" y1=".27" x2=".75" y2=".88">
+      <stop stop-color="#fff5a4"/>
+      <stop offset=".4" stop-color="#ffce58"/>
+      <stop offset="1" stop-color="#ef7954"/>
+    </linearGradient>
+    <radialGradient id="gold" cx=".5" cy=".15" r=".8">
+      <stop stop-color="#ffffbd"/>
+      <stop offset=".58" stop-color="#ffd553"/>
+      <stop offset="1" stop-color="#ff803b"/>
+    </radialGradient>
+    <radialGradient id="cream" cx=".78" cy=".3" r=".8">
+      <stop stop-color="#ffffdf"/>
+      <stop offset=".58" stop-color="#fff5ab"/>
+      <stop offset="1" stop-color="#ffba62"/>
+    </radialGradient>
+    <linearGradient id="red" x1=".72" y1="0" x2=".28" y2="1">
+      <stop stop-color="#ffce68"/>
+      <stop offset=".38" stop-color="#ff663c"/>
+      <stop offset=".7" stop-color="#f93b40"/>
+      <stop offset="1" stop-color="#b7194d"/>
+    </linearGradient>
+    <linearGradient id="eye" x2="0" y2="1">
+      <stop stop-color="#061636"/>
+      <stop offset=".53" stop-color="#0c2950"/>
+      <stop offset="1" stop-color="#139fc0"/>
+    </linearGradient>
+    <linearGradient id="nose" x1=".5" y1="0" x2=".5" y2="1">
+      <stop stop-color="#cbffca"/>
+      <stop offset="1" stop-color="#68ecc1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Swept tail, dorsal scallops and a translucent golden fluke. -->
+  <path fill="url(#fin)" d="M37 200C16 198 3 181 6 169Q7 164 14 167L25 172Q17 154 30 134C36 127 43 152 45 172Q56 160 62 165C68 174 49 194 37 200Z"/>
+  <path stroke="#e68042" stroke-width="3" d="M36 190Q27 177 32 156M35 192L19 179"/>
+  <path fill="url(#gold)" d="M63 226Q57 203 86 209Q79 181 111 191Q104 163 134 172L152 206L102 239Z"/>
+  <path fill="url(#tail)" d="M151 137C122 164 118 186 96 207C72 230 51 228 43 197C40 186 27 188 28 201C30 239 70 267 126 255C161 269 216 257 229 225C243 194 227 165 198 148Z"/>
+  <path stroke="none" fill="#caffcd" d="M34 205C44 249 89 230 107 209C88 240 42 250 34 205Z"/>
+  <path stroke="none" fill="#4aedad" d="M48 241Q76 255 105 232L123 247Q80 262 48 241Z"/>
+  <path stroke="none" fill="#f3ffee" d="M40 204Q37 196 34 196Q32 203 40 204Z"/>
+  <!-- A round belly, back feet and a raised paw. -->
+  <path fill="url(#mint)" d="M197 238C217 223 249 226 250 242C250 249 243 251 238 251C239 259 226 263 217 259Q212 267 200 262Q186 253 197 238Z"/>
+  <path fill="url(#mint)" d="M203 176Q219 173 240 184Q246 164 259 164Q269 156 275 167Q290 166 287 180Q297 192 277 204C251 218 222 208 207 196Z"/>
+  <path stroke="#147e8b" stroke-width="3" d="M275 167L272 175M287 180L280 183"/>
+  <path fill="url(#cream)" stroke="none" d="M205 172C246 199 235 242 189 252Q153 261 130 243C159 237 157 185 205 172Z"/>
+  <path stroke="#f49f51" stroke-width="3.8" d="M175 208Q200 218 224 207M157 228Q182 241 217 229"/>
+  <path fill="url(#mint)" d="M151 217C127 205 95 224 93 258C93 266 100 269 105 267C106 277 116 278 123 274C135 288 161 258 158 242"/>
+  <path stroke="#147e8b" stroke-width="3" d="M105 267L108 260M123 274L125 265"/>
+  <path stroke="#bdffda" stroke-width="5" d="M106 239Q115 225 128 224"/>
+  <path fill="url(#mint)" d="M144 172C119 198 142 224 175 219Q190 218 188 208Q203 202 193 192Q196 180 171 181L165 172Z"/>
+  <path stroke="#147e8b" stroke-width="3" d="M188 208L181 208M193 192L185 193"/>
+
+  <!-- Windblown scarf. -->
+  <path fill="url(#red)" d="M135 145C87 170 76 100 19 119Q35 105 35 96L14 82C88 70 84 117 143 129Z"/>
+  <path stroke="#ffb267" stroke-width="5" d="M40 86Q63 86 82 110"/>
+  <path fill="url(#red)" d="M132 140Q90 126 69 167L89 164L95 179Q107 151 139 156Z"/>
+  <path fill="url(#red)" d="M126 130Q180 140 229 149Q241 170 229 184Q212 203 151 184Q119 171 126 130Z"/>
+  <path stroke="#ff9a56" stroke-width="4" d="M148 167Q178 183 211 178"/>
+  <path stroke="#ad2046" stroke-width="4" d="M136 148L155 167"/>
+  <path fill="url(#red)" d="M138 137C124 120 97 138 109 160C120 179 143 166 138 137Z"/>
+
+  <g transform="translate(0 -8) rotate(-14 205 106)">
+    <!-- Back fin and horns. -->
+    <path fill="url(#fin)" d="M262 76Q284 53 302 56Q306 61 297 73Q311 71 313 78Q312 89 289 98Q296 109 268 109Z"/>
+    <path fill="url(#gold)" d="M227 53C237 48 238 13 249 13C259 14 267 49 255 65Z"/>
+    <path fill="url(#gold)" d="M130 67Q99 49 109 17C112 7 125 33 151 36L161 53Z"/>
+    <path stroke="#fff9bc" stroke-width="5" d="M116 29Q119 46 132 50M249 25L250 34"/>
+    <path fill="url(#gold)" d="M161 44Q171 6 203 11Q190 25 193 45Z"/>
+    <path fill="url(#mint)" d="M118 83C133 24 211 17 251 45Q273 59 279 94L291 130Q290 168 237 174C164 185 99 161 118 83Z"/>
+    <path fill="#f1ffe2" stroke="none" opacity=".8" d="M150 59Q187 23 232 44Q187 36 150 59Z"/>
+    <path fill="#10ac9f" stroke="none" d="M123 82Q167 84 166 125Q168 137 154 150Q121 153 123 82Z"/>
+    <!-- Near ear. -->
+    <path fill="url(#fin)" d="M146 91Q134 70 92 65Q83 68 101 93Q81 90 81 99Q83 111 103 117Q91 129 101 133Q119 140 147 125"/>
+    <path stroke="#df6749" stroke-width="3.5" d="M109 81L137 104M102 104L132 112M116 123L137 119"/>
+    <path stroke="#fff5af" stroke-width="4" d="M99 71L119 78"/>
+    <!-- Markings and brows. -->
+    <g stroke="none" fill="#11b1a6">
+      <path d="M188 51Q197 69 203 47Q194 48 188 51Z"/>
+      <ellipse cx="176" cy="58" rx="4" ry="5"/>
+      <ellipse cx="214" cy="49" rx="4" ry="5"/>
+    </g>
+    <path stroke="#128681" stroke-width="5" d="M170 73Q179 63 190 67M242 58Q253 55 259 60"/>
+
+    <!-- Eyes, with paired catchlights. -->
+    <ellipse fill="white" cx="196" cy="103" rx="29" ry="31" stroke-width="4"/>
+    <ellipse fill="white" cx="261" cy="91" rx="18" ry="25" stroke-width="4"/>
+    <g stroke="none">
+      <ellipse fill="url(#eye)" cx="203" cy="101" rx="22" ry="27"/>
+      <ellipse fill="url(#eye)" cx="265" cy="90" rx="14" ry="21"/>
+      <path fill="#35deed" d="M191 117Q202 127 216 117Q204 133 191 117Z"/>
+      <g fill="#fff">
+        <circle cx="211" cy="91" r="8.5"/>
+        <circle cx="196" cy="108" r="4.3"/>
+        <circle cx="269" cy="82" r="5.6"/>
+        <circle cx="260" cy="94" r="2.7"/>
+      </g>
+      <ellipse fill="#ff9277" cx="175" cy="139" rx="15" ry="7"/>
+      <ellipse fill="#ffd7a3" cx="171" cy="137" rx="5" ry="2.2"/>
+      <circle cx="156" cy="90" r="4" fill="#b9ffd0"/>
+      <circle cx="154" cy="102" r="2.5" fill="#b9ffd0"/>
+    </g>
+
+    <!-- Muzzle, grin and tooth. -->
+    <path fill="url(#cream)" stroke="none" d="M175 154Q218 127 287 112Q295 159 257 167Q204 178 175 154Z"/>
+    <path fill="url(#nose)" stroke="none" d="M205 139Q220 132 223 124C237 95 302 85 308 109C314 132 281 146 240 145Z"/>
+    <path d="M223 124C237 95 302 85 308 109C314 132 281 146 240 145"/>
+    <path stroke="#efffd1" stroke-width="5" d="M261 106Q282 99 292 104"/>
+    <g stroke="none" fill="#127981">
+      <ellipse cx="267" cy="119" rx="4.4" ry="5"/>
+      <ellipse cx="293" cy="115" rx="3.2" ry="4.5"/>
+    </g>
+    <path fill="#662448" stroke-width="4.5" d="M204 138Q239 149 274 137Q248 185 204 138Z"/>
+    <path fill="#ff6f77" stroke="none" d="M226 152Q239 145 252 153Q242 160 226 152Z"/>
+    <path fill="#fff" stroke="none" d="M218 144L228 145Q225 158 218 144Z"/>
+    <path stroke-width="4.5" d="M201 141L206 135"/>
+  </g>
+</svg>

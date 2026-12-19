@@ -334,8 +334,9 @@ useRoomChatHost(room)
 
 const myId = computed(() => userStore.userInfo?.id)
 const isHost = computed(() => room.value?.hostId === myId.value)
-const myReady = computed(() => !!room.value?.members.find((m) => m.userId === myId.value)?.ready)
-const myIsSpectator = computed(() => isSpectatorRole(room.value?.members.find((m) => m.userId === myId.value)?.role))
+const myMember = computed(() => room.value?.members.find((m) => m.userId === myId.value))
+const myReady = computed(() => !!myMember.value?.ready)
+const myIsSpectator = computed(() => isSpectatorRole(myMember.value?.role))
 const isSpectatorMember = (m) => isSpectatorRole(m?.role)
 const roomOptions = computed(() => Object.values(ROOM_GAMES))
 const gameName = computed(() => (room.value ? t(roomGame(room.value.gameCode)?.nameKey || 'games.title') : t('games.room.title')))
@@ -396,6 +397,7 @@ const canYield = computed(
     room.value.status === ROOM_STATUS.PLAYING &&
     !myIsSpectator.value &&
     !(room.value.gameCode === 'game_eight_ball' && isHost.value) &&
+    !(room.value.gameCode === 'game_bubble' && (isHost.value || myMember.value?.finishedAt)) &&
     seatView.value.spectators.length > 0,
 )
 
