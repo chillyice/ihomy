@@ -65,19 +65,19 @@ const planeBoard = {
 }
 
 describe('homestead display helpers', () => {
-  it('speed follows level and folded bonus', () => {
+  it('speed only counts folded bonus (skill level goes to efficiency)', () => {
     expect(speedBp(1, 0)).toBe(10000)
-    expect(speedBp(2, 0)).toBe(10100)
+    expect(speedBp(2, 0)).toBe(10000)
     expect(speedBp(1, 4000)).toBe(14000)
-    expect(speedBp(50, 4000)).toBe(18900)
-    // 99 级 9800bp + 3000bp(工具/装备/场地折叠)
-    expect(speedBp(99, 3000)).toBe(22800)
+    expect(speedBp(50, 4000)).toBe(14000)
+    // 99 级也只吃 3000bp(工具/装备/场地折叠),等级不加速度
+    expect(speedBp(99, 3000)).toBe(13000)
   })
 
   it('msPerItem matches backend integer rounding', () => {
     // 与 HomesteadEngineTest 里的期望值一一对应
     expect(msPerItem(pickTwig, 1, 0)).toBe(3000)
-    expect(msPerItem(pickTwig, 2, 0)).toBe(2971)
+    expect(msPerItem(pickTwig, 2, 0)).toBe(3000)
     expect(msPerItem(pickTwig, 1, 4000)).toBe(2143)
     // 加成封顶 30000bp(服务端同口径):3000 × 10000 / 40000 = 750ms
     expect(msPerItem(pickTwig, 1, 30000)).toBe(750)

@@ -1801,7 +1801,7 @@ public class HomesteadService {
     /**
      * 打造宝石:成品是背包物品(不是实例),同一蓝本可以反复打造。
      * 一阶吃本门技能精华,二至四阶固定吃 3 件同族低一阶;读条复用 GEAR 服务,
-     * 档位取 2×阶−1(10/20/40/75 秒),吃「制造」这门手艺的等级与速度加成。
+     * 档位取 2×阶−1(10/20/40/75 秒),单件工期只吃速度加成,手艺等级用于解锁与选项。
      */
     @Transactional
     public Map<String, Object> craftGem(Long userId, Long familyId, String gemCode, int qty,
@@ -3294,12 +3294,18 @@ public class HomesteadService {
         combat.put("mpRegen", stats.mpRegen());
         combat.put("interval", loadout.weapon() == null ? 12 : loadout.weapon().interval);
 
+        int shownLevel = def == null ? profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1)
+                : skillOf(profile, def.code()).getLevel();
+        int shownEfficiency = action == null ? bonus.efficiencyBp()
+                : HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), shownLevel, action.level(),
+                action.battle() != null);
+
         Map<String, Object> bonusView = new LinkedHashMap<>();
         bonusView.put("speedBp", bonus.speedBp());
         bonusView.put("xpBp", bonus.xpBp());
         bonusView.put("yieldBp", bonus.yieldBp());
         bonusView.put("rareBp", bonus.rareBp());
-        bonusView.put("efficiencyBp", bonus.efficiencyBp());
+        bonusView.put("efficiencyBp", shownEfficiency);
         bonusView.put("saveBp", bonus.saveBp());
         bonusView.put("sellBonusBp", bonus.sellBonusBp());
         bonusView.put("powerBp", bonus.powerBp());
@@ -3327,8 +3333,7 @@ public class HomesteadService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("skill", def == null ? "" : def.code());
-        out.put("level", def == null ? profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1)
-                : skillOf(profile, def.code()).getLevel());
+        out.put("level", shownLevel);
         out.put("stats", HomesteadBonus.statsOf(content, wornList(profile)));
         out.put("power", HomesteadBonus.powerOf(content, wornList(profile)));
         out.put("combat", combat);
@@ -5416,10 +5421,10 @@ public class HomesteadService {
     }
 
     /**
-     * 制造类(工具升阶/装备打造/副手工具)的单件工期:基准表 × 这门手艺的等级与熟练,
-     * 再吃主手工具、装备、场地与 buff 的速度加成——制造同样占着唯一工作位,工具加成要在这里生效。
+     * 制造类(工具升阶/装备打造/副手工具)的单件工期:基准表只吃主手工具、装备、场地与 buff 的速度加成;
+     * 手艺等级用于解锁与制造选项,不再缩短读条。
      *
-     * @param gate 熟练门槛等级(工具按目标阶、装备按工艺档、副手按副手档位)
+     * @param gate 动作门槛等级(工具按目标阶、装备按工艺档、副手按副手档位)
      */
     private long craftPerMs(Profile profile, String kind, int tier, int gate, String skill) {
         int level = skill == null ? 1 : skillOf(profile, skill).getLevel();
@@ -9377,12 +9382,18 @@ public class HomesteadService {
 
         ActionDef current = content.action(player.getActionCode());
         HomesteadBonus.Bonus bonus = effectiveBonus(profile, current, nowMs);
+        int currentLevel = current == null
+                ? profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1)
+                : skillOf(profile, current.skill()).getLevel();
+        int shownEfficiency = current == null ? bonus.efficiencyBp()
+                : HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), currentLevel, current.level(),
+                current.battle() != null);
         Map<String, Object> bonusView = new LinkedHashMap<>();
         bonusView.put("speedBp", bonus.speedBp());
         bonusView.put("xpBp", bonus.xpBp());
         bonusView.put("yieldBp", bonus.yieldBp());
         bonusView.put("rareBp", bonus.rareBp());
-        bonusView.put("efficiencyBp", bonus.efficiencyBp());
+        bonusView.put("efficiencyBp", shownEfficiency);
         bonusView.put("saveBp", bonus.saveBp());
         bonusView.put("sellBonusBp", sellBonus.sellBonusBp());
         bonusView.put("sellCarryBp", saleCarry(profile));
@@ -9849,6 +9860,9 @@ public class HomesteadService {
                 .mapToInt(HomesteadSkill::getLevel).max().orElse(1);
         long nowMs = System.currentTimeMillis();
         var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
+        long levelEfficiency = HomesteadEngine.levelEfficiencyBp(level, action.level(), action.battle() != null);
+        sources.put("LEVEL", new HomesteadBonus.Bonus(0, 0, 0, 0,
+                (int) Math.min(HomesteadConst.MAX_EFFICIENCY_BP, levelEfficiency), 0, 0L, 0));
         sources.put("GEAR", HomesteadBonus.resolve(content, action, 0, wornList(p), Map.of(), crownedSets(p)));
         ToolDef toolDef = equippedWorkTool(p, action);
         boolean toolOn = mainToolWorn(p, toolDef);

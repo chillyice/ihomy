@@ -74,7 +74,8 @@ class HomesteadProductionCatalogTest {
             assertEquals(main.xp(), scene.xp());
             assertEquals(main.seconds(), scene.seconds());
             assertEquals(CATALOG.discoveries(main.code()), CATALOG.discoveries(scene.code()));
-            var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(scene, scene.level(), 0, 0,
+            // 1 级避免等级效率触发额外完成,只考场景单次抽取形状
+            var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(scene, 1, 0, 0,
                     0, 1000, 1000 + scene.baseMs(), Map.of()), CONTENT, null, null, 1);
             assertEquals(1L, result.completions(), scene.code());
             assertEquals(singles.stream().map(a -> a.yields().getFirst()).toList(), scene.yields());

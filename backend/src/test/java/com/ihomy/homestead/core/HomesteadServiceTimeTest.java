@@ -6,7 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 服务类工作耗时表:阶位钳制、等级/副手加成单调、无技能服务固定秒数。 */
+/** 服务类工作耗时表:阶位钳制、只吃速度加成、无技能服务固定秒数。 */
 class HomesteadServiceTimeTest {
 
     @Test
@@ -22,14 +22,14 @@ class HomesteadServiceTimeTest {
     }
 
     @Test
-    void perItemMsKeepsTheGatherFormulaAndDropsAsLevelOrBonusRise() {
+    void perItemMsKeepsTheGatherFormulaAndDropsWithBonusOnly() {
         assertEquals(HomesteadEngine.msPerItem(HomesteadServiceTime.baseMs(HomesteadServiceTime.CONVERT, 3),
                         50, 200, HomesteadServiceTime.tierLevel(3), false),
                 HomesteadServiceTime.perMs(HomesteadServiceTime.CONVERT, 3, 50, 200));
         long slow = HomesteadServiceTime.perMs(HomesteadServiceTime.ENHANCE, 2, 13, 0);
         long fast = HomesteadServiceTime.perMs(HomesteadServiceTime.ENHANCE, 2, 40, 0);
         long faster = HomesteadServiceTime.perMs(HomesteadServiceTime.ENHANCE, 2, 40, 300);
-        assertTrue(fast < slow, "等级高应当更快");
+        assertEquals(slow, fast, "等级不再缩短服务读条,改走各自产出/成交口径");
         assertTrue(faster < fast, "副手服务手加成应当更快");
         long lowTier = HomesteadServiceTime.perMs(HomesteadServiceTime.SALVAGE, 1, 100, 0);
         long highTier = HomesteadServiceTime.perMs(HomesteadServiceTime.SALVAGE, 9, 100, 0);

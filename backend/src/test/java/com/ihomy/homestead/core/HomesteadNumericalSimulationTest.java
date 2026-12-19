@@ -75,13 +75,14 @@ class HomesteadNumericalSimulationTest {
                 "qtyPerRunBeforeCsv", "qtyPerRunAfter", "copperPerRunBeforeCsv", "copperPerRunAfter",
                 "copperPerHourBeforeCsv", "copperPerHourAfter", "qtyPerHourBeforeCsv", "qtyPerHourAfter",
                 "xpPerHourBeforeCsv", "xpPerHourAfter", "perMsDelta", "qtyPerHourDelta", "xpPerHourDelta"));
-        double maxQtyDelta = 0, maxXpDelta = 0;
+        double maxQtyDelta = 0, maxXpDelta = 0, maxQtyRel = 0, maxXpRel = 0;
         for (ActionDef action : CONTENT.actions()) {
             if (!action.code().startsWith("G2_")) continue;
             if (action.code().contains("_M120") || action.code().contains("_M140")) continue;
             boolean scene = CONTENT.production().gatherAll(action.code());
             int pool = scene && !action.yields().isEmpty() ? action.yields().size() : 1;
             long perMs = HomesteadEngine.msPerItem(action.baseMs(), action.level(), 0, action.level(), false);
+            double reps = throughput(action.level(), action);
             int tier = HomesteadTier.of(action.level());
             int essence = CONTENT.essencePpm(action.skill(), tier, action.baseMs());
             double qtyRun = 0, copperRun = 0;
@@ -90,8 +91,8 @@ class HomesteadNumericalSimulationTest {
                 qtyRun += avg;
                 copperRun += avg * CONTENT.sellPrice(yield.item());
             }
-            double qtyHour = qtyRun * HOUR / perMs;
-            long xpHour = action.xp() * HOUR / perMs;
+            double qtyHour = qtyRun * reps * HOUR / perMs;
+            double xpHour = action.xp() * reps * HOUR / perMs;
             String[] before = baseline.get(action.code());
             double perMsBefore = before == null ? Double.NaN : parseDouble(before[8]);
             double essenceBefore = before == null ? Double.NaN : parseDouble(before[12]);
@@ -105,17 +106,28 @@ class HomesteadNumericalSimulationTest {
             double xpDelta = before == null ? 0 : xpHour - xpHourBefore;
             maxQtyDelta = Math.max(maxQtyDelta, Math.abs(qtyDelta));
             maxXpDelta = Math.max(maxXpDelta, Math.abs(xpDelta));
+            if (before != null) {
+                maxQtyRel = Math.max(maxQtyRel, Math.abs(qtyDelta) / Math.max(1.0, Math.abs(qtyHourBefore)));
+                maxXpRel = Math.max(maxXpRel, Math.abs(xpDelta) / Math.max(1.0, Math.abs(xpHourBefore)));
+            }
             out.append(row(action.code(), action.skill(), tier, action.level(), scene ? "ALL" : "DIRECTED",
                     action.baseMs(), perMsBefore, perMs, xpBefore, action.xp(), essenceBefore, essence,
                     qtyRunBefore, fmt(qtyRun), copperRunBefore, fmt(copperRun),
-                    copperHourBefore, fmt(copperRun * HOUR / perMs), qtyHourBefore, fmt(qtyHour), xpHourBefore, xpHour,
+                    copperHourBefore, fmt(copperRun * reps * HOUR / perMs), qtyHourBefore, fmt(qtyHour), xpHourBefore, fmt(xpHour),
                     before == null ? "" : perMs - perMsBefore, fmt(qtyDelta), fmt(xpDelta)));
             count++;
         }
         assertEquals(216, count, "标准采集入口应为 216 条");
-        assertTrue(maxQtyDelta < 0.05, "与基线 CSV 的件数/小时偏差应仅来自小数展示: " + maxQtyDelta);
-        assertTrue(maxXpDelta < 1.0, "与基线 CSV 的经验/小时偏差应仅来自取整: " + maxXpDelta);
+        // 旧基线按「等级速度 + 单次整数毫秒」折算,新口径按「基础耗时 + 等级效率期望次数」折算,
+        // 长期吞吐一致,仅保留整数毫秒取整带来的零点几个百分点的差值。
+        assertTrue(maxQtyRel < 0.002, "与基线 CSV 的件数/小时偏差应仅来自整数毫秒取整: " + maxQtyRel + " / " + maxQtyDelta);
+        assertTrue(maxXpRel < 0.002, "与基线 CSV 的经验/小时偏差应仅来自整数毫秒取整: " + maxXpRel + " / " + maxXpDelta);
         Files.writeString(dir.resolve("gather-216.csv"), out, StandardCharsets.UTF_8);
+    }
+
+    /** 生活技能在指定等级做该动作的长期期望完成遍数 = 1 + 等级效率/10000 */
+    private static double throughput(int level, ActionDef action) {
+        return 1.0 + HomesteadEngine.totalEfficiencyBp(0, level, action.level(), false) / 10000.0;
     }
 
     private static double parseDouble(String value) {
@@ -144,7 +156,7 @@ class HomesteadNumericalSimulationTest {
                 long remaining = Math.max(1, need - xp);
                 long runs = (remaining + action.xp() - 1) / action.xp();
                 long perMs = HomesteadEngine.msPerItem(action.baseMs(), level, 0, action.level(), false);
-                hours += runs * perMs / 3_600_000.0;
+                hours += runs * perMs / (3_600_000.0 * throughput(level, action));
                 xp = xp + runs * action.xp() - need;
                 level++;
                 if (xp >= CONTENT.xpForNextLevel(level)) {
@@ -158,7 +170,8 @@ class HomesteadNumericalSimulationTest {
             ActionDef at = woodActionFor(target);
             long perMs = HomesteadEngine.msPerItem(at.baseMs(), target, 0, at.level(), false);
             double delta = hours - expected[index];
-            assertTrue(Math.abs(delta) < 0.02, "升级耗时与方案基线偏差:" + target + " -> " + hours);
+            assertTrue(Math.abs(delta) < expected[index] * 0.001 + 0.02,
+                    "升级耗时与方案基线偏差:" + target + " -> " + hours);
             out.append(row(target, String.format(Locale.ROOT, "%.2f", hours), expected[index],
                     String.format(Locale.ROOT, "%.2f", delta), perMs));
             index++;
@@ -197,8 +210,9 @@ class HomesteadNumericalSimulationTest {
                 outputValue += output.qty() * CONTENT.sellPrice(output.item());
             }
             long perMs = HomesteadEngine.msPerItem(action.baseMs(), action.level(), 0, action.level(), false);
+            double reps = throughput(action.level(), action);
             Object net = sellable ? outputValue - inputValue : "N/A";
-            Object perHour = sellable ? (outputValue - inputValue) * HOUR / perMs : "N/A";
+            Object perHour = sellable ? (outputValue - inputValue) * reps * HOUR / perMs : "N/A";
             out.append(row(action.code(), action.skill(), HomesteadTier.of(action.level()), action.level(), action.baseMs(),
                     perMs, inputValue, outputValue, sellable, net, perHour,
                     action.inputs().stream().map(i -> i.item() + "x" + i.qty()).toList(),

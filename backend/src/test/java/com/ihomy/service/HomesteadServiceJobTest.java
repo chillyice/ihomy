@@ -678,11 +678,11 @@ class HomesteadServiceJobTest {
         when(skills.selectList(null)).thenReturn(List.of(skill));
 
         service.startAction(USER, 1L, "G2_WOOD_T1_MAIN", null);
-        player.setLastSettleAt(LocalDateTime.now().minusHours(2));
+        player.setLastSettleAt(LocalDateTime.now().minusHours(8));
         var state = service.state(USER, 1L);
         long completions = player.getTotalActions();
         int threshold = content.enhance().decayActions();
-        assertTrue(completions > threshold, "两小时应跨过磨损阈值: " + completions);
+        assertTrue(completions > threshold, "八小时应跨过磨损阈值: " + completions);
         assertEquals(1, toolRow.getEnhance(), "跨过阈值后强化从 +2 掉到 +1");
         assertEquals(completions - threshold, toolRow.getWear().longValue(), "余下磨损应保留到下一段");
     }

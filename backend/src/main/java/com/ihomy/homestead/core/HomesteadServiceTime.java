@@ -6,8 +6,8 @@ import java.util.Map;
 
 /**
  * 服务类产出工作(换物/换钱/强化/分解/兑换)的单件耗时。
- * 口径与挂机动作一致:直接复用 {@link HomesteadEngine#msPerItem} 的等级 + 熟练 + 副手加成公式,
- * 只把「动作基准毫秒」换成按阶位的服务基准表;无技能参与的兑换按固定秒数。
+ * 口径与挂机动作一致:单件耗时只吃速度加成(工具/装备/场地/buff 与副手),
+ * 等级带来的效率走服务自身的成交/额外产出口径,不再缩短读条;无技能参与的兑换按固定秒数。
  * 单件毫秒在开工时算一次写进任务,过程中升级不影响本趟(下一趟按新等级)。
  */
 public final class HomesteadServiceTime {
@@ -73,7 +73,7 @@ public final class HomesteadServiceTime {
         return Math.clamp(tier, 1, 9);
     }
 
-    /** 该阶位的门槛等级(熟练加成只算超出部分) */
+    /** 该阶位的门槛等级(等级效率在门槛以上再加 1%/级) */
     public static int tierLevel(int tier) {
         return HomesteadTier.LEVELS.get(tier(tier) - 1);
     }

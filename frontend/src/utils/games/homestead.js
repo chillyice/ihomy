@@ -101,17 +101,16 @@ export function formatGearEffect(effect, t, te, targetLabel) {
   return t('games.homestead.effectTargeted', { target: targetLabel(effect.target), text })
 }
 
-/** 速度倍率(基点):10000 + (等级-1)×100 + 全部加成(工具/装备/场地/buff 已由服务端折叠) */
-export function speedBp(level, bonusBp = 0) {
-  const lv = Math.max(1, Number(level) || 1)
-  return SPEED_BASE_BP + (lv - 1) * LEVEL_STEP_BP + Math.max(0, Number(bonusBp) || 0)
+/** 速度倍率(基点):生活技能等级走效率,速度只吃工具/装备/场地/buff 折叠后的加成(战斗另有等级速度) */
+export function speedBp(_level, bonusBp = 0) {
+  return SPEED_BASE_BP + Math.max(0, Number(bonusBp) || 0)
 }
 
 /** 单次动作耗时(毫秒):ceil(baseMs × 10000 / speedBp),至少 1ms(与后端同口径) */
-export function msPerItem(action, level, bonusBp = 0) {
+export function msPerItem(action, _level, bonusBp = 0) {
   if (!action) return 0
   const baseMs = Math.max(1, Number(action.seconds) || 1) * 1000
-  return Math.max(1, Math.ceil((baseMs * SPEED_BASE_BP) / speedBp(level, bonusBp)))
+  return Math.max(1, Math.ceil((baseMs * SPEED_BASE_BP) / speedBp(_level, bonusBp)))
 }
 
 /** Inspect server-provided defenses, including an unarmed row only while unarmed. */

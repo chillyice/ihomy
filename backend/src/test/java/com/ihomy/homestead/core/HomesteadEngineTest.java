@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 结算引擎:产出与经验、升级换档、材料耗尽自停、24h 封顶、时钟回拨、
  * 确定性掷点(稀有 ppm/多收/省料)、buff 到期分段、150 级封顶、
- * 熟练加成(门槛差封顶/战斗不吃)、数量「整除必得 + 余数掷点」、稀有硬保底、整数确定性。
+ * 等级效率(每级 +1%,门槛以上再 +1%/级封顶 +100%/战斗不吃)、数量「整除必得 + 余数掷点」、稀有硬保底、整数确定性。
  * 全部用内容表里的真实条目,避免单测自带一套假数值。
  */
 class HomesteadEngineTest {
@@ -47,7 +47,7 @@ class HomesteadEngineTest {
             var spec = bracer.withStance(stance);
             var worn = new HomesteadBonus.WornGear("WATER_WRAP", "COMMON", 0, List.of(), "", 0, List.of(), spec);
             var bonus = HomesteadBonus.resolve(CONTENT, action, 4, 4, List.of(worn), Map.of(), java.util.Set.of());
-            var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 37, 0, 0, 0,
+            var result = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, 0, 0,
                     T0, T0 + 8 * 3_600_000L, Map.of(), bonus, List.of(), 86_400_000L, 7L), CONTENT);
             int guardBp = spec.activeEffects().stream().filter(e -> EffectKind.WEAR_GUARD.equals(e.kind()))
                     .mapToInt(e -> e.bp()).max().orElse(0);
@@ -57,13 +57,18 @@ class HomesteadEngineTest {
             assertEquals(wear, online, "对账频率不能改变护线成本");
             var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
             boolean fast = stance.equals("REEL");
-            // 两种姿态的耗时、磨损和收竿次数不变，银鱼按每次 4–8 尾结算。
-            long casts = fast ? 4248L : 4195L;
+            // 固定 150 级避免结算中升级改变效率;单次耗时只吃装备速度,银鱼按每次 4–8 尾且吃等级效率。
+            int workEffBp = HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), 150, action.level(), false);
+            long perCast = HomesteadEngine.msPerItem(action.baseMs(), 150, bonus.speedBp(), action.level(), false);
+            long casts = 8 * 3_600_000L / perCast;
             assertEquals(casts, result.completions());
-            assertEquals(gatherPieces(action.code(), "SILVER_FISH", casts, 0, 7L), result.gained().get("SILVER_FISH"));
+            assertEquals(gatherPieces(action.code(), "SILVER_FISH", casts, 0, 7L, workEffBp),
+                    result.gained().get("SILVER_FISH"));
             assertTrue(result.consumed().isEmpty());
-            assertEquals(fast ? 3 : 4, after.enhance());
-            assertEquals(fast ? 248 : 5356, after.wear());
+            int expectedDecays = Math.min(4, (2000 + wear) / CONTENT.enhance().decayActions());
+            assertEquals(4 - expectedDecays, after.enhance());
+            assertEquals(4 - expectedDecays > 0 ? (2000 + wear) % CONTENT.enhance().decayActions() : 0,
+                    after.wear());
         }
     }
 
@@ -114,7 +119,7 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void levelUpShortensActionTime() {
+    void levelUpRaisesEfficiencyWithoutShorteningActionTime() {
         // 1→2 级要 215 经验:36 件 × 6 = 216,刚好跨过
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 1, 0, 0, 0, 0, 108_000, Map.of()), CONTENT);
@@ -123,8 +128,10 @@ class HomesteadEngineTest {
         assertEquals(2, r.levelAfter());
         assertEquals(1, r.xpAfter());
         assertEquals(0, r.progressMs());
-        // 2 级 +1% 速度:3000 × 10000 / 10100 向上取整
-        assertEquals(2971, HomesteadEngine.msPerItem(3000, 2, 0));
+        // 生活技能升级不再缩短单次耗时,等级转成效率:2 级基础 100bp + 超门槛 100bp
+        assertEquals(3000, HomesteadEngine.msPerItem(3000, 2, 0));
+        assertEquals(200, HomesteadEngine.levelEfficiencyBp(2, 1, false));
+        assertEquals(200, HomesteadEngine.totalEfficiencyBp(0, 2, 1, false));
     }
 
     @Test
@@ -156,8 +163,8 @@ class HomesteadEngineTest {
                 in("PICK_TWIG", 1, 0, 0, 0, 0, thirtyHours, Map.of()), CONTENT);
         assertTrue(r.capped());
         assertEquals(HomesteadConst.OFFLINE_CAP_MS, r.elapsedMs());
-        // 等级涨了会更快,所以一定多于匀速理论值
-        assertTrue(r.completions() > HomesteadConst.OFFLINE_CAP_MS / 3000);
+        // 生活技能等级不加单次速度,24 小时恰好完成 8,640 件;等级涨的是额外完成效率
+        assertEquals(HomesteadConst.OFFLINE_CAP_MS / 3000, r.completions());
         assertTrue(r.levelAfter() > 1);
     }
 
@@ -193,16 +200,17 @@ class HomesteadEngineTest {
     @Test
     void essenceDropsFollowDeterministicRollsOnePerCompletion() {
         // 精华与稀有不共用通道:每次完成独立掷一次,件数恒为 1,离线重算可复现
-        ActionDef action = CONTENT.action("PICK_TWIG");
+        // 用 0 经验的测试动作隔离等级效率,避免结算中途升级改变额外完成次数
+        ActionDef action = syntheticEssenceAction();
         String code = CONTENT.essenceItem(action.skill());
         assertEquals("ESSENCE_WOOD", code);
         int ppm = CONTENT.essencePpm(action.skill(), HomesteadTier.of(action.level()), action.baseMs());
         assertTrue(ppm > 0);
-        HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 1, 0, 0, 0, 0, 10L * 3600_000L, Map.of()), CONTENT);
+        HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
+                action, 1, 0, 0, 0, T0, T0 + 10L * 3600_000L, Map.of()), CONTENT);
         long n = r.completions();
         long hits = r.gained().getOrDefault(code, 0L);
-        assertEquals(essenceHits("PICK_TWIG", 0, n, ppm), hits);
+        assertEquals(essenceHits(action.code(), 0, n, ppm), hits);
         assertTrue(hits > 0, "10 小时拾柴该出几件");
         assertTrue(hits <= n, "每次完成最多一件");
     }
@@ -210,7 +218,7 @@ class HomesteadEngineTest {
     @Test
     void essenceBonusOnlyRaisesChance() {
         // ESSENCE 与 RARE 同公式(封顶 +50%):只放大命中概率,不改变单次件数
-        ActionDef action = CONTENT.action("PICK_TWIG");
+        ActionDef action = syntheticEssenceAction();
         String code = CONTENT.essenceItem(action.skill());
         int basePpm = CONTENT.essencePpm(action.skill(), HomesteadTier.of(action.level()), action.baseMs());
         int boosted = HomesteadEngine.scaledPpm(basePpm, 5000);
@@ -219,7 +227,7 @@ class HomesteadEngineTest {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
                 action, 1, 0, 0, 0, T0, T0 + 10L * 3600_000L, Map.of(),
                 bonus, List.of(), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
-        assertEquals(essenceHits("PICK_TWIG", 0, r.completions(), boosted),
+        assertEquals(essenceHits(action.code(), 0, r.completions(), boosted),
                 r.gained().getOrDefault(code, 0L));
         assertTrue(r.gained().getOrDefault(code, 0L) <= r.completions(), "加成不加件数");
     }
@@ -252,7 +260,7 @@ class HomesteadEngineTest {
         HomesteadBonus.BuffSpan buff = new HomesteadBonus.BuffSpan(
                 EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 600_000);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(buff), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
         assertTrue(r.completions() > 0);
         assertEquals(r.completions(), r.gained().getOrDefault(rare.item(), 0L));
@@ -266,16 +274,16 @@ class HomesteadEngineTest {
         HomesteadBonus.BuffSpan otherSkill = new HomesteadBonus.BuffSpan(
                 EffectKind.RARE_GUARANTEE, "STONE", 10_000, T0 + 600_000);
         HomesteadEngine.SettleResult plain = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(otherSkill), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
         assertEquals(rareHits(action.code(), 0, plain.completions(), rare.chancePpm(), 0),
                 plain.gained().getOrDefault(rare.item(), 0L));
 
-        // 引子 4 秒后到期:前 2 次必出(37 级熟练后单次约 2.2 秒),之后回到正常掷点
+        // 引子 4 秒后到期:3 秒一件,游标 0/3 秒两次必出,6 秒起回到正常掷点
         HomesteadBonus.BuffSpan expiring = new HomesteadBonus.BuffSpan(
                 EffectKind.RARE_GUARANTEE, "WOOD", 10_000, T0 + 4_000);
         HomesteadEngine.SettleResult split = HomesteadEngine.settle(new HomesteadEngine.SettleInput(
-                action, 37, 0, 0, 0, T0, T0 + 60_000, Map.of(),
+                action, 1, 0, 0, 0, T0, T0 + 60_000, Map.of(),
                 HomesteadBonus.NONE, List.of(expiring), HomesteadConst.OFFLINE_CAP_MS, 0L), CONTENT);
         long guaranteed = 2;
         assertTrue(split.completions() > guaranteed);
@@ -291,6 +299,14 @@ class HomesteadEngineTest {
                 List.of(), List.of(ActionDef.ItemAmount.of("PINE_TWIG", 1)),
                 null, List.of(new ActionDef.RareDrop("PINE_RESIN", 1, 0, 1000, 0.0)),
                 null, null, null, 0);
+    }
+
+    /** 0 经验、3 秒一件的同阶测试动作:隔离等级升级,便于精确复算逐次掷点 */
+    private static ActionDef syntheticEssenceAction() {
+        return new ActionDef(
+                "TEST_ESSENCE_ROLL", "WOOD", "试掷精华", "Essence Roll Test", 1, 3, 0,
+                List.of(), List.of(ActionDef.ItemAmount.of("PINE_TWIG", 1)),
+                null, null, null, null, null, 0);
     }
 
     @Test
@@ -316,8 +332,9 @@ class HomesteadEngineTest {
     @Test
     void yieldBonusAddsOneExtraPerHit() {
         HomesteadBonus.Bonus bonus = new HomesteadBonus.Bonus(0, 0, 5000, 0, 0, 0L, 0);
+        // 30 秒内只做 10 次、不会升级,排除等级效率的额外产出
         HomesteadEngine.SettleInput input = new HomesteadEngine.SettleInput(
-                CONTENT.action("PICK_TWIG"), 1, 0, 0, 0, T0, T0 + 300_000, Map.of(), bonus);
+                CONTENT.action("PICK_TWIG"), 1, 0, 0, 0, T0, T0 + 30_000, Map.of(), bonus);
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(input, CONTENT);
         long n = r.completions();
         assertEquals(gatherPieces("PICK_TWIG", "PINE_TWIG", n, 5000),
@@ -384,26 +401,31 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void masteryBonusKicksInAboveActionLevel() {
-        // 玩家等级 = 动作门槛:没有熟练加成,与不带门槛的算法一致
-        assertEquals(HomesteadEngine.msPerItem(3000, 5, 0),
-                HomesteadEngine.msPerItem(3000, 5, 0, 5, false));
-        // 门槛差 100 级封顶 +100%:100 级基础 + 10000bp 熟练 = 30000bp,3000ms → 1000ms
-        assertEquals(1000, HomesteadEngine.msPerItem(3000, 101, 0, 1, false));
-        assertEquals(34900, HomesteadEngine.speedBp(150, 0, 1, false));
-        // 战斗动作不吃熟练加成:150 级只拿等级基础 14900bp
+    void levelEfficiencyKicksInAboveActionLevel() {
+        // 玩家等级 = 动作门槛:没有熟练级差,但仍拿等级基础 (等级-1)×100 的效率
+        assertEquals(0, HomesteadEngine.levelEfficiencyBp(1, 1, false));
+        assertEquals(400, HomesteadEngine.levelEfficiencyBp(5, 5, false));
+        // 门槛差 100 级封顶 +100%:101 级做 1 级动作 = 10000 基础 + 10000 熟练 = 20000bp 效率
+        assertEquals(20000, HomesteadEngine.levelEfficiencyBp(101, 1, false));
+        // 生活技能单次耗时不再吃等级速度,150 级做 1 级动作仍是 3000ms
+        assertEquals(10000, HomesteadEngine.speedBp(150, 0, 1, false));
+        assertEquals(3000, HomesteadEngine.msPerItem(3000, 150, 0, 1, false));
+        assertEquals(24900, HomesteadEngine.levelEfficiencyBp(150, 1, false));
+        // 战斗动作保留等级速度、不吃效率:150 级拿 14900bp 速度
         assertEquals(24900, HomesteadEngine.speedBp(150, 0, 1, true));
-        assertEquals(HomesteadEngine.msPerItem(3000, 150, 0),
-                HomesteadEngine.msPerItem(3000, 150, 0, 1, true));
+        assertEquals(0, HomesteadEngine.levelEfficiencyBp(150, 1, true));
+        assertTrue(HomesteadEngine.msPerItem(3000, 150, 0, 1, true) < 3000);
     }
 
     @Test
-    void masterySpeedsSettlementAtHigherLevel() {
-        // 6 级打 1 级动作:等级基础 500 + 熟练 500 = 11000bp,3000ms → 2728ms
+    void levelEfficiencyAddsExtraCompletions() {
+        // 101 级做 1 级动作:等级效率 20000bp → 每轮必定额外完成 2 次,3000ms 仍是 1 轮
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in("PICK_TWIG", 6, 0, 0, 0, 0, 3000, Map.of()), CONTENT);
+                in("PICK_TWIG", 101, 0, 0, 0, 0, 3000, Map.of()), CONTENT);
         assertEquals(1, r.completions());
-        assertEquals(272, r.progressMs());
+        assertEquals(0, r.progressMs());
+        assertEquals(18, r.xpGained(), "6 经验 × 3 遍");
+        assertTrue(r.gained().getOrDefault("PINE_TWIG", 0L) >= 3, "三遍产出都应入账");
     }
 
     @Test
@@ -620,8 +642,12 @@ class HomesteadEngineTest {
         var max = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, 0, 0,
                 T0, T0 + 3000L, Map.of(), HomesteadBonus.NONE, List.of(), HomesteadConst.OFFLINE_CAP_MS,
                 0L, Map.of(), null, 4321L), CONTENT);
-        assertEquals(3, max.completions());
-        assertEquals(18L, max.xpGained(), "仍统计工作产生的经验");
+        int workEffBp = HomesteadEngine.totalEfficiencyBp(0, 150, action.level(), false);
+        long maxRoll = HomesteadEngine.roll(0, HomesteadEngine.actionHash(action.code()), 0);
+        int extraWork = (int) Math.min(4L,
+                HomesteadEngine.extraUnits(1L, workEffBp, maxRoll, HomesteadEngine.SALT_WORK, 0));
+        assertEquals(1, max.completions(), "生活技能等级不再缩短单轮耗时");
+        assertEquals(6L * (extraWork + 1), max.xpGained(), "仍统计工作产生的经验(含等级效率额外完成)");
         assertEquals(0L, max.xpCredited(), "满级不再入账可用经验");
         assertEquals(0L, max.xpAfter());
         assertEquals(0L, max.xpCarryBpAfter());
@@ -629,24 +655,24 @@ class HomesteadEngineTest {
     }
 
     @Test
-    void twentyEightHourBacklogIsPendingTimeNotPartialProgress() {
+    void longBacklogIsPendingTimeNotPartialProgress() {
         var action = CONTENT.action("G2_WOOD_T1_MAIN");
-        var bonus = new HomesteadBonus.Bonus(30000, 0, 0, 0, 0, 0, 0L, 4);
-        long cap = HomesteadConst.OFFLINE_CAP_MS + 4L * 3600_000L;
-        long end = T0 + 28L * 3600_000L;
+        var bonus = new HomesteadBonus.Bonus(30000, 0, 0, 0, 0, 0, 0L, 20);
+        long cap = HomesteadConst.OFFLINE_CAP_MS + 20L * 3600_000L;
+        long end = T0 + 50L * 3600_000L;
         var first = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, 0, 0,
                 T0, end, Map.of(), bonus, List.of(), cap, 0L), CONTENT);
         assertEquals(HomesteadConst.MAX_COMPLETIONS_PER_SETTLE, first.completions());
         assertEquals(0L, first.progressMs(), "待结算完整时段不能混进单件进度");
-        assertEquals(8_200_000L, first.pendingMs());
+        assertEquals(cap - first.completions() * 750L, first.pendingMs());
         assertFalse(first.stopped());
 
         var rest = HomesteadEngine.settle(new HomesteadEngine.SettleInput(action, 150, 0, first.actionSeqAfter(), 0,
                 end - first.pendingMs(), end, Map.of(), bonus, List.of(), first.pendingMs(), 0L), CONTENT);
-        assertEquals(217_710L - first.completions(), rest.completions());
-        assertEquals(270L, rest.progressMs());
+        assertEquals(cap / 750L - first.completions(), rest.completions());
+        assertEquals(0L, rest.progressMs());
         assertEquals(0L, rest.pendingMs());
-        assertEquals(217_710L, first.completions() + rest.completions());
+        assertEquals(cap / 750L, first.completions() + rest.completions());
     }
 
     private static long gatherPieces(String actionCode, String item, long upto, int yieldBp) {
@@ -654,14 +680,24 @@ class HomesteadEngineTest {
     }
 
     private static long gatherPieces(String actionCode, String item, long upto, int yieldBp, long seed) {
+        return gatherPieces(actionCode, item, upto, yieldBp, seed, 0);
+    }
+
+    private static long gatherPieces(String actionCode, String item, long upto, int yieldBp, long seed,
+                                     int workEffBp) {
         int hash = HomesteadEngine.actionHash(actionCode);
         ActionDef.ItemAmount out = CONTENT.action(actionCode).yields().stream()
                 .filter(one -> one.item().equals(item)).findFirst().orElseThrow();
         long sum = 0;
         for (long seq = 1; seq <= upto; seq++) {
             long baseRoll = HomesteadEngine.roll(seed, hash, seq - 1);
-            long base = HomesteadEngine.rollQty(out, baseRoll, 0);
-            sum += base + HomesteadEngine.extraUnits(base, yieldBp, baseRoll, HomesteadEngine.SALT_YIELD, 0);
+            int extraWork = (int) Math.min(4L,
+                    HomesteadEngine.extraUnits(1L, workEffBp, baseRoll, HomesteadEngine.SALT_WORK, 0));
+            for (int rep = 0; rep <= extraWork; rep++) {
+                long repRoll = rep == 0 ? baseRoll : HomesteadEngine.derived(baseRoll, HomesteadEngine.SALT_WORK, rep);
+                long base = HomesteadEngine.rollQty(out, repRoll, rep);
+                sum += base + HomesteadEngine.extraUnits(base, yieldBp, repRoll, HomesteadEngine.SALT_YIELD, rep);
+            }
         }
         return sum;
     }
@@ -735,8 +771,9 @@ class HomesteadEngineTest {
     @Test
     void zoneGatherTakesOnepieceFromThePoolPerCompletion() {
         ActionDef zone = CONTENT.action("ZONE_WOOD_T1");
+        // 90 秒内未升级,保持每次完成一件抽取,便于逐次复算
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
-                in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT);
+                in(zone.code(), 1, 0, 0, 0, 0, 90_000, Map.of()), CONTENT);
         // 与同阶单采同耗时同经验:每次完成从池里取一件,数量按该件的区间
         assertEquals(zoneGain(zone.code(), r.completions()), r.gained(), "每次完成记一件抽取,数量按区间");
         assertTrue(r.gained().keySet().stream().allMatch(code ->
@@ -749,15 +786,15 @@ class HomesteadEngineTest {
         assertTrue(r.zonePicks().keySet().stream().allMatch(code ->
                 zone.yields().stream().anyMatch(m -> m.item().equals(code))), "抽取只落在候选池产物上");
         assertEquals(r, HomesteadEngine.settle(
-                in(zone.code(), 1, 0, 0, 0, 0, 300_000, Map.of()), CONTENT));
+                in(zone.code(), 1, 0, 0, 0, 0, 90_000, Map.of()), CONTENT));
     }
 
     @Test
     void zoneAndSingleGatherYieldTheSamePiecesPerHour() {
         HomesteadEngine.SettleResult zone = HomesteadEngine.settle(
-                in("ZONE_WOOD_T1", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+                in("ZONE_WOOD_T1", 1, 0, 0, 0, 0, 90_000, Map.of()), CONTENT);
         HomesteadEngine.SettleResult single = HomesteadEngine.settle(
-                in("PICK_MULBERRY_BRANCH", 5, 0, 0, 0, 0, 600_000, Map.of()), CONTENT);
+                in("PICK_MULBERRY_BRANCH", 1, 0, 0, 0, 0, 90_000, Map.of()), CONTENT);
         assertEquals(single.completions(), zone.completions(), "地区不能比单采更慢");
         assertEquals(gatherPieces("PICK_MULBERRY_BRANCH", "MULBERRY_BRANCH", single.completions(), 0),
                 single.gained().getOrDefault("MULBERRY_BRANCH", 0L), "单采按自己的区间结算");

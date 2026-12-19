@@ -303,9 +303,8 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, def.name(), 0, false, false, null);
         var job = currentServiceJob();
         assertEquals("HAND", job.kind());
-        // 30 秒基准:50 级熟练刚好卡在门槛(50 级)没有精通加成 → 14900bp;
-        // 再吃染坊 9 级 PROCESS 提速 250×9=2250bp → 17150bp,约 17.5 秒
-        assertEquals(17_493L, job.perMs(), "30 秒基准按 50 级熟练 + 9 级染坊提速折成约 17.5 秒");
+        // 30 秒基准只吃染坊 9 级 PROCESS 提速 250×9=2250bp → 12250bp,约 24.5 秒;等级不再缩短读条
+        assertEquals(24_490L, job.perMs(), "30 秒基准只按 9 级染坊提速折成约 24.5 秒");
         assertEquals(0, basket.getTier(), "读条走完才算到手");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -473,7 +472,9 @@ class HomesteadConstructionTest {
         player.setLastSettleAt(LocalDateTime.now().minusHours(6));
         var output = service.state(USER, 1L);
         var summary = (Map<?,?>)output.get("offline");
-        assertEquals((long)count, summary.get("completions"));
+        // 升级带来的等级效率会触发额外完成,额外完成同样耗料,所以材料限定下完成次数会少于材料组数
+        long completions = ((Number) summary.get("completions")).longValue();
+        assertTrue(completions > 0 && completions < count, "材料限定下应完成但少做若干次: " + completions);
         String item = "INTACT_PART_" + content.tierOfItem(material.item());
         assertEquals(Map.of(item, 2L), output.get("workFinds"));
         assertTrue(((List<?>)summary.get("items")).contains(Map.of("code", item, "qty", 2L)));
@@ -513,7 +514,7 @@ class HomesteadConstructionTest {
         service.craftTool(USER, 1L, "T_STONE", 1, false, false, null);
         var work = currentServiceJob();
         assertEquals("TOOL", work.kind());
-        assertEquals(13_393L, work.perMs(), "15 秒基准按 13 级(正好卡二阶门槛)留 12% 等级加成");
+        assertEquals(15_000L, work.perMs(), "15 秒基准不因等级缩短读条");
         assertEquals(1, tool.getTier(), "读条走完才升阶");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -616,7 +617,7 @@ class HomesteadConstructionTest {
         service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
-        assertEquals(27_778L, order.perMs(), "40 秒基准按 45 级熟练(第五档门槛 50 级,未超额)折成约 28 秒");
+        assertEquals(40_000L, order.perMs(), "40 秒基准不因等级缩短读条");
         verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));
         finishServiceJob();
         verify(gears).insert(any(com.ihomy.entity.HomesteadGear.class));

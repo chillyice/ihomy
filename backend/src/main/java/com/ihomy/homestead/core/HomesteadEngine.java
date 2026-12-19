@@ -28,7 +28,8 @@ import java.util.Map;
  * 稀有口径(计划 §7.2):掉率用 ppm(百万分之一)表达,21 位切片掷点;带 {@code expectedHours} 的稀有
  * 另有 2 倍期望次数的硬保底(计数由调用方传入、结算后回传,引擎不读库)。
  * <p>
- * 熟练加成(计划 §4.5):等级超过动作门槛后,每级再 +1% 该动作速度,封顶 +100%;战斗动作不吃。
+ * 等级效率加成:生活技能每级 +1% 效率(等级−1),超过动作门槛后再每级 +1%,
+ * 熟练级差封顶 +100%;战斗动作不吃效率,保留等级速度。效率合计封顶 +400%(最多额外完成 4 次)。
  * <p>
  * 一次结算只推进「当前一个动作」:挂机时长先按加成上限封顶(默认 24h,仓房/鞋可放宽),
  * 之后逐次完成——每次按当时等级与生效中的料理 buff 重算单次耗时/加成,材料耗尽停在 MATERIALS。
@@ -202,29 +203,45 @@ public final class HomesteadEngine {
         }
     }
 
-    /** 基础速度倍率(基点):10000 + (等级-1)×100 + 各项加成(不含熟练加成与动作信息) */
+    /** 基础速度倍率(基点):10000 + 各项加成(生活技能等级不再加速度,战斗保留等级速度) */
     public static long speedBp(int level, int bonusBp) {
         return speedBp(level, bonusBp, level, false);
     }
 
     /**
-     * 当前速度倍率(基点):基础 + 熟练加成。
-     * 熟练加成 = 100 × min(等级 − 动作门槛, 100),只对非战斗动作生效。
+     * 当前速度倍率(基点)。生活技能只吃工具/装备/场地/buff 的速度加成;
+     * 战斗动作保留 (等级-1)×100 的等级速度,不吃熟练加成。
      */
     public static long speedBp(int level, int bonusBp, int actionLevel, boolean combat) {
-        long mastery = combat ? 0L : 100L * Math.min(Math.max(0, level - actionLevel), 100);
-        return HomesteadConst.SPEED_BASE_BP
-                + (long) Math.max(0, level - 1) * HomesteadConst.LEVEL_STEP_BP
-                + mastery
-                + Math.max(0, bonusBp);
+        long levelSpeed = combat ? (long) Math.max(0, level - 1) * HomesteadConst.LEVEL_STEP_BP : 0L;
+        return HomesteadConst.SPEED_BASE_BP + levelSpeed + Math.max(0, bonusBp);
     }
 
-    /** 单次动作耗时:ceil(baseMs × 10000 / speedBp),至少 1ms(不含动作门槛,即无熟练加成) */
+    /**
+     * 等级带来的效率加成(基点):生活技能每级 (等级-1)×100,超过动作门槛后再加 100×级差(封顶 +100%);
+     * 战斗动作不吃效率。该值与装备/工具/场地/buff 的效率合并后仍受 +400% 总封顶约束。
+     */
+    public static long levelEfficiencyBp(int level, int actionLevel, boolean combat) {
+        if (combat) {
+            return 0L;
+        }
+        long base = (long) Math.max(0, level - 1) * HomesteadConst.LEVEL_STEP_BP;
+        long mastery = 100L * Math.min(Math.max(0, level - actionLevel), 100);
+        return base + mastery;
+    }
+
+    /** 合并装备/工具/场地/buff 效率与等级效率,并按效率总封顶截断(10000 = 必得多做 1 次) */
+    public static int totalEfficiencyBp(int bonusBp, int level, int actionLevel, boolean combat) {
+        long total = Math.max(0, bonusBp) + levelEfficiencyBp(level, actionLevel, combat);
+        return (int) Math.min(HomesteadConst.MAX_EFFICIENCY_BP, total);
+    }
+
+    /** 单次动作耗时:ceil(baseMs × 10000 / speedBp),至少 1ms */
     public static long msPerItem(long baseMs, int level, int bonusBp) {
         return msPerItem(baseMs, level, bonusBp, level, false);
     }
 
-    /** 单次动作耗时(含熟练加成) */
+    /** 单次动作耗时(生活技能不再吃等级速度,等级改走效率;战斗保留等级速度) */
     public static long msPerItem(long baseMs, int level, int bonusBp, int actionLevel, boolean combat) {
         long speedBp = speedBp(level, bonusBp, actionLevel, combat);
         long ms = (baseMs * HomesteadConst.SPEED_BASE_BP + speedBp - 1) / speedBp;
@@ -372,9 +389,11 @@ public final class HomesteadEngine {
             }
 
             // 效率:一次完成之外再做 floor(bp/10000) 次,余数按概率多做一次;战斗不重复。
+            // 等级带来的效率与装备/工具/场地/buff 效率合并后同样受 +400% 封顶。
             // 额外完成的次数同样按次扣材料(节约照常生效),材料不够就少做几次。
+            int workEffBp = totalEfficiencyBp(eff.efficiencyBp(), level, action.level(), combat);
             int extraWork = won && !combat
-                    ? (int) Math.min(4L, extraUnits(1L, eff.efficiencyBp(), baseRoll, SALT_WORK, 0))
+                    ? (int) Math.min(4L, extraUnits(1L, workEffBp, baseRoll, SALT_WORK, 0))
                     : 0;
             for (int rep = 1; rep <= extraWork; rep++) {
                 if (!inputs.isEmpty()

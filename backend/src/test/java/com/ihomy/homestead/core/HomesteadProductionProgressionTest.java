@@ -28,7 +28,8 @@ class HomesteadProductionProgressionTest {
         assertTrue(newYard.getLast().elapsedMs() < 5 * day);
         assertTrue(oldYard.getLast().elapsedMs() >= 14 * day && oldYard.getLast().elapsedMs() <= 35 * day);
         for (var stage : List.of(newYard.getLast(), oldYard.getLast())) {
-            assertEquals(2L + (stage.tier() - 1) / 3, stage.stock());
+            // 等级效率会额外完成并额外产出,末档至少留下一次配方的基础产出(2 件)
+            assertTrue(stage.stock() >= 2L, "末档应至少留下一份配方产出: " + stage.stock());
             assertTrue(stage.elapsedMs() > 0 && stage.gather() > 0 && stage.craft() > 0);
             assertTrue(HomesteadTier.of(stage.woodLevel()) >= stage.tier());
             assertTrue(HomesteadTier.of(stage.craftLevel()) >= stage.tier());
@@ -91,7 +92,12 @@ class HomesteadProductionProgressionTest {
                 action.code().equals(previousAction) ? seq : 0L, 0, now, now + WINDOW, stock,
                 HomesteadBonus.NONE, List.of(), WINDOW, 7L, rareSince, null);
         var result = HomesteadEngine.settle(input, CONTENT, null, null, runs);
-        assertEquals(runs, result.completions(), action.code());
+        if (action.inputs().isEmpty()) {
+            assertEquals(runs, result.completions(), action.code());
+        } else {
+            // 耗材动作的等级效率额外完成会多耗材料,材料不够时先完成部分,由外层循环续补料
+            assertTrue(result.completions() > 0 && result.completions() <= runs, action.code());
+        }
         result.consumed().forEach((item, qty) -> assertTrue(stock.merge(item, -qty, Long::sum) >= 0));
         result.gained().forEach((item, qty) -> stock.merge(item, qty, Long::sum));
         xp.put(action.skill(), result.xpAfter());
@@ -100,7 +106,7 @@ class HomesteadProductionProgressionTest {
         seq = result.actionSeqAfter();
         previousAction = action.code();
         elapsedMs += result.elapsedMs() - result.leftoverMs();
-        if ("WOOD".equals(action.skill())) gatherRuns += runs;
-        else craftRuns += runs;
+        if ("WOOD".equals(action.skill())) gatherRuns += result.completions();
+        else craftRuns += result.completions();
     }
 }

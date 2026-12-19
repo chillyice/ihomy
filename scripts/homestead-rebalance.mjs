@@ -178,11 +178,16 @@ const timed = doc.skills.skills
   .filter((skill) => (usable.get(skill.code) || []).length > 0)
   .map((skill) => skill.code);
 
-/** 单次耗时(ms),与 HomesteadEngine.msPerItem 同口径:ceil(baseMs*10000/speed) */
-function perMs(action, level, bonusBp = 0) {
-  const mastery = 100 * Math.min(Math.max(0, level - action.level), 100);
-  const speed = 10000 + 100 * Math.max(0, level - 1) + mastery + Math.max(0, bonusBp);
+/** 单次耗时(ms),与 HomesteadEngine.msPerItem 同口径:只吃速度加成,等级走效率 */
+function perMs(action, _level, bonusBp = 0) {
+  const speed = 10000 + Math.max(0, bonusBp);
   return Math.max(1, Math.ceil((action.seconds * 1000 * 10000) / speed));
+}
+/** 生活技能等级效率期望完成遍数 */
+function throughput(action, level) {
+  if (action.battle) return 1;
+  const efficiency = 100 * Math.max(0, level - 1) + 100 * Math.min(Math.max(0, level - action.level), 100);
+  return 1 + Math.min(40000, efficiency) / 10000;
 }
 function pickAction(code, level) {
   const list = usable.get(code);
@@ -192,7 +197,7 @@ function pickAction(code, level) {
 }
 function xpPerHour(code, level) {
   const action = pickAction(code, level);
-  return (action.xp * 3600000) / perMs(action, level);
+  return (action.xp * throughput(action, level) * 3600000) / perMs(action, level);
 }
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -217,7 +222,7 @@ function hoursTo(xpTable, code, targetLevel) {
     const action = pickAction(code, level);
     const need = xpTable[level - 1] - carry;
     const times = Math.ceil(need / action.xp);
-    ms += times * perMs(action, level);
+    ms += (times * perMs(action, level)) / throughput(action, level);
     carry = carry + times * action.xp - xpTable[level - 1];
     level += 1;
   }

@@ -133,7 +133,7 @@ const median = (list) => {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
-/** 单门技能到 targetLevel 的小时数;mastery=true 时叠加 §4.5 熟练加成 */
+/** 单门技能到 targetLevel 的小时数;mastery=true 时叠加 §4.5 门槛以上等级效率 */
 function timeToLevel(skillCode, targetLevel, mastery) {
   const list = actions
     .filter((action) => action.skill === skillCode && !(action.require_building && action.require_building_level > 0))
@@ -144,18 +144,16 @@ function timeToLevel(skillCode, targetLevel, mastery) {
   while (level < targetLevel) {
     const usable =
       list.filter((action) => action.level <= level).pop() || list[0];
-    const speed =
-      10000 +
-      100 * (level - 1) +
-      (mastery && !usable.battle ? 100 * Math.min(level - usable.level, 100) : 0);
-    const perMs = Math.max(
-      1,
-      Math.ceil((usable.seconds * 1000 * 10000) / speed),
-    );
+    // 生活技能等级不走速度:单次耗时固定为基础耗时,等级折算成期望额外完成次数
+    const efficiency = !usable.battle
+      ? 100 * Math.max(0, level - 1) + (mastery ? 100 * Math.min(Math.max(0, level - usable.level), 100) : 0)
+      : 0;
+    const throughput = 1 + Math.min(40000, efficiency) / 10000;
+    const perMs = Math.max(1, usable.seconds * 1000);
     const need = xpToNext[level - 1] - xpNow;
-    const times = Math.ceil(need / usable.xp);
+    const times = Math.ceil(need / (usable.xp * throughput));
     ms += times * perMs;
-    xpNow = xpNow + times * usable.xp - xpToNext[level - 1];
+    xpNow = xpNow + times * usable.xp * throughput - xpToNext[level - 1];
     level += 1;
   }
   return ms / 3600000;
