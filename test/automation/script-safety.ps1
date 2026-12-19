@@ -225,7 +225,16 @@ function Test-Android {
   $text = [IO.File]::ReadAllText((Join-Path $source 'release-app.ps1'))
   $text = $text.Replace('& $aapt dump','Get-SampleMetadata dump').Replace('& $apksigner verify','Get-SampleCert verify')
   [IO.File]::WriteAllBytes($release, [Text.Encoding]::UTF8.GetPreamble() + [Text.Encoding]::UTF8.GetBytes($text))
-  $trace = @{uploads=0; builds=0; reads=0; connections=0; mode='delay'}
+  $trace = @{uploads=0; builds=0; reads=0; connections=0; mode='delay'; assetUploads=0; assetChecks=0}
+  # 这里使用 4 字节虚拟 APK。真实归档及清单校验由 scripts/test-game-assets-release.ps1 覆盖。
+  New-SampleFile (Join-Path $bin 'release-game-assets.ps1') @'
+param($ArchivePath, [switch]$VerifyOnly, $RemoteHost, $RemoteUser, $SshPort, $UploadDir, $SiteUrl)
+if ($VerifyOnly) { $trace.assetChecks++ }
+else {
+  if ($trace.uploads) { throw 'APK uploaded before game assets' }
+  $trace.assetUploads++
+}
+'@
   function Get-SampleMetadata { $global:LASTEXITCODE = 0; "versionName='V1.1'" }
   function Get-SampleCert {
     $global:LASTEXITCODE = [int]($trace.mode -eq 'sign')
@@ -256,6 +265,7 @@ function Test-Android {
   $trace.connections = 0
   & $release @opts -VerifyOnly *> $null
   Assert-Case ($LASTEXITCODE -eq 0 -and !$trace.connections -and !$trace.builds -and $trace.uploads -eq 1) 'read-only verification'
+  Assert-Case ($trace.assetUploads -eq 1 -and $trace.assetChecks -eq 1) 'game assets publish and read-only modes'
   $trace.mode = 'length'
   & $release @opts -VerifyOnly *> $null
   Assert-Case ($LASTEXITCODE -ne 0) 'exact content length'

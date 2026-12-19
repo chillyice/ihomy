@@ -53,6 +53,15 @@ async function boot() {
   const app = createApp(App)
   app.use(createPinia())
   useAppIconStore().initialize()
+  // 在权限守卫之后、游戏模块求值之前准备本机文件，直达链接和房间跳转走同一条路径。
+  if (import.meta.env.MODE === 'app') {
+    router.beforeEach(async (to, from) => {
+      if (to.path.startsWith('/games/')) {
+        const { prepareGame } = await import('./native/gameDownload')
+        return prepareGame(to, from)
+      }
+    })
+  }
   app.use(router)
   app.use(i18n)
   app.directive('a11y-click', a11yClick)

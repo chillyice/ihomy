@@ -323,6 +323,14 @@
   let statusDone = false
 
   window.Module = {
+    // 壳内只替换两个大文件的地址，保留同源 iframe 的静音、新游戏和触控通道。
+    locateFile(name, prefix) {
+      try {
+        const local = window.parent.ihomyPinballFiles?.[name]
+        if (local) return local
+      } catch { /* 跨域嵌入时仍从本页加载 */ }
+      return prefix + name
+    },
     canvas: (function () {
       const c = document.getElementById('canvas')
       c.addEventListener(

@@ -4,8 +4,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/release-web.ps1 -Notes "修复首页天气显示"
 #   -PackageOnly                                 只构建、本机签名和验证，完全不发布
-#   -PackageOnly -DistDir <app产物> -OutputDir <输出目录>  使用已构建的壳资源，不运行 npm
-#   -SkipBuild                                   复用已签名的本地产物上传
+#   -PackageOnly -DistDir <app产物> -OutputDir <输出目录>  复用壳资源及同级 dist-game-assets，不运行 npm
+#   -SkipBuild                                   复用已签名产物与对应的 frontend/dist-game-assets
 #   -VerifyOnly                                  以本地产物只读回验，不上传
 #   -MinShell V18.3 -MinIOS V18.2                本次提高一个或两个系统的最低壳版本
 #   -SkipWebRestore                              app:build 完成后不恢复 PWA 产物
@@ -112,6 +112,10 @@ if (!$VerifyOnly -and !$SkipBuild) {
             }
         } finally { Pop-Location }
     }
+    # 先核对外置资源，再生成可复用的签名，避免留下缺包的同版本产物。
+    $assetRoot = if ($DistDir) { (Get-Item -LiteralPath $DistDir).Parent.FullName } else { $frontend }
+    & (Join-Path $PSScriptRoot 'release-game-assets.ps1') -ArchivePath $zip -PackageOnly `
+        -AssetDir (Join-Path $assetRoot 'dist-game-assets')
     $manifest = [ordered]@{
         version = $version
         sha256 = Get-WebDigest $zip
@@ -145,10 +149,12 @@ if ($PackageOnly) {
     return
 }
 
+if ($previous -and $previous.version -ceq $version -and $previous.sha256 -cne $sha) {
+    throw '已有不同内容的同版本包，请提高 VERSION 后发布'
+}
+& (Join-Path $PSScriptRoot 'release-game-assets.ps1') -ArchivePath $zip -VerifyOnly:$VerifyOnly `
+    -RemoteHost $RemoteHost -RemoteUser $RemoteUser -SshPort $SshPort -UploadDir $UploadDir -SiteUrl $SiteUrl
 if (!$VerifyOnly) {
-    if ($previous -and $previous.version -ceq $version -and $previous.sha256 -cne $sha) {
-        throw '已有不同内容的同版本包，请提高 VERSION 后发布'
-    }
     $remoteZip = "$remoteDir/$zipName"
     $remoteJson = "$remoteDir/$jsonName"
     $guid = [guid]::NewGuid().ToString('N')

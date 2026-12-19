@@ -1700,6 +1700,8 @@ export default {
     noDesc: 'No description',
     empty: 'No games yet — click "Import" to add one',
     loading: 'Loading game…',
+    assetDownload: 'Downloading game assets {done} / {total}',
+    assetFailed: 'Check your connection and free space, then try again. Previously downloaded files are kept.',
     loadFailed: 'Load failed, please retry',
     back: 'Back',
     fullscreen: 'Fullscreen',

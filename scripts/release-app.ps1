@@ -6,7 +6,7 @@
 #
 # 用法(仓库根):
 #   powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1 -SkipBuild   # 复用已构建产物,只校验+上传
+#   powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1 -SkipBuild   # 复用 APK 与对应的 frontend/dist-game-assets
 #   powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1 -VerifyOnly  # 用本地 APK 只读回验，不构建、不上传
 #   powershell -ExecutionPolicy Bypass -File scripts/release-app.ps1 -SkipWebRestore  # 不恢复网页 dist(一般别用)
 #
@@ -102,6 +102,9 @@ $size = (Get-Item $apk).Length
 Write-Host ("    版本 {0} / 签名 OK / {1} MB" -f $apkVersion, [math]::Round($size / 1MB, 1))
 
 $apkName = "ihomy-$version.apk"
+# APK 一经切换就能被客户端发现，必须先保证所有独立资源均可下载。
+& (Join-Path $PSScriptRoot 'release-game-assets.ps1') -ArchivePath $apk -VerifyOnly:$VerifyOnly `
+    -RemoteHost $RemoteHost -RemoteUser $RemoteUser -SshPort $SshPort -UploadDir $UploadDir -SiteUrl $SiteUrl
 if (-not $VerifyOnly) {
     $remotePath = "$UploadDir/app/$apkName"
     $staged = "$UploadDir/app/.$apkName-$([guid]::NewGuid().ToString('N')).tmp"

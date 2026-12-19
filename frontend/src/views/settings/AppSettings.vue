@@ -1,4 +1,4 @@
-<!-- 手机客户端设置(仅壳内可见):按「更新 / 提醒 / 备份与安全 / 设备」分区,一行一个开关。
+<!-- 手机客户端设置(仅壳内可见):按「更新 / 游戏缓存 / 提醒 / 备份与安全 / 设备」分区。
      文案只讲用户能做什么,机制细节留在代码注释里。 -->
 <template>
   <!-- 应用与更新 -->
@@ -61,6 +61,8 @@
       <el-switch v-model="autoUpdate" @change="onAutoUpdateChange" />
     </div>
   </div>
+
+  <GameCacheSettings />
 
   <!-- 提醒 -->
   <div class="card settings-card">
@@ -268,12 +270,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getWebVersion, isAndroidApp, isIOSApp } from '@/utils/platform'
 import { haptic, hapticsEnabled, setHapticsEnabled } from '@/utils/haptics'
 
+const GameCacheSettings = defineAsyncComponent(() => import('./GameCacheSettings.vue'))
 const { t } = useI18n()
 /** 页面资源共用同一更新通道，原生安装包分别检查 APK 和 IPA。 */
 const isAndroid = isAndroidApp()

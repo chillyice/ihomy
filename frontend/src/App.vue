@@ -104,7 +104,8 @@ const AppSidebar = defineAsyncComponent(() => import('@/components/AppSidebar.vu
 const WarmLayout = defineAsyncComponent(() => import('@/components/warm/WarmLayout.vue'))
 const WindowShell = defineAsyncComponent(() => import('@/components/window/WindowShell.vue'))
 const WindowDesk = defineAsyncComponent(() => import('@/components/WindowDesk.vue'))
-const GardenEntry = defineAsyncComponent(() => import('@/components/garden/GardenEntry.vue'))
+// 家圃只开放给开发与非原生回环站点，壳构建不生成预览组件及其素材。
+const GardenEntry = import.meta.env.MODE === 'app' ? null : defineAsyncComponent(() => import('@/components/garden/GardenEntry.vue'))
 const PawTrail = defineAsyncComponent(() => import('@/components/PawTrail.vue'))
 const WindowMusicPlayer = defineAsyncComponent(() => import('@/components/WindowMusicPlayer.vue'))
 import BackToTop from '@/components/BackToTop.vue'

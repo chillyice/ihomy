@@ -1660,6 +1660,8 @@ export default {
     noDesc: '暂无描述',
     empty: '还没有导入游戏，点右上角「导入」添加一个吧',
     loading: '正在加载游戏…',
+    assetDownload: '正在下载游戏资源 {done} / {total}',
+    assetFailed: '游戏资源未能下载。请检查网络和可用空间后重试，已下载的部分会保留。',
     loadFailed: '加载失败，请重试',
     back: '返回',
     fullscreen: '全屏',
