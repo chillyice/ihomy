@@ -72,6 +72,11 @@ namespace Ihomy.DesktopPet
         {
             return Math.Min(2.1, (speed / 50) * (120 / size) / 1.44);
         }
+
+        public static double DogCyclesPerSecond(double speed, double size, bool brisk)
+        {
+            return brisk ? Math.Min(2.1, (speed / 50) * (120 / size) / .88) : CyclesPerSecond(speed, size);
+        }
     }
 
     // Both positions and limits refer to the upper-left corner of the pet, in DIPs.
@@ -90,6 +95,8 @@ namespace Ihomy.DesktopPet
         private Point target;
         private Vector projection;
         private double startCycles, endCycles, endTravel, walkSize;
+        private const double TurnDuration = .38;
+        private double turnRemaining, routeClock;
         private double restDuration;
         private int arrivals;
 
@@ -101,6 +108,9 @@ namespace Ihomy.DesktopPet
         public double Distance { get; private set; }
         public double RestTime { get; private set; }
         public bool Brisk { get; private set; }
+        public double RoutePhase { get { return Walking ? Cycles - startCycles : double.PositiveInfinity; } }
+        public double CyclesLeft { get { return Walking ? endCycles - Cycles : double.PositiveInfinity; } }
+        public double TurnProgress { get { return Walking ? 1 - turnRemaining / TurnDuration : 1; } }
 
         public Roaming(Random random)
         {
@@ -119,7 +129,7 @@ namespace Ihomy.DesktopPet
             Rest(1.5);
         }
 
-        public void Tick(double seconds, Rect limits, bool roam, double speed, double size = 120)
+        public void Tick(double seconds, Rect limits, bool roam, double speed, double size = 120, bool dog = false)
         {
             // A resized pet or a changed work area can invalidate either end of a walk.
             if (Clamp(Position, limits) != Position || (Walking && (size != walkSize || Clamp(target, limits) != target)))
@@ -143,12 +153,26 @@ namespace Ihomy.DesktopPet
                 }
 
                 seconds -= wait;
-                BeginWalk(limits, size);
+                BeginWalk(limits, size, dog);
             }
 
-            // The body advances exactly as far as the supporting feet move backwards.
-            double rate = Stride.CyclesPerSecond(speed * (Brisk ? 1.18 : 1), size);
+            // A dog turns in place before setting off. Drive both feet and position
+            // from one eased distance so that acceleration never slides the paws.
+            if (turnRemaining > 0)
+            {
+                double turn = Math.Min(turnRemaining, seconds);
+                turnRemaining -= turn;
+                seconds -= turn;
+                if (seconds <= 0) return;
+            }
+            double rate = dog ? Stride.DogCyclesPerSecond(speed, size, Brisk)
+                              : Stride.CyclesPerSecond(speed * (Brisk ? 1.18 : 1), size);
             double pending = Cycles + seconds * rate;
+            if (dog)
+            {
+                routeClock += seconds * rate;
+                pending = startCycles + EasedDistance(routeClock, endCycles - startCycles);
+            }
             Cycles = Math.Min(endCycles, pending);
             Point previous = Position;
             double travel = new Stride(Cycles).Travel - startCycles * Stride.Length;
@@ -161,6 +185,18 @@ namespace Ihomy.DesktopPet
             }
             else Position = Clamp(origin + projection * travel, limits);
             Distance += (Position - previous).Length;
+        }
+
+        // The integral of smoothstep accelerates from rest to cruise over a
+        // quarter cycle. Mirror it for braking. Excess time goes to RestTime.
+        private static double EasedDistance(double time, double length)
+        {
+            double ramp = Math.Min(.25, length);
+            if (time >= length + ramp) return time - ramp;
+            if (time >= ramp && time < length) return time - .5 * ramp;
+            double t = (time < ramp ? time : length + ramp - time) / ramp;
+            double distance = ramp * t * t * t * (1 - .5 * t);
+            return time < ramp ? distance : length - distance;
         }
 
         private void Rest(double duration)
@@ -177,7 +213,7 @@ namespace Ihomy.DesktopPet
             return ((delta > 0 ? upper : lower) - value) / delta;
         }
 
-        private void BeginWalk(Rect area, double size)
+        private void BeginWalk(Rect area, double size, bool dog)
         {
             var limits = area;
             if (random.NextDouble() < 0.85)
@@ -210,7 +246,9 @@ namespace Ihomy.DesktopPet
             int cycles = choices == 0 ? 1 : random.Next(
                 (int)Math.Ceiling(minimum / (projection.Length * Stride.Length)), (int)capacity + 1);
             Cycles = startCycles = Math.Ceiling(Cycles);
-            endCycles = startCycles + cycles;
+            endCycles = startCycles + (dog ? Math.Min(cycles, capacity) : cycles);
+            turnRemaining = dog ? TurnDuration : 0;
+            routeClock = 0;
             origin = Position;
             walkSize = size;
             endTravel = Stride.Length * Math.Min(cycles, capacity);

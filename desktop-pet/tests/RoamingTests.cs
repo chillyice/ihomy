@@ -12,6 +12,7 @@ namespace Ihomy.DesktopPet
             NarrowWorkAreas();
             WalkDirections();
             WalkAndRest();
+            DogMotion();
         }
 
         private static void StrideContacts()
@@ -208,6 +209,48 @@ namespace Ihomy.DesktopPet
                 if (pet.RestTime >= 10) napped = true;
             }
             Check(stops >= 4 && napped, "Alternate walks with rests and naps");
+        }
+
+        private static void DogMotion()
+        {
+            Check(Math.Abs(Stride.DogCyclesPerSecond(50, 120, false) * 1.44 - 1) < 1e-10
+                && Math.Abs(Stride.DogCyclesPerSecond(50, 120, true) * .88 - 1) < 1e-10
+                && Stride.DogCyclesPerSecond(100, 80, true) <= 2.1, "Dog walk and trot tempos");
+            var random = new Random(73);
+            var area = new Rect(-500, -300, 1000, 600);
+            bool walked = false, trotted = false;
+            for (int i = 0; i < 50; i++)
+            {
+                var dog = new Roaming(random);
+                dog.Place(new Point(), area);
+                dog.Tick(1.69, area, true, 50, dog: true);
+                Check(dog.Walking && dog.Position == new Point() && dog.RoutePhase == 0
+                    && Math.Abs(dog.TurnProgress - .5) < 1e-9, "Dog turns in place");
+                double length = dog.CyclesLeft;
+                double period = dog.Brisk ? .88 : 1.44;
+                walked |= !dog.Brisk;
+                trotted |= dog.Brisk;
+                dog.Tick(.19 + .125 * period, area, true, 50, dog: true);
+                Check(dog.TurnProgress == 1 && dog.RoutePhase > 0 && dog.RoutePhase < .0625, "Ease into first step");
+                double first = dog.RoutePhase;
+                double scale = dog.Distance / first;
+                dog.Tick(.25 * period, area, true, 50, dog: true);
+                Check(Math.Abs(dog.RoutePhase - .25) < 1e-9, "Dog reaches cruise speed");
+                dog.Tick(.1 * period, area, true, 50, dog: true);
+                Check(Math.Abs(dog.RoutePhase - .35) < 1e-9
+                    && Math.Abs(dog.Distance - scale * dog.RoutePhase) < 1e-8, "Dog stride follows displacement");
+                dog.Tick((length - .35 - .25) * period, area, true, 50, dog: true);
+                Check(Math.Abs(dog.CyclesLeft - .25) < 1e-9, "Dog before braking");
+                dog.Tick(.25 * period, area, true, 50, dog: true);
+                Check(Math.Abs(dog.CyclesLeft - first) < 1e-9
+                    && Math.Abs(dog.Distance - scale * dog.RoutePhase) < 1e-8, "Dog brakes without sliding");
+                dog.Tick(.125 * period + .1, area, true, 50, dog: true);
+                Check(!dog.Walking && Math.Abs(dog.RestTime - .1) < 1e-9
+                    && Math.Abs(dog.Distance - scale * length) < 1e-8
+                    && double.IsPositiveInfinity(dog.RoutePhase) && double.IsPositiveInfinity(dog.CyclesLeft),
+                    "Dog completes the route and carries over excess time");
+            }
+            Check(walked && trotted, "Dog uses both speeds");
         }
 
         private static void Check(bool condition, string message)

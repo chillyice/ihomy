@@ -178,6 +178,8 @@ namespace Ihomy.DesktopPet
                 preview.Right = pose <= 2 || pose >= 7;
                 preview.Cycles += seconds * Stride.CyclesPerSecond(speed.Value, draft.Size);
             }
+            var dog = preview as Dog;
+            if (dog != null) dog.Animate(seconds);
             preview.InvalidateVisual();
         }
 

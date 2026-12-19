@@ -72,6 +72,9 @@ namespace Ihomy.DesktopPet
         internal int Species { get { return species; } }
         private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         private readonly Stopwatch clock = Stopwatch.StartNew();
+        private bool rendering;
+        private TimeSpan lastFrame;
+        private TranslateTransform subpixel;
         private Preferences prefs;
         private Window menu, settings;
         private Editor editor;
@@ -119,6 +122,8 @@ namespace Ihomy.DesktopPet
             Loaded += delegate { timer.Start(); };
             Closed += delegate {
                 timer.Stop();
+                if (rendering) CompositionTarget.Rendering -= Tick;
+                rendering = false;
                 if (api != null) api.Dispose();
             };
         }
@@ -166,18 +171,61 @@ namespace Ihomy.DesktopPet
         private void Place(Point position)
         {
             path.Place(position, Limits(workArea, Width));
-            Left = path.Position.X;
-            Top = path.Position.Y;
+            MoveTo(path.Position);
+        }
+
+        private void MoveTo(Point position)
+        {
+            if (subpixel == null)
+            {
+                Left = position.X;
+                Top = position.Y;
+                return;
+            }
+            // HWND positions are integral device pixels. Give the dog the
+            // fractional remainder so slow steps don't stutter between pixels.
+            double x = Math.Round(position.X / toDip.M11) * toDip.M11;
+            double y = Math.Round(position.Y / toDip.M22) * toDip.M22;
+            if (Left != x) Left = x;
+            if (Top != y) Top = y;
+            subpixel.X = position.X - Left;
+            subpixel.Y = position.Y - Top;
+        }
+
+        private void FrameClock(bool active)
+        {
+            if (rendering == active) return;
+            rendering = active;
+            if (active)
+            {
+                timer.Stop();
+                lastFrame = TimeSpan.MinValue;
+                CompositionTarget.Rendering += Tick;
+            }
+            else
+            {
+                CompositionTarget.Rendering -= Tick;
+                timer.Start();
+            }
         }
 
         private void Tick(object sender, EventArgs e)
         {
+            var frame = e as RenderingEventArgs;
+            if (frame != null)
+            {
+                if (!rendering || frame.RenderingTime == lastFrame) return;
+                lastFrame = frame.RenderingTime;
+            }
+            var dog = pet as Dog;
             double now = clock.Elapsed.TotalSeconds;
-            double dt = Math.Min(.15, now - lastTick);
+            double dt = Math.Min(dog != null && rendering ? .05 : .15, now - lastTick);
             lastTick = now;
             if (now >= checkScreen && !held)
             {
-                workArea = WorkArea(Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle));
+                var handle = new WindowInteropHelper(this).Handle;
+                if (dog != null) toDip = HwndSource.FromHwnd(handle).CompositionTarget.TransformFromDevice;
+                workArea = WorkArea(Forms.Screen.FromHandle(handle));
                 checkScreen = now + 1;
             }
 
@@ -186,9 +234,8 @@ namespace Ihomy.DesktopPet
             bool busy = held || IsMouseOver || menu != null || settings != null;
             if (!busy && !pouncing)
             {
-                path.Tick(dt, Limits(workArea, Width), prefs.Roam, prefs.Speed, Width);
-                Left = path.Position.X;
-                Top = path.Position.Y;
+                path.Tick(dt, Limits(workArea, Width), prefs.Roam, prefs.Speed, Width, dog != null);
+                MoveTo(path.Position);
             }
             pet.Time += dt;
             pet.Right = path.FacingRight;
@@ -247,8 +294,7 @@ namespace Ihomy.DesktopPet
                 if (moods.Motion == PetMotion.Pounce && !busy)
                 {
                     double u = Moods.PounceMove(moods.Progress);
-                    Left = pounceStart.X + (pounceTo.X - pounceStart.X) * u;
-                    Top = pounceStart.Y + (pounceTo.Y - pounceStart.Y) * u;
+                    MoveTo(pounceStart + (pounceTo - pounceStart) * u);
                 }
                 else
                 {
@@ -260,12 +306,21 @@ namespace Ihomy.DesktopPet
             pet.Sleeping = moods.Sleeping;
             pet.Motion = moods.Motion;
             pet.MotionProgress = moods.Progress;
+            if (dog != null)
+            {
+                dog.RoutePhase = dog.Walking ? path.RoutePhase : double.PositiveInfinity;
+                dog.CyclesLeft = dog.Walking ? path.CyclesLeft : double.PositiveInfinity;
+                dog.TurnProgress = dog.Walking ? path.TurnProgress : 1;
+                dog.Animate(dt);
+            }
             pet.InvalidateVisual();
             if (editor != null && SystemParameters.ClientAreaAnimation) editor.Animate(dt);
 
-            // The stride and window share the same elapsed clock, even after a delayed tick.
-            int ms = pet.Walking || dragging || editor != null || pet.Hello || pouncing || gazeActive
-                || moods.Motion != PetMotion.None ? 32 : 85;
+            bool active = pet.Walking || dragging || pet.Hello || pouncing || gazeActive
+                || moods.Motion != PetMotion.None || (editor != null && (dog == null || SystemParameters.ClientAreaAnimation));
+            FrameClock(dog != null && (active || dog.Transitioning));
+            if (rendering) return;
+            int ms = active ? 32 : 85;
             if (timer.Interval.TotalMilliseconds != ms) timer.Interval = TimeSpan.FromMilliseconds(ms);
         }
 
@@ -414,6 +469,8 @@ namespace Ihomy.DesktopPet
                 if (pet != null) next.CopyStateFrom(pet);
                 species = p.Species;
                 pet = next;
+                subpixel = pet is Dog ? new TranslateTransform() : null;
+                if (subpixel != null) pet.RenderTransform = subpixel;
                 Content = pet;
                 if (SpeciesChanged != null) SpeciesChanged();
             }

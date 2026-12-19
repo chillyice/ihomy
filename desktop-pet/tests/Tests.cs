@@ -355,6 +355,8 @@ namespace Ihomy.DesktopPet
                 PageBounds();
                 PreferencesTests.Run();
                 ApiTests.Run();
+                DogRigTests.Run();
+                RenderRig();
                 RenderDogs();
                 RenderCats();
                 RenderWalkCycle();
