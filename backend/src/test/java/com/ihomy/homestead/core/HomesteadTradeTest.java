@@ -163,7 +163,7 @@ class HomesteadTradeTest {
     }
 
     @Test
-    void smallSalesShareOneFractionAndBargainingCreditsOnlySuccessfulPremiums() {
+    void legacySaleCreditIsUsedOnlyByTheFirstSuccessfulBargain() {
         long paid = 0;
         long carry = 0;
         for (int i = 0; i < 13; i++) {
@@ -180,11 +180,34 @@ class HomesteadTradeTest {
         assertEquals(all.runs().subList(0, 57), left.runs());
         assertEquals(all.runs().subList(57, 200), right.runs());
         assertEquals(all.carryBp(), right.carryBp());
-        long hits = all.runs().stream().filter(HomesteadTrade.BargainRun::hit).count();
-        long premium = 800 * hits + carry;
-        assertEquals(premium % 10000, all.carryBp());
-        assertEquals(hits * 12 + (200 - hits) * 5 + premium / 10000,
-                all.runs().stream().mapToLong(HomesteadTrade.BargainRun::coins).sum());
+        assertEquals(0, all.carryBp());
+        for (int i = 0; i < 200; i++) {
+            var one = HomesteadTrade.bargainBatch(13, i, 1, 1, 1, 8, 1200, 0, carry);
+            assertEquals(1, one.runs().size());
+            var run = one.runs().getFirst();
+            assertEquals(run.hit() ? 0 : carry, one.carryBp());
+            assertEquals(run.hit() ? 13 : 5, run.coins());
+        }
+    }
+
+    @Test
+    void evenOneSuccessfulBargainCanPayTheFractionalBonus() {
+        int hits = 0, extra = 0;
+        for (int i = 0; i < 20_000; i++) {
+            var one = HomesteadTrade.bargainBatch(13, i, 1, 1, 1, 8, 100, 0, 0);
+            var run = one.runs().getFirst();
+            if (run.hit()) {
+                hits++;
+                assertTrue(run.coins() == 12 || run.coins() == 13);
+                if (run.coins() == 13) extra++;
+            } else {
+                assertEquals(5, run.coins());
+            }
+            assertEquals(0, one.carryBp());
+        }
+        // 固定序列，谈成约六成，每件 8 × 1% 的零头独立按 8% 兑现。
+        assertTrue(hits > 11_000 && hits < 13_000);
+        assertTrue(extra > hits * 0.07 && extra < hits * 0.09);
     }
 
     @Test

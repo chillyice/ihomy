@@ -70,15 +70,18 @@ class HomesteadWildTest {
             var fresh = new ArrayList<String>();
             int i = route.id() * 4;
             assertThrows(IllegalArgumentException.class, () -> route.path("E"));
-            assertThrows(IllegalArgumentException.class, () -> HomesteadWild.victory(progress, learned, route, "A", i+1, loot, fresh));
+            assertThrows(IllegalArgumentException.class, () -> HomesteadWild.victory(progress, learned, route, "A", i+1, loot, fresh, 0L));
             assertEquals(List.of(i, i+2, i+3), route.path("A"));
             assertEquals(List.of(i+1, i+2, i+3), route.path("B"));
-            HomesteadWild.victory(progress, learned, route, "A", i, loot, fresh);
+            HomesteadWild.victory(progress, learned, route, "A", i, loot, fresh, 20_000L);
+            assertTrue(fresh.isEmpty());
+            assertEquals(1L, loot.get(HomesteadWild.drop(i)));
+            HomesteadWild.victory(progress, learned, route, "A", i, loot, fresh, 0L);
             assertEquals(List.of(HomesteadWild.blueprint(i)), fresh);
             assertFalse(learned.containsKey(HomesteadWild.blueprint(i+1)));
             assertFalse(progress.containsKey(route.clearKey("A")));
             for (var branch : List.of("B","B","A")) for (int id : route.path(branch)) {
-                HomesteadWild.victory(progress, learned, route, branch, id, loot, fresh);
+                HomesteadWild.victory(progress, learned, route, branch, id, loot, fresh, 0L);
                 if (branch.equals("B")) assertFalse(learned.containsKey(HomesteadWild.blueprint(i + 3)));
             }
             assertEquals(5L, loot.get(HomesteadWild.drop(i + 3)));

@@ -10,7 +10,14 @@
       <div aria-live="polite">
         <strong>{{ title }}</strong>
         <p>{{ why }}</p>
-        <button v-for="row in shortages" :key="row.item" class="source" type="button" :disabled="busy" @click="$emit('chain', row.item)">
+        <button
+          v-for="row in shortages"
+          :key="row.item"
+          class="source"
+          type="button"
+          :disabled="busy"
+          @click="$emit('chain', row.item, plan)"
+        >
           {{ trailText('source', { item: itemName(row.item), count: row.count }) }} ↗
         </button>
       </div>

@@ -79,13 +79,7 @@
                 >
               </button>
             </div>
-            <RiverCargo
-              :label="t('cost')"
-              :items="leg.cost"
-              :inventory="inventory"
-              :item-name="itemName"
-              @inspect="$emit('chain', $event)"
-            />
+            <RiverCargo :label="t('cost')" :items="leg.cost" :inventory="inventory" :item-name="itemName" @inspect="openCost" />
             <small>{{ t('trekSpent') }}</small>
           </template>
         </div>
@@ -133,7 +127,7 @@
           </div>
           <p>{{ local(foe, 'mechanic') }}</p>
           <div class="row">
-            <button type="button" class="hs-mini loot" @click="$emit('chain', foe.drop)">
+            <button type="button" class="hs-mini loot" @click="showSource(foe.drop)">
               <MaterialIcon v-if="!textMode" :code="foe.drop" />{{ t('drop') }} · {{ itemName(foe.drop) }} ×{{
                 branch === 'B' && (trekking || focus === 3) ? 2 : 1
               }}
@@ -165,7 +159,7 @@
             type="button"
             class="requirement"
             :class="{ ok: style[name + 'Ready'] }"
-            @click="name === 'gear' ? $emit('gear') : $emit('skills')"
+            @click="visit(name === 'gear' ? 'gear' : 'skills')"
           >
             <small>{{ style[name + 'Ready'] ? '✓' : '○' }} {{ t(name === 'gear' ? 'equipment' : 'skills') }} ↗</small>
             <b>{{ local(style, name) }}</b>
@@ -173,7 +167,7 @@
           <div class="requirement" :class="{ ok: style.supplyReady }">
             <small>{{ style.supplyReady ? '✓' : '○' }} {{ t('trail') }} · {{ t('needs') }}</small>
             <div class="row">
-              <button v-for="code in style.supplySkills" :key="code" type="button" class="hs-mini" @click="$emit('trail', code)">
+              <button v-for="code in style.supplySkills" :key="code" type="button" class="hs-mini" @click="visit('trail', code)">
                 {{ skillName(code) }} ↗
               </button>
             </div>
@@ -189,13 +183,11 @@
             <h3>{{ local(style, 'food') }}</h3>
             <small>{{ t('oneMeal') }}</small>
           </div>
-          <RiverCargo
-            :label="t('cost')"
-            :items="style.cost"
-            :inventory="inventory"
-            :item-name="itemName"
-            @inspect="$emit('chain', $event)"
-          />
+          <RiverCargo :label="t('cost')" :items="style.cost" :inventory="inventory" :item-name="itemName" @inspect="openCost" />
+          <details v-if="steps.length && !textMode">
+            <summary>{{ $t('games.homestead.materialsPlan.mealPrep', { n: steps.length }) }}</summary>
+            <MaterialSteps :steps="steps" :busy="pending" @inspect="showSource" @trace="emit('trace', origin, $event)" />
+          </details>
           <div class="row">
             <button class="hs-mini is-main" type="button" :disabled="pending || failed || !enough(style.cost)" @click="act('COOK')">
               {{ t('cook', { n: style.yieldCount }) }}
@@ -222,16 +214,10 @@
         <div class="sheet">
           <div class="row">
             <h3>{{ itemName(foe.drop) }} · {{ t('refine') }}</h3>
-            <button type="button" class="hs-mini" @click="$emit('work', foe.refine.skill)">{{ skillName(foe.refine.skill) }} ↗</button>
+            <button type="button" class="hs-mini" @click="visit('work', foe.refine.skill)">{{ skillName(foe.refine.skill) }} ↗</button>
           </div>
-          <RiverCargo
-            :label="t('cost')"
-            :items="foe.refine.cost"
-            :inventory="inventory"
-            :item-name="itemName"
-            @inspect="$emit('chain', $event)"
-          />
-          <RiverCargo :label="t('reward')" :items="foe.refine.reward" :item-name="itemName" @inspect="$emit('chain', $event)" />
+          <RiverCargo :label="t('cost')" :items="foe.refine.cost" :inventory="inventory" :item-name="itemName" @inspect="openCost" />
+          <RiverCargo :label="t('reward')" :items="foe.refine.reward" :item-name="itemName" @inspect="showSource" />
           <div class="row">
             <button class="hs-mini is-main" type="button" :disabled="pending || failed || !enough(foe.refine.cost)" @click="act('REFINE')">
               {{ t('refine') }}
@@ -247,7 +233,7 @@
             type="button"
             class="pattern"
             :class="{ ok: bp.learned }"
-            @click="$emit('blueprint', bp.code)"
+            @click="visit('blueprint', bp.code)"
           >
             <GearIcon v-if="!textMode" :code="bp.gear" />
             <span class="copy">
@@ -270,11 +256,14 @@
             <input v-model="packed" type="checkbox" :disabled="pending || !style.stock" />
             {{ t('serving', { food: local(style, 'food') }) }}
           </label>
-          <small>{{ style.stock ? t('stored', { n: style.stock }) : t('noMeal') }}</small>
+          <button v-if="!style.stock && tab === 'routes'" class="hs-mini" type="button" @click="pickTab('style')">
+            {{ $t('games.homestead.materialsPlan.makeMeal', { food: local(style, 'food') }) }} ↗
+          </button>
+          <small v-else>{{ style.stock ? t('stored', { n: style.stock }) : t('noMeal') }}</small>
           <small v-if="meal && tab === 'routes'">{{ local(style, 'foodEffect') }}</small>
         </div>
         <div class="row">
-          <button type="button" class="hs-mini" @click="$emit('trail', supply?.skill || style.supplySkills[0])">
+          <button type="button" class="hs-mini" @click="visit('trail', supply?.skill || style.supplySkills[0])">
             <template v-if="supply"
               >{{ skillName(supply.skill) }} · {{ t(supply.bossOnly ? 'bossOnly' : 'all') }} ·
               {{ t('stored', { n: supply.charges }) }}</template
@@ -305,7 +294,7 @@
           </p>
           <div class="row">
             <small>{{ t('travelMore') }}</small>
-            <button v-for="spot in region.regions" :key="spot.code" type="button" class="hs-mini" @click="$emit('explore', spot.code)">
+            <button v-for="spot in region.regions" :key="spot.code" type="button" class="hs-mini" @click="visit('explore', spot.code)">
               {{ local(spot) }} ↗
             </button>
           </div>
@@ -343,12 +332,15 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
+import MaterialSteps from './MaterialSteps.vue'
 import RiverCargo from './RiverCargo.vue'
 import { wildPortrait, wildScene } from './wildArt'
 import messages from './wildMessages'
 
 const props = defineProps({
   busy: Boolean,
+  findRates: Object,
   inventory: { type: Object, required: true },
   itemName: { type: Function, required: true },
   gearName: { type: Function, required: true },
@@ -357,6 +349,8 @@ const props = defineProps({
   initialMap: Number,
   initialEnemy: Number,
   initialStyle: String,
+  resume: Object,
+  planMaterials: Function,
   coins: Number,
   campaign: { type: Object, required: true },
   resting: Boolean,
@@ -364,8 +358,9 @@ const props = defineProps({
   trailRevision: Number,
   visitWild: { type: Function, required: true },
 })
-defineEmits(['gear', 'skills', 'trail', 'chain', 'blueprint', 'work', 'explore', 'report'])
+const emit = defineEmits(['gear', 'skills', 'trail', 'chain', 'blueprint', 'work', 'explore', 'report', 'supply', 'remember', 'trace'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
+const { t: gameText } = useI18n({ useScope: 'global' })
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
 const enough = (items) => Object.entries(items).every(([code, n]) => (props.inventory[code] || 0) >= n)
 const pane = ref(null)
@@ -380,7 +375,7 @@ const focus = ref(0)
 const school = ref('')
 const packed = ref(false)
 const receipt = ref(null)
-const last = ref(null)
+const last = ref(props.resume?.last || null)
 const region = computed(() => wild.value.maps.find((m) => m.id === mapId.value))
 const trekking = ref(false)
 const legs = computed(() =>
@@ -436,7 +431,12 @@ const gates = computed(() => [
 const patterns = computed(() =>
   region.value.blueprints.map((entry, i) => ({
     ...entry,
-    goal: i === 3 ? t('both') : t('beat', { foe: local(region.value.foes[i === 2 ? 3 : i]) }),
+    goal: [
+      i === 3 ? t('both') : t('beat', { foe: local(region.value.foes[i === 2 ? 3 : i]) }),
+      props.findRates && t('planRate', { n: (i < 2 ? props.findRates.pattern : props.findRates.special) / 10000 }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
   })),
 )
 const blocked = computed(() => {
@@ -445,6 +445,41 @@ const blocked = computed(() => {
   if (props.coins < fee.value) return t('short', { n: fee.value - props.coins })
   return ''
 })
+// 备料、调整配装和补战备都要能回到原路线。只记录界面选择，食盒与战备余量始终读取最新存档。
+const origin = computed(() => {
+  const focus = {
+    tab: tab.value,
+    map: mapId.value,
+    enemy: foe.value.id,
+    branch: branch.value,
+    style: school.value,
+    trek: trekking.value,
+    packed: packed.value,
+    last: last.value,
+  }
+  const name =
+    tab.value === 'style'
+      ? gameText('games.homestead.materialsPlan.craftMeal', { food: local(style.value, 'food') })
+      : gameText('games.homestead.materialsPlan.wildGoal', {
+          map: local(region.value),
+          route: tab.value === 'forge' ? local(foe.value) : gameText('games.homestead.materialsPlan.path' + branch.value),
+        })
+  const cost = tab.value === 'style' ? style.value.cost : tab.value === 'forge' ? foe.value.refine.cost : leg.value?.cost
+  return supplyGoal('WILD', name, cost, focus)
+})
+const steps = computed(() => props.planMaterials?.(origin.value.inputs, 1)?.steps || [])
+const openCost = (item) => emit('supply', item, origin.value)
+const showSource = (item) => emit('chain', item, origin.value)
+// 战报和路线共享同一个返程位置。重新进入时仍按最新地图和背包重算所有消耗。
+function reportOrigin() {
+  const prior = wild.value ? origin.value : null
+  return prior && { ...prior, focus: { ...prior.focus, review: true } }
+}
+defineExpose({ reportOrigin })
+function visit(event, value) {
+  emit('remember', origin.value)
+  emit(event, value)
+}
 function openMap(map, enemy) {
   trekking.value = !!(map.trek?.open && map.trek.stage && enemy == null)
   mapId.value = map.id
@@ -486,6 +521,13 @@ function sync(data) {
     const fit = (s) => Number(s.gearReady) + Number(s.artReady) + Number(s.supplyReady)
     const requested = data.styles.find((s) => s.code === props.initialStyle)
     if (requested) tab.value = 'style'
+    const resume = props.resume
+    if (resume?.map === initial.id && requested) {
+      branch.value = resume.branch === 'B' ? 'B' : 'A'
+      trekking.value = !!(resume.trek && initial.trek?.open)
+      packed.value = !!(resume.packed && requested.stock)
+      if (['routes', 'style', 'forge'].includes(resume.tab)) tab.value = resume.tab
+    }
     school.value = requested?.code ?? data.styles.reduce((best, row) => (fit(row) > fit(best) ? row : best)).code
   }
   if (!style.value.stock) packed.value = false
@@ -548,6 +590,11 @@ async function act(action) {
 </script>
 
 <style scoped>
+.sheet summary {
+  padding-block: 5px;
+  color: var(--gs-accent);
+  cursor: pointer;
+}
 .trek {
   background: var(--hs-paper);
   border: 1px solid var(--hs-line);

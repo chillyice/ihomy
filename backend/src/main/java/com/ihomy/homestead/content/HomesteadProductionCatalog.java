@@ -168,6 +168,11 @@ public final class HomesteadProductionCatalog {
         return claimableDiscoveries;
     }
 
+    /** 普通发现按每次实际产出累积，工作预览与结算走同一换算。 */
+    public static long discoveryPoints(Discovery reward, int rareBp, boolean guaranteed) {
+        return guaranteed ? reward.points() : DISCOVERY_POINTS_PER_ACTION + Math.clamp(rareBp, 0, 5_000);
+    }
+
     /** 学徒按整段期望累积发现进度，不同时取得玩家的随机精华。 */
     public void addApprenticeDiscoveries(Map<String, Long> counters, String action, long completed) {
         for (Discovery reward : discoveries(action)) {
@@ -184,7 +189,7 @@ public final class HomesteadProductionCatalog {
         for (Discovery reward : discoveries(action)) {
             String key = discoveryKey(action, reward.item());
             if (!reward.item().startsWith("ESSENCE_")) {
-                long points = guaranteed ? reward.points() : DISCOVERY_POINTS_PER_ACTION + Math.clamp(rareBp, 0, 5_000);
+                long points = discoveryPoints(reward, rareBp, guaranteed);
                 counters.merge(key, points, Long::sum);
                 continue;
             }

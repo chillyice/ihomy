@@ -1,6 +1,8 @@
 package com.ihomy.service;
 
 import com.ihomy.common.BizException;
+import com.ihomy.dto.HomesteadQueuePlanDTO;
+import com.ihomy.dto.HomesteadQueuePlanDTO.Step;
 import com.ihomy.entity.HomesteadItem;
 import com.ihomy.entity.HomesteadPlayer;
 import com.ihomy.entity.HomesteadSkill;
@@ -8,6 +10,7 @@ import com.ihomy.entity.HomesteadTool;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.core.HomesteadCampaign;
+import com.ihomy.homestead.core.HomesteadQueueSupply;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +62,56 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
+    void craftingProgressAndWeeklyCountTheSameSevenOrdersAtHighEfficiency() {
+        var craft = new HomesteadSkill();
+        craft.setSkillCode("CRAFT");
+        craft.setLevel(76);
+        var material = new HomesteadItem();
+        material.setItemCode("MULBERRY_BRANCH");
+        material.setQty(60L);
+        when(skills.selectList(any())).thenReturn(List.of(craft));
+        when(items.selectList(any())).thenReturn(List.of(material));
+        service.startAction(USER, 1L, "CRAFT_ALT_T1", 7, null);
+        rewind(60_000);
+        var state = service.state(USER, 1L);
+        var gains = (Map<?, ?>) state.get("workGains");
+        assertEquals(21L, gains.get("WOOD_PLANK"));
+        assertEquals(18L, material.getQty());
+        assertNull(player.getActionCode());
+        assertEquals(7, weeklySkill(state, "CRAFT").get("progress"));
+    }
+
+    @Test
+    void materialPlannerKnowsGuaranteedGatheringAndWeeklyNeverPromisesUnusableXp() {
+        var wood = new HomesteadSkill();
+        wood.setSkillCode("WOOD");
+        wood.setLevel(76);
+        var forage = new HomesteadSkill();
+        forage.setSkillCode("FORAGE");
+        forage.setLevel(content.maxLevel());
+        var farm = new HomesteadSkill();
+        farm.setSkillCode("FARM");
+        farm.setLevel(content.maxLevel() - 1);
+        farm.setXp(content.xpForNextLevel(farm.getLevel()) - 17L);
+        when(skills.selectList(any())).thenReturn(List.of(wood, forage, farm));
+        var state = service.state(USER, 1L);
+        var skillsView = (List<?>) state.get("skills");
+        var woodView = (Map<?, ?>) skillsView.stream().filter(r -> "WOOD".equals(((Map<?, ?>) r).get("code")))
+                .findFirst().orElseThrow();
+        var counts = (Map<?, ?>) woodView.get("gatherMinimumRuns");
+        assertEquals(2, counts.get(13));
+        assertNull(counts.get(75));
+        assertEquals(0, weeklySkill(state, "FORAGE").get("xp"));
+        assertEquals(17, weeklySkill(state, "FARM").get("xp"));
+    }
+
+    private static Map<?, ?> weeklySkill(Map<String, Object> state, String skill) {
+        var rows = (List<?>) ((Map<?, ?>) state.get("weekly")).get("rows");
+        return (Map<?, ?>) rows.stream().filter(r -> skill.equals(((Map<?, ?>) r).get("skill")))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
     void startingWithTimesRunsThatManyThenFreesTheWorkSlot() {
         service.startAction(USER, 1L, "PICK_TWIG", 3, null);
         assertEquals("G2_WOOD_T1_A", player.getActionCode());
@@ -74,6 +127,310 @@ class HomesteadServiceQueueTest {
         assertFalse(service.state(USER, 1L).containsKey("workGains"), "重新读档不能重复显示");
         assertNull(player.getActionCode(), "做满次数后工作位空出来");
         assertNull(player.getActionQueue(), "队列空了要写 NULL");
+    }
+
+    @Test
+    void editingAnEndlessJobKeepsItsProgressAndReleasesTheNextJob() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        service.enqueueAction(USER, 1L, "CATCH_MINNOW", 5, null);
+        var current = queue().getFirst();
+        var next = queue().getLast();
+        rewind(4_000);
+        var res = service.changeQueueTimes(USER, 1L, 0, current.entryId(), 1, null);
+        var rows = queue();
+        assertEquals(1, rows.getFirst().done());
+        assertEquals(2, rows.getFirst().times(), "剩余一次包含正在做的那一次");
+        assertEquals(current.entryId(), rows.getFirst().entryId());
+        var display = (List<?>) ((Map<?, ?>) res.get("player")).get("queue");
+        assertEquals(current.entryId(), ((Map<?, ?>) display.getFirst()).get("entryId"));
+        rewind(2_300);
+        service.state(USER, 1L);
+        assertEquals(1, queue().size(), "上次留下的一秒应计入剩余工作");
+        assertEquals(next.entryId(), queue().getFirst().entryId());
+    }
+
+    @Test
+    void editsFollowTheSelectedJobEvenWhenNamesMatch() {
+        service.startAction(USER, 1L, "PICK_TWIG", 5, null);
+        service.enqueueAction(USER, 1L, "PICK_TWIG", 5, null);
+        var first = queue().getFirst();
+        var second = queue().getLast();
+        assertNotEquals(first.entryId(), second.entryId());
+        service.changeQueueTimes(USER, 1L, 1, second.entryId(), 0, null);
+        assertEquals(5, queue().getFirst().times());
+        assertEquals(0, queue().getLast().times());
+        service.moveQueue(USER, 1L, 1, 0, second.entryId(), null);
+        assertEquals(second.entryId(), queue().getFirst().entryId());
+        var stale = service.changeQueueTimes(USER, 1L, 1, second.entryId(), 2, null);
+        assertEquals(true, stale.get("queueChanged"));
+        assertEquals(5, queue().getLast().times());
+        assertEquals(true, service.moveQueue(USER, 1L, 0, 1, first.entryId(), null).get("queueChanged"));
+        assertEquals(second.entryId(), queue().getFirst().entryId());
+    }
+
+    @Test
+    void startingTheSameActionAgainCountsFromNow() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        var id = queue().getFirst().entryId();
+        rewind(10_000);
+        service.startAction(USER, 1L, "PICK_TWIG", 2, null);
+        var head = queue().getFirst();
+        assertEquals(3, head.done());
+        assertEquals(5, head.times());
+        assertEquals(id, head.entryId());
+    }
+
+    @Test
+    void staleRemovalReturnsSettlementInsteadOfCancellingTheNewHead() {
+        service.startAction(USER, 1L, "PICK_TWIG", 1, null);
+        service.enqueueAction(USER, 1L, "CATCH_MINNOW", 5, null);
+        var first = queue().getFirst();
+        var next = queue().getLast();
+        rewind(3_200);
+        var res = service.removeQueue(USER, 1L, 0, first.entryId(), null);
+        assertEquals(true, res.get("queueChanged"));
+        assertTrue(((Map<?, ?>) res.get("workGains")).containsKey("PINE_TWIG"));
+        assertEquals(1, queue().size());
+        assertEquals(next.entryId(), queue().getFirst().entryId());
+        assertEquals(5, queue().getFirst().times());
+    }
+
+    @Test
+    void legacyJobsGainAStableIdAndRespectRunLimits() {
+        service.startAction(USER, 1L, "PICK_TWIG", 5, null);
+        player.setActionQueue("[{\"action\":\"G2_WOOD_T1_A\",\"times\":5,\"done\":0}]");
+        service.state(USER, 1L);
+        var id = queue().getFirst().entryId();
+        assertFalse(id.isBlank());
+        service.state(USER, 1L);
+        assertEquals(id, queue().getFirst().entryId());
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, -1, null));
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, HomesteadConst.QUEUE_TIMES_MAX + 1, null));
+        assertEquals(5, queue().getFirst().times());
+    }
+
+    @Test
+    void sameSourceCanBeSplitAcrossDifferentSwapsAndAnExtraBatch() {
+        var wood = tradingStock(43L);
+        service.expandQueue(USER, 1L, null);
+        service.convert(USER, 1L, "PINE_TWIG", "WILD_BERRY", 3, false, null);
+        service.convert(USER, 1L, "PINE_TWIG", "IRON_ORE", 2, true, null);
+        var state = service.convert(USER, 1L, "PINE_TWIG", "WILD_BERRY", 1, true, null);
+        var jobs = queue();
+        assertEquals(3L, jobs.stream().map(HomesteadService.QueueJob::entryId).distinct().count());
+        assertEquals(List.of("WILD_BERRY", "IRON_ORE", "WILD_BERRY"),
+                jobs.stream().map(job -> job.service().swapTarget()).toList());
+        assertEquals(43L, wood.getQty(), "排单不预扣库存");
+        assertEquals("WILD_BERRY", ((Map<?, ?>) state.get("serviceJob")).get("swapTarget"));
+        var playerView = (Map<?, ?>) state.get("player");
+        var rows = (List<?>) playerView.get("queue");
+        assertEquals("IRON_ORE", ((Map<?, ?>) rows.get(1)).get("swapTarget"));
+        assertTrue(((Map<?, ?>) playerView.get("queueSpare")).containsKey("PINE_TWIG"));
+        assertThrows(BizException.class, () -> service.convert(USER, 1L, "PINE_TWIG", "IRON_ORE", 1, true, null));
+    }
+
+    private HomesteadItem tradingStock(long qty) {
+        var wood = new HomesteadItem();
+        wood.setItemCode("PINE_TWIG");
+        wood.setQty(qty);
+        when(items.selectList(any())).thenReturn(List.of(wood));
+        return wood;
+    }
+
+    @Test
+    void acknowledgingOlderReceiptsDoesNotConsumeTheNextJobsGains() {
+        var wood = tradingStock(9L);
+        service.sell(USER, 1L, "PINE_TWIG", 1, "BARGAIN", false, null);
+        var mapper = new ObjectMapper();
+        var original = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        var shifted = original.job().shiftedTimes(2 * original.job().perMs(), 0);
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, original.last())));
+        assertFalse(service.ackService(USER, 1L, "earlier-order").containsKey("workCoins"));
+        assertFalse(service.ackBattle(USER, 1L, "earlier-battle").containsKey("workCoins"));
+        assertEquals(9L, wood.getQty());
+        long before = player.getCoins();
+        var result = service.state(USER, 1L);
+        assertEquals(8L, wood.getQty());
+        assertEquals(player.getCoins() - before, result.get("workCoins"));
+    }
+
+    @Test
+    void bargainYieldsOnlyNewlyCreditedCoinsEvenAfterRereadingAReceipt() {
+        var wood = tradingStock(9L);
+        long before = player.getCoins();
+        service.sell(USER, 1L, "PINE_TWIG", 3, "BARGAIN", false, null);
+        var mapper = new ObjectMapper();
+        var original = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        var shifted = original.job().shiftedTimes(4 * original.job().perMs(), 0);
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, original.last())));
+        service.quoteCraft(USER, 1L, "T_WOOD", true, false, null);
+        assertEquals(9L, wood.getQty(), "预览配方不提前结算另一份工作");
+        var result = service.state(USER, 1L);
+        assertEquals(6L, wood.getQty());
+        assertTrue(player.getCoins() > before);
+        assertEquals(player.getCoins() - before, result.get("workCoins"));
+        assertFalse(result.containsKey("saleCoins"));
+        assertFalse(service.state(USER, 1L).containsKey("workCoins"), "累计回执不能当成新收入");
+    }
+
+    @Test
+    void editingAnActiveTradeKeepsItsClockReceiptAndOrderIdAndOnlyChangesWhatRemains() {
+        var wood = tradingStock(43L);
+        service.sell(USER, 1L, "PINE_TWIG", 10, "BARGAIN", false, null);
+        service.convert(USER, 1L, "PINE_TWIG", "WILD_BERRY", 2, true, null);
+        var pending = queue().get(1);
+        service.changeQueueTimes(USER, 1L, 1, pending.entryId(), 4, null);
+        assertEquals(4, queue().get(1).service().qty());
+        assertEquals(4, queue().get(1).times());
+        var mapper = new ObjectMapper();
+        var original = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class);
+        var job = original.job();
+        var shifted = job.shiftedTimes(job.perMs() * 3 / 2, 0);
+        player.setServiceJob(mapper.writeValueAsString(new HomesteadService.ServiceSlot(shifted, original.last())));
+        String id = queue().getFirst().entryId();
+        long before = player.getCoins();
+        var receipt = service.changeQueueTimes(USER, 1L, 0, id, 3, null);
+        assertEquals(player.getCoins() - before, receipt.get("workCoins"));
+        var current = mapper.readValue(player.getServiceJob(), HomesteadService.ServiceSlot.class).job();
+        assertEquals(shifted.id(), current.id());
+        assertEquals(shifted.startedAt(), current.startedAt());
+        assertEquals(1, current.done());
+        assertEquals(4, current.qty());
+        assertEquals(42L, wood.getQty());
+        assertEquals(current.qty(), queue().getFirst().times());
+        assertEquals(id, queue().getFirst().entryId());
+        assertFalse(current.runs().isEmpty());
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, 0, null));
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, 9999, null));
+        assertEquals(42L, wood.getQty(), "重读时不能重复扣料");
+    }
+
+    @Test
+    void mixedTradesProtectCurrentStockEvenWhenAnItemWillBeProducedAgainLater() {
+        var supply = new HomesteadQueueSupply(Map.of("PEA", 43L), content.crafting(), 210L);
+        supply.appendTrade("PEA", 1, 10, null, 0, 0);
+        var swap = supply.appendTrade("PEA", 3, 10, "PINE_TWIG", 2, 20L);
+        assertEquals(10, swap.available());
+        assertEquals(20L, supply.atTail().get("PINE_TWIG"));
+        assertEquals(10L, supply.coinsAtTail());
+        assertTrue(supply.appendTrade("PINE_TWIG", 3, 2, "PEA", 2, 0).waiting());
+        assertEquals(7L, supply.atTail().get("PEA"));
+        assertEquals(3L, supply.spare().get("PEA"));
+        var shortOrder = supply.appendTrade("PEA", 3, 3, "PINE_TWIG", 2, 20L);
+        assertEquals(50L, shortOrder.missingCoins());
+        assertEquals(2L, shortOrder.missing().get("PEA"));
+        assertNull(supply.atTail());
+        assertNull(supply.coinsAtTail());
+    }
+
+    @Test
+    void queueSupplyOnlyCreditsRemainingGuaranteedUnitsAndNeverSpendsAnItemTwice() {
+        var supply = new HomesteadQueueSupply(Map.of("IRON_ORE", 16L), content.crafting());
+        supply.append(content.action("G2_STONE_T1_C"), 3, 100, false);
+        assertEquals(48L, supply.atTail().get("FLINT"));
+        var grind = content.action("SMITH_ALT_T1");
+        assertTrue(supply.covers(grind, 6));
+        assertFalse(supply.covers(grind, 7));
+        assertTrue(supply.append(grind, 6, 76, false).waiting());
+        assertEquals(18L, supply.atTail().get("ROUGH_GRIND"), "加工效率只缩短耗时");
+        assertFalse(supply.covers(grind, 1));
+        var iron = content.action("SMELT_IRON");
+        assertTrue(supply.covers(iron, 8));
+        assertTrue(supply.append(iron, 8, 2, false).waiting());
+        assertEquals(0L, supply.atTail().get("IRON_ORE"));
+        assertEquals(2L, supply.atTail().get("ROUGH_GRIND"));
+        assertEquals(16L, supply.atTail().get("IRON_INGOT"));
+        assertEquals(Map.of("IRON_ORE", 2L), supply.append(iron, 1, 2, false).missing());
+        assertNull(supply.atTail(), "前面缺料时不承诺后续库存");
+    }
+
+    @Test
+    void guardedEnqueueRechecksSupplyWithoutBookingDropsOrReplacingPreviousOrders() {
+        player.setQueueSlots(4);
+        var pea = new HomesteadItem();
+        pea.setItemCode("PEA");
+        pea.setQty(8L);
+        when(items.selectList(any())).thenReturn(List.of(pea));
+        service.startAction(USER, 1L, "G2_FARM_T1_MAIN", 1, null);
+        var flour = service.enqueueAction(USER, 1L, "P2_FOOD_T1_PREP", 2, null, true, null);
+        var stock = (Map<?, ?>) ((Map<?, ?>) flour.get("player")).get("queueStock");
+        assertEquals(8L, stock.get("P2_FOOD_T1_BASE"));
+        assertEquals(0L, stock.get("BEAN"));
+        service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 4, null, true, null);
+        var stale = service.enqueueAction(USER, 1L, "P2_FOOD_T1_FINISH_1", 1, null, true, null);
+        assertEquals(true, stale.get("supplyChanged"));
+        assertEquals(3, queue().size());
+        assertEquals(8L, pea.getQty(), "推演不提前扣除豌豆");
+        rewind(150_000);
+        var done = service.state(USER, 1L);
+        assertEquals(12L, ((Map<?, ?>) done.get("workGains")).get("P2_FOOD_T1_1"));
+        assertEquals(4L, pea.getQty());
+        assertTrue(queue().isEmpty());
+    }
+
+    @Test
+    void aRandomPoolOrEndlessPredecessorCannotPromiseMaterials() {
+        service.startAction(USER, 1L, "G2_FARM_T1_ALL", 20, null);
+        var random = service.enqueueAction(USER, 1L, "P2_FOOD_T1_PREP", 1, null, true, null);
+        assertEquals(true, random.get("supplyChanged"));
+        assertEquals(1, queue().size());
+        service.removeQueue(USER, 1L, 0, null);
+        service.startAction(USER, 1L, "G2_FARM_T1_MAIN", 0, null);
+        var endless = service.enqueueAction(USER, 1L, "P2_FOOD_T1_PREP", 1, null, true, null);
+        assertEquals(true, endless.get("supplyChanged"));
+        assertNull(((Map<?, ?>) endless.get("player")).get("queueStock"));
+        assertEquals(1, queue().size());
+    }
+
+    @Test
+    void aPlanCanCoverGatheringProcessingAndCookingInOneSettlement() {
+        player.setQueueSlots(4);
+        var plan = new HomesteadQueuePlanDTO(List.of(new Step("G2_FARM_T1_MAIN", 1), new Step("P2_FOOD_T1_PREP", 2),
+                new Step("G2_FARM_T1_K", 1), new Step("P2_FOOD_T1_FINISH_1", 4)), null);
+        var result = service.enqueuePlan(USER, 1L, plan, null);
+        assertEquals(4, queue().size());
+        assertEquals("G2_FARM_T1_MAIN", player.getActionCode());
+        assertEquals(4, queue().stream().map(HomesteadService.QueueJob::entryId).distinct().count());
+        var rows = (List<?>) ((Map<?, ?>) result.get("player")).get("queue");
+        var bill = (HomesteadQueueSupply.Bill) ((Map<?, ?>) rows.getLast()).get("supply");
+        assertTrue(bill.waiting());
+        assertEquals(8L, bill.before().get("P2_FOOD_T1_BASE"));
+        assertEquals(4L, bill.available());
+        rewind(150_000);
+        var done = service.state(USER, 1L);
+        assertEquals(12L, ((Map<?, ?>) done.get("workGains")).get("P2_FOOD_T1_1"));
+        assertTrue(queue().isEmpty());
+    }
+
+    @Test
+    void aBadFinalStepDoesNotLeavePartialWorkOrDisplaceTheHead() {
+        var tooMuch = new HomesteadQueuePlanDTO(List.of(new Step("G2_FARM_T1_MAIN", 1), new Step("P2_FOOD_T1_PREP", 4)), null);
+        var result = service.enqueuePlan(USER, 1L, tooMuch, null);
+        assertEquals(true, result.get("supplyChanged"));
+        assertNull(player.getActionCode());
+        assertTrue(queue().isEmpty());
+        for (String code : List.of("G2_FORAGE_M140", "G2_FARM_T1_ALL", "NOT_A_JOB")) {
+            var invalid = new HomesteadQueuePlanDTO(List.of(new Step("G2_FARM_T1_MAIN", 1), new Step(code, 1)), null);
+            assertThrows(BizException.class, () -> service.enqueuePlan(USER, 1L, invalid, null));
+            assertTrue(queue().isEmpty());
+        }
+        service.startAction(USER, 1L, "G2_FARM_T1_K", 10, null);
+        var headId = queue().getFirst().entryId();
+        assertEquals(true, service.enqueuePlan(USER, 1L, tooMuch, null).get("queueChanged"));
+        assertEquals(1, queue().size());
+        assertEquals(headId, queue().getFirst().entryId());
+    }
+
+    @Test
+    void queueSupplyUsesPartialLegacyStacksBeforeReplacementIngredients() {
+        var supply = new HomesteadQueueSupply(Map.of("WILD_BERRY", 8L, "TALISMAN_ASH", 8L,
+                "FRESH_CHEESE", 3L, "P2_FOOD_T1_BASE", 1L), content.crafting());
+        var oil = content.action("MAKE_HERB_OIL");
+        assertTrue(supply.covers(oil, 2));
+        assertFalse(supply.covers(oil, 3));
+        assertEquals(2, supply.append(oil, 2, 1, false).available());
+        assertEquals(0L, supply.atTail().get("FRESH_CHEESE"));
+        assertEquals(0L, supply.atTail().get("P2_FOOD_T1_BASE"));
     }
 
     @Test
@@ -161,6 +518,33 @@ class HomesteadServiceQueueTest {
             assertTrue(yields.stream().allMatch(item -> item.containsKey("qtyMax")));
         }
         assertFalse(actions.stream().anyMatch(row -> row.get("code").toString().startsWith("ZONE_")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void masteryDiscoveryHasItsOwnProgressAndMaxLevelPreviewOnlyShowsActualRewards() {
+        var wood = new HomesteadSkill();
+        wood.setSkillCode("WOOD");
+        wood.setLevel(content.maxLevel());
+        when(skills.selectList(any())).thenReturn(List.of(wood));
+        var preview = service.actionPreview(USER, "G2_WOOD_M140");
+        assertEquals(true, preview.get("maxed"));
+        assertEquals(0L, preview.get("xp"));
+        assertEquals(0L, preview.get("xpPerHour"));
+        assertTrue(((Number) preview.get("outputPerHour")).longValue() > 0);
+        var actions = (List<Map<String, Object>>) service.contentView().get("actions");
+        var mastery = actions.stream().filter(r -> "G2_WOOD_M140".equals(r.get("code"))).findFirst().orElseThrow();
+        var drops = (List<Map<String, Object>>) mastery.get("discoveries");
+        assertFalse(drops.isEmpty());
+        for (var drop : drops) {
+            String key = (String) drop.get("key");
+            assertEquals(content.production().discoveryKey("G2_WOOD_M140", (String) drop.get("item")), key);
+            assertNotEquals(content.production().discoveryKey("G2_WOOD_T9_MAIN", (String) drop.get("item")), key);
+            assertEquals(((Number) drop.get("basePoints")).longValue(),
+                    ((Number) ((Map<?, ?>) preview.get("discoveryPoints")).get(key)).longValue());
+            assertTrue(((Number) drop.get("threshold")).longValue() > 0);
+            assertTrue(((Number) drop.get("expectedHours")).doubleValue() > 0);
+        }
     }
 
     @Test

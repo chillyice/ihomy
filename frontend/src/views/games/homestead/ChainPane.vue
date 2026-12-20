@@ -82,7 +82,7 @@
               </button>
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
-                  <GearIcon v-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
+                  <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
@@ -98,7 +98,10 @@
         <ul v-if="upExtras.length" class="hs-chain-others">
           <li v-for="(link, index) in upExtras" :key="'ux' + index">
             <span class="hs-chain-tag">{{ kindLabel(link.kind, 'up') }}</span>
-            <span class="hs-chain-detail">{{ linkDetail(link, 'up') }}</span>
+            <button v-if="guideTarget(link)" class="hs-chain-detail hs-chain-link" type="button" @click="emit('jump', guideTarget(link))">
+              {{ linkDetail(link, 'up') }} <span aria-hidden="true">↗</span>
+            </button>
+            <span v-else class="hs-chain-detail">{{ linkDetail(link, 'up') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
               <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
                 {{ itemName(chip.code) }}
@@ -111,7 +114,7 @@
 
       <section class="hs-chain-self">
         <span class="hs-chain-self-art" aria-hidden="true">
-          <GearIcon v-if="isTieredTool(view.code) || gearArt.has(view.code)" :code="view.code" />
+          <GearIcon v-if="isTieredTool(view.code) || gearArtwork(view.code)" :code="view.code" />
           <MaterialIcon v-else-if="itemArt(view.code)" :code="view.code" />
           <span v-else class="hs-chain-glyph is-big">{{ glyph(view.code) }}</span>
         </span>
@@ -136,7 +139,7 @@
           <button type="button" class="hs-mini" @click="$emit('inspect', view.code)">
             {{ $t('games.homestead.chain.detail') }}
           </button>
-          <button v-if="workSkill" type="button" class="hs-mini" @click="jumpSkill(workSkill)">
+          <button v-if="workProcess" type="button" class="hs-mini" @click="jumpSkill(workProcess.skill, workProcess.code)">
             {{ $t('games.homestead.chain.work') }}
           </button>
         </div>
@@ -197,7 +200,7 @@
               </button>
               <button v-else type="button" class="hs-chain-item" @click="center(row.code)">
                 <span class="hs-chain-art" aria-hidden="true">
-                  <GearIcon v-if="isTieredTool(row.code) || gearArt.has(row.code)" :code="row.code" />
+                  <GearIcon v-if="isTieredTool(row.code) || gearArtwork(row.code)" :code="row.code" />
                   <MaterialIcon v-else-if="itemArt(row.code)" :code="row.code" />
                   <span v-else class="hs-chain-glyph">{{ glyph(row.code) }}</span>
                 </span>
@@ -212,7 +215,10 @@
         <ul v-if="downExtras.length" class="hs-chain-others">
           <li v-for="(link, index) in downExtras" :key="'dx' + index">
             <span class="hs-chain-tag">{{ kindLabel(link.kind, 'down') }}</span>
-            <span class="hs-chain-detail">{{ linkDetail(link, 'down') }}</span>
+            <button v-if="guideTarget(link)" class="hs-chain-detail hs-chain-link" type="button" @click="emit('jump', guideTarget(link))">
+              {{ linkDetail(link, 'down') }} <span aria-hidden="true">↗</span>
+            </button>
+            <span v-else class="hs-chain-detail">{{ linkDetail(link, 'down') }}</span>
             <div v-if="linkChips(link).length" class="hs-recipe-line">
               <button v-for="chip in linkChips(link)" :key="chip.code" type="button" class="hs-mini" @click="center(chip.code)">
                 {{ itemName(chip.code) }}
@@ -224,7 +230,7 @@
       </section>
     </div>
 
-    <section class="hs-chain-bom">
+    <section v-if="view.up.blocks.some((block) => block.process.inputs.length)" class="hs-chain-bom">
       <h3 class="hs-chain-bom-title">
         {{ $t('games.homestead.chain.base') }}
         <em v-if="view.base.length">{{ $t('games.homestead.chain.baseKinds', { n: view.base.length }) }}</em>
@@ -246,12 +252,13 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead.js'
 import { CODEX_ITEM_CATEGORIES, filterCodex } from '@/utils/games/homesteadCodex.js'
+import { guideTarget } from '@/utils/games/homesteadItems.js'
 import { chainIndex, chainView, roundQty } from '@/utils/games/homesteadChain.js'
 import ItemTiles from './ItemTiles.vue'
 import GearIcon from './GearIcon.vue'
 import { isTieredTool } from './ToolArt'
 import MaterialIcon from './MaterialIcon.vue'
-import { gearArt } from './gearArt'
+import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'
 
 const props = defineProps({
@@ -328,7 +335,7 @@ const tierStyle = computed(() => {
 })
 const sellPrice = computed(() => Number(view.value?.item?.sellPrice) || 0)
 /** 「去工作」:优先落到产出它的那门手艺 */
-const workSkill = computed(() => (view.value?.up.blocks || []).map((block) => block.process.skill).find(Boolean) || '')
+const workProcess = computed(() => view.value?.up.blocks.find((block) => block.process.skill)?.process)
 
 /** 挑物瓦片:图鉴条目里只取物品,按分类/关键词/持有筛 */
 const pickerRows = computed(() => {
@@ -408,6 +415,7 @@ const KINDS = {
   },
 }
 function kindLabel(kind, side) {
+  if (kind === 'discovery') return t('games.homestead.remake.discoveries')
   const key = KINDS[side]?.[kind]
   return key ? t('games.homestead.chain.kind.' + key) : kind
 }
@@ -422,6 +430,7 @@ function linkDetail(link, side) {
   const def = link.def || {}
   const level = Number(link.level) || 0
   switch (link.kind) {
+    case 'discovery':
     case 'rare':
       return [skillName(def.skill), pickName(def, locale.value), level ? t('games.homestead.level', { n: level }) : '']
         .filter(Boolean)
@@ -734,6 +743,23 @@ function linkChips(link) {
 .hs-chain-detail {
   font-size: 12px;
   color: var(--color-text);
+}
+.hs-chain-link {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 3px 4px;
+  text-align: start;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-brand);
+  cursor: pointer;
+}
+.hs-chain-link:hover,
+.hs-chain-link:focus-visible {
+  background: rgba(var(--color-brand-rgb), 0.1);
+  text-decoration: underline;
 }
 /* 本物:中间一块贴纸,阶位色描边 */
 .hs-chain-self {

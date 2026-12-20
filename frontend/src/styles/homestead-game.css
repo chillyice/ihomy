@@ -39,6 +39,104 @@ html.dark .hs-shell {
   --hs-press: inset 0 2px 6px rgba(0, 0, 0, 0.32);
 }
 
+/* 瓷白、青釉和墨色只作用于小院。主操作和正收益用青色，暖色留给铜板与稀有物。 */
+.page.game-shell.hs-shell {
+  --color-brand: #116e64;
+  --color-brand-rgb: 17, 110, 100;
+  --color-brand-hover: #095e56;
+  --color-brand-text: #fff;
+  --color-green: var(--color-brand);
+  --color-bg: #f1f6f5;
+  --color-bg-2: #f2f6f6;
+  --color-card: #fff;
+  --color-card-rgb: 255, 255, 255;
+  --color-card-2: #e8f1ef;
+  --color-text: #1e3336;
+  --color-text-secondary: #556d70;
+  --color-text-tertiary: #607679;
+  --color-border: #dce7e5;
+  --color-danger: #b03b36;
+  --color-danger-rgb: 176, 59, 54;
+  --hs-rare-ink: #8f6016;
+  --hs-tone: color-mix(in srgb, var(--color-brand) 7%, var(--color-card));
+  --hs-line: color-mix(in srgb, var(--color-brand) 9%, var(--color-border));
+  --hs-grain: linear-gradient(transparent, transparent);
+  --hs-wood: linear-gradient(100deg, var(--hs-tone), var(--color-card));
+  --hs-paper: var(--color-card);
+  --hs-inset: none;
+  --hs-lift: 0 3px 12px -8px rgba(25, 70, 68, 0.21);
+  --el-text-color-primary: var(--color-text);
+  --el-text-color-regular: var(--color-text);
+  --el-text-color-secondary: var(--color-text-secondary);
+  --el-border-color: var(--color-border);
+  --el-bg-color: var(--color-card);
+  --el-bg-color-overlay: var(--color-card);
+  --el-fill-color-blank: var(--color-card);
+  --el-color-primary: var(--color-brand);
+  --el-color-danger: var(--color-danger);
+  --gs-accent: var(--color-brand);
+  --gs-bg: var(--color-bg);
+  background: var(--gs-bg);
+  color: var(--color-text);
+}
+html.dark .page.game-shell.hs-shell {
+  --color-brand: #7bd7c1;
+  --color-brand-rgb: 123, 215, 193;
+  --color-brand-hover: #99e4d1;
+  --color-brand-text: #0b302d;
+  --color-bg: #112025;
+  --color-bg-2: #1d3239;
+  --color-card: #192a30;
+  --color-card-rgb: 25, 42, 48;
+  --color-card-2: #233a3f;
+  --color-text: #edf5f4;
+  --color-text-secondary: #adc3c6;
+  --color-text-tertiary: #98b2b5;
+  --color-border: #30464c;
+  --color-danger: #ff9c8b;
+  --color-danger-rgb: 255, 156, 139;
+  --hs-rare-ink: #eac484;
+  --hs-tone: color-mix(in srgb, var(--color-brand) 10%, var(--color-card));
+}
+html .game-shell.hs-shell .gs-title {
+  color: var(--color-text);
+  text-shadow: none;
+  background: none;
+  box-shadow: none;
+}
+html .game-shell.hs-shell .hs-now.current-work {
+  background: var(--color-card);
+  border-color: var(--color-border);
+}
+html .game-shell.hs-shell .hs-mini {
+  box-shadow: none;
+}
+html .game-shell.hs-shell .work-cards .hs-tile {
+  border-color: transparent;
+  box-shadow: none;
+  background: var(--color-card);
+  min-height: 60px;
+}
+html .game-shell.hs-shell .work-cards .hs-tile:is(:hover, :focus-visible, .is-chosen, .is-region) {
+  border-color: var(--gs-accent);
+  background: var(--hs-tone);
+}
+html .game-shell.hs-shell .work-cards .hs-tile.is-muted {
+  opacity: 1;
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-card) 52%, var(--color-bg));
+}
+html .game-shell.hs-shell .work-cards .is-muted :is(.work-mark, .gather-mark) {
+  opacity: 0.67;
+  filter: saturate(0.6);
+}
+html .game-shell.hs-shell .work-cards .is-muted strong {
+  color: var(--color-text-secondary);
+}
+html .game-shell.hs-shell .work-cards .hs-tile.is-muted:is(:hover, :focus-visible, .is-chosen) {
+  color: var(--color-text);
+  border-color: var(--gs-accent);
+}
 /* ===== 顶栏:HUD ===== */
 .hs-shell .gs-title {
   font-size: 17px;
@@ -64,6 +162,11 @@ html.dark .hs-shell {
   font-weight: 600;
   color: var(--color-text-secondary);
 }
+.hs-shell .hs-receipt-coin {
+  display: inline-block;
+  flex: none;
+}
+.hs-shell .hs-receipt-coin,
 .hs-shell .hs-purse::before {
   content: '';
   width: 18px;
@@ -302,7 +405,6 @@ html.dark .hs-shell {
     var(--hs-inset),
     0 1px 3px rgba(var(--color-brand-rgb), 0.12);
 }
-.hs-shell .hs-region.is-blocked,
 .hs-shell .hs-quest.is-cooldown,
 .hs-shell .hs-shop-item.is-sold {
   opacity: 0.72;
@@ -933,7 +1035,6 @@ html .hs-shell .hs-upgrade-card,
 }
 
 /* ===== 正文可读性:卡片说明从「报表小字」抬一档 ===== */
-.hs-shell .hs-region-line,
 .hs-shell .hs-quest-line,
 .hs-shell .hs-craft-line,
 .hs-shell .hs-tool-desc,

@@ -63,6 +63,11 @@ import wildGear from '@/assets/games/homestead/wild-gear.webp'
 
 export const gearArt = new Map()
 
+// 同名奖励装改为图样制作后带有 R_ 前缀，继续使用原画格。
+export function gearArtwork(code) {
+  return gearArt.get(code) || (code?.startsWith('R_') ? gearArt.get(code.slice(2)) : undefined)
+}
+
 function registerSheet(sheet, rows, columns = 4, height = 4) {
   rows.forEach((row, y) => {
     row.forEach((code, x) => {

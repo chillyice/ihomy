@@ -4,7 +4,7 @@ export function itemRoutes(content) {
   function link(rows, side, kind, def, level) {
     for (const { item } of rows || []) {
       const list = routes[item]?.[side]
-      if (list && !list.some((entry) => entry.kind === kind && entry.def.code === def.code && entry.level === level)) {
+      if (list && !list.some((entry) => entry.kind === kind && entry.def?.code === def.code && entry.level === level)) {
         list.push({ kind, def, level })
       }
     }
@@ -13,6 +13,7 @@ export function itemRoutes(content) {
   const byAction = new Map(
     [...(content?.production?.compatibilityActions || []), ...(content?.actions || [])].map((row) => [row.code, row]),
   )
+  const discoveries = new Set()
   for (const listed of content?.actions || []) {
     const job = jobs.get(listed.code)
     if (job?.targets.length > 1) {
@@ -25,8 +26,29 @@ export function itemRoutes(content) {
     const action = listed
     link(action.yields, 'sources', 'action', action)
     link(action.rares, 'sources', 'rare', action)
+    // 同阶几种采集目标共享一个进度，精通工法各自累积。发现无法按配方定量备料。
+    for (const drop of action.discoveries || []) {
+      const key = drop.key || [action.skill, action.level, drop.item].join('/')
+      if (discoveries.has(key) || !routes[drop.item]) continue
+      discoveries.add(key)
+      routes[drop.item].sources.push({ kind: 'discovery', def: action, level: action.level, key })
+    }
     link(action.inputs, 'uses', 'action', action)
   }
+  // 技能精华:每一门技能的任意工作都按 ppm 掉精华,聚合成一个「来源」
+  for (const action of content?.actions || []) {
+    const essence = action.essence?.item
+    if (!essence || !action.skill) continue
+    const list = routes[essence]?.sources
+    if (!list) continue
+    let row = list.find((entry) => entry.kind === 'essence' && entry.skill === action.skill)
+    if (!row) {
+      row = { kind: 'essence', skill: action.skill, actions: [] }
+      list.push(row)
+    }
+    row.actions.push(action)
+  }
+
   // 怪物单独下发(不绑技能),图鉴按码合并后仍能取到战斗与掉落
   const actions = new Map([...(content?.actions || []), ...(content?.monsters || [])].map((action) => [action.code, action]))
   for (const dungeon of content?.dungeons || []) {
@@ -35,6 +57,8 @@ export function itemRoutes(content) {
       if (!action?.battle) continue
       const encounter = {
         code: dungeon.code + '/' + monster,
+        map: dungeon.code,
+        monster,
         name: dungeon.name + ' · ' + action.battle.name,
         nameEn: dungeon.nameEn + ' · ' + action.battle.nameEn,
       }
@@ -86,6 +110,71 @@ export function itemRoutes(content) {
   return routes
 }
 
+/** 旧掉落装备只用于兼容存档。它的新版图样由来源码关联，不能把它当作仍在直接掉落。 */
+export function equipmentSources(gear, definitions = []) {
+  const links = []
+  const pattern = gear.source === 'DROP' ? definitions.find((row) => row.blueprintSource === 'REWARD:' + gear.code) : gear
+  if (pattern?.blueprintCode && pattern.blueprintSource !== 'BASIC') {
+    links.push({
+      key: pattern.blueprintType === 'MERGE' ? 'remake.merge' : 'remake.viewPattern',
+      target: { type: 'blueprint', code: pattern.blueprintCode },
+    })
+  }
+  if (gear.craft && gear.craftSkill && gear.source !== 'MERGE') {
+    links.push({ key: 'guide.craft', target: guideTarget({ kind: 'craft', def: gear }) })
+  } else if (gear.source === 'TASK') {
+    links.push({ key: 'guide.quest', target: guideTarget({ kind: 'quest' }) })
+  }
+  return links
+}
+
+/** 图样的获取方式。按原图册保留野外地图和手札章节目标。 */
+export function patternRoutes(entry, content) {
+  const source = entry?.source
+  if (!source || source === 'BASIC') return []
+  if (source === 'TRAIL') {
+    const [, skill, part] = entry.output.split('_')
+    return [{ label: 'tabTrail', type: 'trail', skill, tab: 'book', step: ['A', 'B', 'PAIR'].indexOf(part) + 1 }]
+  }
+  if (source === 'WILD') {
+    const id = Number(entry.output.split('_').at(-1))
+    const map = Math.floor(id / 4)
+    // 未完成合并图样时，先让玩家补另一条支路。
+    const enemy = id % 4 === 3 && !entry.unlocked ? undefined : id % 4 < 2 ? id : id % 4 === 2 ? id + 1 : id - 1
+    return [{ label: 'tabWild', type: 'wild', map, enemy }]
+  }
+  const fight = { label: 'tabDungeon', type: 'pane', code: 'DUNGEON' }
+  const trip = { label: 'tabExplore', type: 'pane', code: 'EXPLORE' }
+  if (source.startsWith('REWARD:')) {
+    const original = source.slice('REWARD:'.length)
+    const routes = []
+    const match = (content?.dungeons || []).find((map) => map.tier >= entry.rewardTier && content.findRates?.clear?.[map.code])
+    if (match) routes.push({ ...fight, map: match.code, monster: match.boss, region: match })
+    for (const area of content?.regions || []) {
+      if (area.gearPool?.includes(original)) routes.push({ ...trip, focus: area.code, region: area })
+    }
+    for (const box of content?.shops || []) {
+      if (box.kind === 'CHEST' && box.patternPpm > 0 && box.gearRolls > 0)
+        routes.push({ label: 'tabShop', type: 'pane', code: 'SHOP', focus: box.code, box })
+    }
+    return routes
+  }
+  if (source === 'QUEST' || source === 'TASK_BRACER') return [{ label: 'tabQuest', type: 'pane', code: 'QUEST' }]
+  if (source === 'BATTLE' || source === 'BATTLE_CHALLENGE') return [{ ...fight, monster: 'HUNT_BOSS_4' }]
+  if (source === 'EXPEDITION' || source === 'SURVEY') return [trip]
+  return []
+}
+
+/** 书籍抽选只展示服务器公布的池概率，不能把它写成某本书的掉率。 */
+export function skillBookPools(content) {
+  const rates = content?.findRates
+  const boxes = (content?.shops || []).filter((row) => row.kind === 'CHEST' && row.bookPpm > 0)
+  return {
+    battle: rates?.book && rates.bossBook ? { normal: rates.book / 10000, boss: rates.bossBook / 10000 } : null,
+    chests: boxes.map((row) => ({ code: row.code, name: row.name, nameEn: row.nameEn, percent: row.bookPpm / 10000 })),
+  }
+}
+
 /**
  * 图鉴里「来源 / 用途」这一行该跳到哪:技能进工作页的对应技能,其余进对应页签。
  * 没有对应功能的返回 null,页面只展示文字不渲染跳转。
@@ -94,25 +183,31 @@ export function guideTarget(entry) {
   if (!entry) return null
   const skill = (code) => (code ? { type: 'skill', code } : null)
   const pane = (code) => ({ type: 'pane', code })
+  const focus = (code) => (entry.def?.code ? { ...pane(code), focus: entry.def.code } : pane(code))
   switch (entry.kind) {
+    case 'essence':
+      return skill(entry.skill)
     case 'action':
     case 'rare':
-      if (entry.def?.skill && entry.def.code?.startsWith('G2_')) return { type: 'skill', code: entry.def.skill, action: entry.def.code }
+    case 'discovery':
+      if (entry.def?.skill && entry.def.code && !entry.def.battle) return { type: 'skill', code: entry.def.skill, action: entry.def.code }
       return skill(entry.def?.skill)
     case 'craft':
     case 'tool':
+      if (entry.def?.craftSkill && entry.def.code) return { type: 'skill', code: entry.def.craftSkill, output: entry.def.code }
       return skill(entry.def?.craftSkill)
     case 'building':
-      return pane('YARD')
+      return focus('YARD')
     case 'region':
-      return pane('EXPLORE')
+      return focus('EXPLORE')
     case 'shop':
-      return pane('SHOP')
+      return focus('SHOP')
     case 'dungeon':
+      return entry.def?.monster ? { ...pane('DUNGEON'), map: entry.def.map, monster: entry.def.monster } : pane('DUNGEON')
     case 'battle':
       return pane('DUNGEON')
     case 'research':
-      return pane('WORK')
+      return pane('RESEARCH')
     case 'enhance':
     case 'reroll':
     case 'refine':

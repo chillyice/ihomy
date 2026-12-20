@@ -6,28 +6,35 @@
           <h2 class="hs-doll-title">{{ $t('games.homestead.hands.title') }}</h2>
           <button type="button" class="hs-mini" @click="openSheet">{{ $t('games.homestead.gear.statsOpen') }}</button>
         </header>
-        <div class="hs-loadout-preview">
+        <div class="hs-loadout-preview" :class="{ 'is-trying': trialPiece }">
           <div class="hs-loadout-character">
             <CharacterEditor />
             <HomesteadCharacter :tiles="previewTiles" />
           </div>
           <section v-if="trialPiece" ref="trialPanel" class="hs-trial-panel" tabindex="-1" :aria-label="$t('games.homestead.gear.tryOn')">
-            <b>{{ $t('games.homestead.gear.tryOn') }} · {{ trialPiece.name }}</b>
+            <b>{{ $t('games.homestead.gear.tryOn') }} · {{ gearLabel(trialPiece) }}</b>
             <select v-if="trialSlots.length > 1" v-model="trialSlot" :aria-label="$t('games.homestead.gear.trialSlot')">
               <option v-for="slot in trialSlots" :key="slot" :value="slot">{{ slotName(slot) }}</option>
             </select>
             <span>{{
               $t('games.homestead.gear.trialAgainst', {
                 slot: slotName(trialSlot),
-                item: trialCurrent?.name || trialTile?.tool?.name || $t('games.homestead.slotEmpty'),
+                item: gearLabel(trialCurrent) || trialTile?.tool?.name || $t('games.homestead.slotEmpty'),
               })
             }}</span>
-            <div aria-live="polite">
-              <b>{{ $t('games.homestead.gear.powerShort', { n: signed(trialPiece.power - (trialCurrent?.power || 0)) }) }}</b>
-              <div v-for="stat in trialChanges" :key="stat.id">{{ $t(statKey(stat.id)) }} {{ stat.text }}</div>
-            </div>
+            <span v-if="trialPiece.workText" class="gear-work">{{ trialPiece.workText }}</span>
+            <span v-if="wearRequirement(trialPiece)" class="hs-short" role="status">{{ wearRequirement(trialPiece) }}</span>
             <div class="hs-filter">
               <button
+                v-if="trialPiece.bandOk === false"
+                type="button"
+                class="hs-mini is-main"
+                @click="emit('study', trialPiece, trialSlot)"
+              >
+                {{ $t('games.homestead.compareGear.study', { tier: trialPiece.band }) }} ↗
+              </button>
+              <button
+                v-if="trialPiece.bandOk && trialPiece.levelOk"
                 type="button"
                 class="hs-mini"
                 :disabled="busy || !trialPiece.canWear || !trialSlots.includes(trialSlot)"
@@ -92,9 +99,19 @@
           <b>{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
           <span v-for="stat in attributeSummary" :key="stat.id" class="hs-power-chip">
             <small>{{ stat.label }}</small
-            ><b>{{ stat.text }}</b>
+            ><b>+{{ stat.text }}</b>
           </span>
         </div>
+        <GearComparison
+          v-if="trialPiece"
+          :candidate="trialPiece"
+          :current="trialCurrent"
+          :slot-code="trialSlot"
+          :tool="trialTile?.tool"
+          :skills="skills"
+          :sets="setRows"
+          :outfit="outfitKey"
+        />
         <div class="hs-auto">
           <span class="hs-auto-label">{{ $t('games.homestead.gear.autoLabel') }}</span>
           <button
@@ -104,7 +121,7 @@
             class="hs-mini"
             :disabled="busy"
             :title="$t('games.homestead.gear.autoHint.' + focus)"
-            @click="autoWear(focus)"
+            @click="autoFocus = focus"
           >
             {{ $t('games.homestead.gear.auto.' + focus) }}
           </button>
@@ -123,7 +140,11 @@
                 · {{ $t('games.homestead.gear.enhanceLevel', { n: selectedWorn.enhance, max: selectedWorn.max }) }}</template
               >
             </p>
-            <p v-if="selectedWorn.affixText" class="hs-inst-affix">{{ selectedWorn.affixText }}</p>
+            <p v-if="selectedWorn.auxName" class="hs-inst-attrs">
+              {{ t('games.homestead.remake.currentMaterial', { item: selectedWorn.auxName }) }}
+            </p>
+            <p v-if="selectedWorn.workText" class="hs-inst-affix gear-work">{{ selectedWorn.workText }}</p>
+            <p v-if="selectedWorn.combatAffixText && !selectedWorn.attrsText" class="hs-inst-affix">{{ selectedWorn.combatAffixText }}</p>
             <p v-if="isHandSlot && selectedTile?.attackType">
               {{ $t('games.homestead.attackTypes.' + selectedTile.attackType) }}
               <template v-if="handActive"> · {{ $t('games.homestead.hands.selected') }}</template>
@@ -194,7 +215,7 @@
           </template>
           <template v-if="candidates.length">
             <h4 class="hs-doll-detail-title">{{ $t('games.homestead.gear.mine') }}</h4>
-            <div class="hs-filter">
+            <div class="hs-filter slot-candidates">
               <button
                 v-for="row in candidates"
                 :key="row.id"
@@ -203,7 +224,12 @@
                 :disabled="busy"
                 @click="startTrial(row, selectedSlot, $event)"
               >
-                <span>{{ row.name }} · +{{ row.enhance }} · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}</span>
+                <span
+                  >{{ gearLabel(row)
+                  }}<template v-if="row.power"> · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}</template></span
+                >
+                <small v-if="row.workText" class="gear-work">{{ row.workText }}</small>
+                <small v-if="wearRequirement(row)" class="hs-short">{{ wearRequirement(row) }}</small>
                 <small v-if="row.attrsText" class="hs-candidate-attrs">{{ row.attrsText }}</small>
               </button>
             </div>
@@ -272,6 +298,9 @@
                 <button type="button" class="hs-mini" :disabled="busy" @click="saveLoadout(row.index)">
                   {{ $t('games.homestead.gear.loadoutSave') }}
                 </button>
+                <button type="button" class="hs-mini" :disabled="busy || !row.pieces" @click="previewPreset = row.index">
+                  {{ $t('games.homestead.compareGear.comparePreset') }}
+                </button>
                 <button type="button" class="hs-mini is-main" :disabled="busy || !row.pieces" @click="applyLoadout(row.index)">
                   {{ $t('games.homestead.gear.loadoutApply') }}
                 </button>
@@ -319,8 +348,12 @@
         </section>
 
         <section v-else class="hs-gear-stock">
-          <header class="hs-gear-bar">
-            <small>{{ $t('games.homestead.gear.mineHint', { n: gearRows.length + ownedTools.length }) }}</small>
+          <header class="hs-gear-bar stock-filters" :class="{ 'has-material': materialOptions.length }">
+            <select v-model="gearUse" :aria-label="$t('games.homestead.remake.gearUse')">
+              <option v-for="value in ['ALL', 'LIFE', 'COMBAT', 'BOTH']" :key="value" :value="value">
+                {{ $t('games.homestead.remake.gearUses.' + value) }}
+              </option>
+            </select>
             <select
               :value="filterFamily"
               :aria-label="$t('games.homestead.gear.all')"
@@ -345,22 +378,28 @@
               <option v-for="option in materialOptions" :key="option.code" :value="option.code">{{ option.name }}</option>
             </select>
           </header>
-          <p v-if="sellTotal?.count" class="hs-stock-value" :title="$t('games.homestead.gear.sellTotalHint')">
-            {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
-          </p>
+          <div class="stock-count">
+            <small>{{ $t('games.homestead.gear.mineHint', { n: stockPieces.length + stockTools.length }) }}</small>
+            <button type="button" class="hs-mini" v-if="hasFilters" @click="resetFilters">
+              {{ $t('games.homestead.compareGear.reset') }}
+            </button>
+            <p v-if="sellTotal?.count && !hasFilters" class="hs-stock-value" :title="$t('games.homestead.gear.sellTotalHint')">
+              {{ $t('games.homestead.gear.sellTotal', { n: sellTotal.count, coins: compact(sellTotal.coins) }) }}
+            </p>
+          </div>
           <!-- 工具也是装备:和武器、各部位装备同在一张清单里,按穿戴槽分组 -->
-          <p v-if="!inventoryGroups.length && (materialPick !== 'ALL' || !ownedTools.length)" class="hs-empty">
-            {{ $t(materialPick !== 'ALL' ? 'games.homestead.gear.materialEmpty' : 'games.homestead.gear.mineEmpty') }}
+          <p v-if="!inventoryGroups.length && !stockTools.length" class="hs-empty">
+            {{ $t(hasFilters ? 'games.homestead.compareGear.empty' : 'games.homestead.gear.mineEmpty') }}
           </p>
           <div v-else class="hs-stock-groups">
-            <section v-if="ownedTools.length && materialPick === 'ALL'">
+            <section v-if="stockTools.length">
               <h4>
                 {{ $t('games.homestead.gear.tools') }}
-                <small>{{ ownedTools.length }}/{{ toolRows.length + offhandRows.length }}</small>
+                <small>{{ stockTools.length }}/{{ toolRows.length + offhandRows.length }}</small>
               </h4>
               <div class="hs-stock-grid">
                 <button
-                  v-for="tool in ownedTools"
+                  v-for="tool in stockTools"
                   :key="tool.code"
                   type="button"
                   class="hs-doll-slot is-filled"
@@ -384,7 +423,7 @@
               <h4>
                 {{ groupTitle(group, pieces) }} <small>{{ pieces.length }}</small>
               </h4>
-              <div class="hs-stock-grid">
+              <div class="hs-stock-grid hs-piece-grid">
                 <button
                   v-for="piece in pieces"
                   :key="piece.id"
@@ -392,6 +431,8 @@
                   class="hs-doll-slot is-filled"
                   :aria-haspopup="availableTrialSlots(piece).length ? undefined : 'dialog'"
                   :title="pieceTitle(piece)"
+                  :aria-label="pieceTitle(piece)"
+                  :aria-pressed="piece.id === trialPiece?.id"
                   @click="startTrial(piece, '', $event)"
                 >
                   <b v-if="piece.carryTier" class="hs-doll-level">T{{ piece.carryTier }}</b>
@@ -404,6 +445,7 @@
                   >
                   <GearIcon class="hs-doll-icon" :code="piece.code" :fallback="inventoryIcon(piece)" />
                   <span class="hs-stock-name hs-doll-name" :class="'is-' + piece.quality.toLowerCase()">{{ piece.name }}</span>
+                  <small class="gear-badge" :class="{ 'is-busy': piece.pending || piece.reservedForMerge }">{{ stockBadge(piece) }}</small>
                 </button>
               </div>
             </section>
@@ -477,15 +519,17 @@
     :title="inspected?.name || $t('games.homestead.gear.mine')"
     @update:model-value="closeInspection"
   >
-    <article v-if="inspected" class="hs-inst" :class="'is-' + inspected.quality.toLowerCase()">
-      <header class="hs-inst-head">
-        <b class="hs-inst-name"><GearIcon :code="inspected.code" :fallback="inventoryIcon(inspected)" /> {{ inspected.name }}</b>
+    <template #header="{ titleId }">
+      <header v-if="inspected" class="hs-inst-head item-identity">
+        <GearIcon :code="inspected.code" :fallback="inventoryIcon(inspected)" />
+        <b :id="titleId" class="hs-inst-name">{{ inspected.name }}</b>
         <span class="hs-q" :class="'is-' + inspected.quality.toLowerCase()">{{ inspected.qualityText }}</span>
         <b v-if="!inspected.bagTiers" class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
       </header>
+    </template>
+    <article v-if="inspected" class="hs-inst" :class="'is-' + inspected.quality.toLowerCase()">
       <p class="hs-inst-meta">
-        {{ inspected.slotName
-        }}<template v-if="inspected.family !== 'BOX' && inspected.family !== 'SKIN'"> · {{ slotRule(inspected) }}</template>
+        {{ inspected.slotName }}
         <template v-if="!inspected.bagTiers">
           ·
           {{
@@ -497,17 +541,23 @@
         <template v-if="inspected.wornText"> · {{ inspected.wornText }}</template>
         <template v-if="inspected.wornSlot"> · {{ $t('games.homestead.gear.wornIn', { slot: slotName(inspected.wornSlot) }) }}</template>
       </p>
-      <p v-if="inspected.pending" role="status">{{ inspected.pending }}</p>
-      <p v-if="inspected.bandOk === false">
-        {{ $t('games.homestead.workshop.bandGate', { n: inspected.band, name: bandName(inspected.band) }) }}
-      </p>
-      <p v-if="inspected.affixText" class="hs-inst-affix">{{ inspected.affixText }}</p>
+      <p v-if="inspected.pending" role="status">{{ upgradeTime }}</p>
+      <p v-if="!inspected.wornSlot && wearRequirement(inspected)" class="hs-short" role="status">{{ wearRequirement(inspected) }}</p>
+      <button
+        v-if="!inspected.wornSlot && inspected.bandOk === false"
+        type="button"
+        class="hs-mini"
+        @click="emit('study', inspected, trialSlot)"
+      >
+        {{ $t('games.homestead.compareGear.study', { tier: inspected.band }) }} ↗
+      </button>
+      <p v-if="inspected.baseWorkText" class="hs-inst-affix gear-work">{{ inspected.baseWorkText }}</p>
+      <p v-if="inspected.combatAffixText && !inspected.attrsText" class="hs-inst-affix">{{ inspected.combatAffixText }}</p>
       <p v-if="inspected.attrsText" class="hs-inst-attrs">{{ inspected.attrsText }}</p>
       <p v-if="inspected.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: inspected.setName }) }}</p>
       <p v-if="inspected.materialName" class="hs-inst-set">
         {{ $t('games.homestead.codex.gearMaterial', { material: inspected.materialName }) }}
       </p>
-      <p v-if="inspected.reservedForMerge" class="hs-short" role="status">{{ $t('games.homestead.remake.reserved') }}</p>
       <div v-if="Object.keys(activeCraftSelections(inspected.craftSpec)).length" class="hs-recipe-line">
         <button
           v-for="(code, slot) in activeCraftSelections(inspected.craftSpec)"
@@ -519,7 +569,6 @@
           {{ $t('games.homestead.remake.' + slot) }} · {{ itemName(code) }}
         </button>
       </div>
-      <p v-if="!inspected.craftSpec?.stance && selectedMaterial(inspected.craftSpec)">{{ $t('games.homestead.remake.recraftHint') }}</p>
       <div v-if="inspected.craftSpec?.stance" class="hs-recipe-line">
         <span>{{ $t('games.homestead.remake.stance') }}</span>
         <button
@@ -536,7 +585,7 @@
           <span v-if="craftedEffectText(values)"> · {{ craftedEffectText(values) }}</span>
         </button>
       </div>
-      <p v-else-if="craftedEffectText(inspected.craftSpec)" class="hs-inst-attrs">{{ craftedEffectText(inspected.craftSpec) }}</p>
+      <p v-else-if="craftExtras" class="hs-inst-attrs">{{ craftExtras }}</p>
       <!-- 宝石槽:四阶起开口,空槽点开挑宝石(超阶不列),已镶的点一下取下 -->
       <div v-if="inspected.gemSlots" class="hs-gems">
         <span class="hs-gems-label">{{ $t('games.homestead.gem.slotTitle', { n: inspected.gemMaxTier }) }}</span>
@@ -582,7 +631,6 @@
         </button>
       </div>
       <p v-if="inspected.canReroll" class="hs-inst-cost">{{ rerollCostText }}</p>
-      <p v-else-if="inspected.rerollHint" class="hs-inst-cost">{{ inspected.rerollHint }}</p>
       <p v-if="inspected.canRefine" class="hs-inst-cost">{{ inspected.refineCostText }}</p>
       <CarryTiers v-if="inspected.bagTiers?.length" :tiers="inspected.bagTiers" :family="inspected.family" :instance="inspected" />
       <p v-if="inspected.ascendTier && inspected.wornSlot">{{ $t('games.homestead.carry.removeForUpgrade') }}</p>
@@ -647,10 +695,11 @@
         </button>
         <span v-if="inspected.twoHanded">{{ $t('games.homestead.hands.two') }}</span>
         <button
-          v-if="!inspected.bagTiers"
+          v-if="inspected.rerollable"
           type="button"
           class="hs-mini"
           :disabled="busy || !inspected.canReroll"
+          :title="rerollCostText"
           @click="rerollGear(inspected)"
         >
           {{ $t('games.homestead.gear.reroll') }}
@@ -677,7 +726,14 @@
           type="button"
           class="hs-mini is-danger"
           :disabled="busy || !!inspected.wornSlot || inspected.locked || !!inspected.pending || inspected.reservedForMerge"
-          :title="inspected.sellPrice > 0 ? $t('games.homestead.gear.sellPreview', { n: compact(inspected.sellPrice) }) : ''"
+          :title="
+            inspected.sellPrice > 0
+              ? $t(inspected.sellRollBp ? 'games.homestead.gear.sellRoll' : 'games.homestead.gear.sellPreview', {
+                  n: inspected.sellPrice.toLocaleString(),
+                  p: inspected.sellRollBp / 100,
+                })
+              : ''
+          "
           @click="sellGear(inspected)"
         >
           {{ $t('games.homestead.gear.sell') }}
@@ -697,29 +753,53 @@
           :disabled="busy || queueFull || !!inspected.wornSlot || inspected.locked || !!inspected.pending || inspected.reservedForMerge"
           @click="dismantleGear(inspected, true)"
         >
-          {{ $t('games.homestead.queue.add') }}
+          {{ $t('games.homestead.gear.queueSalvage') }}
         </button>
       </div>
       <!-- 升品:挑两件同部位同品质的垫子,花费由内容表下发 -->
       <div v-if="ascendPanel === inspected.id" class="hs-ascend">
         <p class="hs-ascend-cost">{{ ascendCostText }}</p>
-        <button
-          v-for="m in inspected.ascendCost?.materials || []"
-          :key="m.item"
-          type="button"
-          class="hs-mini"
-          @click="$emit('inspect', m.item)"
-        >
-          {{ itemName(m.item) }} ×{{ m.qty }}
-        </button>
+        <div class="hs-recipe-line">
+          <button
+            type="button"
+            class="hs-mini"
+            v-for="m in inspected.ascendCost?.materials || []"
+            :key="m.item"
+            :class="{ 'hs-short': (inventory[m.item] || 0) < m.qty }"
+            @click="$emit('supply', m.item, upgradeGoal('ascend'))"
+          >
+            {{ itemName(m.item) }} {{ inventory[m.item] || 0 }}/{{ m.qty }} ↗
+          </button>
+        </div>
         <p v-if="inspected.ascendLack" class="hs-short">{{ $t('games.homestead.costLack', { list: inspected.ascendLack }) }}</p>
         <p v-if="inspected.ascendMaterials === 0">{{ $t('games.homestead.enhance.ascendTaskHint') }}</p>
         <template v-else>
-          <p>{{ $t('games.homestead.enhance.ascendHint') }}</p>
-          <p v-if="!ascendPads.length" class="hs-empty">{{ $t('games.homestead.enhance.ascendNone') }}</p>
-          <div v-else class="hs-ascend-list">
+          <p>
+            {{
+              $t('games.homestead.compareGear.chosenPads', {
+                n: ascendPick.length,
+                need: inspected.ascendMaterials,
+                have: ascendPads.length,
+              })
+            }}
+          </p>
+          <p v-if="padsShort" class="hs-empty">
+            {{ $t('games.homestead.compareGear.padCriteria', { slot: inspected.slotName, quality: inspected.qualityText }) }}
+          </p>
+          <button type="button" class="hs-mini" v-if="pendingPads" @click="$emit('scheduled')">
+            {{ $t('games.homestead.compareGear.pendingPads', { n: pendingPads }) }} ↗
+          </button>
+          <button
+            type="button"
+            class="hs-mini"
+            v-if="padsToMake && inspected.canCraftPad"
+            @click="$emit('craft-pad', inspected, padsToMake, upgradeGoal('ascend'))"
+          >
+            {{ $t('games.homestead.compareGear.craftPads', { n: padsToMake, name: inspected.name }) }} ↗
+          </button>
+          <div v-if="ascendPads.length" class="hs-ascend-list">
             <button
-              v-for="pad in ascendPads"
+              v-for="(pad, i) in ascendPads"
               :key="pad.id"
               type="button"
               class="hs-filter-chip"
@@ -727,7 +807,7 @@
               :aria-pressed="ascendPick.includes(pad.id)"
               @click="togglePad(pad.id)"
             >
-              {{ pad.name }} · {{ pad.carryTier ? 'T' + pad.carryTier : '+' + pad.enhance }}
+              {{ i + 1 }}. {{ upgradeLabel(pad) }}
             </button>
           </div>
         </template>
@@ -753,21 +833,24 @@
         <p class="hs-ascend-cost">
           {{ $t('games.homestead.costCoins', { coins: compact(inspected.mergeCost?.coins || 0) }) }}
         </p>
-        <button
-          v-for="m in inspected.mergeCost?.materials || []"
-          :key="m.item"
-          type="button"
-          class="hs-mini"
-          @click="$emit('inspect', m.item)"
-        >
-          {{ itemName(m.item) }} ×{{ m.qty }}
-        </button>
+        <div class="hs-recipe-line">
+          <button
+            type="button"
+            class="hs-mini"
+            v-for="m in inspected.mergeCost?.materials || []"
+            :key="m.item"
+            :class="{ 'hs-short': (inventory[m.item] || 0) < m.qty }"
+            @click="$emit('supply', m.item, upgradeGoal('merge'))"
+          >
+            {{ itemName(m.item) }} {{ inventory[m.item] || 0 }}/{{ m.qty }} ↗
+          </button>
+        </div>
         <p v-if="inspected.mergeLack" class="hs-short">{{ $t('games.homestead.costLack', { list: inspected.mergeLack }) }}</p>
         <p>{{ $t('games.homestead.merge.hint') }}</p>
         <p v-if="!mergePartners.length" class="hs-empty">{{ $t('games.homestead.merge.none') }}</p>
         <div v-else class="hs-ascend-list">
           <button
-            v-for="partner in mergePartners"
+            v-for="(partner, i) in mergePartners"
             :key="partner.id"
             type="button"
             class="hs-filter-chip"
@@ -775,7 +858,7 @@
             :aria-pressed="mergePick === partner.id"
             @click="toggleMergePartner && toggleMergePartner(partner.id)"
           >
-            {{ partner.name }} · {{ partner.qualityText }} · +{{ partner.enhance }}
+            {{ i + 1 }}. {{ upgradeLabel(partner) }}
           </button>
         </div>
         <div class="hs-ascend-acts">
@@ -794,11 +877,27 @@
       </div>
     </article>
   </ActionDialog>
+  <GearSuggestion
+    v-model="autoFocus"
+    v-model:preset="previewPreset"
+    :apply-preset="applyLoadout"
+    :skills="skills"
+    :work-skill="workSkill"
+    :outfit="outfitKey"
+    :pieces="gearInstRows"
+    :tools="ownedTools"
+    :slot-name="slotName"
+    :sets="setRows"
+    :busy="busy"
+    :apply="autoWear"
+    @applied="endTrial"
+  />
   <GearStatSheet
     v-model:open="statsOpen"
     v-model:skill="statsSkill"
     :loading="statsLoading"
     :sheet="statSheet"
+    :providers="bonusProviderNames"
     :skills="skills"
     :buff-rows="buffRows"
     :set-rows="setRows"
@@ -810,11 +909,14 @@
 <script setup>
 // 装备页:纸娃娃 14 格、选中格详情、随身行囊、
 // 1–50 套换装预设(可绑技能自动换装)、套装(含加冕)、筛选与实例强化/洗练/分解。
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CarryDock from '@/components/games/CarryDock.vue'
 import CarryTiers from './CarryTiers.vue'
 import GearStatSheet from './GearStatSheet.vue'
+import GearSuggestion from './GearSuggestion.vue'
+import GearComparison from './GearComparison.vue'
+import { matchesGearUse } from '@/utils/games/homesteadComparison'
 import GearIcon from './GearIcon.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
@@ -822,11 +924,11 @@ import CharacterEditor from './CharacterEditor.vue'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import ActionDialog from './ActionDialog.vue'
 import { DOLL_CARRY, DOLL_SLOTS, groupGearBySlot, offhandIcon } from '@/utils/games/homesteadDoll'
-import { COMBAT_STATS, percentText, statKey, statValueText } from '@/utils/games/homesteadStats'
-import { formatGearEffect, slotFamily } from '@/utils/games/homestead'
-import { selectedMaterial } from './craftMaterials'
+import { slotFamily } from '@/utils/games/homestead'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
+import { selectedMaterial, craftEffectLines } from './craftMaterials'
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
 const bandName = (tier) => {
   const key = 'games.homestead.workshop.gearBand.T' + tier
@@ -835,10 +937,18 @@ const bandName = (tier) => {
 
 const props = defineProps({
   initialSlot: String,
+  initialTrial: Object,
+  workSkill: String,
+  workAction: String,
   itemName: { type: Function, required: true },
   attributeSummary: { type: Array, default: () => [] },
   AUTO_FOCUS: { type: Array, default: () => [] },
   applyLoadout: Function,
+  inventory: { type: Object, default: () => ({}) },
+  upgradeLabel: { type: Function, required: true },
+  nowMs: Number,
+  durationText: Function,
+  bonusProviderNames: { type: Object, default: () => ({}) },
   ascendCostText: String,
   ascendPads: { type: Array, default: () => [] },
   ascendPanel: Number,
@@ -862,6 +972,7 @@ const props = defineProps({
   dismantleGear: Function,
   /** 队列满了:「加入队列」按不动 */
   queueFull: Boolean,
+  queueRows: { type: Array, default: () => [] },
   filterFamily: { type: String, default: 'ALL' },
   filterSchool: { type: String, default: 'ALL' },
   gearFamilies: { type: Array, default: () => [] },
@@ -916,25 +1027,20 @@ const props = defineProps({
 const emit = defineEmits([
   'update:filterFamily',
   'update:filterSchool',
+  'supply',
+  'craft-pad',
+  'scheduled',
   'update:ascendPanel',
   'update:mergePanel',
   'inspect',
   'enhance',
   'trail',
+  'study',
 ])
 const wornTrail = computed(() => /^TRAIL_([A-Z]+)_(?:A|B|PAIR)$/.exec(selectedWorn.value?.code || '')?.[1])
 
 function craftedEffectText(spec) {
-  if (!spec) return ''
-  const stats = Object.entries(spec.stats || {}).map(([kind, value]) => t(statKey(kind)) + ' +' + statValueText(kind, value))
-  const effects = (spec.effects || []).map((effect) => {
-    if (effect.kind === 'WEAR_GUARD') return t('games.homestead.buffKind.WEAR_GUARD') + ' −' + percentText(effect.bp)
-    const phase = effect.target?.match(/_(PREP|MIX|MATURE|FINISH)$/)?.[1]
-    return phase
-      ? formatGearEffect(effect, t, te, () => t('games.homestead.remake.phases.' + phase))
-      : formatGearEffect({ ...effect, target: 'ACTION' }, t, te, () => '')
-  })
-  return [...stats, ...effects].filter(Boolean).join(' · ')
+  return craftEffectLines(spec, t, te).join(' · ')
 }
 
 function activeCraftSelections(spec) {
@@ -953,8 +1059,29 @@ const materialOptions = computed(() => {
     .map(([code, name]) => ({ code, name }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
 })
-const inventoryGroups = computed(() =>
-  groupGearBySlot(materialPick.value === 'ALL' ? props.gearRows : props.gearRows.filter((row) => row.material === materialPick.value)),
+const gearUse = ref('ALL')
+const hasFilters = computed(
+  () => gearUse.value !== 'ALL' || materialPick.value !== 'ALL' || props.filterFamily !== 'ALL' || props.filterSchool !== 'ALL',
+)
+function resetFilters() {
+  gearUse.value = 'ALL'
+  materialPick.value = 'ALL'
+  emit('update:filterFamily', 'ALL')
+  emit('update:filterSchool', 'ALL')
+}
+const stockPieces = computed(() =>
+  props.gearRows.filter(
+    (row) => (materialPick.value === 'ALL' || row.material === materialPick.value) && matchesGearUse(row, gearUse.value),
+  ),
+)
+const inventoryGroups = computed(() => groupGearBySlot(stockPieces.value))
+const stockTools = computed(() =>
+  ['COMBAT', 'BOTH'].includes(gearUse.value) ||
+  materialPick.value !== 'ALL' ||
+  props.filterSchool !== 'ALL' ||
+  !['WEAPON', 'ALL'].includes(props.filterFamily)
+    ? []
+    : ownedTools.value,
 )
 const selectedSlot = ref(props.initialSlot || '')
 const panel = ref('mine')
@@ -964,6 +1091,42 @@ const inspectId = ref(0)
 const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))
 const openBag = computed(() => bagTiles.value.find((bag) => bag.bag === bagCode.value))
 const inspected = computed(() => props.gearInstRows.find((piece) => piece.id === inspectId.value))
+const craftExtras = computed(() => craftEffectLines(inspected.value?.craftSpec, t, te, inspected.value?.stats).join(' · '))
+const upgradeTime = computed(() => {
+  const row = inspected.value
+  if (!row?.ascendFinish || !props.nowMs || !props.durationText) return row?.pending
+  const remaining = row.ascendFinish - props.nowMs
+  return [
+    remaining > 0
+      ? t('games.homestead.compareGear.upgradeTime', { time: props.durationText(remaining) })
+      : t('games.homestead.compareGear.finishing'),
+    t('games.homestead.yard.finishAt', { date: new Date(row.ascendFinish).toLocaleString(locale.value) }),
+  ].join(' · ')
+})
+const padsShort = computed(() => Math.max(0, (inspected.value?.ascendMaterials || 0) - props.ascendPads.length))
+const pendingPads = computed(() =>
+  inspected.value?.canCraftPad && padsShort.value
+    ? props.queueRows
+        .filter((row) => row.serviceKind === 'GEAR' && row.serviceTarget === inspected.value.code && row.batchLimit)
+        .reduce((n, row) => n + Math.max(0, row.times - row.done), 0)
+    : 0,
+)
+const padsToMake = computed(() => Math.max(0, padsShort.value - pendingPads.value))
+function upgradeGoal(upgrade) {
+  const piece = inspected.value
+  const cost = upgrade === 'ascend' ? piece.ascendCost : piece.mergeCost
+  return supplyGoal(
+    'GEAR',
+    t('games.homestead.compareGear.' + (upgrade === 'ascend' ? 'backUpgrade' : 'backMerge'), { name: piece.name }),
+    cost?.materials || [],
+    {
+      id: piece.id,
+      upgrade,
+      pads: [...props.ascendPick],
+      partner: props.mergePick,
+    },
+  )
+}
 // 宝石挑选项:记录「哪件装备的第几个槽」正开着,再点一次或换装备即收
 const gemPick = ref({ id: 0, slot: -1 })
 const gemPickRow = computed(() => props.gearInstRows.find((piece) => piece.id === gemPick.value.id) || null)
@@ -1065,16 +1228,30 @@ const slotRule = (piece) =>
   t(piece.family === 'BOX' || piece.family === 'SKIN' ? 'games.homestead.gear.carryOnly' : 'games.homestead.gear.slotOnly', {
     slot: itemSlotName(piece),
   })
+function stockBadge(piece) {
+  if (piece.pending) return t('games.homestead.compareGear.upgrading')
+  if (piece.reservedForMerge) return t('games.homestead.compareGear.reserved')
+  if (piece.locked) return t('games.homestead.compareGear.locked')
+  if (piece.auxName) return piece.qualityText + ' · ' + piece.auxName
+  if (piece.workBadge && (piece.code.startsWith('WORK_') || !piece.power)) return piece.workBadge
+  return piece.bagTiers || !piece.power ? piece.qualityText : t('games.homestead.gear.powerShort', { n: piece.power })
+}
 const pieceTitle = (piece) =>
   [
     piece.name,
     piece.materialName,
     piece.qualityText,
+    piece.wornSlot && t('games.homestead.gear.wornIn', { slot: props.slotName(piece.wornSlot) }),
+    piece.enhance > 0 && '+' + piece.enhance,
+    piece.auxName,
+    (piece.locked || piece.pending) && stockBadge(piece),
     slotRule(piece),
     piece.carryTier ? 'T' + piece.carryTier : t('games.homestead.gear.powerShort', { n: piece.power }),
     // 说明里带具体属性与词缀,不用先点开详情才能判断这件装备值不值得用
+    piece.workText,
     piece.attrsText,
-    piece.affixText,
+    !piece.attrsText && piece.combatAffixText,
+    wearRequirement(piece),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -1090,7 +1267,7 @@ function takeOffTool() {
   props.unwearTool?.(selectedSlot.value)
 }
 watch(
-  () => props.ascendPanel,
+  () => props.ascendPanel || props.mergePanel,
   (id) => {
     if (id) {
       panel.value = 'mine'
@@ -1102,6 +1279,7 @@ watch(
 function closeInspection() {
   inspectId.value = 0
   if (props.ascendPanel) emit('update:ascendPanel', 0)
+  if (props.mergePanel) emit('update:mergePanel', 0)
 }
 function inspectBag(id) {
   bagCode.value = ''
@@ -1111,6 +1289,8 @@ const familyIcons = Object.fromEntries(DOLL_SLOTS.map((slot) => [slotFamily(slot
 // 食盒/水囊本身没有穿戴格图标,从行囊两槽借
 const carryIcons = Object.fromEntries(DOLL_CARRY.map((bag) => [bag.bag === 'FOOD' ? 'BOX' : 'SKIN', bag.icon]))
 const inventoryIcon = (piece) => carryIcons[piece.family] || weaponIcons[piece.attackType] || familyIcons[piece.family] || '🏅'
+const autoFocus = ref('')
+const previewPreset = ref(0)
 const statsOpen = ref(false)
 const statsSkill = ref('')
 
@@ -1154,8 +1334,10 @@ const tiles = computed(() =>
       name,
       item || (reserved && t('games.homestead.hands.occupied')) || (!tool && t('games.homestead.slotEmpty')),
       slot?.gear?.enhance > 0 && '+' + slot.gear.enhance,
+      inst?.auxName,
+      inst?.workText,
       inst?.attrsText,
-      inst?.affixText,
+      !inst?.attrsText && inst?.combatAffixText,
       tool?.name,
       tool?.enhance > 0 && '+' + tool.enhance,
       toolEffectOf(tool?.code),
@@ -1197,7 +1379,7 @@ const selectedWorn = computed(() => {
   return props.gearInstRows.find((row) => row.id === slot.gear.id) || null
 })
 
-/** 同部位候选:没穿、没有在途升品,按战力降序只亮前 8 件 */
+/** 同部位先列可穿的。生活装可能没有战力，不截断候选。 */
 const candidates = computed(() => {
   if (!selectedSlot.value || selectedTile.value?.reserved) return []
   const family = slotFamily(selectedSlot.value)
@@ -1207,8 +1389,7 @@ const candidates = computed(() => {
       (row) =>
         !row.twoHanded || (selectedSlot.value !== 'OFF_HAND' && !byCode.value.get('OFF_HAND')?.gear && !byCode.value.get('OFF_HAND')?.tool),
     )
-    .sort((a, b) => b.power - a.power || a.id - b.id)
-    .slice(0, 8)
+    .sort((a, b) => Number(b.canWear) - Number(a.canWear) || b.power - a.power || a.id - b.id)
 })
 
 function takeOff() {
@@ -1224,7 +1405,7 @@ const trialPanel = ref(null)
 let trialTrigger
 const trialPiece = computed(() => props.gearInstRows.find((row) => row.id === trialId.value && !row.wornSlot && !row.pending))
 function availableTrialSlots(piece) {
-  if (!piece || piece.wornSlot || piece.pending || piece.bagTiers) return []
+  if (!piece || piece.wornSlot || piece.pending || piece.reservedForMerge || piece.bagTiers) return []
   return tiles.value
     .filter(
       (tile) =>
@@ -1255,13 +1436,23 @@ const previewTiles = computed(() =>
           : tile,
       ),
 )
-const signed = (value) => (value > 0 ? '+' + value : String(value))
-const trialChanges = computed(() =>
-  COMBAT_STATS.flatMap(({ id }) => {
-    const change = (trialPiece.value?.stats?.[id] || 0) - (trialCurrent.value?.stats?.[id] || 0)
-    return change ? [{ id, text: (change > 0 ? '+' : '') + statValueText(id, change) }] : []
-  }),
+const gearLabel = (piece) =>
+  piece ? [piece.enhance ? '+' + piece.enhance : '', piece.name, piece.qualityText, piece.auxName].filter(Boolean).join(' ') : ''
+const outfitKey = computed(() =>
+  props.gearInstRows
+    .filter((g) => g.wornSlot)
+    .map((g) => [g.wornSlot, g.id, g.enhance, g.attrsText, g.workText, g.power].join('/'))
+    .concat(tiles.value.filter((tile) => tile.tool).map((tile) => [tile.code, tile.tool.code, tile.tool.tier, tile.tool.enhance].join('/')))
+    .join('|'),
 )
+function wearRequirement(piece) {
+  const reasons = []
+  if (piece.reservedForMerge) reasons.push(t('games.homestead.remake.reserved'))
+  if (piece.bandOk === false) reasons.push(t('games.homestead.workshop.bandGate', { n: piece.band, name: bandName(piece.band) }))
+  if (piece.levelOk === false) reasons.push(t('games.homestead.compareGear.level', { skill: piece.needSkill, n: piece.needLevel }))
+  if (piece.mainBlocked) reasons.push(t('games.homestead.compareGear.blockedMain'))
+  return reasons.join(' · ')
+}
 async function startTrial(piece, preferred, event) {
   const slots = availableTrialSlots(piece)
   if (!slots.length) {
@@ -1275,6 +1466,11 @@ async function startTrial(piece, preferred, event) {
   await nextTick()
   trialPanel.value?.focus()
 }
+onMounted(() => {
+  const choice = props.initialTrial
+  const piece = choice && props.gearInstRows.find((row) => row.id === choice.id && !row.pending && !row.wornSlot)
+  if (piece) startTrial(piece, choice.slot)
+})
 function endTrial() {
   trialId.value = 0
   nextTick(() => trialTrigger?.focus())
@@ -1296,7 +1492,145 @@ function openSheet() {
   statsOpen.value = true
   props.openGearStats?.(statsSkill.value)
 }
-watch(statsSkill, (skill) => {
+watch([statsSkill, () => props.workAction, outfitKey], ([skill]) => {
   if (statsOpen.value) props.openGearStats?.(skill)
 })
 </script>
+
+<style scoped>
+.item-identity {
+  align-items: center;
+  width: 100%;
+}
+.item-identity .hs-inst-name {
+  font-size: 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hs-ascend-list .hs-filter-chip,
+.hs-ascend .hs-mini {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.hs-ascend-list {
+  max-height: min(250px, 32vh);
+  overflow-y: auto;
+}
+
+.stock-filters.hs-gear-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
+}
+.stock-filters.has-material {
+  grid-template-columns: repeat(auto-fit, minmax(min(46%, 112px), 1fr));
+}
+.stock-filters.hs-gear-bar select {
+  max-width: 100%;
+  width: 100%;
+  min-height: 32px;
+  font-size: 13px;
+}
+.stock-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.stock-count small {
+  font-size: inherit;
+}
+.hs-auto .hs-mini {
+  min-height: 32px;
+}
+@media (max-width: 480px) {
+  .hs-auto {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hs-auto .hs-auto-label {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .hs-auto .hs-mini {
+    padding-inline: 1px;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.hs-loadout-preview.is-trying {
+  grid-template-columns: minmax(0, min(30%, 132px)) minmax(0, 1fr);
+}
+.hs-trial-panel {
+  outline-offset: 3px;
+}
+.gear-work {
+  color: var(--gs-accent);
+  font-weight: 550;
+}
+.slot-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.slot-candidates .is-candidate {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  white-space: normal;
+  text-align: start;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.slot-candidates small {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* 同名工装靠末尾的档次区分，背包保留第二行给型号。 */
+.hs-stock-grid .hs-stock-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.16;
+  text-overflow: clip;
+  max-height: 2.32em;
+}
+.hs-stock-grid .hs-doll-slot {
+  min-height: 68px;
+}
+.hs-piece-grid {
+  gap: 5px;
+}
+.hs-piece-grid .hs-doll-slot {
+  width: 72px;
+  flex: none;
+  min-height: 80px;
+  aspect-ratio: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 28px 1fr auto;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 3px;
+}
+.gear-badge {
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.gear-badge.is-busy {
+  color: var(--gs-accent);
+  font-weight: 600;
+}
+</style>

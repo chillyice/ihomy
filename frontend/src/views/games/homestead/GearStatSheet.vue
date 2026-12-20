@@ -18,6 +18,14 @@
 
     <p v-if="loading" class="gs-note" role="status">{{ $t('common.loading') }}</p>
     <template v-else-if="sheet">
+      <p v-if="sheet.reference" class="gs-note">
+        {{
+          $t('games.homestead.compareGear.' + (sheet.reference.active ? 'activeRef' : 'sampleRef'), {
+            name: pickName(sheet.reference, locale),
+            n: sheet.reference.level,
+          })
+        }}
+      </p>
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsCombat') }}</h3>
         <dl class="gs-rows">
@@ -51,13 +59,13 @@
 
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsSources') }}</h3>
-        <dl class="gs-rows">
-          <div v-for="row in sourceRows" :key="row.building || row.label">
+        <dl class="gs-rows gs-sources">
+          <div v-for="(row, i) in sourceRows" :key="row.id || row.building || row.label + i">
             <dt>{{ row.label }}</dt>
             <dd><PlaceArt v-if="row.building" :code="row.building" :size="18" /> {{ row.value }}</dd>
           </div>
         </dl>
-        <p v-if="!sourceRows.length" class="gs-note">{{ $t('games.homestead.gear.statsNoBuff') }}</p>
+        <p v-if="!sourceRows.length" class="gs-note">{{ $t('games.homestead.preparation.noBonuses') }}</p>
       </section>
     </template>
   </el-dialog>
@@ -69,6 +77,8 @@
 // 这里的「增益来源」只是把快照里能看明白的条目列出来(buff / 套装档位 / 副手 / 加冕 / 行囊 / 场地)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { workSourceRows } from '@/utils/games/homesteadComparison'
+import { pickName } from '@/utils/games/homestead'
 import { groupedStats, percentText, statKey } from '@/utils/games/homesteadStats.js'
 import PlaceArt from './PlaceArt.vue'
 
@@ -76,6 +86,7 @@ const props = defineProps({
   open: Boolean,
   loading: Boolean,
   sheet: Object,
+  providers: { type: Object, default: () => ({}) },
   skills: { type: Array, default: () => [] },
   skill: { type: String, default: '' },
   buffRows: { type: Array, default: () => [] },
@@ -85,7 +96,7 @@ const props = defineProps({
 })
 defineEmits(['update:open', 'update:skill'])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 /** 万分比 → 百分比文本,去掉多余的 0(1250 → 12.5,2000 → 20) */
 const percent = percentText
@@ -118,6 +129,7 @@ const workRows = computed(() => {
     { label: t('games.homestead.bonus.xp'), value: percent(bonus.xpBp) },
     { label: t('games.homestead.bonus.yield'), value: percent(bonus.yieldBp) },
     { label: t('games.homestead.bonus.rare'), value: percent(bonus.rareBp) },
+    { label: t('games.homestead.bonus.essence'), value: percent(bonus.essenceBp) },
     { label: t('games.homestead.bonus.efficiency'), value: percent(bonus.efficiencyBp) },
     { label: t('games.homestead.bonus.save'), value: percent(bonus.saveBp) },
     { label: t('games.homestead.bonus.sell'), value: percent(bonus.sellBonusBp) },
@@ -132,18 +144,20 @@ const workRows = computed(() => {
 
 /** 来源清单只列「此刻真的在起作用」的条目,数值口径与上面两块一致 */
 const sourceRows = computed(() => {
-  const rows = []
   const sheet = props.sheet || {}
-  for (const buff of props.buffRows) {
-    rows.push({
-      label: buff.name,
-      value:
-        buff.kind === 'RARE_GUARANTEE'
-          ? t('games.homestead.buffKind.RARE_GUARANTEE') + ' · ' + buff.leftText
-          : t('games.homestead.effect.' + buff.kind, { p: percent(buff.bp) }) + ' · ' + buff.leftText,
-    })
+  const skill = props.skills.find((row) => row.code === props.skill)
+  const rows = workSourceRows(sheet.sources, props.providers, t)
+  const buffs = props.buffRows.filter((buff) => ['ALL', skill?.code, skill?.kind].includes(buff.target))
+  const meal = rows.find((row) => row.id === 'BUFF')
+  if (meal && buffs.length) {
+    meal.label = buffs.map((buff) => buff.name + ' · ' + buff.timeLeft).join(t('games.homestead.listSep'))
+  }
+  for (const buff of buffs) {
+    if (!sheet.sources || buff.kind === 'RARE_GUARANTEE')
+      rows.push({ label: buff.name, value: [buff.effect, buff.timeLeft].filter(Boolean).join(' · ') })
   }
   for (const set of props.setRows) {
+    if (sheet.sources && rows.some((row) => row.id === 'SET/' + set.code)) continue
     for (const step of set.steps.filter((one) => one.active)) {
       rows.push({ label: set.name + ' ' + t('games.homestead.gear.setPieces', { n: step.pieces }), value: step.text })
     }
@@ -153,7 +167,7 @@ const sourceRows = computed(() => {
     rows.push({ label: t('games.homestead.gear.statsCrownedSets'), value: match ? match.name : set })
   }
   const offhand = sheet.offhand
-  if (offhand?.code) {
+  if (offhand?.code && offhand.rank > 0 && !sheet.sources?.OFFHAND) {
     rows.push({
       label: t('games.homestead.gear.statsOffhand'),
       value:
@@ -170,7 +184,7 @@ const sourceRows = computed(() => {
       })
     }
   }
-  for (const building of props.buildings) {
+  for (const building of sheet.sources ? [] : props.buildings) {
     if (Number(building.level) > 0) {
       rows.push({
         label: t('games.homestead.gear.statsBuildings'),
@@ -213,7 +227,7 @@ const sourceRows = computed(() => {
 }
 .gs-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.1rem), 1fr));
   gap: 0.25rem 0.8rem;
   margin: 0;
 }
@@ -233,9 +247,26 @@ const sourceRows = computed(() => {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.gs-rows:not(.gs-sources) > div {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.gs-rows.gs-sources {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.gs-sources > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+}
+.gs-sources dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
 .gs-chips {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.1rem), 1fr));
   gap: 0.25rem 0.5rem;
 }
 .gs-chip {

@@ -3,6 +3,7 @@ package com.ihomy.service;
 import com.ihomy.common.BizException;
 import com.ihomy.entity.HomesteadGear;
 import com.ihomy.entity.HomesteadPlayer;
+import com.ihomy.entity.HomesteadRareStat;
 import com.ihomy.entity.HomesteadWear;
 import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.mapper.*;
@@ -112,6 +113,30 @@ class HomesteadGearSellTest {
 
         service.sellGear(USER, 1L, 15L, null);
         assertEquals(view.get("sellPrice"), player.getCoins() - 1_000L, "预览价与成交价同一口径");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void gearSaleShowsAndSettlesItsFractionWithoutSpendingItInPreview() {
+        var credit = new HomesteadRareStat();
+        credit.setUserId(USER);
+        credit.setItemCode("SELL_CARRY_BP");
+        credit.setSince(4_730L);
+        when(rareStats.selectList(any())).thenReturn(List.of(credit));
+        when(gears.selectList(any())).thenReturn(List.of(gear(15L, "STRAW_HAT", "COMMON", 0)));
+        var view = ((List<Map<String, Object>>) service.state(USER, 1L).get("gear")).getFirst();
+        assertEquals(158L, view.get("sellPrice"));
+        assertEquals(4_730L, view.get("sellRollBp"));
+        assertEquals(4_730L, credit.getSince());
+
+        var sale = service.sellGear(USER, 1L, 15L, null);
+        long amount = player.getCoins() - 1_000L;
+        assertTrue(amount == 158 || amount == 159);
+        assertEquals(amount, sale.get("saleCoins"));
+        assertFalse(sale.containsKey("workCoins"));
+        assertEquals(amount - 158, sale.getOrDefault("saleExtra", 0L));
+        assertEquals(0L, credit.getSince());
+        verify(rareStats).updateById(credit);
     }
 
     private static HomesteadGear gear(Long id, String code, String quality, int enhance) {

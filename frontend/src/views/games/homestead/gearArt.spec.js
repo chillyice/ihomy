@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { OFFHAND_ICONS } from '@/utils/games/homesteadDoll'
-import { gearArt } from './gearArt'
+import { gearArt, gearArtwork } from './gearArt'
 
 const dir = new URL('../../../../../backend/src/main/resources/content/homestead/', import.meta.url)
 const read = (file) => JSON.parse(readFileSync(new URL(file, dir), 'utf8'))
@@ -30,4 +30,10 @@ it('illustrates every catalog item and tool with a dedicated cell', () => {
     expect(occupied.has(cell), code).toBe(false)
     occupied.add(cell)
   }
+})
+
+it('奖励装备图样沿用原件图标，不产生新的图集格', () => {
+  expect(gearArtwork('R_TIDE_AMULET')).toBeTruthy()
+  expect(gearArtwork('R_TIDE_AMULET')).toBe(gearArt.get('TIDE_AMULET'))
+  expect(gearArtwork('R_UNKNOWN')).toBeUndefined()
 })

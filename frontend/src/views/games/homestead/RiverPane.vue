@@ -7,7 +7,7 @@
     <button v-if="failed" class="hs-mini" type="button" @click="load">{{ t('common.retry') }}</button>
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
-      <RiverPath :river="river" :inventory="inventory" :item-name="itemName" :busy="pending" @go="follow" @chain="$emit('chain', $event)" />
+      <RiverPath :river="river" :inventory="inventory" :item-name="itemName" :busy="pending" @go="follow" @chain="preparePath" />
       <nav class="tabs" :aria-label="t('games.homestead.tabRiver')">
         <button v-for="name in tabs" :key="name" type="button" :aria-pressed="tab === name" :disabled="pending" @click="showTab(name)">
           {{ label(name) }}
@@ -64,7 +64,7 @@
           <template v-if="stage.level > place.level">
             <div class="row">
               <small>{{ label('need') }}</small>
-              <button v-for="(qty, code) in stage.cost" :key="code" type="button" class="bill" @click="$emit('chain', code)">
+              <button v-for="(qty, code) in stage.cost" :key="code" type="button" class="bill" @click="prepareRepair(code, place, stage)">
                 <MaterialIcon :code="code" />
                 <span
                   >{{ itemName(code) }} <b>{{ inventory[code] || 0 }}/{{ qty }}</b></span
@@ -118,7 +118,7 @@
         :initial-crew="crew"
         :initial-order="order"
         @quay="showTab('quay')"
-        @chain="$emit('chain', $event)"
+        @supply="forwardSupply"
         @remember="rememberVoyage"
         :busy="pending"
         :inventory="inventory"
@@ -139,7 +139,7 @@
         @remember="rememberCargo"
         @act="act"
         @restore="restoreSite"
-        @chain="$emit('chain', $event)"
+        @supply="forwardSupply"
         @inspect="$emit('inspect', $event)"
       />
       <template v-else-if="tab === 'stamps'">
@@ -202,6 +202,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { skillArt } from './skillArt'
 import street from '@/assets/games/homestead/river-market.webp'
 import MaterialIcon from './MaterialIcon.vue'
@@ -223,7 +224,7 @@ const props = defineProps({
   initialFocus: Object,
   textMode: Boolean,
 })
-const emit = defineEmits(['chain', 'inspect', 'remember'])
+const emit = defineEmits(['chain', 'inspect', 'remember', 'supply'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
@@ -277,6 +278,24 @@ const seals = computed(() =>
   })),
 )
 
+function forwardSupply(item, goal) {
+  emit('supply', item, goal)
+}
+function prepareRepair(item, site, step) {
+  const name = local(site) + ' · ' + label('stage', { n: step.level })
+  forwardSupply(item, supplyGoal('RIVER', name, step.cost, { tab: 'quay', skill: site.skill, step: step.level }))
+}
+function preparePath(item, plan) {
+  if (plan.action === 'repair') return prepareRepair(item, plan.site, plan.site.stages[plan.site.level])
+  if (plan.action === 'depart') {
+    forwardSupply(item, supplyGoal('RIVER', local(plan.route), plan.route.cost, { tab: 'voyage', route: plan.route.code }))
+  } else if (plan.action === 'ship') {
+    forwardSupply(
+      item,
+      supplyGoal('RIVER', label('cargo'), { [item]: plan.cargo.size }, { tab: 'cargo', skill: plan.site.skill, cargo: item }),
+    )
+  } else emit('chain', item)
+}
 function choose(site) {
   receipt.value = null
   if (siteCode.value !== site.skill) cargo.value = ''

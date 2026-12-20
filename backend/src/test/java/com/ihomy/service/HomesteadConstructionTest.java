@@ -657,6 +657,36 @@ class HomesteadConstructionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void queuedEquipmentKeepsBothOrdersAndReservesOnlyRemainingCosts() {
+        readyForHerbHat();
+        var recipe = content.gear("HERB_HAT").craft();
+        var materials = stock(recipe.materials());
+        for (int i = 0; i < materials.size(); i++) {
+            materials.get(i).setQty(recipe.materials().get(i).qty() * 3L);
+        }
+        service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, false, null);
+        var state = service.craftGear(USER, 1L, "HERB_HAT", false, 1, null, true, null);
+        var queue = (List<Map<String, Object>>) ((Map<?, ?>) state.get("player")).get("queue");
+        assertEquals(2, queue.size());
+        var next = queue.getLast();
+        assertEquals(999, next.get("batchLimit"));
+        var entryId = (String) next.get("entryId");
+        assertThrows(com.ihomy.common.BizException.class, () -> service.changeQueueTimes(USER, 1L, 1, entryId, 1000, null));
+        state = service.changeQueueTimes(USER, 1L, 1, entryId, 2, null);
+        var after = (Map<?, ?>) state.get("player");
+        queue = (List<Map<String, Object>>) after.get("queue");
+        assertEquals(entryId, queue.getLast().get("entryId"));
+        var bill = (com.ihomy.homestead.core.HomesteadQueueSupply.Bill) queue.getLast().get("supply");
+        assertEquals(2, bill.available());
+        assertEquals(recipe.coins() * 2, bill.coins());
+        for (var input : recipe.materials()) {
+            assertEquals(input.qty() * 2L, bill.costs().get(input.item()));
+            assertEquals(0L, ((Map<?, ?>) after.get("queueSpare")).get(input.item()));
+        }
+    }
+
+    @Test
     void newRecipeKeepsBothStoredPiecesWithoutExplicitInheritance() {
         readyForHerbHat();
         when(gears.selectList(any())).thenReturn(List.of(
@@ -672,7 +702,7 @@ class HomesteadConstructionTest {
     }
 
     @Test
-    void questBracerIsRedeemedAsAPatternThenMadeOnceAtTheSewingBench() {
+    void bracerExchangeAlwaysIncludesSuppliesAndOnlyLearnedPlansAllowSewing() {
         player.setTaskToken(120);
         var bracer = content.gear("TASK_BRACER");
         stock(bracer.craft().materials());
@@ -680,8 +710,12 @@ class HomesteadConstructionTest {
         assertEquals(false, locked.get("unlocked"));
         service.exchangeQuest(USER, 1L, "QEX_BRACER", false, null);
         var receipt = completedReceipt(finishServiceJob());
-        assertEquals(List.of("BP_TASK_BRACER"), receipt.summary().get("blueprints"));
-        assertEquals(80, player.getTaskToken());
+        assertEquals(Map.of("FLAX", 3L, "LINEN_CLOTH", 1L), receipt.summary().get("gained"));
+        var patterns = (List<?>) receipt.summary().get("blueprints");
+        assertTrue(patterns.isEmpty() || patterns.equals(List.of("BP_TASK_BRACER")));
+        assertEquals(115, player.getTaskToken());
+        assertEquals(!patterns.isEmpty(), service.quoteCraft(USER, 1L, bracer.code(), false, false, null).get("unlocked"));
+        player.setCraftBlueprints(new ObjectMapper().writeValueAsString(Map.of("BP_TASK_BRACER", "QUEST")));
         verify(gears, never()).insert(any(HomesteadGear.class));
         assertThrows(com.ihomy.common.BizException.class, () -> service.exchangeQuest(USER, 1L, "QEX_BRACER", false, null));
         var quote = service.quoteCraft(USER, 1L, bracer.code(), false, false, null);
@@ -759,6 +793,42 @@ class HomesteadConstructionTest {
         assertTrue(receipt.stopped());
         assertEquals("FEED", receipt.reason());
         verify(gears, times(1)).deleteById(1L);
+    }
+
+    @Test
+    void quoteComparesTheActualChosenMaterialWithoutCreatingOrEquippingTheProduct() {
+        var choice = new com.ihomy.dto.HomesteadCraftSelections(null, "JUJUBE_WOOD");
+        var quote = service.quoteCraft(USER, 1L, "TRAIL_WOOD_B", false, false, choice);
+        assertEquals(8, ((Number) quote.get("productPower")).intValue());
+        assertEquals(78, ((Map<?, ?>) quote.get("productStats")).get("SKILL_DMG"));
+        var previews = (List<?>) quote.get("comparisons");
+        assertEquals(1, previews.size());
+        var comparison = (Map<?, ?>) previews.getFirst();
+        assertFalse(comparison.containsKey("gearId"));
+        var after = (Map<?, ?>) comparison.get("after");
+        assertEquals(quote.get("productPower"), after.get("power"));
+        assertTrue(((List<?>) comparison.get("work")).stream().map(row -> (Map<?, ?>) row)
+                .anyMatch(row -> "WOOD".equals(row.get("skill")) && "yieldBp".equals(row.get("key"))));
+        verify(gears, never()).insert(any(HomesteadGear.class));
+        verify(gears, never()).updateById(any(HomesteadGear.class));
+    }
+
+    @Test
+    void ascensionReturnsAllSocketedGemsFromTheTwoConsumedPieces() {
+        var base = piece(51L, "G_HEAD_COMMON_25", "COMMON", 0);
+        var first = piece(52L, "G_HEAD_COMMON_25", "COMMON", 0);
+        var second = piece(53L, "G_HEAD_MELEE_25", "COMMON", 0);
+        base.setGems("GEM_XP_T1");
+        first.setGems("GEM_XP_T1");
+        second.setGems("GEM_XP_T1");
+        when(gears.selectList(any())).thenReturn(List.of(base, first, second));
+        var stored = stock(List.of(com.ihomy.homestead.content.ActionDef.ItemAmount.of("WHETSTONE", 1000),
+                com.ihomy.homestead.content.ActionDef.ItemAmount.of("GEM_XP_T1", 1)));
+        service.ascendGear(USER, 1L, base.getId(), List.of(first.getId(), second.getId()), null);
+        assertEquals(4L, stored.get(1).getQty());
+        assertEquals("GEM_XP_T1", base.getGems());
+        verify(gears).deleteById(52L);
+        verify(gears).deleteById(53L);
     }
 
     @Test

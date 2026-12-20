@@ -3,7 +3,6 @@
     <span>{{ $t('games.homestead.codex.title') }}</span>
     <em>{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</em>
   </h2>
-  <p class="hs-codex-hint">{{ $t('games.homestead.codex.counts', { i: counts.items, t: counts.tools, g: counts.gears }) }}</p>
   <div class="hs-codex-bar">
     <input
       v-model="keyword"
@@ -43,30 +42,45 @@
       <em>{{ $t('games.homestead.codex.groupCount', { n: group.rows.length }) }}</em>
     </h3>
     <ItemTiles
-      :rows="group.rows.map(toTile)"
+      :rows="group.rows.slice(0, limit(group)).map(toTile)"
       :selected="selected"
       :label="$t('games.homestead.category.' + group.category)"
       @select="pick"
     />
+    <div v-if="group.rows.length > step" class="codex-more">
+      <button v-if="limit(group) < group.rows.length" class="hs-mini" type="button" @click="limits[group.category] = limit(group) + step">
+        {{ $t('games.homestead.codex.more', { n: Math.min(group.rows.length - limit(group), step) }) }}
+      </button>
+      <button v-if="limit(group) > step" class="hs-mini" type="button" @click="limits[group.category] = step">
+        {{ $t('games.homestead.codex.less') }}
+      </button>
+    </div>
   </section>
 </template>
 <script setup>
 // 图鉴:按内容表(蓝本)列出全部物品/工具/装备,未拥有的也能查到;点条目开「来源与用途」。
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CODEX_TABS, codexCounts, codexGearMaterials, filterCodex, groupCodex } from '@/utils/games/homesteadCodex.js'
 
+import { pickName } from '@/utils/games/homestead'
 import ItemTiles from './ItemTiles.vue'
 
 const props = defineProps({
   entries: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['inspect'])
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const keyword = ref('')
 const activeTab = ref('ALL')
 const selected = ref('')
 const materialPick = ref('ALL')
+const step = 18
+const limits = ref({})
+const limit = (group) => limits.value[group.category] || step
+watch([keyword, activeTab, materialPick], () => {
+  limits.value = {}
+})
 const counts = computed(() => codexCounts(props.entries))
 const materialOptions = computed(() => codexGearMaterials(props.entries))
 const groups = computed(() =>
@@ -77,7 +91,7 @@ function toTile(entry) {
   return {
     key: entry.key,
     code: entry.code,
-    name: entry.name,
+    name: entry.oldReward ? t('games.homestead.remake.oldReward', { name: pickName(entry, locale.value) }) : pickName(entry, locale.value),
     tier: entry.kind === 'ITEM' ? entry.tier : 0,
     badge: entry.kind === 'TOOL' ? (entry.tier > 0 ? 'T' + entry.tier : '') : entry.qty > 0 ? String(entry.qty) : '',
     muted: !entry.owned,
@@ -89,10 +103,11 @@ function pick(row) {
 }
 </script>
 <style scoped>
-.hs-codex-hint {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--color-text-secondary);
+.codex-more {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  justify-content: center;
 }
 .hs-codex-bar {
   display: grid;

@@ -7,10 +7,10 @@
 
 <script setup>
 import { computed } from 'vue'
-import { gearArt } from './gearArt'
+import { gearArtwork } from './gearArt'
 
 const props = defineProps({ tile: { type: Object, required: true }, x: Number, y: Number, size: Number })
-const art = computed(() => gearArt.get(props.tile.artCode))
+const art = computed(() => gearArtwork(props.tile.artCode))
 const luminous = computed(() => ['RARE', 'EPIC', 'LEGENDARY'].includes(props.tile.quality) || props.tile.enhance > 0)
 </script>
 

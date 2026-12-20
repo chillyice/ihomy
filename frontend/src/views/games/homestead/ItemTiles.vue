@@ -17,7 +17,7 @@
     >
       <slot :row="row">
         <GearIcon
-          v-if="isTieredTool(row.code) || gearArt.has(row.code)"
+          v-if="isTieredTool(row.code) || gearArtwork(row.code)"
           class="hs-tile-icon"
           :code="row.code"
           :tier="row.tier"
@@ -39,7 +39,7 @@ import { nextTick } from 'vue'
 import MaterialIcon from './MaterialIcon.vue'
 import GearIcon from './GearIcon.vue'
 import { isTieredTool } from './ToolArt'
-import { gearArt } from './gearArt'
+import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'
 defineProps({ rows: { type: Array, required: true }, selected: [String, Number], label: String, dashed: Boolean })
 const emit = defineEmits(['select'])

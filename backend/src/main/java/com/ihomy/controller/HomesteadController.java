@@ -22,7 +22,9 @@ import com.ihomy.dto.HomesteadLoadoutDTO;
 import com.ihomy.dto.HomesteadQuestExchangeDTO;
 import com.ihomy.dto.HomesteadQuestSlotDTO;
 import com.ihomy.dto.HomesteadQueueMoveDTO;
+import com.ihomy.dto.HomesteadQueuePlanDTO;
 import com.ihomy.dto.HomesteadQueueRemoveDTO;
+import com.ihomy.dto.HomesteadQueueTimesDTO;
 import com.ihomy.dto.HomesteadRepairDTO;
 import com.ihomy.dto.HomesteadRiverDTO;
 import com.ihomy.dto.HomesteadTrailDTO;
@@ -110,7 +112,17 @@ public class HomesteadController {
                                              @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.enqueueAction(
-                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), dto.getLoadoutIndex(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getActionCode(), dto.getTimes(), dto.getLoadoutIndex(),
+                Boolean.TRUE.equals(dto.getCheckSupply()), opId));
+    }
+
+    @Operation(summary = "按备料顺序一次排入多项工作")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "安排备料和制作")
+    @PostMapping("/queue/plan")
+    public Result<Map<String, Object>> queuePlan(@RequestBody @Valid HomesteadQueuePlanDTO dto,
+                                                @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.enqueuePlan(user.getUserId(), user.getFamilyId(), dto, opId));
     }
 
     @Operation(summary = "把一场战斗排到队列尾(服务端到点自动开打)")
@@ -131,7 +143,7 @@ public class HomesteadController {
                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.moveQueue(
-                user.getUserId(), user.getFamilyId(), dto.getFrom(), dto.getTo(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getFrom(), dto.getTo(), dto.getEntryId(), opId));
     }
 
     @Operation(summary = "从动作队列里删掉某一格(删队头即取消正在做的那件)")
@@ -141,7 +153,17 @@ public class HomesteadController {
                                                    @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.removeQueue(
-                user.getUserId(), user.getFamilyId(), dto.getIndex(), opId));
+                user.getUserId(), user.getFamilyId(), dto.getIndex(), dto.getEntryId(), opId));
+    }
+
+    @Operation(summary = "修改队列中工作的剩余次数，0 表示一直做")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "修改剩余工作次数")
+    @PostMapping("/queue/times")
+    public Result<Map<String, Object>> queueTimes(@RequestBody @Valid HomesteadQueueTimesDTO dto,
+                                                  @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.changeQueueTimes(
+                user.getUserId(), user.getFamilyId(), dto.index(), dto.entryId(), dto.remaining(), opId));
     }
 
     @Operation(summary = "扩容动作队列(一次加一格)")
@@ -154,8 +176,9 @@ public class HomesteadController {
 
     @Operation(summary = "查看动作耗时、产出和加成来源")
     @GetMapping("/action/preview")
-    public Result<Map<String, Object>> actionPreview(@RequestParam String code) {
-        return Result.success(homesteadService.actionPreview(current().getUserId(), code));
+    public Result<Map<String, Object>> actionPreview(@RequestParam String code,
+                                                     @RequestParam(required = false) Integer loadoutIndex) {
+        return Result.success(homesteadService.actionPreview(current().getUserId(), code, loadoutIndex));
     }
 
     @Operation(summary = "挑战怪物、地区或深处副本")
@@ -198,12 +221,13 @@ public class HomesteadController {
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "雇佣学徒")
     @PostMapping("/apprentice/hire")
     public Result<Map<String, Object>> hireApprentice(@RequestParam String skill,
+            @RequestParam(required = false) String action,
             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
-        return Result.success(homesteadService.hireApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
+        return Result.success(homesteadService.hireApprentice(user.getUserId(), user.getFamilyId(), skill, action, opId));
     }
 
-    @Operation(summary = "解雇学徒(待领取产出作废)")
+    @Operation(summary = "收取剩余产出并解雇学徒")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "解雇学徒")
     @PostMapping("/apprentice/dismiss")
     public Result<Map<String, Object>> dismissApprentice(@RequestParam String skill,
@@ -218,6 +242,15 @@ public class HomesteadController {
             @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.collectApprentice(user.getUserId(), user.getFamilyId(), skill, opId));
+    }
+
+    @Operation(summary = "收取所有学徒攒下的产出")
+    @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "收取全部学徒产出")
+    @PostMapping("/apprentice/collect-all")
+    public Result<Map<String, Object>> collectAllApprentices(
+            @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
+        LoginUser user = current();
+        return Result.success(homesteadService.collectAllApprentices(user.getUserId(), user.getFamilyId(), opId));
     }
 
     @Operation(summary = "设置学徒的采集目标")
@@ -562,13 +595,22 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.getSetCode(), opId));
     }
 
-    @Operation(summary = "一键最优穿戴(按追求方向)")
+    @Operation(summary = "预览自动配装及各项收益变化")
+    @GetMapping("/gear/auto/preview")
+    public Result<Map<String, Object>> previewAutoWear(@RequestParam String focus,
+                                                      @RequestParam(required = false) String skill) {
+        return Result.success(homesteadService.previewAutoWear(current().getUserId(), focus, skill));
+    }
+
+    @Operation(summary = "确认自动配装(按手艺或综合搭配)")
     @PostMapping("/gear/auto")
     public Result<Map<String, Object>> autoWear(@RequestParam(value = "focus", required = false) String focus,
+                                                @RequestParam(required = false) String skill,
+                                                @RequestParam(required = false) String expected,
                                                 @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.autoWear(
-                user.getUserId(), user.getFamilyId(), focus, opId));
+                user.getUserId(), user.getFamilyId(), focus, skill, expected, opId));
     }
 
     @Operation(summary = "穿上或脱下装备/工具")
@@ -578,6 +620,12 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.wear(
                 user.getUserId(), user.getFamilyId(), dto.getSlotCode(), dto.getGearId(), dto.getToolCode(), opId));
+    }
+
+    @Operation(summary = "试穿装备，比较同一部位换装前后的工作和战斗属性")
+    @GetMapping("/wear/preview")
+    public Result<Map<String, Object>> previewWear(@RequestParam Long gearId, @RequestParam String slotCode) {
+        return Result.success(homesteadService.previewWear(current().getUserId(), gearId, slotCode));
     }
 
     @Operation(summary = "选择主攻手")
@@ -604,13 +652,21 @@ public class HomesteadController {
                 user.getUserId(), user.getFamilyId(), dto.indexOrOne(), dto.getName(), opId));
     }
 
+    @Operation(summary = "比较已存配装，区分整套换装及开工出战时保留空位")
+    @GetMapping("/loadout/preview")
+    public Result<Map<String, Object>> previewLoadout(@RequestParam int index,
+                                                      @RequestParam(defaultValue = "false") boolean keepMissing) {
+        return Result.success(homesteadService.previewLoadout(current().getUserId(), index, keepMissing));
+    }
+
     @Operation(summary = "应用配装")
     @PostMapping("/loadout/apply")
     public Result<Map<String, Object>> applyLoadout(@RequestBody @Valid HomesteadLoadoutDTO dto,
+                                                    @RequestParam(required = false) String expected,
                                                     @RequestHeader(value = "Idempotency-Key", required = false) String opId) {
         LoginUser user = current();
         return Result.success(homesteadService.applyLoadout(
-                user.getUserId(), user.getFamilyId(), dto.indexOrOne(), opId));
+                user.getUserId(), user.getFamilyId(), dto.indexOrOne(), expected, opId));
     }
 
     @Operation(summary = "新建配装(存下当前穿戴,第 3 套起收铜板)")

@@ -5,19 +5,7 @@
         <section v-for="band in bands" :key="band.tier" class="gather-scene">
           <header class="gather-heading">
             <h3>{{ band.name || $t('games.homestead.remake.harvestTier') }}</h3>
-            <small
-              >{{ $t('games.homestead.remake.gatherTier', { n: band.tier }) }} ·
-              {{ $t(level < band.level ? 'games.homestead.actionLocked' : 'games.homestead.level', { n: band.level }) }}</small
-            >
-            <label v-if="band.last && masteryRows.length">
-              {{ $t('games.homestead.remake.harvestMethod') }}
-              <select v-model="method" @change="remember">
-                <option value="">{{ $t('games.homestead.remake.basic') }}</option>
-                <option v-for="row in masteryRows" :key="row.code" :value="row.code">
-                  {{ row.name }} · {{ $t('games.homestead.level', { n: row.level }) }}
-                </option>
-              </select>
-            </label>
+            <small>{{ $t('games.homestead.remake.gatherTier', { n: band.tier }) }}</small>
           </header>
           <ItemTiles
             class="work-cards"
@@ -34,11 +22,25 @@
               </span>
               <span class="gather-copy">
                 <strong>{{ row.gatherAll ? row.name : itemName(row.item) }}</strong>
-                <small v-if="row.current">{{ $t('games.homestead.current') }}</small>
-                <small v-else-if="row.tagText && (row.state !== 'LOCKED' || row.level > band.level)">{{ row.tagText }}</small>
+                <small :class="{ 'locked-level': row.level > level }">{{ $t('games.homestead.workCard.level', { n: row.level }) }}</small>
               </span>
             </template>
           </ItemTiles>
+          <div class="mastery" v-if="band.last && masteryRows.length">
+            <h4>{{ $t('games.homestead.growth.master') }}</h4>
+            <button
+              type="button"
+              v-for="row in masteryRows"
+              :key="row.code"
+              :class="{ 'is-locked': row.state === 'LOCKED', 'is-active': row.current || selected === row.code }"
+              @click="open(row.code)"
+              aria-haspopup="dialog"
+            >
+              <MaterialIcon :code="row.outputs[0]?.item" />
+              <strong>{{ row.name }}</strong>
+              <span>{{ $t('games.homestead.workCard.level', { n: row.level }) }}</span>
+            </button>
+          </div>
         </section>
       </div>
     </template>
@@ -66,7 +68,6 @@ const props = defineProps({
 })
 const catalog = ref(null)
 const focus = ref('')
-const method = ref('')
 const masteryRows = computed(() => props.rows.filter((row) => !row.zone && row.level > 100))
 const lines = computed(() => new Map(props.materials.map((mat) => [mat.item, mat.line])))
 const stages = computed(() => props.jobs.filter((job) => job.targets.length === 1).sort((a, b) => a.tier - b.tier))
@@ -80,8 +81,7 @@ const bands = computed(() => {
     const rows = []
     for (const target of [...targets, ...(aux?.targets || [])]) {
       const line = lines.value.get(target.item)
-      const action = last && line === 'MAIN' && method.value ? method.value : target.action
-      const row = actions.get(action)
+      const row = actions.get(target.action)
       if (row) rows.push({ ...row, item: target.item, line, muted: row.state !== 'READY' })
     }
     if (scene) rows.push({ ...scene, accent: true, muted: scene.state !== 'READY' })
@@ -95,7 +95,7 @@ const memoryKey = computed(() =>
 function remember() {
   if (!memoryKey.value) return
   try {
-    localStorage.setItem(memoryKey.value, JSON.stringify({ focus: focus.value, method: method.value }))
+    localStorage.setItem(memoryKey.value, JSON.stringify({ focus: focus.value }))
   } catch {
     // 禁用本地存储时仍然能开工。
   }
@@ -117,7 +117,6 @@ watch(
       saved = null
     }
     focus.value = saved?.focus || ''
-    method.value = masteryRows.value.find((row) => row.code === saved?.method)?.code || ''
   },
   { immediate: true },
 )
@@ -130,8 +129,6 @@ watch(
   concreteRequest,
   (code) => {
     if (!code) return
-    if (masteryRows.value.some((row) => row.code === code)) method.value = code
-    else if (stages.value.at(-1)?.targets[0].action === code) method.value = ''
     nextTick(() => catalog.value?.querySelector('.hs-tile.is-chosen')?.scrollIntoView({ block: 'nearest' }))
   },
   { immediate: true },
@@ -146,8 +143,7 @@ watch(
 .gather-scene + .gather-scene {
   margin-top: 16px;
 }
-.gather-heading,
-.gather-heading label {
+.gather-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -168,13 +164,44 @@ watch(
 .gather-copy small {
   font-size: 12px;
 }
-.gather-heading label {
-  margin-inline-start: auto;
-  min-width: 0;
+.mastery {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
-.gather-heading select {
-  max-width: 100%;
-  min-height: 30px;
+.mastery h4 {
+  grid-column: 1/-1;
+  font-size: 13px;
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.mastery button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  border: 1px solid var(--hs-line);
+  background: var(--color-card);
+  border-radius: 8px;
+  color: var(--color-text);
+}
+.mastery .is-locked,
+.mastery small {
+  color: var(--color-text-secondary);
+}
+.mastery button:hover,
+.mastery .is-active {
+  border-color: var(--gs-accent);
+}
+.mastery small {
+  flex: 1 0 100%;
+  font-size: 12px;
 }
 .gather-catalog .work-cards.hs-tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -229,13 +256,28 @@ html.ht-mode .gather-mark {
 }
 @container (max-width: 575px) {
   .gather-catalog .work-cards.hs-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 67px), 1fr));
     gap: 6px;
   }
   .gather-catalog .work-cards :deep(.hs-tile) {
-    --hs-material-size: 28px;
-    gap: 5px;
-    padding: 6px;
+    --hs-material-size: 32px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 3px 6px;
+    gap: 4px;
+    text-align: center;
   }
+  .gather-copy {
+    gap: 3px;
+  }
+  .gather-copy strong {
+    font-weight: 620;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+.locked-level {
+  color: var(--color-text-secondary);
 }
 </style>

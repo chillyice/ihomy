@@ -105,14 +105,12 @@
         </div>
       </div>
       <div class="budget">
-        <YardBuild class="illustrated" :row="selected" v-bind="{ busy, itemName, upgradeBuilding }" @inspect="$emit('inspect', $event)" />
+        <YardBuild class="illustrated" :row="selected" v-bind="{ busy, itemName, upgradeBuilding }" @inspect="prepare" />
         <div class="links">
           <button v-if="partner" type="button" @click="pick(partner.code)">
             {{ label(selected.group === 'DECOR' ? 'house' : 'detail') }} · {{ partner.name }} ↗
           </button>
-          <button v-if="short" type="button" @click="$emit('gather', short.item)">
-            {{ label('source', { name: itemName(short.item) }) }} ↗
-          </button>
+          <button v-if="short" type="button" @click="prepare(short.item)">{{ label('source', { name: itemName(short.item) }) }} ↗</button>
         </div>
       </div>
     </div>
@@ -123,6 +121,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { districts, height, span, locateSites } from './yardMap'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { landscapes } from './yardLandscape'
 import YardBuild from './YardBuild.vue'
 import YardLandmark from './YardLandmark.vue'
@@ -136,7 +135,12 @@ const props = defineProps({
   initialCode: String,
   inventory: Object,
 })
-defineEmits(['inspect', 'gather'])
+const emit = defineEmits(['inspect', 'supply'])
+function prepare(item) {
+  const row = selected.value
+  if (row.phaseText || (props.inventory[item] || 0) >= row.materials.find((m) => m.item === item)?.qty) return emit('inspect', item)
+  emit('supply', item, supplyGoal('YARD', row.name, row.materials, row.code))
+}
 const { t: label } = useI18n({
   useScope: 'local',
   messages: {

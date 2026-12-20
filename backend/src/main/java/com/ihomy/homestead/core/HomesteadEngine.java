@@ -178,7 +178,9 @@ public final class HomesteadEngine {
             /** 本次真正进入可用于升级经验池的经验(满级为 0) */
             long xpCredited,
             /** 触及单次保护上限后尚未处理的完整时段毫秒；后续结算从真实游标继续 */
-            long pendingMs) {
+            long pendingMs,
+            /** 队列实际完成数。耗料工作含效率连做，采集仍按轮计，磨损、委托与掷点用 completions。 */
+            long orderUnits) {
 
         /** 是否停下来了(材料耗尽/做满次数) */
         public boolean stopped() {
@@ -193,7 +195,7 @@ public final class HomesteadEngine {
                     earlier.elapsedMs + elapsedMs, earlier.capped || capped, progressMs, stopReason,
                     rareSinceAfter, earlier.battles + battles, earlier.wins + wins, earlier.wonDamage + wonDamage,
                     leftoverMs, sum(earlier.zonePicks, zonePicks), sum(earlier.extraYield, extraYield),
-                    xpCarryBpAfter, earlier.xpCredited + xpCredited, pendingMs);
+                    xpCarryBpAfter, earlier.xpCredited + xpCredited, pendingMs, earlier.orderUnits + orderUnits);
         }
 
         private static Map<String, Long> sum(Map<String, Long> first, Map<String, Long> second) {
@@ -326,6 +328,7 @@ public final class HomesteadEngine {
         boolean combat = SkillDef.KIND_COMBAT.equals(skillKind);
         int actionHash = actionHash(action.code());
         long completions = 0;
+        long orderUnits = 0;
         long battles = 0;
         long wins = 0;
         long wonDamage = 0;
@@ -395,6 +398,11 @@ public final class HomesteadEngine {
             int extraWork = won && !combat
                     ? (int) Math.min(4L, extraUnits(1L, workEffBp, baseRoll, SALT_WORK, 0))
                     : 0;
+            // 点击做 N 份配方，只能消耗 N 份原料。效率让订单更快做完，最后一轮不能多扣料。
+            // 采集没有材料成本，仍然按轮数执行，完整保留额外产出。
+            if (limit > 0 && !inputs.isEmpty()) {
+                extraWork = (int) Math.min(extraWork, limit - orderUnits - 1L);
+            }
             for (int rep = 1; rep <= extraWork; rep++) {
                 if (!inputs.isEmpty()
                         && !consumeRep(action, stock, consumed, eff.saveBp(), derived(baseRoll, SALT_WORK, rep),
@@ -486,6 +494,7 @@ public final class HomesteadEngine {
             seq++;
             completions++;
             long reps = extraWork + 1L;
+            orderUnits += inputs.isEmpty() ? 1L : reps;
             XpGrant grant = xpGrant(action.xp(), eff.xpBp(), level < maxLevel ? carryBp : 0L, reps);
             long xpGain = grant.xp();
             if (!won) {
@@ -518,7 +527,7 @@ public final class HomesteadEngine {
 
             remaining -= perItem;
             cursor += perItem;
-            if (limit > 0 && completions >= limit) {
+            if (limit > 0 && orderUnits >= limit) {
                 stopReason = HomesteadConst.STOP_TIMES;
                 break;
             }
@@ -548,7 +557,7 @@ public final class HomesteadEngine {
                 wins, wonDamage,
                 leftoverMs,
                 Map.copyOf(zonePicks), Map.copyOf(extraYield),
-                carryBp, xpCredited, pendingMs);
+                carryBp, xpCredited, pendingMs, orderUnits);
     }
 
     private static void addHarvest(Map<String, Long> earned, Map<String, Long> extraYield, String item,

@@ -4,6 +4,13 @@
     <span>{{ $t(serviceMode ? modeLabel(serviceMode) : 'games.homestead.bag') }}</span>
     <em v-if="!serviceMode && itemKinds">{{ $t('games.homestead.kinds', { n: itemKinds }) }}</em>
   </h2>
+  <section v-if="!serviceMode && meals.length" class="bag-meals">
+    <strong>{{ saleLabel('active', { n: meals.length, max: mealLimits.active }) }}</strong>
+    <div v-for="buff in meals" :key="buff.item">
+      <span>{{ buff.name }} · {{ buff.effect }}</span>
+      <b>{{ buff.timeLeft }}</b>
+    </div>
+  </section>
   <p v-if="!visibleGroups.length" class="hs-empty">
     {{ $t(serviceMode ? 'games.homestead.services.empty' : 'games.homestead.bagEmpty') }}
   </p>
@@ -57,11 +64,26 @@
         @update:model-value="pickService"
       />
     </div>
-    <div v-if="item && !serviceMode" class="hs-inspector">
-      <h3>{{ item.name }}</h3>
-      <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
+    <div v-if="serviceMode && item" class="hs-item-acts">
+      <button type="button" class="hs-mini" :disabled="busy" @click="serviceOpen = true">
+        {{ item.name }} · {{ $t(modeLabel(serviceMode)) }} ↗
+      </button>
+    </div>
+    <!-- 背包与服务共用同一份报价、数量和确认动作。 -->
+    <component
+      v-if="item"
+      :is="serviceMode ? ActionDialog : 'div'"
+      :class="{ 'hs-inspector': !serviceMode }"
+      v-bind="serviceMode ? { modelValue: serviceOpen, title: item.name } : {}"
+      @update:model-value="serviceOpen = $event"
+    >
+      <div class="bag-heading">
+        <h3 v-if="!serviceMode">{{ item.name }}</h3>
+        <b>{{ saleLabel('have', { n: item.qty }) }}</b>
+        <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
+      </div>
       <button
-        v-if="/^P2_\w+_T[1-9]_(CARE|FIELD|WORK)_ITEM$/.test(item.code)"
+        v-if="!serviceMode && /^P2_\w+_T[1-9]_(CARE|FIELD|WORK)_ITEM$/.test(item.code)"
         type="button"
         class="hs-mini"
         @click="$emit('cargo', item.code)"
@@ -79,17 +101,32 @@
         @redeem="redeemFind"
       />
       <div class="hs-item-acts">
-        <button type="button" v-if="!serviceMode && item.price > 0" class="hs-mini" :disabled="busy" @click="openQty(item, 'SELL')">
-          {{ $t('games.homestead.sell') }}
+        <button
+          type="button"
+          v-if="serviceMode !== 'CONVERT' && item.price > 0"
+          class="hs-mini"
+          :aria-pressed="!!quote"
+          :disabled="busy"
+          @click="openQty(item, 'SELL')"
+        >
+          {{ serviceMode ? saleLabel('direct') : $t('games.homestead.sell') }}
         </button>
-        <button v-if="!serviceMode && item.consumable" type="button" class="hs-mini is-main" :disabled="busy" @click="openQty(item, 'USE')">
+        <button
+          v-if="!serviceMode && item.consumable"
+          type="button"
+          class="hs-mini"
+          :aria-pressed="!!activePanel && shownMode === 'USE'"
+          :disabled="busy"
+          @click="openQty(item, 'USE')"
+        >
           {{ $t('games.homestead.use') }}
         </button>
         <button
           v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
           type="button"
           class="hs-mini"
-          :disabled="busy || item.directedSwap.every((offer) => coins < offer.coins)"
+          :aria-pressed="!!activePanel && shownMode === 'CONVERT'"
+          :disabled="busy"
           @click="openQty(item, 'CONVERT')"
         >
           {{ $t(modeLabel('CONVERT')) }}
@@ -99,13 +136,14 @@
           type="button"
           class="hs-mini"
           :disabled="busy"
+          :aria-pressed="!!activePanel && shownMode === 'TRADE'"
           @click="openQty(item, 'TRADE')"
         >
           {{ $t(modeLabel('TRADE')) }}
         </button>
       </div>
-      <p v-if="shownMode === 'TRADE'">{{ bargainHint }}</p>
-      <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
+      <p v-if="serviceMode === 'TRADE' && !activePanel" class="hs-item-buff">{{ saleLabel('offer') }}</p>
+      <div v-if="activePanel" class="hs-qty-panel">
         <template v-if="qtyPanel.mode === 'CONVERT'">
           <label class="hs-recipe-line">
             {{ $t('games.homestead.remake.swapTarget') }}
@@ -117,25 +155,92 @@
           </label>
           <p v-if="swapOffer" class="hs-item-buff">{{ swapQuote }}</p>
         </template>
+        <p v-if="swapLocked" class="bag-note">
+          {{ $t('games.homestead.queue.lockedSwap', { level: item.tradeLevel, need: item.swapLevel }) }}
+        </p>
         <QtyPicker
+          v-if="qtyMax > 0 && !swapLocked"
           :model-value="qtyValue"
           @update:model-value="$emit('update:qtyValue', $event)"
           :max="qtyMax"
           :unit-price="swapOffer?.coins || 0"
           :unit="$t('games.homestead.coins')"
-          :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
+          :hint="saleLabel(qtyPanel.mode === 'CONVERT' ? 'batches' : qtyPanel.mode === 'USE' ? 'servings' : 'limit', { n: qtyMax })"
         />
-        <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
-          {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
-        </p>
-        <p v-if="quote" class="hs-item-buff" aria-live="polite">
-          {{ saleDetails }}
-        </p>
-        <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
-          {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
+        <div v-if="!swapLocked" class="bag-summary">
+          <template v-if="qtyPanel.mode === 'USE' && mealQuote">
+            <p v-if="mealQuote.full" class="bag-note">
+              {{ saleLabel('full', { n: mealLimits.active, time: durationText(mealQuote.wait) }) }}
+            </p>
+            <p v-else-if="!mealQuote.count" class="bag-note">
+              {{ saleLabel('cap', { cap: durationText(mealLimits.durationMs), time: durationText(mealQuote.wait) }) }}
+            </p>
+            <template v-else>
+              <p v-if="mealQuote.remaining">
+                {{ saleLabel('renew', { left: durationText(mealQuote.remaining), time: durationText(mealQuote.added) }) }}
+              </p>
+              <b>{{ saleLabel('duration', { time: durationText(mealQuote.after), left: item.qty - mealQuote.count }) }}</b>
+              <p v-if="mealQuote.weaker" class="bag-note">
+                {{ $t('games.homestead.growth.mealWeaker', { old: mealQuote.oldBp / 100, next: mealQuote.newBp / 100 }) }}
+              </p>
+            </template>
+          </template>
+          <template v-if="swapOffer">
+            <b v-if="swapTotal">{{ item.name }} ×{{ swapTotal.give }} → {{ swapOffer.name }} ×{{ swapTotal.receive }}</b>
+            <p v-if="swapTotal">{{ saleLabel('keep', { name: item.name, n: swapTotal.left }) }}</p>
+            <p v-else class="bag-note">
+              {{ saleLabel('short', { n: Math.max(0, swapOffer.sourceQty - item.qty), coins: Math.max(0, swapOffer.coins - coins) }) }}
+            </p>
+          </template>
+          <template v-if="bargain">
+            <b>{{ saleLabel('range', { low: bargain.low, high: bargain.high, direct: quickAmount }) }}</b>
+            <p>{{ bargainHint }}</p>
+          </template>
+          <p v-if="serviceOrder && qtyMax > 0">{{ serviceEtaText(qtyPanel.mode, item.tier, count) }}</p>
+          <p v-if="quote" aria-live="polite">{{ saleDetails }}</p>
+          <template
+            v-if="
+              bagAvailable &&
+              (bagAvailable.reserved || bagAvailable.free < qtyMax || (bagAvailable.tail != null && bagAvailable.tail < qtyMax))
+            "
+          >
+            <p :class="{ 'bag-note': count > bagAvailable.free }">
+              <template v-if="bagAvailable.reserved">{{ $t('games.homestead.queue.reserved', { n: bagAvailable.reserved }) }} · </template>
+              {{ $t('games.homestead.queue.' + (swapOffer ? 'safeBatches' : 'safeNow'), { n: bagAvailable.free }) }}
+            </p>
+            <p v-if="bagAvailable.tail != null" :class="{ 'bag-note': count > bagAvailable.tail }">
+              {{ $t('games.homestead.queue.' + (swapOffer ? 'tailSwap' : 'tailOffer'), { n: bagAvailable.tail }) }}
+              <template v-if="bagAvailable.left != null && count <= bagAvailable.tail">
+                · {{ $t('games.homestead.queue.tailRemain', { name: item.name, n: bagAvailable.left }) }}</template
+              >
+            </p>
+            <div class="bag-fit">
+              <button
+                v-if="bagAvailable.free && count !== bagAvailable.free"
+                type="button"
+                class="hs-mini"
+                :disabled="busy"
+                @click="$emit('update:qtyValue', bagAvailable.free)"
+              >
+                {{ $t('games.homestead.queue.fitSafe') }}
+              </button>
+              <button
+                v-if="bagAvailable.tail && bagAvailable.tail !== bagAvailable.free && count !== bagAvailable.tail"
+                type="button"
+                class="hs-mini"
+                :disabled="busy"
+                @click="$emit('update:qtyValue', bagAvailable.tail)"
+              >
+                {{ $t('games.homestead.queue.useTail') }}
+              </button>
+            </div>
+          </template>
+        </div>
+        <button v-if="qtyMax > 0 && !swapLocked" type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty()">
+          {{ saleLabel('apply' + qtyPanel.mode, { qty: count }) }}
         </button>
         <button
-          v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
+          v-if="serviceOrder && qtyMax > 0 && !swapLocked"
           type="button"
           class="hs-mini"
           :disabled="busy || queueFull || qtyMax < 1"
@@ -144,98 +249,7 @@
           {{ $t('games.homestead.queue.add') }}
         </button>
       </div>
-    </div>
-    <!-- 还没挑物品时也留一张常驻操作卡:虚线框是选物品的地方,开工按钮不跟着选择消失;关掉弹窗后可从这张卡再打开 -->
-    <div v-else-if="serviceMode" class="hs-inspector is-idle">
-      <h3>{{ item ? item.name : $t('games.homestead.picker.idleTitle') }}</h3>
-      <p class="hs-empty">{{ $t('games.homestead.picker.itemHint') }}</p>
-      <div class="hs-item-acts">
-        <button v-if="item" type="button" class="hs-mini is-main" :disabled="busy" @click="serviceOpen = true">
-          {{ $t(modeLabel(serviceMode)) }}
-        </button>
-        <button v-else type="button" class="hs-mini is-main" disabled>{{ $t(modeLabel(serviceMode)) }}</button>
-      </div>
-    </div>
-    <!-- 换物/换钱:点虚线方框里的物品弹窗看详情与开工按钮,页内只留选物区 -->
-    <ActionDialog v-if="serviceMode" v-model="serviceOpen" :title="item?.name || ''">
-      <template v-if="item">
-        <button class="hs-mini" @click="$emit('inspect', item.code)">{{ $t('games.homestead.workshop.itemGuide') }}</button>
-        <p v-if="item.buffText" class="hs-item-buff">{{ item.buffText }}</p>
-        <div class="hs-item-acts">
-          <button
-            v-if="serviceMode === 'TRADE' && item.price > 0"
-            type="button"
-            class="hs-mini"
-            :aria-pressed="!!quote"
-            :disabled="busy"
-            @click="openQty(item, 'SELL')"
-          >
-            {{ saleLabel('direct') }}
-          </button>
-          <button
-            v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
-            type="button"
-            class="hs-mini"
-            :disabled="busy || item.directedSwap.every((offer) => coins < offer.coins)"
-            @click="openQty(item, 'CONVERT')"
-          >
-            {{ $t(modeLabel('CONVERT')) }}
-          </button>
-          <button
-            v-if="serviceMode !== 'CONVERT' && item.bargainRateBp > 0"
-            type="button"
-            class="hs-mini"
-            :disabled="busy"
-            @click="openQty(item, 'TRADE')"
-          >
-            {{ $t(modeLabel('TRADE')) }}
-          </button>
-        </div>
-        <p v-if="serviceMode === 'TRADE'" class="hs-item-buff">{{ saleLabel('offer') }}</p>
-        <p v-if="shownMode === 'TRADE'" class="hs-item-buff">
-          {{ bargainHint }}
-        </p>
-        <div v-if="qtyPanel && qtyPanel.code === item.code" class="hs-qty-panel">
-          <template v-if="qtyPanel.mode === 'CONVERT'">
-            <label class="hs-recipe-line">
-              {{ $t('games.homestead.remake.swapTarget') }}
-              <select :value="qtyPanel.targetItemCode" @change="pickSwapTarget($event.target.value)">
-                <option v-for="offer in item.directedSwap" :key="offer.targetItemCode" :value="offer.targetItemCode">
-                  {{ offer.name }} ×{{ offer.targetQty }}
-                </option>
-              </select>
-            </label>
-            <p v-if="swapOffer" class="hs-item-buff">{{ swapQuote }}</p>
-          </template>
-          <QtyPicker
-            :model-value="qtyValue"
-            @update:model-value="$emit('update:qtyValue', $event)"
-            :max="qtyMax"
-            :unit-price="swapOffer?.coins || 0"
-            :unit="$t('games.homestead.coins')"
-            :hint="$t('games.homestead.qtyHint', { n: qtyMax })"
-          />
-          <p v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'" class="hs-item-buff">
-            {{ $t('games.homestead.serviceJob.etaHint', { eta: serviceEtaText(qtyPanel.mode, item.tier, qtyValue) }) }}
-          </p>
-          <p v-if="quote" class="hs-item-buff" aria-live="polite">
-            {{ saleDetails }}
-          </p>
-          <button type="button" class="hs-mini is-main" :disabled="busy || qtyMax < 1" @click="confirmQty()">
-            {{ quote ? saleLabel('submit', { qty: quote.count }) : $t(modeLabel(qtyPanel.mode)) }}
-          </button>
-          <button
-            v-if="qtyPanel.mode === 'CONVERT' || qtyPanel.mode === 'TRADE'"
-            type="button"
-            class="hs-mini"
-            :disabled="busy || queueFull || qtyMax < 1"
-            @click="confirmQty(true)"
-          >
-            {{ $t('games.homestead.queue.add') }}
-          </button>
-        </div>
-      </template>
-    </ActionDialog>
+    </component>
   </div>
   <section v-if="!serviceMode && ownedToolRows.length" class="hs-bag-group">
     <h3 class="hs-sub">{{ $t('games.homestead.category.TOOL') }}</h3>
@@ -266,6 +280,8 @@
 // 物品页:赶集 + 背包分组。卖/用都开数量选择器;随身行囊在装备页。
 import QtyPicker from '@/components/games/QtyPicker.vue'
 import { directSale } from './directSale'
+import { mealBuffs, bargainRange, bargainUnit, swapTotals } from '@/utils/games/homesteadBag'
+import { clampQty } from '@/utils/games/qty'
 
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
@@ -279,19 +295,53 @@ const { t: saleLabel } = useI18n({
   messages: {
     'zh-CN': {
       direct: '直接卖出',
-      offer: '直售立即到账，不占工作位。议价需要时间，成交价会有高低。',
-      total: '卖出 {name} ×{qty}，预计到账 {coins} 铜板，剩余 {left} 件。',
-      submit: '确认卖出 {qty} 件',
-      income: '卖价 +{rate}% · 已含额外 {extra} 铜板，本单另有 {next}% 概率再得 1 铜板。',
-      premium: '谈成时额外溢价 +{rate}%，不足 1 铜板的加成会累计。目前余数 {carry} 铜板。',
+      offer: '直售立即到账，议价占用工作位。',
+      total: '{name} ×{qty} · {coins} 铜板 · 余 {left}',
+      applySELL: '确认卖出 {qty} 件',
+      applyUSE: '确认使用 {qty} 份',
+      applyTRADE: '开始议价 {qty} 件',
+      applyCONVERT: '确认换 {qty} 批',
+      have: '持有 {n}',
+      servings: '最多 {n} 份',
+      limit: '最多 {n} 件',
+      batches: '最多 {n} 批',
+      active: '饮食增益 {n}/{max}',
+      full: '已用满 {n} 种，{time} 后空出一个位置。可以给同一种料理续时。',
+      cap: '最多保留 {cap}，{time} 后可再用一份。',
+      renew: '还剩 {left}，本次续时 {time}',
+      duration: '使用后持续 {time} · 余 {left} 份',
+      keep: '换完还剩 {name} ×{n}',
+      short: '凑一批还差 {n} 件物品、{coins} 铜板。',
+      range: '议价 {low}–{high} 铜板 · 直售 {direct}',
+      income: '已含加成 {extra} 铜板',
+      extra: '{p}% 再得 1 铜板',
+      bargainPrice: '谈成 {rate}% · 每件 {hit} 铜板{chance}，未成 {miss} 铜板',
+      credit: '首件谈成含旧余额',
     },
     en: {
       direct: 'Sell now',
-      offer: 'Sell now without using a work slot, or spend time bargaining for a variable price.',
-      total: 'Sell {qty} × {name} for about {coins} coins. Keep {left}.',
-      submit: 'Confirm sale of {qty}',
-      income: '+{rate}% price · Includes {extra} bonus coins. {next}% chance of one more coin on this sale.',
-      premium: 'Successful bargains earn an extra {rate}%. Fractions add up to whole coins. Current remainder {carry}.',
+      offer: 'Sell instantly or use a work slot to bargain.',
+      total: '{qty} × {name} · {coins} coins · {left} left',
+      applySELL: 'Confirm sale of {qty}',
+      applyUSE: 'Use {qty} servings',
+      applyTRADE: 'Bargain for {qty}',
+      applyCONVERT: 'Swap {qty} batches',
+      have: 'Owned {n}',
+      servings: 'Up to {n} servings',
+      limit: 'Up to {n}',
+      batches: 'Up to {n} batches',
+      active: 'Food and drink {n}/{max}',
+      full: 'All {n} slots are occupied. A slot opens in {time}. You can still renew an active meal.',
+      cap: 'Maximum duration is {cap}. Use another serving in {time}.',
+      renew: '{left} left, adding {time}',
+      duration: 'Lasts {time} in total · {left} servings left',
+      keep: 'Keep {n} × {name}',
+      short: 'One batch needs {n} more items and {coins} more coins.',
+      range: 'Bargain {low}–{high} coins · Sell now for {direct}',
+      income: 'Includes {extra} bonus coins',
+      extra: '{p}% chance of 1 more coin',
+      bargainPrice: '{rate}% success · {hit} coins each{chance}, {miss} on failure',
+      credit: 'Old credit applies to the first success',
     },
   },
 })
@@ -301,6 +351,11 @@ const serviceOpen = ref(false)
 const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo'])
 const props = defineProps({
   bagGroups: null,
+  mealQuote: Object,
+  bagAvailable: Object,
+  mealLimits: Object,
+  buffRows: Array,
+  durationText: Function,
   busy: null,
   coins: null,
   compact: null,
@@ -339,16 +394,30 @@ const rows = computed(() => visibleGroups.value.flatMap((group) => group.rows))
 const item = computed(
   () => rows.value.find((row) => row.code === selected.value) || (props.serviceMode ? null : visibleGroups.value[0]?.rows[0]),
 )
+const meals = computed(() => mealBuffs(props.buffRows))
+const activePanel = computed(() => (props.qtyPanel && props.qtyPanel.code === item.value?.code ? props.qtyPanel : null))
+const count = computed(() => (props.qtyMax > 0 ? clampQty(props.qtyValue, { max: props.qtyMax }) : 0))
+const serviceOrder = computed(() => ['TRADE', 'CONVERT'].includes(activePanel.value?.mode))
+const bargain = computed(() => (activePanel.value?.mode === 'TRADE' ? bargainRange(item.value, count.value) : null))
+const quickAmount = computed(() => {
+  const quick = directSale(item.value, props.marketOrders, count.value)
+  if (!quick) return '—'
+  return quick.carryBp ? quick.coins + '–' + (quick.coins + 1) : quick.coins
+})
 const bargainHint = computed(() => {
   const row = item.value
   if (!row) return ''
-  const premium = Number(row.bargainPremiumBp) || 0
-  const hint = t('games.homestead.services.bargainHint', {
+  const first = bargainUnit(row)
+  if (!first) return ''
+  const legacy = row.sellCarryBp > 0 && count.value > 1
+  const unit = legacy ? bargainUnit(row, 0) : first
+  const hint = saleLabel('bargainPrice', {
     rate: row.bargainRateBp / 100,
-    hit: (15000 + premium) / 100,
-    miss: Math.min(10000, 7000 + (Number(row.bargainSaveBp) || 0)) / 100,
+    hit: unit.hit,
+    chance: unit.chance ? ' + ' + saleLabel('extra', { p: unit.chance }) : '',
+    miss: unit.miss,
   })
-  return premium ? hint + ' ' + saleLabel('premium', { rate: premium / 100, carry: (row.sellCarryBp || 0) / 10000 }) : hint
+  return legacy ? hint + ' · ' + saleLabel('credit') : hint
 })
 const quote = computed(() =>
   props.qtyPanel?.mode === 'SELL' && props.qtyPanel.code === item.value?.code
@@ -360,15 +429,9 @@ const saleDetails = computed(() => {
   const sale = quote.value
   if (!sale || !row) return ''
   const total = saleLabel('total', { name: row.name, qty: sale.count, coins: sale.coins, left: sale.left })
-  return row.sellBonusBp > 0 || row.sellCarryBp > 0
-    ? total +
-        ' ' +
-        saleLabel('income', {
-          rate: (row.sellBonusBp || 0) / 100,
-          extra: sale.extra,
-          next: sale.carryBp / 100,
-        })
-    : total
+  return [total, sale.extra && saleLabel('income', { extra: sale.extra }), sale.carryBp && saleLabel('extra', { p: sale.carryBp / 100 })]
+    .filter(Boolean)
+    .join(' · ')
 })
 onMounted(() => {
   const sale = props.initialSale
@@ -376,8 +439,7 @@ onMounted(() => {
   const row = rows.value.find((row) => row.code === sale.code)
   const order = directSale(row, props.marketOrders, sale.qty)
   if (!order) return
-  pickService(row.code)
-  props.openQty(row, 'SELL')
+  pickService(row.code, 'SELL')
   emit('update:qtyValue', order.count)
 })
 const pickCount = computed(() => rows.value.length)
@@ -386,6 +448,8 @@ const swapOffer = computed(() =>
     ? item.value?.directedSwap?.find((offer) => offer.targetItemCode === props.qtyPanel.targetItemCode)
     : undefined,
 )
+const swapLocked = computed(() => !!swapOffer.value && !swapOffer.value.legacy && item.value.tradeLevel < item.value.swapLevel)
+const swapTotal = computed(() => swapTotals(item.value, swapOffer.value, count.value))
 const swapQuote = computed(() =>
   swapOffer.value
     ? t(swapOffer.value.legacy ? 'games.homestead.remake.reclaimQuote' : 'games.homestead.remake.swapQuote', {
@@ -421,8 +485,9 @@ watch(
     if (before && !now) serviceOpen.value = false
   },
 )
-function pickService(code) {
+function pickService(code, mode = props.serviceMode) {
   selected.value = code
+  if (item.value && (props.qtyPanel?.code !== code || props.qtyPanel.mode !== mode)) props.openQty(item.value, mode)
   serviceOpen.value = true
 }
 
@@ -447,9 +512,70 @@ function pickOwned(row) {
 const shownMode = computed(() => (props.qtyPanel?.code === item.value?.code ? props.qtyPanel?.mode : props.serviceMode))
 const modeLabel = (mode) =>
   ({
-    SELL: 'games.homestead.sell',
-    USE: 'games.homestead.use',
     CONVERT: 'games.homestead.services.convert',
     TRADE: 'games.homestead.services.bargain',
   })[mode]
 </script>
+
+<style scoped>
+.bag-heading,
+.bag-meals > div {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.bag-heading h3 {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.bag-meals {
+  display: grid;
+  gap: 4px;
+  padding: 0 2px 6px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.bag-meals b,
+.bag-heading b {
+  color: var(--gs-accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.hs-item-acts [aria-pressed='true'] {
+  border-color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 15%, var(--color-card));
+}
+.bag-summary {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.bag-summary p {
+  margin: 0;
+}
+.bag-summary b {
+  color: var(--gs-accent);
+  font-size: 13px;
+}
+.bag-fit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.bag-fit:empty {
+  display: none;
+}
+.bag-note {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 12px;
+  color: var(--color-warning);
+}
+</style>

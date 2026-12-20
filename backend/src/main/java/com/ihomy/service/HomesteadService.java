@@ -45,7 +45,9 @@ import com.ihomy.homestead.content.HomesteadContent;
 import com.ihomy.homestead.content.HomesteadProductionCatalog;
 import com.ihomy.homestead.content.HomesteadStarRoutes;
 import com.ihomy.homestead.content.HomesteadCrafting;
+import com.ihomy.homestead.core.HomesteadFinds;
 import com.ihomy.dto.HomesteadCraftSelections;
+import com.ihomy.dto.HomesteadQueuePlanDTO;
 import com.ihomy.homestead.content.ItemDef;
 import com.ihomy.homestead.content.QuestDef;
 import com.ihomy.homestead.content.RarityDef;
@@ -57,6 +59,8 @@ import com.ihomy.homestead.core.HomesteadBattleLog;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.homestead.core.HomesteadHands;
 import com.ihomy.homestead.core.HomesteadWorkHand;
+import com.ihomy.homestead.core.HomesteadWorkOutfit;
+import com.ihomy.homestead.core.HomesteadQueueSupply;
 import com.ihomy.homestead.core.HomesteadCarryRules;
 import com.ihomy.homestead.core.HomesteadEnhance;
 import com.ihomy.homestead.core.HomesteadEngine;
@@ -190,7 +194,7 @@ public class HomesteadService {
     private static final String OWNER_GEAR = "GEAR";
     private static final String OWNER_TOOL = "TOOL";
     /** 一键最优支持的追求项(对应装备加成类型) */
-    private static final Set<String> AUTO_FOCUS = Set.of("SPEED", "XP", "RARE", "YIELD");
+    private static final Set<String> AUTO_FOCUS = Set.of("SPEED", "XP", "RARE", "YIELD", "POWER");
     private static final ZoneId ZONE = ZoneId.systemDefault();
     /** 周常委托的三倍经验:同样次数的活按同档节奏给三倍,随等级/阶位自动放大 */
     private static final int WEEKLY_XP_BONUS = 3;
@@ -284,6 +288,12 @@ public class HomesteadService {
     @Transactional
     public Map<String, Object> enqueueAction(Long userId, Long familyId, String actionCode, Integer times,
                                              Integer loadoutIndex, String opId) {
+        return enqueueAction(userId, familyId, actionCode, times, loadoutIndex, false, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> enqueueAction(Long userId, Long familyId, String actionCode, Integer times,
+                                             Integer loadoutIndex, boolean checkSupply, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         ActionDef action = content.action(currentWorkCode(actionCode));
@@ -295,8 +305,12 @@ public class HomesteadService {
         if (profile.queue.size() >= profile.queueSlots) {
             throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
         }
+        int runs = queueTimes(times);
+        if (checkSupply && !action.inputs().isEmpty()) {
+            if (!supplyAtTail(profile).covers(action, runs)) return changedSupply(profile, settle);
+        }
         if (allowOp(userId, opId)) {
-            profile.queue.add(new QueueJob(action.code(), queueTimes(times), 0, null, null, null, loadoutIndex));
+            profile.queue.add(new QueueJob(action.code(), runs, 0, null, null, null, loadoutIndex));
             // 只补位不抢位:空闲(含只有战斗队头)时才把队头点亮;正在做的活不受影响
             ensureQueueRunning(profile);
             saveQueue(profile);
@@ -360,10 +374,17 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> moveQueue(Long userId, Long familyId, Integer from, Integer to, String opId) {
+        return moveQueue(userId, familyId, from, to, null, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> moveQueue(Long userId, Long familyId, Integer from, Integer to, String entryId, String opId) {
         Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
-        int size = profile.queue.size();
         int src = from == null ? -1 : from;
+        String expected = entryId == null ? queueEntryAt(profile, src) : entryId;
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (expected != null && !expected.equals(queueEntryAt(profile, src))) return changedQueue(profile, settle);
+        int size = profile.queue.size();
         int dst = to == null ? -1 : to;
         if (src < 0 || src >= size || dst < 0 || dst >= size) {
             throw new BizException(ResultCode.BAD_REQUEST, "队列已经变了,请刷新后再试");
@@ -398,10 +419,17 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> removeQueue(Long userId, Long familyId, Integer index, String opId) {
+        return removeQueue(userId, familyId, index, null, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> removeQueue(Long userId, Long familyId, Integer index, String entryId, String opId) {
         Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
-        int size = profile.queue.size();
         int idx = index == null ? -1 : index;
+        String expected = entryId == null ? queueEntryAt(profile, idx) : entryId;
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        if (expected != null && !expected.equals(queueEntryAt(profile, idx))) return changedQueue(profile, settle);
+        int size = profile.queue.size();
         if (idx < 0 || idx >= size) {
             throw new BizException(ResultCode.BAD_REQUEST, "队列已经变了,请刷新后再试");
         }
@@ -427,6 +455,99 @@ public class HomesteadService {
         Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
         out.put("queueRan", runs);
         return out;
+    }
+
+    private HomesteadQueueSupply supplyAtTail(Profile profile) {
+        var supply = new HomesteadQueueSupply(qtyMap(profile.items), content.crafting(), nz(profile.player.getCoins()));
+        for (var job : profile.queue) projectSupply(profile, supply, job);
+        return supply;
+    }
+
+    private Map<String, Object> changedSupply(Profile profile, HomesteadEngine.SettleResult settle) {
+        var out = new LinkedHashMap<>(snapshot(profile, settle));
+        out.put("supplyChanged", true);
+        return out;
+    }
+
+    /** 一次锁档、结算和写回。步骤在独立的库存副本上依次校验，任何一步失败都不会排入半份计划。 */
+    @Transactional
+    public Map<String, Object> enqueuePlan(Long userId, Long familyId, HomesteadQueuePlanDTO dto, String opId) {
+        Profile profile = load(userId, familyId);
+        var settle = advance(profile, familyId);
+        if (profile.queue.size() + dto.steps().size() > profile.queueSlots) return changedQueue(profile, settle);
+        if (dto.loadoutIndex() != null && dto.loadoutIndex() > 0) requireLoadout(profile, dto.loadoutIndex());
+
+        var supply = supplyAtTail(profile);
+        var planned = new ArrayList<QueueJob>();
+        for (int i = 0; i < dto.steps().size(); i++) {
+            var step = dto.steps().get(i);
+            ActionDef action = content.action(currentWorkCode(step.actionCode()));
+            if (action == null || action.battle() != null || HomesteadEngine.isZone(action)
+                    || (content.production() != null && content.production().gatherAll(action.code()))
+                    || action.code().startsWith("RECYCLE_")) {
+                throw new BizException(ResultCode.BAD_REQUEST, "只能安排定向采集或加工");
+            }
+            requireActionUnlocked(profile, action);
+            if (!supply.covers(action, step.times())) return changedSupply(profile, settle);
+            Integer outfit = i == dto.steps().size() - 1 ? dto.loadoutIndex() : null;
+            var job = new QueueJob(action.code(), step.times(), 0, null, null, null, outfit);
+            projectSupply(profile, supply, job);
+            planned.add(job);
+        }
+        if (allowOp(userId, opId)) {
+            profile.queue.addAll(planned);
+            ensureQueueRunning(profile);
+            saveQueue(profile);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    private static String queueEntryAt(Profile profile, int index) {
+        return index >= 0 && index < profile.queue.size() ? profile.queue.get(index).entryId() : null;
+    }
+
+    /** 结算可能刚好换了队头，交回结算成果和最新队列，绝不把操作施加给顶上来的工作。 */
+    private Map<String, Object> changedQueue(Profile profile, HomesteadEngine.SettleResult settle) {
+        var result = new LinkedHashMap<>(snapshot(profile, settle));
+        result.put("queueChanged", true);
+        return result;
+    }
+
+    /** 按结算后的实际完成数追加剩余次数，不重开、不换装、不丢半件进度。 */
+    @Transactional
+    public Map<String, Object> changeQueueTimes(Long userId, Long familyId, int index, String entryId, int remaining, String opId) {
+        Profile profile = load(userId, familyId);
+        var settle = advance(profile, familyId);
+        if (entryId == null || !entryId.equals(queueEntryAt(profile, index))) return changedQueue(profile, settle);
+        QueueJob job = profile.queue.get(index);
+        if (job.foodOrder() != null || job.isService() && job.service().batchLimit() == 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这类工作按订单结算，不能修改次数");
+        }
+        if (job.isService() && (remaining <= 0 || remaining > job.service().batchLimit() - job.done())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "必须指定数量，整单最多 " + job.service().batchLimit() + " 次");
+        }
+        int max = job.battle() ? HomesteadConst.QUEUE_BATTLE_TIMES_MAX : HomesteadConst.QUEUE_TIMES_MAX;
+        if (remaining < 0 || remaining > max || job.done() > Integer.MAX_VALUE - remaining) {
+            throw new BizException(ResultCode.BAD_REQUEST, "剩余次数超出范围");
+        }
+        if (allowOp(userId, opId)) {
+            QueueJob updated = job.withRemaining(remaining);
+            if (index == 0 && job.isService()) {
+                // 在做的服务同时有计时槽与队头镜像。只换总量，保留时段游标、流水、工单 ID 和进度。
+                var slot = profile.serviceSlot;
+                if (slot == null || slot.job() == null || !slot.job().id().equals(job.service().id())) {
+                    return changedQueue(profile, settle);
+                }
+                updated = updated.withService(slot.job().withQuantity(updated.times()));
+                profile.serviceSlot = new ServiceSlot(updated.service(), slot.last());
+                saveServiceSlot(profile);
+            }
+            profile.queue.set(index, updated);
+            saveQueue(profile);
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
     }
 
     /** 扩容队列:一次加一格,铜板按当前格数计价;上限 QUEUE_SLOTS_MAX */
@@ -596,7 +717,7 @@ public class HomesteadService {
                 long progress = Math.max(0L, Math.min(unit - 1, plan.partialMs()));
                 ServiceJob spec = new ServiceJob(job.id(), job.kind(), job.target(), job.qty(), done,
                         unit, 0L, 0L, job.extra(), job.summary(), job.runs(), plan.processed(), progress, job.effBp());
-                profile.queue.set(0, new QueueJob(null, job.qty(), done, null, null, null, null, progress, spec));
+                profile.queue.set(0, new QueueJob(null, job.qty(), done, null, null, null, null, progress, spec, null, head.entryId()));
             }
             profile.serviceSlot = new ServiceSlot(null, profile.serviceSlot == null ? null : profile.serviceSlot.last());
             saveServiceSlot(profile);
@@ -619,11 +740,7 @@ public class HomesteadService {
         if (existing > 0) {
             // 已经排在后面:把它攒下的件数/进度带上来,挪到队头继续(配装沿用这一格原选的)
             QueueJob old = profile.queue.remove(existing);
-            job = job.advanced((int) old.done()).withProgress(old.progress());
-            if (job.loadout() == null && old.loadout() != null) {
-                job = new QueueJob(job.action(), job.times(), job.done(), null, null, null, old.loadout(),
-                        job.progressMs(), job.service());
-            }
+            job = old.resumeAction(job);
         } else if (existing < 0) {
             dropTailForFront(profile);
         }
@@ -632,8 +749,7 @@ public class HomesteadService {
         if (existing == 0 && !profile.queue.isEmpty()) {
             // 同一格正在做:只按新次数重开这一格,进度不丢(这次选了新配装就换掉,没选沿用原来的)
             QueueJob head = profile.queue.get(0);
-            profile.queue.set(0, new QueueJob(job.action(), job.times(), head.done(), null, null, null,
-                    job.loadout() != null ? job.loadout() : head.loadout(), head.progress(), head.service()));
+            profile.queue.set(0, head.resumeAction(job));
         } else {
             profile.queue.add(0, job);
         }
@@ -723,24 +839,18 @@ public class HomesteadService {
         LocalDate today = LocalDate.now(ZONE);
         HomesteadMarket.Sale sale = HomesteadMarket.plan(
                 HomesteadMarket.orders(today, content), marketUsed(profile.player, today), item, qty);
-        long saleExtra = 0;
+        long paid = -1;
         if (allowOp(userId, opId)) {
             applyItems(profile, Map.of(), Map.of(itemCode, qty));
             // 行情与原价分段合计后才计加成，整笔计算一次，绝不逐件抹零。
             var bonus = effectiveBonus(profile, null, System.currentTimeMillis());
             var quote = HomesteadBonus.saleQuote(sale.coins(), bonus.sellBonusBp(), saleCarry(profile));
-            long coins = HomesteadBonus.directCoins(quote,
-                    java.util.concurrent.ThreadLocalRandom.current().nextInt(HomesteadConst.BP_BASE));
-            saleExtra = coins - sale.coins();
-            saveSaleCarry(profile, 0);
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
+            paid = settleDirectSale(profile, quote);
             profile.player.setMarketDate(today);
             profile.player.setMarketUsed(sale.usedAfter());
             playerMapper.updateProgress(profile.player);
         }
-        var result = snapshot(profile, settle);
-        if (saleExtra > 0) result.put("saleExtra", saleExtra);
-        return result;
+        return saleSnapshot(profile, settle, paid, sale.coins());
     }
 
     /** 生活经验余数:复用稀有计数表(SELL_CARRY_BP 同机制),按玩家+归一技能独立存放 */
@@ -779,8 +889,26 @@ public class HomesteadService {
         return row == null ? 0 : nz(row.getSince());
     }
 
-    private void saveSaleCarry(Profile profile, long carryBp) {
-        if (carryBp != saleCarry(profile)) saveRareCounter(profile, SALE_CARRY, carryBp);
+    /** 直售只在实际成交时掷点。旧存档的卖价零头参与本次判定，此后不再积存。 */
+    private long settleDirectSale(Profile profile, HomesteadBonus.SaleQuote quote) {
+        long coins = HomesteadBonus.directCoins(quote,
+                java.util.concurrent.ThreadLocalRandom.current().nextInt(HomesteadConst.BP_BASE));
+        clearSaleCredit(profile);
+        long before = nz(profile.player.getCoins());
+        long after = clampCoins(before + coins);
+        profile.player.setCoins(after);
+        return after - before;
+    }
+
+    private Map<String, Object> saleSnapshot(Profile profile, HomesteadEngine.SettleResult settle, long paid, long base) {
+        var result = snapshot(profile, settle);
+        if (paid >= 0) result.put("saleCoins", paid);
+        if (paid > base) result.put("saleExtra", paid - base);
+        return result;
+    }
+
+    private void clearSaleCredit(Profile profile) {
+        if (saleCarry(profile) != 0) saveRareCounter(profile, SALE_CARRY, 0L);
     }
 
     /** 议价出售:开工后按件慢慢卖,每件都按开工时的技能等级与副手加成掷点 */
@@ -1038,14 +1166,16 @@ public class HomesteadService {
             profile.battleWaves.getLast().put("wild", replay);
             if (!result.won()) break;
             xp += target.xp();
-            if (leg == null) HomesteadWild.victory(progress, learned, route, dto.branch(), id, loot, fresh);
-            else HomesteadWild.finishLeg(route, dto.branch(), progress, loot);
+            long waveSeed = HomesteadEngine.mix64(seed + waves.size() - 1);
+            dropBook(profile, battleSchool(loadout), waveSeed, HomesteadFinds.bookPpm(boss, false, 10_000), loot);
+            if (leg == null) {
+                HomesteadWild.victory(progress, learned, route, dto.branch(), id, loot, fresh,
+                        HomesteadFinds.draw(waveSeed, "WILD"));
+            } else HomesteadWild.finishLeg(route, dto.branch(), progress, loot);
             if (boss) journal.bossKills++;
         }
         boolean won = waves.getLast().result().won();
         if (!fresh.isEmpty()) profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
-        if (xp > 0 && nz(profile.player.getTotalWins()) == 0 && !profile.combatBook.learned("COMMON_STRIKE"))
-            loot.put(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L);
         xp = xp * (10000 + loadout.stats().value(CombatStat.XP_BONUS)) / 10000;
         var professionXp = xp > 0 ? profile.professions.grant(xp, true, loadout.weapon(), content,
                 HomesteadBonus.professionXpBp(content, buildingLevels(profile))) : Map.<String, Long>of();
@@ -1113,10 +1243,12 @@ public class HomesteadService {
                 var blueprint = content.crafting().blueprint(receipt.blueprint());
                 if (blueprint == null || !HomesteadCrafting.TRAIL.equals(blueprint.source()))
                     throw new IllegalStateException("缺少巡山图样 " + receipt.blueprint());
-                Map<String, String> learned = learnedCraftBlueprints(profile);
-                learned.put(blueprint.code(), HomesteadCrafting.TRAIL);
-                profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
-                playerMapper.updateProgress(profile.player);
+                long draw = HomesteadFinds.draw(userId, blueprint.code());
+                if (awardPattern(profile, List.of(blueprint.code()), HomesteadCrafting.TRAIL, draw, HomesteadFinds.SPECIAL).isEmpty()) {
+                    receipt = new HomesteadTrailBook.Prize(null, receipt.cost(), receipt.reward(), receipt.message(), receipt.messageEn());
+                } else {
+                    playerMapper.updateProgress(profile.player);
+                }
             }
             applyItems(profile, Map.of(), receipt.cost());
             applyItems(profile, receipt.reward(), Map.of());
@@ -1517,6 +1649,9 @@ public class HomesteadService {
                 extra.put("craftBase", objectMapper.writeValueAsString(new EquipmentDef.EquipmentStep(step.coins(), plan.fixed())));
             }
             if (!feeds.isEmpty()) extra.put("feedIds", feeds);
+            if (spec != null && feeds.isEmpty() && !useFind && !HomesteadConst.SOURCE_TASK.equals(def.source())) {
+                extra.put("repeatable", true);
+            }
             submitService(profile, HomesteadServiceTime.GEAR, gearCode, Math.clamp(qty, 1, MAX_CRAFT_QTY),
                     craftPerMs(profile, HomesteadServiceTime.GEAR, band,
                             HomesteadTier.LEVELS.get(band - 1), workshop), extra, queued);
@@ -1528,14 +1663,22 @@ public class HomesteadService {
     public Map<String, Object> blueprints(Long userId, Long familyId) {
         Profile profile = load(userId, familyId);
         Map<String, String> learned = learnedCraftBlueprints(profile);
+        var visible = visibleCraftBlueprints(profile, learned);
         List<Map<String, Object>> entries = content.crafting().blueprints().stream()
                 .map(blueprint -> {
                     Map<String, Object> view = objectMapper.convertValue(blueprint, new TypeReference<LinkedHashMap<String, Object>>() {});
                     EquipmentDef gear = content.gear(blueprint.output());
                     view.put("use", gear != null && (content.skill(gear.line()) != null || HomesteadConst.TASK_SLOTS.contains(gear.slot()))
                             ? "LIFE" : "COMBAT");
-                    view.put("unlocked", craftBlueprintUnlocked(profile, blueprint));
+                    view.put("unlocked", HomesteadCrafting.BASIC.equals(blueprint.source())
+                            ? gearBand(gear) <= profile.player.getGearCraftTier()
+                            : visible.contains(blueprint.code()));
                     view.put("learnedFrom", learned.get(blueprint.code()));
+                    view.put("chancePpm", blueprintPpm(blueprint));
+                    if (blueprint.source().startsWith("REWARD:")) {
+                        var original = content.gear(blueprint.source().substring("REWARD:".length()));
+                        if (original != null) view.put("rewardTier", HomesteadTier.of(original.requireLevel()));
+                    }
                     if (HomesteadCrafting.MERGE.equals(blueprint.type()) && !HomesteadCrafting.TRAIL.equals(blueprint.source())
                             && !HomesteadCrafting.WILD.equals(blueprint.source())) {
                         boolean survey = "SURVEY".equals(blueprint.source());
@@ -1544,7 +1687,7 @@ public class HomesteadService {
                     }
                     return view;
                 }).toList();
-        return Map.of("blueprints", entries, "gear", content.crafting().gear(), "learned", visibleCraftBlueprints(profile));
+        return Map.of("blueprints", entries, "gear", content.crafting().gear(), "learned", visible);
     }
 
     @Transactional
@@ -1557,7 +1700,7 @@ public class HomesteadService {
     public Map<String, Object> quoteCraft(Long userId, Long familyId, String code, boolean isTool,
                                            boolean useFind, HomesteadCraftSelections selections, boolean replace) {
         Profile profile = load(userId, familyId);
-        advance(profile, familyId);
+        // 报价不返回工作快照，推进队列会让正在制造或议价的收入从本轮收获里消失。
         ToolDef tool = isTool ? content.tool(code) : null;
         EquipmentDef gear = isTool ? null : content.gear(code);
         if (isTool ? tool == null : gear == null || !gear.craftable() || gear.craft() == null) {
@@ -1613,6 +1756,10 @@ public class HomesteadService {
         result.put("stockCoins", stockCoins);
         result.put("maxQty", gateReady ? Math.min(isTool ? 1 : MAX_CRAFT_QTY, maximum) : 0);
         result.put("craftSpec", spec);
+        // 传承会继承特定实物的品质、强化。选料不确定时不能拿普通成品充当已知结果。
+        if (!isTool && !isCarryGear(gear) && (spec != null || feedTier(gear) == 0)) {
+            addCraftComparison(profile, gear, spec, result);
+        }
         result.put("ready", gateReady && maximum > 0);
         result.put("unlocked", unlocked);
         return result;
@@ -1636,8 +1783,12 @@ public class HomesteadService {
     }
 
     private Set<String> visibleCraftBlueprints(Profile profile) {
+        return visibleCraftBlueprints(profile, learnedCraftBlueprints(profile));
+    }
+
+    private Set<String> visibleCraftBlueprints(Profile profile, Map<String, String> learned) {
         Set<String> result = new java.util.LinkedHashSet<>();
-        learnedCraftBlueprints(profile).keySet().stream().filter(code -> content.crafting().blueprint(code) != null)
+        learned.keySet().stream().filter(code -> content.crafting().blueprint(code) != null)
                 .forEach(result::add);
         Set<String> oldRewards = new HashSet<>();
         for (var held : profile.gear) oldRewards.add("REWARD:" + held.getGearCode());
@@ -1651,7 +1802,7 @@ public class HomesteadService {
     private void retainLegacyCraftBlueprints(Profile profile) {
         Map<String, String> learned = learnedCraftBlueprints(profile);
         boolean changed = false;
-        for (String code : visibleCraftBlueprints(profile)) {
+        for (String code : visibleCraftBlueprints(profile, learned)) {
             if (learned.putIfAbsent(code, "LEGACY") == null) changed = true;
         }
         if (changed) {
@@ -1660,20 +1811,33 @@ public class HomesteadService {
         }
     }
 
-    /** Existing reward settlements share this idempotent, player-locked unlock. */
-    private List<String> discoverCraftBlueprints(Profile profile, String source, int tier) {
-        Map<String, String> learned = learnedCraftBlueprints(profile);
-        List<String> fresh = new ArrayList<>();
-        for (var blueprint : content.crafting().blueprints()) {
-            boolean eligible = source.equals(blueprint.source())
-                    || ("STAR".equals(source) && "SURVEY".equals(blueprint.source()));
-            if (eligible && tier >= HomesteadTier.of(blueprint.level())
-                    && learned.putIfAbsent(blueprint.code(), source) == null) {
-                fresh.add(blueprint.code());
-            }
+    private static int blueprintPpm(HomesteadCrafting.Blueprint blueprint) {
+        String source = blueprint.source();
+        if (HomesteadCrafting.BASIC.equals(source) || source.startsWith("REWARD:")) return 0;
+        if (HomesteadCrafting.WILD.equals(source)) {
+            int id = Integer.parseInt(blueprint.code().substring("BP_WILD_GEAR_".length()));
+            return id % 4 <= 1 ? HomesteadFinds.PATTERN : HomesteadFinds.SPECIAL;
         }
+        return HomesteadCrafting.TRAIL.equals(source) || HomesteadCrafting.MERGE.equals(blueprint.type())
+                || "TASK_BRACER".equals(source) ? HomesteadFinds.SPECIAL : HomesteadFinds.PATTERN;
+    }
+
+    private List<String> awardPattern(Profile profile, List<String> pool, String source, long draw, int ppm) {
+        if (pool.isEmpty() || !HomesteadFinds.hit(draw, ppm)) return List.of();
+        var learned = learnedCraftBlueprints(profile);
+        var fresh = HomesteadFinds.learn(learned, pool, source, draw, ppm);
         if (!fresh.isEmpty()) profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
         return fresh;
+    }
+
+    /** 各来源独立判定。合并图样保留探索/战绩条件，满足后每次合格结算都能重试。 */
+    private List<String> discoverCraftBlueprints(Profile profile, String source, int tier, long seed) {
+        var pool = content.crafting().blueprints().stream()
+                .filter(row -> source.equals(row.source()) && HomesteadTier.of(row.level()) <= tier)
+                .toList();
+        if (pool.isEmpty()) return List.of();
+        return awardPattern(profile, pool.stream().map(HomesteadCrafting.Blueprint::code).toList(), source,
+                HomesteadFinds.draw(seed, source), blueprintPpm(pool.getFirst()));
     }
 
     private static int blueprintProgress(Map<String, String> learned, String blueprint, boolean distinct) {
@@ -1682,25 +1846,26 @@ public class HomesteadService {
         return distinct ? raw.split(",").length : Integer.parseInt(raw);
     }
 
-    private List<String> trackCraftBlueprint(Profile profile, String blueprint, String event, int limit) {
+    private List<String> trackCraftBlueprint(Profile profile, String blueprint, String event, int limit, long seed) {
         Map<String, String> learned = learnedCraftBlueprints(profile);
         if (learned.containsKey(blueprint)) return List.of();
         String key = "$" + blueprint;
-        int next;
-        if (event == null) {
-            next = blueprintProgress(learned, blueprint, false) + 1;
-            learned.put(key, Integer.toString(next));
-        } else {
-            var areas = new java.util.LinkedHashSet<String>();
-            String saved = learned.get(key);
-            if (saved != null && !saved.isEmpty()) areas.addAll(List.of(saved.split(",")));
-            if (!areas.add(event)) return List.of();
-            next = areas.size();
-            learned.put(key, String.join(",", areas));
+        int progress = blueprintProgress(learned, blueprint, event != null);
+        if (progress < limit) {
+            if (event == null) {
+                learned.put(key, Integer.toString(++progress));
+            } else {
+                var areas = new java.util.LinkedHashSet<String>();
+                String saved = learned.get(key);
+                if (saved != null && !saved.isEmpty()) areas.addAll(List.of(saved.split(",")));
+                if (!areas.add(event)) return List.of();
+                progress = areas.size();
+                learned.put(key, String.join(",", areas));
+            }
+            profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
         }
-        if (next >= limit) learned.put(blueprint, event == null ? "BATTLE" : "SURVEY");
-        profile.player.setCraftBlueprints(objectMapper.writeValueAsString(learned));
-        return next >= limit ? List.of(blueprint) : List.of();
+        return progress < limit ? List.of() : awardPattern(profile, List.of(blueprint), event == null ? "BATTLE" : "SURVEY",
+                HomesteadFinds.draw(seed, blueprint), HomesteadFinds.SPECIAL);
     }
 
     private List<String> unlockRewardBlueprint(Profile profile, String gearCode, String source) {
@@ -2402,21 +2567,21 @@ public class HomesteadService {
         if (wornSlotOf(profile, row.getId()) != null) {
             throw new BizException(ResultCode.BAD_REQUEST, "先把这件装备脱下来再卖出");
         }
+        long paid = -1;
+        long base = gearSellPrice(HomesteadBonus.NONE, row, def, nzInt(row.getEnhance()));
         if (allowOp(userId, opId)) {
             var quote = gearSale(profile, effectiveBonus(profile, null, System.currentTimeMillis()), row, def);
-            saveSaleCarry(profile, quote.carryBp());
-            long price = quote.coins();
+            paid = settleDirectSale(profile, quote);
             // 卖掉的装备上的宝石照样退回背包,不让卖件把石头一起收走
             returnGems(profile, row);
             gearMapper.deleteById(row.getId());
             profile.gear.remove(row);
-            profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + price));
             playerMapper.updateProgress(profile.player);
         }
-        return snapshot(profile, settle);
+        return saleSnapshot(profile, settle, paid, base);
     }
 
-    /** 卖出价:阶层底价 × 品质 × 强化,再乘卖价加成(与卖物品同一口径,预览与成交同值) */
+    /** 与直售物品相同，预览报出保底售价和再得 1 铜板的概率。 */
     private HomesteadBonus.SaleQuote gearSale(Profile profile, HomesteadBonus.Bonus sellBonus,
                                                 HomesteadGear row, EquipmentDef def) {
         return HomesteadGearValue.quote(content, HomesteadTier.of(def.requireLevel()), qualityOf(row), def.slot(),
@@ -2659,6 +2824,7 @@ public class HomesteadService {
             applyItems(profile, Map.of(), need);
             profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) - cost.coins()));
             for (HomesteadGear pad : consumed) {
+                returnGems(profile, pad);
                 gearMapper.deleteById(pad.getId());
                 profile.gear.remove(pad);
             }
@@ -2874,14 +3040,43 @@ public class HomesteadService {
                 ? HomesteadConst.QUALITY_COMMON : row.getQuality();
     }
 
-    /**
-     * 一键最优穿戴:按「战力 + 追求项加成」给每个格子挑最好的实例(戒指两格取前二),
-     * 穿不上的(技能等级不够)跳过;不强求换满,没有可用实例的格子保持原样。
-     */
     @Transactional
     public Map<String, Object> autoWear(Long userId, Long familyId, String focus, String opId) {
+        return autoWear(userId, familyId, focus, null, null, opId);
+    }
+
+    /** 与确认穿戴共用候选、槽位及套装比较，不结算工作，不替玩家改装备。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewAutoWear(Long userId, String focus, String skill) {
+        Profile profile = previewProfile(userId);
+        readActiveJobs(profile);
+        return autoPlan(profile, focus, skill).view();
+    }
+
+    @Transactional
+    public Map<String, Object> autoWear(Long userId, Long familyId, String focus, String skill, String expected, String opId) {
         Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        var settle = advance(profile, familyId);
+        var plan = autoPlan(profile, focus, skill);
+        if (expected != null && !expected.equals(plan.view().get("stamp"))) {
+            var out = new LinkedHashMap<>(snapshot(profile, settle));
+            out.put("gearPlanChanged", true);
+            return out;
+        }
+        if (allowOp(userId, opId)) {
+            for (var change : plan.changes()) {
+                setWear(profile, userId, change.slot(), change.nextId(), change.nextTool());
+            }
+            profile.player.setActiveHand(activeHand(profile));
+            playerMapper.updateProgress(profile.player);
+        }
+        return snapshot(profile, settle);
+    }
+
+    private record WearChange(String slot, Long currentId, String currentTool, Long nextId, String nextTool) {}
+    private record AutoPlan(List<WearChange> changes, Map<String, Object> view) {}
+
+    private AutoPlan autoPlan(Profile profile, String focus, String skill) {
         String want = focus == null || focus.isBlank() ? "SPEED" : focus.trim().toUpperCase(java.util.Locale.ROOT);
         if (!AUTO_FOCUS.contains(want)) {
             throw new BizException(ResultCode.BAD_REQUEST, "没有这种追求方向");
@@ -2899,13 +3094,148 @@ public class HomesteadService {
             if (HomesteadConst.SOURCE_TASK.equals(def.source())) {
                 continue;
             }
-            if (gearBand(def) > profile.player.getGearCraftTier() || pending(profile, "ASCEND", String.valueOf(row.getId()))
-                    || gearReservedForMerge(profile, row.getId())
-                    || skillOf(profile, def.skill()).getLevel() < def.requireLevel()) {
-                continue;
-            }
-            candidates.add(row);
+            if (wearable(profile, def, row)) candidates.add(row);
         }
+        candidates.sort(Comparator.comparingLong(HomesteadGear::getId));
+        SkillDef target = skill == null || skill.isBlank() ? null : content.skill(skill);
+        if (target == null && skill != null && !skill.isBlank()) {
+            throw new BizException(ResultCode.BAD_REQUEST, "没有这门手艺");
+        }
+        long now = System.currentTimeMillis();
+        var original = profile.wear;
+        try {
+            if ("POWER".equals(want)) {
+                if (target != null) throw new BizException(ResultCode.BAD_REQUEST, "战力选装不指定手艺");
+                selectPowerOutfit(profile, candidates);
+            } else if (target == null) {
+                var chosen = combinedOutfit(candidates, want);
+                var main = gearById(profile, chosen.get(HomesteadHands.MAIN));
+                boolean twoHands = main != null && HomesteadHands.twoHanded(content.gear(main.getGearCode()));
+                chosen.forEach((slot, id) -> {
+                    boolean blocked = HomesteadHands.OFF.equals(slot) && twoHands;
+                    String tool = id == null && !blocked ? wornToolCode(profile, slot) : null;
+                    profile.wear = replacing(profile.wear, slot, id, tool);
+                });
+            } else {
+                selectWorkOutfit(profile, candidates, target, want, now);
+            }
+            var proposed = profile.wear;
+            profile.wear = original;
+            var changes = wearChanges(profile, proposed, HomesteadConst.GEAR_SLOTS);
+            var view = compareOutfit(profile, proposed, now);
+            view.put("focus", want);
+            view.put("skill", target == null ? "" : target.code());
+            view.put("changes", changes);
+            // 只作并发更新检查。提交时重新按本人的背包和穿戴计算，不接受客户端配装清单。
+            view.put("stamp", Integer.toUnsignedString(view.hashCode(), 36));
+            return new AutoPlan(changes, view);
+        } finally {
+            profile.wear = original;
+        }
+    }
+
+    private List<WearChange> wearChanges(Profile profile, List<HomesteadWear> proposed, Iterable<String> slots) {
+        var changes = new ArrayList<WearChange>();
+        for (String slot : slots) {
+            var before = wearRow(profile, slot);
+            var after = proposed.stream().filter(w -> slot.equals(w.getSlotCode())).findFirst().orElse(null);
+            Long id = before == null ? null : before.getGearId();
+            String tool = before == null ? null : before.getToolCode();
+            Long next = after == null ? null : after.getGearId();
+            String nextTool = after == null ? null : after.getToolCode();
+            if (!java.util.Objects.equals(id, next) || !java.util.Objects.equals(tool, nextTool)) {
+                changes.add(new WearChange(slot, id, tool, next, nextTool));
+            }
+        }
+        return changes;
+    }
+
+    private List<HomesteadWear> replacing(List<HomesteadWear> current, String slot, Long id, String tool) {
+        var next = new ArrayList<>(current);
+        next.removeIf(w -> slot.equals(w.getSlotCode()) || id != null && id.equals(w.getGearId()));
+        var item = new HomesteadWear();
+        item.setSlotCode(slot);
+        item.setGearId(id);
+        item.setToolCode(tool);
+        next.add(item);
+        return next;
+    }
+
+    private Map<String, Long> improvedSlots(Profile profile, List<HomesteadGear> candidates,
+                                            String skill, ActionDef action, String focus) {
+        var current = new LinkedHashMap<String, Long>();
+        for (var row : profile.wear) {
+            if (row.getGearId() != null && HomesteadConst.GEAR_SLOTS.contains(row.getSlotCode())) {
+                current.put(row.getSlotCode(), row.getGearId());
+            }
+        }
+        var pieces = new LinkedHashMap<Long, HomesteadBonus.WornGear>();
+        for (var gear : candidates) pieces.put(gear.getId(), worn(gear));
+        var eligible = Set.copyOf(pieces.keySet());
+        current.values().forEach(id -> {
+            var gear = gearById(profile, id);
+            if (gear != null) pieces.computeIfAbsent(id, key -> worn(gear));
+        });
+        return HomesteadWorkOutfit.improvements(content, skill, action, focus,
+                crownedSets(profile), current, pieces, eligible);
+    }
+
+    /** 战力目标同时比较整套的属性上限与加冕收益。武器按双手组合判断，不提升就保留手上工具。 */
+    private void selectPowerOutfit(Profile profile, List<HomesteadGear> candidates) {
+        var crowns = crownedSets(profile);
+        var improved = improvedSlots(profile, candidates, null, null, "POWER");
+        for (var entry : improved.entrySet()) profile.wear = replacing(profile.wear, entry.getKey(), entry.getValue(), null);
+        var weapons = new LinkedHashMap<String, Long>();
+        chooseWeapons(candidates, "POWER", weapons);
+        if (weapons.isEmpty()) return;
+        var original = profile.wear;
+        int previous = HomesteadBonus.powerOf(content, wornList(profile), crowns);
+        var main = gearById(profile, weapons.get(HomesteadHands.MAIN));
+        boolean twoHands = main != null && HomesteadHands.twoHanded(content.gear(main.getGearCode()));
+        for (var entry : weapons.entrySet()) {
+            String tool = entry.getValue() == null && !twoHands ? wornToolCode(profile, entry.getKey()) : null;
+            profile.wear = replacing(profile.wear, entry.getKey(), entry.getValue(), tool);
+        }
+        if (HomesteadBonus.powerOf(content, wornList(profile), crowns) <= previous) profile.wear = original;
+    }
+
+    /** 手艺模式只接受对所选技能确实有效的提升。武器不抢工具位，必要时可换上已有的工具。 */
+    private void selectWorkOutfit(Profile profile, List<HomesteadGear> candidates, SkillDef skill, String focus, long now) {
+        if ("YIELD".equals(focus) && !SkillDef.KIND_GATHER.equals(skill.kind())) return;
+        if ("XP".equals(focus) && skillOf(profile, skill.code()).getLevel() >= content.maxLevel()) return;
+        var action = sheetAction(profile, skill);
+        var original = profile.wear;
+        var proposed = improvedSlots(profile, candidates, skill.code(), action, focus);
+        int score = HomesteadWorkOutfit.value(sheetBonus(profile, skill, action, now), focus);
+        for (var entry : proposed.entrySet()) {
+            profile.wear = replacing(profile.wear, entry.getKey(), entry.getValue(), null);
+        }
+        int next = HomesteadWorkOutfit.value(sheetBonus(profile, skill, action, now), focus);
+        if (next <= score) profile.wear = original;
+        else score = next;
+
+        for (var tool : profile.tools) {
+            if (nzInt(tool.getTier()) <= 0) continue;
+            String code = tool.getToolCode();
+            var hand = HomesteadWorkHand.find(code);
+            String slot = hand == null ? HomesteadHands.MAIN : HomesteadHands.OFF;
+            if (code.equals(wornToolCode(profile, slot))) continue;
+            if (hand != null) {
+                if (hand != HomesteadWorkHand.forSkill(skill) || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) continue;
+            } else {
+                var def = content.tool(code);
+                if (def == null || !HomesteadTrade.sharedServiceSkill(def.skill()).equals(HomesteadTrade.sharedServiceSkill(skill.code()))) continue;
+            }
+            var before = profile.wear;
+            profile.wear = replacing(before, slot, null, code);
+            int after = HomesteadWorkOutfit.value(sheetBonus(profile, skill, action, now), focus);
+            if (after > score) score = after;
+            else profile.wear = before;
+        }
+    }
+
+    /** 综合搭配沿用战力与追求项加权，只有明确选择此模式才会按战斗武器替换手上工具。 */
+    private Map<String, Long> combinedOutfit(List<HomesteadGear> candidates, String want) {
         Map<String, Long> chosen = new LinkedHashMap<>();
         Set<Long> used = new HashSet<>();
         chooseWeapons(candidates, want, chosen);
@@ -2919,7 +3249,7 @@ public class HomesteadService {
                 if (def == null || !family.equals(def.slot()) || used.contains(row.getId())) {
                     continue;
                 }
-                long score = autoScore(row, def, want);
+                long score = autoScore(row, want);
                 if (score > bestScore) {
                     bestScore = score;
                     best = row;
@@ -2930,28 +3260,7 @@ public class HomesteadService {
                 chosen.put(slot, best.getId());
             }
         }
-        if (allowOp(userId, opId)) {
-            Long mainId = chosen.get(HomesteadHands.MAIN);
-            HomesteadGear main = mainId == null ? null : gearById(profile, mainId);
-            boolean twoHand = main != null && HomesteadHands.twoHanded(content.gear(main.getGearCode()));
-            chosen.forEach((slot, gearId) -> {
-                if (gearId != null) {
-                    setWear(profile, userId, slot, gearId);
-                    return;
-                }
-                // 一键最优只挑武器:这一格没挑到装备时,身上的工作工具别跟着被脱掉
-                // (换上的双手武器占住副手,副手工具才让位)
-                HomesteadWear current = wearRow(profile, slot);
-                String tool = current == null ? null : current.getToolCode();
-                if (HomesteadHands.OFF.equals(slot) && twoHand) {
-                    tool = null;
-                }
-                setWear(profile, userId, slot, null, tool);
-            });
-            profile.player.setActiveHand(activeHand(profile));
-            playerMapper.updateProgress(profile.player);
-        }
-        return snapshot(profile, settle);
+        return chosen;
     }
 
     /** 保存配装:把当前穿戴快照写进指定配装(存蓝本编码,实例分解后该格自动跳过);空穿戴不能存 */
@@ -3027,14 +3336,74 @@ public class HomesteadService {
         return snapshot(profile, settle);
     }
 
+    /** 被动比较不结算存档。开工/出战保留未指定的格子，装备页整套应用时按预设本身还原。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewLoadout(Long userId, int index, boolean keepMissing) {
+        Profile profile = previewProfile(userId);
+        readActiveJobs(profile);
+        profile.professions = readProfessions(profile);
+        return loadoutPlan(profile, requireLoadout(profile, index), keepMissing);
+    }
+
+    private Map<String, Object> loadoutPlan(Profile profile, HomesteadLoadout row, boolean keepMissing) {
+        String raw = row.getPayload();
+        if (raw == null || raw.isBlank()) throw new BizException(ResultCode.BAD_REQUEST, "这套配装还是空的");
+        var payload = parsePayload(raw);
+        var proposed = resolveLoadoutWear(profile, payload, keepMissing);
+        var result = compareOutfit(profile, proposed, System.currentTimeMillis());
+        result.put("index", row.getSlotIndex());
+        result.put("keepMissing", keepMissing);
+        result.put("changes", wearChanges(profile, proposed, loadoutSlots()));
+        var unavailable = new ArrayList<String>();
+        for (var entry : payload.entrySet()) {
+            var next = proposed.stream().filter(w -> entry.getKey().equals(w.getSlotCode())).findFirst().orElse(null);
+            var piece = next == null ? null : gearById(profile, next.getGearId());
+            String token = entry.getValue();
+            if (next == null || !token.equals(next.getToolCode()) && (piece == null
+                    || !token.equals(piece.getGearCode()) && !token.equals(String.valueOf(piece.getId())))) {
+                unavailable.add(entry.getKey());
+            }
+        }
+        result.put("unavailable", unavailable);
+        result.put("skills", combatSkillCounts(row.getCombatSkills()));
+        var original = profile.wear;
+        try {
+            profile.wear = proposed;
+            var main = heldGear(profile, HomesteadHands.MAIN);
+            var off = heldGear(profile, HomesteadHands.OFF);
+            var active = off != null && (main == null || raw.endsWith(",ACTIVE_OFF")) ? off : main;
+            var type = active == null ? null : active.attackType();
+            var loadout = new HomesteadDuel.Loadout(type,
+                    HomesteadBonus.combatStats(content, wornList(profile), crownedSets(profile)), profile.professions);
+            result.put("attackType", type == null ? "UNARMED" : type.name());
+            result.put("maxHp", HomesteadDuel.maxHp(loadout));
+            result.put("rareBonusBp", loadout.stats().value(CombatStat.RARE_BONUS));
+            result.put("stats", loadout.stats().view());
+        } finally {
+            profile.wear = original;
+        }
+        result.put("stamp", Integer.toUnsignedString(java.util.Objects.hash(raw, row.getCombatSkills(), result), 36));
+        return result;
+    }
+
     /** 应用配装:按快照整套换上(快照里没有的格子脱下);同蓝本多件穿强化最高的,实例已分解或等级不够则跳过 */
     @Transactional
     public Map<String, Object> applyLoadout(Long userId, Long familyId, int index, String opId) {
+        return applyLoadout(userId, familyId, index, null, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> applyLoadout(Long userId, Long familyId, int index, String expected, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadLoadout row = requireLoadout(profile, index);
         if (row.getPayload() == null || row.getPayload().isBlank()) {
             throw new BizException(ResultCode.BAD_REQUEST, "这套配装还是空的");
+        }
+        if (expected != null && !expected.equals(loadoutPlan(profile, row, false).get("stamp"))) {
+            var out = new LinkedHashMap<>(snapshot(profile, settle));
+            out.put("gearPlanChanged", true);
+            return out;
         }
         if (allowOp(userId, opId)) {
             applyLoadoutInternal(profile, userId, row);
@@ -3058,6 +3427,24 @@ public class HomesteadService {
     private void applyLoadoutInternal(Profile profile, Long userId, HomesteadLoadout row, boolean keepMissing) {
         String raw = row.getPayload();
         Map<String, String> payload = parsePayload(raw);
+        boolean carryTouched = false;
+        for (var selected : resolveLoadoutWear(profile, payload, keepMissing)) {
+            String slot = selected.getSlotCode();
+            setWear(profile, userId, slot, selected.getGearId(), selected.getToolCode());
+            if (HomesteadConst.CARRY_SLOTS.contains(slot)) carryTouched = true;
+        }
+        // 行囊换装会改袋子容量:超出新容量的随身品原数退回背包(守恒),与手动换装同口径
+        if (carryTouched) {
+            restoreCarryCapacity(profile);
+        }
+        if (!keepMissing || !payload.isEmpty()) profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
+                ? HomesteadHands.OFF : HomesteadHands.MAIN);
+        profile.player.setActiveHand(activeHand(profile));
+        applyCombatSnapshot(profile, row.getCombatSkills());
+    }
+
+    /** 开工与预览共用选装规则。这里只生成新格子，不改原穿戴，不写库或触碰随身品。 */
+    private List<HomesteadWear> resolveLoadoutWear(Profile profile, Map<String, String> payload, boolean keepMissing) {
         List<String> slots = loadoutSlots();
         Set<Long> used = new HashSet<>();
         Map<String, HomesteadGear> resolved = new LinkedHashMap<>();
@@ -3072,7 +3459,8 @@ public class HomesteadService {
                 tools.put(slot, tool);
             }
         }
-        boolean carryTouched = false;
+        var selections = new ArrayList<HomesteadWear>();
+        boolean twoHands = false;
         for (String slot : slots) {
             HomesteadGear gear = resolved.get(slot);
             String tool = tools.get(slot);
@@ -3094,31 +3482,23 @@ public class HomesteadService {
             if (gear == null && tool == null && wearRow(profile, slot) == null) {
                 continue;
             }
-            if (gear != null && HomesteadHands.OFF.equals(slot)) {
-                // 副手只放单手件;主手已经上了双手武器时副手空着(WEAPON 在 OFF_HAND 之前处理,这里读到的就是新主手)
-                EquipmentDef def = content.gear(gear.getGearCode());
-                if (!HomesteadHands.canHoldOff(def) || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
+            // 主手先于副手解析，按本次将穿上的武器判断占用，不能读旧的主手。
+            if (HomesteadHands.MAIN.equals(slot)) {
+                twoHands = gear != null && HomesteadHands.twoHanded(content.gear(gear.getGearCode()));
+            }
+            if (HomesteadHands.OFF.equals(slot)) {
+                if (twoHands || gear != null && !HomesteadHands.canHoldOff(content.gear(gear.getGearCode()))) {
                     gear = null;
                 }
+                if (twoHands) tool = null;
             }
-            // 副手工具同样让位给双手武器
-            if (tool != null && HomesteadHands.OFF.equals(slot)
-                    && HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN))) {
-                tool = null;
-            }
-            setWear(profile, userId, slot, gear == null ? null : gear.getId(), tool);
-            if (HomesteadConst.CARRY_SLOTS.contains(slot)) {
-                carryTouched = true;
-            }
+            var selection = new HomesteadWear();
+            selection.setSlotCode(slot);
+            selection.setGearId(gear == null ? null : gear.getId());
+            selection.setToolCode(tool);
+            selections.add(selection);
         }
-        // 行囊换装会改袋子容量:超出新容量的随身品原数退回背包(守恒),与手动换装同口径
-        if (carryTouched) {
-            restoreCarryCapacity(profile);
-        }
-        if (!keepMissing || !payload.isEmpty()) profile.player.setActiveHand(raw != null && raw.endsWith(",ACTIVE_OFF")
-                ? HomesteadHands.OFF : HomesteadHands.MAIN);
-        profile.player.setActiveHand(activeHand(profile));
-        applyCombatSnapshot(profile, row.getCombatSkills());
+        return selections;
     }
 
     /** 配装保存一份技能顺序和与之对齐的触发条件。 */
@@ -3258,18 +3638,167 @@ public class HomesteadService {
         return index;
     }
 
+    private Map<String, Object> workAttributes(HomesteadBonus.Bonus bonus, ActionDef action, int shownLevel, int[] task) {
+        int shownEfficiency = action == null ? bonus.efficiencyBp()
+                : HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), shownLevel, action.level(),
+                action.battle() != null);
+
+        Map<String, Object> bonusView = new LinkedHashMap<>();
+        bonusView.put("speedBp", bonus.speedBp());
+        bonusView.put("xpBp", bonus.xpBp());
+        bonusView.put("yieldBp", bonus.yieldBp());
+        bonusView.put("rareBp", bonus.rareBp());
+        bonusView.put("efficiencyBp", shownEfficiency);
+        bonusView.put("saveBp", bonus.saveBp());
+        bonusView.put("sellBonusBp", bonus.sellBonusBp());
+        bonusView.put("powerBp", bonus.powerBp());
+        bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
+        bonusView.put("essenceBp", bonus.essenceBp());
+        bonusView.put("taskSpeedBp", task[0]);
+        bonusView.put("taskDamageBp", task[1]);
+
+        return bonusView;
+    }
+
+    private HomesteadBonus.Bonus sheetBonus(Profile profile, SkillDef def, ActionDef action, long nowMs) {
+        if (action == null && def != null) return serviceBonus(profile, def.code(), nowMs);
+        var bonus = effectiveBonus(profile, action, nowMs);
+        return def != null && !SkillDef.KIND_GATHER.equals(def.kind()) ? bonus.withoutYield() : bonus;
+    }
+
+    /** 试穿只换请求内的穿戴列表，同一个时刻比较，避免食饮跨过到期边界。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewWear(Long userId, Long gearId, String slotCode) {
+        Profile profile = previewProfile(userId);
+        HomesteadGear candidate = requireGear(profile, gearId);
+        EquipmentDef def = requireGearDef(candidate);
+        String slot = HomesteadHands.slot(slotCode);
+        return previewPiece(profile, def, gearId, slot);
+    }
+
+    /** 报价试穿使用本次请求内的临时成品，不创建实例、发奖或改动真实穿戴。 */
+    private void addCraftComparison(Profile profile, EquipmentDef def, HomesteadCrafting.Spec spec, Map<String, Object> quote) {
+        var item = new HomesteadGear();
+        item.setId(-1L);
+        item.setGearCode(def.code());
+        item.setQuality(HomesteadConst.QUALITY_COMMON);
+        if (spec != null) item.setCraftSpec(encodeCraftSpec(spec));
+        var piece = worn(item);
+        quote.put("productPower", HomesteadBonus.powerOf(content, List.of(piece)));
+        quote.put("productStats", HomesteadBonus.statsOfInstance(content, piece));
+        var previews = new ArrayList<Map<String, Object>>();
+        var saved = profile.gear;
+        try {
+            profile.gear = new ArrayList<>(saved);
+            profile.gear.add(item);
+            for (String slot : HomesteadConst.GEAR_SLOTS) {
+                if (!familyOf(slot).equals(def.slot())) continue;
+                if (HomesteadHands.OFF.equals(slot) && (!HomesteadHands.canHoldOff(def)
+                        || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN)))) continue;
+                if (HomesteadHands.MAIN.equals(slot) && HomesteadHands.twoHanded(def)
+                        && heldGear(profile, HomesteadHands.OFF) != null) continue;
+                var comparison = previewPiece(profile, def, item.getId(), slot);
+                comparison.remove("gearId");
+                previews.add(comparison);
+            }
+            quote.put("comparisons", previews);
+        } finally {
+            profile.gear = saved;
+        }
+    }
+
+    private Map<String, Object> previewPiece(Profile profile, EquipmentDef def, Long gearId, String slot) {
+        if (slot == null || !wearableSlot(slot) || !familyOf(slot).equals(def.slot())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "这件装备穿不到这个部位");
+        }
+        if (HomesteadHands.OFF.equals(slot) && (!HomesteadHands.canHoldOff(def)
+                || HomesteadHands.twoHanded(heldGear(profile, HomesteadHands.MAIN)))) {
+            throw new BizException(ResultCode.BAD_REQUEST, "双手武器需要占用两只手");
+        }
+        boolean twoHands = HomesteadHands.MAIN.equals(slot) && HomesteadHands.twoHanded(def);
+        if (twoHands && heldGear(profile, HomesteadHands.OFF) != null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "先卸下副手再装备双手武器");
+        }
+        var original = wearRow(profile, slot);
+        var outfit = replacing(profile.wear, slot, gearId, null);
+        if (twoHands) outfit.removeIf(wear -> HomesteadHands.OFF.equals(wear.getSlotCode()));
+        var result = compareOutfit(profile, outfit, System.currentTimeMillis());
+        result.put("gearId", gearId);
+        result.put("slot", slot);
+        result.put("currentId", original == null ? null : original.getGearId());
+        result.put("currentTool", original == null ? null : original.getToolCode());
+        return result;
+    }
+
+    private Map<String, Object> compareOutfit(Profile profile, List<HomesteadWear> outfit, long now) {
+        var original = profile.wear;
+        var professions = profile.professions == null ? readProfessions(profile) : profile.professions;
+        var crowns = crownedSets(profile);
+        var before = previewCombat(wornList(profile), crowns, professions);
+        var oldWork = previewWorkAttributes(profile, now);
+        Map<String, Object> after;
+        Map<String, Map<String, Object>> newWork;
+        try {
+            profile.wear = outfit;
+            after = previewCombat(wornList(profile), crowns, professions);
+            newWork = previewWorkAttributes(profile, now);
+        } finally {
+            profile.wear = original;
+        }
+        List<Map<String, Object>> changes = new ArrayList<>();
+        oldWork.forEach((skill, values) -> values.forEach((key, prior) -> {
+            var next = newWork.get(skill).get(key);
+            if (!java.util.Objects.equals(prior, next)) {
+                changes.add(Map.of("skill", skill, "key", key, "before", prior, "after", next));
+            }
+        }));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("work", changes);
+        result.put("before", before);
+        result.put("after", after);
+        return result;
+    }
+
+    private Map<String, Object> previewCombat(List<HomesteadBonus.WornGear> worn, Set<String> crowns,
+                                               HomesteadProfessions professions) {
+        // 气血、内力展示角色上限，不能把卸下装备后少掉的加成误作角色只剩 0 点。
+        var gear = new HomesteadDuel.Loadout(null, HomesteadBonus.combatStats(content, worn, crowns), professions);
+        return Map.of("stats", HomesteadBonus.statsOf(content, worn, crowns),
+                "maxHp", HomesteadDuel.maxHp(gear), "maxMp", HomesteadDuel.playerMpMax(gear),
+                "power", HomesteadBonus.powerOf(content, worn, crowns), "sets", HomesteadBonus.setCounts(content, worn));
+    }
+
+    private Map<String, Map<String, Object>> previewWorkAttributes(Profile profile, long now) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        int[] task = QuestBoard.taskBonus(content, taskGearList(profile));
+        for (SkillDef skill : content.skills()) {
+            var action = sheetAction(profile, skill);
+            int level = skillOf(profile, skill.code()).getLevel();
+            out.put(skill.code(), workAttributes(sheetBonus(profile, skill, action, now), action, level, task));
+        }
+        return out;
+    }
+
+    /** 效率取决于动作等级。优先展示正在做的工法，空闲时注明参照的工作。 */
+    private ActionDef sheetAction(Profile profile, SkillDef skill) {
+        if (skill == null) return null;
+        ActionDef running = content.action(profile.player.getActionCode());
+        if (running != null && skill.code().equals(running.skill())) return running;
+        var actions = content.actionsOf(skill.code());
+        return actions.isEmpty() ? null : actions.getFirst();
+    }
+
     /**
      * 全部属性(只读):装备/词条/套装/工具/副手/料理饮品/行囊/加冕/场地全部折进一组数字。
-     * 代表动作取该技能第一条动作(与副本同口径);skill 留空只折全局加成(卖价、离线上限等)。
+     * skill 留空只折全局加成(卖价、离线上限等)。
      */
     @Transactional
     public Map<String, Object> statSheet(Long userId, Long familyId, String skill) {
         Profile profile = load(userId, familyId);
         long nowMs = Instant.now().toEpochMilli();
         SkillDef def = skill == null || skill.isBlank() ? null : content.skill(skill.trim());
-        List<ActionDef> actions = def == null ? List.of() : content.actionsOf(def.code());
-        ActionDef action = actions.isEmpty() ? null : actions.getFirst();
-        HomesteadBonus.Bonus bonus = effectiveBonus(profile, action, nowMs);
+        ActionDef action = sheetAction(profile, def);
+        HomesteadBonus.Bonus bonus = sheetBonus(profile, def, action, nowMs);
         HomesteadDuel.Loadout loadout = combatLoadout(profile);
         HomesteadDuel.CombatStats stats = loadout.stats();
         Map<String, Object> combat = new LinkedHashMap<>();
@@ -3296,22 +3825,7 @@ public class HomesteadService {
 
         int shownLevel = def == null ? profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1)
                 : skillOf(profile, def.code()).getLevel();
-        int shownEfficiency = action == null ? bonus.efficiencyBp()
-                : HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), shownLevel, action.level(),
-                action.battle() != null);
-
-        Map<String, Object> bonusView = new LinkedHashMap<>();
-        bonusView.put("speedBp", bonus.speedBp());
-        bonusView.put("xpBp", bonus.xpBp());
-        bonusView.put("yieldBp", bonus.yieldBp());
-        bonusView.put("rareBp", bonus.rareBp());
-        bonusView.put("efficiencyBp", shownEfficiency);
-        bonusView.put("saveBp", bonus.saveBp());
-        bonusView.put("sellBonusBp", bonus.sellBonusBp());
-        bonusView.put("powerBp", bonus.powerBp());
-        bonusView.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + bonus.extraCapHours());
-        bonusView.put("taskSpeedBp", bonus.taskSpeedBp());
-        bonusView.put("taskDamageBp", bonus.taskDamageBp());
+        var bonusView = workAttributes(bonus, action, shownLevel, QuestBoard.taskBonus(content, taskGearList(profile)));
 
         HomesteadWorkHand hand = def == null ? null : HomesteadWorkHand.forSkill(def);
         Map<String, Object> offhand = null;
@@ -3334,10 +3848,19 @@ public class HomesteadService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("skill", def == null ? "" : def.code());
         out.put("level", shownLevel);
-        out.put("stats", HomesteadBonus.statsOf(content, wornList(profile)));
-        out.put("power", HomesteadBonus.powerOf(content, wornList(profile)));
+        if (action != null) {
+            out.put("reference", Map.of("name", action.name(), "nameEn", action.nameEn(), "level", action.level(),
+                    "active", action.code().equals(profile.player.getActionCode())));
+        }
+        var equipped = wornList(profile);
+        var crowns = crownedSets(profile);
+        out.put("stats", HomesteadBonus.statsOf(content, equipped, crowns));
+        out.put("power", HomesteadBonus.powerOf(content, equipped, crowns));
         out.put("combat", combat);
         out.put("bonus", bonusView);
+        var sources = action == null ? passiveBonusSources(profile, def, nowMs)
+                : actionBonusSources(profile, action, shownLevel, nowMs);
+        out.put("sources", namedBonusSources(profile, action, def, sources, def != null && SkillDef.KIND_GATHER.equals(def.kind())));
         out.put("crownedSets", new ArrayList<>(crownedSets(profile)));
         out.put("offhand", offhand);
         out.put("crownTool", crownTool);
@@ -3376,7 +3899,7 @@ public class HomesteadService {
             throw new BizException(ResultCode.BAD_REQUEST, "已经有一趟在路上了,等它回来");
         }
         requireSkillLevel(profile, region.skill(), region.requireLevel(), "去" + region.name());
-        int power = HomesteadBonus.powerOf(content, wornList(profile));
+        int power = HomesteadBonus.powerOf(content, wornList(profile), crownedSets(profile));
         if (power < region.powerFloor()) {
             throw new BizException(ResultCode.BAD_REQUEST,
                     "战力不够,至少 " + region.powerFloor() + "(现在 " + power + ")");
@@ -4097,7 +4620,11 @@ public class HomesteadService {
             one.put("remaining", def.week() <= 0 ? -1 : Math.max(0, def.week() - used));
             one.put("affordable", tokens >= def.tokens());
             one.put("owned", QuestDef.KIND_GEAR.equals(def.kind()) && hasTaskAward(profile, def.item()));
-            if ("TASK_BRACER".equals(def.item())) one.put("blueprint", "BP_TASK_BRACER");
+            if ("TASK_BRACER".equals(def.item())) {
+                one.put("blueprint", "BP_TASK_BRACER");
+                one.put("patternPpm", HomesteadFinds.SPECIAL);
+                one.put("supplies", bracerSupplies());
+            }
             exchange.add(one);
         }
         out.put("exchange", exchange);
@@ -4454,11 +4981,18 @@ public class HomesteadService {
         }
     }
 
-    /** EPIC 任务保底一件还没持有的任务装备蓝本(三件齐了就不再发) */
+    private Map<String, Long> bracerSupplies() {
+        Map<String, Long> items = new LinkedHashMap<>();
+        for (var material : content.gear("TASK_BRACER").craft().materials())
+            items.merge(material.item(), material.qty(), Long::sum);
+        return items;
+    }
+
+    /** 史诗任务可额外获得一件未持有的成品。护腕图样另随任务结算抽取。 */
     private HomesteadLoot.Instance grantTaskBlueprint(Profile profile, long userId, HomesteadQuestState row) {
         List<String> missing = new ArrayList<>();
         for (String code : HomesteadConst.TASK_SLOTS) {
-            if (!hasTaskAward(profile, code)) {
+            if (!"TASK_BRACER".equals(code) && !hasTaskAward(profile, code)) {
                 missing.add(code);
             }
         }
@@ -4466,10 +5000,10 @@ public class HomesteadService {
             return null;
         }
         long seed = HomesteadEngine.mix64(userId ^ nz(row.getSpawnEpoch()) ^ (nzInt(row.getSlot()) + 1L) * 977L);
+        if (!HomesteadFinds.hit(HomesteadFinds.draw(seed, "EPIC_GEAR"), HomesteadFinds.SPECIAL)) return null;
         HomesteadLoot.Instance inst = new HomesteadLoot.Instance(
-                missing.get((int) Math.floorMod(seed, missing.size())), HomesteadConst.QUALITY_COMMON, "");
-        if ("TASK_BRACER".equals(inst.code())) discoverCraftBlueprints(profile, "TASK_BRACER", 1);
-        else insertGear(profile, userId, inst);
+                missing.get(Math.floorMod(seed, missing.size())), HomesteadConst.QUALITY_COMMON, "");
+        insertGear(profile, userId, inst);
         return inst;
     }
 
@@ -4568,11 +5102,10 @@ public class HomesteadService {
             int tier = targetAction == null ? 0 : HomesteadTier.of(targetAction.level());
             if (quest.item() != null) tier = Math.max(tier, content.tierOfItem(quest.item()));
             if (tier == 0 && QuestBoard.RARITY_EPIC.equals(row.getRarity())) tier = 4;
-            List<String> craftPatterns = new ArrayList<>(discoverCraftBlueprints(profile, "QUEST", tier));
-            if (blueprint != null && "TASK_BRACER".equals(blueprint.code())) {
-                craftPatterns.add("BP_TASK_BRACER");
-                blueprint = null;
-            }
+            long questSeed = HomesteadEngine.mix64(userId ^ nz(row.getSpawnEpoch()) ^ (nzInt(row.getSlot()) + 1L) * 977L);
+            List<String> craftPatterns = new ArrayList<>(discoverCraftBlueprints(profile, "QUEST", tier, questSeed));
+            if (!row.getQuestCode().startsWith("DUEL_") && !hasTaskAward(profile, "TASK_BRACER"))
+                craftPatterns.addAll(discoverCraftBlueprints(profile, "TASK_BRACER", 1, questSeed));
             row.setCoins(coins);
             deleteQuestRow(profile, row);
             promoteQueued(profile, questParallel(profile, quests.board(), deskLevel));
@@ -4978,6 +5511,26 @@ public class HomesteadService {
             runs = runs == null ? List.of() : runs;
         }
 
+        String swapTarget() {
+            if (!HomesteadServiceTime.CONVERT.equals(kind) || extra == null) return null;
+            return extra.get("targetItemCode") instanceof String code && !code.isBlank() ? code : null;
+        }
+
+        boolean tradeBatch() {
+            return HomesteadServiceTime.TRADE.equals(kind) || swapTarget() != null;
+        }
+
+        int batchLimit() {
+            if (tradeBatch()) return HomesteadTrade.MAX_QUANTITY;
+            return HomesteadServiceTime.GEAR.equals(kind) && extra != null
+                    && Boolean.TRUE.equals(extra.get("repeatable")) ? MAX_CRAFT_QTY : 0;
+        }
+
+        ServiceJob withQuantity(int amount) {
+            return new ServiceJob(id, kind, target, amount, done, perMs, startedAt,
+                    startedAt > 0 ? startedAt + perMs * amount : 0L, extra, summary, runs, processed, partialMs, effBp);
+        }
+
         /** 旧构造兼容:未带冻结效率,首次读到此刻冻结 */
         ServiceJob(String id, String kind, String target, int qty, int done,
                    long perMs, long startedAt, long finishAt,
@@ -5066,7 +5619,30 @@ public class HomesteadService {
 
     public record QueueJob(String action, int times, int done,
                            String region, String monster, String difficulty, Integer loadout,
-                           Long progressMs, ServiceJob service, FoodOrder foodOrder) {
+                           Long progressMs, ServiceJob service, FoodOrder foodOrder, String entryId) {
+        public QueueJob {
+            // 旧存档没有标识时在首次读档补齐，advance 会把它和进度一同写回。
+            if (entryId == null || entryId.isBlank()) entryId = UUID.randomUUID().toString();
+        }
+
+        QueueJob(String action, int times, int done, String region, String monster, String difficulty, Integer loadout,
+                 Long progressMs, ServiceJob service, FoodOrder foodOrder) {
+            this(action, times, done, region, monster, difficulty, loadout, progressMs, service, foodOrder, null);
+        }
+
+        // 再点同一个动作，输入次数指从现在起还要做的次数，不能扣掉过去已完成的次数。
+        QueueJob resumeAction(QueueJob request) {
+            Integer outfit = request.loadout() == null ? loadout : request.loadout();
+            return new QueueJob(action, times, done, region, monster, difficulty, outfit,
+                    progressMs, service, foodOrder, entryId).withRemaining(request.times());
+        }
+
+        QueueJob withRemaining(int remaining) {
+            int limit = remaining == 0 ? 0 : Math.addExact(done, remaining);
+            return new QueueJob(action, limit, done, region, monster, difficulty, loadout, progressMs,
+                    service == null ? null : service.withQuantity(limit), foodOrder, entryId);
+        }
+
         QueueJob(String action, int times, int done, String region, String monster, String difficulty, Integer loadout,
                  Long progressMs, ServiceJob service) {
             this(action, times, done, region, monster, difficulty, loadout, progressMs, service, null);
@@ -5091,7 +5667,7 @@ public class HomesteadService {
         }
 
         QueueJob advanced(int completed) {
-            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs, service, foodOrder);
+            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs, service, foodOrder, entryId);
         }
 
         /** 顶下去时攒下的半件进度(毫秒);轮到它时从这里接着做 */
@@ -5100,11 +5676,11 @@ public class HomesteadService {
         }
 
         QueueJob withProgress(Long progressMs) {
-            return new QueueJob(action, times, done, region, monster, difficulty, loadout, progressMs, service, foodOrder);
+            return new QueueJob(action, times, done, region, monster, difficulty, loadout, progressMs, service, foodOrder, entryId);
         }
 
         QueueJob withService(ServiceJob job) {
-            return new QueueJob(action, times, job.done(), region, monster, difficulty, loadout, progressMs, job);
+            return new QueueJob(action, times, job.done(), region, monster, difficulty, loadout, progressMs, job, foodOrder, entryId);
         }
 
         /** 战斗任务:region 有值就是打图(monster 空=整区,有值=单挑);工作任务的 region 为空 */
@@ -5226,7 +5802,7 @@ public class HomesteadService {
         return out;
     }
 
-    /** 装备离手(传承喂料 / 分解 / 卖出)时宝石退回背包,避免玩家误丢 */
+    /** 装备离手(传承喂料 / 升品 / 分解 / 卖出)时宝石退回背包,避免玩家误丢 */
     private void returnGems(Profile profile, HomesteadGear row) {
         Map<String, Long> back = heldGems(row);
         if (!back.isEmpty()) {
@@ -5370,25 +5946,30 @@ public class HomesteadService {
         if (skillCode == null) {
             return HomesteadBonus.NONE;
         }
-        String skill = HomesteadTrade.sharedServiceSkill(skillCode);
+        return serviceBonus(profile, skillCode, System.currentTimeMillis());
+    }
+
+    private ToolDef serviceTool(Profile profile, String skillCode) {
         ToolDef def = content.tool(wornToolCode(profile, HomesteadHands.MAIN));
-        boolean toolOn = def != null && skill.equals(HomesteadTrade.sharedServiceSkill(def.skill()));
+        return def != null && HomesteadTrade.sharedServiceSkill(skillCode).equals(HomesteadTrade.sharedServiceSkill(def.skill()))
+                ? def : null;
+    }
+
+    private HomesteadBonus.Bonus serviceToolEffects(Profile profile, String skillCode, ToolDef def) {
+        if (def == null) return HomesteadBonus.NONE;
+        HomesteadTool tool = toolRow(profile, def.code());
+        if (tool == null) return HomesteadBonus.NONE;
+        return HomesteadBonus.craftEffects(decodeCraftSpec(tool.getCraftSpec()), skillCode, skillKind(skillCode))
+                .plus(crownToolBonus(profile, def));
+    }
+
+    private HomesteadBonus.Bonus serviceBonus(Profile profile, String skillCode, long now) {
+        String skill = HomesteadTrade.sharedServiceSkill(skillCode);
+        ToolDef def = serviceTool(profile, skillCode);
         // 场地按原始技能码精确命中（换物/换钱共享进度但各有专属场地）
-        HomesteadBonus.Bonus base = HomesteadBonus.resolveForSkill(content, skillCode, toolOn ? def : null,
-                toolOn ? toolTier(profile, def.code()) : 0,
-                toolOn ? toolEnhance(profile, def.code()) : 0,
-                wornList(profile), buildingLevels(profile), crownedSets(profile));
-        if (toolOn) {
-            HomesteadTool tool = toolRow(profile, def.code());
-            if (tool != null) {
-                base = base.plus(HomesteadBonus.craftEffects(decodeCraftSpec(tool.getCraftSpec()), skillCode, skillKind(skillCode)));
-            }
-            if (tool != null && nzInt(tool.getCrowned()) != 0) {
-                base = base.plus(new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP,
-                        0, 0, 0, 0, 0, 0L, 0));
-            }
-        }
-        long now = System.currentTimeMillis();
+        HomesteadBonus.Bonus base = HomesteadBonus.resolveForSkill(content, skillCode, def,
+                def == null ? 0 : toolTier(profile, def.code()), def == null ? 0 : toolEnhance(profile, def.code()),
+                wornList(profile), buildingLevels(profile), crownedSets(profile)).plus(serviceToolEffects(profile, skillCode, def));
         return HomesteadBonus.withBuffs(base, skill, skillKind(skill), activeBuffSpans(profile, now), now);
     }
 
@@ -5535,6 +6116,9 @@ public class HomesteadService {
         if (left == null || right == null || !left.kind().equals(right.kind()) || !left.target().equals(right.target())) {
             return false;
         }
+        // 可重复的交易和打造每次明确提交的批次均需单独入队。
+        // 请求重试由 allowOp 的操作号去重，不按物料吞掉有效订单。
+        if (left.batchLimit() > 0 || right.batchLimit() > 0) return false;
         if (!HomesteadServiceTime.GEAR.equals(left.kind())) return true;
         Map<String, Object> l = left.extra() == null ? Map.of() : left.extra();
         Map<String, Object> r = right.extra() == null ? Map.of() : right.extra();
@@ -5767,6 +6351,8 @@ public class HomesteadService {
         final Map<String, Long> workFinds = new LinkedHashMap<>();
         /** 本次请求各工作段实际产出的物品，随快照返回一次。不能用背包差额，后一段可能已消耗前一段的产物。 */
         final Map<String, Long> workGains = new LinkedHashMap<>();
+        /** 本次议价到账，不混入其他交易，也不使用可能重放的累计回执。 */
+        long workCoins;
         List<Project> projects = new ArrayList<>();
         List<HomesteadSkill> skills;
         List<HomesteadItem> items;
@@ -5835,16 +6421,7 @@ public class HomesteadService {
         Profile profile = new Profile();
         profile.player = player;
         profile.campaign = HomesteadCampaign.read(player.getCombatJournal());
-        if (player.getWorkshopProjects() != null) {
-            profile.projects = new ArrayList<>(objectMapper.readValue(player.getWorkshopProjects(), new TypeReference<List<Project>>() {}));
-        }
-        profile.serviceSlot = player.getServiceJob() == null
-                ? new ServiceSlot(null, null)
-                : objectMapper.readValue(player.getServiceJob(), ServiceSlot.class);
-        profile.queueSlots = clampQueueSlots(player.getQueueSlots());
-        if (player.getActionQueue() != null && !player.getActionQueue().isBlank()) {
-            profile.queue.addAll(objectMapper.readValue(player.getActionQueue(), new TypeReference<List<QueueJob>>() {}));
-        }
+        readActiveJobs(profile);
         // 与运行态对齐:服务在跑就一定在队头(老档服务不占队列,这里补一格,开工锚点原样保留)
         ServiceJob running = profile.serviceSlot == null ? null : profile.serviceSlot.job();
         if (running != null) {
@@ -5947,10 +6524,7 @@ public class HomesteadService {
         carryServiceSkill(profile, "SALVAGE", HomesteadTrade.ENHANCE);
         carryFoodSkills(profile);
         if (player.getGemLegacyTier() == null) player.setGemLegacyTier(detectLegacyGemTier(profile));
-        int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
-        profile.professions = HomesteadProfessions.read(player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile))
-                // 七维场地:对应维度的场地每升一级,该维度有效等级 +1(只影响读取,不落库)
-                .withLevelBonus(HomesteadBonus.professionLevelBonus(content, buildingLevels(profile)));
+        profile.professions = readProfessions(profile);
         // 技能书上线前的老存档:原本按流派等级自动可用的技能补记为已习得(必须在补齐技能行之后);全新档不补
         profile.combatBook.materialize(content, profile.professions::levelOf);
         if (profile.professions.migrated()) {
@@ -6232,7 +6806,7 @@ public class HomesteadService {
             long limit = job == null ? 0L : job.remaining();
             HomesteadEngine.SettleResult part = settleWorkOnce(profile, familyId, until, from, limit);
             if (part == null) break;
-            if (job != null) profile.queue.set(0, job.advanced((int) part.completions()));
+            if (job != null) profile.queue.set(0, job.advanced((int) part.orderUnits()));
             total = total == null ? part : total.after(part);
             if (!part.stopped()) break;
             if (!advanceQueue(profile, part)) break;
@@ -6381,7 +6955,7 @@ public class HomesteadService {
         // 触及单次保护上限时 pendingMs 是尚未处理的完整时段;保持原时间窗和效果,从真实游标续算,
         // 不能塞进半件进度,也不能对后续分段重新套用离线上限。
         for (int segment = 0; segment < 100_000; segment++) {
-            long segLimit = limit > 0 ? Math.max(0L, limit - done) : 0L;
+            long segLimit = limit > 0 ? Math.max(0L, limit - (settle == null ? 0L : settle.orderUnits())) : 0L;
             if (limit > 0 && segLimit <= 0) {
                 break;
             }
@@ -6477,13 +7051,13 @@ public class HomesteadService {
             // 磨损已在各结算段末尾逐段推进,这里不能按整段再扣一次
             // 任务进度:领取/精炼按完成次数(受累加任务速度),讨伐按胜场伤害(受累加任务伤害)
             advanceQuests(profile, action, settle);
-            // 技能周常:本门技能完成几次就给周常记几次(与任务口径分开,不受任务加成影响)
+            // 与队列同口径：耗料加工记实际完成份数，采集记轮数，不把效率连做吞掉。
             ActionDef current = content.action(currentWorkCode(action.code()));
             if (action.battle() == null) {
                 profile.trailChanged |= HomesteadTrailBook.work(profile.upgrades,
-                        current == null ? action.skill() : current.skill(), settle.completions());
+                        current == null ? action.skill() : current.skill(), settle.orderUnits());
             }
-            advanceWeekly(profile, current == null ? action.skill() : current.skill(), settle.completions());
+            advanceWeekly(profile, current == null ? action.skill() : current.skill(), settle.orderUnits());
             // 自动续用:只扣结算真正走到的续用段(做满次数停下时剩下的时间交给下一件,不算已用)
             applyAutoCarry(profile, refills, until - settle.progressMs() - settle.leftoverMs());
         } else if (skill.getLevel() >= content.maxLevel() && nz(skill.getXp()) != 0) {
@@ -6714,6 +7288,7 @@ public class HomesteadService {
         view.put("id", job.id());
         view.put("kind", job.kind());
         view.put("target", job.target());
+        if (job.swapTarget() != null) view.put("swapTarget", job.swapTarget());
         if (job.extra() != null && job.extra().get("craftChoices") instanceof Map<?, ?> choices && !choices.isEmpty()) {
             view.put("craftChoices", choices);
             if (Boolean.TRUE.equals(job.extra().get("replace"))) view.put("replace", true);
@@ -6754,14 +7329,14 @@ public class HomesteadService {
     @Transactional
     public Map<String, Object> ackService(Long userId, Long familyId, String id) {
         Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        // 已读响应不参与前端对账，不能顺带结算下一项并带走它的一次性收获。
         ServiceReceipt last = profile.serviceSlot == null ? null : profile.serviceSlot.last();
         if (last != null && (id == null || id.isBlank() || id.equals(last.id()))) {
             profile.serviceSlot = new ServiceSlot(profile.serviceSlot.job(), null);
             saveServiceSlot(profile);
             playerMapper.updateProgress(profile.player);
         }
-        return snapshot(profile, settle);
+        return snapshot(profile, null);
     }
 
     /**
@@ -6819,6 +7394,11 @@ public class HomesteadService {
      */
     @Transactional
     public Map<String, Object> hireApprentice(Long userId, Long familyId, String skillCode, String opId) {
+        return hireApprentice(userId, familyId, skillCode, null, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> hireApprentice(Long userId, Long familyId, String skillCode, String actionCode, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
@@ -6832,6 +7412,7 @@ public class HomesteadService {
         if (apprenticeRow(profile, skill) != null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这门技能的学徒已经在院里了");
         }
+        var target = actionCode == null || actionCode.isBlank() ? null : apprenticeTarget(profile, skill, actionCode);
         if (nz(profile.player.getCoins()) < HomesteadConst.APPRENTICE_HIRE_COINS) {
             throw new BizException(ResultCode.BAD_REQUEST, "铜板不够雇佣学徒");
         }
@@ -6843,6 +7424,7 @@ public class HomesteadService {
             row.setLevel(skillOf(profile, skill).getLevel());
             row.setHiredAt(fromMillis(Instant.now().toEpochMilli()));
             row.setLastSettleAt(fromMillis(Instant.now().toEpochMilli()));
+            if (target != null) writeApprenticeStock(row, target.code(), Map.of());
             apprenticeMapper.insert(row);
             profile.apprentices.add(row);
             playerMapper.updateProgress(profile.player);
@@ -6855,7 +7437,7 @@ public class HomesteadService {
         return out;
     }
 
-    /** 解雇学徒:待领取的产出一并作废(前端先确认再调) */
+    /** 解雇前按同一事务内的结算结果收取产出，避免确认弹窗打开期间又产出了一批。 */
     @Transactional
     public Map<String, Object> dismissApprentice(Long userId, Long familyId, String skillCode, String opId) {
         Profile profile = load(userId, familyId);
@@ -6865,13 +7447,17 @@ public class HomesteadService {
         if (row == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这门技能还没有学徒");
         }
+        Map<String, Long> taken = Map.of();
         if (allowOp(userId, opId)) {
+            taken = readApprenticePending(row);
+            if (!taken.isEmpty()) applyItems(profile, taken, Map.of());
             apprenticeMapper.deleteById(row.getId());
             profile.apprentices.remove(row);
         }
         Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
         Map<String, Object> receipt = new LinkedHashMap<>();
         receipt.put("skill", skill);
+        receipt.put("items", apprenticeItems(taken));
         out.put("apprenticeDismiss", receipt);
         return out;
     }
@@ -6886,29 +7472,58 @@ public class HomesteadService {
         if (row == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "这门技能还没有学徒");
         }
-        Map<String, Long> pending = readApprenticePending(row);
-        long total = pending.values().stream().mapToLong(qty -> qty == null ? 0L : qty).sum();
-        if (total <= 0) {
-            throw new BizException(ResultCode.BAD_REQUEST, "学徒还没有攒下产出");
+        return collectApprentices(profile, settle, List.of(row), skill, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> collectAllApprentices(Long userId, Long familyId, String opId) {
+        Profile profile = load(userId, familyId);
+        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        return collectApprentices(profile, settle, profile.apprentices, "ALL", opId);
+    }
+
+    /** 单收和全收都只结算一次。同一种材料合并入库，清空时保留每门学徒的派工记录与剩余进度。 */
+    private Map<String, Object> collectApprentices(Profile profile, HomesteadEngine.SettleResult settle,
+            List<HomesteadApprentice> rows, String skill, String opId) {
+        var pending = new LinkedHashMap<String, Long>();
+        record Withdrawal(HomesteadApprentice row, String action) {}
+        var ready = new ArrayList<Withdrawal>();
+        for (var row : rows) {
+            var stock = readApprenticeStock(row);
+            if (stock.items().isEmpty()) continue;
+            ready.add(new Withdrawal(row, stock.action()));
+            stock.items().forEach((item, qty) -> {
+                if (qty != null && qty > 0) pending.merge(item, qty, Long::sum);
+            });
         }
-        if (allowOp(userId, opId)) {
+        if (pending.isEmpty()) throw new BizException(ResultCode.BAD_REQUEST, "学徒还没有攒下产出");
+        if (allowOp(profile.player.getUserId(), opId)) {
             applyItems(profile, pending, Map.of());
-            writeApprenticeStock(row, readApprenticeStock(row).action(), Map.of());
-            apprenticeMapper.updateById(row);
+            for (var entry : ready) {
+                writeApprenticeStock(entry.row(), entry.action(), Map.of());
+                apprenticeMapper.updateById(entry.row());
+            }
+        } else {
+            pending.clear();
         }
-        Map<String, Object> out = new LinkedHashMap<>(snapshot(profile, settle));
-        Map<String, Object> receipt = new LinkedHashMap<>();
-        receipt.put("skill", skill);
-        List<Map<String, Object>> items = new ArrayList<>();
-        for (Map.Entry<String, Long> entry : pending.entrySet()) {
-            Map<String, Object> one = new LinkedHashMap<>();
-            one.put("item", entry.getKey());
-            one.put("qty", entry.getValue());
-            items.add(one);
-        }
-        receipt.put("items", items);
-        out.put("apprenticeCollect", receipt);
+        var out = new LinkedHashMap<>(snapshot(profile, settle));
+        out.put("apprenticeCollect", Map.of("skill", skill, "items", apprenticeItems(pending)));
         return out;
+    }
+
+    private List<Map<String, Object>> apprenticeItems(Map<String, Long> items) {
+        return items.entrySet().stream().filter(e -> e.getValue() != null && e.getValue() > 0)
+                .map(e -> Map.<String, Object>of("item", e.getKey(), "qty", e.getValue())).toList();
+    }
+
+    private ActionDef apprenticeTarget(Profile profile, String skill, String actionCode) {
+        var catalog = content.production();
+        ActionDef action = content.action(currentWorkCode(actionCode));
+        if (action == null || !skill.equals(action.skill()) || catalog == null || !catalog.gatheringAction(action.code())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "请为学徒选择同一门手艺的采集目标");
+        }
+        requireActionUnlocked(profile, action);
+        return action;
     }
 
     @Transactional
@@ -6917,13 +7532,10 @@ public class HomesteadService {
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         String skill = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
         HomesteadApprentice row = apprenticeRow(profile, skill);
-        var catalog = content.production();
-        ActionDef action = content.action(currentWorkCode(actionCode));
-        if (row == null || action == null || !skill.equals(action.skill()) || !catalog.gatheringAction(action.code())) {
-            throw new BizException(ResultCode.BAD_REQUEST, "请为已雇佣的同门学徒选择采集目标");
-        }
-        requireActionUnlocked(profile, action);
-        if (allowOp(userId, opId) && !action.code().equals(apprenticeWork(row).code())) {
+        if (row == null) throw new BizException(ResultCode.BAD_REQUEST, "这门技能还没有学徒");
+        var action = apprenticeTarget(profile, skill, actionCode);
+        var previous = apprenticeWork(row);
+        if (allowOp(userId, opId) && (previous == null || !action.code().equals(previous.code()))) {
             writeApprenticeStock(row, action.code(), readApprenticePending(row));
             row.setLastSettleAt(now());
             apprenticeMapper.updateById(row);
@@ -7085,7 +7697,13 @@ public class HomesteadService {
         long perUnit = HomesteadServiceTime.supports(skillCode)
                 ? content.serviceXpPerItem(skillCode, HomesteadTier.of(skill.getLevel()))
                 : content.timedXpAt(skillCode, skill.getLevel());
-        return (int) Math.max(configured, perUnit * Math.max(1, target) * WEEKLY_XP_BONUS);
+        long reward = Math.max(configured, perUnit * Math.max(1, target) * WEEKLY_XP_BONUS);
+        // 满级不存经验，临近满级时周常预览和回执只报真正可获得的部分。
+        long room = -nz(skill.getXp());
+        for (int level = skill.getLevel(); level < content.maxLevel() && room < reward; level++) {
+            room += content.xpForNextLevel(level);
+        }
+        return (int) Math.clamp(Math.min(room, reward), 0L, Integer.MAX_VALUE);
     }
 
     /** 每个现役技能列出本周的进度、目标、奖励和领取状态。 */
@@ -7125,7 +7743,7 @@ public class HomesteadService {
     @Transactional
     public Map<String, Object> ackBattle(Long userId, Long familyId, String id) {
         Profile profile = load(userId, familyId);
-        HomesteadEngine.SettleResult settle = advance(profile, familyId);
+        // 与工作回执一致，结算留给下一次可见的状态响应。
         String stored = profile.player.getBattleLog();
         if (stored != null) {
             String storedId = null;
@@ -7140,7 +7758,7 @@ public class HomesteadService {
                 playerMapper.updateProgress(profile.player);
             }
         }
-        return snapshot(profile, settle);
+        return snapshot(profile, null);
     }
 
     /** 保存配装的统一技能栏；旧客户端仍可携带武器流派参数 */
@@ -7378,21 +7996,24 @@ public class HomesteadService {
         var deal = HomesteadTrade.bargainBatch(profile.player.getUserId(),
                 nz(stat.getAttemptSeq()), skill.getLevel(), tier, batch, item.sellPrice(), premiumBp,
                 svc.saveBp(), saleCarry(profile));
-        saveSaleCarry(profile, deal.carryBp());
+        if (deal.carryBp() == 0) clearSaleCredit(profile);
         var rolls = deal.runs();
         int base = Math.min(job.qty(), job.done());
         int hits = 0;
         long coins = 0;
+        long room = Math.max(0, HomesteadConst.MAX_COINS - nz(profile.player.getCoins()));
         List<ServiceRun> runs = new ArrayList<>(rolls.size());
         for (int i = 0; i < rolls.size(); i++) {
             HomesteadTrade.BargainRun roll = rolls.get(i);
             if (roll.hit()) hits++;
-            coins += roll.coins();
-            runs.add(new ServiceRun(base + i + 1, roll.hit(), Map.of(), roll.coins(), null, null));
+            long earned = Math.min(roll.coins(), room - coins);
+            coins += earned;
+            runs.add(new ServiceRun(base + i + 1, roll.hit(), Map.of(), earned, null, null));
         }
         int misses = batch - hits;
         applyItems(profile, Map.of(), Map.of(itemCode, (long) batch));
         profile.player.setCoins(clampCoins(nz(profile.player.getCoins()) + coins));
+        profile.workCoins += coins;
         Map<String, Long> finds = grantFind(profile, HomesteadServiceFind.TRADE, tier, batch);
         Map<String, Long> essence = grantServiceEssence(profile, job, HomesteadTrade.TRADE, tier, batch, svc);
         recordServiceAttempts(stat, batch, misses);
@@ -7833,7 +8454,10 @@ public class HomesteadService {
                     return new JobOutcome(0, true, "OWNED", summary);
                 }
                 if ("TASK_BRACER".equals(def.item())) {
-                    summary.put("blueprints", discoverCraftBlueprints(profile, def.item(), 1));
+                    // 花代币必得一套制作材料，图样额外抽取。未命中也能通过普通任务继续找。
+                    gained.putAll(bracerSupplies());
+                    long seed = HomesteadLoot.base(userId, "BRACER:" + week, used);
+                    summary.put("blueprints", discoverCraftBlueprints(profile, def.item(), 1, seed));
                 } else {
                     gear = new HomesteadLoot.Instance(def.item(), HomesteadConst.QUALITY_COMMON, "");
                 }
@@ -8230,6 +8854,7 @@ public class HomesteadService {
      * 物品/装备/积分当场入账,状态置 DONE 后不再重算。已在 profile.trips 里按 id 倒序,取最新几趟。
      */
     private void settleExpeditions(Profile profile, long nowMs) {
+        long userId = nz(profile.player.getUserId());
         int settled = 0;
         for (HomesteadExpedition trip : profile.trips) {
             if (settled >= TRIP_SETTLE_LIMIT) {
@@ -8252,7 +8877,7 @@ public class HomesteadService {
                     : objectMapper.readValue(trip.getReport(), ExpeditionDeparture.class);
             com.ihomy.homestead.core.HomesteadExpedition.Report report =
                     com.ihomy.homestead.core.HomesteadExpedition.resolve(content, region,
-                            nz(profile.player.getUserId()), trip.getId(), departure.levels(), departure.worn(), departure.supply());
+                            userId, trip.getId(), departure.levels(), departure.worn(), departure.supply());
             var items = new LinkedHashMap<>(report.items());
             List<String> patterns = new ArrayList<>();
             var route = HomesteadStarRoutes.find(trip.getStarRoute());
@@ -8260,7 +8885,7 @@ public class HomesteadService {
                     step.index() == route.eventIndex() && route.eventKind().equals(step.kind()) && step.passed())) {
                 items.merge(starRewardItem(route), (long) route.rewardQty(), Long::sum);
                 if (route.blueprintTier() > 0) {
-                    patterns.addAll(discoverCraftBlueprints(profile, "STAR", route.blueprintTier()));
+                    patterns.addAll(discoverCraftBlueprints(profile, "SURVEY", route.blueprintTier(), trip.getId() ^ userId));
                 }
             }
             applyItems(profile, items, Map.of());
@@ -8269,15 +8894,28 @@ public class HomesteadService {
                     profile.questMeta.setUpgrades(objectMapper.writeValueAsString(profile.upgrades));
                     questMetaMapper.updateById(profile.questMeta);
                 }
-                patterns.addAll(discoverCraftBlueprints(profile, "EXPEDITION", HomesteadTier.of(region.requireLevel())));
+                patterns.addAll(discoverCraftBlueprints(profile, "EXPEDITION", HomesteadTier.of(region.requireLevel()),
+                        HomesteadEngine.mix64(trip.getId()) ^ userId));
             }
             if (HomesteadTier.of(region.requireLevel()) >= 4
                     && report.steps().stream().anyMatch(step -> "SCOUT".equals(step.kind()) && step.passed())
                     && report.passedCount() >= Math.max(1, (report.steps().size() + 1) / 2)) {
-                patterns.addAll(trackCraftBlueprint(profile, "BP_WATER_WRAP", region.code(), 2));
+                patterns.addAll(trackCraftBlueprint(profile, "BP_WATER_WRAP", region.code(), 2,
+                        HomesteadEngine.mix64(trip.getId()) ^ userId));
             }
+            int gearRoll = 0;
             for (HomesteadLoot.Instance inst : report.gear()) {
-                patterns.addAll(unlockRewardBlueprint(profile, inst.code(), "EXPEDITION"));
+                long draw = HomesteadLoot.base(userId, "EXPEDITION:" + trip.getId(), gearRoll++);
+                if (HomesteadFinds.hit(draw, HomesteadFinds.SPECIAL))
+                    patterns.addAll(unlockRewardBlueprint(profile, inst.code(), "EXPEDITION"));
+                else {
+                    var original = content.gear(inst.code());
+                    if (original != null && !original.dismantle().isEmpty()) {
+                        String scrap = original.dismantle().getFirst().item();
+                        applyItems(profile, Map.of(scrap, 1L), Map.of());
+                        items.merge(scrap, 1L, Long::sum);
+                    }
+                }
             }
             report = new com.ihomy.homestead.core.HomesteadExpedition.Report(report.region(), report.regionName(),
                     report.regionNameEn(), report.power(), report.steps().stream()
@@ -8453,6 +9091,9 @@ public class HomesteadService {
             if (base != null) {
                 view.put("action", base.code());
                 view.put("perMs", base.baseMs());
+                view.put("cycleMs", Math.ceilDiv((long) base.baseMs() * HomesteadConst.BP_BASE,
+                        HomesteadConst.APPRENTICE_KEEP_BP));
+                view.put("randomPool", content.production() != null && content.production().gatherAll(base.code()));
             }
             if (row != null) {
                 view.put("level", nzInt(row.getLevel()));
@@ -8464,17 +9105,7 @@ public class HomesteadService {
                 }
                 view.put("pendingElapsedMs", pendingMs);
                 view.put("pendingCapMs", HomesteadConst.APPRENTICE_CAP_MS);
-                List<Map<String, Object>> items = new ArrayList<>();
-                for (Map.Entry<String, Long> entry : readApprenticePending(row).entrySet()) {
-                    if (entry.getValue() == null || entry.getValue() <= 0) {
-                        continue;
-                    }
-                    Map<String, Object> one = new LinkedHashMap<>();
-                    one.put("item", entry.getKey());
-                    one.put("qty", entry.getValue());
-                    items.add(one);
-                }
-                view.put("pending", items);
+                view.put("pending", apprenticeItems(readApprenticePending(row)));
             }
             rows.add(view);
         }
@@ -8652,6 +9283,16 @@ public class HomesteadService {
                 "interval", loadout.weapon() == null ? 12 : loadout.weapon().interval, "critBp", stats.critBp(),
                 "stats", stats.view(),
                 "seq", campaign.seq, "readyAt", campaign.readyAt, "reports", campaign.reports, "bossKills", campaign.bossKills));
+        view.put("rareBonusBp", stats.value(CombatStat.RARE_BONUS));
+        var learned = learnedCraftBlueprints(profile);
+        view.put("trailPatterns", HomesteadTrailBook.missingPatterns(profile.upgrades, learned.keySet()));
+        view.put("foldProgress", blueprintProgress(learned, "BP_BLADE_FOLD", false));
+        view.put("reviveHp", vitality.reviveAt() > now ? vitality.rest(max, vitality.reviveAt()).hp() : vitality.hp());
+        Map<String, Long> since = new LinkedHashMap<>();
+        profile.rareStats.forEach((code, row) -> {
+            if (nz(row.getSince()) > 0 && content.item(code) != null) since.put(code, nz(row.getSince()));
+        });
+        view.put("rareSince", since);
         return view;
     }
 
@@ -8743,18 +9384,26 @@ public class HomesteadService {
                 HomesteadDuel.playerMpMax(gear), HomesteadDuel.enemyMpMax(enemyPower));
     }
 
-    /**
-     * 从还没学会的技能里挑一本技能书。门槛低的权重更高(1 票 / 2 票 / 3 票),
-     * school=null 时所有流派(含被动)都能出;school 不为空时出本流派 + 防御/通用 + 被动;
-     * 全都学会了返回 null(不再掉重复的书)。
-     */
-    private String rollBookDrop(Profile profile, String school, long draw) {
+    private void dropBook(Profile profile, String school, long seed, int ppm, Map<String, Long> loot) {
+        long draw = HomesteadFinds.draw(seed, "SKILL_BOOK");
+        if (!HomesteadFinds.hit(draw, ppm)) return;
+        String book = rollBookDrop(profile, school, HomesteadEngine.mix64(draw), loot);
+        if (book != null) loot.put(book, 1L);
+    }
+
+    /** 过滤已学、背包和本批已出的书。保留各流派及低等级技能的权重。 */
+    private String rollBookDrop(Profile profile, String school, long draw, Map<String, Long> loot) {
+        // 首次命中优先给能直接上阵的通用招式，首胜本身不加次数或概率。
+        String intro = HomesteadCombatBook.bookCode("COMMON_STRIKE");
+        if (profile.combatBook.learnedCodes().isEmpty() && !loot.containsKey(intro) && itemQty(profile, intro) == 0)
+            return intro;
         var pool = new ArrayList<BattleSkillDef>();
         for (BattleSkillDef def : content.battleSkills()) {
             if (BattleSkillDef.SCHOOL_MONSTER.equals(def.school())) continue;
             if (school != null && !HomesteadCombatBook.matchesDropSchool(def, school)
                     && !BattleSkillDef.SCHOOL_PASSIVE.equals(def.school())) continue;
-            if (profile.combatBook.learned(def.code())) continue;
+            String item = HomesteadCombatBook.bookCode(def.code());
+            if (profile.combatBook.learned(def.code()) || loot.containsKey(item) || itemQty(profile, item) > 0) continue;
             int tickets = def.reqLevel() >= 50 ? 1 : def.reqLevel() >= 20 ? 2 : 3;
             for (int i = 0; i < tickets; i++) pool.add(def);
         }
@@ -9029,7 +9678,6 @@ public class HomesteadService {
         // Each route uses one skill, one loadout and a single encounter timestamp.
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         List<String> blueprints = new ArrayList<>();
-        long winsBefore = nz(profile.player.getTotalWins());
         beginBattle(profile, "DUNGEON", regionCode, monster, battleSchool(loadout), at);
         for (List<String> group : roster) {
             int count = group.size();
@@ -9093,23 +9741,23 @@ public class HomesteadService {
                 loot.merge(region.shard(), grade.quantity(region.deep() ? 2L : 1L, waveSeed), Long::sum);
             }
             if (boss) journal.bossKills++;
-            // 技能书:普通波 2.5%、头目波 10%(整趟期望约半本),副本同档翻倍;只掉还没学会的
-            int bookPpm = (boss ? 100_000 : 25_000) * (region.deep() ? 2 : 1);
-            long bookDraw = HomesteadEngine.mix64(waveSeed ^ 0x51ED270B1D5F3A09L);
-            if (Long.remainderUnsigned(bookDraw, 1_000_000L) < (long) bookPpm * grade.rareBp() / 10000) {
-                String book = rollBookDrop(profile, battleSchool(loadout), bookDraw >>> 20);
-                if (book != null) loot.merge(book, 1L, Long::sum);
+            dropBook(profile, battleSchool(loadout), waveSeed, HomesteadFinds.bookPpm(boss, region.deep(), grade.rareBp()), loot);
+            long trailDraw = HomesteadFinds.draw(waveSeed, "TRAIL");
+            if (HomesteadFinds.hit(trailDraw, HomesteadFinds.SPECIAL)) {
+                var pending = HomesteadTrailBook.missingPatterns(profile.upgrades, learnedCraftBlueprints(profile).keySet());
+                blueprints.addAll(awardPattern(profile, pending.getOrDefault(lead.code(), List.of()),
+                        HomesteadCrafting.TRAIL, trailDraw, HomesteadFinds.SPECIAL));
             }
         }
         boolean won = waves.getLast().result().won();
-        if (won) {
-            if (waves.getLast().boss() && "HUNT_BOSS_4".equals(region.boss())) {
-                blueprints.addAll(discoverCraftBlueprints(profile, "BATTLE", region.tier()));
-                if (region.deep() || grade.hpBp() > 10_000) {
-                    blueprints.addAll(discoverCraftBlueprints(profile, "BATTLE_CHALLENGE", region.tier()));
-                }
+        if (won && waves.getLast().boss()) {
+            boolean cliff = "HUNT_BOSS_4".equals(region.boss());
+            if (cliff) blueprints.addAll(discoverCraftBlueprints(profile, "BATTLE", region.tier(), seed));
+            if (cliff && (region.deep() || grade.hpBp() > 10_000)) {
+                blueprints.addAll(discoverCraftBlueprints(profile, "BATTLE_CHALLENGE", region.tier(), seed));
+            } else if (region.tier() >= 4) {
+                blueprints.addAll(trackCraftBlueprint(profile, "BP_BLADE_FOLD", null, 5, seed));
             }
-            if (region.tier() >= 4 && waves.getLast().boss()) blueprints.addAll(trackCraftBlueprint(profile, "BP_BLADE_FOLD", null, 5));
         }
         // 副本的经验同档多五成
         xp = HomesteadDungeon.routeXp(region, grade, xp) * xpBp / 10000;
@@ -9121,23 +9769,17 @@ public class HomesteadService {
         profile.battle.put("professionXp", professionXp);
         profile.battle.put("difficulty", grade.code());
         profile.battle.put("loadoutApplied", applied);
-        // 从没赢过的第一场:保底送一本通用入门技能书,避免新手只能用普攻且永远等不到掉落
-        if (won && winsBefore == 0 && !profile.combatBook.learned("COMMON_STRIKE")) {
-            loot.merge(HomesteadCombatBook.bookCode("COMMON_STRIKE"), 1L, Long::sum);
-        }
         if (won && monster == null) {
-            // 副本门票三倍、铜板也三倍,装备也多掷一次概率
+            // 通关按地图和难度计算铜板。图样只在合格的原装备池中抽选一次。
             coins = HomesteadDungeon.clearCoins(region, grade) * coinBp / 10000;
             profile.player.setCoins(nz(profile.player.getCoins()) + coins);
             for (String code : region.monsters()) loot.merge(content.action(code).yields().getFirst().item(),
                     grade.quantity(1, seed ^ code.hashCode()), Long::sum);
-            long roll = HomesteadEngine.mix64(seed ^ 0x7A962105AF073C49L);
-            int chance = (region.tier() == 1 ? 5 : region.tier() == 4 ? 10 : 15) * (region.deep() ? 2 : 1);
-            if (Long.remainderUnsigned(roll, 10000) < chance * grade.rareBp() / 100 * rareBp / 10000) {
-                var pool = content.dropGear().stream()
-                        .filter(gear -> HomesteadTier.of(gear.requireLevel()) <= region.tier()).toList();
+            long roll = HomesteadFinds.draw(seed, "DUNGEON_GEAR");
+            if (HomesteadFinds.hit(roll, HomesteadFinds.dungeonPpm(region.tier(), region.deep(), grade.rareBp(), rareBp))) {
+                var pool = dungeonPatternPool(region);
                 if (!pool.isEmpty()) {
-                    var reward = pool.get((int) Long.remainderUnsigned(roll >>> 8, pool.size()));
+                    var reward = pool.get((int) Long.remainderUnsigned(HomesteadEngine.mix64(roll), pool.size()));
                     blueprints.addAll(unlockRewardBlueprint(profile, reward.code(), "BATTLE"));
                 }
             }
@@ -9200,10 +9842,52 @@ public class HomesteadService {
         if (!changed.isEmpty()) rareStatMapper.saveDungeonCounters(userId, changed);
     }
 
+    private HomesteadProfessions readProfessions(Profile profile) {
+        int legacyLevel = profile.skills.stream().mapToInt(row -> nzInt(row.getLevel())).max().orElse(1);
+        return HomesteadProfessions.read(profile.player.getProfessions(), objectMapper, legacyLevel, equippedWeapon(profile))
+                // 七维场地:对应维度的场地每升一级,该维度有效等级 +1(只影响读取,不落库)
+                .withLevelBonus(HomesteadBonus.professionLevelBonus(content, buildingLevels(profile)));
+    }
+
     private HomesteadDuel.Loadout combatLoadout(Profile profile) {
         var worn = wornList(profile);
         return new HomesteadDuel.Loadout(equippedWeapon(profile),
                 HomesteadBonus.combatStats(content, worn, crownedSets(profile)), profile.professions);
+    }
+
+    private HomesteadQueueSupply.Bill projectSupply(Profile profile, HomesteadQueueSupply supply, QueueJob job) {
+        if (job.isService() && job.service().tradeBatch()) {
+            var service = job.service();
+            String target = service.swapTarget();
+            int left = service.qty() - service.done();
+            if (target == null) return supply.appendTrade(service.target(), 1, left, null, 0, 0);
+            var offer = service.extra();
+            return supply.appendTrade(service.target(), asLong(offer.get("sourceQty")), left, target,
+                    asLong(offer.get("targetQty")), asLong(offer.get("coins")));
+        }
+        if (job.isService()) {
+            var service = job.service();
+            var extra = service.extra();
+            boolean tool = HomesteadServiceTime.TOOL.equals(service.kind());
+            if ((tool || service.batchLimit() > 0) && extra != null && extra.get("craftBase") instanceof String
+                    && (tool ? content.tool(service.target()) != null : content.gear(service.target()) != null)
+                    && !Boolean.TRUE.equals(extra.get("useFind"))) {
+                var base = jobCraftBase(service, 0, List.of());
+                var spec = jobCraftSpec(service);
+                String workshop = tool ? HomesteadCrafting.toolWorkshop(content.tool(service.target()))
+                        : HomesteadCrafting.equipmentWorkshop(content.gear(service.target()));
+                var cost = craftInputs(profile, workshop, base.coins(), base.materials(), false,
+                        tool ? HomesteadServiceFind.SALVAGE : HomesteadServiceFind.ENHANCE,
+                        spec != null ? spec.tier() : 1, spec);
+                return supply.appendInputs(cost.materials(), service.qty() - service.done(), cost.coins(),
+                        tool ? 1 : MAX_CRAFT_QTY);
+            }
+        }
+        // 战斗、随机服务和旧版多段订单没有普通配方可用，不能把它们之后的余量当成确定库存。
+        ActionDef action = job.action() == null || job.foodOrder() != null ? null : content.action(job.action());
+        int level = action == null ? 0 : skillOf(profile, action.skill()).getLevel();
+        boolean random = action != null && content.production() != null && content.production().gatherAll(action.code());
+        return supply.append(action, job.times() == 0 ? 0 : job.times() - job.done(), level, random);
     }
 
     private Map<String, Object> snapshot(Profile profile, HomesteadEngine.SettleResult settle) {
@@ -9227,10 +9911,14 @@ public class HomesteadService {
         playerView.put("lastSettleAt", toMillis(player.getLastSettleAt()));
 
         List<Map<String, Object>> queueRows = new ArrayList<>();
+        var supply = new HomesteadQueueSupply(qtyMap(profile.items), content.crafting(), nz(profile.player.getCoins()));
         for (int queueIndex = 0; queueIndex < profile.queue.size(); queueIndex++) {
             QueueJob job = profile.queue.get(queueIndex);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("index", queueIndex);
+            row.put("entryId", job.entryId());
+            var bill = projectSupply(profile, supply, job);
+            if (bill != null) row.put("supply", bill);
             row.put("action", job.action());
             row.put("times", Math.max(0, job.times()));
             row.put("done", Math.max(0, job.done()));
@@ -9249,6 +9937,13 @@ public class HomesteadService {
             if (service != null) {
                 row.put("serviceKind", service.kind());
                 row.put("serviceTarget", service.target());
+                if (service.batchLimit() > 0) row.put("batchLimit", service.batchLimit());
+                if (service.swapTarget() != null) {
+                    row.put("swapTarget", service.swapTarget());
+                    row.put("sourceQty", asLong(service.extra().get("sourceQty")));
+                    row.put("targetQty", asLong(service.extra().get("targetQty")));
+                    row.put("swapFee", asLong(service.extra().get("coins")));
+                }
                 row.put("serviceQty", Math.max(1, service.qty()));
                 row.put("perMs", service.perMs());
                 if (service.extra() != null && service.extra().get("craftChoices") instanceof Map<?, ?> choices && !choices.isEmpty()) {
@@ -9259,6 +9954,11 @@ public class HomesteadService {
             queueRows.add(row);
         }
         playerView.put("queue", queueRows);
+        if (!queueRows.isEmpty()) {
+            playerView.put("queueStock", supply.atTail());
+            playerView.put("queueCoins", supply.coinsAtTail());
+            playerView.put("queueSpare", supply.spare());
+        }
         playerView.put("queueSlots", profile.queueSlots);
         playerView.put("queueMax", HomesteadConst.QUEUE_SLOTS_MAX);
         // 下一格的铜板价(已到顶为 0,前端据此隐藏扩容按钮)
@@ -9279,6 +9979,14 @@ public class HomesteadService {
             if (SkillDef.KIND_GATHER.equals(def.kind())) {
                 var actions = content.actionsOf(def.code());
                 if (!actions.isEmpty()) view.put("essenceBp", effectiveBonus(profile, actions.getFirst(), nowMs).essenceBp());
+                // 配方追溯只算等级保证的额外采集。装备可换、临时增益会到期，不把它们算进保底。
+                Map<Integer, Integer> guaranteed = new LinkedHashMap<>();
+                for (ActionDef action : actions) {
+                    if (action.level() > row.getLevel() || !action.inputs().isEmpty()) continue;
+                    int minimum = HomesteadQueueSupply.minimumGatherRuns(row.getLevel(), action.level());
+                    if (minimum > 1) guaranteed.putIfAbsent(action.level(), minimum);
+                }
+                if (!guaranteed.isEmpty()) view.put("gatherMinimumRuns", guaranteed);
             }
             int trailSpeed = HomesteadTrail.lifeBp(profile.upgrades, def.code());
             if (trailSpeed > 0) view.put("trailSpeedBp", trailSpeed);
@@ -9420,7 +10128,7 @@ public class HomesteadService {
             buffs.add(view);
         }
 
-        int power = HomesteadBonus.powerOf(content, worn);
+        int power = HomesteadBonus.powerOf(content, worn, crownedSets(profile));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("player", playerView);
         out.put("skills", skills);
@@ -9432,7 +10140,7 @@ public class HomesteadService {
         out.put("gear", gear);
         out.put("wear", wear);
         out.put("power", power);
-        out.put("stats", HomesteadBonus.statsOf(content, worn));
+        out.put("stats", HomesteadBonus.statsOf(content, worn, crownedSets(profile)));
         AttackType weapon = equippedWeapon(profile);
         out.put("activeHand", activeHand(profile));
         out.put("attackType", weapon == null ? "UNARMED" : weapon.name());
@@ -9451,6 +10159,7 @@ public class HomesteadService {
         out.put("weekly", weeklyView(profile));
         out.put("riverRevision", HomesteadRiver.revision(profile.upgrades));
         out.put("trailRevision", HomesteadTrail.version(profile.upgrades));
+        out.put("trailDelivered", HomesteadTrailBook.delivered(profile.upgrades));
         out.put("wildRevision", HomesteadWild.version(profile.upgrades));
         out.put("trailSupply", HomesteadTrail.supply(profile.upgrades, trailGear(profile)));
         out.put("bonus", bonusView);
@@ -9486,6 +10195,7 @@ public class HomesteadService {
         out.put("gemMaxQty", gemMaximum);
         out.put("workFinds", profile.workFinds);
         if (!profile.workGains.isEmpty()) out.put("workGains", profile.workGains);
+        if (profile.workCoins > 0) out.put("workCoins", profile.workCoins);
         if (settle != null && !settle.extraYield().isEmpty()) out.put("extraYield", settle.extraYield());
         out.put("serviceJob", serviceJobView(profile, nowMs));
         out.put("serviceDone", profile.serviceSlot == null ? null : profile.serviceSlot.last());
@@ -9534,6 +10244,9 @@ public class HomesteadService {
         view.put("craftSpec", decodeCraftSpec(row.getCraftSpec()));
         view.put("power", carryGear ? 0 : HomesteadBonus.powerOf(content, List.of(worn(row))));
         view.put("stats", carryGear ? Map.of() : HomesteadBonus.statsOfInstance(content, worn(row)));
+        if (!carryGear && def != null && !def.effects().isEmpty()) {
+            view.put("effects", effectViews(HomesteadBonus.instanceEffects(content, worn(row))));
+        }
         view.put("school", def == null ? "" : def.school());
         view.put("material", def == null || def.material() == null ? "" : def.material());
         view.put("refine", carryGear || row.getRefine() == null ? "" : row.getRefine());
@@ -9557,7 +10270,9 @@ public class HomesteadService {
         view.put("ascendMaterials", def != null && HomesteadConst.SOURCE_TASK.equals(def.source())
                 ? 0 : HomesteadConst.ASCEND_MATERIALS);
         view.put("wornSlot", wornSlotOf(profile, row.getId()));
-        view.put("sellPrice", def == null ? 0L : gearSale(profile, sellBonus, row, def).coins());
+        var sale = def == null ? new HomesteadBonus.SaleQuote(0, 0) : gearSale(profile, sellBonus, row, def);
+        view.put("sellPrice", sale.coins());
+        if (sale.carryBp() > 0) view.put("sellRollBp", sale.carryBp());
         if (canEnhance) {
             if (!carryGear) {
                 int anchor = nzInt(row.getLegacyEnhance());
@@ -9835,11 +10550,22 @@ public class HomesteadService {
         return new HomesteadBonus.Bonus(HomesteadConst.CROWN_TOOL_SPEED_BP, 0, 0, 0, 0, 0L, 0);
     }
 
-    /** Preview uses a repeatable read without creating a player, settling work or updating migration markers. */
-    @Transactional(readOnly = true)
-    public Map<String, Object> actionPreview(Long userId, String code) {
-        ActionDef action = content.action(code);
-        if (action == null) throw new BizException(ResultCode.BAD_REQUEST, "没有这个动作");
+    /** 配装要避开正在升品、合成的装备，预览和正式载入共用同一份占用记录。 */
+    private void readActiveJobs(Profile profile) {
+        var player = profile.player;
+        if (player.getWorkshopProjects() != null) {
+            profile.projects = new ArrayList<>(objectMapper.readValue(player.getWorkshopProjects(), new TypeReference<List<Project>>() {}));
+        }
+        profile.serviceSlot = player.getServiceJob() == null
+                ? new ServiceSlot(null, null)
+                : objectMapper.readValue(player.getServiceJob(), ServiceSlot.class);
+        profile.queueSlots = clampQueueSlots(player.getQueueSlots());
+        if (player.getActionQueue() != null && !player.getActionQueue().isBlank()) {
+            profile.queue.addAll(objectMapper.readValue(player.getActionQueue(), new TypeReference<List<QueueJob>>() {}));
+        }
+    }
+
+    private Profile previewProfile(Long userId) {
         Profile p = new Profile();
         p.player = playerMapper.selectOne(new LambdaQueryWrapper<HomesteadPlayer>().eq(HomesteadPlayer::getUserId, userId));
         if (p.player == null) p.player = new HomesteadPlayer();
@@ -9855,36 +10581,38 @@ public class HomesteadService {
             p.upgrades = objectMapper.readValue(rows.meta().getFirst().getUpgrades(), new TypeReference<Map<String,Integer>>() {});
         }
         p.gear = gearMapper.selectList(new LambdaQueryWrapper<HomesteadGear>().eq(HomesteadGear::getUserId, userId));
+        return p;
+    }
+
+    /** Preview uses a repeatable read without creating a player, settling work or updating migration markers. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> actionPreview(Long userId, String code) {
+        return actionPreview(userId, code, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> actionPreview(Long userId, String code, Integer loadoutIndex) {
+        ActionDef action = content.action(code);
+        if (action == null) throw new BizException(ResultCode.BAD_REQUEST, "没有这个动作");
+        Profile p = previewProfile(userId);
+        if (loadoutIndex != null && loadoutIndex != 0) {
+            var selected = requireLoadout(p, loadoutIndex);
+            readActiveJobs(p);
+            p.wear = resolveLoadoutWear(p, parsePayload(selected.getPayload()), true);
+        }
         String skillCode = HomesteadTrade.sharedServiceSkill(action.skill());
-        int level = rows.skills().stream().filter(row -> java.util.Objects.equals(skillCode, HomesteadTrade.sharedServiceSkill(row.getSkillCode())))
+        int level = p.skills.stream().filter(row -> java.util.Objects.equals(skillCode, HomesteadTrade.sharedServiceSkill(row.getSkillCode())))
                 .mapToInt(HomesteadSkill::getLevel).max().orElse(1);
         long nowMs = System.currentTimeMillis();
-        var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
-        long levelEfficiency = HomesteadEngine.levelEfficiencyBp(level, action.level(), action.battle() != null);
-        sources.put("LEVEL", new HomesteadBonus.Bonus(0, 0, 0, 0,
-                (int) Math.min(HomesteadConst.MAX_EFFICIENCY_BP, levelEfficiency), 0, 0L, 0));
-        sources.put("GEAR", HomesteadBonus.resolve(content, action, 0, wornList(p), Map.of(), crownedSets(p)));
-        ToolDef toolDef = equippedWorkTool(p, action);
-        boolean toolOn = mainToolWorn(p, toolDef);
-        sources.put("TOOL", HomesteadBonus.resolve(content, action, toolDef,
-                toolOn ? toolTier(p, toolDef.code()) : 0,
-                toolOn ? toolEnhance(p, toolDef.code()) : 0,
-                List.of(), Map.of(), Set.of()).plus(toolCraftBonus(p, toolOn ? toolDef : null, action)).plus(crownToolBonus(p, toolDef)));
-        sources.put("OFFHAND", offhandBonus(p, action));
-        sources.put("EXPLORATION", explorationBonus(p, action));
-        sources.put("BUILDING", HomesteadBonus.resolve(content, action, 0, List.of(), buildingLevels(p)));
-        sources.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, action.skill(), skillKind(action),
-                activeBuffSpans(p, nowMs), nowMs));
+        var sources = actionBonusSources(p, action, level, nowMs);
+        boolean toolOn = mainToolWorn(p, equippedWorkTool(p, action));
         boolean gather = SkillDef.KIND_GATHER.equals(skillKind(action.skill()));
-        // 产量只对采集生效:加工/精炼的预览不能把 YIELD 摊进合计,否则和结算对不上
-        if (!gather) {
-            sources.replaceAll((key, bonus) -> bonus.withoutYield());
-        }
         var breakdown = HomesteadBonus.breakdown(sources);
         var trace = HomesteadBonus.trace(sources);
         var effective = breakdown.values().stream().reduce(HomesteadBonus.NONE, HomesteadBonus.Bonus::plus);
         long perMs = HomesteadEngine.msPerItem(action.baseMs(), level, effective.speedBp(), action.level(), action.battle() != null);
-        long xp = HomesteadEngine.xpFor(action.xp(), effective.xpBp());
+        boolean maxed = level >= content.maxLevel();
+        long xp = maxed ? 0L : HomesteadEngine.xpFor(action.xp(), effective.xpBp());
 
         // 静态长期均值:时段数 × 效率额外执行期望;所有除法到展示最后一步才取整。
         final java.math.BigInteger hourlyRunsNum = java.math.BigInteger.valueOf(3_600_000L)
@@ -9922,7 +10650,7 @@ public class HomesteadService {
         }
         long outputPerHour = floorRatio(totalOutputNum, commonOutputDen);
 
-        long xpNumerator = action.xp() <= 0 ? 0L
+        long xpNumerator = maxed || action.xp() <= 0 ? 0L
                 : action.xp() * (10_000L + Math.max(0, effective.xpBp()));
         long xpDenominator = 10_000L;
         java.math.BigInteger xpPerHourNum = hourlyRunsNum.multiply(java.math.BigInteger.valueOf(xpNumerator));
@@ -9976,14 +10704,34 @@ public class HomesteadService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("code", code);
+        out.put("loadoutIndex", loadoutIndex);
+        out.put("toolEquipped", toolOn);
+        out.put("capHours", HomesteadConst.OFFLINE_CAP_HOURS + effective.extraCapHours());
         out.put("perMs", perMs);
         out.put("xp", xp);
+        out.put("maxed", maxed);
         out.put("xpPerHour", xpPerHour);
+        if (gather && content.production() != null) {
+            var production = content.production();
+            boolean guaranteed = HomesteadBonus.guaranteesRare(activeBuffSpans(p, nowMs),
+                    action.skill(), skillKind(action), nowMs);
+            var points = new LinkedHashMap<String, Long>();
+            for (var reward : production.discoveries(action.code())) {
+                if (!reward.item().startsWith("ESSENCE_")) {
+                    points.put(production.discoveryKey(action.code(), reward.item()),
+                            HomesteadProductionCatalog.discoveryPoints(reward, effective.rareBp(), guaranteed));
+                }
+            }
+            out.put("discoveryPoints", points);
+        }
         out.put("outputPerHour", outputPerHour);
         out.put("efficiencyBp", effective.efficiencyBp());
         out.put("yieldBp", yieldBp);
         out.put("saveBp", effective.saveBp());
         out.put("bonusRows", breakdown);
+        var details = namedBonusSources(p, action, content.skill(action.skill()), sources, gather);
+        details.keySet().removeIf(key -> !key.contains("/"));
+        out.put("bonusDetails", details);
         out.put("bonusTrace", trace);
         out.put("bonusTotal", effective);
         out.put("xpNumerator", xpNumerator);
@@ -10002,6 +10750,74 @@ public class HomesteadService {
         out.put("stockLimited", !action.inputs().isEmpty());
         out.put("loadoutOptions", loadoutViews(p));
         return out;
+    }
+
+    /** 生产预览和按手艺查看装备收益共用同一组来源，等级按当前动作门槛计算。 */
+    private Map<String, HomesteadBonus.Bonus> actionBonusSources(Profile p, ActionDef action, int level, long nowMs) {
+        var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
+        long levelEfficiency = HomesteadEngine.levelEfficiencyBp(level, action.level(), action.battle() != null);
+        sources.put("LEVEL", new HomesteadBonus.Bonus(0, 0, 0, 0,
+                (int) Math.min(HomesteadConst.MAX_EFFICIENCY_BP, levelEfficiency), 0, 0L, 0));
+        sources.put("GEAR", HomesteadBonus.resolve(content, action, 0, wornList(p), Map.of(), crownedSets(p)));
+        ToolDef toolDef = equippedWorkTool(p, action);
+        boolean toolOn = mainToolWorn(p, toolDef);
+        sources.put("TOOL", HomesteadBonus.resolve(content, action, toolDef,
+                toolOn ? toolTier(p, toolDef.code()) : 0,
+                toolOn ? toolEnhance(p, toolDef.code()) : 0,
+                List.of(), Map.of(), Set.of()).plus(toolCraftBonus(p, toolOn ? toolDef : null, action)).plus(crownToolBonus(p, toolDef)));
+        sources.put("OFFHAND", offhandBonus(p, action));
+        sources.put("EXPLORATION", explorationBonus(p, action));
+        sources.put("BUILDING", HomesteadBonus.resolve(content, action, 0, List.of(), buildingLevels(p)));
+        sources.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, action.skill(), skillKind(action),
+                activeBuffSpans(p, nowMs), nowMs));
+        boolean gather = SkillDef.KIND_GATHER.equals(skillKind(action.skill()));
+        // 产量只对采集生效:加工/精炼的预览不能把 YIELD 摊进合计,否则和结算对不上
+        if (!gather) {
+            sources.replaceAll((key, bonus) -> bonus.withoutYield());
+        }
+        return sources;
+    }
+
+    /** 全局或无动作的高阶服务。没有所选技能时只展示全局生效的部分。 */
+    private Map<String, HomesteadBonus.Bonus> passiveBonusSources(Profile p, SkillDef def, long now) {
+        var sources = new LinkedHashMap<String, HomesteadBonus.Bonus>();
+        String code = def == null ? null : def.code();
+        sources.put("GEAR", def == null
+                ? HomesteadBonus.resolve(content, null, 0, wornList(p), Map.of(), crownedSets(p))
+                : HomesteadBonus.resolveForSkill(content, code, null, 0, 0, wornList(p), Map.of(), crownedSets(p)));
+        if (code != null) {
+            var tool = serviceTool(p, code);
+            if (tool != null) {
+                sources.put("TOOL", HomesteadBonus.resolveForSkill(content, code, tool, toolTier(p, tool.code()),
+                        toolEnhance(p, tool.code()), List.of(), Map.of(), Set.of()).plus(serviceToolEffects(p, code, tool)));
+            }
+        }
+        sources.put("BUILDING", def == null ? HomesteadBonus.resolve(content, null, 0, List.of(), buildingLevels(p))
+                : HomesteadBonus.resolveForSkill(content, code, null, 0, 0, List.of(), buildingLevels(p), Set.of()));
+        sources.put("BUFF", HomesteadBonus.withBuffs(HomesteadBonus.NONE, HomesteadTrade.sharedServiceSkill(code),
+                def == null ? "ALL" : def.kind(), activeBuffSpans(p, now), now));
+        return sources;
+    }
+
+    /** 保持来源组原来的优先级。名字只挂到真正给这个动作提供该项增益的装备、套装和场地上。 */
+    private Map<String, HomesteadBonus.Bonus> namedBonusSources(Profile p, ActionDef action, SkillDef def,
+            Map<String, HomesteadBonus.Bonus> sources, boolean gather) {
+        var expanded = new LinkedHashMap<String, HomesteadBonus.Bonus>();
+        sources.forEach((key, value) -> {
+            if ("GEAR".equals(key) && !HomesteadBonus.NONE.equals(value)) {
+                expanded.putAll(HomesteadBonus.gearSources(content, action, def, wornList(p), crownedSets(p)));
+            } else if ("BUILDING".equals(key) && !HomesteadBonus.NONE.equals(value)) {
+                buildingLevels(p).forEach((code, level) -> {
+                    if (level > 0) expanded.put("BUILDING/" + code, action == null && def != null
+                            ? HomesteadBonus.resolveForSkill(content, def.code(), null, 0, 0, List.of(), Map.of(code, level), Set.of())
+                            : HomesteadBonus.resolve(content, action, 0, List.of(), Map.of(code, level)));
+                });
+            } else {
+                expanded.put(key, value);
+            }
+        });
+        if (!gather) expanded.replaceAll((key, value) -> value.withoutYield());
+        return HomesteadBonus.breakdown(expanded);
     }
 
     /** BigInteger 精确比值保留 6 位小数(展示用,计算仍用整数分子分母) */
@@ -10586,6 +11402,9 @@ public class HomesteadService {
         } else {
             Map<String, Object> battle = new LinkedHashMap<>();
             battle.put("power", def.battle().power());
+            // 领阵敌人胜利掉落的基础数量范围，难度倍率在其后计算。
+            battle.put("minLoot", 1);
+            battle.put("maxLoot", 2);
             battle.put("kind", def.battle().kind());
             battle.put("name", def.battle().name());
             battle.put("nameEn", def.battle().nameEn());
@@ -10615,6 +11434,7 @@ public class HomesteadService {
             rare.put("chanceBp", drop.chanceBp());
             rare.put("chancePpm", drop.chancePpm());
             rare.put("expectedHours", drop.expectedHours());
+            if (def.battle() != null) rare.put("pity", HomesteadEngine.hardPity(drop, def.baseMs()));
             rares.add(rare);
         }
         // rare 是旧前端读的单条字段,rares 是新列表(一条动作可以挂多件稀有)
@@ -10632,7 +11452,10 @@ public class HomesteadService {
                 rare.put("qty", reward.qty());
                 rare.put("chanceBp", 0);
                 rare.put("chancePpm", Math.max(1L, Math.min(1_000_000L, Math.round(perAction * 1_000_000d))));
-                rare.put("expectedHours", Math.round(perAction * seconds / 36.0) / 100.0);
+                rare.put("key", content.production().discoveryKey(def.code(), reward.item()));
+                rare.put("threshold", reward.points());
+                rare.put("basePoints", HomesteadProductionCatalog.DISCOVERY_POINTS_PER_ACTION);
+                rare.put("expectedHours", Math.round(seconds / (36.0 * perAction)) / 100.0);
                 discoveries.add(rare);
             }
         }
@@ -10650,6 +11473,27 @@ public class HomesteadService {
         return view;
     }
 
+    private List<EquipmentDef> dungeonPatternPool(HomesteadDungeon.Region region) {
+        return content.dropGear().stream()
+                .filter(gear -> HomesteadTier.of(gear.requireLevel()) <= region.tier()).toList();
+    }
+
+    /** 与通关共用入池条件和倍率。只下发实际有图样的地区，按配装浮动的稀有加成另计。 */
+    private Map<String, Map<String, Integer>> clearPatternRates() {
+        Map<String, Map<String, Integer>> rates = new LinkedHashMap<>();
+        for (var maps : List.of(HomesteadDungeon.all(), HomesteadDungeon.deep())) {
+            for (var region : maps) {
+                if (dungeonPatternPool(region).isEmpty()) continue;
+                Map<String, Integer> byGrade = new LinkedHashMap<>();
+                for (var grade : content.difficulties()) {
+                    byGrade.put(grade.code(), HomesteadFinds.dungeonPpm(region.tier(), region.deep(), grade.rareBp(), 10_000));
+                }
+                rates.put(region.code(), byGrade);
+            }
+        }
+        return rates;
+    }
+
     public Map<String, Object> contentView() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", content.contentVersion());
@@ -10659,8 +11503,19 @@ public class HomesteadService {
             xp.add(content.xpForNextLevel(level));
         }
         out.put("xpToNext", xp);
+        out.put("consumeLimits", Map.of("perUse", MAX_CONSUME_QTY,
+                "active", HomesteadConst.MAX_ACTIVE_BUFFS, "durationMs", BUFF_CAP_MS));
         out.put("tierLevels", HomesteadTier.LEVELS);
         out.put("difficulties", content.difficulties());
+        out.put("findRates", Map.of(
+                "pattern", HomesteadFinds.PATTERN, "special", HomesteadFinds.SPECIAL, "cap", HomesteadFinds.MAX_PPM,
+                "book", HomesteadFinds.BOOK, "bossBook", HomesteadFinds.BOSS_BOOK,
+                "clear", clearPatternRates(),
+                "battle", content.difficulties().stream().collect(java.util.stream.Collectors.toMap(BattleDifficulty::code, grade ->
+                        Map.of("normal", HomesteadFinds.bookPpm(false, false, grade.rareBp()),
+                                "boss", HomesteadFinds.bookPpm(true, false, grade.rareBp()),
+                                "deep", HomesteadFinds.bookPpm(false, true, grade.rareBp()),
+                                "deepBoss", HomesteadFinds.bookPpm(true, true, grade.rareBp()))))));
         out.put("dungeons", HomesteadDungeon.all());
         out.put("wildIndex", HomesteadWild.index(content));
         out.put("wildMeals", HomesteadWild.STYLES.stream().map(style -> Map.of("name", style.food(),
@@ -11098,6 +11953,8 @@ public class HomesteadService {
             view.put("qty", def.qty());
             view.put("materials", def.materials());
             view.put("gearRolls", def.gearRolls());
+            view.put("bookPpm", Math.min(HomesteadFinds.MAX_PPM, def.bookPpm()));
+            view.put("patternPpm", def.gearRolls() > 0 ? HomesteadFinds.SPECIAL : 0);
             view.put("gearQualityFloor", def.gearQualityFloor());
             List<Map<String, Object>> pool = new ArrayList<>();
             for (ExpeditionDef.Loot one : def.pool()) {
@@ -11511,7 +12368,7 @@ public class HomesteadService {
         for (HomesteadGear row : candidates) {
             EquipmentDef def = content.gear(row.getGearCode());
             if (HomesteadHands.MAIN.equals(def.slot())) {
-                options.add(new Option(row.getId(), autoScore(row, def, focus), HomesteadHands.twoHanded(def)));
+                options.add(new Option(row.getId(), autoScore(row, focus), HomesteadHands.twoHanded(def)));
             }
         }
         if (options.isEmpty()) return;
@@ -11528,14 +12385,15 @@ public class HomesteadService {
         }
     }
 
-    private long autoScore(HomesteadGear row, EquipmentDef def, String focus) {
-        long score = (long) HomesteadBonus.powerOf(content, List.of(worn(row))) * 10L;
-        for (EquipmentDef.EffectDef effect : def.effects()) {
+    private long autoScore(HomesteadGear row, String focus) {
+        var piece = worn(row);
+        long score = (long) HomesteadBonus.powerOf(content, List.of(piece)) * 10L;
+        for (EquipmentDef.EffectDef effect : HomesteadBonus.instanceEffects(content, piece)) {
             if (focus.equals(effect.kind())) {
                 score += Math.max(0, effect.bp()) * 3L;
             }
         }
-        for (HomesteadBonus.Affix affix : HomesteadLoot.parseAffixes(row.getAffixes())) {
+        for (HomesteadBonus.Affix affix : piece.affixes()) {
             if (focus.equals(affix.kind())) {
                 score += Math.max(0, affix.bp()) * 3L;
             }
@@ -11642,14 +12500,8 @@ public class HomesteadService {
             }
             items.merge(loot.item(), (long) loot.qty(), Long::sum);
         }
-        // 技能书:越贵的箱子越容易开出来,只掉还没学会的;全学会了就不再掉
-        if (shop.bookPpm() > 0) {
-            long draw = HomesteadLoot.base(userId, salt + ":book", seqBase);
-            if (Long.remainderUnsigned(draw, 1_000_000L) < shop.bookPpm()) {
-                String book = rollBookDrop(profile, null, draw >>> 20);
-                if (book != null) items.merge(book, 1L, Long::sum);
-            }
-        }
+        if (shop.bookPpm() > 0)
+            dropBook(profile, null, HomesteadLoot.base(userId, salt + ":book", seqBase), shop.bookPpm(), items);
         List<EquipmentDef> pool = content.dropGear();
         if (pool.isEmpty()) {
             return;
@@ -11657,7 +12509,8 @@ public class HomesteadService {
         for (int i = 0; i < shop.gearRolls(); i++) {
             long seq = seqBase * 64 + shop.materials() + i;
             long roll = HomesteadLoot.base(userId, salt + ":gear", seq);
-            EquipmentDef pick = pool.get((int) Long.remainderUnsigned(roll >>> 23, pool.size()));
+            if (!HomesteadFinds.hit(roll, HomesteadFinds.SPECIAL)) continue;
+            EquipmentDef pick = pool.get((int) Long.remainderUnsigned(HomesteadEngine.mix64(roll), pool.size()));
             HomesteadLoot.Instance inst = HomesteadLoot.roll(content, pick.code(), userId,
                     salt + ":inst", seq, shop.gearQualityFloor());
             if (inst != null) {

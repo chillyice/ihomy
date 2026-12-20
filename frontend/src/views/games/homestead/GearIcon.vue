@@ -8,14 +8,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { gearArt } from './gearArt'
+import { gearArtwork } from './gearArt'
 import ToolArt, { isTieredTool } from './ToolArt'
 import { useToolGrowth } from './toolGrowth'
 
 const props = defineProps({ code: String, fallback: String, tier: Number })
 const tool = computed(() => isTieredTool(props.code))
 const { tier, crowned } = useToolGrowth(props)
-const art = computed(() => gearArt.get(props.code))
+const art = computed(() => gearArtwork(props.code))
 </script>
 
 <style scoped>

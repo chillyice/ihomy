@@ -93,6 +93,40 @@ class HomesteadEngineTest {
     }
 
     @Test
+    void finiteProcessingUsesTheOrderQuantityEvenWithExtraWork() {
+        String code = "P2_FOOD_T1_PREP";
+        long ms = CONTENT.action(code).baseMs();
+        var input = in(code, 150, 0, 0, 0, 0, 6 * ms, Map.of("BEAN", 100L));
+        var one = HomesteadEngine.settle(input, CONTENT, null, null, 1);
+        assertEquals(1L, one.completions());
+        assertEquals(1L, one.orderUnits());
+        assertEquals(2L, one.consumed().get("BEAN"));
+        assertEquals(4L, one.gained().get("P2_FOOD_T1_BASE"));
+        assertEquals(5 * ms, one.leftoverMs());
+        var five = HomesteadEngine.settle(input, CONTENT, null, null, 5);
+        assertEquals(2L, five.completions());
+        assertEquals(5L, five.orderUnits());
+        assertEquals(10L, five.consumed().get("BEAN"));
+        assertEquals(20L, five.gained().get("P2_FOOD_T1_BASE"));
+        assertEquals(4 * ms, five.leftoverMs());
+        assertEquals(2L, five.actionSeqAfter(), "掷点、磨损仍按轮数推进");
+        var unlimited = HomesteadEngine.settle(input, CONTENT);
+        assertEquals(6L, unlimited.completions());
+        assertTrue(unlimited.orderUnits() >= 18L);
+        assertEquals(unlimited.orderUnits() * 2, unlimited.consumed().get("BEAN"));
+        assertEquals(5 + unlimited.orderUnits(), unlimited.after(five).orderUnits());
+    }
+
+    @Test
+    void limitedGatheringKeepsTheEfficiencyHarvest() {
+        var result = HomesteadEngine.settle(in("G2_WOOD_T1_A", 150, 0, 0, 0, 0, 10_000, Map.of()),
+                CONTENT, null, null, 1);
+        assertEquals(1L, result.orderUnits());
+        assertEquals(1L, result.completions());
+        assertTrue(result.gained().get("PINE_TWIG") >= 24L);
+    }
+
+    @Test
     void gatherCompletesItemsAndKeepsRemainder() {
         HomesteadEngine.SettleResult r = HomesteadEngine.settle(
                 in("PICK_TWIG", 1, 0, 0, 0, 0, 10_000, Map.of()), CONTENT);

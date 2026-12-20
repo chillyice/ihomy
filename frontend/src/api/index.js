@@ -484,18 +484,21 @@ export const homesteadApi = {
     }),
   action: (actionCode, times, opId, loadoutIndex) =>
     request.post('/game/homestead/action/start', { actionCode, times, loadoutIndex }, homesteadOp(opId)),
-  actionPreview: (code) => request.get('/game/homestead/action/preview', { params: { code } }),
+  actionPreview: (code, loadoutIndex) => request.get('/game/homestead/action/preview', { params: { code, loadoutIndex } }),
   stop: (opId) => request.post('/game/homestead/stop', null, homesteadOp(opId)),
   // 动作排到队尾:队头做完(或做满次数)自动接着做下一件;配装随这一格记下,轮到它时换上
-  queue: (actionCode, times, opId, loadoutIndex) =>
-    request.post('/game/homestead/queue', { actionCode, times, loadoutIndex }, homesteadOp(opId)),
+  queue: (actionCode, times, opId, loadoutIndex, checkSupply) =>
+    request.post('/game/homestead/queue', { actionCode, times, loadoutIndex, checkSupply }, homesteadOp(opId)),
+  queuePlan: (steps, loadoutIndex, opId) => request.post('/game/homestead/queue/plan', { steps, loadoutIndex }, homesteadOp(opId)),
   // 战斗排到队尾(monster 空 = 整区一轮):服务端到点自动开打结算,queueRan 说明本次打了几场
   queueBattle: (payload, opId) => request.post('/game/homestead/queue/battle', payload, homesteadOp(opId)),
   expandQueue: (opId) => request.post('/game/homestead/queue/expand', null, homesteadOp(opId)),
   // 队列换位:to=0 立即执行(在做的这件退回队列第一位,半件进度保留)
-  moveQueue: (from, to, opId) => request.post('/game/homestead/queue/move', { from, to }, homesteadOp(opId)),
+  moveQueue: (from, to, opId, entryId) => request.post('/game/homestead/queue/move', { from, to, entryId }, homesteadOp(opId)),
   // 删掉队列里的某一格:删队头就是取消正在做的那件,后面的格子顶上继续
-  removeQueue: (index, opId) => request.post('/game/homestead/queue/remove', { index }, homesteadOp(opId)),
+  removeQueue: (index, opId, entryId) => request.post('/game/homestead/queue/remove', { index, entryId }, homesteadOp(opId)),
+  changeQueueTimes: (index, entryId, remaining, opId) =>
+    request.post('/game/homestead/queue/times', { index, entryId, remaining }, homesteadOp(opId)),
   // 服务完成回执:前端弹完结果后确认掉,id 不传即清最近一条
   serviceAck: (id, opId) => request.post('/game/homestead/service/ack', null, { ...homesteadOp(opId), params: id ? { id } : undefined }),
   // 对局回放:播完确认掉最近一场的逐回合日志;id 对不上(播放期间又打了一场)就不清
@@ -551,7 +554,9 @@ export const homesteadApi = {
   // 服务加急券:立刻完成当前服务正在做的那一件(kind=CONVERT/TRADE/ENHANCE/SALVAGE)
   rushService: (kind, opId) => request.post('/game/homestead/service/rush', null, { ...homesteadOp(opId), params: { kind } }),
   // 学徒:一门技能一名,离线按最低阶动作 40% 产量攒在待领取里(最多 12 小时)
-  apprenticeHire: (skill, opId) => request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill } }),
+  apprenticeHire: (skill, opId, action) =>
+    request.post('/game/homestead/apprentice/hire', null, { ...homesteadOp(opId), params: { skill, action } }),
+  apprenticeCollectAll: (opId) => request.post('/game/homestead/apprentice/collect-all', null, homesteadOp(opId)),
   apprenticeCollect: (skill, opId) => request.post('/game/homestead/apprentice/collect', null, { ...homesteadOp(opId), params: { skill } }),
   apprenticeDismiss: (skill, opId) => request.post('/game/homestead/apprentice/dismiss', null, { ...homesteadOp(opId), params: { skill } }),
   // 技能周常:每门技能每周一单,做完领本门经验 + 任务水晶(采集/加工还带稀有引子)
@@ -576,10 +581,12 @@ export const homesteadApi = {
   // 加冕:工具满阶后一次性 +2% 速度、磨损阈值 ×2;套装穿够九件后档位 3/6/9、效果 ×1.5
   crownTool: (toolCode, opId) => request.post('/game/homestead/tool/crown', { toolCode }, homesteadOp(opId)),
   crownSet: (setCode, opId) => request.post('/game/homestead/gear/set/crown', { setCode }, homesteadOp(opId)),
-  // 一键最优:focus 为 SPEED / XP / RARE / YIELD,留空按综合战力
-  autoGear: (focus, opId) =>
-    request.post('/game/homestead/gear/auto', null, { params: focus ? { focus } : undefined, ...homesteadOp(opId) }),
+  // 自动配装只传目标和预览标记。实际采用哪些实例由服务端按本人背包重新计算。
+  previewAutoGear: (focus, skill) => request.get('/game/homestead/gear/auto/preview', { params: { focus, skill } }),
+  autoGear: (focus, opId, skill, expected) =>
+    request.post('/game/homestead/gear/auto', null, { params: { focus, skill, expected }, ...homesteadOp(opId) }),
   selectHand: (slot, opId) => request.post('/game/homestead/wear/active', null, { params: { slot }, ...homesteadOp(opId) }),
+  previewWear: (gearId, slotCode) => request.get('/game/homestead/wear/preview', { params: { gearId, slotCode } }),
   wear: (slotCode, gearId, opId, toolCode) =>
     request.post(
       '/game/homestead/wear',
@@ -588,7 +595,9 @@ export const homesteadApi = {
     ),
   // 配装:index 1~50(新建前两套免费,3~5 沿用旧价,6 起每位 +15 万)
   saveLoadout: (index, name, opId) => request.post('/game/homestead/loadout', { index, name }, homesteadOp(opId)),
-  applyLoadout: (index, opId) => request.post('/game/homestead/loadout/apply', { index }, homesteadOp(opId)),
+  previewLoadout: (index, keepMissing = false) => request.get('/game/homestead/loadout/preview', { params: { index, keepMissing } }),
+  applyLoadout: (index, opId, expected) =>
+    request.post('/game/homestead/loadout/apply', { index }, { params: { expected }, ...homesteadOp(opId) }),
   // 新建配装:把当前穿戴整套存成一条,名称之后可改
   createLoadout: (opId) => request.post('/game/homestead/loadout/create', {}, homesteadOp(opId)),
   // 全部属性快照(只读):skill 留空只折全局加成

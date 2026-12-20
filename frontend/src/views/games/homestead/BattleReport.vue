@@ -1,6 +1,9 @@
 <template>
   <article v-if="chosen" class="battle-report">
-    <label class="report-picker">
+    <strong v-if="entries.length === 1" class="report-summary">
+      {{ chosen.name }} · {{ $t(report.won ? 'games.homestead.arena.win' : 'games.homestead.arena.loss') }} · {{ chosen.time }}
+    </strong>
+    <label v-else class="report-picker">
       <span>{{ $t('games.homestead.arena.history') }}</span>
       <select :value="chosen.key" @change="selection = $event.target.value">
         <option v-for="entry in entries" :key="entry.key" :value="entry.key">
@@ -16,6 +19,17 @@
       }}</strong>
     </p>
     <strong v-if="wildSummary" class="report-summary report-wild-summary">{{ wildSummary }}</strong>
+    <div v-if="highlights.length" class="report-choices">
+      <template v-for="row in highlights" :key="row.key">
+        <button v-if="row.blueprint" type="button" class="hs-mini report-pattern" @click="$emit('blueprint', row.blueprint)">
+          {{ row.name }} ↗
+        </button>
+        <button v-else-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">
+          {{ row.name }} {{ row.value }}
+        </button>
+        <strong v-else>{{ row.name }} {{ row.value }}</strong>
+      </template>
+    </div>
     <div v-if="advice" class="report-summary">
       <span>{{ $t('games.homestead.trailLink.hints.' + advice) }}</span>
       <button type="button" class="hs-mini" @click="$emit('trail', advice)">{{ $t('games.homestead.trailLink.kits.' + advice) }} ↗</button>
@@ -76,14 +90,23 @@
         </p>
       </div>
       <div v-else class="report-detail">
-        <div v-for="row in pageRewards" :key="row.key" class="report-reward">
+        <div v-for="row in highlights" :key="row.key" class="report-reward">
           <button v-if="row.item" type="button" class="hs-mini" @click="$emit('inspect', row.item)">{{ row.name }}</button>
           <button v-else-if="row.blueprint" type="button" class="hs-mini" @click="$emit('blueprint', row.blueprint)">
             {{ row.name }} ↗
           </button>
-          <span v-else><PlaceArt v-if="row.profession" :code="row.profession" :size="18" /> {{ row.name }}</span>
+          <span v-else>{{ row.name }}</span>
           <strong>{{ row.value }}</strong>
         </div>
+        <template v-if="gains.length">
+          <strong>{{ $t('games.homestead.professions.gains') }}</strong>
+          <div class="report-gains">
+            <div v-for="row in gains" :key="row.key" class="report-reward">
+              <span><PlaceArt :code="row.profession" :size="18" /> {{ row.name }}</span>
+              <strong>{{ row.value }}</strong>
+            </div>
+          </div>
+        </template>
       </div>
       <template v-if="pageCount > 1" #footer>
         <el-pagination
@@ -166,7 +189,7 @@ const rewards = computed(() => {
     ...Object.entries(result.professionXp || {}).map(([code, xp]) => ({
       key: 'profession:' + code,
       profession: code,
-      name: t('games.homestead.professions.gains') + ' · ' + t('games.homestead.professions.' + code),
+      name: t('games.homestead.professions.' + code),
       value: '+' + xp,
     })),
   ]
@@ -174,9 +197,9 @@ const rewards = computed(() => {
 const detail = ref('WAVES')
 const open = ref(false)
 const page = ref(1)
-const rewardsPerPage = 3
-const pageRewards = computed(() => rewards.value.slice((page.value - 1) * rewardsPerPage, page.value * rewardsPerPage))
-const pageCount = computed(() => (detail.value === 'WAVES' ? waves.value.length : Math.ceil(rewards.value.length / rewardsPerPage)))
+const highlights = computed(() => rewards.value.filter((row) => !row.profession))
+const gains = computed(() => rewards.value.filter((row) => row.profession))
+const pageCount = computed(() => (detail.value === 'WAVES' ? waves.value.length : 1))
 const wave = computed(() => waves.value[page.value - 1])
 const wild = computed(() => describe(wave.value))
 function show(kind) {
@@ -212,6 +235,19 @@ watch(
 .report-picker {
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+.report-gains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 4px 12px;
+}
+.report-reward span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.report-pattern {
+  color: var(--gs-accent, var(--color-brand));
 }
 .report-wild-summary {
   color: var(--gs-accent, var(--color-brand));

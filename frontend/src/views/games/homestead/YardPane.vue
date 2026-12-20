@@ -6,7 +6,7 @@
     v-if="!textMode"
     v-bind="{ groups, buildingRows, busy, itemName, upgradeBuilding, initialCode, inventory }"
     @inspect="$emit('inspect', $event)"
-    @gather="$emit('gather', $event)"
+    @supply="(item, goal) => $emit('supply', item, goal)"
   />
   <template v-else>
     <div v-for="group in groups" :key="group.key" class="hs-yard-section">
@@ -41,7 +41,7 @@ import { homesteadApi } from '@/api'
 import YardBuild from './YardBuild.vue'
 import YardScroll from './YardScroll.vue'
 
-defineEmits(['inspect', 'gather'])
+defineEmits(['inspect', 'supply'])
 const props = defineProps({
   itemName: Function,
   buildingRows: null,

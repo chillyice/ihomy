@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { craftLines, onlyMaterial, selectedMaterial } from './craftMaterials'
+import { craftEffectLines, craftLines, onlyMaterial, selectedMaterial } from './craftMaterials'
 
 describe('辅材单选', () => {
+  it('成品计入的战斗属性只显示一次，仍显示生活加成和无报价时的辅材属性', () => {
+    const spec = { stats: { SKILL_DAMAGE: 78 }, effects: [{ kind: 'WEAR_GUARD', bp: 200 }] }
+    const t = (key) => key
+    expect(craftEffectLines(spec, t, t)).toHaveLength(2)
+    const lines = craftEffectLines(spec, t, t, { SKILL_DAMAGE: 178 })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('WEAR_GUARD')
+  })
   const wood = { item: 'PINE_TWIG', line: 'A', tier: 1 }
   const mulberry = { item: 'MULBERRY_BRANCH', line: 'B', tier: 1 }
   const elm = { item: 'ELM', line: 'A', tier: 4 }

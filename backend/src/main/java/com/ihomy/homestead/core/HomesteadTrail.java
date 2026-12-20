@@ -198,8 +198,8 @@ public final class HomesteadTrail {
             Facility facility = facilities(progress).stream().filter(f -> f.code().equals(target)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("没有这项营地工事"));
             if (quantity != 1 || facility.built()) throw new IllegalArgumentException("每座工事只能建造一次");
-            int done = HomesteadTrailBook.view(progress).stream().mapToInt(HomesteadTrailBook.Line::level).sum();
-            if (done < facility.required()) throw new IllegalArgumentException("请先领取更多手札图样");
+            int done = HomesteadTrailBook.delivered(progress);
+            if (done < facility.required()) throw new IllegalArgumentException("请先交付更多手札章节");
             progress.put("TRAIL_CAMP_" + target, 1);
             return result(facility.cost(), facility.name() + "已建成。", facility.nameEn() + " built.");
         }

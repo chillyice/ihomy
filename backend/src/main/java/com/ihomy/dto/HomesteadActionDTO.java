@@ -20,4 +20,7 @@ public class HomesteadActionDTO {
     @Min(0)
     @Max(50)
     private Integer loadoutIndex;
+
+    /** 有限批次依赖前序产出时，入队前重新核对整批材料。 */
+    private Boolean checkSupply;
 }

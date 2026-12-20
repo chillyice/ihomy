@@ -321,21 +321,18 @@ public final class HomesteadWild {
     }
 
     public static void victory(Map<String, Integer> progress, Map<String, String> learned, Route route, String branch,
-                               int id, Map<String, Long> loot, List<String> fresh) {
+                               int id, Map<String, Long> loot, List<String> fresh, long draw) {
         require(route.path(branch).contains(id), "奇境与对手不符");
         progress.merge("WILD_WINS_" + id, 1, Math::addExact);
         boolean boss = id % 4 == 3;
         loot.merge(drop(id), boss && "B".equals(branch) ? 2L : 1L, Long::sum);
-        if (id % 4 <= 1) learn(learned, id, fresh);
+        if (id % 4 <= 1) {
+            fresh.addAll(HomesteadFinds.learn(learned, List.of(blueprint(id)), "WILD", draw, HomesteadFinds.PATTERN));
+        }
         if (!boss) return;
         progress.merge(route.clearKey(branch), 1, Math::addExact);
-        learn(learned, id - 1, fresh);
-        if (progress.getOrDefault(route.clearKey("A"), 0) > 0 && progress.getOrDefault(route.clearKey("B"), 0) > 0)
-            learn(learned, id, fresh);
-    }
-
-    private static void learn(Map<String,String> learned, int id, List<String> fresh) {
-        String code = blueprint(id);
-        if (learned.putIfAbsent(code, "WILD") == null) fresh.add(code);
+        boolean both = progress.getOrDefault(route.clearKey("A"), 0) > 0 && progress.getOrDefault(route.clearKey("B"), 0) > 0;
+        var pool = both ? List.of(blueprint(id - 1), blueprint(id)) : List.of(blueprint(id - 1));
+        fresh.addAll(HomesteadFinds.learn(learned, pool, "WILD", draw, HomesteadFinds.SPECIAL));
     }
 }

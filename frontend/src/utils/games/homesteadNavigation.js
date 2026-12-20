@@ -25,8 +25,11 @@ export function railGroups(skills, professions, t) {
     need: row.nextXp,
     percent: row.nextXp > 0 ? (row.xp * 100) / row.nextXp : 100,
   }))
-  // 探险并入战斗属性:战斗的入口只保留在这里(院中事务不再单列)
-  combatEntries.push({ code: 'EXPLORE', name: t('games.homestead.tabExplore') })
+  // 直接进入战斗与从任务、掉落跳到备战使用同一个选项。职业项保留各自的修为焦点。
+  combatEntries.unshift(
+    { code: 'DUNGEON', name: t('games.homestead.tabDungeon') },
+    { code: 'EXPLORE', name: t('games.homestead.tabExplore') },
+  )
   groups.push({ key: 'combat', name: t('games.homestead.professions.group'), entries: combatEntries })
   return groups
 }

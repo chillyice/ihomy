@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   EVENT_KIND,
+  battleBudget,
+  projectedHp,
+  battlePatterns,
   battleTotals,
+  battleSession,
   formationCells,
   frameDuration,
   hitSide,
@@ -48,6 +52,48 @@ const wave = {
     [3, 0, EVENT_KIND.END, '', 1, 96, 32],
   ],
 }
+
+describe('整轮图样', () => {
+  const map = { code: 'HUNT_4', tier: 4, boss: 'HUNT_BOSS_4' }
+  const rates = { clear: { HUNT_4: { NORMAL: 15000, HARD: 21000 } }, pattern: 20000, special: 30000, cap: 40000 }
+  const base = { map, rates, grade: { code: 'NORMAL', hp_bp: 10000 } }
+  it('按服务器提供的地图池和配装计算，一级图没有合格装备就不显示', () => {
+    expect(battlePatterns({ ...base, map: { code: 'HUNT_1', tier: 1, boss: 'HUNT_BOSS_1' } })).toEqual([])
+    expect(battlePatterns({ ...base, rareBp: 1000 })).toEqual([
+      { kind: 'clearPool', ppm: 16500 },
+      { kind: 'openingPlan', ppm: 20000 },
+    ])
+    expect(battlePatterns({ ...base, rareBp: 25000 })[0].ppm).toBe(40000)
+  })
+  it('折锋刀第五胜或指定困难首领可抽，已学图样不重复列出', () => {
+    expect(battlePatterns({ ...base, progress: 3 })).toHaveLength(2)
+    expect(battlePatterns({ ...base, progress: 4 }).at(-1)).toEqual({ kind: 'foldPlan', ppm: 30000 })
+    expect(battlePatterns({ ...base, grade: { code: 'HARD', hp_bp: 15000 } })).toHaveLength(3)
+    expect(battlePatterns({ ...base, progress: 5, learned: ['BP_BLADE_OPEN', 'BP_BLADE_FOLD'] })).toEqual([
+      { kind: 'clearPool', ppm: 15000 },
+    ])
+  })
+})
+describe('备战费用', () => {
+  it('按轮预估多次挑战总费，当前铜板不足时不预支奖励', () => {
+    expect(battleBudget(240, '5', 771)).toEqual({ total: 1200, affordable: 3, short: true })
+    expect(battleBudget(240, '5', 1200)).toEqual({ total: 1200, affordable: 5, short: false })
+  })
+  it('免费单挑、单次、不限次和无效输入均不显示总价', () => {
+    for (const n of ['', 1, 0, -1, 'abc', 3.2, 10000]) expect(battleBudget(45, n, 300)).toBeNull()
+    expect(battleBudget(0, 100, 0)).toBeNull()
+  })
+})
+describe('出战前气血', () => {
+  it('复活只在到点后展示，配装只改变上限，不白送治疗', () => {
+    const snapshot = Object.freeze({ hp: 0, maxHp: 170, reviveHp: 170, reviveAt: 9000 })
+    expect(projectedHp(snapshot, 8999)).toBe(0)
+    expect(projectedHp(snapshot, 9000)).toBe(170)
+    expect(projectedHp(snapshot, 9001, 110)).toBe(110)
+    expect(projectedHp({ hp: 37, maxHp: 110, reviveAt: 0 }, 12000, 170)).toBe(37)
+    expect(projectedHp(null, 0)).toBe(0)
+  })
+})
 
 describe('homesteadBattle 回放帧', () => {
   it('技能表把玩家技能与怪物模板合成一张索引', () => {
@@ -269,5 +315,49 @@ describe('homesteadBattle 九宫格', () => {
 
   it('站位顺序列优先、列内自上而下', () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(slotOrder)).toEqual([0, 3, 6, 1, 4, 7, 2, 5, 8])
+  })
+})
+
+describe('战场回放与结算时点', () => {
+  it('收到服务端结算后不提前公布结果，旧回放和重复结束事件不串入下一轮', () => {
+    const ledger = battleSession()
+    const report = {
+      won: true,
+      waves: [{}],
+      xp: 47,
+      loot: { FEATHER: 1 },
+      consumed: { MEAL: 1 },
+      professionXp: { MELEE: 7 },
+      blueprints: ['BP'],
+    }
+    ledger.receive(report, 'b1', ['STRIKE'])
+    expect(ledger.result).toMatchObject({ rounds: 0, wins: 0, xp: 0, loot: {} })
+    expect(ledger.reveal('b0')).toBeNull()
+    expect(ledger.reveal('b1')).toEqual({ report, levelUps: ['STRIKE'] })
+    expect(ledger.reveal('b1')).toBeNull()
+    ledger.receive({ ...report, won: false, xp: 0, loot: {} }, 'b2')
+    expect(ledger.reveal('b1')).toBeNull()
+    expect(ledger.result).toMatchObject({ rounds: 1, wins: 1, xp: 47, loot: { FEATHER: 1 } })
+    ledger.reveal('b2')
+    expect(ledger.result).toEqual({
+      rounds: 2,
+      wins: 1,
+      waves: 2,
+      xp: 47,
+      coins: 0,
+      loot: { FEATHER: 1 },
+      consumed: { MEAL: 2 },
+      professionXp: { MELEE: 14 },
+      blueprints: ['BP'],
+    })
+  })
+  it('无回放或手动停止也能核对已到账的收获，不带进下一批', () => {
+    const ledger = battleSession()
+    ledger.receive({ won: true, coins: 21 }, 'old')
+    expect(ledger.reveal().report.coins).toBe(21)
+    ledger.receive({ won: false })
+    ledger.reveal()
+    expect(ledger.result).toMatchObject({ rounds: 2, wins: 1, coins: 21 })
+    expect(battleSession().result.rounds).toBe(0)
   })
 })

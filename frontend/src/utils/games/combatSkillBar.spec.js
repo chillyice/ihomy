@@ -17,11 +17,28 @@ import {
 const learned = (code, extra = {}) => ({ code, learned: true, bookQty: 0, ...extra })
 
 describe('combatSkillBar 技能栏编排', () => {
+  it('我的技能不出现没学且没有秘籍的被动，完整列表仍可查看', () => {
+    const skills = {
+      passives: [
+        { code: 'PASS', school: 'PASSIVE', learned: false, bookQty: 0 },
+        { code: 'READY', school: 'PASSIVE', learned: false, bookQty: 1 },
+      ],
+    }
+    expect(skillLibrary(skills)[0][1].map((s) => s.code)).toEqual(['READY'])
+    expect(skillLibrary(skills, true)[0][1]).toHaveLength(2)
+  })
+  it('未学且没书的技能允许预览，跨流派共用技能只列一次，编排仍只看已学', () => {
+    const gale = { code: 'COMMON_GALE', school: 'COMMON', bookQty: 0, learned: false }
+    const state = { schools: [{ skills: [gale] }, { skills: [{ ...gale }] }] }
+    expect(skillLibrary(state)).toEqual([])
+    expect(skillLibrary(state, true)).toEqual([['COMMON', [gale]]])
+    expect(learnedSkills(state.schools[0])).toEqual([])
+  })
   it('按实际派别展示可用技能、书和被动，共享技能在多个学习清单中只出现一次', () => {
     const melee = learned('M', { school: 'MELEE' })
     const common = learned('C', { school: 'COMMON' })
     const defense = { code: 'D', school: 'DEFENSE', bookQty: 2 }
-    const passive = { code: 'P', type: 'PASSIVE', school: 'PASSIVE' }
+    const passive = { code: 'P', type: 'PASSIVE', school: 'PASSIVE', learned: true }
     expect(
       skillLibrary({
         schools: [{ skills: [common, defense] }, { skills: [melee, common, defense, { code: 'locked', school: 'MAGIC' }] }],

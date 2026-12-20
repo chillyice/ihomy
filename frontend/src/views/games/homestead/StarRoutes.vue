@@ -61,7 +61,9 @@
         <p>{{ $t('games.homestead.explore.eventKind.' + route.eventKind) }} · {{ $t('games.homestead.remake.starRisk') }}</p>
         <p v-if="route.rewardItem">
           {{ $t('games.homestead.preparation.gain') }} · {{ itemName(route.rewardItem) }} ×{{ route.rewardQty }}
-          <template v-if="route.blueprintTier"> · {{ $t('games.homestead.remake.blueprint') }} T{{ route.blueprintTier }}</template>
+          <template v-if="route.blueprintTier && patternPpm">
+            · {{ $t('games.homestead.remake.planChance', { n: patternPpm / 10000 }) }}</template
+          >
         </p>
         <p v-if="expedition" class="hs-item-buff" aria-live="polite">
           {{ $t('games.homestead.explore.quota', { used: expedition.used, limit: expedition.limit }) }}
@@ -85,6 +87,7 @@ import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead'
 
 const props = defineProps({
+  patternPpm: Number,
   routes: { type: Array, default: () => [] },
   progress: { type: Array, default: () => [] },
   expedition: Object,

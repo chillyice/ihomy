@@ -3,15 +3,16 @@
 // 产出/经验/稀有掉落/探险判定一律以服务端为准(utils/games/homestead.js 只放展示侧纯函数),
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { projectTiming, workClock, workPercent, workTiming } from './workProgress'
-import { useWorkGains } from './useWorkGains'
+import { createWorkSync, useWorkGains } from './useWorkGains'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
 import { essencePercent } from './workRegions'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
+import { bagAvailability, consumeLimits, mealPlan } from '@/utils/games/homesteadBag'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
 import {
   actionLines,
@@ -59,7 +60,11 @@ import {
  * 结构化约定:返回的都是 ref/computed/函数,页面解构后模板照旧自动解包。
  */
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
-import { guideTarget, itemRoutes } from '@/utils/games/homesteadItems.js'
+import { craftEffectLines, selectedMaterial } from './craftMaterials'
+import { upgradeCandidates } from '@/utils/games/homesteadComparison'
+import { productUses } from '@/utils/games/homesteadWorkList'
+import { plannedMaterials, queueAdmission, queuePortion } from '@/utils/games/homesteadPlan.js'
+import { equipmentSources, guideTarget, itemRoutes, skillBookPools } from '@/utils/games/homesteadItems.js'
 import { COMBAT_SCHOOLS } from '@/utils/games/combatSkillBar.js'
 import { statKey, topStats, GEAR_SCHOOLS } from '@/utils/games/homesteadStats.js'
 import { bestSellByCode, codexEntries, sellableGear } from '@/utils/games/homesteadCodex.js'
@@ -72,8 +77,8 @@ export function useHomestead(onSettlement) {
   const POLL_MS = 60000
   /** 本地插值到点后提前对账,两次请求至少隔这么久(服务端才是入账方,这里只是让数字早点跟上) */
   const DUE_SYNC_GAP_MS = 1500
-  /** 一键最优的四个追求方向(与后端 HomesteadService.AUTO_FOCUS 同口径) */
-  const AUTO_FOCUS = ['SPEED', 'XP', 'RARE', 'YIELD']
+  /** 选装目标(与后端 HomesteadService.AUTO_FOCUS 同口径) */
+  const AUTO_FOCUS = ['SPEED', 'XP', 'RARE', 'YIELD', 'POWER']
   const BAG_CATEGORIES = ['MATERIAL', 'PRODUCT', 'FOOD', 'DRINK', 'RARE', 'SUPPLY', 'BOOSTER', 'REPAIR', 'BOOK']
 
   const { t, te, locale } = useI18n()
@@ -91,7 +96,6 @@ export function useHomestead(onSettlement) {
   const loading = ref(true)
   const loadError = ref(false)
   const busy = ref(false)
-  const syncing = ref(false)
   const contentLoading = ref(false)
   /** 图形模式从小院开工，详细玩法和文字模式继续共用原有导航。 */
   const pane = ref('VILLAGE')
@@ -513,7 +517,7 @@ export function useHomestead(onSettlement) {
   }
   /** 预估一次服务要多久:九阶表按阶取单件 × 件数(REDEEM/EXCHANGE 是固定毫秒) */
   const serviceEtaMs = (kind, tier = 1, qty = 1) => serviceEta(serviceTimes.value, kind, tier, qty)
-  function etaText(ms) {
+  function durationText(ms) {
     const total = Math.max(0, Math.ceil((Number(ms) || 0) / 1000))
     if (total >= 86400) {
       return t('games.homestead.serviceJob.etaDay', { d: Math.floor(total / 86400), h: Math.floor((total % 86400) / 3600) })
@@ -526,10 +530,12 @@ export function useHomestead(onSettlement) {
       ? t('games.homestead.serviceJob.etaMinute', { m: minutes, s: seconds })
       : t('games.homestead.serviceJob.etaSecond', { s: seconds })
   }
+  const etaText = (ms) => t('games.homestead.materialsPlan.totalTime', { time: durationText(ms) })
   const serviceEtaText = (kind, tier = 1, qty = 1) => etaText(serviceEtaMs(kind, tier, qty))
   /** 在途服务的对象名:副本按地区、强化/分解按实例、兑换按商品、其余按物品 */
-  function serviceTargetLabel(kind, target) {
+  function serviceTargetLabel(kind, target, swapTarget) {
     const code = String(target || '')
+    if (kind === 'CONVERT' && swapTarget) return itemName(code) + ' → ' + itemName(swapTarget)
     if (kind === 'DUNGEON') return pickName(regionMap.value[code], locale.value) || code
     if (kind === 'EXCHANGE') {
       const row = (questInfo.value?.exchange || []).find((one) => one.code === code)
@@ -552,7 +558,7 @@ export function useHomestead(onSettlement) {
   }
   const serviceTargetName = computed(() => {
     const job = serviceJob.value
-    return job ? serviceTargetLabel(job.kind, job.target) : ''
+    return job ? serviceTargetLabel(job.kind, job.target, job.swapTarget) : ''
   })
 
   /** 刚开工那趟服务的预计时长:用服务端冻结的单件毫秒 × 件数,不用前端表重估 */
@@ -566,21 +572,32 @@ export function useHomestead(onSettlement) {
   }
 
   const buffRows = computed(() =>
-    (state.value?.buffs || []).map((buff) => {
-      const left = countdownParts(buffRemainingMs(buff, elapsedMs.value))
-      return {
-        item: buff.item,
-        name: itemName(buff.item),
-        kind: buff.kind,
-        target: buff.target,
-        expireAt: buff.expireAt,
-        bp: Number(buff.bp) || 0,
-        leftText: t('games.homestead.buffLeft', {
-          m: left.minutes,
-          s: String(left.seconds).padStart(2, '0'),
-        }),
-      }
-    }),
+    (state.value?.buffs || [])
+      .map((buff) => {
+        const remainingMs = buffRemainingMs(buff, elapsedMs.value)
+        const left = countdownParts(remainingMs)
+        return {
+          item: buff.item,
+          name: itemName(buff.item),
+          kind: buff.kind,
+          target: buff.target,
+          expireAt: buff.expireAt,
+          bp: Number(buff.bp) || 0,
+          remainingMs,
+          effect: [
+            targetLabel(buff.target),
+            t('games.homestead.buffKind.' + buff.kind) + (buff.kind === 'RARE_GUARANTEE' ? '' : ' +' + bpToPercent(buff.bp) + '%'),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          timeLeft: t('games.homestead.growth.mealLeft', { time: durationText(remainingMs) }),
+          leftText: t('games.homestead.buffLeft', {
+            m: left.minutes,
+            s: String(left.seconds).padStart(2, '0'),
+          }),
+        }
+      })
+      .filter((buff) => buff.remainingMs > 0),
   )
 
   const activeActions = computed(() =>
@@ -592,6 +609,7 @@ export function useHomestead(onSettlement) {
   /** 加工/精炼产出的都算「素材」:配方里只要用到一个,这一步就算二次加工 */
   const processedItems = computed(() => processedItemCodes(content.value?.skills, content.value?.actions))
 
+  const discoveryIndex = computed(() => new Map((state.value?.gatheringDiscoveries || []).map((r) => [r.key, r])))
   const stateOfAction = (def) => actionState(def, levelOf(def.skill), inventory.value, buildingLevel(def.requireBuilding))
   const buildActionRows = (defs) =>
     defs.map((def) => {
@@ -618,14 +636,23 @@ export function useHomestead(onSettlement) {
       // 场景工作每次等权抽取一种，数量与同阶定向采集相同。
       const zone = !!def.zone
       const pool = zone ? def.yields || [] : []
+      const product = !zone && !def.gatherAll ? itemMap.value[def.yields?.[0]?.item] : null
       return {
         code: def.code,
         skill: def.skill,
         name: pickName(def, locale.value),
         level: Number(def.level) || 1,
+        definition: def,
+        skillName: skillName(def.skill),
+        skillKind: skillMap.value[def.skill]?.kind,
+        product,
+        brief: workBrief(def, product, inputs),
         currentLevel: level,
-        xp: xpText(def.xp, own.xpBp),
+        maxed: level >= content.value.maxLevel,
+        xp: level >= content.value.maxLevel ? 0 : xpText(def.xp, own.xpBp),
+        rawInputs: def.inputs || [],
         per: perText(perItem),
+        perMs: perItem,
         state: state_,
         tagText,
         current: currentCode.value === def.code,
@@ -641,17 +668,7 @@ export function useHomestead(onSettlement) {
           qtyMax: out.qtyMax,
         })),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
-        productEffects: (def.yields || []).flatMap(({ item }) => {
-          const buff = itemMap.value[item]?.buff
-          if (!buff || !['FOOD', 'DRINK'].includes(itemMap.value[item].category)) return []
-          return [
-            t('games.homestead.buffText', {
-              kind: targetLabel(buff.target) + ' · ' + t('games.homestead.buffKind.' + buff.kind),
-              p: bpToPercent(buff.bp),
-              m: buff.minutes,
-            }),
-          ]
-        }),
+        productEffects: product?.buff ? [buffDescription(product.buff)] : [],
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),
         inputsText: inputs.map(amountText).join(listSep.value),
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
@@ -660,6 +677,11 @@ export function useHomestead(onSettlement) {
           name: itemName(rare.item),
           // 稀有概率要含 RARE 加成与引子保底(服务端按 ppm×(10000+rareBp)/10000 掷,封顶 100%)
           progress: def.discoveries?.includes(rare),
+          key: rare.key,
+          threshold: rare.threshold,
+          qty: rare.qty,
+          points: discoveryIndex.value.get(rare.key)?.points || 0,
+          available: discoveryIndex.value.get(rare.key)?.available || 0,
           percent: rarePercent(
             rare,
             def.discoveries?.includes(rare) ? Math.min(5000, own.rareBp || 0) : own.rareBp,
@@ -682,6 +704,7 @@ export function useHomestead(onSettlement) {
         toolText: tool ? toolName(tool, tier) + ' · ' + t('games.homestead.toolTier', { n: tier, max: (tool.steps || []).length }) : '',
         // 工作弹窗里点这行工具名能打开它的完整详情(图标/描述/属性/来源用途)
         toolCode: tool?.code || '',
+        toolStatus: !tier ? 'unmade' : wornToolCodes.value.WEAPON !== tool?.code ? 'unworn' : '',
         battleText: battle
           ? [
               pickName(battle, locale.value),
@@ -713,18 +736,32 @@ export function useHomestead(onSettlement) {
     pane.value === 'ENHANCE' ? buildActionRows((content.value?.actions || []).filter((row) => row.skill === 'SALVAGE')) : [],
   )
 
-  // 首页每处只摆一件可开工的入门工作；目录按等级排好，库存与场地变化只重新挑选。
+  // 小院按当前等级推荐可做的工作，采集优先最高已解锁主材。
   const idleCandidates = computed(() =>
     ['WOOD', 'FISHING', 'COOKING', 'FARM'].map((skill) => {
       const jobs = content.value?.production?.gatheringJobs?.filter((row) => row.skill === skill)
-      if (jobs?.length) return jobs.map((row) => actionMap.value[row.targets[0].action]).filter(Boolean)
+      if (jobs?.length)
+        return jobs
+          .filter((j) => j.targets.length === 1)
+          .map((j) => actionMap.value[j.targets[0].action])
+          .filter(Boolean)
+          .sort((a, b) => b.level - a.level)
       return (content.value?.actions || [])
         .filter((def) => def.skill === skill && !def.zone && !def.battle)
         .sort((a, b) => a.level - b.level)
     }),
   )
   const idleChoices = computed(() =>
-    buildActionRows(idleCandidates.value.map((group) => group.find((def) => stateOfAction(def) === 'READY') || group[0]).filter(Boolean)),
+    buildActionRows(
+      idleCandidates.value
+        .map(
+          (group) =>
+            group.filter((def) => stateOfAction(def) === 'READY').sort((a, b) => b.level - a.level)[0] ||
+            group.find((def) => stateOfAction(def) === 'MATERIALS') ||
+            group[0],
+        )
+        .filter(Boolean),
+    ),
   )
 
   // ---------- 技能动作队列(队头就是正在做的那件) ----------
@@ -751,7 +788,7 @@ export function useHomestead(onSettlement) {
           ? `${foe} · ${mapName}`
           : mapName
         : service
-          ? `${serviceKindText(service.kind)} · ${serviceTargetLabel(service.kind, service.target)}`
+          ? `${serviceKindText(service.kind)} · ${serviceTargetLabel(service.kind, service.target, row.swapTarget)}`
           : foodOrder
             ? t('games.homestead.remake.batchProgress', {
                 name: itemName(foodOrder.item),
@@ -763,6 +800,36 @@ export function useHomestead(onSettlement) {
               : row.action
       return {
         action: row.action,
+        entryId: row.entryId,
+        supply: row.supply,
+        shortfall: [
+          ...Object.entries(row.supply?.missing || {}).map(([item, qty]) => itemName(item) + ' ×' + qty),
+          row.supply?.missingCoins ? t('games.homestead.coins') + ' ×' + row.supply.missingCoins : '',
+        ]
+          .filter(Boolean)
+          .join(listSep.value),
+        batchLimit: Number(row.batchLimit) || (row.tradeBatch ? 9999 : 0),
+        batchCost:
+          ['GEAR', 'TOOL'].includes(kind) && row.supply
+            ? [
+                ...Object.entries(row.supply.costs || {}).map(([item, qty]) => itemName(item) + ' ×' + qty),
+                row.supply.coins ? t('games.homestead.coins') + ' ×' + row.supply.coins : '',
+              ]
+                .filter(Boolean)
+                .join(listSep.value)
+            : '',
+        batchChoices: Object.values(row.craftChoices || {})
+          .map((code) => itemName(code))
+          .join(listSep.value),
+        swap: row.swapTarget
+          ? {
+              source: itemName(row.serviceTarget),
+              target: itemName(row.swapTarget),
+              unit: row.sourceQty,
+              output: row.targetQty,
+              fee: row.swapFee,
+            }
+          : null,
         foodOrder,
         index: Number.isFinite(Number(row.index)) ? Number(row.index) : index,
         battle,
@@ -779,7 +846,7 @@ export function useHomestead(onSettlement) {
         times: service ? service.qty : Number(row.times) || 0,
         done: Number(row.done) || 0,
         // 被「立即执行」顶下去时攒下的半件进度,轮回来接着做
-        progressMs: Number(row.progressMs) || 0,
+        progressMs: Number(index === 0 && def ? state.value.player.progressMs : row.progressMs) || 0,
         current: index === 0,
       }
     }),
@@ -791,7 +858,7 @@ export function useHomestead(onSettlement) {
 
   /**
    * 正在做的工作还能做几次:本批剩余次数与背包材料(加工/制作按 inputs 折算)取更紧的一个。
-   * 采集类不耗材料,只看本批还剩几次;两边都不限(次数为 0)时返回空字符串。
+   * 采集类不耗材料，次数为 0 时明确提示一直做。
    */
   const actionLimits = computed(() => {
     const head = queueRows.value.find((row) => !row.battle && row.action === currentCode.value)
@@ -827,7 +894,9 @@ export function useHomestead(onSettlement) {
             ? t('games.homestead.runs.material', { n: material })
             : ''
       // 更新前入队的餐饮工单继续显示成品和当前工序。
-      return head?.foodOrder ? [head.name, remaining].filter(Boolean).join(' · ') : remaining
+      return head?.foodOrder
+        ? [head.name, remaining].filter(Boolean).join(' · ')
+        : remaining || (head && !head.times ? t('games.homestead.queue.endless') : '')
     }
     if (serviceJob.value) {
       const left = Math.max(0, serviceProgress.value.qty - serviceProgress.value.done)
@@ -872,6 +941,29 @@ export function useHomestead(onSettlement) {
     const key = 'games.homestead.effectTarget.' + target
     return te(key) ? t(key) : target
   }
+  function buffDescription(buff) {
+    const p = bpToPercent(buff.bp)
+    const m = buff.minutes
+    const target = targetLabel(buff.target)
+    if (buff.kind === 'WEAR_GUARD') return t('games.homestead.wearGuardText', { p, m })
+    if (buff.kind === 'RARE_GUARANTEE') return t('games.homestead.rareGuaranteeText', { target, m })
+    return t('games.homestead.buffText', { kind: target + ' · ' + t('games.homestead.buffKind.' + buff.kind), p, m })
+  }
+  function workBrief(def, product, inputs) {
+    if (def.zone || def.gatherAll) return t('games.homestead.workCard.random')
+    const desc = pickDesc(product || def, locale.value)
+    if (desc) return desc
+    const uses = productUses(product?.code, guideIndex.value).map(itemName)
+    const main = inputs[0]?.item
+    if (product?.buff && main) {
+      const kind = ['FOOD', 'DRINK'].includes(product.category) ? product.category : 'BOOSTER'
+      return t('games.homestead.workCard.made' + kind, { name: itemName(main) })
+    }
+    if (uses.length) return t('games.homestead.workCard.usedFor', { names: uses.join(listSep.value) })
+    if (product?.protectionMaterial) return t('games.homestead.workCard.protection')
+    if (main) return t('games.homestead.workCard.made', { name: itemName(main) })
+    return t('games.homestead.workCard.source', { name: skillName(def.skill) })
+  }
   const effectText = (effect) => formatGearEffect(effect, t, te, targetLabel)
   const effectsText = (list) => (list || []).map(effectText).filter(Boolean).join(listSep.value)
   /** 详情弹窗图标:装备/工具有拼贴图,物品有材料图,都没有时退回品类符号 */
@@ -897,13 +989,13 @@ export function useHomestead(onSettlement) {
    * 工具效果实际数值:与 HomesteadBonus 同口径,按「当前阶 − min_tier + 1」线性叠加,
    * 再乘强化倍率(multiplierBp);还没到起始阶的只报解锁阶数,免得把未生效的数值当现值。
    */
-  const toolEffectLines = (tool, tier, multiplierBp = 10000) => {
+  const toolEffectLines = (tool, tier, multiplierBp = 10000, showLocked = true) => {
     const shown = Math.max(1, Number(tier) || 0)
     return (tool.effects || [])
       .map((effect) => {
         const minTier = Number(effect.minTier) || 1
-        if (shown < minTier) return t('games.homestead.guide.toolEffectLocked', { text: effectText(effect), n: minTier })
-        const bp = Math.round(((Number(effect.bp) || 0) * (shown - minTier + 1) * multiplierBp) / 10000)
+        if (shown < minTier) return showLocked ? t('games.homestead.guide.toolEffectLocked', { text: effectText(effect), n: minTier }) : ''
+        const bp = Math.floor(((Number(effect.bp) || 0) * (shown - minTier + 1) * multiplierBp) / 10000)
         return effectText({ ...effect, bp })
       })
       .filter(Boolean)
@@ -917,6 +1009,54 @@ export function useHomestead(onSettlement) {
       .join(listSep.value)
 
   const guideIndex = computed(() => itemRoutes(content.value))
+  const bookSources = computed(() => {
+    const { battle, chests } = skillBookPools(content.value)
+    const links = []
+    if (battle) links.push({ text: t('games.homestead.remake.booksFrom', battle), target: guideTarget({ kind: 'battle' }) })
+    if (chests.length) {
+      const rates = chests.map((box) => pickName(box, locale.value) + ' ' + box.percent + '%').join(' · ')
+      links.push({ text: t('games.homestead.remake.bookBoxes', { rates }), target: guideTarget({ kind: 'shop', def: chests[0] }) })
+    }
+    return links
+  })
+  const gatherMinimum = computed(() =>
+    Object.fromEntries((state.value?.skills || []).filter((s) => s.gatherMinimumRuns).map((s) => [s.code, s.gatherMinimumRuns])),
+  )
+  function planMaterials(inputs, runs = 1, before = state.value?.player?.queueStock) {
+    const plan = plannedMaterials(
+      inputs,
+      runs,
+      inventory.value,
+      guideIndex.value,
+      (def) => (content.value?.production && retiredSkills.has(def.skill) ? 'HIDDEN' : stateOfAction(def)),
+      gatherMinimum.value,
+      queueRows.value,
+      before,
+    )
+    return {
+      ...plan,
+      bill: plan.bill.map((row) => ({ ...row, name: itemName(row.item) })),
+      steps: plan.steps.map((step) => {
+        const def = step.action
+        return {
+          ...step,
+          name: itemName(step.item),
+          skillName: def ? skillName(def.skill) : '',
+          workName: def ? pickName(def, locale.value) : '',
+          gate:
+            step.state === 'LOCKED'
+              ? t('games.homestead.materialsPlan.goLevel', { skill: skillName(def.skill), n: def.level })
+              : step.state === 'BUILDING'
+                ? t('games.homestead.actionBuilding', {
+                    name: pickName(buildingMap.value[def.requireBuilding], locale.value),
+                    n: def.requireBuildingLevel,
+                  })
+                : '',
+        }
+      }),
+    }
+  }
+  const planWork = (code, runs, before) => planMaterials(actionMap.value[code]?.inputs, runs, before)
   const guideCode = ref('')
   /** 全量图鉴条目:内容表 + 持有状态,页面图鉴页签与物品栏共用这份 */
   const codex = computed(() => codexEntries(content.value, state.value))
@@ -948,7 +1088,7 @@ export function useHomestead(onSettlement) {
       owned: tier > 0 ? t('games.homestead.codex.ownedTool', { n: tier }) : t('games.homestead.codex.notOwned'),
       meta: [
         {
-          label: t('games.homestead.level'),
+          label: t('games.homestead.compareGear.tier'),
           value: tier > 0 ? t('games.homestead.guide.toolTierValue', { n: tier }) : t('games.homestead.codex.notOwned'),
         },
         { label: t('games.homestead.guide.price'), value: t('games.homestead.guide.noPrice') },
@@ -960,6 +1100,7 @@ export function useHomestead(onSettlement) {
           ? t('games.homestead.guide.toolEnhanceNote', { n: enhance, x: Number((multiplierBp / 10000).toFixed(2)) })
           : '',
         ...toolEffectLines(tool, tier, multiplierBp),
+        ...craftEffectLines(owned.craftSpec, t, te).map((effect) => t('games.homestead.prepStatus.onlyBonus', { effect })),
       ].filter(Boolean),
       sources: [
         {
@@ -991,7 +1132,16 @@ export function useHomestead(onSettlement) {
       desc: pickDesc(gear, locale.value),
       owned: owned > 0 ? t('games.homestead.codex.ownedGear', { n: owned }) : t('games.homestead.codex.notOwned'),
       meta: [
-        { label: t('games.homestead.level'), value: 'Lv.' + (Number(gear.requireLevel) || 1) },
+        {
+          label: t('games.homestead.prepStatus.requirement'),
+          value: [
+            craftSkill && skillName(craftSkill),
+            t('games.homestead.level', { n: Number(gear.requireLevel) || 1 }),
+            gear.band > 1 && 'T' + gear.band + ' ' + bandName(gear.band),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        },
         {
           label: t('games.homestead.guide.price'),
           value: bestSell > 0 ? t('games.homestead.guide.priceValue', { n: compact(bestSell) }) : t('games.homestead.guide.priceUnknown'),
@@ -999,18 +1149,17 @@ export function useHomestead(onSettlement) {
       ],
       stats: [
         t('games.homestead.codex.gearSlot', { slot: weaponSlotName(gear) }),
+        gear.band > research.value.tier ? t('games.homestead.workshop.bandGate', { n: gear.band, name: bandName(gear.band) }) : '',
         gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         ...attrLines(gear.stats),
         bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
-      sources: [
-        {
-          text: gear.source === 'DROP' ? t('games.homestead.guide.dungeon') : t('games.homestead.guide.craft'),
-          target: gear.source === 'DROP' ? guideTarget({ kind: 'dungeon' }) : skillTarget(craftSkill),
-        },
-      ],
+      sources: equipmentSources(gear, content.value.equipment).map(({ key, target }) => ({
+        text: t('games.homestead.' + key),
+        target,
+      })),
       uses: [
         {
           text: t(bag ? 'games.homestead.guide.ascend' : 'games.homestead.guide.enhance'),
@@ -1040,6 +1189,32 @@ export function useHomestead(onSettlement) {
         const consecutive = entry.tiers.every((tier, index) => tier === entry.tiers[0] + index)
         const range = consecutive && tiers.length > 1 ? tiers[0] + '–' + tiers.at(-1) : tiers.join(listSep.value)
         return { text: t('games.homestead.guide.ascendQuality', { quality: name, tiers: range }), target: guideTarget(entry) }
+      }
+      if (entry.kind === 'essence') {
+        return {
+          text: [skillName(entry.skill), t('games.homestead.chain.essenceCount', { n: entry.actions.length })].join(' · '),
+          target: guideTarget(entry),
+        }
+      }
+      if (entry.kind === 'discovery') {
+        const row = discoveryIndex.value.get(entry.key)
+        const progress = row?.available
+          ? t('games.homestead.growth.available')
+          : row?.points && row.threshold > 0
+            ? t('games.homestead.growth.progress', { n: Number(((row.points * 100) / row.threshold).toFixed(4)) })
+            : ''
+        return {
+          text: [
+            t('games.homestead.remake.discoveries'),
+            skillName(entry.def.skill),
+            name,
+            t('games.homestead.level', { n: entry.level }),
+            progress,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          target: guideTarget(entry),
+        }
       }
       const label = t('games.homestead.guide.' + entry.kind)
       const trade = entry.kind === 'action' || entry.kind === 'rare' ? entry.def.skill : entry.def.craftSkill
@@ -1080,20 +1255,9 @@ export function useHomestead(onSettlement) {
       uses.push({ text: t('games.homestead.services.findUse.' + def.serviceSkill), target: { type: 'pane', code: pane } })
     }
     const stats = []
-    if (def.buff)
-      stats.push(
-        def.buff.kind === 'RARE_GUARANTEE'
-          ? t('games.homestead.rareGuaranteeText', {
-              target: targetLabel(def.buff.target),
-              m: def.buff.minutes,
-            })
-          : t('games.homestead.buffText', {
-              kind: targetLabel(def.buff.target) + ' · ' + t('games.homestead.buffKind.' + def.buff.kind),
-              p: bpToPercent(def.buff.bp),
-              m: def.buff.minutes,
-            }),
-      )
-    if (Number(def.expectedHours) > 0) stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
+    if (def.buff) stats.push(buffDescription(def.buff))
+    if (Number(def.expectedHours) > 0 && links.sources.some((row) => row.kind !== 'dungeon' && row.kind !== 'battle'))
+      stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
     if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
     for (const link of content.value?.trailUses?.[def.code] || []) {
       uses.push({
@@ -1102,8 +1266,15 @@ export function useHomestead(onSettlement) {
       })
     }
     if (def.category === 'BOOK') {
-      sources.push({ text: t('games.homestead.guide.dungeon'), target: { type: 'pane', code: 'DUNGEON' } })
-      uses.push({ text: t('games.homestead.guide.learnBook'), target: { type: 'pane', code: 'SKILLS' } })
+      sources.push(...bookSources.value)
+      const skill = [
+        ...(combatSkills.value?.passives || []),
+        ...(combatSkills.value?.schools || []).flatMap((group) => group.skills || []),
+      ].find((row) => row.book === def.code)
+      uses.push({
+        text: t(skill?.learned ? 'games.homestead.battle.skillBoard.detail' : 'games.homestead.guide.learnBook'),
+        target: { type: 'pane', code: 'SKILLS', focus: skill?.code },
+      })
     }
     const extra = [
       [enhanceMeta.value.repairItem, 'repair', 'GEAR'],
@@ -1142,7 +1313,7 @@ export function useHomestead(onSettlement) {
     const price = sellCoinsWithBonus(def.sellPrice || 0, bonus.value.sellBonusBp, bonus.value.sellCarryBp)
     const meta = []
     const tier = Number(def.tier) || 0
-    if (tier > 0) meta.push({ label: t('games.homestead.level'), value: 'T' + tier })
+    if (tier > 0) meta.push({ label: t('games.homestead.compareGear.tier'), value: 'T' + tier })
     // 物品稀有档写作 RARE/EPIC/LEGEND,装备品质码是 RARE/EPIC/LEGENDARY,展示统一取品质名
     const rarityName = rarityNameOf(def.rarity === 'LEGEND' ? 'LEGENDARY' : def.rarity)
     if (rarityName) meta.push({ label: t('games.homestead.guide.rarity'), value: rarityName })
@@ -1160,7 +1331,9 @@ export function useHomestead(onSettlement) {
       nameEn: def.nameEn || '',
       kind: 'ITEM',
       category: def.category,
-      desc: pickDesc(def, locale.value) || (te(descKey) ? t(descKey) : ''),
+      desc:
+        pickDesc(def, locale.value) ||
+        (def.category === 'PRODUCT' && !price ? t('games.homestead.materialsPlan.notSold') : te(descKey) ? t(descKey) : ''),
       owned: qty > 0 ? t('games.homestead.codex.ownedQty', { n: qty }) : '',
       meta,
       stats,
@@ -1199,28 +1372,21 @@ export function useHomestead(onSettlement) {
             bargainSaveBp: bonus.value.bargainSaveBp,
             boosted,
             tier: def.tier || 0,
+            spare: state.value?.player?.queueSpare?.[row.code],
+            tailQty: state.value?.player?.queueStock != null ? (state.value.player.queueStock[row.code] ?? row.qty) : null,
+            tailCoins: state.value?.player?.queueCoins,
+            tradeLevel: levelOf('TRADE'),
+            swapLevel: content.value?.tierLevels?.[Math.max(1, def.tier || 1) - 1] || 1,
             swapFee: def.swapFee || 0,
             swapNames: (def.swapPool || []).map(itemName),
             directedSwap: (def.directedSwap || []).map((offer) => ({ ...offer, name: itemName(offer.targetItemCode) })),
             conversionRateBp: row.conversionRateBp,
             bargainRateBp: row.bargainRateBp,
+            buff,
             consumable: !!buff && def.category !== 'REPAIR',
             serviceSkill: def.serviceSkill,
             redeemTargets: (def.redeemTargets || []).map((code) => ({ code, name: itemName(code) })),
-            buffText: buff
-              ? buff.kind === 'WEAR_GUARD'
-                ? t('games.homestead.wearGuardText', { p: bpToPercent(buff.bp), m: buff.minutes })
-                : buff.kind === 'RARE_GUARANTEE'
-                  ? t('games.homestead.rareGuaranteeText', {
-                      target: targetLabel(buff.target),
-                      m: buff.minutes,
-                    })
-                  : t('games.homestead.buffText', {
-                      kind: targetLabel(buff.target) + ' · ' + t('games.homestead.buffKind.' + buff.kind),
-                      p: bpToPercent(buff.bp),
-                      m: buff.minutes,
-                    })
-              : '',
+            buffText: buff ? buffDescription(buff) : '',
           }
         }),
     })).filter((group) => group.rows.length > 0),
@@ -1246,6 +1412,9 @@ export function useHomestead(onSettlement) {
       const owned = !!ownedByCode.value[code]
       return {
         bag: bag.bag,
+        owned,
+        code,
+        workshop: gearMap.value[code]?.craftSkill,
         label,
         cap,
         tier: bag.tier,
@@ -1331,15 +1500,39 @@ export function useHomestead(onSettlement) {
     const player = state.value?.player || {}
     const next = player.research
     const gap = costGap(next, coins.value, inventory.value)
+    const tier = player.gearCraftTier || 1
+    const project = player.projects?.find((row) => row.kind === 'RESEARCH' && row.target === 'GEAR')
+    const upcoming = (content.value?.researchCosts || []).filter((row) => row.tier > tier)
+    const costs = next ? [next, ...upcoming.filter((row) => row.tier > next.tier)] : []
+    const owned = (state.value?.gear || []).map((row) => gearMap.value[row.code]).filter(Boolean)
     return {
-      tier: player.gearCraftTier || 1,
+      tier,
       next,
+      stages: costs.map((cost) => ({
+        ...cost,
+        owned: owned.filter((row) => row.band === cost.tier).map((row) => pickName(row, locale.value)),
+      })),
+      finishAt: project?.finishAt,
+      pending: project
+        ? t('games.homestead.prepStatus.studyFinish', { date: new Date(project.finishAt).toLocaleString(locale.value) })
+        : '',
       lackText: lackTextOf(gap),
-      pending: projectText('RESEARCH', 'GEAR'),
       ok: !!next && gap.ok,
     }
   })
-  const researchGear = (tier) => runOp((key) => homesteadApi.researchGear(tier, key))
+  async function researchGear(tier) {
+    const current = research.value.next
+    if (!current || current.tier !== tier || research.value.pending || !research.value.ok) return null
+    if (
+      !(await confirmWork(
+        t('games.homestead.prepStatus.studyAsk', { coins: current.coins, days: current.days }),
+        t('games.homestead.workshop.study', { n: tier, name: bandName(tier) }),
+        t('games.homestead.prepStatus.startStudy'),
+      ))
+    )
+      return null
+    return runOp((key) => homesteadApi.researchGear(tier, key))
+  }
   const toolRows = computed(() =>
     (content.value?.tools || []).map((tool) => {
       const tier = tierByTool.value[tool.code] || 0
@@ -1361,12 +1554,17 @@ export function useHomestead(onSettlement) {
       const maintainQty = Number(row.maintainQty) || 0
       // 下一阶的单件读条时长:优先服务端按本门手艺加成算好的表,内容表里的基准值只作兜底
       const perMs = craftMs('TOOL', tool.craftSkill, tier + 1) || Number(step?.perMs) || 0
+      const multiplier = 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)
+      const base = toolEffectLines(tool, tier, multiplier, false)
+      const auxiliary = craftEffectLines(row.craftSpec, t, te)
+      const currentEffect = [...base, ...auxiliary].join(listSep.value)
       return {
         code: tool.code,
         skill: tool.skill,
         craftSkill: tool.craftSkill,
         skillName: skillName(tool.skill),
         name: toolName(tool, tier),
+        nextName: toolName(tool, Math.min(steps.length, tier + 1)),
         subText: pickDesc(tool, locale.value),
         craftSpec: row.craftSpec,
         tier,
@@ -1379,7 +1577,7 @@ export function useHomestead(onSettlement) {
         perMs,
         eta: perMs ? etaText(perMs) : step?.days != null ? t('games.homestead.workshop.days', { n: step.days }) : '',
         gate:
-          step?.workshopLevel > 0
+          !siteOk && step?.workshopLevel > 0
             ? t('games.homestead.workshop.siteGate', {
                 name: pickName(buildingMap.value[step.workshop], locale.value),
                 n: step.workshopLevel,
@@ -1392,7 +1590,10 @@ export function useHomestead(onSettlement) {
         lackText: lackTextOf(gap),
         levelOk,
         requireLevel: step?.requireLevel || Number(tool.requireLevel) || 1,
-        effectText: toolEffectLines(tool, tier, 10000 + (enhanceMeta.value.levels[enhance - 1]?.bonusBp || 0)).join(listSep.value),
+        effectText: currentEffect,
+        currentEffect,
+        baseEffect: base.join(listSep.value),
+        nextEffect: toolEffectLines(tool, Math.min(steps.length, tier + 1), multiplier, false).join(listSep.value),
         enhance,
         maxEnhance,
         enhanceRate: rate,
@@ -1542,6 +1743,7 @@ export function useHomestead(onSettlement) {
       index: row.index,
       name: row.name || '',
       pieces: Object.keys(row.items || {}).length,
+      skills: row.skills,
     })),
   )
   /** 下一条配装的位置与价格;null = 50 套已建满 */
@@ -1621,6 +1823,13 @@ export function useHomestead(onSettlement) {
       const gap = costGap(step, coins.value, inventory.value)
       const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
       const pending = projectText('ASCEND', row.id)
+      const auxiliary = selectedMaterial(row.craftSpec?.stances?.[row.craftSpec.stance] || row.craftSpec)
+      const workEffects = bagTiers
+        ? []
+        : [...(row.effects || def.effects || []), ...(row.affixes || [])].filter((e) => e.target !== 'COMBAT')
+      const baseWorkText = effectsText(workEffects)
+      const headline = workEffects.find((e) => e.bp > 0 && te('games.homestead.buffKind.' + e.kind))
+      const extraWork = row.craftSpec?.effects?.length ? craftEffectLines({ effects: row.craftSpec.effects }, t, te) : []
       const bandOk = (def.band || 1) <= research.value.tier
       const rerollable = !bagTiers && (Number(rarity.affixes) || 0) > 0
       const rerollOk =
@@ -1652,6 +1861,13 @@ export function useHomestead(onSettlement) {
         craftSpec: row.craftSpec,
         reservedForMerge: row.reservedForMerge,
         inSavedLoadout: row.inSavedLoadout,
+        unique: taskGear,
+        gemCount: (row.gems || []).filter((gem) => gem.code).length,
+        auxName: auxiliary ? itemName(auxiliary) : '',
+        ascendFinish: pending
+          ? state.value?.player?.projects?.find((project) => project.kind === 'ASCEND' && project.target === String(row.id))?.finishAt
+          : 0,
+        canCraftPad: !taskGear && !!def.craft && !!def.craftSkill && row.quality === 'COMMON' && !def.feedTier,
         name: pickName(def, locale.value),
         family: def.slot,
         school: row.school || def.school || 'COMMON',
@@ -1687,12 +1903,16 @@ export function useHomestead(onSettlement) {
         pending,
         band: def.band,
         bandOk,
+        levelOk,
+        needLevel: Number(def.requireLevel) || 1,
+        needSkill: def.skill ? skillName(def.skill) : '',
+        craftSkill: def.craftSkill,
         ascendCost: row.ascendCost,
         // 升品要几件垫子:普通装备 2 件,任务装备是孤品升阶不用垫子
         ascendMaterials: Number(row.ascendMaterials ?? 2),
         ascendReady: !!row.ascendCost && ascendGap.ok,
         ascendLack: lackTextOf(ascendGap),
-        canWear: levelOk && bandOk && !pending,
+        canWear: levelOk && bandOk && !pending && !row.reservedForMerge,
         weapon: !!def.attackType,
         attackType: def.attackType,
         twoHanded: !!def.twoHanded,
@@ -1702,21 +1922,27 @@ export function useHomestead(onSettlement) {
         canEnhance: !pending && !!step && gap.ok,
         enhanceCost: step,
         enhanceLackText: step ? lackTextOf(gap) : '',
-        affixText: bagTiers ? '' : (row.affixes || []).map(effectText).filter(Boolean).join(listSep.value),
+        // 垫子筛选仍需判断所有词缀。展示时拆开生活和战斗，实例效果已由服务端计入品质和强化。
+        affixText: bagTiers ? '' : effectsText(row.affixes),
+        baseWorkText,
+        workBadge: headline ? t('games.homestead.buffKind.' + headline.kind) + ' +' + bpToPercent(headline.bp) + '%' : '',
+        workText: [baseWorkText, ...extraWork].filter(Boolean).join(listSep.value),
+        combatAffixText: bagTiers ? '' : effectsText((row.affixes || []).filter((e) => e.target === 'COMBAT')),
         stats: row.stats,
         attrsText: bagTiers ? '' : attrsTextOf(row.stats),
         setName: def.set ? pickName(setMap.value[def.set], locale.value) : '',
         dismantleText: dismantleTextOf(def, row.quality),
         // 卖价只认服务端下发的 sellPrice(阶层 × 品质 × 强化,含卖价加成),前端不重算
         sellPrice: Number(row.sellPrice) || 0,
+        sellRollBp: Number(row.sellRollBp) || 0,
         canReroll: !pending && rerollOk,
-        rerollHint: rerollable || bagTiers ? '' : t('games.homestead.gear.noAffix'),
+        rerollable,
         canRefine: !bagTiers && !pending && refineOk,
         refineCostText: t('games.homestead.gear.refineCost', { item: itemName(refineMaterial), qty: refineQty.value }),
         refined: !!row.refine,
         // 升品:顶上品质、穿在身上、锁着都不能升;垫子要同部位同品质且不在身上
         ascendTop,
-        ascendBase: !pending && !ascendTop && !row.locked && !row.wornSlot,
+        ascendBase: !row.reservedForMerge && !pending && !ascendTop && !row.locked && !row.wornSlot,
         // 合并:带词缀/锁定/穿戴中/升品中都不能合;成本与缺口同升品一样按内容表算
         mergeRecipe,
         mergeProductName: mergeRecipe ? pickName(gearMap.value[mergeRecipe.code], locale.value) || '' : '',
@@ -1744,31 +1970,19 @@ export function useHomestead(onSettlement) {
   )
 
   /** 增益气泡:各加成来源里真正在意的名字(穿过的主手工具/副手/穿戴装备/已建场地)。 */
+  // 与工作预览明细的来源编码对齐，避免把所有穿戴都标成每一项增益的来源。
   const bonusProviderNames = computed(() => {
-    const gear = [
-      ...new Set(
-        gearInstRows.value
-          .filter((row) => row.wornSlot)
-          .map((row) => row.name)
-          .filter(Boolean),
-      ),
-    ]
     const tool = workHands.value.primary ? workHands.value.primary.split(' · ')[0] : ''
     const offhand = workHands.value.secondary?.name || ''
-    const buildings = [
-      ...new Set(
-        (state.value?.buildings || [])
-          .filter((row) => Number(row.level) > 0)
-          .map((row) => pickName(buildingMap.value[row.code], locale.value))
-          .filter(Boolean),
-      ),
-    ]
-    return {
-      GEAR: gear,
-      TOOL: tool ? [tool] : [],
-      OFFHAND: offhand ? [offhand] : [],
-      BUILDING: buildings,
+    const names = { TOOL: tool ? [tool] : [], OFFHAND: offhand ? [offhand] : [] }
+    for (const gear of gearInstRows.value) {
+      names['GEAR/' + gear.code] = gear.name
     }
+    for (const set of setRows.value) names['SET/' + set.code] = set.name
+    for (const row of state.value?.buildings || []) {
+      if (row.level > 0) names['BUILDING/' + row.code] = pickName(buildingMap.value[row.code], locale.value)
+    }
+    return names
   })
 
   const gearRows = computed(() =>
@@ -1789,15 +2003,11 @@ export function useHomestead(onSettlement) {
   const ascendPads = computed(() => {
     if (!ascendPanel.value) return []
     const base = gearInstRows.value.find((row) => row.id === ascendPanel.value)
-    if (!base) return []
-    return gearInstRows.value
-      .filter(
-        (row) =>
-          row.id !== base.id && row.family === base.family && row.quality === base.quality && !row.wornSlot && !row.locked && !row.pending,
-      )
-      .slice(0, 12)
+    return upgradeCandidates(gearInstRows.value, base)
   })
   function openAscend(row) {
+    mergePanel.value = 0
+    mergePick.value = 0
     ascendPanel.value = ascendPanel.value === row.id ? 0 : row.id
     ascendPick.value = []
   }
@@ -1811,13 +2021,63 @@ export function useHomestead(onSettlement) {
       ? t('games.homestead.costCoins', { coins: compact(recipe.coins) }) + ' · ' + t('games.homestead.workshop.days', { n: recipe.days })
       : ''
   })
-  function confirmAscend(row) {
+  function upgradeLabel(row) {
+    return [
+      row.enhance ? '+' + row.enhance : '',
+      row.name,
+      row.qualityText,
+      row.auxName,
+      row.carryTier ? 'T' + row.carryTier : t('games.homestead.gear.powerShort', { n: row.power }),
+      row.gemCount ? t('games.homestead.compareGear.gemCount', { n: row.gemCount }) : '',
+      row.inSavedLoadout ? t('games.homestead.compareGear.savedPiece') : '',
+      row.unique ? t('games.homestead.compareGear.uniquePiece') : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+
+  function consumeDetails(cost, pieces, candidates) {
+    return [
+      [t('games.homestead.costCoins', { coins: cost.coins }), ...(cost.materials || []).map((m) => itemName(m.item) + ' ×' + m.qty)].join(
+        ' · ',
+      ),
+      pieces.length ? t('games.homestead.compareGear.usedPieces', { n: pieces.length }) : '',
+      ...pieces.map((piece, i) => (candidates?.findIndex((row) => row.id === piece.id) ?? i) + 1 + '. ' + upgradeLabel(piece)),
+      pieces.some((piece) => piece.gemCount)
+        ? t('games.homestead.compareGear.returnGems', { n: pieces.reduce((sum, piece) => sum + piece.gemCount, 0) })
+        : '',
+      pieces.some((piece) => piece.inSavedLoadout) ? t('games.homestead.compareGear.savedLoss') : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+  async function confirmAscend(row) {
     const need = Number(row.ascendMaterials ?? 2)
     if (!row.ascendBase || !row.ascendReady || ascendPick.value.length !== need) return
     const ids = [...ascendPick.value]
-    ascendPanel.value = 0
-    ascendPick.value = []
-    runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
+    const pads = ids.map((id) => ascendPads.value.find((piece) => piece.id === id))
+    if (pads.some((piece) => !piece)) return
+    const title = t(
+      row.ascendTier
+        ? 'games.homestead.carry.upgradeTo'
+        : row.ascendMaterials
+          ? 'games.homestead.enhance.ascend'
+          : 'games.homestead.enhance.ascendTask',
+      { n: row.ascendTier },
+    )
+    const details = [
+      t('games.homestead.compareGear.keepBase', { name: upgradeLabel(row), days: row.ascendCost.days }),
+      row.bagTiers ? '' : t('games.homestead.compareGear.rerollOnUpgrade'),
+      consumeDetails(row.ascendCost, pads, ascendPads.value),
+    ]
+      .filter(Boolean)
+      .join('\n')
+    if (!(await confirmWork(details, title, t('games.homestead.compareGear.startUpgrade'))) || ascendPanel.value !== row.id) return
+    const res = await runOp((key) => homesteadApi.ascendGear(row.id, ids, key))
+    if (res) {
+      ascendPanel.value = 0
+      ascendPick.value = []
+    }
   }
 
   // 合并面板:一次只开一件,另一版从同蓝本对里挑一件(主材版/特产版各自一条配方)
@@ -1829,9 +2089,11 @@ export function useHomestead(onSettlement) {
     if (!base || !base.mergeRecipe) return []
     const other = (base.mergeRecipe.from || []).find((code) => code !== base.code)
     if (!other) return []
-    return gearInstRows.value.filter((row) => row.id !== base.id && row.code === other && row.canMerge).slice(0, 12)
+    return gearInstRows.value.filter((row) => row.id !== base.id && row.code === other && row.canMerge)
   })
   function openMerge(row) {
+    ascendPanel.value = 0
+    ascendPick.value = []
     mergePanel.value = mergePanel.value === row.id ? 0 : row.id
     mergePick.value = 0
   }
@@ -1841,11 +2103,18 @@ export function useHomestead(onSettlement) {
   async function confirmMerge(row) {
     const partner = mergePartners.value.find((one) => one.id === mergePick.value)
     if (!row.canMerge || !row.mergeReady || !partner) return
-    const partnerId = partner.id
-    mergePanel.value = 0
-    mergePick.value = 0
-    const res = await runOp((key) => homesteadApi.mergeGear(row.id, partnerId, key))
-    if (res) noticeStarted('GEAR', row.mergeProductName, startedEta(res), false)
+    const title = t('games.homestead.merge.product', { name: row.mergeProductName })
+    if (
+      !(await confirmWork(consumeDetails(row.mergeCost, [row, partner]), title, t('games.homestead.compareGear.mergeConfirm'))) ||
+      mergePanel.value !== row.id
+    )
+      return
+    const res = await runWork((key) => homesteadApi.mergeGear(row.id, partner.id, key))
+    if (res) {
+      mergePanel.value = 0
+      mergePick.value = 0
+      noticeStarted('GEAR', row.mergeProductName, startedEta(res), false)
+    }
   }
 
   /** 一次能排多少件:铜板与材料共同封顶(至少 1;服务端逐件扣料,断料会停在已做件数上) */
@@ -1892,6 +2161,8 @@ export function useHomestead(onSettlement) {
           code: def.code,
           craftSkill: def.craftSkill,
           family: def.slot,
+          blueprintCode: def.blueprintCode,
+          blueprintSource: def.blueprintSource,
           bagTiers: tiersForBag(def.slot),
           desc: pickDesc(def, locale.value),
           name: pickName(def, locale.value),
@@ -1921,7 +2192,8 @@ export function useHomestead(onSettlement) {
           feedTier,
           feedReady,
           feedNeed: feedTier ? t('games.homestead.gear.feedNeed', { tier: feedTier, n: feedReady }) : '',
-          gate: t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
+          unique: def.source === 'TASK',
+          gate: bandOk ? '' : t('games.homestead.workshop.bandGate', { n: def.band || 1, name: bandName(def.band || 1) }),
           skillGate: t('games.homestead.workshop.siteGate', { name: skillName(def.craftSkill), n: def.requireLevel || 1 }),
           ok: craftable && gap.ok && levelOk && !pending && bandOk && (!feedTier || feedReady > 0),
           alternate: alternateCost(def.alternate, levelOk && !pending && bandOk),
@@ -2052,6 +2324,10 @@ export function useHomestead(onSettlement) {
     const trip = activeTrip.value
     if (!trip) return null
     return projectTiming(anchorAt.value, state.value.serverNow, trip.endsAt, regionMap.value[trip.region]?.minutes * 60000)
+  })
+  const tripRemaining = computed(() => {
+    const end = Number(activeTrip.value?.endsAt)
+    return end ? durationText(end - state.value.serverNow - elapsedMs.value) : ''
   })
   /** 每日余次的重置时刻:以服务端 serverNow 为锚,本地只补流逝 */
   const expResetText = computed(() => {
@@ -2240,7 +2516,7 @@ export function useHomestead(onSettlement) {
       }
       let name = row.kind === 'PACK' ? t('games.homestead.quest.packs.' + row.pool) : t('games.homestead.quest.kinds.' + row.kind)
       if (gearDef || itemDef) name = pickName(gearDef || itemDef, locale.value)
-      if (row.blueprint) name += ' · ' + t('games.homestead.remake.manufacture')
+      if (row.blueprint) name = t('games.homestead.remake.supplyPack', { name })
       let desc = t('games.homestead.quest.fixedDesc', { name: itemName(row.item), qty: row.qty })
       if (row.kind === 'PACK') desc = t('games.homestead.quest.packDesc', { n: row.materials })
       else if (row.kind === 'SYNTH') {
@@ -2249,6 +2525,11 @@ export function useHomestead(onSettlement) {
           qty: row.qty,
           n: Math.max(1, Number(row.materials) || 0),
         })
+      } else if (row.blueprint) {
+        desc = [
+          ...Object.entries(row.supplies || {}).map(([code, qty]) => itemName(code) + ' ×' + qty),
+          t('games.homestead.remake.planChance', { n: (row.patternPpm || 0) / 10000 }),
+        ].join(' · ')
       } else if (gearDef) {
         desc = (gearDef.effects || []).map(effectText).join(' · ')
       }
@@ -2282,7 +2563,7 @@ export function useHomestead(onSettlement) {
   const claimVisitorRow = () => runOp((key) => homesteadApi.questVisitor(key))
   const exchangeQuestRow = async (row, queued = false) => {
     if (row.kind === 'UPGRADE') return runOp((key) => homesteadApi.questUpgrade(row.code, row.level, key))
-    const res = await runOp((key) => homesteadApi.questExchange(row.code, key, queued))
+    const res = await runWork((key) => homesteadApi.questExchange(row.code, key, queued), queued)
     if (res) noticeStarted('EXCHANGE', row.name, serviceEtaMs('EXCHANGE', 1, 1), queued)
   }
   const wearTaskGear = (id) => runOp((key) => homesteadApi.wear('', id, key))
@@ -2291,32 +2572,25 @@ export function useHomestead(onSettlement) {
   // ---------- 学徒 ----------
   /** 学徒页:每门技能一行(未雇的也在),hired 行带待领取产出与攒取进度 */
   const apprentice = computed(() => state.value?.apprentice || { hireCoins: 0, keepBp: 0, capHours: 0, rows: [] })
-  const hireApprentice = (row) => runOp((key) => homesteadApi.apprenticeHire(row.skill, key))
-  const collectApprentice = async (row) => {
-    const res = await runOp((key) => homesteadApi.apprenticeCollect(row.skill, key))
-    const items = res?.apprenticeCollect?.items || []
-    if (!items.length) return
-    const list = items.map((one) => `${itemName(one.item)} ×${one.qty}`).join('、')
-    if (textMode.value) pushTextLog({ text: t('games.homestead.apprentice.collected', { list }) })
-    else ElMessage.success(t('games.homestead.apprentice.collected', { list }))
+  const hireApprentice = (row, action) => runOp((key) => homesteadApi.apprenticeHire(row.skill, key, action))
+  function showApprenticeReceipts(items) {
+    if (!items?.length) return
+    const list = items.map((one) => itemName(one.item) + ' ×' + one.qty).join(listSep.value)
+    const text = t('games.homestead.apprentice.collected', { list })
+    if (textMode.value) pushTextLog({ text })
+    else ElMessage.success(text)
   }
-  /** 解雇会把待领取产出一起作废,先确认再调 */
+  async function collectApprentice(row) {
+    const res = await runOp((key) => (row ? homesteadApi.apprenticeCollect(row.skill, key) : homesteadApi.apprenticeCollectAll(key)))
+    showApprenticeReceipts(res?.apprenticeCollect?.items)
+    return res
+  }
   async function dismissApprentice(row) {
-    try {
-      await ElMessageBox.confirm(
-        t('games.homestead.apprentice.dismissAsk', { name: skillName(row.skill) }),
-        t('games.homestead.apprentice.dismiss'),
-        {
-          type: 'warning',
-          customClass: 'hs-dialog',
-          confirmButtonText: t('games.homestead.apprentice.dismiss'),
-          cancelButtonText: t('common.cancel'),
-        },
-      )
-    } catch {
-      return
-    }
-    await runOp((key) => homesteadApi.apprenticeDismiss(row.skill, key))
+    const label = t('games.homestead.apprentice.dismiss')
+    const message = t('games.homestead.apprentice.dismissAsk', { name: skillName(row.skill), coins: apprentice.value.hireCoins })
+    if (!(await confirmWork(message, label, label))) return
+    const res = await runOp((key) => homesteadApi.apprenticeDismiss(row.skill, key))
+    showApprenticeReceipts(res?.apprenticeDismiss?.items)
   }
 
   // ---------- 技能周常 ----------
@@ -2328,16 +2602,13 @@ export function useHomestead(onSettlement) {
     const serverNow = Number(state.value?.serverNow) || 0
     if (!resetAt || !serverNow) return '—'
     const left = Math.max(0, resetAt - serverNow - elapsedMs.value)
-    const hours = Math.floor(left / 3600000)
-    if (hours >= 48)
-      return `${Math.floor(hours / 24)}${t('games.homestead.weekly.dayUnit')}${pad2(hours % 24)}:${pad2(Math.floor((left % 3600000) / 60000))}`
-    return `${pad2(hours)}:${pad2(Math.floor((left % 3600000) / 60000))}`
+    return durationText(left)
   })
   const claimWeekly = async (row) => {
     const res = await runOp((key) => homesteadApi.weeklyClaim(row.skill, key))
     const receipt = res?.weeklyClaim
     if (!receipt) return
-    const parts = [t('games.homestead.weekly.xpGain', { xp: receipt.xp })]
+    const parts = receipt.xp > 0 ? [t('games.homestead.weekly.xpGain', { xp: receipt.xp })] : []
     if (Number(receipt.crystal) > 0) parts.push(t('games.homestead.weekly.crystalGain', { n: receipt.crystal }))
     if (receipt.item) parts.push(`${itemName(receipt.item)} ×1`)
     const text = t('games.homestead.weekly.claimedMsg', { name: skillName(receipt.skill), list: parts.join(' · ') })
@@ -2348,19 +2619,18 @@ export function useHomestead(onSettlement) {
   /** 区域的派遣条件:余次 → 在途 → 技能 → 战力 → 路费,顺序与后端校验一致 */
   const regionRows = computed(() =>
     (content.value?.regions || []).map((def) => {
-      const levelOk = levelOf(def.skill) >= (Number(def.requireLevel) || 1)
+      const level = levelOf(def.skill)
+      const levelOk = level >= (Number(def.requireLevel) || 1)
       const powerOk = power.value >= (Number(def.powerFloor) || 0)
       const quotaOk = expedition.value.used < expedition.value.limit
       const idleOk = !activeTrip.value
       const provisions = expedition.value?.suppliesByRegion?.[def.code] || def.supplies || []
       const feeGap = costGap({ coins: def.feeCoins, materials: provisions }, coins.value, inventory.value)
-      const supplies = provisions.map((need) => `${itemName(need.item)} ×${need.qty}`)
       let reason = ''
       if (!quotaOk) reason = t('games.homestead.explore.noQuota')
       else if (!idleOk) reason = t('games.homestead.explore.busy')
-      else if (!levelOk) {
-        reason = t('games.homestead.explore.lowLevel', { skill: skillName(def.skill), n: def.requireLevel })
-      } else if (!powerOk) reason = t('games.homestead.explore.lowPower', { n: def.powerFloor })
+      else if (!levelOk) reason = t('games.homestead.explore.lowLevel', { skill: skillName(def.skill), n: def.requireLevel - level })
+      else if (!powerOk) reason = t('games.homestead.explore.lowPower', { n: def.powerFloor - power.value })
       else if (!feeGap.ok) reason = t('games.homestead.explore.noFee', { list: lackTextOf(feeGap) })
       return {
         code: def.code,
@@ -2369,19 +2639,18 @@ export function useHomestead(onSettlement) {
         skillName: skillName(def.skill),
         requireLevel: Number(def.requireLevel) || 1,
         powerFloor: Number(def.powerFloor) || 0,
-        expectScore: expeditionScore(levelOf(def.skill), power.value),
+        skill: def.skill,
+        level,
+        levelOk,
+        powerOk,
+        missingSupply: quotaOk && idleOk && levelOk && powerOk ? feeGap.missingItems[0]?.item : null,
+        expectScore: expeditionScore(level, power.value),
         fieldSupplies: (expedition.value.fieldSupplies || [])
           .filter((kit) => def.events?.some((event) => event.kind === kit.eventKind))
           .map((kit) => ({ ...kit, name: itemName(kit.item), event: eventKindLabel(kit.eventKind) })),
-        qualityName: rarityNameOf(def.gearQualityFloor) || rarityNameOf('COMMON'),
-        gearNames: (def.gearPool || [])
-          .slice(0, 3)
-          .map((code) => pickName(gearMap.value[code], locale.value))
-          .filter(Boolean)
-          .join(listSep.value),
-        feeText: supplies.length
-          ? t('games.homestead.explore.feeLine', { coins: compact(def.feeCoins), list: supplies.join(listSep.value) })
-          : t('games.homestead.costCoins', { coins: compact(def.feeCoins) }),
+        patternPpm: def.gearPool?.length ? content.value.findRates?.special : 0,
+        feeCoins: Number(def.feeCoins) || 0,
+        supplies: provisions,
         events: (def.events || []).map((event, i) => ({
           key: def.code + '-' + i,
           label: eventKindLabel(event.kind),
@@ -2401,10 +2670,12 @@ export function useHomestead(onSettlement) {
         name: pickName(def, locale.value),
         points: Number(def.points) || 0,
         info: chest
-          ? t('games.homestead.explore.chestInfo', {
-              n: Number(def.gearRolls) || 0,
-              q: rarityNameOf(def.gearQualityFloor) || rarityNameOf('COMMON'),
-            })
+          ? [
+              def.bookPpm && t('games.homestead.remake.bookChance', { n: def.bookPpm / 10000 }),
+              def.gearRolls > 0 && t('games.homestead.explore.chestInfo', { n: def.gearRolls, rate: def.patternPpm / 10000 }),
+            ]
+              .filter(Boolean)
+              .join(' · ')
           : t('games.homestead.explore.itemInfo', { name: itemName(def.item), n: def.qty }),
         desc: pickDesc(def, locale.value),
         ok: points.value >= (Number(def.points) || 0),
@@ -2481,6 +2752,7 @@ export function useHomestead(onSettlement) {
   // 探险手记的 gear 是实例数组;副本战报里的 gear 是单个编码串(走战场页签),这里只吃数组
   const reportGear = computed(() =>
     (Array.isArray(reportInfo.value?.gear) ? reportInfo.value.gear : []).map((row) => ({
+      code: row.code,
       name: pickName(gearMap.value[row.code], locale.value),
       quality: rarityNameOf(row.quality),
       affixText: affixTextOf(row.affixes),
@@ -2493,15 +2765,21 @@ export function useHomestead(onSettlement) {
     if (!info) return []
     const rows = Object.entries(info.items || {}).map(([code, qty]) => ({
       key: 'i-' + code,
+      item: code,
       text: t('games.homestead.explore.reportItem', { name: itemName(code), n: qty }),
     }))
     for (const code of info.blueprints || []) {
-      rows.push({ key: code, text: t('games.homestead.remake.learnedPattern', { name: blueprintName(code) }) })
+      rows.push({
+        key: code,
+        gear: code.replace(/^BP_/, ''),
+        text: t('games.homestead.remake.learnedPattern', { name: blueprintName(code) }),
+      })
     }
     ;(info.gear || []).forEach((row, i) => {
       const affix = affixTextOf(row.affixes)
       rows.push({
         key: 'g-' + i,
+        gear: row.code,
         text:
           t('games.homestead.explore.reportGear', {
             name: pickName(gearMap.value[row.code], locale.value),
@@ -2549,8 +2827,9 @@ export function useHomestead(onSettlement) {
   const opKey = () =>
     globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
-  const { workGains, showGains, clearGains } = useWorkGains((code) =>
-    pickName(itemMap.value[code] || gearMap.value[code] || gemMap.value[code], locale.value),
+  const { workGains, workTotals, showGains, clearGains, resetTotals } = useWorkGains(
+    (code) => pickName(itemMap.value[code] || gearMap.value[code] || gemMap.value[code], locale.value),
+    () => t('games.homestead.coins'),
   )
 
   function applyState(res, sent, received) {
@@ -2558,6 +2837,8 @@ export function useHomestead(onSettlement) {
     onSettlement?.(prevSnapshot, res)
     if (prevSnapshot?.player?.blueprints && res.player?.blueprints) {
       const previous = new Set(prevSnapshot.player.blueprints)
+      // 图形战报在最后一击后列出新图样，提前弹出会剧透整场战果。文字模式仍逐条记入日志。
+      if (!textMode.value) for (const code of res.battleReport?.blueprints || []) previous.add(code)
       const learned = res.player.blueprints.filter((code) => !previous.has(code)).map(blueprintName)
       if (learned.length) {
         const message = t('games.homestead.remake.learnedPattern', { name: learned.join(listSep.value) })
@@ -2565,11 +2846,17 @@ export function useHomestead(onSettlement) {
         else ElMessage.success(message)
       }
     }
-    if (res.saleExtra > 0) {
-      const text = t('games.homestead.preparation.extraSale', { n: res.saleExtra })
-      if (textMode.value) pushTextLog({ text, tone: 'rare' })
+    if (res.saleCoins != null) {
+      const text = [
+        t('games.homestead.preparation.salePaid', { n: res.saleCoins.toLocaleString() }),
+        res.saleExtra > 0 && t('games.homestead.preparation.extraSale', { n: res.saleExtra.toLocaleString() }),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      if (textMode.value) pushTextLog({ text, tone: res.saleExtra > 0 ? 'rare' : undefined })
       else ElMessage.success(text)
     }
+    if (!prevSnapshot?.player?.queue?.length && res.player?.queue?.length) resetTotals()
     if (!textMode.value) showGains(res)
     else if (res.extraYield && !res.offline && prevSnapshot) {
       pushTextLog({ text: t('games.homestead.preparation.extraHarvest', { items: receiptItems(res.extraYield) }), tone: 'rare' })
@@ -2637,7 +2924,7 @@ export function useHomestead(onSettlement) {
     if (ups.length) {
       const names = ups.map((code) => pickName(battleTable.value.get(code), locale.value) || code).join(listSep.value)
       if (textMode.value) pushTextLog({ text: t('games.homestead.battle.levelUp', { list: names }) })
-      else ElMessage.success(t('games.homestead.battle.levelUp', { list: names }))
+      else if (!res.battleReport) ElMessage.success(t('games.homestead.battle.levelUp', { list: names }))
     }
   }
 
@@ -2793,34 +3080,19 @@ export function useHomestead(onSettlement) {
     }
   }
 
-  /** 对账:静默失败(网络抖一下不该把整页打成错误态) */
-  let writeGeneration = 0
-  async function refreshState() {
-    if (syncing.value || busy.value || loading.value) return
-    syncing.value = true
+  const workSync = createWorkSync(() => homesteadApi.state(), applyState)
+  function refreshState() {
+    if (busy.value || loading.value) return
     syncedAt = Date.now()
-    try {
-      const generation = writeGeneration
-      const sent = performance.now()
-      const response = await homesteadApi.state()
-      if (generation === writeGeneration) applyState(response, sent, performance.now())
-    } catch {
-      /* 下一次 tick / focus 再试 */
-    } finally {
-      syncing.value = false
-    }
+    return workSync.refresh()
   }
 
   /** 写操作统一入口:结果直接是全量状态,不用再补一次 /state */
   async function runOp(call) {
     if (busy.value) return null
     busy.value = true
-    writeGeneration++
     try {
-      const sent = performance.now()
-      const res = await call(opKey())
-      applyState(res, sent, performance.now())
-      return res
+      return await workSync.write(() => call(opKey()))
     } catch {
       /* 拦截器已提示失败原因(等级不够/材料不够/铜板不够等) */
       return null
@@ -2831,9 +3103,10 @@ export function useHomestead(onSettlement) {
 
   /** 开工提示:服务类工作要等做完才入账,先告诉玩家这一趟占多久;排队时只说排到第几格之后 */
   function noticeStarted(kind, name, etaMs, queued = false) {
-    const text = queued
-      ? t('games.homestead.queue.added', { kind: serviceKindText(kind), name })
-      : t('games.homestead.serviceJob.started', { kind: serviceKindText(kind), name, eta: etaText(etaMs) })
+    const text =
+      queued && queueRows.value.length > 1
+        ? t('games.homestead.queue.added', { kind: serviceKindText(kind), name })
+        : t('games.homestead.serviceJob.started', { kind: serviceKindText(kind), name, eta: etaText(etaMs) })
     if (textMode.value) pushTextLog({ text })
     else ElMessage.info(text)
   }
@@ -2930,11 +3203,11 @@ export function useHomestead(onSettlement) {
     runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key, difficulty, loadoutIndex))
   /** 战斗排到队尾(单挑/整区/副本整轮):轮到就由服务端自动开打,返回 queueRan=本次自动打了几场 */
   const queueDungeon = (region, monster, difficulty, loadoutIndex, times) =>
-    runOp((key) => homesteadApi.queueBattle({ regionCode: region, monster, difficulty, loadoutIndex, times }, key))
+    runWork((key) => homesteadApi.queueBattle({ regionCode: region, monster, difficulty, loadoutIndex, times }, key), true)
   const startAction = async (code, times = 0, loadoutIndex) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
-    const res = await runOp((key) => homesteadApi.action(code, times, key, loadoutIndex))
+    const res = await runWork((key) => homesteadApi.action(code, times, key, loadoutIndex), false, code)
     if (res?.loadoutApplied) ElMessage.success(t('games.homestead.preparation.changed', { n: res.loadoutApplied }))
     // 开战补给回执:服务端从随身水囊自动喝了 1 份(§11.6),图形模式弹提示、文字模式写日志
     const drink = res?.carryUsed?.item
@@ -2947,30 +3220,145 @@ export function useHomestead(onSettlement) {
   /** 把动作排到队尾(队头=正在做);配装随这一格记下,轮到它时服务端自动换上 */
   const enqueueAction = async (code, times = 0, loadoutIndex = null) => {
     const def = actionMap.value[code]
-    if (!def || stateOfAction(def) !== 'READY') return
-    return runOp((key) => homesteadApi.queue(code, times, key, loadoutIndex))
+    if (!def) return
+    const atTail = def.inputs?.length ? planWork(code, times || 1).atTail : null
+    const { allowed, check } = queueAdmission(stateOfAction(def), times, atTail)
+    if (!allowed) return null
+    const result = await runWork((key) => homesteadApi.queue(code, times, key, loadoutIndex, check), true)
+    return checkSupplyResult(result)
   }
-  /** 花铜板给队列加一格 */
-  const expandQueue = () => runOp((key) => homesteadApi.expandQueue(key))
-  /** 队列换位:to=0 就是「立即执行」,正在做的这件退回队列第一位并保留半件进度 */
-  const moveQueueRow = (from, to) => runOp((key) => homesteadApi.moveQueue(from, to, key))
-  /** 删掉队列里的某一格;删队头就是取消正在做的那件,后面的格子顶上继续 */
-  async function removeQueueRow(row) {
-    try {
-      await ElMessageBox.confirm(t('games.homestead.queue.removeAsk', { name: row.name }), t('games.homestead.queue.remove'), {
-        type: 'warning',
-        customClass: 'hs-dialog',
-        confirmButtonText: t('games.homestead.queue.remove'),
-        cancelButtonText: t('common.cancel'),
-      })
-    } catch {
-      return
+  async function enqueuePlan(sequence, outfit) {
+    const portion = queuePortion(sequence, outfit)
+    if (busy.value || !portion) return null
+    const before = queueKey()
+    const steps = portion.jobs.map(({ actionCode, times }) => ({ actionCode, times }))
+    const list = portion.jobs.map((job) => t('games.homestead.queue.sequenceStep', { name: job.name, n: job.times })).join(' → ')
+    const yes = await confirmWork(
+      t(portion.complete ? 'games.homestead.queue.sequenceAsk' : 'games.homestead.queue.prepAsk', {
+        n: steps.length,
+        list,
+        name: sequence.jobs.at(-1).name,
+      }),
+      t(portion.complete ? 'games.homestead.queue.sequenceTitle' : 'games.homestead.queue.prepTitle'),
+      t('games.homestead.queue.sequenceConfirm'),
+    )
+    if (!yes) return null
+    if (before !== queueKey()) return queueChanged()
+    const result = await runWork(
+      (key) =>
+        steps.length === 1
+          ? homesteadApi.queue(steps[0].actionCode, steps[0].times, key, null, true)
+          : homesteadApi.queuePlan(steps, portion.outfit, key),
+      true,
+    )
+    if (!checkSupplyResult(result)) return null
+    ElMessage.success(t('games.homestead.queue.sequenceAdded', { n: steps.length }))
+    return result
+  }
+  function checkSupplyResult(result) {
+    if (result?.queueChanged) return queueChanged()
+    if (!result?.supplyChanged) return result
+    ElMessage.warning(t('games.homestead.queue.supplyChanged'))
+    return null
+  }
+  // 直接开工会占用队头。先提示具体会被移出的工作，确认期间顺序改变则取消。
+  const queueKey = () => queueRows.value.map((row) => row.entryId).join('|')
+  function queueChanged() {
+    ElMessage.warning(t('games.homestead.queue.changed'))
+    return null
+  }
+  async function runWork(call, queued = false, action = '') {
+    if (busy.value) return null
+    const before = queueKey()
+    const rows = queueRows.value
+    if (!queued && queueFull.value && !rows.some((row) => action && row.action === action && !row.foodOrder)) {
+      const names = rows
+        .slice(queueSlots.value - 1)
+        .map((row) => row.name)
+        .join(' · ')
+      const ok = await confirmWork(
+        t('games.homestead.queue.replaceAsk', { name: names }),
+        t('games.homestead.queue.full'),
+        t('games.homestead.queue.replace'),
+      )
+      if (!ok) return null
+      if (before !== queueKey()) return queueChanged()
     }
-    await runOp((key) => homesteadApi.removeQueue(Number(row.index), key))
+    const result = await runOp(call)
+    if (result && queued && before !== queueKey()) {
+      const blocker = queueRows.value.slice(0, -1).find((row) => !row.times)
+      if (blocker) {
+        const text = t('games.homestead.queue.blocked', { name: blocker.name })
+        if (textMode.value) pushTextLog({ text, tone: 'warn' })
+        else ElMessage.warning(text)
+      }
+    }
+    return result
   }
-  const stopAction = () => runOp((key) => homesteadApi.stop(key))
+  async function expandQueue() {
+    const cost = queueExpandCost.value
+    if (!cost || busy.value) return null
+    const title = t('games.homestead.queue.expandConfirm')
+    if (!(await confirmWork(t('games.homestead.queue.expandAsk', { cost, n: queueSlots.value + 1 }), title, title))) return null
+    if (cost !== queueExpandCost.value) return queueChanged()
+    return runOp((key) => homesteadApi.expandQueue(key))
+  }
+  async function editQueue(call) {
+    const res = await runOp(call)
+    return res?.queueChanged ? queueChanged() : res
+  }
+  async function moveQueueRow(row, to) {
+    const before = queueKey()
+    const affected = queueRows.value.slice(Math.min(row.index, to), Math.max(row.index, to) + 1).find((job) => job.supply?.waiting)
+    if (affected) {
+      const title = t('games.homestead.queue.moveTitle')
+      if (!(await confirmWork(t('games.homestead.queue.moveSupply', { name: affected.name }), title, title))) return null
+      if (before !== queueKey()) return queueChanged()
+    }
+    return editQueue((key) => homesteadApi.moveQueue(row.index, to, key, row.entryId))
+  }
+  async function changeQueueTimes(row, remaining) {
+    const before = queueKey()
+    if (row.supply && remaining > row.supply.available) {
+      const confirmed = await confirmWork(
+        t('games.homestead.queue.editShort', { n: row.supply.available }),
+        t('games.homestead.queue.edit'),
+        t('games.homestead.queue.save'),
+      )
+      if (!confirmed) return null
+      if (before !== queueKey()) return queueChanged()
+    }
+    return editQueue((key) => homesteadApi.changeQueueTimes(row.index, row.entryId, remaining, key))
+  }
+  const removeJob = (row) => editQueue((key) => homesteadApi.removeQueue(row.index, key, row.entryId))
+  async function removeQueueRow(row) {
+    const next = row.current && queueRows.value[1]
+    const before = queueKey()
+    const title = t(next ? 'games.homestead.queue.stopHead' : 'games.homestead.queue.remove')
+    const prompt = next
+      ? t('games.homestead.queue.stopAsk', { name: row.name, next: next.name })
+      : t('games.homestead.queue.removeAsk', { name: row.name })
+    const dependent = queueRows.value.slice(row.index + 1).find((job) => job.supply?.waiting)
+    const message = dependent ? prompt + ' ' + t('games.homestead.queue.dropSupply', { name: dependent.name }) : prompt
+    if (!(await confirmWork(message, title, title))) return null
+    if (before !== queueKey()) return queueChanged()
+    return removeJob(row)
+  }
+  // 只收当前这件，后续工作照常接手。全部结束需要在队列内单独确认。
+  const stopAction = () => {
+    const [head, next] = queueRows.value
+    if (!head) return runOp((key) => homesteadApi.stop(key))
+    return next ? removeQueueRow(head) : removeJob(head)
+  }
+  async function clearQueue() {
+    const before = queueKey()
+    const title = t('games.homestead.queue.clear')
+    if (!(await confirmWork(t('games.homestead.queue.clearAsk', { n: queueRows.value.length }), title, title))) return null
+    if (before !== queueKey()) return queueChanged()
+    return runOp((key) => homesteadApi.stop(key))
+  }
   const sellItem = (code, qty) => {
-    if (qty > 0) runOp((key) => homesteadApi.sell(code, qty, key))
+    if (qty > 0) return runOp((key) => homesteadApi.sell(code, qty, key))
   }
   const eatItem = (code, qty = 1) => runOp((key) => homesteadApi.consume(code, qty, key))
 
@@ -2990,28 +3378,66 @@ export function useHomestead(onSettlement) {
     qtyPanel.value = { code: item.code, mode, targetItemCode: offer?.targetItemCode }
     qtyValue.value = 1
   }
-  /** 卖最多全卖,用最多一次 99 份(服务端口径一致) */
+  const mealLimits = computed(() => consumeLimits(content.value?.consumeLimits))
+  const mealQuote = computed(() => {
+    const panel = qtyPanel.value
+    if (panel?.mode !== 'USE') return null
+    const row = bagGroups.value.flatMap((group) => group.rows).find((row) => row.code === panel.code)
+    return mealPlan(row, buffRows.value, qtyValue.value, mealLimits.value)
+  })
+  /** 料理按整份和剩余时长计算，卖出和换物按库存及可负担批次计算。 */
   const qtyMax = computed(() => {
     const panel = qtyPanel.value
     if (!panel) return 1
     const row = (state.value?.items || []).find((one) => one.code === panel.code)
     const have = Math.max(0, Number(row?.qty) || 0)
-    if (panel.mode === 'USE') return Math.min(have, USE_MAX)
+    if (panel.mode === 'USE') return mealQuote.value?.max || 0
     if (panel.mode === 'CONVERT') {
       const offer = itemMap.value[panel.code]?.directedSwap?.find((row) => row.targetItemCode === panel.targetItemCode)
       return offer ? Math.min(9999, Math.floor(have / offer.sourceQty), offer.coins > 0 ? Math.floor(coins.value / offer.coins) : 9999) : 0
     }
     return Math.min(have, 9999)
   })
+  const bagAvailable = computed(() => {
+    const panel = qtyPanel.value
+    if (!panel) return null
+    const row = bagGroups.value.flatMap((group) => group.rows).find((row) => row.code === panel.code)
+    return bagAvailability(row, panel, qtyMax.value, qtyValue.value)
+  })
   /** queued=true 是换物/换钱的「加入队列」:排到队尾,正在做的活不被打断 */
-  function confirmQty(queued = false) {
+  async function confirmQty(queued = false) {
     const panel = qtyPanel.value
     if (!panel || qtyMax.value < 1) return
     const count = clampQty(qtyValue.value, { max: qtyMax.value })
-    qtyPanel.value = null
-    if (panel.mode === 'SELL') sellItem(panel.code, count)
-    else if (panel.mode === 'CONVERT' || panel.mode === 'TRADE') runTrade(panel, count, queued)
-    else eatItem(panel.code, count)
+    const available = bagAvailable.value
+    const safe = queued ? available?.tail : available?.free
+    if (safe != null && count > safe) {
+      const before = queueKey()
+      const warning = t(queued ? 'games.homestead.queue.tailSpend' : 'games.homestead.queue.spend', { n: safe, name: itemName(panel.code) })
+      const label = t('games.homestead.queue.spendAnyway')
+      if (!(await confirmWork(warning, t('games.homestead.queue.stock'), label))) return
+      if (before !== queueKey() || panel !== qtyPanel.value) return queueChanged()
+    }
+    let result
+    if (panel.mode === 'SELL') result = await sellItem(panel.code, count)
+    else if (panel.mode === 'CONVERT' || panel.mode === 'TRADE') result = await runTrade(panel, count, queued)
+    else {
+      const meal = mealQuote.value
+      if (meal?.weaker) {
+        const warning = t('games.homestead.growth.mealWeaker', { old: bpToPercent(meal.oldBp), next: bpToPercent(meal.newBp) })
+        const label = t('games.homestead.growth.mealExtend')
+        if (!(await confirmWork(warning, itemName(panel.code), label)) || panel !== qtyPanel.value) return
+      }
+      result = await eatItem(panel.code, count)
+      if (result?.consume?.qty) {
+        const used = result.consume
+        const msg = t('games.homestead.growth.mealUsed', { name: itemName(used.itemCode), n: used.qty })
+        if (textMode.value) pushTextLog({ text: msg })
+        else ElMessage.success(msg)
+      }
+    }
+    // 中途取消插队或请求失败时保留本单，避免重选物品、目标和数量。
+    if (result && qtyPanel.value === panel) qtyPanel.value = null
   }
 
   /** 以物换物 / 议价出售:开工占工作位,每件走完才扣料扣钱、掷点入账 */
@@ -3020,9 +3446,10 @@ export function useHomestead(onSettlement) {
     const tier = Number(itemMap.value[panel.code]?.tier) || 1
     const res =
       panel.mode === 'CONVERT'
-        ? await runOp((key) => homesteadApi.convert(panel.code, count, key, queued, panel.targetItemCode))
-        : await runOp((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN', queued))
+        ? await runWork((key) => homesteadApi.convert(panel.code, count, key, queued, panel.targetItemCode), queued)
+        : await runWork((key) => homesteadApi.sell(panel.code, count, key, 'BARGAIN', queued), queued)
     if (res) noticeStarted(kind, itemName(panel.targetItemCode || panel.code), serviceEtaMs(kind, tier, count), queued)
+    return res
   }
 
   function openShopQty(row) {
@@ -3040,13 +3467,13 @@ export function useHomestead(onSettlement) {
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
   const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
   const redeemFind = async (token, target, queued = false) => {
-    const res = await runOp((key) => homesteadApi.redeemFind(token, target, key, queued))
+    const res = await runWork((key) => homesteadApi.redeemFind(token, target, key, queued), queued)
     if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1), queued)
   }
   // 制造都要读条:开工只占工作位,每做完一件才扣料入账;工具/副手一件一阶,装备可一次排多件
   const craftTool = async (code, useFind = false, queued = false, selections, replace = false) => {
     const tier = tierByTool.value[code] || 0
-    const res = await runOp((key) => homesteadApi.tool(code, key, tier, useFind, queued, selections, replace))
+    const res = await runWork((key) => homesteadApi.tool(code, key, tier, useFind, queued, selections, replace), queued)
     if (res) {
       const name = toolRows.value.find((row) => row.code === code)?.name || code
       noticeStarted('TOOL', name, startedEta(res), queued)
@@ -3060,13 +3487,13 @@ export function useHomestead(onSettlement) {
 
   // ---------- 装备 ----------
   const craftGear = async (code, useFind = false, qty = 1, queued = false, selections) => {
-    const res = await runOp((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, undefined, selections))
+    const res = await runWork((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, undefined, selections), queued)
     if (res) noticeStarted('GEAR', pickName(gearMap.value[code], locale.value) || code, startedEta(res), queued)
     return res
   }
   /** 宝石合成:同样是工作、按件读条走工坊队列,产物直接进背包 */
   const craftGem = async (code, qty = 1, queued = false) => {
-    const res = await runOp((key) => homesteadApi.craftGem(code, key, qty, queued))
+    const res = await runWork((key) => homesteadApi.craftGem(code, key, qty, queued), queued)
     if (res) noticeStarted('GEAR', pickName(gemMap.value[code], locale.value) || code, startedEta(res), queued)
     return res
   }
@@ -3075,14 +3502,15 @@ export function useHomestead(onSettlement) {
   const removeGem = (row, slot) => runOp((key) => homesteadApi.removeGem(row.id, slot, key))
   /** 强化一手:开工占工作位,走完才掷点扣费改等级;结果随完成回执来 */
   const enhanceGear = async (row, materials = [], minProtectLevel = 0, queued = false) => {
-    const res = await runOp((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel, queued))
+    const res = await runWork((key) => homesteadApi.enhanceGear(row.id, isCharm(row.id), key, materials, minProtectLevel, queued), queued)
     if (res) noticeStarted('ENHANCE', row.name, serviceEtaMs('ENHANCE', row.tier, 1), queued)
     return res
   }
   const repairGear = (row) => runOp((key) => homesteadApi.repairEnhance('GEAR', String(row.id), key))
   const enhanceToolRow = async (tool, materials = [], minProtectLevel = 0, queued = false) => {
-    const res = await runOp((key) =>
-      homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials, minProtectLevel, queued),
+    const res = await runWork(
+      (key) => homesteadApi.enhanceTool(tool.skill, isCharm('TOOL:' + tool.code), key, materials, minProtectLevel, queued),
+      queued,
     )
     if (res) noticeStarted('ENHANCE', tool.name, serviceEtaMs('ENHANCE', tool.tier, 1), queued)
     return res
@@ -3113,7 +3541,7 @@ export function useHomestead(onSettlement) {
   const unwearTool = (slot) => runOp((key) => homesteadApi.wear(slot, null, key))
   const selectHand = (slot) => runOp((key) => homesteadApi.selectHand(slot, key))
   const craftWorkHand = async (row, queued = false) => {
-    const res = await runOp((key) => homesteadApi.tool(row.code, key, row.rank, false, queued))
+    const res = await runWork((key) => homesteadApi.tool(row.code, key, row.rank, false, queued), queued)
     if (res) noticeStarted('HAND', row.name, startedEta(res), queued)
     return res
   }
@@ -3124,9 +3552,9 @@ export function useHomestead(onSettlement) {
   const refineGear = (row) => runOp((key) => homesteadApi.refineGear(row.id, key))
   const crownTool = (tool) => runOp((key) => homesteadApi.crownTool(tool.code, key))
   const crownSet = (row) => runOp((key) => homesteadApi.crownSet(row.code, key))
-  const autoWear = (focus) => runOp((key) => homesteadApi.autoGear(focus, key))
+  const autoWear = (focus, skill, stamp) => runOp((key) => homesteadApi.autoGear(focus, key, skill, stamp))
   const saveLoadout = (index) => runOp((key) => homesteadApi.saveLoadout(index, (loadoutNames.value[index] || '').trim(), key))
-  const applyLoadout = (index) => runOp((key) => homesteadApi.applyLoadout(index, key))
+  const applyLoadout = (index, expected) => runOp((key) => homesteadApi.applyLoadout(index, key, expected))
   /** 新建配装:把当前穿戴整套存成一条,名称之后可改 */
   const createLoadout = () => runOp((key) => homesteadApi.createLoadout(key))
 
@@ -3134,15 +3562,17 @@ export function useHomestead(onSettlement) {
   /** 只读快照:服务端把装备/词条/套装/工具/副手/料理 buff/行囊/场地全折进 Bonus,界面不自己算 */
   const statSheet = ref(null)
   const statsLoading = ref(false)
+  let statsRequest = 0
   const openGearStats = async (skill = '') => {
+    const id = ++statsRequest
     statsLoading.value = true
     try {
       const res = await homesteadApi.stats(skill || '')
-      if (res) statSheet.value = res
+      if (id === statsRequest) statSheet.value = res || null
     } catch {
-      // 只读快照失败不该打断装备操作
+      if (id === statsRequest) statSheet.value = null
     } finally {
-      statsLoading.value = false
+      if (id === statsRequest) statsLoading.value = false
     }
   }
 
@@ -3161,7 +3591,7 @@ export function useHomestead(onSettlement) {
     } catch {
       return
     }
-    const res = await runOp((key) => homesteadApi.dismantleGear(row.id, key, queued))
+    const res = await runWork((key) => homesteadApi.dismantleGear(row.id, key, queued), queued)
     if (res) noticeStarted('SALVAGE', row.name, serviceEtaMs('SALVAGE', row.tier, 1), queued)
   }
 
@@ -3169,7 +3599,11 @@ export function useHomestead(onSettlement) {
   async function sellGear(row) {
     try {
       await ElMessageBox.confirm(
-        t('games.homestead.gear.sellAsk', { name: row.name, n: compact(row.sellPrice) }),
+        t(row.sellRollBp ? 'games.homestead.gear.sellAskRoll' : 'games.homestead.gear.sellAsk', {
+          name: row.name,
+          n: row.sellPrice.toLocaleString(),
+          p: row.sellRollBp / 100,
+        }),
         t('games.homestead.gear.sell'),
         {
           type: 'warning',
@@ -3502,10 +3936,18 @@ export function useHomestead(onSettlement) {
   })
   const textLogRows = computed(() => textLog.value.map((entry) => ({ text: logLine(entry), tone: entry.tone })))
 
-  /** 文字模式的二次确认:卖/用/建造这类不可撤销的操作先问一句 */
-  async function textConfirm(message, title, confirmText) {
+  /** 共用确认弹窗，提示队列与资产变动 */
+  async function confirmWork(message, title, confirmText) {
     try {
-      await ElMessageBox.confirm(message, title, {
+      const body =
+        typeof message === 'string' && message.includes('\n')
+          ? h(
+              'div',
+              { class: 'hs-confirm-lines' },
+              message.split('\n').map((line) => h('div', line)),
+            )
+          : message
+      await ElMessageBox.confirm(body, title, {
         type: 'warning',
         customClass: 'hs-dialog',
         confirmButtonText: confirmText,
@@ -3532,7 +3974,7 @@ export function useHomestead(onSettlement) {
     }
     const sell = action.op === 'SELL'
     const verb = t(sell ? 'games.homestead.sell' : 'games.homestead.use')
-    const ok = await textConfirm(
+    const ok = await confirmWork(
       t(sell ? 'games.homestead.textMode.sellAsk' : 'games.homestead.textMode.useAsk', { name: itemName(code) }),
       verb,
       verb,
@@ -3550,7 +3992,7 @@ export function useHomestead(onSettlement) {
     const useFind = !!action.useFind
     if (useFind ? !row.alternate?.ok : !row.ok) return
     const title = t(row.level > 0 ? 'games.homestead.yard.upgrade' : 'games.homestead.yard.build')
-    const ok = await textConfirm(
+    const ok = await confirmWork(
       t('games.homestead.textMode.buildAsk', {
         name: row.name,
         level: row.level + 1,
@@ -3733,7 +4175,11 @@ export function useHomestead(onSettlement) {
     salvageRows,
     starProgress: computed(() => state.value?.starRoutes || []),
     discoveryRows: computed(() => state.value?.gatheringDiscoveries || []),
-    claimDiscoveries: () => runOp((key) => homesteadApi.claimDiscoveries(key)),
+    claimDiscoveries: async () => {
+      const result = await runOp((key) => homesteadApi.claimDiscoveries(key))
+      const names = Object.entries(result?.discoveryClaimed || {}).map(([code, n]) => itemName(code) + ' ×' + n)
+      if (names.length) ElMessage.success(t('games.homestead.growth.claimedItems', { items: names.join(listSep.value) }))
+    },
     readStars: (route) => runOp((key) => homesteadApi.readStars(route, key)),
     visitRiver: (data) => runOp((key) => homesteadApi.visitRiver(data, key)),
     visitTrail: (data) => runOp((key) => homesteadApi.visitTrail(data, key)),
@@ -3744,13 +4190,19 @@ export function useHomestead(onSettlement) {
     trailSupply: computed(() => state.value?.trailSupply),
     trailSpeeds,
     ferryStarted: computed(() => (state.value?.skills || []).some((row) => row.kind === 'GATHER' && row.riverBonus?.speedBp > 0)),
+    learnedPatterns: computed(() => player.value.blueprints || []),
     trailWood: computed(() => (player.value.blueprints || []).includes('BP_TRAIL_WOOD_A')),
-    trailDelivered: computed(() => (player.value.blueprints || []).some((code) => code.startsWith('BP_TRAIL_'))),
+    trailDelivered: computed(() =>
+      state.value?.trailDelivered != null
+        ? state.value.trailDelivered > 0
+        : (player.value.blueprints || []).some((code) => code.startsWith('BP_TRAIL_')),
+    ),
     victories: computed(() => Number(player.value.totalWins) || 0),
     riverRevision: computed(() => state.value?.riverRevision),
     riverBenefits,
     visitStars: (route) => runOp((key) => homesteadApi.visitStars(route, key)),
-    mergeBlueprint: (code, first, second, queued = false) => runOp((key) => homesteadApi.mergeGear(first, second, key, code, queued)),
+    mergeBlueprint: (code, first, second, queued = false) =>
+      runWork((key) => homesteadApi.mergeGear(first, second, key, code, queued), queued),
     assignApprentice: (skill, action) => runOp((key) => homesteadApi.assignApprentice(skill, action, key)),
     changeStance: (gearId, stance) => runOp((key) => homesteadApi.gearStance(gearId, stance, key)),
     snapshotTime: computed(() => state.value?.serverNow),
@@ -3780,8 +4232,11 @@ export function useHomestead(onSettlement) {
     guideCode,
     guide,
     codex,
+    bookSources,
     content,
     inspectItem,
+    planWork,
+    planMaterials,
     serviceFinds,
     gearInstRows,
     gearSellable,
@@ -3821,6 +4276,7 @@ export function useHomestead(onSettlement) {
     crownSetCostText,
     itemName,
     slotName,
+    attrsTextOf,
     skillRows,
     currentAction,
     currentSkillKind,
@@ -3832,6 +4288,7 @@ export function useHomestead(onSettlement) {
     currentXp,
     currentYieldText,
     workGains,
+    workTotals,
     bonus,
     bonusProviderNames,
     currentMaterialsOut,
@@ -3844,7 +4301,11 @@ export function useHomestead(onSettlement) {
     serviceRunText,
     serviceEtaText,
     etaText,
+    durationText,
     buffRows,
+    mealLimits,
+    mealQuote,
+    bagAvailable,
     actionRows,
     idleChoices,
     inventory,
@@ -3875,6 +4336,7 @@ export function useHomestead(onSettlement) {
     ascendPanel,
     ascendPick,
     ascendPads,
+    upgradeLabel,
     openAscend,
     togglePad,
     ascendCostText,
@@ -3896,6 +4358,7 @@ export function useHomestead(onSettlement) {
     activeTrip,
     activeRegionName,
     tripTimer,
+    tripRemaining,
     expResetText,
     questInfo,
     questResetText,
@@ -3934,9 +4397,12 @@ export function useHomestead(onSettlement) {
     offlineXpRows,
     startAction,
     enqueueAction,
+    enqueuePlan,
     expandQueue,
     moveQueueRow,
     removeQueueRow,
+    changeQueueTimes,
+    clearQueue,
     queueRows,
     queueSlots,
     queueMax,

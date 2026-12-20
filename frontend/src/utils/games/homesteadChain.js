@@ -106,20 +106,6 @@ export function chainIndex(content) {
   const routes = itemRoutes(content)
   const items = new Map((content?.items || []).map((def) => [def.code, def]))
 
-  // 技能精华:每一门技能的任意工作都按 ppm 掉精华,聚合成一个「来源」
-  for (const action of content?.actions || []) {
-    const essence = action.essence?.item
-    if (!essence || !action.skill) continue
-    const list = routes[essence]?.sources
-    if (!list) continue
-    let row = list.find((entry) => entry.kind === 'essence' && entry.skill === action.skill)
-    if (!row) {
-      row = { kind: 'essence', skill: action.skill, actions: [] }
-      list.push(row)
-    }
-    row.actions.push(action)
-  }
-
   // 宝石合成:gems.json 是独立蓝本,itemRoutes 只覆盖动作与装备
   for (const gem of content?.gems || []) {
     const craft = gem.craft

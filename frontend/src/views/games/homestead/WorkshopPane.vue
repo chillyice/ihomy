@@ -1,21 +1,82 @@
 <template>
-  <section v-if="!enhancing && research" class="hs-inspector">
-    <strong>{{ t('games.homestead.workshop.research', { n: research.tier, name: bandName(research.tier) }) }}</strong>
-    <p v-if="research.pending" role="status">{{ research.pending }}</p>
-    <template v-if="research.next">
-      <p>
-        {{ t('games.homestead.costCoins', { coins: research.next.coins }) }} ·
-        {{ t('games.homestead.workshop.days', { n: research.next.days }) }}
-      </p>
-      <button v-for="m in research.next.materials" :key="m.item" type="button" class="hs-mini" @click="$emit('inspect', m.item)">
-        {{ itemName(m.item) }} ×{{ m.qty }}
+  <details v-if="!enhancing && research" class="research" ref="researchPanel" :open="studyOpen" @toggle="studyOpen = $event.target.open">
+    <summary>
+      <strong>{{ t('games.homestead.workshop.research', { n: research.tier, name: bandName(research.tier) }) }}</strong>
+      <small v-if="research.next">{{
+        research.pending
+          ? remainingTime
+          : t('games.homestead.workshop.study', { n: research.next.tier, name: bandName(research.next.tier) })
+      }}</small>
+    </summary>
+    <p v-if="research.pending" role="status" class="research-status">
+      <b>{{
+        $t('games.homestead.prepStatus.researching', { tier: research.next.tier, name: bandName(research.next.tier), time: remainingTime })
+      }}</b>
+      <span>{{ research.pending }}</span>
+    </p>
+    <div v-if="research.stages.length > 1" class="research-path" role="group" :aria-label="$t('games.homestead.prepStatus.studyPath')">
+      <button
+        v-for="stage in research.stages"
+        :key="stage.tier"
+        type="button"
+        class="hs-mini"
+        :aria-pressed="stage.tier === study?.tier"
+        @click="studyTier = stage.tier"
+      >
+        {{ $t('games.homestead.prepStatus.researchTier', { tier: stage.tier, name: bandName(stage.tier) }) }}
       </button>
-      <p v-if="!research.pending && research.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: research.lackText }) }}</p>
-      <button v-if="!research.pending" class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
+    </div>
+    <template v-if="study">
+      <p class="research-effect">
+        {{ $t('games.homestead.prepStatus.studyEffect', { tier: study.tier }) }}
+        <b v-if="study.owned.length">{{
+          $t('games.homestead.prepStatus.ownedEffect', {
+            n: study.owned.length,
+            names: [...new Set(study.owned)].slice(0, 2).join(t('games.homestead.listSep')),
+          })
+        }}</b>
+      </p>
+    </template>
+    <template v-else>{{ $t('games.homestead.prepStatus.researchReady') }}</template>
+    <template v-if="study && (!research.pending || !isNext)">
+      <button v-if="!isNext" type="button" class="hs-mini study-first" @click="studyTier = research.next.tier">
+        {{ $t('games.homestead.prepStatus.studyFirst', { n: research.next.tier }) }} ↗
+      </button>
+      <p>
+        {{ t('games.homestead.costCoins', { coins: study.coins }) }} ·
+        {{ t('games.homestead.workshop.days', { n: study.days }) }}
+      </p>
+      <div class="research-items">
+        <button
+          v-for="m in study.materials"
+          :key="m.item"
+          type="button"
+          class="hs-mini"
+          :class="{ 'hs-short': (inventory?.[m.item] || 0) < m.qty }"
+          @click="$emit('supply', m.item, researchGoal)"
+        >
+          <MaterialIcon :code="m.item" />
+          <span>{{ itemName(m.item) }}</span>
+          <b>{{ inventory?.[m.item] || 0 }}/{{ m.qty }}</b> ↗
+        </button>
+      </div>
+      <p v-if="coins < study.coins" class="hs-short">
+        {{ $t('games.homestead.prepStatus.coinShort', { n: study.coins - coins }) }}
+      </p>
+      <details v-if="researchSteps.length" class="research-plan">
+        <summary>{{ $t('games.homestead.prepStatus.researchList', { n: researchSteps.length }) }}</summary>
+        <MaterialSteps
+          :steps="researchSteps"
+          :busy="busy"
+          @inspect="emit('inspect', $event, researchGoal)"
+          @trace="emit('trace', researchGoal, $event)"
+        />
+      </details>
+      <button v-if="isNext" type="button" class="hs-card-go" :disabled="busy || !research.ok" @click="researchGear(research.next.tier)">
         {{ t('games.homestead.workshop.study', { n: research.next.tier, name: bandName(research.next.tier) }) }}
       </button>
     </template>
-  </section>
+  </details>
   <p v-if="!entries.length && (enhancing || !gemEntries.length)" class="hs-empty">
     {{ $t(enhancing ? 'games.homestead.workshop.enhanceEmpty' : 'games.homestead.workshop.emptyForge') }}
   </p>
@@ -56,8 +117,20 @@
         @update:model-value="pickEnhance"
       />
       <!-- 制作装备:点图纸弹窗看配方(消耗、产出、开工),页内只留图纸列表 -->
-      <ActionDialog v-if="!enhancing" v-model="craftOpen" :title="entry?.name || ''">
-        <template v-if="entry">
+      <ActionDialog v-if="!enhancing" v-model="craftOpen" sheet :title="entry?.name || ''">
+        <template #header="{ titleId }">
+          <WorkHeading
+            v-if="entry"
+            :title-id="titleId"
+            :name="entry.name"
+            :brief="entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.desc || entry.row.slotName"
+            :level="entry.row.requireLevel"
+            :locked="entry.row.levelOk === false"
+          >
+            <GearIcon :code="entry.code" :tier="entry.tier" :fallback="entry.icon" />
+          </WorkHeading>
+        </template>
+        <div v-if="entry" class="bench-sheet">
           <div v-if="canReplace && !entry.row.maxed" class="action-tabs" role="group" :aria-label="$t('games.homestead.remake.toolMode')">
             <button type="button" :disabled="busy" :aria-pressed="!replacing" @click="chooseMode(false)">
               {{ $t('games.homestead.toolUpgrade') }}
@@ -67,13 +140,59 @@
             </button>
           </div>
           <p v-if="replacing">{{ $t('games.homestead.remake.replaceHint', { tier: entry.row.tier }) }}</p>
-          <ToolGallery v-else-if="entry.tool" crafting :code="entry.code" :tier="entry.row.tier" />
-          <p>{{ entry.tool ? $t('games.homestead.codex.toolUse', { skill: entry.row.skillName }) : entry.row.slotName }}</p>
-          <p v-if="entry.row.materialName" class="hs-inst-set">
-            {{ $t('games.homestead.codex.gearMaterial', { material: entry.row.materialName }) }}
-          </p>
-          <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
+          <section v-if="productAttrs || entry.row.nextEffect || entry.row.effectText || productPower || toolAuxiliary" class="bench-attrs">
+            <div class="attr-label">
+              <b>{{ $t('games.homestead.workCard.stats') }}</b>
+              <span v-if="!entry.tool">{{ entry.row.slotName }}</span>
+              <span v-if="productPower">{{ $t('games.homestead.gear.powerShort', { n: productPower }) }}</span>
+            </div>
+            <span v-if="productAttrs">{{ productAttrs }}</span>
+            <template v-if="entry.tool && entry.row.nextEffect">
+              <p v-if="entry.row.tier">
+                <b>{{ t('games.homestead.prepStatus.nowTool', { n: entry.row.tier }) }}</b> · {{ entry.row.currentEffect }}
+              </p>
+              <p>
+                <b>{{ t('games.homestead.prepStatus.afterTool', { n: replacing ? entry.row.tier : entry.row.tier + 1 }) }}</b> ·
+                {{ replacing ? entry.row.baseEffect : entry.row.nextEffect }}
+                <template v-if="toolAuxiliary"> · {{ toolAuxiliary }}</template>
+              </p>
+            </template>
+            <p v-else-if="entry.row.effectText">{{ entry.row.effectText }}</p>
+            <p v-if="!entry.tool && toolAuxiliary">{{ toolAuxiliary }}</p>
+          </section>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" />
+          <div class="bench-links">
+            <details v-if="craftTrial" class="hs-craft-trial" :open="trialOpen" @toggle="trialOpen = $event.target.open">
+              <summary>{{ t('games.homestead.compareGear.productTrial', { slot: craftTrial.label }) }}</summary>
+              <div v-if="craftTrials.length > 1" class="hs-recipe-line">
+                <button
+                  type="button"
+                  class="hs-mini"
+                  v-for="row in craftTrials"
+                  :key="row.slot"
+                  :aria-pressed="craftTrial.slot === row.slot"
+                  @click="craftSlot = row.slot"
+                >
+                  {{ row.label }}
+                </button>
+              </div>
+              <GearChanges :snapshot="craftTrial" :skills="skillRows" :sets="setRows" />
+            </details>
+            <button type="button" class="bench-more" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }} ↗</button>
+          </div>
+          <details v-if="entry.tool && !replacing" class="bench-info">
+            <summary>{{ $t('games.homestead.workCard.toolPath') }}</summary>
+            <ToolGallery crafting :code="entry.code" :tier="entry.row.tier" />
+          </details>
+          <div v-if="!replacing && entry.row.gate" class="hs-recipe-line">
+            <b class="hs-short">{{ entry.row.gate }}</b>
+            <button v-if="!entry.tool" type="button" class="hs-mini" @click="viewResearch">
+              {{ $t('games.homestead.compareGear.study', { tier: entry.row.band }) }} ↗
+            </button>
+          </div>
+          <div v-if="!replacing && entry.row.skillGate && entry.row.levelOk === false" class="hs-recipe-line">
+            <b class="hs-short">{{ entry.row.skillGate }}</b>
+          </div>
           <CraftSelection
             v-if="quoteEnabled && craftOpen"
             :key="[entry.key, entry.row.tier, replacing].join('-')"
@@ -84,39 +203,69 @@
             :code="entry.code"
             :tool="entry.tool"
             :item-name="itemName"
+            :coins="coins"
+            :inventory="inventory"
+            :gate="
+              [entry.row.levelOk, entry.row.gate, entry.row.pending, entry.row.feedReady, entry.row.owned, research?.tier, wearKey].join(
+                '/',
+              )
+            "
             @quoted="quote = $event"
-            @inspect="$emit('inspect', $event)"
+            @inspect="inspectMaterial"
           />
-          <p v-if="entry.row.attrsText" class="hs-inst-attrs">{{ entry.row.attrsText }}</p>
-          <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
-          <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
-          <p>
-            <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
-          </p>
-          <div v-if="cost && !quoteEnabled" class="hs-recipe-line">
-            <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
-            <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
-            <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
-              {{ itemName(m.item) }} ×{{ m.qty }}
+          <div v-if="quote?.unlocked === false && entry.row.blueprintCode && entry.row.blueprintSource !== 'BASIC'" class="hs-recipe-line">
+            <span class="hs-short">{{ $t('games.homestead.remake.undiscovered') }}</span>
+            <button type="button" class="hs-mini" @click="emit('locate', { type: 'blueprint', code: entry.row.blueprintCode }, origin())">
+              {{ $t('games.homestead.remake.viewPattern') }} ↗
             </button>
+          </div>
+          <CraftCosts
+            v-if="cost && !quoteEnabled"
+            :materials="cost.materials"
+            :coins="cost.coins"
+            :count="entry.tool ? 1 : craftCount"
+            :wallet="coins"
+            :inventory="inventory"
+            :item-name="itemName"
+            @inspect="inspectMaterial"
+          />
+          <div class="bench-yield" v-if="!(entry.tool && entry.row.maxed && !replacing)">
+            <b>{{ $t('games.homestead.workCard.gain') }}</b>
+            <strong
+              >{{ entry.tool && !replacing ? entry.row.nextName : entry.name
+              }}<template v-if="!entry.tool"> ×{{ craftCount }}</template></strong
+            >
+            <small v-if="!replacing && entry.row.eta">{{
+              !entry.tool && craftCount > 1 && entry.row.perMs ? etaText(entry.row.perMs * craftCount) : entry.row.eta
+            }}</small>
           </div>
           <p v-if="entry.row.feedTier" :class="{ 'hs-short': !entry.row.feedReady }" role="status">
             {{ entry.row.feedNeed }}
           </p>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
-          <p v-if="!replacing && entry.row.eta">{{ t('games.homestead.workshop.perItem', { eta: entry.row.eta }) }}</p>
-          <p v-if="!replacing && entry.row.gate">{{ entry.row.gate }}</p>
-          <p v-if="!quoteEnabled && entry.row.lackText" class="hs-short">
-            {{ t('games.homestead.costLack', { list: entry.row.lackText }) }}
-          </p>
-          <p v-if="!replacing && entry.row.skillGate" :class="{ 'hs-short': !entry.row.levelOk }">{{ entry.row.skillGate }}</p>
-          <label v-if="!entry.tool && !entry.row.pending && craftMax > 1">
-            {{ t('games.homestead.workshop.qtyLabel') }}
+          <label v-if="!entry.tool && craftMax > 1" class="bench-count">
+            {{ t(entry.row.pending ? 'games.homestead.compareGear.newBatch' : 'games.homestead.workshop.qtyLabel') }}
             <input v-model.number="craftQty" type="number" min="1" :max="craftMax" :disabled="busy" @change="craftQty = craftCount" />
+            <small v-if="quote">{{ t('games.homestead.prepStatus.qtyLimit', { n: quote.maxQty }) }}</small>
+            <button type="button" class="hs-mini" v-if="quote?.maxQty && quote.maxQty !== craftCount" @click="craftQty = quote.maxQty">
+              {{ t('games.homestead.prepStatus.useLimit', { n: quote.maxQty }) }}
+            </button>
           </label>
-          <p v-if="!entry.tool && entry.row.perMs && craftCount > 1">
-            {{ t('games.homestead.workshop.batchEta', { n: craftCount, eta: etaText(entry.row.perMs * craftCount) }) }}
-          </p>
+          <details v-if="materialSteps.length" class="bench-info">
+            <summary>{{ $t('games.homestead.workCard.batching', { n: materialSteps.length }) }}</summary>
+            <MaterialSteps :steps="materialSteps" :busy="busy" @inspect="inspectMaterial" @trace="emit('trace', origin(), $event)" />
+          </details>
+          <template v-if="!replacing && !confirmation && entry.row.alternate && !Object.keys(selections).length">
+            <p>{{ entry.row.alternate.text }}</p>
+            <div class="hs-recipe-line">
+              <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
+                {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
+              </button>
+              <button class="hs-mini" :disabled="busy || queueFull || !entry.row.alternate.ok" @click="startCraft(true, true)">
+                {{ $t('games.homestead.queue.add') }}
+              </button>
+            </div>
+          </template>
           <div v-if="confirmation" class="hs-inspector" role="group" :aria-label="$t('games.homestead.remake.confirmReplace')">
             <p>
               {{
@@ -140,8 +289,13 @@
               </button>
             </div>
           </div>
-          <div v-else class="hs-recipe-line">
-            <button class="hs-card-go" :disabled="busy || !canCraft" @click="startCraft(false)">
+        </div>
+        <template v-if="entry && !confirmation" #footer>
+          <div class="bench-buttons">
+            <button type="button" class="hs-mini" :disabled="busy || queueFull || !canCraft" @click="startCraft(false, true)">
+              {{ $t('games.homestead.queue.add') }}
+            </button>
+            <button type="button" class="hs-card-go" :disabled="busy || !canCraft" @click="startCraft(false)">
               {{
                 replacing
                   ? $t('games.homestead.remake.replace')
@@ -150,53 +304,60 @@
                     : $t('games.homestead.gear.craft')
               }}
             </button>
-            <button class="hs-mini" :disabled="busy || queueFull || !canCraft" @click="startCraft(false, true)">
-              {{ $t('games.homestead.queue.add') }}
-            </button>
           </div>
-          <template v-if="!replacing && !confirmation && entry.row.alternate && !Object.keys(selections).length">
-            <p>{{ entry.row.alternate.text }}</p>
-            <div class="hs-recipe-line">
-              <button class="hs-mini" :disabled="busy || !entry.row.alternate.ok" @click="startCraft(true)">
-                {{ t('games.homestead.services.useFind', { name: entry.row.alternate.name }) }}
-              </button>
-              <button class="hs-mini" :disabled="busy || queueFull || !entry.row.alternate.ok" @click="startCraft(true, true)">
-                {{ $t('games.homestead.queue.add') }}
-              </button>
-            </div>
-          </template>
         </template>
       </ActionDialog>
       <!-- 宝石:点一颗弹窗看配方(精华或低一阶宝石 + 常规素材),开工后产物直接进背包 -->
-      <ActionDialog v-if="!enhancing" v-model="gemOpen" :title="gemEntry?.name || ''">
-        <template v-if="gemEntry">
-          <p><MaterialIcon :code="gemEntry.code" /> {{ $t('games.homestead.gem.craftLine', { n: gemEntry.tier }) }}</p>
-          <p v-if="gemEntry.effectText">{{ gemEntry.effectText }}</p>
-          <p v-if="gemEntry.levelOk === false" class="hs-short">{{ $t('games.homestead.actionLocked', { n: gemEntry.requireLevel }) }}</p>
-          <p v-if="gemEntry.combat">{{ $t('games.homestead.gem.combatHint') }}</p>
-          <div class="hs-recipe-line">
-            <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
-            <span>{{ $t('games.homestead.costCoins', { coins: gemEntry.craft.coins }) }}</span>
-            <button v-for="m in gemEntry.craft.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
-              <MaterialIcon :code="m.item" /> {{ itemName(m.item) }} ×{{ m.qty }}
-            </button>
+      <ActionDialog v-if="!enhancing" v-model="gemOpen" sheet :title="gemEntry?.name || ''">
+        <template #header="{ titleId }">
+          <WorkHeading
+            v-if="gemEntry"
+            :title-id="titleId"
+            :name="gemEntry.name"
+            :brief="$t('games.homestead.gem.craftLine', { n: gemEntry.tier })"
+            :level="gemEntry.requireLevel"
+            :locked="gemEntry.levelOk === false"
+          >
+            <MaterialIcon :code="gemEntry.code" />
+          </WorkHeading>
+        </template>
+        <div v-if="gemEntry" class="bench-sheet">
+          <section v-if="gemEntry.effectText" class="bench-attrs">
+            <b>{{ $t('games.homestead.workCard.stats') }}</b>
+            <p>{{ gemEntry.effectText }}</p>
+            <p v-if="gemEntry.combat">{{ $t('games.homestead.gem.combatHint') }}</p>
+          </section>
+          <CraftCosts
+            :materials="gemEntry.craft.materials"
+            :coins="gemEntry.craft.coins"
+            :count="gemCount"
+            :wallet="coins"
+            :inventory="inventory"
+            :item-name="itemName"
+            @inspect="$emit('inspect', $event)"
+          />
+          <div class="bench-yield">
+            <b>{{ $t('games.homestead.workCard.gain') }}</b>
+            <strong>{{ gemEntry.name }} ×{{ gemCount }}</strong>
+            <small v-if="gemEntry.eta">{{ gemEntry.perMs ? etaText(gemEntry.perMs * gemCount) : gemEntry.eta }}</small>
           </div>
           <p v-if="gemEntry.pending" role="status">{{ gemEntry.pending }}</p>
-          <p v-if="gemEntry.eta">{{ t('games.homestead.workshop.perItem', { eta: gemEntry.eta }) }}</p>
-          <p v-if="gemEntry.lackText" class="hs-short">{{ t('games.homestead.costLack', { list: gemEntry.lackText }) }}</p>
-          <label v-if="!gemEntry.pending && gemEntry.maxQty > 1">
+          <label class="bench-count" v-if="!gemEntry.pending && gemEntry.maxQty > 1">
             {{ t('games.homestead.workshop.qtyLabel') }}
-            <input v-model.number="gemQty" type="number" min="1" :max="gemEntry.maxQty" :disabled="busy" />
+            <input v-model.number="gemQty" type="number" min="1" :max="gemEntry.maxQty" :disabled="busy" @change="gemQty = gemCount" />
           </label>
-          <p v-if="gemEntry.perMs && gemCount > 1">
-            {{ t('games.homestead.workshop.batchEta', { n: gemCount, eta: etaText(gemEntry.perMs * gemCount) }) }}
-          </p>
-          <div class="hs-recipe-line">
-            <button class="hs-card-go" :disabled="busy || !gemEntry.ok" @click="startGemCraft(false)">
-              {{ $t('games.homestead.gear.craft') }}
-            </button>
-            <button class="hs-mini" :disabled="busy || queueFull || !gemEntry.ok" @click="startGemCraft(true)">
+        </div>
+        <template v-if="gemEntry" #footer>
+          <div class="bench-buttons">
+            <button type="button" class="hs-mini" :disabled="busy || queueFull || !gemEntry.ok" @click="startGemCraft(true)">
               {{ $t('games.homestead.queue.add') }}
+            </button>
+            <button class="hs-card-go" type="button" :disabled="busy || !gemEntry.ok" @click="startGemCraft(false)">
+              {{
+                gemEntry.levelOk === false
+                  ? $t('games.homestead.workCard.needLevel', { n: gemEntry.requireLevel })
+                  : $t('games.homestead.gear.craft')
+              }}
             </button>
           </div>
         </template>
@@ -316,22 +477,33 @@
   </template>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ItemTiles from './ItemTiles.vue'
 import ItemPicker from './ItemPicker.vue'
 import ActionDialog from './ActionDialog.vue'
+import WorkHeading from './WorkHeading.vue'
+import CraftCosts from './CraftCosts.vue'
+import GearIcon from './GearIcon.vue'
 import CarryTiers from './CarryTiers.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
+import GearChanges from './GearChanges.vue'
 import CraftSelection from './CraftSelection.vue'
-import { selectedMaterial } from './craftMaterials'
+import MaterialSteps from './MaterialSteps.vue'
+import { selectedMaterial, craftEffectLines } from './craftMaterials'
+import { gearPurpose } from '@/utils/games/homesteadComparison'
 import { DOLL_SLOTS } from '@/utils/games/homesteadDoll'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import { slotFamily } from '@/utils/games/homestead'
 const props = defineProps({
   itemName: Function,
   enhancing: Boolean,
   customCraft: Boolean,
+  skillRows: { type: Array, default: () => [] },
+  setRows: { type: Array, default: () => [] },
+  slotRows: { type: Array, default: () => [] },
+  attrsTextOf: Function,
   tools: Array,
   gear: Array,
   busy: Boolean,
@@ -345,6 +517,10 @@ const props = defineProps({
   /** 队列满了:「加入队列」按不动,只能立即执行 */
   queueFull: Boolean,
   research: Object,
+  researchFocus: Number,
+  durationText: Function,
+  nowMs: Number,
+  workshop: String,
   researchGear: Function,
   enhanceToolRow: Function,
   enhanceGear: Function,
@@ -356,13 +532,51 @@ const props = defineProps({
   etaText: Function,
   // 强化页预选实例(任务装备条跳过来时带的那件)
   focus: { type: [Number, String], default: 0 },
+  restoreCraft: Object,
+  planMaterials: Function,
+  inventory: Object,
+  coins: Number,
 })
-const emit = defineEmits(['inspect'])
+const emit = defineEmits(['inspect', 'trace', 'supply', 'remember', 'locate'])
 const { t, te } = useI18n()
 /** 装备工艺档位名(T1 学徒…T9 宗师),档位只可能是 1/3/5/7/9 */
 const bandName = (tier) => {
   const key = 'games.homestead.workshop.gearBand.T' + tier
   return te(key) ? t(key) : ''
+}
+const researchPanel = ref(null)
+const studyTier = ref(props.researchFocus)
+const studyOpen = ref(!!props.researchFocus)
+watch(
+  () => props.researchFocus,
+  (tier) => {
+    if (tier) {
+      studyTier.value = tier
+      studyOpen.value = true
+    }
+  },
+)
+const study = computed(() => props.research?.stages.find((row) => row.tier === studyTier.value) || props.research?.stages[0])
+const isNext = computed(() => study.value?.tier === props.research?.next?.tier)
+const remainingTime = computed(() => {
+  const ms = props.research.finishAt - props.nowMs
+  return ms > 0 ? props.durationText(ms) : t('games.homestead.prepStatus.toFinish')
+})
+const researchGoal = computed(() => {
+  const next = study.value
+  if (!next) return null
+  const label = t('games.homestead.workshop.study', { n: next.tier, name: bandName(next.tier) })
+  return { ...supplyGoal('RESEARCH', label, next.materials, props.workshop), tier: next.tier }
+})
+const researchSteps = computed(() =>
+  researchGoal.value && (!isNext.value || !props.research.pending) ? props.planMaterials?.(researchGoal.value.inputs, 1)?.steps || [] : [],
+)
+function viewResearch() {
+  studyOpen.value = true
+  studyTier.value = entry.value.row.band
+  emit('remember', origin())
+  craftOpen.value = false
+  nextTick(() => researchPanel.value?.scrollIntoView({ block: 'nearest' }))
 }
 // 工具与装备分开列,同一门手艺里两样都可能造;分组后按组各自成网格
 // 强化页只给「还能动手」的:没到顶或磨损失修
@@ -378,7 +592,8 @@ const toolEntries = computed(() =>
       tier: row.tier,
       name: row.name,
       icon: row.icon,
-      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.toolTier', { n: row.tier, max: row.max }),
+      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.workCard.level', { n: row.requireLevel }),
+      muted: !props.enhancing && (row.levelOk === false || !!row.gate),
       row,
       tool: true,
     })),
@@ -391,19 +606,15 @@ const gearEntries = computed(() =>
       code: row.code,
       name: row.name,
       icon: familyIcons[row.family] || '🏅',
-      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.level', { n: row.requireLevel }),
+      badge: props.enhancing ? '+' + row.enhance : t('games.homestead.workCard.level', { n: row.requireLevel }),
+      muted: !props.enhancing && (row.levelOk === false || !!row.gate),
       row,
       tool: false,
     })),
 )
 const gearGroups = computed(() => {
   const groups = { life: [], battle: [], both: [] }
-  for (const entry of gearEntries.value) {
-    const row = entry.row
-    const battle = Object.values(row.stats || {}).some((n) => Number(n) > 0) || row.power > 0
-    const key = row.code.startsWith('WORK_') || !battle ? 'life' : row.effectText?.length ? 'both' : 'battle'
-    groups[key].push({ ...entry, badge: row.slotName + ' · ' + entry.badge })
-  }
+  for (const entry of gearEntries.value) groups[gearPurpose(entry.row)].push(entry)
   return Object.entries(groups)
     .filter(([, rows]) => rows.length)
     .map(([key, rows]) => ({ key, rows, label: t('games.homestead.workshopLabels.' + key) }))
@@ -417,7 +628,8 @@ const gemEntries = computed(() =>
     name: row.name,
     icon: '💎',
     tier: row.tier,
-    badge: row.have ? 'T' + row.tier + ' ×' + row.have : 'T' + row.tier,
+    badge: t('games.homestead.workCard.level', { n: row.requireLevel }),
+    muted: row.levelOk === false,
     row,
   })),
 )
@@ -454,6 +666,27 @@ const enhanceOpen = ref(false)
 const craftOpen = ref(false)
 const selections = ref({})
 const quote = ref(null)
+const wearKey = computed(() =>
+  props.slotRows.map((row) => [row.gear?.id, row.gear?.power, row.tool?.code, row.tool?.tier, row.tool?.enhance].join(':')).join('/'),
+)
+const productAttrs = computed(() =>
+  quote.value?.productStats ? props.attrsTextOf?.(quote.value.productStats) : entry.value?.row?.attrsText,
+)
+const productPower = computed(() => quote.value?.productPower ?? entry.value?.row?.power)
+const craftSlot = ref(null)
+const trialOpen = ref(false)
+const craftTrials = computed(() =>
+  (quote.value?.comparisons || []).flatMap((data) => {
+    const slot = props.slotRows.find((row) => row.code === data.slot)
+    if (!slot || (slot.gear?.id || 0) !== (data.currentId || 0) || (slot.tool?.code || '') !== (data.currentTool || '')) return []
+    const current = slot.gear?.name || slot.tool?.name || t('games.homestead.compareGear.openSlot')
+    return [{ ...data, label: slot.name + ' · ' + current }]
+  }),
+)
+const craftTrial = computed(() => craftTrials.value.find((row) => row.slot === craftSlot.value) || craftTrials.value[0])
+const toolAuxiliary = computed(() =>
+  craftEffectLines(quote.value?.craftSpec, t, te, quote.value?.productStats).join(t('games.homestead.listSep')),
+)
 const replacing = ref(false)
 const confirmation = ref(null)
 const canReplace = computed(
@@ -467,6 +700,7 @@ const canCraft = computed(() => {
   if (entry.value.tool && entry.value.row.pending) return false
   return (
     quote.value?.ready &&
+    (entry.value.tool || craftCount.value <= quote.value.maxQty) &&
     quote.value.unlocked &&
     !quote.value.sameMaterial &&
     (!replacing.value || !!selectedMaterial(quote.value.craftSpec))
@@ -479,6 +713,8 @@ function chooseMode(replace) {
   quote.value = null
 }
 function pickCraft(key) {
+  trialOpen.value = false
+  craftSlot.value = null
   chosen.value = key
   const row = toolEntries.value.find((one) => one.key === key)
   chooseMode(!!(props.customCraft && row?.row.maxed && !row.code.startsWith('OFF_')))
@@ -518,7 +754,16 @@ watch(
     if (props.enhancing) {
       chosen.value = id
       enhanceOpen.value = true
-    } else pickCraft(id)
+    } else {
+      pickCraft(id)
+      const draft = props.restoreCraft
+      if (draft?.code === id) {
+        chooseMode(draft.replace)
+        selections.value = { ...draft.selections }
+        trialOpen.value = !!draft.trialOpen
+        craftSlot.value = draft.craftSlot || null
+      }
+    }
   },
   { immediate: true },
 )
@@ -540,15 +785,18 @@ const entry = computed(
   () => entries.value.find((r) => String(r.key) === String(chosen.value)) || (props.enhancing ? null : entries.value[0]),
 )
 // 装备打造可一次排多件:件数默认 1,切换蓝本时归位;上限由铜板与材料共同封顶
-const craftQty = ref(1)
-const craftMax = computed(() => Number(quoteEnabled.value ? quote.value?.maxQty : entry.value?.row?.maxQty) || 1)
+const craftQty = ref(props.restoreCraft?.code === props.focus ? props.restoreCraft.runs : 1)
+const craftMax = computed(() => (quoteEnabled.value ? (entry.value?.row.unique ? 1 : 999) : Number(entry.value?.row?.maxQty) || 1))
 const craftCount = computed(() => {
   const n = Math.floor(Number(craftQty.value) || 1)
   return Math.min(craftMax.value, Math.max(1, n))
 })
-watch([() => entry.value?.key, selections], () => {
-  craftQty.value = 1
-})
+watch(
+  () => entry.value?.key,
+  () => {
+    craftQty.value = 1
+  },
+)
 const pickerGroups = computed(() =>
   [
     {
@@ -576,6 +824,28 @@ const pickerGroups = computed(() =>
   ].filter((group) => group.rows.length),
 )
 const cost = computed(() => (props.enhancing ? entry.value?.row.enhanceCost : entry.value?.row.craftCost))
+const recipe = computed(() => (quoteEnabled.value ? quote.value?.materials : cost.value?.materials))
+const materialSteps = computed(() =>
+  craftOpen.value && recipe.value?.length ? props.planMaterials?.(recipe.value, entry.value?.tool ? 1 : craftCount.value)?.steps || [] : [],
+)
+function origin() {
+  const { code, name, row, tool } = entry.value
+  return {
+    craft: true,
+    code,
+    name,
+    skill: row.craftSkill,
+    inputs: recipe.value || [],
+    runs: tool ? 1 : craftCount.value,
+    replace: replacing.value,
+    selections: { ...selections.value },
+    trialOpen: trialOpen.value,
+    craftSlot: craftSlot.value,
+  }
+}
+function inspectMaterial(item) {
+  emit('inspect', item, origin())
+}
 const charmId = computed(() => (entry.value?.tool ? 'TOOL:' + entry.value.row.code : entry.value?.row.id))
 const minProtectLevel = ref(0)
 const choices = ref(['', '', ''])
@@ -651,6 +921,195 @@ async function attempt(queued = false) {
 }
 </script>
 <style scoped>
+.research {
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: 13px;
+}
+.research > summary {
+  cursor: pointer;
+  line-height: 24px;
+}
+.research > summary small {
+  margin-inline-start: 10px;
+  color: var(--gs-accent);
+  font-size: 12px;
+}
+.research[open] > * + * {
+  margin-block: 10px 0;
+}
+.bench-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.bench-sheet p {
+  margin: 0;
+}
+.bench-attrs {
+  display: grid;
+  gap: 4px;
+  background: var(--hs-tone);
+  color: var(--color-text-secondary);
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.bench-attrs p {
+  color: var(--gs-accent);
+}
+.attr-label,
+.bench-yield,
+.bench-count,
+.bench-links {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.attr-label {
+  color: var(--color-text);
+}
+.attr-label span:last-child,
+.bench-yield small,
+.bench-count small {
+  margin-inline-start: auto;
+}
+.bench-links {
+  justify-content: space-between;
+}
+.bench-links details[open] {
+  width: 100%;
+}
+.bench-links .hs-craft-trial {
+  margin-block: 0;
+}
+.bench-info summary,
+.bench-more {
+  color: var(--gs-accent);
+  cursor: pointer;
+  font: inherit;
+}
+.bench-more {
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+}
+.bench-yield {
+  padding-block: 8px;
+  border-block: 1px solid var(--color-border);
+}
+.bench-yield strong {
+  color: var(--gs-accent);
+}
+.bench-count input {
+  width: 84px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  font: inherit;
+}
+.bench-count small,
+.bench-yield small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.bench-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.bench-buttons button {
+  width: 100%;
+  min-height: 42px;
+}
+.hs-craft-trial {
+  margin-block: 6px;
+  min-width: 0;
+}
+.hs-craft-trial summary {
+  color: var(--gs-accent);
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 5px;
+  overflow-wrap: anywhere;
+}
+.hs-craft-trial .hs-mini[aria-pressed='true'] {
+  border-color: var(--gs-accent);
+}
+
+.research-path,
+.research-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.research-path button[aria-pressed='true'] {
+  border-color: var(--gs-accent);
+  color: var(--gs-accent);
+  background: color-mix(in srgb, var(--gs-accent) 10%, var(--color-card));
+}
+.research-status b,
+.research-effect b {
+  color: var(--gs-accent);
+}
+.research-effect,
+.research-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+.research-path button,
+.study-first,
+.research-items button {
+  white-space: normal;
+  padding-inline: 6px;
+}
+.research-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.research-items button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-height: 34px;
+}
+.research-items b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.research-items span {
+  overflow-wrap: anywhere;
+}
+.research-items button.hs-short {
+  color: var(--color-danger);
+}
+.research-plan {
+  min-width: 0;
+}
+.research-plan summary {
+  cursor: pointer;
+  padding: 5px 0;
+  color: var(--gs-accent);
+  font-weight: 600;
+  font-size: 13px;
+}
 .gear-section :deep(.hs-tiles) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr));
 }

@@ -51,6 +51,14 @@
       </section>
 
       <section class="cs-area cs-library" @dragover.prevent @drop.prevent="dropPool">
+        <div class="cs-filter">
+          <button type="button" class="hs-mini" :aria-pressed="!showAll" :class="{ 'is-main': !showAll }" @click="showAll = false">
+            {{ $t('games.homestead.remake.mySkills') }}
+          </button>
+          <button type="button" class="hs-mini" :aria-pressed="showAll" :class="{ 'is-main': showAll }" @click="showAll = true">
+            {{ $t('games.homestead.remake.allSkills') }}
+          </button>
+        </div>
         <div v-if="schoolGroups.length" class="cs-school-groups">
           <section v-for="[school, entries] in schoolGroups" :key="school" class="cs-school">
             <header class="cs-area-head">
@@ -88,11 +96,13 @@
             <div>
               <b>{{ skillTitleOf(detailCode) }}</b>
               <small>
-                {{ skillName(detailSkill.school) }} · {{ typeText }} ·
+                {{ skillName(detailSkill.school) }}
+                <template v-if="typeText && typeText !== skillName(detailSkill.school)"> · {{ typeText }}</template>
+                ·
                 {{
                   detailSkill.learned
                     ? $t('games.homestead.battle.skillBoard.level', { n: detailSkill.level })
-                    : $t('games.homestead.battle.needLevel', { n: detailSkill.reqLevel })
+                    : $t('games.homestead.workCard.level', { n: detailSkill.reqLevel })
                 }}
               </small>
             </div>
@@ -167,18 +177,27 @@
             <p class="cs-note">{{ $t('games.homestead.battle.skillBoard.passiveOn') }}</p>
           </template>
           <template v-else>
-            <p class="cs-note">
-              {{ $t('games.homestead.battle.needBook') }}
-              <template v-if="detailSkill.bookQty"> · {{ $t('games.homestead.battle.bookQty', { n: detailSkill.bookQty }) }}</template>
-            </p>
-            <button
-              type="button"
-              class="hs-card-go"
-              :disabled="busy || !!learning || !detailSkill.unlocked || !detailSkill.bookQty"
-              @click="learn(detailCode)"
-            >
-              {{ $t('games.homestead.battle.learn') }}
-            </button>
+            <template v-if="detailSkill.bookQty">
+              <p class="cs-note">{{ $t('games.homestead.battle.bookQty', { n: detailSkill.bookQty }) }}</p>
+              <button type="button" class="hs-card-go" :disabled="busy || !!learning || !detailSkill.unlocked" @click="learn(detailCode)">
+                {{ $t('games.homestead.battle.learn') }}
+              </button>
+            </template>
+            <template v-else>
+              <p class="cs-note">{{ dirty ? explain('unsaved') : $t('games.homestead.battle.needBook') }}</p>
+              <button
+                v-for="source in bookSources"
+                :key="source.target.code"
+                type="button"
+                class="hs-mini book-source"
+                :disabled="busy || saving || dirty"
+                @click="
+                  $emit('locate', source.target, { pane: 'SKILLS', name: skillTitleOf(detailCode), focus: detailCode, inputs: [], runs: 1 })
+                "
+              >
+                {{ source.text }} ↗
+              </button>
+            </template>
           </template>
         </template>
       </ActionDialog>
@@ -207,6 +226,8 @@ import {
 } from '@/utils/games/combatSkillBar'
 
 const props = defineProps({
+  bookSources: { type: Array, default: () => [] },
+  initialSkill: String,
   skills: { type: Object, default: null },
   busy: Boolean,
   skillName: { type: Function, required: true },
@@ -215,9 +236,12 @@ const props = defineProps({
   saveCombatSlots: Function,
   learnCombatSkill: Function,
 })
+defineEmits(['locate'])
 const { t, locale } = useI18n()
 
-const schoolGroups = computed(() => skillLibrary(props.skills))
+const showAll = ref(false)
+const fullLibrary = computed(() => skillLibrary(props.skills, true))
+const schoolGroups = computed(() => (showAll.value ? fullLibrary.value : skillLibrary(props.skills)))
 const explain = useBattleGuide()
 const suggested = computed(() => {
   const entries = schoolGroups.value.flatMap(([, list]) => list)
@@ -250,13 +274,11 @@ watch(
 const triggerFor = (code) => triggers.value[code] || ALWAYS
 const iconOf = (code) => props.battleTable?.get(code)?.icon || '✦'
 const tileStatus = (one) => {
-  if (one.type === 'PASSIVE') return passiveText(one)
-  if (one.learned) return t('games.homestead.battle.skillBoard.level', { n: one.level })
-  return t('games.homestead.battle.bookQty', { n: one.bookQty })
-}
-const passiveText = (one) => {
-  if (one.learned) return t('games.homestead.battle.skillBoard.passiveOn')
-  if (!one.unlocked) return t('games.homestead.battle.needLevel', { n: one.reqLevel })
+  if (one.learned)
+    return one.type === 'PASSIVE'
+      ? t('games.homestead.battle.skillBoard.passiveOn')
+      : t('games.homestead.battle.skillBoard.level', { n: one.level })
+  if (!one.unlocked) return t('games.homestead.workCard.level', { n: one.reqLevel })
   return one.bookQty ? t('games.homestead.battle.learn') : t('games.homestead.battle.noBook')
 }
 
@@ -329,7 +351,7 @@ function setThreshold(code, value) {
 const detailOpen = ref(false)
 const detailCode = ref('')
 const detail = computed(() => props.battleTable?.get(detailCode.value) || null)
-const detailSkill = computed(() => schoolGroups.value.flatMap(([, entries]) => entries).find((row) => row.code === detailCode.value))
+const detailSkill = computed(() => fullLibrary.value.flatMap(([, entries]) => entries).find((row) => row.code === detailCode.value))
 const isPassive = computed(() => detailSkill.value?.type === 'PASSIVE')
 const detailIndex = computed(() => bar.value.indexOf(detailCode.value))
 const detailTrigger = computed(() => triggerFor(detailCode.value))
@@ -347,6 +369,15 @@ function openDetail(code) {
   detailCode.value = code
   detailOpen.value = true
 }
+watch(
+  () => props.initialSkill,
+  (code) => {
+    if (!code || !fullLibrary.value.some(([, rows]) => rows.some((row) => row.code === code))) return
+    if (!schoolGroups.value.some(([, rows]) => rows.some((row) => row.code === code))) showAll.value = true
+    openDetail(code)
+  },
+  { immediate: true },
+)
 
 async function save() {
   if (!props.saveCombatSlots || saving.value) return
@@ -402,6 +433,11 @@ async function learn(code) {
 .cs-equipped {
   justify-items: center;
   text-align: center;
+}
+.cs-filter {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
 }
 .cs-area-head,
 .cs-footer,
@@ -560,6 +596,13 @@ async function learn(code) {
 }
 .cs-trigger input {
   width: 4em;
+}
+.book-source {
+  display: block;
+  white-space: normal;
+  text-align: start;
+  margin-top: 6px;
+  line-height: 1.55;
 }
 .cs-detail-head {
   display: flex;

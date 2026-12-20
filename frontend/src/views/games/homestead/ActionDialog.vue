@@ -3,19 +3,21 @@
     v-model="open"
     :title="title"
     class="hs-action-dialog"
-    width="min(420px, calc(100vw - 24px))"
+    :class="{ 'hs-order-sheet': sheet }"
+    :width="sheet ? 'min(490px, calc(100vw - 20px))' : 'min(420px, calc(100vw - 24px))'"
     append-to="#homestead-action-layer"
     align-center
     destroy-on-close
     :lock-scroll="false"
   >
+    <template v-if="$slots.header" #header="slotProps"><slot name="header" v-bind="slotProps" /></template>
     <slot />
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
   </el-dialog>
 </template>
 
 <script setup>
-defineProps({ title: { type: String, required: true } })
+defineProps({ sheet: Boolean, title: { type: String, required: true } })
 const open = defineModel({ type: Boolean, default: false })
 </script>
 
@@ -37,13 +39,18 @@ const open = defineModel({ type: Boolean, default: false })
   padding: 6px;
   box-sizing: border-box;
 }
+/* 站点弹窗统一覆盖了内边距，工作单要给关闭键留出独立的位置。 */
 .hs-action-dialog.el-dialog > .el-dialog__header {
   min-height: 44px;
-  padding: 12px 48px 10px 18px;
+  padding: 12px 48px 10px 18px !important;
   margin: 0;
   background: var(--hs-grain), var(--hs-wood);
   border-radius: 13px 13px 0 0;
   border-bottom: 1px solid var(--hs-line);
+}
+.hs-action-dialog.el-dialog > .el-dialog__header .el-dialog__headerbtn {
+  top: 10px !important;
+  right: 8px !important;
 }
 .hs-action-dialog .el-dialog__title {
   color: var(--hs-wood-ink);
@@ -56,11 +63,11 @@ const open = defineModel({ type: Boolean, default: false })
   max-height: calc(100dvh - 150px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 14px 18px;
+  padding: 14px 18px !important;
   color: var(--color-text);
 }
 .hs-action-dialog.el-dialog > .el-dialog__footer {
-  padding: 0 18px 14px;
+  padding: 0 18px 14px !important;
   border: 0;
   background: transparent;
 }
@@ -112,13 +119,63 @@ const open = defineModel({ type: Boolean, default: false })
 @media (max-height: 480px) {
   .hs-action-dialog.el-dialog > .el-dialog__header {
     min-height: 36px;
-    padding-block: 7px;
+    padding-block: 7px !important;
+  }
+  .hs-action-dialog.el-dialog > .el-dialog__header .el-dialog__headerbtn {
+    top: 4px !important;
   }
   .hs-shell .el-overlay-dialog .hs-action-dialog > .el-dialog__body {
-    padding-block: 8px;
+    padding-block: 8px !important;
   }
   .hs-action-dialog.el-dialog > .el-dialog__footer {
-    padding-bottom: 8px;
+    padding-bottom: 8px !important;
+  }
+}
+.hs-shell .el-overlay-dialog .hs-action-dialog.hs-order-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  --gs-accent: var(--color-brand);
+  border-radius: 18px;
+  box-shadow: 0 24px 70px -24px rgba(13, 40, 44, 0.34);
+}
+.hs-order-sheet.el-dialog > .el-dialog__header {
+  background: none;
+  padding: 18px 46px 8px 18px !important;
+  border-bottom: 0;
+  flex: none;
+}
+.hs-shell .el-overlay-dialog .hs-order-sheet.el-dialog > .el-dialog__body {
+  min-height: 0;
+  max-height: none;
+  padding: 10px 18px 12px !important;
+  overflow-anchor: none;
+}
+.hs-order-sheet.el-dialog > .el-dialog__footer {
+  padding: 12px 18px 16px !important;
+  border-top: 1px solid var(--color-border);
+  flex: none;
+}
+.hs-order-sheet.el-dialog > .el-dialog__footer > button.hs-card-go {
+  width: 100%;
+  min-height: 42px;
+}
+.hs-order-sheet.el-dialog > .el-dialog__footer button {
+  font-size: 14px;
+  min-height: 40px;
+  margin: 0;
+  white-space: normal;
+}
+@media (max-width: 440px), (max-height: 520px) {
+  .hs-order-sheet.el-dialog > .el-dialog__header {
+    padding: 12px 44px 5px 14px !important;
+  }
+  .hs-shell .el-overlay-dialog .hs-order-sheet.el-dialog > .el-dialog__body {
+    padding: 8px 14px 10px !important;
+  }
+  .hs-order-sheet.el-dialog > .el-dialog__footer {
+    padding: 10px 14px 12px !important;
   }
 }
 </style>

@@ -146,7 +146,24 @@ public final class HomesteadTrailBook {
         return true;
     }
 
-    /** 调用方在同一玩家事务中校验库存，扣料、发放图纸和谢礼。 */
+    public static int delivered(Map<String, Integer> progress) {
+        return ROUTES.stream().mapToInt(route -> progress.getOrDefault(PREFIX + route.skill(), 0)).sum();
+    }
+
+    /** 已交付但尚未学会的图样。与战斗判定共享章节、对手和图样的对应关系。 */
+    public static Map<String, List<String>> missingPatterns(Map<String, Integer> progress, java.util.Set<String> known) {
+        var result = new LinkedHashMap<String, List<String>>();
+        for (Route route : ROUTES) {
+            for (int i = 0; i < Math.min(progress.getOrDefault(PREFIX + route.skill(), 0), route.chapters().size()); i++) {
+                String pattern = "BP_TRAIL_" + route.skill() + "_" + PARTS.get(i);
+                if (!known.contains(pattern))
+                    result.computeIfAbsent(route.chapters().get(i).monster(), key -> new ArrayList<>()).add(pattern);
+            }
+        }
+        return result;
+    }
+
+    /** 调用方在同一玩家事务中扣料、发放谢礼并判定图纸。 */
     public static Prize claim(Map<String, Integer> progress, String skill, int stage) {
         Route route = ROUTES.stream().filter(row -> row.skill().equals(skill)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("没有这条巡山路线"));

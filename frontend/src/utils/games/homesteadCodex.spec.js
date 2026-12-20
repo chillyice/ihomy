@@ -27,6 +27,15 @@ const state = {
 }
 
 describe('homestead codex entries', () => {
+  it('同名改版装备只展示当前版本，仍持有的旧件单独保留', () => {
+    const equipment = [
+      { code: 'TIDE', name: '潮汐护符', source: 'DROP' },
+      { code: 'R_TIDE', name: '潮汐护符', source: 'CRAFT', blueprintSource: 'REWARD:TIDE' },
+      { code: 'UNIQUE', source: 'DROP' },
+    ]
+    expect(codexEntries({ equipment }, {}).map((x) => x.code)).toEqual(['R_TIDE', 'UNIQUE'])
+    expect(codexEntries({ equipment }, { gear: [{ code: 'TIDE' }] })[0]).toMatchObject({ code: 'TIDE', oldReward: true, qty: 1 })
+  })
   it('merges items, tools and equipment with owned state', () => {
     const rows = codexEntries(content, state)
     expect(rows.map((row) => row.key)).toEqual([

@@ -63,7 +63,13 @@
             </button>
           </div>
           <RiverCargo v-bind="manifest" :label="t('bonus')" :items="route.reward" />
-          <RiverCargo v-bind="supplies" :label="t('cost')" :items="departureCost" :inventory="inventory" />
+          <RiverCargo
+            :item-name="itemName"
+            @inspect="prepare($event, departureCost)"
+            :label="t('cost')"
+            :items="departureCost"
+            :inventory="inventory"
+          />
         </div>
         <div class="bill boarding">
           <label>
@@ -130,7 +136,13 @@
             </span>
             <span v-if="choice.page" class="page-hint">{{ pageHint(choice.page) }}</span>
           </button>
-          <RiverCargo v-bind="supplies" :items="choice.cost" :label="!affords(choice.cost) ? t('source') : ''" :inventory="inventory" />
+          <RiverCargo
+            :item-name="itemName"
+            @inspect="prepare($event, choice.cost)"
+            :items="choice.cost"
+            :label="!affords(choice.cost) ? t('source') : ''"
+            :inventory="inventory"
+          />
         </article>
       </div>
       <section class="hold">
@@ -196,6 +208,7 @@ import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import RiverCargo from './RiverCargo.vue'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import messages from './riverVoyageMessages'
 
 const props = defineProps({
@@ -207,10 +220,13 @@ const props = defineProps({
   initialCrew: String,
   initialOrder: Boolean,
 })
-const emit = defineEmits(['act', 'inspect', 'chain', 'remember', 'quay'])
+const emit = defineEmits(['act', 'inspect', 'supply', 'remember', 'quay'])
 const { locale, t } = useI18n({ useScope: 'local', messages })
 const art = { REEDS: 'ZONE_FARM_T9', KILN: 'ZONE_FISHING_T6', STARS: 'ZONE_FISHING_T9' }
-const supplies = computed(() => ({ itemName: props.itemName, onInspect: (code) => emit('chain', code) }))
+function prepare(item, cost) {
+  const focus = { tab: 'voyage', route: route.value.code, crew: crewCode.value, order: ordered.value }
+  emit('supply', item, supplyGoal('RIVER', nameOf(route.value), cost, focus))
+}
 const manifest = computed(() => ({ itemName: props.itemName, onInspect: (code) => emit('inspect', code) }))
 const nameOf = (entry) => pickName(entry, locale.value)
 const textOf = (entry, field) => nameOf({ name: entry[field], nameEn: entry[field + 'En'] })

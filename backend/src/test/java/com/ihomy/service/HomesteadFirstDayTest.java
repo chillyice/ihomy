@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 
 /** 只模拟数据库与时钟。从首次建号到首胜、修船坞和巡山图样制作，全程使用内容表配方和正常结算。 */
 class HomesteadFirstDayTest {
-    private static final long USER = 7L;
+    private static final long USER = 119L;
     private static final long FAMILY = 1L;
     private final ObjectMapper json = new ObjectMapper();
     private final HomesteadPlayerMapper players = mock(HomesteadPlayerMapper.class);
@@ -99,7 +99,7 @@ class HomesteadFirstDayTest {
             equipment.add(row);
             return 1;
         });
-        // 战利品走批量入包，下一次读档要从仓库取回兔毛与首胜秘籍。
+        // 战利品走批量入包，下一次读档要从仓库取回兔毛与掉落秘籍。
         when(items.addDungeonLoot(eq(USER), anyMap(), anyLong())).thenAnswer(call -> {
             Map<String, Long> loot = call.getArgument(1);
             loot.forEach((code, amount) -> {
@@ -112,6 +112,22 @@ class HomesteadFirstDayTest {
             return loot.size();
         });
         service.state(USER, FAMILY);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void catalogShowsOnlyEligibleDungeonPatternPoolsAndUsesOriginalRewardTiers() {
+        var rates = (Map<String, Object>) service.contentView().get("findRates");
+        var clear = (Map<String, Map<String, Integer>>) rates.get("clear");
+        assertFalse(clear.containsKey("HUNT_1"));
+        assertFalse(clear.containsKey("HUNT_1_DEEP"));
+        assertEquals(15_000, clear.get("HUNT_4").get("NORMAL"));
+        assertEquals(21_000, clear.get("HUNT_4").get("HARD"));
+        assertEquals(40_000, clear.get("HUNT_7_DEEP").get("NIGHTMARE"));
+        var book = (List<Map<String, Object>>) service.blueprints(USER, FAMILY).get("blueprints");
+        var tide = book.stream().filter(row -> "REWARD:TIDE_AMULET".equals(row.get("source"))).findFirst().orElseThrow();
+        assertEquals(9, tide.get("rewardTier"));
+        assertEquals(0, ((Map<?, ?>) service.state(USER, FAMILY).get("campaign")).get("foldProgress"));
     }
 
     @Test
@@ -154,6 +170,8 @@ class HomesteadFirstDayTest {
             assertEquals(0L, ((Map<?, ?>) sale.get("bonus")).get("sellCarryBp"));
             long paid = player.getCoins() - before;
             assertTrue(paid == 24 || paid == 25);
+            assertEquals(paid, sale.get("saleCoins"));
+            assertFalse(sale.containsKey("workCoins"));
             assertEquals(paid - 24, sale.getOrDefault("saleExtra", 0L));
             before = player.getCoins();
         }
@@ -218,12 +236,12 @@ class HomesteadFirstDayTest {
         work("P2_FOOD_T1_FINISH_1", 1);
         assertTrue(count("P2_FOOD_T1_1") >= 3);
 
-        // 木料场仍在建设，首战无需门票或食盒。首胜后有可读的招式书。
+        // 固定测试存档的前两轮分别覆盖未命中和命中，首胜与交料都不保证掉落。
         long before = player.getCoins();
         service.challenge(USER, FAMILY, "HUNT_1", "HUNT_RABBIT", 0L, "NORMAL", 0, null);
         assertEquals(before, player.getCoins());
         assertEquals(1L, player.getTotalWins());
-        assertTrue(count("BOOK_COMMON_STRIKE") >= 1);
+        assertEquals(0, count("BOOK_COMMON_STRIKE"));
 
         // 船坞第一期需十二根原木和四根松枝，回赠四根原木，正好可用于交信。
         if (count("SMALL_TIMBER") < 12) work("G2_WOOD_T1_MAIN", (int) Math.ceil((12 - count("SMALL_TIMBER")) / 4.0));
@@ -236,7 +254,19 @@ class HomesteadFirstDayTest {
         var claim = service.visitTrail(USER, FAMILY, new HomesteadTrailDTO((Integer) trail.get("version"),
                 "TRAIL_CLAIM", "WOOD", 1), null);
         assertNotNull(claim.get("trailReceipt"));
+        assertNull(((com.ihomy.homestead.core.HomesteadTrailBook.Prize) claim.get("trailReceipt")).blueprint());
+        assertEquals(1, claim.get("trailDelivered"));
+        var campaign = (Map<?, ?>) claim.get("campaign");
+        assertEquals(List.of("BP_TRAIL_WOOD_A"), ((Map<?, ?>) campaign.get("trailPatterns")).get("HUNT_RABBIT"));
+        long timber = count("SMALL_TIMBER");
+        var retry = service.challenge(USER, FAMILY, "HUNT_1", "HUNT_RABBIT", 1L, "NORMAL", 0, null);
         assertTrue(player.getCraftBlueprints().contains("BP_TRAIL_WOOD_A"));
+        assertEquals(1L, count("BOOK_COMMON_STRIKE"));
+        assertEquals(timber, count("SMALL_TIMBER"));
+        assertTrue(((Map<?, ?>) ((Map<?, ?>) retry.get("campaign")).get("trailPatterns")).isEmpty());
+        assertEquals(retry.get("battleReport"),
+                service.challenge(USER, FAMILY, "HUNT_1", "HUNT_RABBIT", 1L, "NORMAL", 0, null).get("battleReport"));
+        assertEquals(1L, count("BOOK_COMMON_STRIKE"));
         service.learnCombatSkill(USER, FAMILY, "COMMON_STRIKE", null);
         service.saveCombatSlots(USER, FAMILY, null, List.of("COMMON_STRIKE"), null);
         // 用第一章送的出行用品，单采一轮亚麻，卖桑枝筹齐 15 铜板。

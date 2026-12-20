@@ -96,7 +96,7 @@ class HomesteadQuestFlowTest {
         assertTrue(first.wild().meal() && first.wild().scout());
         assertEquals(2, first.wild().links());
         assertEquals(1L, report.loot().get("WILD_DROP_0"));
-        assertTrue(report.blueprints().contains("BP_WILD_GEAR_0"));
+        assertFalse(report.blueprints().contains("BP_WILD_GEAR_0"));
         assertFalse(report.blueprints().contains("BP_WILD_GEAR_1"));
         assertTrue(saved.getUpgrades().contains("\"WILD_FOOD_GALE\":2"));
         var replay = service.visitWild(USER, 1L, fight, null);
@@ -165,11 +165,11 @@ class HomesteadQuestFlowTest {
         assertEquals(report, replay.get("battleReport"));
         var claim = new HomesteadTrailDTO((int) replay.get("trailRevision"), "TRAIL_CLAIM", "WOOD", 1);
         var paid = service.visitTrail(USER, 1L, claim, null);
-        assertEquals("BP_TRAIL_WOOD_A", ((HomesteadTrailBook.Prize) paid.get("trailReceipt")).blueprint());
+        assertNull(((HomesteadTrailBook.Prize) paid.get("trailReceipt")).blueprint());
         assertEquals(3L, items.get(2).getQty());
         assertFalse(service.visitTrail(USER, 1L, claim, null).containsKey("trailReceipt"));
         var learned = (java.util.Set<?>) service.blueprints(USER, 1L).get("learned");
-        assertTrue(learned.contains("BP_TRAIL_WOOD_A"));
+        assertFalse(learned.contains("BP_TRAIL_WOOD_A"));
         assertFalse(learned.contains("BP_TRAIL_WOOD_B"));
         assertFalse(learned.contains("BP_TRAIL_STONE_A"));
         var test = new HomesteadTrailDTO((int) paid.get("trailRevision"), "TRAIL_STUDY", "WOOD", 1);

@@ -369,6 +369,10 @@ class HomesteadBonusTest {
         assertEquals(780, crowned.get(2).stats().get("ATK_MELEE"), "加冕后属性 ×1.5");
         int[] stats = HomesteadBonus.combatStats(CONTENT, worn, java.util.Set.of("VANGUARD"));
         assertTrue(stats[CombatStat.ATK_MELEE.ordinal()] >= 780, "套装属性要折进穿戴合计");
+        var crowns = java.util.Set.of("VANGUARD");
+        assertEquals(stats[CombatStat.ATK_MELEE.ordinal()], HomesteadBonus.statsOf(CONTENT, worn, crowns).get("ATK_MELEE"));
+        assertEquals(CombatStat.powerOf(stats), HomesteadBonus.powerOf(CONTENT, worn, crowns));
+        assertTrue(HomesteadBonus.powerOf(CONTENT, worn, crowns) > HomesteadBonus.powerOf(CONTENT, worn));
         assertEquals(9, HomesteadConst.CROWN_SET_PIECES);
     }
 

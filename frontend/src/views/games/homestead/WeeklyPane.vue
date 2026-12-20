@@ -1,9 +1,10 @@
 <template>
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.weekly.title') }}</span>
-  </h2>
+  <header class="hs-pane-title">
+    <h2>{{ $t('games.homestead.weekly.title') }}</h2>
+    <span>{{ $t('games.homestead.growth.summary', { done, ready, total: rows.length }) }}</span>
+  </header>
   <p class="hs-tool-desc hs-pane-hint">
-    {{ $t('games.homestead.weekly.intro', { week: weekly.weekKey, time: resetText, crystal: weekly.crystal }) }}
+    {{ $t('games.homestead.growth.reset', { week: weekly.weekKey, time: resetText }) }}
   </p>
   <div class="hs-yard-grid">
     <article v-for="row in rows" :key="row.skill" class="hs-tool" :class="{ 'is-maxed': row.claimed }">
@@ -15,18 +16,34 @@
         <i class="hs-progress-fill" :style="{ width: percent(row) + '%' }" />
       </div>
       <p class="hs-tool-desc">
-        {{ $t('games.homestead.weekly.reward', { xp: row.xp, crystal: weekly.crystal }) }}
+        {{
+          row.xp
+            ? $t('games.homestead.weekly.reward', { xp: Number(row.xp).toLocaleString(), crystal: weekly.crystal })
+            : $t('games.homestead.growth.bonusOnly', { n: weekly.crystal })
+        }}
         <template v-if="row.item"> · {{ itemName(row.item) }} ×1</template>
       </p>
       <div class="hs-tool-foot">
         <span class="hs-tool-cost">{{ statusText(row) }}</span>
         <button
+          v-if="!row.claimed && row.progress >= row.target"
           type="button"
           class="hs-mini is-main"
-          :disabled="busy || row.claimed || row.progress < row.target"
+          :disabled="busy"
+          :aria-label="skillName(row.skill) + ' · ' + $t('games.homestead.weekly.claim')"
           @click="$emit('claim', row)"
         >
-          {{ row.claimed ? $t('games.homestead.weekly.claimed') : $t('games.homestead.weekly.claim') }}
+          {{ $t('games.homestead.weekly.claim') }}
+        </button>
+        <button
+          v-else-if="!row.claimed"
+          type="button"
+          class="hs-mini"
+          :disabled="busy"
+          @click="$emit('go', row)"
+          :aria-label="skillName(row.skill) + ' · ' + $t('games.homestead.growth.doWeekly')"
+        >
+          {{ $t('games.homestead.growth.doWeekly') }} ↗
         </button>
       </div>
     </article>
@@ -34,11 +51,11 @@
 </template>
 
 <script setup>
-// 周常页:19 门技能各一行,本周做完目标即可领经验 + 任务水晶(采集/加工再带一件稀有引子)。
+// 周常页:只列现役技能，本周做完目标即可领经验 + 任务水晶(采集/加工再带一件稀有引子)。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineEmits(['claim'])
+defineEmits(['claim', 'go'])
 const props = defineProps({
   weekly: { type: Object, required: true },
   resetText: { type: String, default: '' },
@@ -47,7 +64,10 @@ const props = defineProps({
   itemName: { type: Function, required: true },
 })
 const { t } = useI18n()
-const rows = computed(() => props.weekly?.rows || [])
+const rank = (row) => (row.claimed ? 3 : row.progress >= row.target ? 0 : row.progress > 0 ? 1 : 2)
+const rows = computed(() => [...(props.weekly?.rows || [])].sort((a, b) => rank(a) - rank(b)))
+const ready = computed(() => rows.value.filter((row) => rank(row) === 0).length)
+const done = computed(() => rows.value.filter((row) => row.claimed).length)
 const percent = (row) => {
   const target = Math.max(1, Number(row.target) || 1)
   return Math.min(100, Math.max(0, ((Number(row.progress) || 0) * 100) / target))
@@ -60,6 +80,22 @@ function statusText(row) {
 </script>
 
 <style scoped>
+.hs-pane-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hs-pane-title h2 {
+  margin: 0;
+  font: inherit;
+}
+.hs-pane-title span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gs-accent);
+}
 .hs-pane-hint {
   margin-bottom: 12px;
 }

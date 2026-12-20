@@ -8,14 +8,16 @@
     @update:model-value="$emit('dismiss')"
   >
     <template v-if="guide">
+      <button v-if="canBack" type="button" class="hs-mini" @click="$emit('back')">
+        ← {{ $t('games.homestead.materialsPlan.prevGuide') }}
+      </button>
       <p class="hs-guide-head">
         <span class="hs-guide-icon" aria-hidden="true">
-          <GearIcon v-if="guide.category === 'TOOL' || gearArt.has(guide.code)" :code="guide.code" :fallback="guide.icon" />
+          <GearIcon v-if="guide.category === 'TOOL' || gearArtwork(guide.code)" :code="guide.code" :fallback="guide.icon" />
           <MaterialIcon v-else-if="itemArt(guide.code)" :code="guide.code" />
           <span v-else class="hs-guide-glyph">{{ guide.icon }}</span>
         </span>
         <span class="hs-guide-kind">{{ $t('games.homestead.category.' + guide.category) }}</span>
-        <span v-if="guide.nameEn" class="hs-guide-en">{{ guide.nameEn }}</span>
         <span v-if="guide.owned" class="hs-guide-owned">{{ guide.owned }}</span>
       </p>
       <ToolGallery v-if="guide.category === 'TOOL'" :code="guide.code" />
@@ -32,39 +34,33 @@
           <li v-for="line in guide.stats" :key="line">{{ line }}</li>
         </ul>
       </template>
-      <template v-if="guide.sources.length">
-        <h3 class="hs-guide-title">{{ $t('games.homestead.guide.sources') }}</h3>
-        <ul class="hs-guide-list">
-          <li v-for="line in guide.sources" :key="line.text">
-            <button
-              v-if="line.target"
-              type="button"
-              class="hs-guide-link"
-              :title="$t('games.homestead.guide.jumpHint')"
-              @click="$emit('jump', line.target)"
-            >
-              {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
-            </button>
-            <span v-else>{{ line.text }}</span>
-          </li>
-        </ul>
-      </template>
-      <template v-if="guide.uses.length">
-        <h3 class="hs-guide-title">{{ $t('games.homestead.guide.uses') }}</h3>
-        <ul class="hs-guide-list">
-          <li v-for="line in guide.uses" :key="line.text">
-            <button
-              v-if="line.target"
-              type="button"
-              class="hs-guide-link"
-              :title="$t('games.homestead.guide.jumpHint')"
-              @click="$emit('jump', line.target)"
-            >
-              {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
-            </button>
-            <span v-else>{{ line.text }}</span>
-          </li>
-        </ul>
+      <template v-for="group in ['sources', 'uses']" :key="group">
+        <template v-if="guide[group].length">
+          <h3 class="hs-guide-title">{{ $t('games.homestead.guide.' + group) }}</h3>
+          <ul class="hs-guide-list">
+            <li v-for="line in expanded[group] ? guide[group] : guide[group].slice(0, 4)" :key="line.text">
+              <button
+                v-if="line.target"
+                type="button"
+                class="hs-guide-link"
+                :title="$t('games.homestead.guide.jumpHint')"
+                @click="$emit('jump', line.target)"
+              >
+                {{ line.text }}<span class="hs-guide-arrow" aria-hidden="true">›</span>
+              </button>
+              <span v-else>{{ line.text }}</span>
+            </li>
+          </ul>
+          <button
+            v-if="guide[group].length > 4"
+            type="button"
+            class="hs-mini"
+            :aria-expanded="!!expanded[group]"
+            @click="expanded[group] = !expanded[group]"
+          >
+            {{ expanded[group] ? $t('games.homestead.codex.less') : $t('games.homestead.codex.more', { n: guide[group].length - 4 }) }}
+          </button>
+        </template>
       </template>
       <template v-if="guide.related?.length">
         <h3 class="hs-guide-title">{{ $t('games.homestead.guide.related') }}</h3>
@@ -87,14 +83,22 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
 import GearIcon from './GearIcon.vue'
 import MaterialIcon from './MaterialIcon.vue'
-import { gearArt } from './gearArt'
+import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'
 import ToolGallery from './ToolGallery.vue'
 
-defineProps({ guide: Object, hasChain: Boolean })
-defineEmits(['dismiss', 'jump', 'inspect', 'chain'])
+const props = defineProps({ guide: Object, hasChain: Boolean, canBack: Boolean })
+const expanded = ref({})
+watch(
+  () => props.guide?.code,
+  () => {
+    expanded.value = {}
+  },
+)
+defineEmits(['dismiss', 'jump', 'inspect', 'chain', 'back'])
 </script>
 
 <style>
@@ -149,10 +153,6 @@ defineEmits(['dismiss', 'jump', 'inspect', 'chain'])
   border-radius: 999px;
   font-size: 12px;
   color: var(--color-text-secondary);
-}
-.hs-guide-en {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
 }
 .hs-guide-owned {
   margin-left: auto;

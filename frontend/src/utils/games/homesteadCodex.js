@@ -53,9 +53,14 @@ export function codexEntries(content, state) {
       price: 0,
     })
   }
+  // 曾经直接掉落、现在改由图样制作的同名装备，只有旧件仍在背包时才额外列出。
+  const replaced = new Set((content?.equipment || []).map((def) => def.blueprintSource).filter(Boolean))
   for (const def of content?.equipment || []) {
     const qty = ownedByGear[def.code] || 0
+    const oldReward = def.source === 'DROP' && replaced.has('REWARD:' + def.code)
+    if (oldReward && !qty) continue
     entries.push({
+      oldReward,
       key: 'GEAR:' + def.code,
       code: def.code,
       kind: 'GEAR',

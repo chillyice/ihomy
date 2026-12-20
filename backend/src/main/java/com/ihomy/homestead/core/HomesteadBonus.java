@@ -39,10 +39,10 @@ public final class HomesteadBonus {
     private HomesteadBonus() {
     }
 
-    /** 卖价加成不足一铜板的部分以万分之一铜板保存，换物品、换加成或分批卖都不丢。 */
+    /** coins 为整笔保底，carryBp 为额外一铜板的概率，旧存档余数并入首笔。 */
     public record SaleQuote(long coins, long carryBp) {}
 
-    /** 普通直售整笔只掷一次，旧余数随首笔兑现。 */
+    /** 由调用方提供实际成交的独立掷点，预览不消耗随机数。 */
     public static long directCoins(SaleQuote quote, int drawBp) {
         return quote.coins() + (drawBp < quote.carryBp() ? 1 : 0);
     }
@@ -362,7 +362,11 @@ public final class HomesteadBonus {
 
     /** 穿戴属性合计(面板展示用,含套装) */
     public static Map<String, Integer> statsOf(HomesteadContent content, List<WornGear> worn) {
-        int[] stats = combatStats(content, worn);
+        return statsOf(content, worn, java.util.Set.of());
+    }
+
+    public static Map<String, Integer> statsOf(HomesteadContent content, List<WornGear> worn, java.util.Set<String> crowns) {
+        int[] stats = combatStats(content, worn, crowns);
         Map<String, Integer> out = new LinkedHashMap<>();
         for (CombatStat stat : CombatStat.values()) {
             int value = stats[stat.ordinal()];
@@ -528,7 +532,7 @@ public final class HomesteadBonus {
                 ? (action != null && action.battle() != null ? EffectKind.TARGET_COMBAT : EffectKind.TARGET_ALL)
                 : skill.kind();
         return resolveInternal(content, skillCode, kind, HomesteadCrafting.workTarget(action),
-                tool, toolTier, toolEnhance, worn, buildingLevels, crownedSets);
+                tool, toolTier, toolEnhance, worn, buildingLevels, setSteps(content, worn, crownedSets));
     }
 
     /**
@@ -554,12 +558,39 @@ public final class HomesteadBonus {
             return NONE;
         }
         return resolveInternal(content, skill.code(), skill.kind(), null, tool, toolTier, toolEnhance,
-                worn, buildingLevels, crownedSets);
+                worn, buildingLevels, setSteps(content, worn, crownedSets));
+    }
+
+    /** 单件与套装分开归因。两只戒指可能同蓝本，同名来源合并，最终按整套加成的顺序封顶。 */
+    public static Map<String, Bonus> gearSources(HomesteadContent content, ActionDef action, SkillDef skill,
+                                                List<WornGear> worn, java.util.Set<String> crowns) {
+        var result = new java.util.LinkedHashMap<String, Bonus>();
+        var bySet = new java.util.LinkedHashMap<String, List<WornGear>>();
+        String code = skill == null ? null : skill.code();
+        String kind = skill != null ? skill.kind()
+                : action != null && action.battle() != null ? EffectKind.TARGET_COMBAT : EffectKind.TARGET_ALL;
+        String stage = HomesteadCrafting.workTarget(action);
+        for (var piece : worn) {
+            var def = content.gear(piece.code());
+            if (def == null) continue;
+            var bonus = resolveInternal(content, code, kind, stage, null, 0, 0, List.of(piece), Map.of(), List.of());
+            if (!NONE.equals(bonus)) result.merge("GEAR/" + piece.code(), bonus, Bonus::plus);
+            if (def.set() != null && !def.set().isBlank()) {
+                bySet.computeIfAbsent(def.set(), k -> new java.util.ArrayList<>()).add(piece);
+            }
+        }
+        bySet.forEach((set, pieces) -> {
+            var steps = setSteps(content, pieces, crowns);
+            if (steps.isEmpty()) return;
+            var bonus = resolveInternal(content, code, kind, stage, null, 0, 0, List.of(), Map.of(), steps);
+            if (!NONE.equals(bonus)) result.put("SET/" + set, bonus);
+        });
+        return result;
     }
 
     private static Bonus resolveInternal(HomesteadContent content, String skillCode, String kind, String stage, ToolDef tool,
                                          int toolTier, int toolEnhance, List<WornGear> worn,
-                                         Map<String, Integer> buildingLevels, java.util.Set<String> crownedSets) {
+                                         Map<String, Integer> buildingLevels, List<GearSetDef.SetStep> activeSets) {
         int speed = 0;
         int xp = 0;
         int yield = 0;
@@ -677,7 +708,7 @@ public final class HomesteadBonus {
         }
 
         // 3) 套装:按穿齐件数折进,吃多档(加冕套用 3/6/9 档、效果 ×1.5)
-        for (GearSetDef.SetStep step : setSteps(content, worn, crownedSets)) {
+        for (GearSetDef.SetStep step : activeSets) {
             for (EquipmentDef.EffectDef effect : step.effects()) {
                 if (!matches(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
                     continue;
@@ -915,7 +946,11 @@ public final class HomesteadBonus {
      * 探险判定与副本站力门槛统一读这里,与面板显示同口径。
      */
     public static int powerOf(HomesteadContent content, List<WornGear> worn) {
-        return CombatStat.powerOf(combatStats(content, worn));
+        return powerOf(content, worn, java.util.Set.of());
+    }
+
+    public static int powerOf(HomesteadContent content, List<WornGear> worn, java.util.Set<String> crowns) {
+        return CombatStat.powerOf(combatStats(content, worn, crowns));
     }
 
     /** 一件实例的战力(品质/强化/洗练/词缀已折进去);无战斗属性的蓝本(行囊/任务孤品)返回 0 */
@@ -1003,6 +1038,17 @@ public final class HomesteadBonus {
 
     public static int multiplierOf(HomesteadContent content, EquipmentDef gear, WornGear worn) {
         return content.enhance().multiplierBp(gear.slot(), worn.enhance(), worn.legacyEnhance());
+    }
+
+    /** 单件详情沿用结算的品质和实际强化倍率，词缀、工艺与宝石由各自的栏位显示。 */
+    public static List<EquipmentDef.EffectDef> instanceEffects(HomesteadContent content, WornGear piece) {
+        EquipmentDef def = content.gear(piece.code());
+        if (def == null || def.effects().isEmpty()) return List.of();
+        int quality = qualityBp(content, piece.quality());
+        int multiplier = multiplierOf(content, def, piece);
+        return def.effects().stream().map(effect -> new EquipmentDef.EffectDef(
+                effect.kind(), effect.target(), scaled(effect.bp(), quality, multiplier),
+                scaled(effect.hours(), quality, multiplier))).toList();
     }
 
     /**

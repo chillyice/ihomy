@@ -1,92 +1,116 @@
 <template>
-  <header class="hs-now">
+  <header class="hs-now trip-status" :class="{ 'is-trip': activeTrip }">
     <div class="hs-now-top">
-      <span class="hs-now-icon" aria-hidden="true">🧭</span>
+      <PlaceArt v-if="activeTrip" class="trip-art" :code="activeTrip.region" :size="34" />
+      <span v-else class="hs-now-icon" aria-hidden="true">🧭</span>
       <div class="hs-now-text">
-        <b class="hs-now-title">{{ $t('games.homestead.explore.title') }}</b>
+        <b class="hs-now-title">{{
+          activeTrip ? $t('games.homestead.explore.onTrip', { name: activeRegionName }) : $t('games.homestead.explore.title')
+        }}</b>
         <span class="hs-now-sub">
-          {{ $t('games.homestead.explore.quota', { used: expedition.used, limit: expedition.limit }) }} ·
-          {{ $t('games.homestead.explore.resetIn', { time: expResetText }) }}
+          <strong>{{ $t('games.homestead.gear.powerShort', { n: power }) }}</strong>
+          <template v-if="expedition.combatLevel != null">
+            · {{ $t('games.homestead.professions.combatLevel', { n: expedition.combatLevel }) }}</template
+          >
         </span>
       </div>
-      <span class="hs-exp-points">{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
+      <button type="button" class="hs-exp-points" :disabled="busy" :title="$t('games.homestead.explore.toShop')" @click="$emit('gotoShop')">
+        {{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }} · {{ $t('games.homestead.explore.exchange') }} ↗
+      </button>
     </div>
-    <p v-if="expedition.combatLevel != null" class="hs-now-sub">
-      <strong>{{ $t('games.homestead.professions.combatLevel', { n: expedition.combatLevel }) }}</strong>
-    </p>
+    <div class="trip-line">
+      <span class="hs-now-sub">
+        {{ $t('games.homestead.explore.quota', { used: expedition.used, limit: expedition.limit }) }} ·
+        {{ $t('games.homestead.explore.resetIn', { time: expResetText }) }}
+      </span>
+      <span v-if="activeTrip" class="trip-time">{{ $t('games.homestead.explore.returnIn', { time: tripRemaining }) }}</span>
+    </div>
+    <WorkProgress v-if="tripTimer" class="trip-progress" :timer="tripTimer" :label="activeRegionName" />
   </header>
-
-  <section v-if="activeTrip" class="hs-now is-trip">
-    <div class="hs-now-top">
-      <PlaceArt :code="activeTrip.region" :size="28" />
-      <div class="hs-now-text">
-        <b class="hs-now-title">{{ $t('games.homestead.explore.onTrip', { name: activeRegionName }) }}</b>
-        <span v-if="tripTimer" class="hs-now-sub">
-          {{ $t('games.homestead.explore.tripCost', { m: tripTimer.unit / 60000 }) }}
-        </span>
-      </div>
-    </div>
-    <WorkProgress v-if="tripTimer" :timer="tripTimer" :label="activeRegionName" />
-  </section>
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.regions') }}</span>
   </h2>
-  <p v-if="wildIndex?.length" class="hs-inspector">{{ $t('games.homestead.wildLink.note') }}</p>
   <div class="hs-region-grid">
-    <article v-for="row in regions" :key="row.code" class="hs-region" :class="{ 'is-blocked': !row.ok }">
-      <header class="hs-region-head">
-        <b class="explore-place-name"><PlaceArt :code="row.code" :size="28" />{{ row.name }}</b>
+    <button v-for="row in regionRows" :key="row.code" type="button" class="hs-region" aria-haspopup="dialog" @click="choose(row)">
+      <span class="hs-region-head">
+        <b><PlaceArt :code="row.code" :size="26" />{{ row.name }}</b>
         <span>{{ $t('games.homestead.explore.minutes', { n: row.minutes }) }}</span>
-      </header>
-      <p class="hs-region-line">
-        {{ $t('games.homestead.explore.requireLine', { skill: row.skillName, n: row.requireLevel }) }} ·
-        {{ $t('games.homestead.explore.powerFloor', { n: row.powerFloor }) }} ·
-        {{ $t('games.homestead.explore.expectScore', { n: row.expectScore }) }}
-      </p>
-      <p class="hs-region-line">{{ row.feeText }}</p>
-      <label v-if="row.fieldSupplies?.length" class="hs-region-line">
+      </span>
+      <span class="region-needs">
+        <span :class="{ 'is-short': !row.levelOk }">{{
+          $t('games.homestead.explore.requireLine', { skill: row.skillName, n: row.requireLevel })
+        }}</span>
+        <span :class="{ 'is-short': !row.powerOk }">{{ $t('games.homestead.gear.powerShort', { n: row.powerFloor }) }}</span>
+      </span>
+    </button>
+  </div>
+
+  <ActionDialog v-if="trip" v-model="open" :title="trip.name" sheet>
+    <template #header>
+      <div class="trip-title">
+        <PlaceArt :code="trip.code" :size="34" />
+        <b>{{ trip.name }}</b>
+        <span>{{ $t('games.homestead.explore.minutes', { n: trip.minutes }) }}</span>
+      </div>
+    </template>
+    <div class="trip">
+      <div class="trip-gates">
+        <button type="button" :class="{ 'is-short': !trip.levelOk }" @click="visit({ code: trip.skill })">
+          {{ $t('games.homestead.explore.skillCheck', { skill: trip.skillName, current: trip.level, n: trip.requireLevel }) }} ↗
+        </button>
+        <button type="button" :class="{ 'is-short': !trip.powerOk }" @click="visit({ code: 'GEAR' })">
+          {{ $t('games.homestead.explore.powerCheck', { current: power, n: trip.powerFloor }) }} ↗
+        </button>
+      </div>
+      <CraftCosts
+        :coins="trip.feeCoins"
+        :wallet="coins"
+        :materials="trip.supplies"
+        :inventory="inventory"
+        :item-name="itemName"
+        @inspect="$emit('supply', $event, origin())"
+      />
+      <label v-if="trip.fieldSupplies.length" class="trip-kit">
         {{ $t('games.homestead.explore.fieldKit') }}
-        <select :value="selectedKit(row)" :disabled="busy" @change="kits[row.code] = $event.target.value">
+        <select :value="selectedKit" :disabled="busy" @change="kits[trip.code] = $event.target.value">
           <option value="">{{ $t('games.homestead.explore.noFieldKit') }}</option>
-          <option v-for="kit in row.fieldSupplies" :key="kit.item" :value="kit.item">
+          <option v-for="kit in trip.fieldSupplies" :key="kit.item" :value="kit.item">
             {{ $t('games.homestead.explore.fieldChoice', { name: kit.name, qty: kit.qty, event: kit.event, n: kit.score }) }}
           </option>
         </select>
       </label>
-      <button v-if="scoutMap[row.code]" type="button" class="hs-mini" @click="$emit('wild', scoutMap[row.code].id)">
-        {{
-          $t('games.homestead.wildLink.scout', {
-            region: pickName(scoutMap[row.code], locale),
-            n: expedition?.scouts?.[scoutMap[row.code].id] || 0,
-          })
-        }}
-        ↗
-      </button>
-      <p class="hs-region-line">{{ $t('games.homestead.explore.gearHint', { q: row.qualityName, list: row.gearNames }) }}</p>
-      <div class="hs-region-events">
-        <span v-for="ev in row.events" :key="ev.key" class="hs-ev"> {{ ev.label }} {{ ev.difficulty }} </span>
+      <div class="trip-odds">
+        <b>{{ $t('games.homestead.explore.expectScore', { n: trip.expectScore }) }}</b>
+        <span v-if="trip.patternPpm">{{ $t('games.homestead.explore.gearHint', { n: trip.patternPpm / 10000 }) }}</span>
       </div>
-      <div class="hs-region-foot">
-        <span v-if="row.reason" class="hs-region-reason">{{ row.reason }}</span>
-        <button type="button" class="hs-mini is-main" :disabled="busy || !row.ok" @click="dispatch(row, selectedKit(row))">
-          {{ $t('games.homestead.explore.dispatch') }}
+      <div class="hs-region-events">
+        <span v-for="ev in trip.events" :key="ev.key" class="hs-ev">{{ ev.label }} {{ ev.difficulty }}</span>
+      </div>
+      <div v-if="scout" class="trip-scout">
+        <button type="button" class="hs-mini" @click="visit({ type: 'wild', map: scout.id })">
+          {{ $t('games.homestead.wildLink.scout', { region: pickName(scout, locale), n: expedition?.scouts?.[scout.id] || 0 }) }} ↗
+        </button>
+        <span>{{ $t('games.homestead.wildLink.note') }}</span>
+      </div>
+    </div>
+    <template #footer>
+      <div class="action-buttons">
+        <button
+          v-if="trip.missingSupply"
+          type="button"
+          class="hs-mini is-main"
+          :disabled="busy"
+          @click="$emit('supply', trip.missingSupply, origin())"
+        >
+          {{ $t('games.homestead.explore.prepare', { name: itemName(trip.missingSupply) }) }} ↗
+        </button>
+        <button v-else type="button" class="hs-mini is-main" :disabled="busy || !trip.ok" @click="depart">
+          {{ trip.reason || $t('games.homestead.explore.dispatch') }}
         </button>
       </div>
-    </article>
-  </div>
-
-  <h2 class="hs-pane-title">
-    <span>{{ $t('games.homestead.explore.shop') }}</span>
-  </h2>
-  <article class="hs-shop-item">
-    <div class="hs-craft-foot">
-      <span>{{ $t('games.homestead.explore.pointsNow', { n: compact(points) }) }}</span>
-      <button type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('gotoShop')">
-        {{ $t('games.homestead.explore.toShop') }}
-      </button>
-    </div>
-  </article>
+    </template>
+  </ActionDialog>
 
   <h2 class="hs-pane-title">
     <span>{{ $t('games.homestead.explore.history') }}</span>
@@ -96,30 +120,34 @@
     <button v-for="row in tripHistory" :key="row.id" type="button" class="hs-history-row" @click="openReport(row.report)">
       <span class="hs-history-name">{{ row.name }}</span>
       <span class="hs-history-meta">
-        {{ $t('games.homestead.explore.historyPassed', { p: row.passed, n: row.total }) }} · + {{ $t('games.homestead.points') }}
-        {{ row.points }}
+        {{ $t('games.homestead.explore.historyPassed', { p: row.passed, n: row.total }) }} ·
+        {{ $t('games.homestead.explore.reportPointGain', { n: row.points }) }}
       </span>
     </button>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead'
 import PlaceArt from './PlaceArt.vue'
 import WorkProgress from './WorkProgress.vue'
 
-const kits = reactive({})
-const selectedKit = (row) => (row.fieldSupplies?.some((kit) => kit.item === kits[row.code]) ? kits[row.code] : '')
+import ActionDialog from './ActionDialog.vue'
+import CraftCosts from './CraftCosts.vue'
 
-// 探险页:区域、手记历史;兑换所挪到集市,这里只留入口。
-defineEmits(['gotoShop', 'wild'])
+const emit = defineEmits(['gotoShop', 'supply', 'locate'])
 const { locale } = useI18n()
 const props = defineProps({
   initialRegion: String,
+  initialKit: String,
+  coins: Number,
+  inventory: Object,
+  itemName: Function,
   wildIndex: Array,
   tripTimer: Object,
+  tripRemaining: String,
   activeRegionName: null,
   activeTrip: null,
   busy: null,
@@ -128,24 +156,176 @@ const props = defineProps({
   expResetText: null,
   expedition: null,
   openReport: null,
-  pane: null,
   points: null,
   power: null,
   regionRows: null,
   tripHistory: null,
 })
-const scoutMap = computed(() => Object.fromEntries((props.wildIndex || []).flatMap((route) => route.areas.map((code) => [code, route]))))
-const regions = computed(() => {
-  const rows = props.regionRows || []
-  const selected = rows.find((row) => row.code === props.initialRegion)
-  return selected ? [selected, ...rows.filter((row) => row !== selected)] : rows
-})
+const area = ref(props.initialRegion)
+const open = ref(Boolean(area.value))
+const kits = reactive(props.initialRegion ? { [props.initialRegion]: props.initialKit || '' } : {})
+const trip = computed(() => props.regionRows?.find((row) => row.code === area.value))
+const scout = computed(() => props.wildIndex?.find((route) => route.areas.includes(area.value)))
+const selectedKit = computed(() => (trip.value?.fieldSupplies.some((kit) => kit.item === kits[area.value]) ? kits[area.value] : ''))
+function choose(row) {
+  area.value = row.code
+  open.value = true
+}
+function origin() {
+  return {
+    pane: 'EXPLORE',
+    name: trip.value.name,
+    focus: { area: area.value, kit: selectedKit.value },
+    inputs: trip.value.supplies,
+    runs: 1,
+  }
+}
+function visit(target) {
+  emit('locate', target, origin())
+}
+async function depart() {
+  const row = trip.value
+  if (row?.ok && (await props.dispatch(row, selectedKit.value)) && area.value === row.code) open.value = false
+}
 </script>
 
 <style scoped>
-.explore-place-name {
-  display: inline-flex;
+.trip-status {
+  position: relative;
+  overflow: hidden;
+}
+.trip-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 18px;
+}
+.trip-status .hs-now-sub {
+  white-space: normal;
+  overflow: visible;
+}
+@media (max-width: 350px) {
+  .trip-status .hs-now-icon,
+  .trip-status .trip-art {
+    display: none;
+  }
+}
+.trip-time {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gs-accent);
+}
+.hs-shell .trip-status .trip-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  margin: 0;
+}
+button.hs-exp-points {
+  cursor: pointer;
+  min-height: 34px;
+}
+@media (max-width: 680px) {
+  .hs-shell button.hs-region {
+    padding: 9px 8px 9px 14px;
+  }
+  .hs-region .hs-region-head,
+  .hs-region-head b {
+    gap: 4px;
+  }
+  .hs-region .hs-region-head > span {
+    font-size: 11px;
+  }
+}
+.hs-shell button.hs-region {
+  min-width: 0;
+  gap: 7px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-text);
+  text-align: left;
+}
+.hs-shell button.hs-region:hover,
+.trip-gates button:hover {
+  border-color: var(--gs-accent);
+}
+.hs-region .hs-region-head,
+.hs-region-head b,
+.trip-title,
+.trip-odds,
+.region-needs,
+.trip-scout {
+  display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+}
+.region-needs,
+.trip-odds {
+  justify-content: space-between;
+}
+.region-needs,
+.hs-region .hs-region-head > span,
+.trip-title span,
+.trip-odds span,
+.trip-scout span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.trip-title b {
+  color: var(--color-text);
+  font-size: 17px;
+}
+.trip,
+.trip-kit {
+  display: grid;
+  gap: 12px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.trip-gates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.trip-gates button,
+.trip-kit select {
+  min-width: 0;
+  min-height: 36px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--hs-line);
+  background: var(--hs-tone);
+  border-radius: 9px;
+  cursor: pointer;
+  padding: 5px;
+}
+.trip .is-short {
+  color: var(--color-danger);
+}
+.region-needs span:not(.is-short) {
+  color: var(--gs-accent);
+}
+.trip-kit {
+  min-width: 0;
+  gap: 5px;
+}
+.trip-kit select {
+  width: 100%;
+  background: var(--color-card);
+}
+.trip-odds {
+  padding-top: 10px;
+  border-top: 1px solid var(--hs-line);
+}
+.trip .hs-ev {
+  font-size: 12px;
+  line-height: 22px;
+}
+.trip-scout {
+  align-items: flex-start;
 }
 </style>

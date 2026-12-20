@@ -61,7 +61,7 @@
               </span>
               <span class="work-copy">
                 <strong>{{ job.name }}</strong>
-                <small>{{ job.badge }}</small>
+                <small :class="{ 'locked-level': job.level > job.currentLevel }">{{ job.badge }}</small>
               </span>
             </template>
           </ItemTiles>
@@ -69,106 +69,287 @@
       </div>
     </div>
 
-    <ActionDialog v-model="isOpen" :title="row?.name || ''">
-      <template v-if="row">
-        <div class="work-brief">
-          <p class="work-metrics">
-            <el-icon aria-hidden="true"><Timer /></el-icon>
-            {{ $t('games.homestead.actionMeta', { s: preview ? +(preview.perMs / 1000).toFixed(2) : row.per, xp: preview?.xp ?? row.xp }) }}
-          </p>
-          <small class="work-level">{{ $t('games.homestead.preparation.levels', { need: row.level, current: row.currentLevel }) }}</small>
-          <strong v-for="effect in row.productEffects" :key="effect" style="grid-column: 1/-1">{{ effect }}</strong>
-          <p v-if="row.tagText" class="work-state">{{ row.tagText }}</p>
-          <div v-if="!picker" class="work-fields">
-            <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
-            <label class="work-runs">
-              <span>{{ $t('games.homestead.queue.times') }}</span>
-              <input
-                :value="runTimes"
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                maxlength="4"
-                :placeholder="$t('games.homestead.queue.timesHint')"
-                @input="runTimes = digitsOnly($event.target.value)"
-              />
-            </label>
-          </div>
+    <ActionDialog v-model="isOpen" sheet :title="row?.name || ''">
+      <template #header="{ titleId }">
+        <WorkHeading
+          v-if="row"
+          :title-id="titleId"
+          :name="row.name"
+          :brief="row.brief"
+          :level="row.level"
+          :locked="row.level > row.currentLevel"
+        >
+          <PlaceArt v-if="row.zone || row.gatherAll" :code="row.zone ? row.code : 'ZONE_' + row.skill + '_T' + row.zoneTier" :size="42" />
+          <MaterialIcon v-else-if="itemArt(row.product?.code)" :code="row.product.code" />
+          <img v-else-if="skillArt[row.skill]" :src="skillArt[row.skill]" alt="" width="42" height="42" />
+          <el-icon v-else><Box /></el-icon>
+        </WorkHeading>
+      </template>
+      <p v-if="expired" role="status">{{ $t('games.homestead.queue.finished') }}</p>
+      <div v-else-if="row" class="work-sheet">
+        <div v-if="row.productEffects.length" class="work-effects">
+          <span>{{ $t('games.homestead.workCard.stats') }}</span>
+          <strong v-for="effect in row.productEffects" :key="effect">{{ effect }}</strong>
         </div>
-        <div class="work-res">
-          <section v-if="row.inputs.length" class="work-res-block">
-            <h3>{{ $t('games.homestead.preparation.consume') }}</h3>
+        <button v-if="returnWork" class="back-recipe" type="button" @click="$emit('back')">
+          ← {{ $t('games.homestead.materialsPlan.back', { item: returnWork }) }}
+        </button>
+        <section v-if="row.inputs.length" class="work-cost">
+          <div class="work-row-title">
+            <h3>{{ $t('games.homestead.workCard.cost') }}</h3>
+            <span v-if="plan">{{ $t('games.homestead.workCard.nowQty', { n: plan.available }) }}</span>
+            <span v-if="plan?.atTail != null && plan.atTail !== plan.available">{{
+              $t(editing ? 'games.homestead.queue.beforeCount' : 'games.homestead.workCard.afterQty', { n: plan.atTail })
+            }}</span>
+          </div>
+          <div class="work-materials">
             <button
-              v-for="need in row.inputs"
-              :key="'in:' + need.item"
               type="button"
-              class="work-res-row"
-              :class="{ 'is-short': need.have < need.qty }"
-              @click="$emit('inspect', need.item)"
+              v-for="need in plan?.bill || row.inputs"
+              :key="need.item"
+              :class="{ 'is-short': need.have < need.qty && (need.atTail ?? need.have) < need.qty }"
+              @click="inspectMaterial(need.item)"
             >
-              <span class="work-res-art" aria-hidden="true">
-                <MaterialIcon v-if="itemArt(need.item)" :code="need.item" />
-                <el-icon v-else><Box /></el-icon>
+              <span class="work-amount"
+                ><MaterialIcon v-if="itemArt(need.item)" :code="need.item" /><el-icon v-else><Box /></el-icon>
+                <b>×{{ fmtNumber(need.qty) }}</b>
               </span>
-              <span class="work-res-name">{{ need.name }}</span>
-              <b>{{ need.have }} / {{ need.qty }}</b>
+              <span class="cost-name">{{ need.name }}</span>
+              <span class="stock">
+                <template v-if="need.atTail != null && need.atTail !== need.have">
+                  {{ $t(editing ? 'games.homestead.queue.beforeStock' : 'games.homestead.workCard.tail', { n: fmtNumber(need.atTail) }) }}
+                  <small v-if="need.atTail < need.qty">{{
+                    $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.atTail) })
+                  }}</small>
+                </template>
+                <template v-else-if="need.have < need.qty">{{
+                  $t('games.homestead.workCard.below', { n: fmtNumber(need.qty - need.have) })
+                }}</template>
+                <template v-else>{{ $t('games.homestead.workCard.current', { n: fmtNumber(need.have) }) }}</template>
+              </span>
             </button>
-          </section>
-          <section v-if="gainRows.length" class="work-res-block">
-            <h3>{{ $t(row.gatherAll ? 'games.homestead.remake.oneOf' : 'games.homestead.preparation.gain') }}</h3>
+          </div>
+        </section>
+        <section class="work-yield">
+          <div class="work-row-title">
+            <h3>{{ $t('games.homestead.workCard.gain') }}</h3>
+            <span v-if="row.zone || row.gatherAll">{{ $t('games.homestead.workCard.oneOf') }}</span>
+            <span v-else-if="runTimesValue > 1">{{ $t('games.homestead.workCard.total', { n: fmtNumber(runTimesValue) }) }}</span>
+            <span v-else-if="row.maxed || preview?.maxed">{{ $t('games.homestead.workCard.per') }}</span>
+            <span v-if="!row.maxed && !preview?.maxed">{{ $t('games.homestead.workCard.perXp', { n: preview?.xp ?? row.xp }) }}</span>
+          </div>
+          <div class="work-yields">
             <button
               v-for="gain in gainRows"
               :key="gain.key"
               type="button"
-              class="work-res-row"
-              :class="{ 'is-rare': gain.rare }"
-              @click="$emit('inspect', gain.item)"
+              :class="{ chance: gain.rare }"
+              @click="inspectMaterial(gain.item)"
             >
-              <span class="work-res-art" aria-hidden="true">
-                <MaterialIcon v-if="itemArt(gain.item)" :code="gain.item" />
-                <el-icon v-else><Box /></el-icon>
-              </span>
-              <span class="work-res-name">{{ gain.name }}</span>
+              <MaterialIcon v-if="itemArt(gain.item)" :code="gain.item" /><el-icon v-else><Box /></el-icon>
+              <span>{{ gain.name }}</span>
               <b>{{ gain.value }}</b>
             </button>
-          </section>
+          </div>
+        </section>
+        <div v-if="existing" class="work-order">
+          <span>
+            {{ existing.current ? $t('games.homestead.queue.active') : $t('games.homestead.queue.waiting', { n: existing.index }) }}
+            ·
+            {{
+              existing.times
+                ? $t('games.homestead.queue.progress', existingProgress)
+                : $t('games.homestead.queue.foreverDone', { n: existing.done })
+            }}
+            <template v-if="existing.loadoutName"> · {{ existing.loadoutName }}</template>
+          </span>
+          <button type="button" class="hs-mini" @click="editing ? another() : edit(existing)">
+            {{ $t(editing ? 'games.homestead.queue.another' : 'games.homestead.queue.editExisting') }}
+          </button>
         </div>
-        <p v-if="preview" class="work-estimate">
-          {{
-            $t('games.homestead.preparation.rates', {
-              xp: preview.xpPerHour,
-              qty: preview.outputPerHour,
-              pct: (preview.saveBp || 0) / 100,
-            })
-          }}
+        <div v-if="!picker" class="work-fields" :class="{ 'is-existing': editing }">
+          <LoadoutSelect v-if="!editing" v-model="loadoutIndex" :loadouts="loadouts" />
+          <label class="work-runs">
+            <span>{{
+              $t(editing ? 'games.homestead.queue.remaining' : appendOnly ? 'games.homestead.queue.newRuns' : 'games.homestead.queue.times')
+            }}</span>
+            <input
+              :value="runTimes"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="4"
+              :placeholder="$t('games.homestead.queue.timesHint')"
+              @input="readRuns"
+            />
+          </label>
+          <small v-if="editing">{{ $t('games.homestead.queue.retain') }}</small>
+        </div>
+
+        <div v-if="!picker" class="work-timing">
+          <span
+            ><el-icon aria-hidden="true"><Timer /></el-icon>
+            {{ timeText || $t('games.homestead.workCard.cycle', { n: preview ? +(preview.perMs / 1000).toFixed(2) : row.per }) }}
+          </span>
+          <button
+            v-if="plan?.available && !editing && plan.atTail == null"
+            type="button"
+            :disabled="runTimesValue === Math.min(plan.available, 9999)"
+            @click="runTimes = String(Math.min(plan.available, 9999))"
+          >
+            {{ $t('games.homestead.workCard.max') }}
+          </button>
+          <button
+            v-else-if="plan?.atTail != null && plan.atTail > 0"
+            type="button"
+            :disabled="runTimesValue === Math.min(plan.atTail, 9999)"
+            @click="runTimes = String(Math.min(plan.atTail, 9999))"
+          >
+            {{ $t(editing ? 'games.homestead.queue.fitBefore' : 'games.homestead.workCard.maxTail') }}
+          </button>
+          <button v-else-if="plan?.available && !appendOnly" type="button" @click="runTimes = String(Math.min(plan.available, 9999))">
+            {{ $t('games.homestead.workCard.max') }}
+          </button>
+        </div>
+        <div v-if="offline && !picker" class="work-timing is-warn">
+          <span>{{ $t('games.homestead.growth.offlineNotice', { h: offline.hours }) }}</span>
+          <button type="button" @click="runTimes = String(offline.count)">
+            {{ $t('games.homestead.growth.offlineFill', { n: offline.count }) }}
+          </button>
+        </div>
+        <p v-if="editing?.supply && runTimesValue > editing.supply.available" class="order-notice is-short">
+          {{ $t('games.homestead.queue.beforeShort', { n: editing.supply.available }) }}
         </p>
-        <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
-          {{ $t('games.homestead.preparation.retry') }}
-        </button>
-        <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
-        <p v-if="extraExample" class="work-level">{{ extraExample }}</p>
-        <ul v-if="bonusRows.length" class="work-bonus-list">
-          <li v-for="entry in bonusRows" :key="entry.key">
-            <small>{{ entry.label }}</small>
-            <button v-if="entry.code" type="button" class="work-bonus-link" @click="$emit('inspect', entry.code)">
-              <GearIcon :code="entry.code" /> {{ entry.value }}
-            </button>
-            <span v-else>{{ entry.value }}</span>
-          </li>
-        </ul>
-      </template>
+        <p v-else-if="row.state === 'BUILDING'" class="order-notice is-short">{{ row.tagText }}</p>
+        <p
+          v-else-if="plan && !editing && !sequence && !reliesOnQueue && plan.available > 0 && plan.available < runTimesValue"
+          class="order-notice is-short"
+        >
+          {{ $t('games.homestead.materialsPlan.partial', { n: plan.available }) }}
+        </p>
+        <div v-if="plan?.steps.length" class="work-shortage">
+          <ApprenticePickup :steps="plan.steps" :busy="busy" />
+          <details>
+            <summary>
+              <span>{{
+                $t(reliesOnQueue ? 'games.homestead.workCard.pending' : 'games.homestead.workCard.batching', { n: plan.steps.length })
+              }}</span>
+              <small v-if="sequence && !sequence.fits">{{
+                $t('games.homestead.workCard.nextSlot', { n: sequence.jobs.length, free: sequence.free })
+              }}</small>
+            </summary>
+            <MaterialSteps compact hide-pickup :steps="plan.steps" :busy="busy" @inspect="inspectMaterial" @trace="traceStep" />
+          </details>
+        </div>
+        <div class="work-extras">
+          <WorkBonuses
+            v-if="preview"
+            sheet
+            :preview="preview"
+            :current-action="row.definition"
+            :current-skill-kind="row.skillKind"
+            :bonus-provider-names="bonusProviderNames"
+            :buffs="buffs"
+            :example="extraExample"
+            :tool="preview.toolEquipped ? row.toolText : ''"
+            :changed-outfit="!!loadoutIndex"
+          />
+          <button v-if="previewFailed" type="button" class="detail-toggle" @click="retry++">
+            {{ $t('games.homestead.preparation.retry') }}
+          </button>
+          <button v-else type="button" class="detail-toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+            {{ $t('games.homestead.workCard.showDetails') }} {{ expanded ? '−' : '＋' }}
+          </button>
+        </div>
+        <div v-if="expanded" class="work-math">
+          <button v-if="row.toolText" class="tool-open" type="button" @click="inspectMaterial(row.toolCode)">
+            <GearIcon :code="row.toolCode" />{{ row.toolText }}
+            <span v-if="!preview?.toolEquipped">{{
+              $t('games.homestead.prepStatus.' + (row.toolStatus === 'unmade' ? 'unmade' : 'unworn'))
+            }}</span>
+            ↗
+          </button>
+          <span>
+            {{ row.skillName }} {{ $t('games.homestead.workCard.level', { n: row.currentLevel }) }}
+            <template v-if="timeText || picker">
+              · {{ $t('games.homestead.workCard.cycle', { n: preview ? +(preview.perMs / 1000).toFixed(2) : row.per }) }}
+            </template>
+          </span>
+          <p v-if="preview" class="work-estimate">
+            {{
+              $t(rateLabel, {
+                xp: fmtNumber(preview.xpPerHour),
+                qty: fmtNumber(preview.outputPerHour),
+                pct: (preview.saveBp || 0) / 100,
+              })
+            }}
+          </p>
+          <button v-else-if="previewFailed" type="button" class="work-retry" @click="retry++">
+            {{ $t('games.homestead.preparation.retry') }}
+          </button>
+          <p v-else class="work-level" role="status">{{ $t('common.loading') }}</p>
+
+          <p v-for="item in findDetails" :key="item.key">{{ item.name }} · {{ item.detail }}</p>
+          <p v-if="extraExample">{{ extraExample }}</p>
+          <p v-if="plan && runTimesValue">
+            {{ $t('games.homestead.materialsPlan.chained') }}
+            <template v-if="preview?.saveBp">{{ $t('games.homestead.materialsPlan.reserve') }}</template>
+          </p>
+          <p v-if="hasChances">
+            {{ $t(row.rareRows.some((r) => r.progress) ? 'games.homestead.growth.perRoll' : 'games.homestead.materialsPlan.batchNote') }}
+          </p>
+        </div>
+      </div>
       <template #footer>
-        <div v-if="row" class="action-buttons">
+        <button v-if="expired" type="button" class="hs-mini" @click="isOpen = false">{{ $t('common.close') }}</button>
+        <div v-else-if="editing" class="action-buttons">
+          <template v-if="dirty">
+            <button type="button" class="work-queue" :disabled="busy" @click="reset">{{ $t('common.cancel') }}</button>
+            <button type="button" class="hs-card-go" :disabled="busy" @click="perform('SAVE')">
+              {{ $t(runTimesValue ? 'games.homestead.queue.save' : 'games.homestead.queue.toEndless') }}
+            </button>
+          </template>
+          <template v-else>
+            <button type="button" class="work-queue" :disabled="busy" @click="perform('REMOVE')">
+              {{ $t(editing.current ? 'games.homestead.queue.stopHead' : 'games.homestead.queue.remove') }}
+            </button>
+            <button
+              v-if="!editing.current"
+              type="button"
+              class="hs-card-go"
+              :disabled="busy || row.state !== 'READY'"
+              @click="perform('RUN')"
+            >
+              {{ $t('games.homestead.queue.runNow') }}
+            </button>
+            <button v-else-if="remaining !== 1" type="button" class="hs-card-go" :disabled="busy" @click="perform('LAST')">
+              {{ $t('games.homestead.queue.finishOne') }}
+            </button>
+            <button v-else type="button" class="hs-card-go" @click="isOpen = false">{{ $t('common.close') }}</button>
+          </template>
+        </div>
+        <button v-else-if="row?.state === 'LOCKED'" type="button" class="hs-card-go" disabled>
+          {{ $t('games.homestead.workCard.levelNeed', { skill: row.skillName, n: row.level }) }}
+        </button>
+        <button v-else-if="sequence?.free" type="button" class="hs-card-go" :disabled="busy" @click="perform('PLAN')">
+          {{
+            sequence.fits
+              ? $t('games.homestead.queue.sequence', { n: sequence.jobs.length })
+              : $t('games.homestead.queue.prepOnly', { n: sequence.free })
+          }}
+        </button>
+        <div v-else-if="row" class="action-buttons">
           <button
             v-if="!picker"
             type="button"
-            class="work-queue"
-            :disabled="busy || queueFull || row.state !== 'READY'"
+            :class="appendOnly || reliesOnQueue ? 'hs-card-go' : 'work-queue'"
+            :disabled="busy || queueFull || !admission.allowed"
             @click="perform('QUEUE')"
           >
-            {{ queueFull ? $t('games.homestead.queue.full') : $t('games.homestead.queue.add') }}
+            {{ $t('games.homestead.queue.' + (queueFull ? 'full' : reliesOnQueue ? 'enqueueAfter' : 'add')) }}
           </button>
           <button
+            v-if="!appendOnly && !reliesOnQueue"
             type="button"
             class="hs-card-go"
             :class="{ 'is-stop': row.current }"
@@ -186,24 +367,43 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
+import { workSections } from '@/utils/games/homesteadWorkList'
+import WorkBonuses from './WorkBonuses.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { Box, Timer } from '@element-plus/icons-vue'
 import ItemTiles from './ItemTiles.vue'
 import PlaceArt from './PlaceArt.vue'
 import MaterialIcon from './MaterialIcon.vue'
+import ApprenticePickup from './ApprenticePickup.vue'
+import MaterialSteps from './MaterialSteps.vue'
+import { batchEstimate, queueAdmission, supplySequence } from '@/utils/games/homesteadPlan'
 import GearIcon from './GearIcon.vue'
 import { itemArt } from './productionArt'
 import ActionDialog from './ActionDialog.vue'
+import WorkHeading from './WorkHeading.vue'
 import ItemPicker from './ItemPicker.vue'
 import { buildRegions, essencePercent } from './workRegions'
 import { skillArt } from './skillArt'
-import { digitsOnly } from '@/utils/games/homesteadTimes'
+import { useWorkDraft } from './useWorkDraft'
+import { discoveryEstimate, discoveryBatch, offlineBatch } from '@/utils/games/homesteadGrowth'
 import { harvestExample } from '@/utils/games/homestead'
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const fmtNumber = (n) => Number(n || 0).toLocaleString(locale.value)
 const props = defineProps({
   actionRows: Array,
+  buffs: Array,
+  bonusProviderNames: Object,
   initialWork: String,
+  initialLoadout: Number,
+  initialOrder: Object,
+  queueRows: { type: Array, default: () => [] },
+  changeQueueTimes: Function,
+  moveQueueRow: Function,
+  removeQueueRow: Function,
+  planWork: Function,
+  returnWork: String,
+  etaText: Function,
   /** 任务页「前往」预填的执行次数(0 表示不预填) */
   initialRuns: { type: Number, default: 0 },
   /** 每次「前往」自增,保证同一项工作连点两次也能重新打开并按新次数预填 */
@@ -214,25 +414,43 @@ const props = defineProps({
   startAction: Function,
   stopAction: Function,
   enqueueAction: Function,
+  enqueuePlan: Function,
+  queueSlots: Number,
   /** 队列明细显示在顶部「当前工作」卡里,这里只留加入队列按钮的满员状态 */
   queueFull: Boolean,
-  /** 只有加工/精炼手艺分「初步加工 / 二次加工」;采集、战斗、服务仍是一张平铺网格 */
+  /** 加工手艺按作用分类，采集沿用场景目录。 */
   stageSplit: Boolean,
   /** 采集技能:先挑地区,再摆这一带的单采工作,地区动作排在最后(扫一片随机出一件) */
   zoneSplit: Boolean,
   /** 拆解页:先选背包里有的稀有物,再展开该物品的拆解面板 */
   picker: Boolean,
 })
-const emit = defineEmits(['inspect', 'prepared'])
+const emit = defineEmits(['inspect', 'prepared', 'trace', 'back'])
 const isOpen = ref(false)
 const chosen = ref('')
+const expanded = ref(false)
 const row = computed(() => props.actionRows.find((r) => r.code === chosen.value))
-const runTimes = ref('')
-const loadoutIndex = ref(null)
-const runTimesValue = computed(() => {
-  const count = Math.floor(Number(runTimes.value))
-  return Number.isFinite(count) ? Math.min(9999, Math.max(0, count)) : 0
-})
+const {
+  editing,
+  expired,
+  existing,
+  appendOnly,
+  remaining,
+  runTimes,
+  runTimesValue,
+  dirty,
+  loadoutIndex,
+  edit,
+  another,
+  begin,
+  snapshot,
+  reset,
+} = useWorkDraft(chosen, () => (props.picker ? [] : props.queueRows))
+const existingProgress = computed(() => ({ done: existing.value?.done, n: existing.value?.times }))
+function readRuns(event) {
+  runTimes.value = event.target.value
+  event.target.value = runTimes.value
+}
 const pickerRows = computed(() => props.actionRows.filter((r) => r.current || r.inputs.some((need) => Number(need.have) > 0)))
 const pickerGroups = computed(() => [
   {
@@ -250,12 +468,14 @@ const region = computed(
     regions.value.find((group) => !group.locked) ||
     regions.value[0],
 )
-function catalogBadge(job) {
-  if (job.state === 'LOCKED') return job.tagText
-  if (job.zone) return t('games.homestead.workshop.regionBadge')
-  const level = t('games.homestead.level', { n: job.level })
-  const status = job.current ? t('games.homestead.current') : job.tagText
-  return status ? level + ' · ' + status : level
+function categoryName(stage) {
+  if (['FIRST', 'SECOND'].includes(stage)) return t('games.homestead.workshop.stage.' + stage)
+  const kind = stage.replace(/^BOOSTER_/, '')
+  if (stage === 'BOOSTER_OTHER') return t('games.homestead.category.BOOSTER')
+  if (['ZONE', 'SUPPLY', 'REPAIR', 'FOOD', 'DRINK'].includes(kind))
+    return t(kind === 'ZONE' ? 'games.homestead.workshop.stage.ZONE' : 'games.homestead.category.' + kind)
+  const name = t('games.homestead.buffKind.' + kind)
+  return stage.startsWith('BOOSTER_') ? t('games.homestead.workCard.booster', { name }) : name
 }
 const workBody = ref(null)
 const catalogGroups = computed(() => {
@@ -263,56 +483,92 @@ const catalogGroups = computed(() => {
   const rows = all.map((r) => ({
     ...r,
     outputItem: r.outputs?.[0]?.item,
-    badge: [catalogBadge(r), ...(r.productEffects || [])].filter(Boolean).join(' · '),
+    badge: t('games.homestead.workCard.level', { n: r.level }),
     accent: r.zone,
-    muted: r.state !== 'READY',
+    muted: r.state === 'LOCKED' || r.state === 'BUILDING',
   }))
-  if (props.stageSplit && !region.value) {
-    return ['FIRST', 'SECOND']
-      .map((stage) => ({
-        stage,
-        label: t('games.homestead.workshop.stage.' + stage),
-        rows: rows.filter((r) => (r.stage === 'SECOND' ? 'SECOND' : 'FIRST') === stage),
-      }))
-      .filter((group) => group.rows.length)
-  }
+  if (props.stageSplit && !region.value) return workSections(rows).map((group) => ({ ...group, label: categoryName(group.stage) }))
   return [{ stage: 'ALL', label: region.value?.name || t('games.homestead.tabWork'), rows }]
 })
 watch(row, (value) => {
   if (!value) isOpen.value = false
 })
-function openWork(code) {
+function openWork(code, preset = null) {
   if (!props.actionRows.some((r) => r.code === code)) return
-  chosen.value = code
-  runTimes.value = ''
-  loadoutIndex.value = null
+  expanded.value = false
+  begin(code, preset?.runs, preset?.outfit, preset?.order)
   // 工作/拆解都点开即弹详情:拆解那栏照样用同一个 ActionDialog,不再在页内摊开操作卡
   isOpen.value = true
 }
 async function perform(operation) {
   const code = row.value?.code
-  if (!code || props.busy) return
+  if (!code || props.busy || expired.value) return
+  const job = editing.value
   let result
-  if (operation === 'STOP') result = await props.stopAction()
-  else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value, loadoutIndex.value)
+  if (job) {
+    if (operation === 'SAVE') result = await props.changeQueueTimes(job, runTimesValue.value)
+    if (operation === 'LAST') result = await props.changeQueueTimes(job, 1)
+    if (operation === 'REMOVE') result = await props.removeQueueRow(job)
+    if (operation === 'RUN') result = await props.moveQueueRow(job, 0)
+  } else if (operation === 'STOP') result = await props.stopAction()
+  else if (operation === 'PLAN') {
+    const order = sequence.value
+    result = await props.enqueuePlan(order, loadoutIndex.value)
+    // 分段备料后保留窗口、原批量和成品配装，等空位腾出可继续排剩下的工作。
+    if (!order?.fits) return
+  } else if (operation === 'QUEUE') result = await props.enqueueAction(code, runTimesValue.value, loadoutIndex.value)
   else result = await props.startAction(code, props.picker ? 0 : runTimesValue.value, loadoutIndex.value)
   if (result && chosen.value === code) isOpen.value = false
 }
 const preview = ref(null)
+const rateLabel = computed(() => {
+  const maxed = row.value?.maxed || preview.value?.maxed
+  if (preview.value?.saveBp) return maxed ? 'games.homestead.growth.maxRate' : 'games.homestead.preparation.rates'
+  return maxed ? 'games.homestead.growth.rate' : 'games.homestead.growth.ratesSimple'
+})
+const plan = computed(() =>
+  isOpen.value && !props.picker && row.value?.inputs.length
+    ? props.planWork?.(row.value.code, runTimesValue.value || 1, editing.value ? editing.value.supply?.before || null : undefined)
+    : null,
+)
+const sequence = computed(() => {
+  if (editing.value || !props.enqueuePlan || !props.queueSlots) return null
+  return supplySequence(row.value, runTimesValue.value, plan.value, props.queueRows.length, props.queueSlots)
+})
+const admission = computed(() => queueAdmission(row.value?.state, runTimesValue.value, plan.value?.atTail))
+const reliesOnQueue = computed(() => admission.value.check && plan.value.available < runTimesValue.value)
+const hasChances = computed(() => row.value?.rareRows?.length || row.value?.essenceRows?.length)
+const offline = computed(() => offlineBatch(preview.value, runTimesValue.value))
+const estimate = computed(() => batchEstimate(row.value, runTimesValue.value, preview.value))
+const timeText = computed(() => {
+  if (!props.etaText || !estimate.value?.maxMs) return ''
+  const progress = editing.value?.progressMs || 0
+  return props.etaText(Math.max(0, estimate.value.estimatedMs - progress))
+})
+function origin() {
+  const { code, skill, name } = row.value
+  return { code, skill, name, runs: runTimesValue.value, loadout: loadoutIndex.value, order: snapshot() }
+}
+function inspectMaterial(item) {
+  emit('inspect', item, origin())
+}
+function traceStep(step) {
+  emit('trace', origin(), step)
+}
 const previewFailed = ref(false)
 const retry = ref(0)
 watch(
-  [() => (isOpen.value || props.picker ? row.value?.code : null), () => props.snapshotTime, retry],
-  async ([code], _, onCleanup) => {
+  [() => (isOpen.value || props.picker ? row.value?.code : null), loadoutIndex, () => props.snapshotTime, retry],
+  async ([code, outfit], previous, onCleanup) => {
     let active = true
     onCleanup(() => {
       active = false
     })
-    if (preview.value?.code !== code) preview.value = null
+    if (preview.value?.code !== code || previous?.[1] !== outfit) preview.value = null
     previewFailed.value = false
     if (!code) return
     try {
-      const result = await homesteadApi.actionPreview(code)
+      const result = await homesteadApi.actionPreview(code, outfit)
       if (active) preview.value = result
     } catch {
       if (active) {
@@ -323,26 +579,15 @@ watch(
   },
   { immediate: true },
 )
-const bonusLabels = {
-  speedBp: 'speed',
-  xpBp: 'xp',
-  yieldBp: 'yield',
-  rareBp: 'rare',
-  essenceBp: 'essence',
-  efficiencyBp: 'efficiency',
-  saveBp: 'save',
-  powerBp: 'power',
-  sellBonusBp: 'sell',
-  extraCapHours: 'cap',
-  taskSpeedBp: 'taskSpeed',
-  taskDamageBp: 'taskDamage',
-}
 // 数量文案:区间产出显示 ×5–10
 const qtyText = (amount) => {
   const min = Number(amount?.qty) || 0
   const max = Number(amount?.qtyMax) || 0
   return max > min ? `×${min}–${max}` : `×${min}`
 }
+const singleGather = computed(() =>
+  !runTimesValue.value && preview.value && !row.value?.inputs.length ? batchEstimate(row.value, 1, preview.value) : null,
+)
 const gainRows = computed(() => {
   const job = row.value
   if (!job) return []
@@ -357,25 +602,52 @@ const gainRows = computed(() => {
         name: out.name,
         value: `${qtyText(out)} · ${out.percent}%`,
       }))
-    : job.outputs.map((out) => ({
+    : (estimate.value?.outputs.length
+        ? estimate.value.outputs
+        : singleGather.value?.outputs.length
+          ? singleGather.value.outputs
+          : job.outputs
+      ).map((out) => ({
         key: 'out:' + out.item,
         item: out.item,
         name: out.name,
-        value: `${qtyText(out)} · ${job.gatherAll ? Math.round(1000 / Math.max(1, job.outputs.length)) / 10 : 100}%`,
+        value: job.gatherAll ? qtyText(out) + ' · ' + Math.round(1000 / Math.max(1, job.outputs.length)) / 10 + '%' : qtyText(out),
       }))
   return [
     ...yields,
-    ...job.rareRows.map((rare) => ({
-      key: 'rare:' + rare.item,
-      item: rare.item,
-      name: rare.text,
-      value: rare.progress ? t('games.homestead.workshopLabels.progress') + ' +' + rare.percent + '%' : `${rare.percent}%`,
-      rare: true,
-    })),
+    ...job.rareRows.map((rare) => {
+      const points = preview.value?.discoveryPoints?.[rare.key]
+      const progress = rare.progress ? discoveryEstimate(rare, points, preview.value?.efficiencyBp) : null
+      const batch = progress && discoveryBatch(rare, points, preview.value?.efficiencyBp, runTimesValue.value)
+      const gained = batch && (batch.low === batch.high ? batch.low : batch.low + '–' + batch.high)
+      const range = progress && (progress.fastest === progress.slowest ? progress.fastest : progress.fastest + '–' + progress.slowest)
+      return {
+        key: 'rare:' + rare.item,
+        item: rare.item,
+        name: progress ? rare.name : rare.text,
+        value: progress
+          ? t('games.homestead.growth.perFind', { n: +progress.perUnit.toFixed(4) })
+          : rare.progress
+            ? t('games.homestead.workshopLabels.progress') + ' +' + rare.percent + '%'
+            : rare.percent + '%',
+        detail: progress
+          ? [
+              rare.available
+                ? t('games.homestead.growth.ready', { n: rare.available })
+                : t('games.homestead.growth.progress', { n: +progress.percent.toFixed(4) }),
+              t('games.homestead.growth.nextDrop', { n: range }),
+              batch ? t('games.homestead.growth.findsInBatch', { n: gained }) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '',
+        rare: true,
+      }
+    }),
     ...job.essenceRows.map((essence) => ({
       key: 'essence:' + essence.item,
       item: essence.item,
-      name: t('games.homestead.preparation.essence') + ' · ' + essence.name,
+      name: essence.name,
       value: (previewBp == null || essence.ppm == null ? essence.percent : essencePercent(essence.ppm, previewBp)) + '%',
       rare: true,
     })),
@@ -387,23 +659,7 @@ const extraExample = computed(() => {
   const key = !sample.guaranteed ? 'yieldChance' : sample.chance ? 'yieldBoth' : 'yieldWhole'
   return t('games.homestead.preparation.' + key, sample)
 })
-const bonusRows = computed(() => {
-  const entries = []
-  if (row.value?.toolText)
-    entries.push({ key: 'tool', code: row.value.toolCode || '', label: t('games.homestead.preparation.TOOL'), value: row.value.toolText })
-  for (const [source, stats] of Object.entries(preview.value?.bonusRows || {})) {
-    for (const [stat, name] of Object.entries(bonusLabels)) {
-      if (!(stats[stat] > 0)) continue
-      const label = t('games.homestead.bonus.' + name)
-      const value =
-        stat === 'extraCapHours'
-          ? t('games.homestead.bonusCap', { label, h: stats[stat] })
-          : t('games.homestead.bonusValue', { label, p: stats[stat] / 100 })
-      entries.push({ key: source + ':' + stat, label: t('games.homestead.preparation.' + source), value })
-    }
-  }
-  return entries
-})
+const findDetails = computed(() => gainRows.value.filter((r) => r.detail))
 // 村口推荐与任务「前往」可能属于任意地区或加工阶段；关闭弹窗时应看到刚点的那一项。
 watch(
   () => [props.initialWork, props.initialSeq],
@@ -412,9 +668,9 @@ watch(
     if (!job) return
     const group = regions.value.find((group) => group.key === job.code || group.rows.some((candidate) => candidate.code === job.code))
     if (group) pickedRegion.value = group.key
-    openWork(job.code)
+    const outfit = props.loadouts?.some((loadout) => loadout.index === props.initialLoadout) ? props.initialLoadout : null
+    openWork(job.code, { runs: props.initialRuns, outfit, order: props.initialOrder })
     nextTick(() => workBody.value?.querySelector('.hs-tile.is-chosen')?.scrollIntoView({ block: 'nearest' }))
-    if (props.initialRuns > 0) runTimes.value = String(Math.min(9999, Math.floor(props.initialRuns)))
     emit('prepared')
   },
   { immediate: true },
@@ -510,253 +766,360 @@ html.ht-mode .work-mark {
   font-size: 13px;
   font-weight: 650;
 }
-.work-copy small,
-.work-level {
+/* 工作单。先认成品，再看料和收获。需要做的选择始终并排。 */
+.work-copy small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.work-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.work-effects,
+.work-order,
+.work-row-title,
+.work-timing,
+.work-extras {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.work-effects {
+  padding: 8px 11px;
+  background: var(--hs-tone);
+  border-radius: 8px;
+  color: var(--gs-accent);
+  line-height: 1.55;
+}
+.work-effects strong {
+  flex: 1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.work-effects span {
+  font-size: 12px;
+}
+.work-sheet button {
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.work-sheet button:disabled {
+  cursor: default;
+}
+.work-sheet button:is(.detail-toggle, .tool-open, .back-recipe),
+.work-timing button {
+  padding: 0;
+  background: none;
+  color: var(--gs-accent);
+  border: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: start;
+}
+.work-row-title {
+  justify-content: flex-end;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  gap: 4px 10px;
+  margin-bottom: 7px;
+}
+.work-row-title h3 {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+  color: var(--color-text);
+  font-weight: 680;
+  line-height: 1.5;
+}
+.work-materials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+  gap: 7px;
+}
+.work-materials button {
+  --hs-material-size: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  background: var(--color-bg-2);
+  border: 1px solid transparent;
+  color: inherit;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.work-materials button:only-child {
+  flex-direction: row;
+  gap: 10px;
+  justify-content: start;
+  padding: 7px 10px;
+}
+.work-materials button:only-child .stock {
+  margin-inline-start: auto;
+}
+.work-amount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cost-name {
+  font-weight: 570;
+  overflow-wrap: anywhere;
+}
+.stock {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
-.work-brief {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+.stock small {
+  display: block;
+  font-size: 12px;
 }
-.work-fields,
-.work-state {
-  grid-column: 1/-1;
-}
-.work-brief {
-  gap: 6px;
-}
-.work-state,
-.work-estimate,
-.work-metrics,
-p.work-level {
-  margin: 0;
-  font-size: 13px;
-}
-.work-state,
-.work-res-row.is-short {
+.work-sheet .is-short .stock,
+.work-intro .is-short,
+.work-sheet .order-notice.is-short {
   color: var(--color-danger);
 }
-.work-metrics {
-  display: flex;
+.work-materials button.is-short {
+  background: color-mix(in srgb, var(--color-danger) 6%, var(--color-card));
+}
+.work-yields {
+  display: grid;
+  gap: 4px;
+}
+.work-yields button {
+  --hs-material-size: 27px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  padding: 4px 8px;
   color: var(--color-text);
   font-weight: 600;
+  background: var(--hs-tone);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.work-yields b {
+  font-size: 16px;
+  font-weight: 720;
+  color: var(--gs-accent);
+}
+.work-yields .chance {
+  --hs-material-size: 22px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 31px;
+  padding-block: 2px;
+}
+.chance b {
+  color: var(--hs-rare-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.work-materials button:hover,
+.work-yields button:hover {
+  border-color: var(--gs-accent);
+}
+.work-order {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--gs-accent);
 }
 .work-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
   align-items: end;
-  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
 }
+.work-fields.is-existing {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  align-items: center;
+}
+.work-runs,
 .work-fields :deep(.hs-loadout-select) {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-size: 12px;
-}
-.work-fields :deep(select) {
-  min-width: 0;
-  width: 100%;
-  min-height: 32px;
-  box-sizing: border-box;
-}
-.work-runs {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  font-size: 12px;
-}
-.work-runs input {
-  min-width: 0;
-  width: 100%;
-  min-height: 32px;
-  box-sizing: border-box;
-}
-.work-res {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
-}
-.work-res-block {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-}
-.work-res-block h3 {
-  margin: 0 0 2px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--color-text-secondary);
-}
-.work-res-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  margin: 0;
-  padding: 4px 7px;
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  color: var(--color-text);
-  background: var(--color-card);
-  font: inherit;
-  font-size: 13px;
-  text-align: start;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.work-res-row:hover {
-  border-color: var(--gs-accent);
-}
-.work-res-art {
-  --hs-material-size: 22px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  color: var(--color-text-secondary);
-}
-.work-res-name {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.work-res-row b {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.work-res-row.is-rare {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--gs-accent) 45%, var(--color-border));
-}
-.work-estimate {
-  margin-top: 10px;
-}
-.work-bonus-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 4px 10px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.work-bonus-list li {
-  display: flex;
-  justify-content: space-between;
+  align-content: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
+  font-weight: 600;
+}
+.work-fields small {
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
-.work-bonus-list small {
-  color: var(--color-text-secondary);
-}
-.work-bonus-list span {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-/* 工具那行可点开完整详情:和正文同字号,只加虚线下划提示可跳转 */
-.work-bonus-link {
-  padding: 0;
-  border: 0;
-  border-bottom: 1px dashed currentColor;
-  background: none;
-  font: inherit;
-  color: var(--gs-accent);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.work-bonus-link:hover {
-  border-bottom-style: solid;
-}
-.work-queue,
-.work-retry {
-  font: inherit;
-  font-size: 13px;
-  padding: 5px 10px;
+.work-fields .work-runs input,
+.work-fields :deep(.hs-loadout-select select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--color-border);
+  background: var(--color-card);
   border-radius: 8px;
   color: var(--color-text);
-  background: var(--color-card);
-  cursor: pointer;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
 }
-/* 拆解卡里的开工按钮和弹窗底部同宽 */
+.work-fields .work-runs input:focus,
+.work-fields :deep(.hs-loadout-select select:focus) {
+  border-color: var(--gs-accent);
+}
+.work-timing {
+  margin-block-start: -8px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.work-timing span,
+.tool-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.work-timing button {
+  min-height: 24px;
+}
+.work-timing button:disabled {
+  color: var(--color-text-secondary);
+}
+.work-timing.is-warn {
+  margin-block-start: -4px;
+}
+.order-notice {
+  margin: 0;
+  font-size: 12px;
+}
+.work-shortage {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.work-shortage summary {
+  font-weight: 600;
+  color: var(--gs-accent);
+  cursor: pointer;
+  line-height: 2.1;
+}
+.work-shortage summary small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-inline-start: 8px;
+  font-weight: 400;
+}
+.work-extras {
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: -5px;
+}
+.work-extras .detail-toggle {
+  flex: none;
+  min-height: 32px;
+}
+.work-math {
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  background: var(--color-bg-2);
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+.work-math p {
+  margin: 0;
+}
+.tool-open {
+  --hs-gear-size: 22px;
+  flex-wrap: wrap;
+}
+.work-estimate {
+  font-weight: 650;
+  color: var(--color-text);
+}
 .action-buttons {
   display: flex;
   width: 100%;
-  gap: 8px;
+  gap: 10px;
 }
 .action-buttons > button {
   flex: 1;
-  min-height: 38px;
+  min-height: 42px;
+  margin: 0;
+  height: auto;
+  white-space: normal;
+}
+.work-queue {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  background: var(--color-card);
+  cursor: pointer;
+}
+.work-queue:hover:enabled {
+  border-color: var(--gs-accent);
+  color: var(--gs-accent);
 }
 .work-queue:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 @media (max-width: 680px) {
   .work-cards.hs-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* 地区目录占掉一列后,右侧只够一列活计卡 */
   .work-layout.hs-place-dir .work-cards.hs-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (max-height: 530px) and (orientation: landscape) {
-  .work-directory,
-  .work-layout {
-    gap: 5px;
-  }
-  .work-zone-body {
-    gap: 4px;
-  }
-  .work-zones {
-    max-height: min(52vh, 200px);
-  }
-  .work-cards.hs-tiles {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
-    gap: 4px;
-  }
-  .work-cards :deep(.hs-tile) {
-    gap: 5px;
-    min-height: 40px;
-    padding: 4px;
-  }
-  .work-mark {
-    width: 24px;
-    height: 24px;
-  }
-  .work-copy strong {
-    font-size: 12px;
-  }
-  .work-copy small {
-    font-size: 11px;
-  }
-  .work-brief {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 4px;
-  }
-  .work-fields,
-  .work-state {
-    grid-column: 1/-1;
+  .work-sheet {
+    gap: 12px;
   }
   .work-fields {
-    gap: 6px;
+    gap: 8px;
   }
-  .work-res {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
-    gap: 6px;
-    margin-top: 6px;
+  .work-materials {
+    gap: 5px;
   }
-  .work-res-row {
-    padding: 2px 6px;
+  .work-materials button {
+    --hs-material-size: 24px;
+  }
+  .work-amount {
+    font-size: 14px;
+  }
+}
+@media (max-height: 520px) {
+  .work-sheet {
+    gap: 10px;
+  }
+  .work-effects {
+    padding-block: 5px;
+  }
+  .work-timing {
+    margin-block-start: -4px;
   }
 }
 </style>

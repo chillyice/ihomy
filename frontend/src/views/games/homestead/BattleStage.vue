@@ -15,7 +15,7 @@
       {{ $t('games.homestead.trailLink.used', { name: $t('games.homestead.trailLink.kits.' + wave.supply.skill), n: wave.supply.left }) }}
       <strong v-if="wave.supply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
     </small>
-    <div class="bs-arena" :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode }">
+    <div class="bs-arena" :class="{ 'bs-wild': wild, 'bs-illustrated': wild && !textMode, 'bs-duel': duel }">
       <div v-if="wild && !textMode" class="bs-scene" aria-hidden="true">
         <i :style="wildScene(Math.floor(wild.id / 4))"></i>
       </div>
@@ -52,6 +52,7 @@
           :style="wildPortrait(wild.id)"
         ></span>
       </div>
+      <BestiaryPortrait v-if="duel" :code="wave.code" class="bs-foe-portrait" :class="{ beaten: foe.hp <= 0 }" />
       <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
       <BattleFormation
         v-if="multiFoes"
@@ -157,6 +158,7 @@ import { characterKey } from './characterProfile'
 import CombatCueArt from './CombatCueArt.vue'
 import { combatCues } from './characterCombatTimeline'
 import BattleBar from './BattleBar.vue'
+import BestiaryPortrait from './BestiaryPortrait.vue'
 import BattleFormation from './BattleFormation.vue'
 import ActionDialog from './ActionDialog.vue'
 import { wildPortrait, wildScene } from './wildArt'
@@ -225,6 +227,7 @@ const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
 /** 九宫格只在这波真的有多只怪时启用(服务端 foes 名单为准;旧战报没有 foes 就还是一条合计血条) */
 const multiFoes = computed(() => (wave.value?.foes?.length || 0) > 1)
+const duel = computed(() => !props.textMode && !wild.value && !multiFoes.value && !!wave.value?.code)
 const formationFoes = computed(() => shown.value?.foes || waveFoes(wave.value))
 const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
@@ -506,6 +509,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 .bs-stage {
+  container-type: inline-size;
   --bs-mp: #5b7fb9;
   display: grid;
   gap: 10px;
@@ -722,6 +726,55 @@ onBeforeUnmount(() => {
   }
   .bs-arena > .bs-side:last-child {
     text-align: start;
+  }
+}
+/* 单挑即便在窄屏也按同一基线比较双方。多怪阵形与山海奇境保留各自布局。 */
+.bs-arena.bs-duel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.bs-duel .bs-player {
+  display: contents;
+}
+.bs-duel .bs-character {
+  grid-area: 1 / 1;
+  width: min(94%, 144px);
+}
+.bs-arena .bs-foe-portrait {
+  grid-area: 1 / 2;
+  place-self: center;
+  width: min(72%, 106px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.bs-duel .bs-foe-portrait.beaten {
+  opacity: 0.65;
+  filter: grayscale(1);
+}
+.bs-duel .bs-vs {
+  display: block;
+  grid-area: 1 / 1 / 2 / -1;
+  place-self: center;
+  color: var(--color-text-secondary);
+}
+.bs-duel .bs-side {
+  grid-row: 2;
+  align-self: stretch;
+  grid-template-rows: 1fr repeat(3, auto);
+}
+.bs-duel .bs-player .bs-side {
+  grid-column: 1;
+}
+.bs-duel > .bs-side:last-child {
+  grid-column: 2;
+  text-align: end;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .bs-duel .bs-character {
+    width: min(100%, 90px);
+  }
+  .bs-arena .bs-foe-portrait {
+    width: min(70%, 65px);
   }
 }
 /* 奇境单挑共用一幅场景。背景保持 4:1 裁中，血条独立占行，窄屏也能并排比较。 */

@@ -221,6 +221,63 @@ class HomesteadLoadoutTest {
     }
 
     @Test
+    void powerOutfitUsesActualPowerAndSkipsTies() {
+        when(players.selectOne(any())).thenReturn(player);
+        when(skills.selectList(any())).thenReturn(List.of(skill("FORAGE", 76)));
+        var work = gear(22L, "WORK_FORAGE_1", 1);
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0), work));
+        var head = worn("HEAD", 22L);
+        when(wear.selectList(any())).thenReturn(List.of(head));
+        var plan = service.previewAutoWear(USER, "POWER", null);
+        assertEquals(22L, head.getGearId());
+        var before = (Map<?, ?>) plan.get("before");
+        var after = (Map<?, ?>) plan.get("after");
+        assertTrue((int) after.get("power") > (int) before.get("power"));
+        assertThrows(BizException.class, () -> service.previewAutoWear(USER, "POWER", "WOOD"));
+        var result = service.autoWear(USER, 1L, "POWER", null, (String) plan.get("stamp"), null);
+        assertEquals(after.get("power"), result.get("power"));
+        assertEquals(21L, head.getGearId());
+        assertTrue(((List<?>) service.previewAutoWear(USER, "POWER", null).get("changes")).isEmpty());
+    }
+
+    @Test
+    void savedOutfitPreviewMatchesManualAndOnStartRulesAndGuardsAgainstStalePlans() {
+        when(players.selectOne(any())).thenReturn(player);
+        var head = worn("HEAD", 21L);
+        var weapon = worn("WEAPON", null);
+        when(wear.selectList(any())).thenReturn(List.of(head, weapon));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0), gear(41L, "APPRENTICE_BOW", 0)));
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "WEAPON:APPRENTICE_BOW")));
+        var manual = service.previewLoadout(USER, 1, false);
+        var automatic = service.previewLoadout(USER, 1, true);
+        verify(players, never()).updateProgress(any());
+        assertEquals(2, ((List<?>) manual.get("changes")).size());
+        assertEquals(1, ((List<?>) automatic.get("changes")).size());
+        assertEquals(21L, head.getGearId());
+        assertNull(weapon.getGearId());
+        assertThrows(BizException.class, () -> service.previewLoadout(USER, 5, true));
+        var stale = service.applyLoadout(USER, 1L, 1, (String) automatic.get("stamp"), null);
+        assertEquals(true, stale.get("gearPlanChanged"));
+        assertEquals(21L, head.getGearId());
+        var applied = service.applyLoadout(USER, 1L, 1, (String) manual.get("stamp"), null);
+        assertNull(head.getGearId());
+        assertEquals(41L, weapon.getGearId());
+        assertEquals(((Map<?, ?>) manual.get("after")).get("power"), applied.get("power"));
+        assertEquals(manual.get("maxHp"), ((Map<?, ?>) applied.get("campaign")).get("maxHp"));
+    }
+
+    @Test
+    void savedOutfitListsUnavailablePiecesWithoutReplacingCurrentGearInAnAutomaticPreview() {
+        when(players.selectOne(any())).thenReturn(player);
+        when(wear.selectList(any())).thenReturn(List.of(worn("HEAD", 21L)));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0)));
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:MISSING_BLUEPRINT")));
+        var plan = service.previewLoadout(USER, 1, true);
+        assertEquals(List.of("HEAD"), plan.get("unavailable"));
+        assertTrue(((List<?>) plan.get("changes")).isEmpty());
+    }
+
+    @Test
     void autoWearKeepsTheOffHandWorkToolWhenNothingFitsThere() {
         HomesteadWear main = worn("WEAPON", null);
         HomesteadWear off = wornTool("OFF_HAND", "T_FORAGE");
@@ -357,6 +414,170 @@ class HomesteadLoadoutTest {
         List<HomesteadCombatBook.Trigger> triggers = (List<HomesteadCombatBook.Trigger>) hunt.get("triggers");
         assertEquals("SELF_HP_BELOW", triggers.get(0).kind());
         assertEquals(5000, triggers.get(0).valueBp());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void previewComparesTheActualOutfitWithoutWritingIt() {
+        var current = worn("HEAD", 21L);
+        var hat = gear(22L, "WORK_FORAGE_1", 2);
+        hat.setQuality("RARE");
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0), hat));
+        when(wear.selectList(any())).thenReturn(List.of(current));
+        var preview = service.previewWear(USER, 22L, "HEAD");
+        assertEquals(21L, preview.get("currentId"));
+        assertEquals(21L, current.getGearId());
+        verify(players, never()).selectByUserForUpdate(any());
+        verify(players, never()).updateProgress(any());
+        var changes = (List<Map<String, Object>>) preview.get("work");
+        var speed = changes.stream().filter(row -> "FORAGE".equals(row.get("skill"))
+                && "speedBp".equals(row.get("key"))).findFirst().orElseThrow();
+        assertTrue(((Number) speed.get("after")).longValue() > 0);
+        var before = service.statSheet(USER, 1L, "FORAGE");
+        assertEquals(((Map<?, ?>) before.get("bonus")).get("speedBp"), speed.get("before"));
+        var result = service.wear(USER, 1L, "HEAD", 22L, null, null);
+        assertEquals(result.get("power"), ((Map<?, ?>) preview.get("after")).get("power"));
+        assertEquals(result.get("stats"), ((Map<?, ?>) preview.get("after")).get("stats"));
+        var actual = service.statSheet(USER, 1L, "FORAGE");
+        assertEquals(((Map<?, ?>) actual.get("bonus")).get("speedBp"), speed.get("after"));
+        var resultStats = (Map<?, ?>) preview.get("after");
+        assertEquals(((Map<?, ?>) before.get("combat")).get("maxHp"), ((Map<?, ?>) preview.get("before")).get("maxHp"));
+        assertEquals(((Map<?, ?>) actual.get("combat")).get("maxHp"), resultStats.get("maxHp"));
+        assertEquals(((Map<?, ?>) actual.get("combat")).get("mpMax"), resultStats.get("maxMp"));
+        assertTrue(((Number) resultStats.get("maxHp")).longValue() > 0);
+    }
+
+    @Test
+    void actionPreviewUsesTheSelectedOutfitWithoutEquippingOrSettling() {
+        var current = worn("HEAD", 21L);
+        var hat = gear(22L, "WORK_FORAGE_1", 2);
+        hat.setQuality("RARE");
+        when(players.selectOne(any())).thenReturn(player);
+        when(skills.selectList(any())).thenReturn(List.of(skill("FORAGE", 141), skill("CRAFT", 76)));
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0), hat));
+        when(wear.selectList(any())).thenReturn(List.of(current));
+        when(outfits.selectList(any())).thenReturn(List.of(loadout(1, "HEAD:WORK_FORAGE_1")));
+
+        var base = service.actionPreview(USER, "G2_FORAGE_M140");
+        var selected = service.actionPreview(USER, "G2_FORAGE_M140", 1);
+
+        assertEquals(1, selected.get("loadoutIndex"));
+        assertEquals(HomesteadConst.OFFLINE_CAP_HOURS, selected.get("capHours"));
+        assertTrue((long) selected.get("perMs") < (long) base.get("perMs"));
+        assertEquals(21L, current.getGearId());
+        assertNull(player.getActionCode());
+        assertThrows(BizException.class, () -> service.actionPreview(USER, "G2_FORAGE_M140", 2));
+        verify(players, never()).selectByUserForUpdate(any());
+        verify(players, never()).updateProgress(any());
+        verify(wear, never()).update(any(), any());
+
+        service.startAction(USER, 1L, "G2_FORAGE_M140", 1, 1, null);
+        assertEquals(22L, current.getGearId());
+        var applied = service.actionPreview(USER, "G2_FORAGE_M140");
+        assertEquals(selected.get("perMs"), applied.get("perMs"));
+        assertEquals(selected.get("bonusTotal"), applied.get("bonusTotal"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void autoPreviewTargetsTheWorkingSkillAndPreservesUnrelatedSlots() {
+        var current = worn("HEAD", 22L);
+        var body = worn("BODY", null);
+        var forOtherSkill = gear(21L, "STRAW_HAT", 0);
+        forOtherSkill.setAffixes("RARE:WOOD:700");
+        var hat = gear(22L, "WORK_FORAGE_1", 2);
+        hat.setQuality("RARE");
+        var vest = gear(23L, "WORK_WOOD_1", 1);
+        vest.setAffixes("RARE:GATHER:465");
+        when(players.selectOne(any())).thenReturn(player);
+        when(skills.selectList(any())).thenReturn(List.of(skill("FORAGE", 141), skill("WOOD", 76), skill("CRAFT", 76)));
+        when(gears.selectList(any())).thenReturn(List.of(hat, forOtherSkill, vest));
+        when(wear.selectList(any())).thenReturn(List.of(current, body));
+        var plan = service.previewAutoWear(USER, "RARE", "FORAGE");
+        assertEquals(1, ((List<?>) plan.get("changes")).size());
+        var deltas = (List<Map<String, Object>>) plan.get("work");
+        assertTrue(deltas.stream().anyMatch(d -> "FORAGE".equals(d.get("skill")) && "rareBp".equals(d.get("key"))));
+        assertNull(body.getGearId());
+        verify(wear, never()).update(any(), any());
+        verify(players, never()).selectByUserForUpdate(any());
+        assertThrows(BizException.class, () -> service.previewAutoWear(USER, "RARE", "UNKNOWN"));
+        assertThrows(BizException.class, () -> service.previewAutoWear(USER, "UNKNOWN", "FORAGE"));
+
+        var stamp = (String) plan.get("stamp");
+        var stale = service.autoWear(USER, 1L, "RARE", "FORAGE", "stale", null);
+        assertEquals(true, stale.get("gearPlanChanged"));
+        assertNull(body.getGearId());
+        var state = service.autoWear(USER, 1L, "RARE", "FORAGE", stamp, null);
+        assertFalse(state.containsKey("gearPlanChanged"));
+        assertEquals(22L, current.getGearId());
+        assertEquals(23L, body.getGearId());
+        var job = service.actionPreview(USER, "G2_FORAGE_M120");
+        var details = (Map<String, com.ihomy.homestead.core.HomesteadBonus.Bonus>) job.get("bonusDetails");
+        assertEquals(465, details.get("GEAR/WORK_WOOD_1").rareBp());
+        assertEquals(0, details.get("GEAR/WORK_FORAGE_1").rareBp());
+        assertTrue(details.get("GEAR/WORK_FORAGE_1").speedBp() > 0);
+        var sheet = service.statSheet(USER, 1L, "FORAGE");
+        var sources = (Map<String, com.ihomy.homestead.core.HomesteadBonus.Bonus>) sheet.get("sources");
+        assertEquals(details.get("GEAR/WORK_WOOD_1"), sources.get("GEAR/WORK_WOOD_1"));
+        assertEquals(details.get("GEAR/WORK_FORAGE_1"), sources.get("GEAR/WORK_FORAGE_1"));
+        assertEquals(((Map<?, ?>) sheet.get("bonus")).get("efficiencyBp"),
+                sources.values().stream().mapToInt(b -> b.efficiencyBp()).sum());
+        for (String skill : List.of("", "TRADE", "CRAFT")) {
+            var other = service.statSheet(USER, 1L, skill);
+            var active = (Map<String, com.ihomy.homestead.core.HomesteadBonus.Bonus>) other.get("sources");
+            assertEquals(0, active.values().stream().mapToInt(b -> b.rareBp()).sum());
+            assertEquals(((Map<?, ?>) other.get("bonus")).get("speedBp"), active.values().stream().mapToInt(b -> b.speedBp()).sum());
+        }
+        assertTrue(((List<?>) service.previewAutoWear(USER, "RARE", "FORAGE").get("changes")).isEmpty());
+    }
+
+    @Test
+    void workOutfitCanRecommendAToolAndNeverChasesWastedXp() {
+        when(players.selectOne(any())).thenReturn(player);
+        when(skills.selectList(any())).thenReturn(List.of(skill("WOOD", 150)));
+        when(tools.selectList(any())).thenReturn(List.of(tool("T_WOOD", 3), tool("T_FORAGE", 6)));
+        var hand = worn("WEAPON", null);
+        when(wear.selectList(any())).thenReturn(List.of(hand));
+        var plan = service.previewAutoWear(USER, "SPEED", "WOOD");
+        assertEquals(1, ((List<?>) plan.get("changes")).size());
+        assertTrue(((List<?>) service.previewAutoWear(USER, "XP", "WOOD").get("changes")).isEmpty());
+        assertNull(hand.getToolCode());
+        service.autoWear(USER, 1L, "SPEED", "WOOD", (String) plan.get("stamp"), null);
+        assertEquals("T_WOOD", hand.getToolCode());
+    }
+
+    @Test
+    void sheetUsesTheActualMasteryJobWhenShowingEfficiency() {
+        when(players.selectOne(any())).thenReturn(player);
+        when(skills.selectList(any())).thenReturn(List.of(skill("FORAGE", 141)));
+        String work = "G2_FORAGE_M120";
+        service.startAction(USER, 1L, work, 10, null, null);
+        var sheet = service.statSheet(USER, 1L, "FORAGE");
+        var reference = (Map<?, ?>) sheet.get("reference");
+        assertEquals(true, reference.get("active"));
+        assertEquals(120, reference.get("level"));
+        assertEquals(service.actionPreview(USER, work).get("efficiencyBp"), ((Map<?, ?>) sheet.get("bonus")).get("efficiencyBp"));
+    }
+
+    @Test
+    void previewRejectsAnotherPlayersItemAndTheWrongSlot() {
+        when(gears.selectList(any())).thenReturn(List.of(gear(21L, "STRAW_HAT", 0)));
+        assertThrows(BizException.class, () -> service.previewWear(USER, 97L, "HEAD"));
+        assertThrows(BizException.class, () -> service.previewWear(USER, 21L, "BODY"));
+        verify(players, never()).updateProgress(any());
+    }
+
+    @Test
+    void previewMovesOneRingAndKeepsTheOtherSlot() {
+        var left = worn("RING_A", 31L);
+        var right = worn("RING_B", 32L);
+        when(wear.selectList(any())).thenReturn(List.of(left, right));
+        when(gears.selectList(any())).thenReturn(List.of(gear(31L, "CHEESE_RING", 0), gear(32L, "CHEESE_RING", 2),
+                gear(33L, "CHEESE_RING", 4)));
+        assertEquals(31L, service.previewWear(USER, 33L, "RING_A").get("currentId"));
+        assertEquals(32L, service.previewWear(USER, 33L, "RING_B").get("currentId"));
+        assertEquals(31L, left.getGearId());
+        assertEquals(32L, right.getGearId());
     }
 
     @Test

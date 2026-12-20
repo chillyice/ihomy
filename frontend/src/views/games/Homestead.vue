@@ -15,7 +15,7 @@
     body-align="stretch"
   >
     <template #titleExtra>
-      <span class="hs-purse">
+      <span class="hs-purse" :title="$t('games.homestead.coins') + ' ' + coins.toLocaleString()">
         <span class="hs-purse-unit">{{ $t('games.homestead.coins') }}</span>
         <b>{{ compact(coins) }}</b>
       </span>
@@ -104,6 +104,7 @@
       <div id="homestead-action-layer" ref="actionLayer"></div>
       <SoundSettings v-if="actionLayer" v-model="soundOpen" />
       <HomesteadDialogs
+        v-if="actionLayer"
         v-model:offline-open="offlineOpen"
         v-model:report-open="reportOpen"
         v-model:opened-open="openedOpen"
@@ -112,7 +113,6 @@
           offlineTime,
           offlineItemRows,
           offlineXpRows,
-          isFullscreen,
           reportInfo,
           reportName,
           reportSteps,
@@ -121,9 +121,6 @@
           reportBlueprints,
           openedRows,
           compact,
-          power,
-          index,
-          points,
         }"
       />
       <DevPanel
@@ -153,8 +150,10 @@
         v-if="actionLayer"
         :guide="guide"
         :has-chain="guideHasChain"
-        @dismiss="guideCode = ''"
-        @inspect="inspectItem"
+        :can-back="!!guideHistory.length"
+        @back="inspectItem(guideHistory.pop())"
+        @dismiss="dismissGuide"
+        @inspect="inspectRelated"
         @jump="guideJump"
         @chain="openChain"
       />
@@ -162,11 +161,14 @@
 
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
       <CurrentWork
-        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queuePending.length || workGains.length)"
+        ref="workBar"
+        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork)"
+        :recent="recentWork"
+        @dismiss="recentWork = null"
+        @repeat="repeatWork"
         :loadout-name="villageActivity?.loadoutName"
         @enter="enterGame"
         v-bind="{
-          bpToPercent,
           busy,
           combat,
           attackStyle,
@@ -178,7 +180,9 @@
           currentRunsText,
           currentXp,
           currentYieldText,
+          compact,
           workGains,
+          workTotals,
           bonus,
           bonusProviderNames,
           buffs: buffRows,
@@ -187,7 +191,13 @@
           pickName,
           pendingBattle,
           currentTimer,
-          queuePending,
+          queueRows,
+          queueSlots,
+          queueExpandCost,
+          coins,
+          changeQueueTimes,
+          clearQueue,
+          expandQueue,
           moveQueueRow,
           removeQueueRow,
           rushTicket,
@@ -226,7 +236,17 @@
             @select="navigate"
             @enter="enterGame"
           >
-            <template #guide><JourneyGuide v-bind="journeyData" @go="startJourney" /></template>
+            <template #guide>
+              <JourneyGuide v-bind="journeyData" @go="startJourney" />
+              <div v-if="villageTrades.length" class="hs-recipe-line village-trades">
+                <button type="button" class="hs-mini" v-for="trade in villageTrades" :key="trade.code" @click="navigate(trade.code)">
+                  {{ trade.name }} · {{ $t('games.homestead.level', { n: trade.level }) }} ↗
+                </button>
+                <button type="button" class="hs-mini" :class="{ 'is-main': weeklyReady }" @click="navigate('WEEKLY')">
+                  {{ weeklyReady ? $t('games.homestead.growth.allWeeks', { n: weeklyReady }) : $t('games.homestead.tabWeekly') }} ↗
+                </button>
+              </div>
+            </template>
           </IdlePanel>
           <JourneyGuide
             v-else-if="guided && !textMode"
@@ -245,6 +265,11 @@
               </button>
             </div>
           </details>
+          <div v-if="pane !== 'WORK' && returnWork && !textMode" class="hs-material-return">
+            <button type="button" class="hs-mini" @click="returnToRecipe">
+              ← {{ $t('games.homestead.materialsPlan.back', { item: returnWork }) }}
+            </button>
+          </div>
           <FieldKit
             v-if="['DUNGEON', 'CONVERT', 'TRADE', 'ENHANCE'].includes(pane)"
             v-bind="{
@@ -287,6 +312,57 @@
                 ↗
               </button>
             </div>
+            <div v-if="activeTrade && !textMode && section === 'work'" class="hs-work-level">
+              <progress
+                v-if="!activeTrade.maxed"
+                :max="activeTrade.need"
+                :value="activeTrade.xp"
+                :aria-label="$t('games.homestead.growth.fullXp', { xp: activeTrade.xp, total: activeTrade.need })"
+              />
+              <span>{{
+                activeTrade.maxed
+                  ? $t('games.homestead.growth.maxed')
+                  : $t('games.homestead.growth.next', {
+                      n: activeTrade.level + 1,
+                      xp: Math.max(0, activeTrade.need - activeTrade.xp).toLocaleString(),
+                    })
+              }}</span>
+              <button v-if="activeWeekly" type="button" class="hs-mini" @click="navigate('WEEKLY')">
+                {{ $t('games.homestead.growth.totalWeekly', { n: activeWeekly.progress, total: activeWeekly.target }) }}
+                {{ activeWeekly.claimed ? '✓' : '↗' }}
+              </button>
+            </div>
+            <DiscoveryPanel
+              v-if="activeTrade?.kind === 'GATHER' && section === 'work' && !textMode"
+              :skill="activeSkill"
+              :actions="content.actions"
+              :progress="discoveryRows"
+              :item-name="itemName"
+              :busy="busy"
+              @claim="claimDiscoveries"
+              @work="openDiscoveryJob"
+              @inspect="inspectItem"
+            />
+            <div v-if="returnWork && !textMode" class="hs-material-return">
+              <button type="button" class="hs-mini" @click="returnToRecipe">
+                ← {{ $t('games.homestead.materialsPlan.back', { item: returnWork }) }}
+              </button>
+              <button v-if="nextIngredient" type="button" class="hs-mini is-main" @click="openIngredient(nextIngredient)">
+                {{ $t('games.homestead.materialsPlan.next', { name: nextIngredient.name, n: Math.min(9999, nextIngredient.remaining) }) }}
+              </button>
+              <span v-else-if="previousWork?.pane !== 'GEAR' && previousPlan?.bill.length && !previousPlan.steps.length">{{
+                $t('games.homestead.materialsPlan.done')
+              }}</span>
+              <button
+                type="button"
+                class="hs-mini"
+                :aria-label="$t('games.homestead.materialsPlan.clear')"
+                :title="$t('games.homestead.materialsPlan.clear')"
+                @click="workTrail = []"
+              >
+                ×
+              </button>
+            </div>
             <div v-if="sections.length > 1" class="hs-work-choices">
               <button
                 v-for="part in sections"
@@ -301,13 +377,37 @@
             </div>
             <WorkshopPane
               :item-name="itemName"
-              @inspect="inspectItem"
+              @inspect="inspectWorkItem"
+              :plan-materials="planMaterials"
+              :restore-craft="restoreCraft"
+              :workshop="activeSkill"
+              @remember="keepOrigin"
+              @supply="openSupply"
+              @trace="traceIngredient"
+              @locate="locateSource"
               v-if="section === 'craft'"
               :custom-craft="!!content?.production"
               :focus="craftFocus"
               :tools="tradeTools"
               :gear="tradeGear"
-              v-bind="{ busy, craftTool, craftGear, research, researchGear, etaText, queueFull }"
+              :research-focus="researchFocus"
+              :now-ms="arenaClock"
+              v-bind="{
+                busy,
+                craftTool,
+                craftGear,
+                research,
+                researchGear,
+                etaText,
+                queueFull,
+                inventory,
+                coins,
+                durationText,
+                attrsTextOf,
+                skillRows,
+                slotRows,
+                setRows,
+              }"
             />
             <WorkshopPane
               v-else-if="activeSkill === 'GEMCUTTING'"
@@ -318,6 +418,8 @@
             />
             <template v-else-if="gatheringJobs.length">
               <GatheringWork
+                :buffs="buffRows"
+                :bonus-provider-names="bonusProviderNames"
                 v-bind="{
                   jobs: gatheringJobs,
                   rows: gatheringRows,
@@ -326,7 +428,14 @@
                   startAction,
                   stopAction,
                   enqueueAction,
+                  enqueuePlan,
+                  queueSlots,
                   queueFull,
+                  queueRows,
+                  changeQueueTimes,
+                  moveQueueRow,
+                  removeQueueRow,
+                  initialOrder: pendingOrder,
                   snapshotTime,
                 }"
                 :level="skillRows.find((row) => row.code === activeSkill)?.level"
@@ -336,21 +445,15 @@
                 :initial-runs="pendingRuns"
                 :initial-seq="pendingSeq"
                 :loadouts="loadoutRows"
+                :initial-loadout="pendingLoadout"
+                :return-work="returnWork"
+                :plan-work="planWork"
+                :eta-text="durationText"
+                @back="returnToRecipe"
+                @trace="traceIngredient"
                 @prepared="pendingWork = ''"
-                @inspect="inspectItem"
+                @inspect="inspectWorkItem"
               />
-              <details v-if="discoveryRows.length" class="hs-inspector">
-                <summary>{{ $t('games.homestead.remake.discoveries') }}</summary>
-                <p v-for="row in discoveryRows" :key="row.key">{{ itemName(row.item) }} · {{ row.points }} / {{ row.threshold }}</p>
-                <button
-                  class="hs-mini"
-                  type="button"
-                  :disabled="busy || !discoveryRows.some((row) => row.available)"
-                  @click="claimDiscoveries"
-                >
-                  {{ $t('games.homestead.remake.claim') }}
-                </button>
-              </details>
             </template>
             <TextMode
               v-else-if="textMode"
@@ -365,9 +468,17 @@
               v-else
               :key="section"
               :action-rows="visibleActions"
+              :buffs="buffRows"
+              :bonus-provider-names="bonusProviderNames"
               :initial-work="pendingWork"
               :initial-runs="pendingRuns"
               :initial-seq="pendingSeq"
+              :initial-loadout="pendingLoadout"
+              :return-work="returnWork"
+              :plan-work="planWork"
+              :eta-text="durationText"
+              @back="returnToRecipe"
+              @trace="traceIngredient"
               @prepared="pendingWork = ''"
               :stage-split="stageSplit"
               :zone-split="zoneSplit"
@@ -379,11 +490,19 @@
                 startAction,
                 stopAction,
                 enqueueAction,
+                enqueuePlan,
+                queueSlots,
                 queueFull,
+                queueRows,
+                changeQueueTimes,
+                moveQueueRow,
+                removeQueueRow,
+                initialOrder: pendingOrder,
               }"
-              @inspect="inspectItem"
+              @inspect="inspectWorkItem"
             />
             <StarRoutes
+              :pattern-ppm="content?.findRates?.special"
               v-if="activeSkill === 'STARGAZING'"
               :routes="content?.starRoutes || []"
               :progress="starProgress"
@@ -451,6 +570,8 @@
               </label>
               <WorkPane
                 :action-rows="salvageRows"
+                :buffs="buffRows"
+                :bonus-provider-names="bonusProviderNames"
                 :loadouts="loadoutRows"
                 picker
                 v-bind="{ busy, startAction, stopAction, enqueueAction, queueFull, snapshotTime }"
@@ -480,6 +601,11 @@
             :service-tool="serviceTool"
             v-bind="{
               bagGroups,
+              buffRows,
+              mealLimits,
+              mealQuote,
+              bagAvailable,
+              durationText,
               busy,
               coins,
               compact,
@@ -507,27 +633,35 @@
             @inspect="inspectItem"
           />
           <WildAdventure
+            :find-rates="content?.findRates"
             v-else-if="pane === 'WILD'"
             :key="wildFocus.key"
             :initial-map="wildFocus.map"
             :initial-enemy="wildFocus.enemy"
             :initial-style="wildFocus.style"
+            :resume="wildFocus.resume"
+            :plan-materials="planMaterials"
+            @supply="openSupply"
+            @trace="traceIngredient"
+            @remember="keepOrigin"
             :revision="wildRevision"
             :trail-revision="trailRevision"
             :resting="campaignResting"
             :gear-name="(code) => pickName(gearMap[code], locale) || code"
             :index="content?.wildIndex"
             v-bind="{ busy, inventory, itemName, skillName, coins, campaign, visitWild, textMode, battleTable, ackBattle }"
-            @gear="navigate('GEAR')"
-            @skills="navigate('SKILLS')"
-            @trail="openTrail($event || trailSupply?.skill, 'pack')"
-            @chain="inspectItem"
-            @inspect="inspectItem"
-            @work="openTrailWork"
-            @blueprint="openTrailBlueprint"
+            @gear="navigate('GEAR', true)"
+            @skills="navigate('SKILLS', true)"
+            @trail="openTrail($event || trailSupply?.skill, 'pack', undefined, true)"
+            @chain="inspectWorkItem"
+            @inspect="inspectWorkItem"
+            @work="navigate($event, true)"
+            @blueprint="openTrailBlueprint($event, true)"
             @explore="openWildExplore"
           />
           <TrailPane
+            :patterns="learnedPatterns"
+            :pattern-ppm="content?.findRates?.special"
             v-else-if="pane === 'TRAIL'"
             :key="trailFocus.key"
             @remember="Object.assign(trailFocus, $event)"
@@ -540,9 +674,10 @@
             :monster-name="(code) => pickName(actionMap[code]?.battle, locale) || code"
             v-bind="{ busy, inventory, itemName, skillName, visitTrail, trailRevision, textMode }"
             @inspect="inspectItem"
-            @chain="openChain"
+            @supply="openSupply"
+            :initial-batches="trailFocus.batches"
             @work="openTrailWork"
-            @hunt="goQuest({ type: 'HUNT', action: $event, runs: 1 })"
+            @hunt="openHunt"
             @gear="navigate('GEAR')"
             @blueprint="openTrailBlueprint"
           />
@@ -554,16 +689,22 @@
             v-bind="{ busy, inventory, itemName, skillName, visitRiver, riverRevision, snapshotTime, textMode }"
             @inspect="inspectItem"
             @chain="openChain"
+            @supply="openSupply"
           />
           <template v-else-if="pane === 'CODEX'">
             <BlueprintBook
+              :key="bookSeq"
               :gear="gearInstRows"
               :initial-blueprint="bookFocus"
-              @trail="(skill, step) => openTrail(skill, 'book', step)"
-              @wild="openWild"
+              :initial-parts="bookParts"
+              :initial-use="bookUse"
+              @inspect="inspectWorkItem"
+              :recipes="craftRows"
+              :content="content"
+              @locate="locateSource"
               :merge="mergeBlueprint"
               v-bind="{ busy, itemName, gearMap, skillName, snapshotTime, coins, inventory, queueFull }"
-              @craft="openBlueprintCraft"
+              @craft="(entry, source) => openBlueprintCraft(entry, null, keepOrigin(source))"
             />
             <CodexPane :entries="codex" @inspect="inspectItem" />
           </template>
@@ -577,7 +718,20 @@
             @craft-gear="openBlueprintCraft"
           />
           <GearPane
+            :work-skill="currentAction?.skill"
+            :work-action="currentAction?.code"
             :initial-slot="focusSlot"
+            :initial-trial="initialTrial"
+            @supply="openSupply"
+            @craft-pad="craftPads"
+            :inventory="inventory"
+            :upgrade-label="upgradeLabel"
+            :bonus-provider-names="bonusProviderNames"
+            :now-ms="arenaClock"
+            :duration-text="durationText"
+            :queue-rows="queueRows"
+            @scheduled="workBar?.showDetails()"
+            @study="studyForTrial"
             v-else-if="pane === 'GEAR'"
             @trail="openTrail($event, 'pack')"
             :item-name="itemName"
@@ -665,6 +819,9 @@
           />
           <CombatSkillBoard
             v-else-if="pane === 'SKILLS'"
+            :initial-skill="skillFocus"
+            :book-sources="bookSources"
+            @locate="locateSource"
             :skills="combatSkills"
             :skill-title-of="(code) => pickName(battleTable?.get(code), locale) || code"
             v-bind="{ busy, skillName, battleTable, saveCombatSlots, learnCombatSkill }"
@@ -673,9 +830,15 @@
             v-else-if="pane === 'EXPLORE'"
             :initial-region="wildExplore"
             :wild-index="content?.wildIndex"
-            @wild="openWild"
+            :initial-kit="exploreKit"
+            :coins="coins"
+            :inventory="inventory"
+            :item-name="itemName"
+            @supply="openSupply"
+            @locate="locateSource"
             v-bind="{
               tripTimer,
+              tripRemaining,
               activeRegionName,
               activeTrip,
               busy,
@@ -706,7 +869,7 @@
               shopMax,
               shopPanel,
               shopQty,
-              shopRows,
+              shopRows: focusedShops,
             }"
             v-model:shop-qty="shopQty"
           />
@@ -746,9 +909,13 @@
             @go="goQuest"
           />
           <DungeonPane
+            :find-rates="content?.findRates"
             :focus-profession="focusProfession"
+            :learned-patterns="learnedPatterns"
             :victories="victories"
             :carry-bags="carryBags"
+            :resume-prep="battleDraft"
+            @locate="locateSource"
             @go="navigate"
             @blueprint="openTrailBlueprint"
             v-else-if="pane === 'DUNGEON'"
@@ -786,13 +953,13 @@
               ackBattle,
               currentAction,
             }"
-            @inspect="inspectItem"
+            @inspect="inspectWorkItem"
           />
           <YardPane
             v-else-if="pane === 'YARD'"
             v-bind="{ buildingRows, busy, upgradeBuilding, itemName, textMode, inventory }"
             :initial-code="yardFocus"
-            @gather="openChain"
+            @supply="openSupply"
             @inspect="inspectItem"
           />
           <ApprenticePane
@@ -801,6 +968,11 @@
             :skills="skillRows"
             @assign="assignApprentice"
             :apprentice="apprentice"
+            :actions="actionMap"
+            :coins="coins"
+            :now-ms="apprenticeNow"
+            :duration-text="durationText"
+            @inspect="inspectItem"
             :busy="busy"
             :skill-name="skillName"
             :item-name="itemName"
@@ -816,6 +988,7 @@
             :skill-name="skillName"
             :item-name="itemName"
             @claim="claimWeekly"
+            @go="goWeekly"
           />
         </section>
       </div>
@@ -861,12 +1034,15 @@ import GearPane from './homestead/GearPane.vue'
 import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
 import ShopPane from './homestead/ShopPane.vue'
 import DungeonPane from './homestead/DungeonPane.vue'
+import { apprenticeStock, apprenticeSupplyKey } from '@/utils/games/homesteadApprentice'
 import { provideToolGrowth } from './homestead/toolGrowth'
 import JourneyGuide from './homestead/JourneyGuide.vue'
 import WeeklyPane from './homestead/WeeklyPane.vue'
+import DiscoveryPanel from './homestead/DiscoveryPanel.vue'
+import { scheduledWork, weeklyPlan } from '@/utils/games/homesteadGrowth'
 import HomesteadDialogs from './homestead/HomesteadDialogs.vue'
 import DevPanel from './homestead/DevPanel.vue'
-import { computed, defineAsyncComponent, nextTick, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, provide, reactive, ref, watch } from 'vue'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { useUserStore } from '@/stores/user'
 
@@ -879,30 +1055,45 @@ const TrailPane = defineAsyncComponent(() => import('./homestead/TrailPane.vue')
 const WildAdventure = defineAsyncComponent(() => import('./homestead/WildAdventure.vue'))
 const wildFocus = ref({ key: 0 })
 const wildExplore = ref('')
-function openWild(map, enemy, style) {
-  navigate('WILD')
+const exploreKit = ref('')
+function openWild(map, enemy, style, keep = false) {
+  navigate('WILD', keep)
   wildFocus.value = { key: wildFocus.value.key + 1, map, enemy, style }
 }
 function openWildExplore(region) {
-  navigate('EXPLORE')
+  navigate('EXPLORE', true)
   wildExplore.value = region
 }
 const riverFocus = ref(null)
 const saleFocus = ref(null)
+const shopFocus = ref('')
+const focusedShops = computed(() => {
+  const rows = shopRows.value
+  const match = rows.find((row) => row.code === shopFocus.value)
+  return match ? [match, ...rows.filter((row) => row !== match)] : rows
+})
 const focusSlot = ref('')
+const initialTrial = ref(null)
+const researchFocus = ref(0)
 const trailFocus = ref({ key: 0 })
+const skillFocus = ref('')
+const bookSeq = ref(0)
 const bookFocus = ref('')
-function openTrail(skill, tab, step) {
-  navigate('TRAIL')
+const bookParts = ref(null)
+const bookUse = ref('')
+function openTrail(skill, tab, step, keep = false) {
+  navigate('TRAIL', keep)
   trailFocus.value = { key: trailFocus.value.key + 1, skill, tab, step }
 }
-function openTrailWork(skill) {
+function openTrailWork(skill, remaining, goal) {
+  if (remaining > 0) return openWorkGoal({ skill, target: remaining, progress: 0 }, goal)
   navigate(skill)
   section.value = 'work'
 }
-function openTrailBlueprint(code) {
-  navigate('CODEX')
+function openTrailBlueprint(code, keep = false) {
+  navigate('CODEX', keep)
   bookFocus.value = code
+  bookSeq.value++
 }
 const cargoItem = ref('')
 function openCargo(code) {
@@ -924,6 +1115,7 @@ const {
   riverRevision,
   victories,
   ferryStarted,
+  learnedPatterns,
   trailDelivered,
   trailWood,
   riverBenefits,
@@ -939,6 +1131,7 @@ const {
   gearMap,
   battle,
   combatSkills,
+  bookSources,
   battleTable,
   dungeonTab,
   ackBattle,
@@ -956,6 +1149,8 @@ const {
   codex,
   content,
   inspectItem,
+  planMaterials,
+  planWork,
   serviceFinds,
   gearInstRows,
   gearSellable,
@@ -1002,6 +1197,7 @@ const {
   crownSetCostText,
   itemName,
   slotName,
+  attrsTextOf,
   skillRows,
   currentAction,
   currentSkillKind,
@@ -1013,6 +1209,7 @@ const {
   currentXp,
   currentYieldText,
   workGains,
+  workTotals,
   bonus,
   bonusProviderNames,
   idleChoices,
@@ -1028,7 +1225,11 @@ const {
   serviceTargetName,
   serviceEtaText,
   etaText,
+  durationText,
   buffRows,
+  mealLimits,
+  mealQuote,
+  bagAvailable,
   actionRows,
   market,
   marketBonusPercent,
@@ -1054,6 +1255,7 @@ const {
   ascendPanel,
   ascendPick,
   ascendPads,
+  upgradeLabel,
   openAscend,
   togglePad,
   ascendCostText,
@@ -1074,6 +1276,7 @@ const {
   activeTrip,
   activeRegionName,
   tripTimer,
+  tripRemaining,
   expResetText,
   questInfo,
   questResetText,
@@ -1112,9 +1315,12 @@ const {
   offlineXpRows,
   startAction,
   enqueueAction,
+  enqueuePlan,
   expandQueue,
   moveQueueRow,
   removeQueueRow,
+  changeQueueTimes,
+  clearQueue,
   queueRows,
   queueSlots,
   queueMax,
@@ -1188,6 +1394,12 @@ const {
   devReset,
 } = useHomestead((before, after) => sound.reward(before, after))
 provideToolGrowth(toolRows, content)
+const apprenticeNow = computed(() => Math.floor(arenaClock.value / 1000) * 1000)
+provide(apprenticeSupplyKey, {
+  stock: computed(() => apprenticeStock(apprentice.value, actionMap.value, apprenticeNow.value)),
+  collect: collectApprentice,
+  skillName,
+})
 const yardFocus = ref('')
 
 const { t } = useI18n()
@@ -1231,7 +1443,7 @@ const actionLayer = ref(null)
 /** 工料谱当前聚焦的物品:从物品详情跳过来时先落在这里,换页回来还在 */
 const chainCode = ref('')
 /** 工料谱只覆盖物品:工具与装备的详情不挂「查看完整链路」入口 */
-const guideHasChain = computed(() => !!content.value?.items?.some((def) => def.code === guideCode.value))
+const guideHasChain = computed(() => guide.value?.kind === 'ITEM' && guide.value.category !== 'BOOK')
 /** 调试面板开关(仅测试环境按钮可见) */
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
@@ -1241,7 +1453,7 @@ const serviceTool = computed(() => {
   if (!['CONVERT', 'TRADE'].includes(pane.value)) return null
   return toolRows.value.find((row) => row.skill === marketMode.value) || toolRows.value.find((row) => row.skill === 'TRADE') || null
 })
-/** 队列队头就是「当前工作」显示的那件,这里只把排在后面的交给顶部工作条;
+/** 小院的等待清单不重复展示工作条的当前一件。
  * 队头是战斗任务时没有「正在做」的动作码,队头也要列出来(标待开打),否则玩家看不到它在排。 */
 const queuePending = computed(() => {
   const rows = queueRows.value || []
@@ -1263,8 +1475,9 @@ function changeMarketMode(mode) {
   marketMode.value = mode
   qtyPanel.value = null
 }
-async function openBlueprintCraft(entry) {
-  navigate(entry.workshop)
+async function openBlueprintCraft(entry, draft = null, keep = false) {
+  navigate(entry.workshop, !!draft || keep || (['CHAIN', 'CODEX'].includes(pane.value) && !!previousWork.value))
+  restoreCraft.value = draft
   await nextTick()
   section.value = 'craft'
   craftFocus.value = entry.output
@@ -1295,6 +1508,58 @@ const sections = computed(() => {
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts
 })
+const activeTrade = computed(() => skillRows.value.find((s) => s.code === activeSkill.value))
+const activeWeekly = computed(() => weekly.value.rows?.find((w) => w.skill === activeSkill.value))
+function openDiscoveryJob(job, runs = 0) {
+  openWorkAction(job.skill, job.code, runs, null, true)
+}
+const workBar = ref(null)
+// 最后一件入库时不卸载整条工作栏。只在主动收起或切换页面后让出空间。
+const recentWork = ref(null)
+watch(
+  [villageActivity, () => queueRows.value[0]],
+  ([active, head]) => {
+    if (!active && !head) return
+    const canRepeat = currentAction.value && !head?.foodOrder && !head?.battle && !head?.service
+    recentWork.value = {
+      name: active?.name || head?.name,
+      skill: active?.skill,
+      action: canRepeat ? currentAction.value.code : null,
+      times: head?.times || 0,
+      loadout: head?.loadout || null,
+    }
+  },
+  { immediate: true },
+)
+watch([pane, activeSkill, textMode], () => {
+  if (!queueRows.value.length && !villageActivity.value) recentWork.value = null
+})
+function repeatWork() {
+  const prior = recentWork.value
+  if (prior?.action && !queueRows.value.length) openWorkAction(prior.skill, prior.action, prior.times, prior.loadout, true)
+}
+function viewScheduled() {
+  ElMessage.info(t('games.homestead.prepStatus.scheduled'))
+  workBar.value?.showDetails()
+}
+function goWeekly(row) {
+  openWorkGoal(row)
+}
+function openWorkGoal(row, goal) {
+  const from = pane.value
+  navigate(row.skill)
+  if (pane.value !== 'WORK') return
+  section.value = 'work'
+  if (activeTrade.value?.kind === 'SERVICE') return
+  const left = row.target - row.progress
+  if (left > 0 && scheduledWork(actionRows.value, queueRows.value, left) >= left) {
+    navigate(from)
+    return viewScheduled()
+  }
+  const job = weeklyPlan(row, actionRows.value, inventory.value, queueRows.value, goal && recipeFor(goal).steps)
+  if (goal) workTrail.value.push(goal)
+  if (job) openWorkAction(job.skill, job.code, job.runs, null, true)
+}
 const visibleActions = computed(() =>
   actionRows.value.filter((row) => {
     // 战斗只从战斗页发起,工作清单里不再列(入口合并)
@@ -1302,22 +1567,149 @@ const visibleActions = computed(() =>
     return row.code.startsWith('RECYCLE_') === (section.value === 'recycle')
   }),
 )
-// 两段式只对加工/精炼手艺成立:采集、战斗、服务的工作清单仍是一张平铺网格
+// 加工按成品作用分组，采集按场景分组。
 const stageSplit = computed(() => ['PROCESS', 'REFINE'].includes(skillRows.value.find((row) => row.code === activeSkill.value)?.kind))
 // 采集技能按地区分块:先挑地区,再挑这一带的活(见 WorkPane)
 const zoneSplit = computed(() => skillRows.value.find((row) => row.code === activeSkill.value)?.kind === 'GATHER')
+const guideHistory = ref([])
+const guideOrigin = ref(null)
+const workTrail = ref([])
+const pendingLoadout = ref(null)
+const pendingOrder = ref(null)
+const restoreCraft = ref(null)
+const previousWork = computed(() => workTrail.value.at(-1))
+const returnWork = computed(() => {
+  const row = previousWork.value
+  return row ? row.name + (!row.pane && row.runs > 0 ? ' ×' + row.runs : '') : ''
+})
+function recipeFor(origin) {
+  return origin.craft || origin.pane ? planMaterials(origin.inputs, origin.runs) : planWork(origin.code, origin.runs)
+}
+const previousPlan = computed(() => (previousWork.value ? recipeFor(previousWork.value) : null))
+const nextIngredient = computed(() => previousPlan.value?.steps.find((step) => step.action && step.state === 'READY' && step.remaining > 0))
+function inspectWorkItem(item, origin) {
+  guideOrigin.value = origin || null
+  guideHistory.value = []
+  inspectItem(item)
+}
+function inspectRelated(item) {
+  if (!item || item === guideCode.value) return
+  if (guideCode.value) guideHistory.value.push(guideCode.value)
+  inspectItem(item)
+}
+function dismissGuide() {
+  guideCode.value = ''
+  guideOrigin.value = null
+  guideHistory.value = []
+}
+function craftPads(piece, runs, goal) {
+  keepOrigin(goal)
+  openBlueprintCraft({ workshop: piece.craftSkill, output: piece.code }, { code: piece.code, runs, selections: {}, replace: false })
+}
+function openSupply(item, goal) {
+  const step = recipeFor(goal).steps.find((s) => s.item === item)
+  if (!step?.action || textMode.value) return inspectWorkItem(item, goal)
+  traceIngredient(goal, step)
+}
+function keepOrigin(origin) {
+  if (!origin) return false
+  if (origin !== previousWork.value) workTrail.value.push({ ...origin, skill: origin.skill || activeSkill.value })
+  return true
+}
+function traceIngredient(origin, step) {
+  if (step.remaining === 0 && (step.pending || step.endless || step.covered)) return viewScheduled()
+  const prior = workTrail.value.findIndex((row) => row.code === step.action.code)
+  if (prior >= 0) {
+    workTrail.value = workTrail.value.slice(0, prior + 1)
+    returnToRecipe()
+    return
+  }
+  if (origin.code !== step.action.code) keepOrigin(origin)
+  openIngredient(step)
+}
+function openIngredient(step) {
+  openWorkAction(step.action.skill, step.action.code, step.remaining || step.runs, null, true)
+}
+function trialOrigin(piece, slot) {
+  return { pane: 'GEAR', focus: { id: piece.id, slot }, name: piece.name, inputs: [], runs: 1 }
+}
+function studyForTrial(piece, slot) {
+  keepOrigin(trialOrigin(piece, slot))
+  openResearch(piece.craftSkill, piece.band)
+}
+async function openResearch(skill, tier = 0) {
+  const valid = (code) => craftRows.value.some((row) => row.craftSkill === code) || toolRows.value.some((row) => row.craftSkill === code)
+  const workshop = valid(activeSkill.value) ? activeSkill.value : craftRows.value[0]?.craftSkill
+  if (!valid(skill)) skill = workshop
+  if (!skill && !workshop) return
+  navigate(skill || workshop, true)
+  researchFocus.value = tier
+  section.value = 'work'
+  await nextTick()
+  section.value = 'craft'
+}
+function returnToRecipe() {
+  const origin = workTrail.value.pop()
+  if (!origin) return
+  if (origin.pane === 'RESEARCH') return openResearch(origin.focus, origin.tier)
+  if (origin.pane) {
+    navigate(origin.pane, true)
+    if (origin.pane === 'GEAR') {
+      const { id, upgrade, pads, partner } = origin.focus
+      if (upgrade === 'ascend') {
+        ascendPanel.value = id
+        ascendPick.value = pads.filter((pad) => ascendPads.value.some((piece) => piece.id === pad))
+      } else if (upgrade === 'merge') {
+        mergePanel.value = id
+        mergePick.value = mergePartners.value.some((piece) => piece.id === partner) ? partner : 0
+      } else initialTrial.value = origin.focus
+    }
+    if (origin.pane === 'WILD') wildFocus.value = { ...origin.focus, resume: origin.focus, key: wildFocus.value.key + 1 }
+    if (origin.pane === 'EXPLORE') {
+      wildExplore.value = origin.focus.area
+      exploreKit.value = origin.focus.kit
+    }
+    if (origin.pane === 'SKILLS') skillFocus.value = origin.focus
+    if (origin.pane === 'CODEX') {
+      bookSeq.value++
+      bookFocus.value = origin.focus.code
+      bookParts.value = origin.focus.parts
+      bookUse.value = origin.focus.use
+    }
+    if (origin.pane === 'YARD') yardFocus.value = origin.focus
+    if (origin.pane === 'RIVER') riverFocus.value = origin.focus
+    if (origin.pane === 'DUNGEON') {
+      dungeonTab.value = 'FIELD'
+      pendingDuel.value = ''
+      focusMap.value = ''
+      battleDraft.value = { ...origin.focus }
+    }
+    if (origin.pane === 'TRAIL') trailFocus.value = { ...origin.focus, key: trailFocus.value.key + 1 }
+    return
+  }
+  if (origin.craft) return openBlueprintCraft({ workshop: origin.skill, output: origin.code }, origin)
+  openWorkAction(origin.skill, origin.code, origin.runs, origin.loadout, true, origin.order)
+}
 const pendingWork = ref('')
 /** 任务「前往」预填的执行次数与自增序号(同一项工作连点两次也能生效) */
 const pendingRuns = ref(0)
 const pendingSeq = ref(0)
 /** 任务「前往」指向的战斗目标(怪物码或首领),DungeonPane 据此选图与预填场次 */
 const pendingDuel = ref('')
+const battleDraft = ref(null)
 watch(
   [textMode, pane],
   ([text, currentPane]) => {
     if (text && currentPane === 'VILLAGE') pane.value = 'WORK'
   },
   { immediate: true },
+)
+const weeklyReady = computed(() => weekly.value.rows?.filter((r) => !r.claimed && r.progress >= r.target).length || 0)
+const villageTrades = computed(() =>
+  skillRows.value
+    .filter((skill) => skill.level >= (content.value?.tierLevels?.[1] || 13))
+    .sort((a, b) => b.level - a.level || b.percent - a.percent)
+    .slice(0, 3),
 )
 const journeyData = reactive({
   content,
@@ -1370,32 +1762,37 @@ function followGoal(goal) {
   if (goal.site) yardFocus.value = goal.site
 }
 function prepareVillageWork(row) {
-  pendingRuns.value = row.runs || 0
-  pendingSeq.value += 1
-  openWorkAction(row.skill, row.code)
+  openWorkAction(row.skill, row.code, row.runs)
 }
-function openWorkAction(skill, action) {
+function openWorkAction(skill, action, runs = 0, loadout = null, keepTrace = false, order = null) {
   const production = content.value?.production
   const legacy = production?.legacyFood?.find((row) => row.legacyAction === action)
   const resolved = production?.workAliases?.[action] || legacy?.action || production?.legacyGather?.[action] || action
-  navigate(actionMap.value[resolved]?.skill || legacy?.station || skill)
-  section.value = 'work'
+  navigate(actionMap.value[resolved]?.skill || legacy?.station || skill, keepTrace)
+  section.value = resolved?.startsWith('RECYCLE_') ? 'recycle' : 'work'
+  pendingRuns.value = Math.min(9999, Math.max(0, Math.floor(Number(runs) || 0)))
+  pendingLoadout.value = loadout
+  pendingOrder.value = order
+  pendingSeq.value += 1
   pendingWork.value = resolved
 }
 /** 任务「前往」:打开对应工作并预填还能执行的次数,由玩家自己点「开始」或「加入队列」 */
-function goQuest(row) {
+function openHunt(action, origin, map) {
+  goQuest({ type: 'HUNT', action, runs: 1, map: map ? { code: map } : null }, origin)
+}
+function goQuest(row, origin) {
   if (!row || !row.action) return
-  pendingRuns.value = Number(row.runs) > 0 ? Math.min(9999, Math.floor(row.runs)) : 0
-  pendingSeq.value += 1
   if (row.type === 'HUNT') {
+    pendingRuns.value = Number(row.runs) > 0 ? Math.min(999, Math.floor(row.runs)) : 1
+    pendingSeq.value += 1
     focusMap.value = row.map ? row.map.code : ''
     pendingDuel.value = row.action
     dungeonTab.value = 'FIELD'
-    navigate('DUNGEON')
+    navigate('DUNGEON', keepOrigin(origin))
     return
   }
   pendingDuel.value = ''
-  openWorkAction(row.skill, row.action)
+  openWorkAction(row.skill, row.action, row.runs)
 }
 /** 文字行点击:技能行与任务「前往」要动页签,放在页面处理;其余操作仍在 composable 里 */
 function pickText(action) {
@@ -1411,14 +1808,24 @@ function pickText(action) {
   }
   onTextPick(action)
 }
-function navigate(code) {
+function navigate(code, keepTrace = false) {
+  battleDraft.value = null
+  if (!keepTrace) workTrail.value = []
+  restoreCraft.value = null
   guided.value = ''
   yardFocus.value = ''
   saleFocus.value = null
+  shopFocus.value = ''
   focusSlot.value = ''
+  initialTrial.value = null
+  researchFocus.value = 0
   wildExplore.value = ''
+  exploreKit.value = ''
   if (code === 'WILD') wildFocus.value = { key: wildFocus.value.key + 1 }
+  skillFocus.value = ''
   bookFocus.value = ''
+  bookParts.value = null
+  bookUse.value = ''
   cargoItem.value = ''
   craftFocus.value = ''
   pendingWork.value = ''
@@ -1449,6 +1856,10 @@ function enterGame() {
     navigate('WORK')
     return
   }
+  if (['TRADE', 'CONVERT', 'GEAR', 'TOOL'].includes(kind)) {
+    workBar.value?.showDetails()
+    return
+  }
   if (kind === 'SALVAGE') {
     navigate('SALVAGE')
     // 分解是工作页的「回收」分栏,等页签随技能重算后再切过去
@@ -1461,21 +1872,45 @@ function enterGame() {
 function guideJump(target) {
   if (!target) return
   if (target.type === 'item') {
-    inspectItem(target.code)
+    inspectRelated(target.code)
     return
   }
-  guideCode.value = ''
-  if (target.type === 'trail') return openTrail(target.skill, target.tab, target.step)
-  if (target.type === 'wild') return openWild(target.map, target.enemy, target.style)
-  if (target.action) openWorkAction(target.code, target.action)
-  else navigate(target.code)
+  const context = guideOrigin.value || (pane.value === 'CHAIN' && previousWork.value)
+  dismissGuide()
+  locateSource(target, context)
+}
+/** 详情、图册和技能页共用来源跳转，回程保留原来的选择。 */
+function locateSource(target, context) {
+  if (target.type === 'blueprint') return openTrailBlueprint(target.code, keepOrigin(context))
+  if (target.monster) return openHunt(target.monster, context, target.map)
+  if (target.output) return openBlueprintCraft({ workshop: target.code, output: target.output }, null, keepOrigin(context))
+  if (target.action && context) {
+    const step = recipeFor(context).steps.find((s) => s.action?.code === target.action)
+    return traceIngredient(context, step || { action: { skill: target.code, code: target.action }, runs: 1 })
+  }
+  const keep = keepOrigin(context)
+  if (target.code === 'RESEARCH') return openResearch()
+  if (target.type === 'trail') return openTrail(target.skill, target.tab, target.step, keep)
+  if (target.type === 'wild') return openWild(target.map, target.enemy, target.style, keep)
+  if (target.action) return openWorkAction(target.code, target.action)
+  if (target.code === 'DUNGEON') {
+    focusMap.value = ''
+    pendingDuel.value = ''
+    dungeonTab.value = 'FIELD'
+  }
+  navigate(target.code, keep)
+  if (target.code === 'SKILLS') skillFocus.value = target.focus || ''
+  if (target.code === 'YARD') yardFocus.value = target.focus || ''
+  if (target.code === 'EXPLORE') wildExplore.value = target.focus || ''
+  if (target.code === 'SHOP') shopFocus.value = target.focus || ''
 }
 /** 物品详情 → 工料谱:关掉详情,把当前物品带过去当起点 */
 function openChain(code) {
   if (!code) return
   chainCode.value = code
-  guideCode.value = ''
-  navigate('CHAIN')
+  const keep = keepOrigin(guideOrigin.value) || (pane.value === 'CHAIN' && !!previousWork.value)
+  dismissGuide()
+  navigate('CHAIN', keep)
 }
 /** 工料谱里点工序:跳到那门手艺的工作页,链路焦点保留 */
 function jumpFromChain(target) {
@@ -1494,6 +1929,12 @@ function openTaskGearAscend(gearId) {
 }
 watch(pane, (now) => {
   if (now !== 'ENHANCE') enhanceFocus.value = 0
+  if (now !== 'GEAR') {
+    ascendPanel.value = 0
+    ascendPick.value = []
+    mergePanel.value = 0
+    mergePick.value = 0
+  }
 })
 watch([activeSkill, pane, textMode], () => {
   section.value = 'work'
@@ -1501,6 +1942,47 @@ watch([activeSkill, pane, textMode], () => {
 </script>
 
 <style>
+.hs-work-level {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+.hs-work-level progress {
+  flex: auto;
+  min-width: 64px;
+  max-width: 280px;
+  height: 6px;
+  accent-color: var(--gs-accent);
+}
+.hs-work-level span {
+  white-space: nowrap;
+}
+.hs-work-level .hs-mini {
+  margin-inline-start: auto;
+}
+.hs-material-return {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--gs-accent);
+  margin-bottom: 8px;
+}
+.hs-material-return .hs-mini {
+  min-height: 32px;
+  max-width: 100%;
+  white-space: normal;
+}
+.hs-material-return .hs-mini:last-child {
+  margin-left: auto;
+  min-width: 32px;
+  font-size: 16px;
+}
 .hs-purse {
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -2122,12 +2604,13 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-item-buff {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--gs-accent);
 }
 .hs-item-acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
 }
@@ -2740,6 +3223,14 @@ watch([activeSkill, pane, textMode], () => {
   padding-top: 4px;
   border-top: 1px dashed var(--color-border);
 }
+.hs-dialog .hs-confirm-lines {
+  display: grid;
+  gap: 6px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
 .hs-ascend-cost {
   margin: 0;
   color: var(--color-text-secondary);
@@ -2839,8 +3330,8 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-region-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(206px, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(154px, 20% - 6px)), 1fr));
+  gap: 6px;
 }
 .hs-region {
   display: flex;
@@ -2850,9 +3341,6 @@ watch([activeSkill, pane, textMode], () => {
   border: 1px solid var(--color-border);
   border-radius: var(--gs-radius);
   background: rgba(var(--color-card-rgb), 0.4);
-}
-.hs-region.is-blocked {
-  opacity: 0.75;
 }
 .hs-region-head {
   display: flex;
@@ -2864,12 +3352,6 @@ watch([activeSkill, pane, textMode], () => {
 .hs-region-head span {
   flex: 0 0 auto;
   font-size: 10px;
-  color: var(--color-text-tertiary);
-}
-.hs-region-line {
-  margin: 0;
-  font-size: 10.5px;
-  line-height: 1.45;
   color: var(--color-text-tertiary);
 }
 .hs-region-events {
@@ -2885,19 +3367,6 @@ watch([activeSkill, pane, textMode], () => {
   line-height: 16px;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
-}
-.hs-region-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 2px;
-}
-.hs-region-reason {
-  min-width: 0;
-  font-size: 10px;
-  line-height: 1.4;
-  color: var(--color-danger);
 }
 .hs-shop-grid {
   display: grid;
@@ -3013,19 +3482,7 @@ watch([activeSkill, pane, textMode], () => {
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
-.hs-report-affix {
-  margin-left: 5px;
-  font-style: normal;
-  font-size: 10.5px;
-  color: var(--gs-accent);
-}
-
 /* --- 弹窗 --- */
-.hs-dialog-lead {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.6;
-}
 .hs-dialog-note {
   margin: 6px 0 0;
   font-size: 12px;
@@ -3034,12 +3491,6 @@ watch([activeSkill, pane, textMode], () => {
 }
 .hs-dialog-note.is-warn {
   color: var(--color-danger);
-}
-.hs-offline-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-  line-height: 1.8;
 }
 /* 回院结算明细:图标位(行首小方块)预留,先放符号/技能图标占位 */
 .hs-settle {
@@ -3295,7 +3746,6 @@ watch([activeSkill, pane, textMode], () => {
   .hs-craft-grid,
   .hs-shop-grid,
   .hs-quest-grid,
-  .hs-region-grid,
   .hs-taskgear {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   }

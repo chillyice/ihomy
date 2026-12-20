@@ -149,14 +149,16 @@ class HomesteadApprenticeTest {
     }
 
     @Test
-    void dismissingDropsThePendingAndDeletesTheRow() {
+    void dismissingTransfersUncollectedStockBeforeDeletingTheRow() {
         var row = apprentice("WOOD", LocalDateTime.now());
         row.setId(9L);
         row.setPending("{\"PINE_TWIG\":3}");
         when(apprentices.selectList(any())).thenReturn(List.of(row));
 
-        service.dismissApprentice(USER, 1L, "WOOD", null);
+        var out = service.dismissApprentice(USER, 1L, "WOOD", null);
 
+        assertEquals(List.of(Map.of("item", "PINE_TWIG", "qty", 3L)), ((Map<?, ?>) out.get("apprenticeDismiss")).get("items"));
+        verify(items).insert(argThat((HomesteadItem item) -> item.getQty() == 3 && "PINE_TWIG".equals(item.getItemCode())));
         verify(apprentices).deleteById(9L);
         when(apprentices.selectList(any())).thenReturn(List.of());
         assertThrows(BizException.class, () -> service.collectApprentice(USER, 1L, "WOOD", null),
@@ -178,6 +180,41 @@ class HomesteadApprenticeTest {
         var cleared = mapper.readTree(hired.getPending());
         assertEquals("G2_WOOD_T1_B", cleared.path("action").asText());
         assertTrue(cleared.path("items").isEmpty());
+    }
+
+    @Test
+    void selectHireTargetBeforePayingAndOnlyWithinUnlockedSkill() {
+        assertThrows(BizException.class, () -> service.hireApprentice(USER, 1L, "WOOD", "G2_WOOD_T7_MAIN", null));
+        assertThrows(BizException.class, () -> service.hireApprentice(USER, 1L, "WOOD", "G2_FARM_T1_MAIN", null));
+        assertEquals(100_000L, player.getCoins());
+        var out = service.hireApprentice(USER, 1L, "WOOD", "G2_WOOD_T1_B", null);
+        var captor = ArgumentCaptor.forClass(HomesteadApprentice.class);
+        verify(apprentices).insert(captor.capture());
+        assertEquals("G2_WOOD_T1_B", mapper.readTree(captor.getValue().getPending()).path("action").asText());
+        var rows = (List<?>) ((Map<?, ?>) out.get("apprentice")).get("rows");
+        var wood = rows.stream().map(x -> (Map<?, ?>) x).filter(x -> "WOOD".equals(x.get("skill"))).findFirst().orElseThrow();
+        assertEquals(7500L, wood.get("cycleMs"));
+    }
+
+    @Test
+    void collectAllCombinesIdenticalItemsRetainsTargetsAndSkipsEmptyWorkers() {
+        var wood = apprentice("WOOD", LocalDateTime.now());
+        wood.setPending(mapper.writeValueAsString(Map.of("action", "G2_WOOD_T1_B", "items", Map.of("PINE_TWIG", 5))));
+        var farm = apprentice("FARM", LocalDateTime.now());
+        farm.setId(2L);
+        farm.setPending(mapper.writeValueAsString(Map.of("PINE_TWIG", 2, "BEAN", 9)));
+        var sewing = apprentice("SEWING", LocalDateTime.now());
+        sewing.setId(3L);
+        when(apprentices.selectList(any())).thenReturn(List.of(wood, farm, sewing));
+        var out = service.collectAllApprentices(USER, 1L, null);
+        var captured = ArgumentCaptor.forClass(HomesteadItem.class);
+        verify(items, times(2)).insert(captured.capture());
+        assertTrue(captured.getAllValues().stream().anyMatch(x -> x.getQty() == 7 && x.getItemCode().equals("PINE_TWIG")));
+        assertEquals(2, ((List<?>) ((Map<?, ?>) out.get("apprenticeCollect")).get("items")).size());
+        assertEquals("G2_WOOD_T1_B", mapper.readTree(wood.getPending()).path("action").asText());
+        assertTrue(readPending(farm).isEmpty());
+        verify(apprentices, never()).updateById(sewing);
+        assertThrows(BizException.class, () -> service.collectAllApprentices(USER, 1L, null));
     }
 
     @Test

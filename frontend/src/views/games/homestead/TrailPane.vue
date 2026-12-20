@@ -57,7 +57,7 @@
       </div>
       <div v-if="receipt" role="status" class="notice">
         <RiverCargo
-          v-if="receipt.blueprint"
+          v-if="Object.keys(receipt.reward || {}).length"
           :label="t('received')"
           :items="receipt.reward"
           :item-name="itemName"
@@ -97,7 +97,7 @@
               :items="site.cost"
               :inventory="inventory"
               :item-name="itemName"
-              @inspect="leaveSite(site, 'chain', $event)"
+              @inspect="$emit('supply', $event, supplyGoal('TRAIL', local(site), site.cost, { tab: 'camp', skill: site.code }))"
             />
             <div class="row">
               <button
@@ -142,13 +142,13 @@
             <button type="button" class="pattern" @click="$emit('blueprint', stage.blueprint)">
               <GearIcon v-if="!textMode" :code="gearCode" />
               <span>
-                <small>{{ done ? t('earned') : t(stage.level === 3 ? 'fusion' : 'plan') }}</small>
+                <small>{{ learned ? t('earned') : t('chance', { n: patternPpm / 10000 }) }}</small>
                 <b>{{ gearName(gearCode) }} ↗</b>
               </span>
             </button>
           </div>
           <div v-if="!done" class="targets">
-            <button type="button" class="target" :disabled="locked || pending" @click="$emit('work', stage.workSkill)">
+            <button type="button" class="target" :disabled="locked || pending" @click="workChapter">
               <img v-if="!textMode && skillArt[stage.workSkill]" :src="skillArt[stage.workSkill]" alt="" width="42" height="42" />
               <span class="meter">
                 <b>{{ t('work', { name: skillName(stage.workSkill) }) }}{{ locked ? '' : ' ↗' }}</b>
@@ -156,7 +156,7 @@
                 <small>{{ stage.workHave }}/{{ stage.workNeed }}{{ stage.workHave >= stage.workNeed ? ' ✓' : '' }}</small>
               </span>
             </button>
-            <button type="button" class="target" :disabled="locked || pending" @click="$emit('hunt', stage.monster)">
+            <button type="button" class="target" :disabled="locked || pending" @click="$emit('hunt', stage.monster, supply)">
               <BestiaryPortrait v-if="!textMode" :code="stage.monster" />
               <span class="meter">
                 <b>{{ t('battle', { name: monsterName(stage.monster) }) }}{{ locked ? '' : ' ↗' }}</b>
@@ -170,6 +170,9 @@
             </button>
           </div>
           <div v-else class="row">
+            <button type="button" class="hs-mini" v-if="!learned" :disabled="pending" @click="$emit('hunt', stage.monster, supply)">
+              {{ t('retryPlan', { name: monsterName(stage.monster) }) }} ↗
+            </button>
             <button v-if="stage.level < line.stages.length" type="button" class="hs-mini is-main" @click="selectChapter(stage.level + 1)">
               {{ t('next') }} →
             </button>
@@ -227,7 +230,7 @@
               </label>
               <label
                 >{{ t('batches') }}
-                <input v-model.number="batches" type="number" min="1" :max="Math.max(1, max)" step="1" :disabled="pending" />
+                <input v-model.number="batches" type="number" min="1" :max="Math.max(1, fits(recipe))" step="1" :disabled="pending" />
               </label>
               <button type="button" class="hs-mini" :disabled="pending || !max" @click="batches = max">{{ t('fill') }}</button>
             </div>
@@ -245,7 +248,7 @@
               <button v-if="studyPrep" type="button" class="hs-mini is-main study-prepare" :disabled="pending" @click="showTab('pack')">
                 {{ studyPrep }} →
               </button>
-              <button v-else-if="kit.wins < kit.requiredWins" type="button" class="hs-mini" @click="$emit('hunt', kit.monster)">
+              <button v-else-if="kit.wins < kit.requiredWins" type="button" class="hs-mini" @click="$emit('hunt', kit.monster, supply)">
                 {{ t('hunt', { monster: monsterName(kit.monster) }) }} ↗
               </button>
             </div>
@@ -258,7 +261,7 @@
             :items="cost"
             :item-name="itemName"
             :inventory="inventory"
-            @inspect="$emit('chain', $event)"
+            @inspect="$emit('supply', $event, supply)"
           />
           <RiverCargo
             v-if="tab === 'book'"
@@ -314,6 +317,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import { chancePercent } from '@/utils/games/homestead'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import banner from '@/assets/games/homestead/trail-camp.webp'
 import siteSheet from '@/assets/games/homestead/materials-trail-supplies.webp'
 import { skillArt } from './skillArt'
@@ -331,14 +335,17 @@ const props = defineProps({
   statName: { type: Function, required: true },
   visitTrail: { type: Function, required: true },
   trailRevision: Number,
+  patterns: { type: Array, default: () => [] },
+  patternPpm: Number,
   initialTab: String,
   initialSkill: String,
   initialTier: Number,
   initialChapter: Number,
+  initialBatches: Number,
   busy: Boolean,
   textMode: Boolean,
 })
-const emit = defineEmits(['chain', 'inspect', 'work', 'hunt', 'blueprint', 'gear', 'remember'])
+const emit = defineEmits(['supply', 'inspect', 'work', 'hunt', 'blueprint', 'gear', 'remember'])
 const { t, locale } = useI18n({ useScope: 'local', messages })
 const local = (obj, key = 'name') => (locale.value.startsWith('en') && obj[key + 'En']) || obj[key]
 const pct = (bp) => '+' + chancePercent(bp) + '%'
@@ -375,6 +382,7 @@ const stage = computed(
   () => line.value.stages[chapter.value ? chapter.value - 1 : Math.min(line.value.level, line.value.stages.length - 1)],
 )
 const done = computed(() => stage.value.level <= line.value.level)
+const learned = computed(() => props.patterns.includes(stage.value.blueprint))
 const locked = computed(() => stage.value.level > line.value.level + 1)
 const gearCode = computed(() => stage.value.blueprint.replace(/^BP_/, ''))
 const totalDone = computed(() => trail.value.lines.reduce((sum, entry) => sum + entry.level, 0))
@@ -397,13 +405,13 @@ const nextChapter = computed(() => {
   if (row.workHave < row.workNeed) {
     return {
       text: t('workLeft', { name: props.skillName(row.workSkill), count: row.workNeed - row.workHave }),
-      action: () => emit('work', row.workSkill),
+      action: workChapter,
     }
   }
   if (row.battleHave < row.battleNeed) {
     return {
       text: t('battleLeft', { name: props.monsterName(row.monster), count: row.battleNeed - row.battleHave }),
-      action: () => emit('hunt', row.monster),
+      action: () => emit('hunt', row.monster, supply.value),
     }
   }
   const shortage = Object.entries(row.cost).find(([code, n]) => (props.inventory[code] || 0) < n)
@@ -411,7 +419,7 @@ const nextChapter = computed(() => {
     const [item, n] = shortage
     return {
       text: t('findItem', { name: props.itemName(item), count: n - (props.inventory[item] || 0) }),
-      action: () => emit('chain', item),
+      action: () => emit('supply', item, supply.value),
     }
   }
   return {
@@ -429,7 +437,7 @@ const studyPrep = computed(() => {
   if (!isActive.value) return t('needEquip')
   return trail.value.bossOnly ? t('needMode') : ''
 })
-// 仅按页内位置导航，不保存批数、确认或消费状态。
+// 日常导航只记位置。备料返回单独恢复刚才的批数，确认与消费状态从不沿用。
 watch([tab, skill, chapter, tier], () => {
   if (!skill.value) return
   const step = tab.value === 'pack' ? tier.value : tab.value === 'book' ? chapter.value || undefined : undefined
@@ -449,6 +457,21 @@ const cost = computed(() => {
   if (tab.value === 'study') return kit.value.study
   return Object.fromEntries(Object.entries(recipe.value.cost).map(([code, n]) => [code, n * count.value]))
 })
+const supply = computed(() => {
+  const book = tab.value === 'book'
+  const pack = tab.value === 'pack'
+  const name = book ? t('stepHint', { name: props.skillName(skill.value), n: stage.value.level }) : t(tab.value) + ' · ' + local(kit.value)
+  return supplyGoal('TRAIL', name, cost.value, {
+    tab: tab.value,
+    skill: skill.value,
+    step: book ? stage.value.level : pack ? tier.value : undefined,
+    batches: pack ? count.value : undefined,
+  })
+})
+function workChapter() {
+  const row = stage.value
+  emit('work', row.workSkill, row.workNeed - row.workHave, supply.value)
+}
 const reason = computed(() => {
   if (tab.value === 'book') {
     if (stage.value.level !== line.value.level + 1) return t('earlier')
@@ -517,6 +540,7 @@ async function load() {
       selectSkill(initial?.skill || suggested || data.lines[0].skill)
       if (recipes.value.some((entry) => entry.tier === props.initialTier)) tier.value = props.initialTier
       if (line.value.stages.some((entry) => entry.level === props.initialChapter)) chapter.value = props.initialChapter
+      if (tab.value === 'pack' && props.initialBatches > 0) batches.value = Math.min(fits(recipe.value) || 1, props.initialBatches)
     }
   } catch {
     error.value = 'loadFailed'

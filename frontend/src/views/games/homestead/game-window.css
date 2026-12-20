@@ -110,14 +110,14 @@ html.ht-mode .hs-yard-page-art {
   border-radius: 0;
 }
 .hs-shell .hs-grid {
-  grid-template-columns: clamp(176px, 17vw, 230px) minmax(0, 1fr);
+  grid-template-columns: clamp(200px, 17vw, 230px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
 }
 .hs-shell .hs-navigation {
   border-width: 0 1px 0 0;
   border-radius: 0;
-  padding: 12px;
+  padding: 12px 8px;
 }
 .hs-shell .hs-grid > .hs-main {
   padding: clamp(10px, 1.65vw, 24px) clamp(12px, 2vw, 32px);

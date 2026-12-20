@@ -111,6 +111,22 @@ describe('homestead display helpers', () => {
     expect(battleDropRows(null)).toEqual([])
   })
 
+  it('uses the lead enemy quantity, difficulty, equipment and existing pity for battle forecasts', () => {
+    const foe = {
+      battle: { minLoot: 1, maxLoot: 2 },
+      yields: [{ item: 'FUR', qty: 1 }],
+      rares: [{ item: 'FANG', chancePpm: 1667, qty: 1, pity: 1200 }],
+    }
+    const grade = { loot_bp: 14000, rare_bp: 14000 }
+    expect(battleDropRows(foe)[0].qty).toBe('1–2')
+    expect(battleDropRows(foe, grade, 465, { FANG: 75 })).toEqual([
+      { item: 'FUR', qty: '1–3', ppm: 1000000 },
+      { item: 'FANG', qty: 1, ppm: 2441, left: 1125 },
+    ])
+    expect(battleDropRows(foe, grade, 0, { FANG: 1199 })[1]).toMatchObject({ ppm: 1000000, left: 1 })
+    expect(battleDropRows(foe, grade, 0, { FANG: 1201 })[1].left).toBe(1)
+  })
+
   it('tool contribution scales with tier and ignores unknown kinds', () => {
     const tool = {
       effects: [
@@ -175,6 +191,8 @@ describe('homestead display helpers', () => {
     expect(bpToPercent(150)).toBe(1.5)
     expect(bpToPercent(200)).toBe(2)
     expect(bpToPercent(220)).toBe(2.2)
+    expect(bpToPercent(465)).toBe(4.65)
+    expect(bpToPercent(1)).toBe(0.01)
     // 概率按两位小数:3.2% / 0.05%
     expect(chancePercent(320)).toBe(3.2)
     expect(chancePercent(5)).toBe(0.05)
@@ -423,9 +441,10 @@ describe('guide jump targets', () => {
     expect(guideTarget({ kind: 'craft', def: { craftSkill: 'SMITH' } })).toEqual({ type: 'skill', code: 'SMITH' })
     expect(guideTarget({ kind: 'tool', def: { craftSkill: 'SEW' } })).toEqual({ type: 'skill', code: 'SEW' })
     expect(guideTarget({ kind: 'dungeon', def: { code: 'FOREST/WOLF' } })).toEqual({ type: 'pane', code: 'DUNGEON' })
-    expect(guideTarget({ kind: 'region', def: { code: 'HILL' } })).toEqual({ type: 'pane', code: 'EXPLORE' })
-    expect(guideTarget({ kind: 'shop', def: { code: 'TRADER' } })).toEqual({ type: 'pane', code: 'SHOP' })
-    expect(guideTarget({ kind: 'building', def: { code: 'BARN' } })).toEqual({ type: 'pane', code: 'YARD' })
+    expect(guideTarget({ kind: 'research', level: 3 })).toEqual({ type: 'pane', code: 'RESEARCH' })
+    expect(guideTarget({ kind: 'region', def: { code: 'HILL' } })).toEqual({ type: 'pane', code: 'EXPLORE', focus: 'HILL' })
+    expect(guideTarget({ kind: 'shop', def: { code: 'TRADER' } })).toEqual({ type: 'pane', code: 'SHOP', focus: 'TRADER' })
+    expect(guideTarget({ kind: 'building', def: { code: 'BARN' } })).toEqual({ type: 'pane', code: 'YARD', focus: 'BARN' })
     expect(guideTarget({ kind: 'ascendQuality', def: { code: 'EPIC' } })).toEqual({ type: 'pane', code: 'GEAR' })
     expect(guideTarget({ kind: 'enhance' })).toEqual({ type: 'pane', code: 'GEAR' })
     expect(guideTarget({ kind: 'exchange' })).toEqual({ type: 'pane', code: 'QUEST' })

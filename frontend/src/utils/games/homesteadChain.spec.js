@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { guideTarget, itemRoutes } from './homesteadItems'
 import { baseMaterials, chainIndex, chainView, processOf, roundQty } from './homesteadChain'
 
 // 与 content/homestead/*.json 同形的极小蓝本:一条采集 → 一条加工 → 一条再加工
@@ -51,6 +52,26 @@ const content = {
 }
 
 describe('chain index', () => {
+  it('keeps each discovery meter once, links its job, and never promises guaranteed rare output', () => {
+    const actions = [
+      ['CLOUD', 100, 'T9'],
+      ['ROOT', 100, 'T9'],
+      ['HERBS', 120, 'M120'],
+      ['FEAST', 140, 'M140'],
+    ].map(([code, level, key]) => ({ code, skill: 'FORAGE', level, discoveries: [{ item: 'LOTUS', key }], essence: { item: 'SPIRIT' } }))
+    const defs = { items: [{ code: 'LOTUS' }, { code: 'SPIRIT' }], actions }
+    const guide = itemRoutes(defs)
+    expect(guide.LOTUS.sources.map(guideTarget)).toEqual(
+      ['CLOUD', 'HERBS', 'FEAST'].map((action) => ({ type: 'skill', code: 'FORAGE', action })),
+    )
+    expect(guide.SPIRIT.sources.map(guideTarget)).toEqual([{ type: 'skill', code: 'FORAGE' }])
+    const index = chainIndex(defs)
+    expect(index.routes.SPIRIT.sources).toHaveLength(1)
+    expect(index.routes.SPIRIT.sources[0].actions).toHaveLength(4)
+    expect(chainView(index, 'LOTUS').up.others.map((row) => row.level)).toEqual([100, 120, 140])
+    expect(chainView(index, 'LOTUS').up.blocks).toHaveLength(0)
+  })
+
   it('links each auxiliary material only to the harvest target that actually drops it', () => {
     const targets = ['A', 'B'].map((item) => ({ item, action: 'G2_WOOD_T1_' + item }))
     const actions = targets.map((target) => ({ code: target.action, skill: 'WOOD', yields: [{ item: target.item, qty: 4 }] }))

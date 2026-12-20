@@ -59,12 +59,12 @@ export function pickDesc(def, locale) {
 
 /** 基点转百分比文案用数值:150 → 1.5,200 → 2 */
 export function bpToPercent(bp) {
-  return Math.round((Math.max(0, Number(bp) || 0) / 100) * 10) / 10
+  return Math.round(Math.max(0, Number(bp) || 0)) / 100
 }
 
 /** 概率基点转百分比:320 → 3.2,5 → 0.05 */
 export function chancePercent(bp) {
-  return Math.round((Math.max(0, Number(bp) || 0) / 100) * 100) / 100
+  return bpToPercent(bp)
 }
 
 const COMBAT_AFFIX_ALIASES = { HIT: 'ACCURACY', EVADE: 'DODGE_MELEE' }
@@ -96,7 +96,7 @@ export function formatGearEffect(effect, t, te, targetLabel) {
   }
   const key = 'games.homestead.effect.' + effect.kind
   if (!te(key)) return ''
-  const text = t(key, { p: bpToPercent(effect.bp), h: Number(effect.hours) || 0 })
+  const text = t(key, { p: chancePercent(effect.bp), h: Number(effect.hours) || 0 })
   if (!effect.target || effect.target === 'ALL' || effect.target === 'ACTION') return text
   return t('games.homestead.effectTargeted', { target: targetLabel(effect.target), text })
 }
@@ -128,20 +128,35 @@ export function battleDefenses(battle, equipped = 'UNARMED', stats) {
 }
 
 /**
- * 对手掉落清单:主产物必掉(ppm 记满),稀有按 ppm/bp 折算;
- * 没配概率的稀有引擎根本不会掷,不列进来。
+ * 对手掉落清单。战斗中展示领阵每次胜利的基础数量范围、难度、装备和保底。
+ * 对齐服务端 resolveRun 的逐段取整，缺少战斗参数的旧快照沿用品类清单。
  */
-export function battleDropRows(action) {
+export function battleDropRows(action, grade, bonusBp = 0, since = {}) {
   const rows = []
+  const battle = action?.battle
   for (const drop of action?.yields || []) {
     if (!drop?.item) continue
-    rows.push({ item: drop.item, qty: Math.max(1, Number(drop.qty) || 1), ppm: 1_000_000 })
+    let qty = Math.max(1, Number(drop.qty) || 1)
+    if (battle?.minLoot && battle.maxLoot) {
+      const rate = (grade?.loot_bp ?? 10000) / 10000
+      const min = Math.max(1, Math.floor(battle.minLoot * rate))
+      const max = Math.max(min, Math.ceil(battle.maxLoot * rate))
+      qty = min === max ? min : min + '–' + max
+    }
+    rows.push({ item: drop.item, qty, ppm: 1_000_000 })
   }
   for (const rare of action?.rares || []) {
     if (!rare?.item) continue
-    const ppm = Number(rare.chancePpm) > 0 ? Number(rare.chancePpm) : Number(rare.chanceBp) > 0 ? Number(rare.chanceBp) * 100 : 0
-    if (ppm <= 0) continue
-    rows.push({ item: rare.item, qty: Math.max(1, Number(rare.qty) || 1), ppm: Math.min(1_000_000, ppm) })
+    const base = Number(rare.chancePpm) > 0 ? Number(rare.chancePpm) : Number(rare.chanceBp) > 0 ? Number(rare.chanceBp) * 100 : 0
+    if (base <= 0) continue
+    const adjusted = Math.floor((base * (grade?.rare_bp ?? 10000)) / 10000)
+    const ppm = Math.min(1_000_000, Math.floor((adjusted * (10000 + bonusBp)) / 10000))
+    const row = { item: rare.item, qty: Math.max(1, Number(rare.qty) || 1), ppm }
+    if (rare.pity > 0) {
+      row.left = Math.max(1, rare.pity - (since?.[rare.item] || 0))
+      if (row.left === 1) row.ppm = 1_000_000
+    }
+    rows.push(row)
   }
   return rows
 }

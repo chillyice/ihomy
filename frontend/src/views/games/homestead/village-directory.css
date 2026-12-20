@@ -13,17 +13,24 @@
 }
 .is-compact .is-yard {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 83px), 1fr));
   gap: 2px;
+}
+.is-compact .hs-directory:lang(en) .is-yard {
+  grid-template-columns: 1fr;
+}
+.is-compact .is-yard .hs-rail-art {
+  width: 22px;
+  height: 22px;
 }
 .is-compact .is-yard h3 {
   grid-column: 1 / -1;
 }
 .is-compact .is-yard button,
 .is-compact .hs-home-link {
-  gap: 5px;
+  gap: 4px;
   min-height: 34px;
-  padding: 4px;
+  padding: 4px 3px;
   border-radius: 6px;
   font-size: 12px;
   overflow-wrap: anywhere;

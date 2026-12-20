@@ -17,7 +17,7 @@
         </optgroup>
       </select>
     </Teleport>
-    <div class="hs-directory">
+    <div class="hs-directory" :lang="locale">
       <button
         v-if="showVillage"
         class="hs-home-link"
@@ -54,6 +54,7 @@
               height="28"
             />
             <PlaceArt v-else-if="showVillage && entry.profession" :code="entry.profession" :size="28" />
+            <el-icon v-else-if="showVillage && entry.code === 'DUNGEON'" aria-hidden="true"><Aim /></el-icon>
             <el-icon v-else-if="showVillage && entry.code === 'EXPLORE'" aria-hidden="true">
               <Compass />
             </el-icon>
@@ -70,7 +71,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, Compass, House } from '@element-plus/icons-vue'
+import { Aim, ArrowDown, Compass, House } from '@element-plus/icons-vue'
 import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 import { yardPageArt } from './yardPageArt'
@@ -83,7 +84,7 @@ const props = defineProps({
   showVillage: Boolean,
 })
 defineEmits(['select'])
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const selectedArt = computed(() => props.showVillage && yardPageArt[props.selected])
 /** 技能行底部那条经验进度条:0~100,服务端没给比例就当作 0 */
 const xpPercent = (entry) => {

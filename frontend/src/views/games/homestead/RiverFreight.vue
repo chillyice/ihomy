@@ -41,7 +41,7 @@
           >{{ label('amount') }} <input type="number" v-model.number="crates" :disabled="!maxCrates || busy" min="1" :max="maxCrates"
         /></label>
         <button type="button" class="hs-mini" :disabled="!maxCrates || busy" @click="crates = maxCrates">{{ label('max') }}</button>
-        <button type="button" class="hs-mini" @click="$emit('chain', selected)">{{ label('chain') }} ↗</button>
+        <button type="button" class="hs-mini" @click="prepare">{{ label('chain') }} ↗</button>
       </div>
       <div class="line">
         <b>{{ label('total', { n: count * current.size, tokens: count * current.price }) }}</b>
@@ -91,6 +91,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickName } from '@/utils/games/homestead'
+import { supplyGoal } from '@/utils/games/homesteadPlan'
 import MaterialIcon from './MaterialIcon.vue'
 const props = defineProps({
   river: Object,
@@ -100,7 +101,7 @@ const props = defineProps({
   initialSite: String,
   initialCargo: String,
 })
-const emit = defineEmits(['act', 'restore', 'chain', 'inspect', 'remember'])
+const emit = defineEmits(['act', 'restore', 'supply', 'inspect', 'remember'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const stock = (row) => props.inventory[row.item] || 0
@@ -123,6 +124,12 @@ const current = computed(() => options.value.find((row) => row.item === selected
 const maxCrates = computed(() => Math.min(remaining.value, Math.floor(stock(current.value) / current.value.size)))
 const count = computed(() => (Number.isInteger(crates.value) && crates.value > 0 && crates.value <= maxCrates.value ? crates.value : 0))
 const valid = computed(() => count.value > 0)
+function prepare() {
+  const item = selected.value
+  const cost = { [item]: (count.value || 1) * current.value.size }
+  const focus = { tab: 'cargo', skill: skill.value, cargo: item }
+  emit('supply', item, supplyGoal('RIVER', label('cargo'), cost, focus))
+}
 function choose(code, focus) {
   confirm.value = false
   skill.value = code

@@ -28,11 +28,12 @@ describe('homestead skill directory', () => {
       ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM'],
       ['CRAFT', 'SEWING', 'FISHERY', 'SMITH', 'DAIRY', 'MILL', 'COOKING', 'BREWING', 'ALCHEMY'],
       ['CONVERT', 'TRADE', 'ENHANCE', 'SALVAGE'],
-      [...codes.map((code) => 'PROF:' + code), 'EXPLORE'],
+      ['DUNGEON', 'EXPLORE', ...codes.map((code) => 'PROF:' + code)],
     ])
     const combat = groups.at(-1).entries
     expect(combat.filter((entry) => entry.profession).map((entry) => entry.profession)).toEqual(codes)
-    expect(combat[0]).toMatchObject({ name: 'games.homestead.professions.VITALITY', level: 0, need: 12, percent: 25 })
+    expect(combat[0].name).toBe('games.homestead.tabDungeon')
+    expect(combat[2]).toMatchObject({ name: 'games.homestead.professions.VITALITY', level: 0, need: 12, percent: 25 })
   })
 
   it('keeps kitchen, brewery and alchemy after workshop skills with a cached pre-merge catalog', () => {

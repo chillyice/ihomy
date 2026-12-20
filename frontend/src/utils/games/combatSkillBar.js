@@ -6,11 +6,12 @@ export const MAX_SLOTS = 5
 export const COMBAT_SCHOOLS = Object.freeze(['MELEE', 'RANGED', 'MAGIC', 'DEFENSE', 'COMMON', 'PASSIVE'])
 
 /** 通用与防御会出现在多个流派的学习清单中，技能库按技能自身派别只展示一次。 */
-export function skillLibrary(state) {
+export function skillLibrary(state, includeMissing = false) {
   const groups = new Map(COMBAT_SCHOOLS.map((school) => [school, []]))
   const seen = new Set()
-  const active = (state?.schools || []).flatMap((row) => [...learnedSkills(row), ...studyBooks(row)])
-  for (const skill of [...active, ...(state?.passives || [])]) {
+  const active = (state?.schools || []).flatMap((row) => (includeMissing ? row.skills || [] : [...learnedSkills(row), ...studyBooks(row)]))
+  const passives = (state?.passives || []).filter((skill) => includeMissing || skill.learned || Number(skill.bookQty) > 0)
+  for (const skill of [...active, ...passives]) {
     if (seen.has(skill.code)) continue
     seen.add(skill.code)
     if (!groups.has(skill.school)) groups.set(skill.school, [])

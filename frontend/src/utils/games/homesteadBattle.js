@@ -3,6 +3,30 @@
 // 并带 foes:[{code,name,slot,hp0,hpMax,boss}] 的九宫格站位;旧日志是 8 元组且没有 foes,
 // 这里统一读成一种形状,再还原成可播放的画面帧(不做任何数值模拟,伤害/回复/冷却全按日志走)。
 
+/** 入场按轮扣款。这里只估算当前铜板能负担的轮数，不提前抵扣战利品。 */
+export function battleBudget(fee, runs, coins) {
+  const count = Number(runs)
+  if (!(fee > 0) || !Number.isInteger(count) || count <= 1 || count > 9999) return null
+  const total = fee * count
+  return { total, affordable: Math.max(0, Math.floor((Number(coins) || 0) / fee)), short: total > coins }
+}
+
+/** 领阵怪物的普通掉落另算。整轮图样按当前难度、配装和已习得记录筛选。 */
+export function battlePatterns({ rates, map, grade, rareBp, learned = [], progress = 0 }) {
+  if (!map || !grade || !rates) return []
+  const rows = []
+  const clear = rates.clear?.[map.code]?.[grade.code]
+  if (clear > 0 && rates.cap > 0)
+    rows.push({ kind: 'clearPool', ppm: Math.min(rates.cap, Math.floor((clear * Math.max(0, 10000 + (Number(rareBp) || 0))) / 10000)) })
+  const cliff = map.boss === 'HUNT_BOSS_4'
+  if (cliff && rates.pattern && !learned.includes('BP_BLADE_OPEN')) rows.push({ kind: 'openingPlan', ppm: rates.pattern })
+  // 第五胜本身已参与抽选。高难断崖或深处也可以直接抽选。
+  const challenge = cliff && (map.deep || Number(grade.hp_bp) > 10000)
+  if ((challenge || (map.tier >= 4 && progress >= 4)) && rates.special && !learned.includes('BP_BLADE_FOLD'))
+    rows.push({ kind: 'foldPlan', ppm: rates.special })
+  return rows
+}
+
 export const EVENT_KIND = Object.freeze({
   BASIC: 0,
   SKILL: 1,
@@ -16,6 +40,13 @@ export const EVENT_KIND = Object.freeze({
   CAST: 9,
   INTERRUPT: 10,
 })
+
+/** 倒计时跨过复活时刻时展示服务端给出的气血，不改动快照。 */
+export function projectedHp(campaign, now, max = campaign?.maxHp) {
+  const recovered = campaign?.reviveAt > 0 && now >= campaign.reviveAt
+  const hp = recovered ? (campaign.reviveHp ?? campaign.maxHp) : campaign?.hp
+  return Math.min(Number(max) || 0, Math.max(0, Number(hp) || 0))
+}
 
 const ATTACK = 'ATTACK'
 
@@ -327,4 +358,33 @@ export function battleTotals(battle) {
     if (wave?.won) wins++
   }
   return { waves: waves.length, wins, damage, taken, turns, durationMs, won: waves.length > 0 && !!waves.at(-1)?.won }
+}
+
+// 接到结算时先保存本轮，等战场播完再更新战果。中止播放和无动画模式也只入账一次。
+export function battleSession() {
+  let pending = null
+  return {
+    result: { rounds: 0, wins: 0, waves: 0, xp: 0, coins: 0, loot: {}, consumed: {}, professionXp: {}, blueprints: [] },
+    receive(report, id, levelUps = []) {
+      pending = { report, id, levelUps }
+    },
+    reveal(id) {
+      if (!pending || (id && pending.id !== id)) return null
+      const { report, levelUps } = pending
+      pending = null
+      const totals = this.result
+      totals.rounds++
+      totals.waves += report.waves?.length || 0
+      if (report.won) totals.wins++
+      totals.xp += Number(report.xp) || 0
+      totals.coins += Number(report.coins) || 0
+      for (const code of report.blueprints || []) if (!totals.blueprints.includes(code)) totals.blueprints.push(code)
+      for (const bucket of ['loot', 'consumed', 'professionXp']) {
+        for (const [code, n] of Object.entries(report[bucket] || {})) {
+          totals[bucket][code] = (totals[bucket][code] || 0) + Number(n)
+        }
+      }
+      return { report, levelUps }
+    },
+  }
 }

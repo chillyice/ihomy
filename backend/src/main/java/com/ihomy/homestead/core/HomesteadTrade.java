@@ -138,7 +138,7 @@ public final class HomesteadTrade {
 
     public record BargainBatch(List<BargainRun> runs, long carryBp) {}
 
-    /** 先按原规则算一件的基础成交价。谈成才按原价计算额外溢价，未谈成不动卖价余数。 */
+    /** 议价与溢价用同一件的两个独立掷点。旧余数随首次谈成结清，分批结算不重掷。 */
     public static BargainBatch bargainBatch(long userId, long previousSeq, int level, int tier, int quantity,
                                              long unitPrice, int premiumBp, int saveBp, long carryBp) {
         int rate = bargainRate(level, tier);
@@ -147,12 +147,13 @@ public final class HomesteadTrade {
         long missCoins = unitPrice * missBp / 10_000;
         List<BargainRun> runs = new ArrayList<>(Math.max(1, quantity));
         for (int i = 1; i <= quantity; i++) {
-            boolean hit = draw(HomesteadLoot.base(userId, TRADE, previousSeq + i), 0) < rate;
+            long seed = HomesteadLoot.base(userId, TRADE, previousSeq + i);
+            boolean hit = draw(seed, 0) < rate;
             long coins = missCoins;
             if (hit) {
                 var quote = HomesteadBonus.saleQuote(unitPrice, premiumBp, carryBp);
-                coins = hitCoins + quote.coins() - unitPrice;
-                carryBp = quote.carryBp();
+                coins = hitCoins + HomesteadBonus.directCoins(quote, draw(seed, 1)) - unitPrice;
+                carryBp = 0;
             }
             runs.add(new BargainRun(hit, coins));
         }
