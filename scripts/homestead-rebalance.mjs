@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * 瓦舍炊烟全游戏数值重算(一次性迁移脚本)。
+ * 仅处理旧工作表，未读取 production-v2.json。对现行内容执行 --force --apply 会重复放大用料。
+ * 现行采集直售、建筑铜钱与工期请用 node scripts/homestead-balance.mjs --gathering 检查。
  *
  * 用法(仓库根目录):
  *   node scripts/homestead-rebalance.mjs            # 只出报表,不写文件

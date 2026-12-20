@@ -68,7 +68,13 @@ public final class HomesteadDungeon {
         return base * difficulty.xpBp() / 10000;
     }
 
+    /** 打完十波才退本轮门票。退票不吃难度或装备倍率。 */
     public static long clearCoins(Region region, BattleDifficulty difficulty) {
+        return region.entryFee() + clearReward(region, difficulty);
+    }
+
+    /** 战报只记净奖励，避免把返还的门票算成收益。 */
+    public static long clearReward(Region region, BattleDifficulty difficulty) {
         return region.tier() * region.tier() * (region.deep() ? 15L : 5L) * difficulty.coinBp() / 10000;
     }
 

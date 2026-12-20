@@ -57,7 +57,7 @@ class HomesteadEngineTest {
             assertEquals(wear, online, "对账频率不能改变护线成本");
             var after = HomesteadEnhance.wearAfter(2000, 4, 0, wear, CONTENT.enhance().decayActions());
             boolean fast = stance.equals("REEL");
-            // 固定 150 级避免结算中升级改变效率;单次耗时只吃装备速度,银鱼按每次 4–8 尾且吃等级效率。
+            // 固定 150 级避免结算中升级改变效率;单次耗时只吃装备速度，银鳞鱼按采集表内区间结算，计入等级效率。
             int workEffBp = HomesteadEngine.totalEfficiencyBp(bonus.efficiencyBp(), 150, action.level(), false);
             long perCast = HomesteadEngine.msPerItem(action.baseMs(), 150, bonus.speedBp(), action.level(), false);
             long casts = 8 * 3_600_000L / perCast;

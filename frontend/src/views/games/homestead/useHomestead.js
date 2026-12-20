@@ -12,6 +12,7 @@ import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
 import { essencePercent } from './workRegions'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
+import { kitchenLimit } from './directSale'
 import { bagAvailability, consumeLimits, mealPlan } from '@/utils/games/homesteadBag'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
 import {
@@ -646,6 +647,7 @@ export function useHomestead(onSettlement) {
         skillName: skillName(def.skill),
         skillKind: skillMap.value[def.skill]?.kind,
         product,
+        kitchenRemaining: product?.kitchenPrice ? kitchenLimit(state.value?.market) : 0,
         brief: workBrief(def, product, inputs),
         currentLevel: level,
         maxed: level >= content.value.maxLevel,
@@ -1366,6 +1368,7 @@ export function useHomestead(onSettlement) {
             // 赶集日额度内显示溢价,再叠上卖价加成(实际入账仍以服务端返回为准)
             price: sellCoinsWithBonus((boosted ? order.price : def.sellPrice) || 0, bonus.value.sellBonusBp, bonus.value.sellCarryBp),
             basePrice: def.sellPrice || 0,
+            kitchenPrice: def.kitchenPrice || 0,
             sellBonusBp: bonus.value.sellBonusBp,
             sellCarryBp: bonus.value.sellCarryBp,
             bargainPremiumBp: bonus.value.bargainPremiumBp,
@@ -1561,6 +1564,7 @@ export function useHomestead(onSettlement) {
       return {
         code: tool.code,
         skill: tool.skill,
+        craftable: tool.craftable !== false,
         craftSkill: tool.craftSkill,
         skillName: skillName(tool.skill),
         name: toolName(tool, tier),
@@ -2608,10 +2612,17 @@ export function useHomestead(onSettlement) {
     const res = await runOp((key) => homesteadApi.weeklyClaim(row.skill, key))
     const receipt = res?.weeklyClaim
     if (!receipt) return
-    const parts = receipt.xp > 0 ? [t('games.homestead.weekly.xpGain', { xp: receipt.xp })] : []
+    const parts = receipt.xp > 0 ? [t('games.homestead.weekly.xpGain', { xp: Number(receipt.xp).toLocaleString() })] : []
     if (Number(receipt.crystal) > 0) parts.push(t('games.homestead.weekly.crystalGain', { n: receipt.crystal }))
     if (receipt.item) parts.push(`${itemName(receipt.item)} ×1`)
-    const text = t('games.homestead.weekly.claimedMsg', { name: skillName(receipt.skill), list: parts.join(' · ') })
+    if (receipt.skill === 'ALL') {
+      const extras = Object.entries(receipt.items || {}).reduce((n, [item, qty]) => n + (item === 'TASK_CRYSTAL' ? 0 : Number(qty)), 0)
+      if (extras) parts.push(t('games.homestead.weekly.extraGain', { n: extras }))
+    }
+    const text =
+      receipt.skill === 'ALL'
+        ? t('games.homestead.weekly.batch', { n: receipt.count, list: parts.join(' · ') })
+        : t('games.homestead.weekly.claimedMsg', { name: skillName(receipt.skill), list: parts.join(' · ') })
     if (textMode.value) pushTextLog({ text })
     else ElMessage.success(text)
   }
@@ -3392,6 +3403,7 @@ export function useHomestead(onSettlement) {
     const row = (state.value?.items || []).find((one) => one.code === panel.code)
     const have = Math.max(0, Number(row?.qty) || 0)
     if (panel.mode === 'USE') return mealQuote.value?.max || 0
+    if (panel.mode === 'SUPPLY') return Math.min(have, kitchenLimit(market.value))
     if (panel.mode === 'CONVERT') {
       const offer = itemMap.value[panel.code]?.directedSwap?.find((row) => row.targetItemCode === panel.targetItemCode)
       return offer ? Math.min(9999, Math.floor(have / offer.sourceQty), offer.coins > 0 ? Math.floor(coins.value / offer.coins) : 9999) : 0
@@ -3420,6 +3432,7 @@ export function useHomestead(onSettlement) {
     }
     let result
     if (panel.mode === 'SELL') result = await sellItem(panel.code, count)
+    else if (panel.mode === 'SUPPLY') result = await runOp((key) => homesteadApi.sell(panel.code, count, key, 'SUPPLY'))
     else if (panel.mode === 'CONVERT' || panel.mode === 'TRADE') result = await runTrade(panel, count, queued)
     else {
       const meal = mealQuote.value

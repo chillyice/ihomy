@@ -145,8 +145,8 @@ class HomesteadProductionCatalogTest {
             if (!CATALOG.gatheringAction(action.code())) continue;
             for (var out : action.yields()) {
                 boolean main = "MAIN".equals(CATALOG.material(out.item()).line());
-                assertEquals(main ? 4 : 8, out.qty(), action.code());
-                assertEquals(main ? 8 : 16, out.maxQty(), action.code());
+                if (action.level() < 37) assertEquals(main ? 4 : 8, out.qty(), action.code());
+                assertEquals(out.qty() * 2, out.maxQty(), action.code());
                 long low = Long.MAX_VALUE;
                 long high = 0;
                 for (int seed = 0; seed < 256; seed++) {
@@ -160,6 +160,38 @@ class HomesteadProductionCatalogTest {
                 assertTrue(high > low, action.code());
             }
         }
+    }
+
+    @Test
+    void midgameHarvestValuesNarrowAndMasteryBeatsEarlierJobsAtTheSameSkillLevel() {
+        var singles = CATALOG.actions().stream()
+                .filter(a -> CATALOG.gatheringAction(a.code()) && !CATALOG.gatherAll(a.code())).toList();
+        for (int level : List.of(37, 50, 62, 75, 88, 100, 120, 140)) {
+            var unlocked = singles.stream().filter(a -> a.level() == level).toList();
+            assertEquals(level <= 100 ? 18 : 6, unlocked.size());
+            var income = unlocked.stream().mapToDouble(a -> hourlyCopper(a, level)).summaryStatistics();
+            assertTrue(income.getMax() <= income.getMin() * 2.55, "同档直售差距过大 " + level);
+            for (var job : unlocked) {
+                var out = job.yields().getFirst();
+                var material = CATALOG.material(out.item());
+                var prior = singles.stream()
+                        .filter(a -> a.level() < level && a.skill().equals(job.skill()))
+                        .filter(a -> level > 100 || CATALOG.material(a.yields().getFirst().item()).line().equals(material.line()))
+                        .mapToDouble(a -> hourlyCopper(a, level)).max().orElseThrow();
+                assertTrue(hourlyCopper(job, level) > prior, job.code());
+                if (level > 100) {
+                    int min = "RANCH".equals(job.skill()) ? 9 : 12;
+                    assertEquals(level == 120 ? min : min * 4 / 3, out.qty(), job.code());
+                }
+            }
+        }
+    }
+
+    private static double hourlyCopper(ActionDef action, int level) {
+        var out = action.yields().getFirst();
+        double repetitions = 1 + HomesteadEngine.totalEfficiencyBp(0, level, action.level(), false) / 10_000.0;
+        long ms = HomesteadEngine.msPerItem(action.baseMs(), level, 0, action.level(), false);
+        return (out.qty() + out.maxQty()) / 2.0 * CONTENT.sellPrice(out.item()) * repetitions * 3_600_000 / ms;
     }
 
     @Test

@@ -31,7 +31,11 @@ public final class HomesteadWild {
     }
 
     /** 五站远行按地图独立存进度。每次仅结算一站，补给、铜板和战斗序号由同一个存档锁保护。 */
-    public record Leg(int foe, int fee, int strength, Map<String, Long> cost) {}
+    public record Leg(int foe, int fee, int strength, Map<String, Long> cost, int patternPpm, List<String> patterns) {
+        public List<String> learn(Map<String, String> learned, long draw) {
+            return HomesteadFinds.learn(learned, patterns, "WILD", draw, patternPpm);
+        }
+    }
     public record Trek(boolean open, int stage, int risks, int completed, String care, Leg safe, Leg bold) {
         public Leg leg(String branch) {
             require("A".equals(branch) || "B".equals(branch), "请选择一条岔路");
@@ -45,10 +49,20 @@ public final class HomesteadWild {
         String key = trekKey(route);
         int stage = progress.getOrDefault(key + "STAGE", 0);
         boolean open = progress.getOrDefault(route.clearKey("A"), 0) > 0 || progress.getOrDefault(route.clearKey("B"), 0) > 0;
-        return new Trek(open, stage, progress.getOrDefault(key + "RISK", 0), progress.getOrDefault(key + "DONE", 0), "P2_WOOD_T" + route.tier() + "_CARE_ITEM", leg(route, stage, false), leg(route, stage, true));
+        int risks = progress.getOrDefault(key + "RISK", 0);
+        return new Trek(open, stage, risks, progress.getOrDefault(key + "DONE", 0),
+                "P2_WOOD_T" + route.tier() + "_CARE_ITEM",
+                leg(route, stage, false, risks, progress), leg(route, stage, true, risks + 1, progress));
     }
 
-    private static Leg leg(Route route, int stage, boolean bold) {
+    // 远行不改写三连战通关记录。最后一张图样仍需走通本地两条支路。
+    private static List<String> bossPool(Route route, Map<String, Integer> progress) {
+        int boss = 4 * route.id() + 3;
+        boolean both = progress.getOrDefault(route.clearKey("A"), 0) > 0 && progress.getOrDefault(route.clearKey("B"), 0) > 0;
+        return both ? List.of(blueprint(boss - 1), blueprint(boss)) : List.of(blueprint(boss - 1));
+    }
+
+    private static Leg leg(Route route, int stage, boolean bold, int risks, Map<String, Integer> progress) {
         int base = 4 * route.id();
         int foe = base + switch (stage) {
             case 0 -> bold ? 1 : 0;
@@ -64,8 +78,10 @@ public final class HomesteadWild {
             case 2 -> (bold ? "RANCH" : "FORAGE") + tier + "_FIELD_ITEM";
             default -> (bold ? "FARM" : "FISHING") + tier + "_FIELD_ITEM";
         };
+        int rate = stage < 4 ? HomesteadFinds.PATTERN : risks >= 3 ? HomesteadFinds.MAX_PPM : HomesteadFinds.SPECIAL;
         return new Leg(foe, (route.fee() + 2) / 3, 110 + stage * 10 + (bold ? 35 : 0),
-                Map.of("P2_" + item, stage == 4 ? 3L : 1L));
+                Map.of("P2_" + item, stage == 4 ? 3L : 1L), rate,
+                stage == 4 ? bossPool(route, progress) : List.of(blueprint(foe)));
     }
 
     public static void finishLeg(Route route, String branch, Map<String, Integer> progress, Map<String, Long> loot) {
@@ -219,6 +235,11 @@ public final class HomesteadWild {
             new Conversion("ALCHEMY", "FORAGE", "FISHING"), new Conversion("BREWING", "FARM", "RANCH"));
 
     public static Exchange refine(int id) {
+        return refine(id, 1);
+    }
+
+    public static Exchange refine(int id, int quantity) {
+        require(quantity >= 1 && quantity <= 99, "每次可炼成 1 至 99 组");
         require(id >= 0 && id < CONVERSIONS.size(), "未知的战利品");
         var c = CONVERSIONS.get(id);
         int tier = route(id / 4).tier();
@@ -228,8 +249,25 @@ public final class HomesteadWild {
             case "RANCH" -> "FOOD_T" + tier + "_2";
             default -> "FOOD_T" + tier + "_1";
         };
-        return new Exchange(c.skill(), Map.of(drop(id), 1L, "P2_" + c.family() + "_T" + tier + "_WORK_ITEM", 1L),
-                Map.of("P2_" + c.output() + "_T" + tier + "_FIELD_ITEM", 1L, "P2_" + food, 1L));
+        long n = quantity;
+        return new Exchange(c.skill(), Map.of(drop(id), n, "P2_" + c.family() + "_T" + tier + "_WORK_ITEM", n),
+                Map.of("P2_" + c.output() + "_T" + tier + "_FIELD_ITEM", n, "P2_" + food, n));
+    }
+
+    public record RefineXp(long unit, long limit) {
+        public long amount(int quantity) { return Math.min(limit, unit * quantity); }
+    }
+
+    /** 每组按下单时可用档位的六秒工作折算，避免用高阶库存跳过工坊成长。 */
+    public static RefineXp refineXp(HomesteadContent content, int id, int level, long xp) {
+        if (level >= content.maxLevel()) return new RefineXp(0, 0);
+        int tier = Math.min(route(id / 4).tier(), HomesteadTier.of(level));
+        long unit = Math.max(6L * tier, content.timedXpFor(6_000, tier));
+        long room = -xp;
+        for (int i = level; i < content.maxLevel() && room < unit * 99; i++) {
+            room += content.xpForNextLevel(i);
+        }
+        return new RefineXp(unit, Math.max(0, room));
     }
 
     public static String drop(int id) { return "WILD_DROP_" + id; }
@@ -331,8 +369,6 @@ public final class HomesteadWild {
         }
         if (!boss) return;
         progress.merge(route.clearKey(branch), 1, Math::addExact);
-        boolean both = progress.getOrDefault(route.clearKey("A"), 0) > 0 && progress.getOrDefault(route.clearKey("B"), 0) > 0;
-        var pool = both ? List.of(blueprint(id - 1), blueprint(id)) : List.of(blueprint(id - 1));
-        fresh.addAll(HomesteadFinds.learn(learned, pool, "WILD", draw, HomesteadFinds.SPECIAL));
+        fresh.addAll(HomesteadFinds.learn(learned, bossPool(route, progress), "WILD", draw, HomesteadFinds.SPECIAL));
     }
 }

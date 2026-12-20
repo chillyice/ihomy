@@ -20,6 +20,6 @@ public class HomesteadSellDTO {
     @Max(value = 9999, message = "一次最多卖 9999 件")
     private Long qty;
 
-    @Pattern(regexp = "DIRECT|BARGAIN", message = "请选择直接出售或议价出售")
+    @Pattern(regexp = "DIRECT|BARGAIN|SUPPLY", message = "请选择直接出售、议价或客栈供货")
     private String mode;
 }

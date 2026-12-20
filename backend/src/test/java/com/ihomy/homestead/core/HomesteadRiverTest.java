@@ -29,7 +29,7 @@ class HomesteadRiverTest {
         progress.put("QUAY_WOOD", 3);
         assertThrows(IllegalArgumentException.class, () -> send(ctx, 0, CARGO, 9));
         var cargo = goods.stream().filter(row -> row.item().equals(CARGO)).findFirst().orElseThrow();
-        assertEquals(Map.of(CARGO, 5760L), send(ctx, 0, CARGO, 8).cost());
+        assertEquals(Map.of(CARGO, 224L), send(ctx, 0, CARGO, 8).cost());
         assertEquals(8 * cargo.price(), ctx.value("FERRY_TICKETS"));
         assertThrows(IllegalArgumentException.class, () -> send(ctx, 0, CARGO, 1));
         stock.put("P2_WOOD_T1_FIELD_ITEM", 12L);
@@ -47,11 +47,23 @@ class HomesteadRiverTest {
     }
 
     @Test
+    void aFullLateGameHoldFitsInOneCraftingOrderAndStillConsumesDailySlots() {
+        progress.put("QUAY_WOOD", 3);
+        String item = "P2_WOOD_T9_CARE_ITEM";
+        var job = CONTENT.action("P2_WOOD_T9_CARE");
+        long quantity = 72 * job.yields().getFirst().qty();
+        stock.put(item, quantity);
+        assertEquals(Map.of(item, quantity), send(ctx, 0, item, 8).cost());
+        assertTrue(ctx.value("FERRY_TICKETS") >= 72);
+        assertThrows(IllegalArgumentException.class, () -> send(ctx, 1, item, 1));
+    }
+
+    @Test
     void noPartialChangesOnMissingCargoOrRewardOverflow() {
         progress.put("QUAY_WOOD", 4);
         progress.put("FERRY_TICKETS", 12);
         var original = Map.copyOf(progress);
-        stock.put(CARGO, 719L);
+        stock.put(CARGO, 27L);
         stock.put("REPAIR_STONE", HomesteadConst.MAX_ITEM_QTY);
         assertThrows(IllegalArgumentException.class, () -> send(ctx, 0, CARGO, 1));
         assertThrows(IllegalArgumentException.class, () -> act(0, "FERRY_BUY", "REPAIR_STONE"));

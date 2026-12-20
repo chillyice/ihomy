@@ -2,20 +2,35 @@
   <header class="hs-pane-title">
     <h2>{{ $t('games.homestead.weekly.title') }}</h2>
     <span>{{ $t('games.homestead.growth.summary', { done, ready, total: rows.length }) }}</span>
+    <button v-if="ready > 1" type="button" class="hs-mini is-main" :disabled="busy" @click="$emit('claim', { skill: 'ALL' })">
+      {{ $t('games.homestead.weekly.all', { n: ready }) }}
+    </button>
   </header>
   <p class="hs-tool-desc hs-pane-hint">
     {{ $t('games.homestead.growth.reset', { week: weekly.weekKey, time: resetText }) }}
   </p>
+  <details v-if="rows.some((row) => row.extraXp > 0 && !row.claimed)" class="weekly-catch">
+    <summary>{{ $t('games.homestead.weekly.catchUp') }}</summary>
+    {{ $t('games.homestead.weekly.catchUpHint') }}
+  </details>
   <div class="hs-yard-grid">
     <article v-for="row in rows" :key="row.skill" class="hs-tool" :class="{ 'is-maxed': row.claimed }">
       <div class="hs-tool-head">
-        <span class="hs-tool-name">{{ skillName(row.skill) }}</span>
+        <span class="hs-tool-name"
+          >{{ skillName(row.skill) }}
+          <small
+            v-if="row.extraXp > 0 && !row.claimed"
+            class="weekly-extra"
+            :title="$t('games.homestead.weekly.included', { n: row.extraXp.toLocaleString() })"
+            >{{ $t('games.homestead.weekly.bonus') }}</small
+          >
+        </span>
         <b class="hs-tool-tier">{{ row.progress }}/{{ row.target }}</b>
       </div>
       <div class="hs-progress">
         <i class="hs-progress-fill" :style="{ width: percent(row) + '%' }" />
       </div>
-      <p class="hs-tool-desc">
+      <p v-if="!row.claimed" class="hs-tool-desc">
         {{
           row.xp
             ? $t('games.homestead.weekly.reward', { xp: Number(row.xp).toLocaleString(), crystal: weekly.crystal })
@@ -80,9 +95,22 @@ function statusText(row) {
 </script>
 
 <style scoped>
+.weekly-catch {
+  color: var(--gs-accent);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.weekly-catch summary {
+  cursor: pointer;
+}
+.weekly-extra {
+  color: var(--gs-accent);
+  font-size: 12px;
+}
 .hs-pane-title {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;

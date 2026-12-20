@@ -129,6 +129,16 @@ class HomesteadTradeTest {
     }
 
     @Test
+    void failedSwapRefundIsIndependentOfSettlementBoundaries() {
+        for (int n = 0; n <= 100; n++) {
+            for (int cut = 0; cut <= n; cut++) {
+                assertEquals(n / 2, HomesteadTrade.swapRefund(0, cut) + HomesteadTrade.swapRefund(cut, n - cut));
+            }
+        }
+        assertEquals(1, HomesteadTrade.swapRefund(1, 1));
+    }
+
+    @Test
     void usesStableRollsAndReturnsHalfOfTheFailedSwaps() {
         List<String> pool = List.of("WILD_BERRY", "PEBBLE");
         var swap = HomesteadTrade.swap(42, 100, 1, 1, 100, pool);

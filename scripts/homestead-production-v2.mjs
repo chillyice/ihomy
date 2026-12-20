@@ -171,7 +171,7 @@ function recipe(code, skill, name, nameEn, tier, inputs, output, qty, speed = 1)
     code, skill, name, name_en: nameEn, level,
     seconds: Math.max(2, Math.round(reference.seconds * speed)),
     xp: Math.max(1, Math.round(reference.xp * speed)) * productionXpByTier[tier - 1],
-    inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, code.endsWith('_MAIN'))],
+    inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, skill, level, code.endsWith('_MAIN'))],
   }
   actions.push(entry)
   return code
@@ -183,9 +183,17 @@ function product(code, name, nameEn, tier, category = 'PRODUCT', buff) {
     ...(buff ? { buff } : {}), ...(['FOOD', 'DRINK'].includes(category) ? { carry: true } : {}) })
 }
 
-// A scene draws exactly one material; its range matches the corresponding directed harvest.
-function harvestAmount(item, main) {
-  return { item, qty: main ? 4 : 8, qty_max: main ? 8 : 16 }
+// 同采和定向沿用同一产量。四阶起补足主材，牧场绒脂因单价较高而少收一些。
+// 精修要抵消单次耗时增加，以及同等级角色在低阶工作上的熟练加成。
+function harvestAmount(item, skill, level, main) {
+  const ranch = skill === 'RANCH'
+  let qty
+  if (level === 140) qty = ranch ? 12 : 16
+  else if (level === 120) qty = ranch ? 9 : 12
+  else if (level < 37) qty = main ? 4 : 8
+  else if (ranch) qty = main ? 4 : 6
+  else qty = main ? 6 : 8
+  return { item, qty, qty_max: qty * 2 }
 }
 
 function buildGathering(skill, tier) {
@@ -236,7 +244,7 @@ function buildGathering(skill, tier) {
   const together = prefix + '_ALL'
   const main = actions.find((entry) => entry.code === group[0].action)
   actions.push({ ...main, code: together, name: zone.name, name_en: zone.name_en,
-    yields: group.map(({ item }, index) => harvestAmount(item, index === 0)) })
+    yields: group.map(({ item }, index) => harvestAmount(item, skill, level, index === 0)) })
   discoveries[together] = discoveries[main.code]
   legacyGather[zone.code] = together
 }
@@ -249,7 +257,7 @@ function buildGatheringMastery(skill) {
     const code = `G2_${skill}_M${prior.level}`
     const seconds = prior.seconds
     actions.push({ code, skill, name: prior.name, name_en: prior.name_en, level: prior.level,
-      seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, true)] })
+      seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, skill, prior.level, true)] })
     legacyGather[prior.code] = code
     // 精修沿用旧动作自己的 300 小时稀有与精华，不能照抄九阶表
     const rareRewards = new Map()

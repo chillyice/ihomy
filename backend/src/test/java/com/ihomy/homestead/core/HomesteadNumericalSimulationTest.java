@@ -91,6 +91,15 @@ class HomesteadNumericalSimulationTest {
                 qtyRun += avg;
                 copperRun += avg * CONTENT.sellPrice(yield.item());
             }
+            // 没有本地历史 CSV 的构建也要独立校验 216 个入口的期望产量。
+            boolean main = action.code().endsWith("_MAIN");
+            double expectedRun = main ? 6 : 12;
+            if (tier >= 4) {
+                if ("RANCH".equals(action.skill())) expectedRun = main ? 6 : 9;
+                else expectedRun = main ? 9 : 12;
+            }
+            if (scene) expectedRun = tier < 4 ? 10 : "RANCH".equals(action.skill()) ? 8 : 11;
+            assertEquals(expectedRun, qtyRun, 1e-8, action.code());
             double qtyHour = qtyRun * reps * HOUR / perMs;
             double xpHour = action.xp() * reps * HOUR / perMs;
             String[] before = baseline.get(action.code());
@@ -107,7 +116,8 @@ class HomesteadNumericalSimulationTest {
             maxQtyDelta = Math.max(maxQtyDelta, Math.abs(qtyDelta));
             maxXpDelta = Math.max(maxXpDelta, Math.abs(xpDelta));
             if (before != null) {
-                maxQtyRel = Math.max(maxQtyRel, Math.abs(qtyDelta) / Math.max(1.0, Math.abs(qtyHourBefore)));
+                double adjustedHour = qtyHourBefore * expectedRun / qtyRunBefore;
+                maxQtyRel = Math.max(maxQtyRel, Math.abs(qtyHour - adjustedHour) / adjustedHour);
                 maxXpRel = Math.max(maxXpRel, Math.abs(xpDelta) / Math.max(1.0, Math.abs(xpHourBefore)));
             }
             out.append(row(action.code(), action.skill(), tier, action.level(), scene ? "ALL" : "DIRECTED",
@@ -118,9 +128,8 @@ class HomesteadNumericalSimulationTest {
             count++;
         }
         assertEquals(216, count, "标准采集入口应为 216 条");
-        // 旧基线按「等级速度 + 单次整数毫秒」折算,新口径按「基础耗时 + 等级效率期望次数」折算,
-        // 长期吞吐一致,仅保留整数毫秒取整带来的零点几个百分点的差值。
-        assertTrue(maxQtyRel < 0.002, "与基线 CSV 的件数/小时偏差应仅来自整数毫秒取整: " + maxQtyRel + " / " + maxQtyDelta);
+        // 报告保留相对旧版的实际增减。断言先扣除有意调整的产量差，余差只允许来自旧版毫秒取整。
+        assertTrue(maxQtyRel < 0.002, "与折算基线的件数/小时偏差过大: " + maxQtyRel + "，原始最大增减 " + maxQtyDelta);
         assertTrue(maxXpRel < 0.002, "与基线 CSV 的经验/小时偏差应仅来自整数毫秒取整: " + maxXpRel + " / " + maxXpDelta);
         Files.writeString(dir.resolve("gather-216.csv"), out, StandardCharsets.UTF_8);
     }

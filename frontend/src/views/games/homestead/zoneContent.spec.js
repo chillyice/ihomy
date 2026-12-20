@@ -14,6 +14,12 @@ const items = load('items.json').items
 const TIERS = [1, 13, 25, 37, 50, 62, 75, 88, 100]
 const GATHER = ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM']
 const PROCESS = ['CRAFT', 'SEWING', 'FISHERY', 'SMITH', 'DAIRY', 'MILL']
+const minimumYield = ({ skill, tier, line }) => {
+  const main = line === 'MAIN'
+  if (tier < 4) return main ? 4 : 8
+  if (skill === 'RANCH') return main ? 4 : 6
+  return main ? 6 : 8
+}
 const tierOf = (level) => {
   let tier = 0
   TIERS.forEach((from, i) => {
@@ -64,8 +70,8 @@ describe('homestead gathering zones', () => {
       const target = production.actions.find((row) => row.code === production.legacyGather[making.code])
       expect(material?.item).toBeTruthy()
       const tier = tierOf(making.level)
-      const [min, max] = material.line === 'MAIN' ? [4, 8] : [8, 16]
-      expect(target?.yields).toEqual([{ item: material.item, qty: min, qty_max: max }])
+      const min = minimumYield(material)
+      expect(target?.yields).toEqual([{ item: material.item, qty: min, qty_max: min * 2 }])
       expect(target.rares ?? []).toHaveLength(0)
       expect(tier).toBeGreaterThanOrEqual(1)
       expect(zones.zones.some((zone) => zone.skill === making.skill && zone.tier === tier)).toBe(true)
@@ -92,7 +98,7 @@ describe('homestead gathering zones', () => {
       const pool = materials.map((material) => {
         const action = byCode.get(prefix + material.line)
         expect([action.name, action.name_en]).toEqual([material.name, material.nameEn])
-        const qty = material.line === 'MAIN' ? 4 : 8
+        const qty = minimumYield(material)
         expect(action.yields).toEqual([{ item: material.item, qty, qty_max: qty * 2 }])
         return action.yields[0]
       })

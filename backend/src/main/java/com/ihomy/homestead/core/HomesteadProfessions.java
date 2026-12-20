@@ -18,6 +18,8 @@ public final class HomesteadProfessions {
     public static final List<String> CODES = List.of("VITALITY", "QI", "SPIRIT", "ATTACK", "MELEE", "RANGED", "MAGIC");
     public static final int XP_FACTOR_BP = 4000;
     private static final int MAX_LEVEL = 150;
+    // 以十波普通本为基准。后段七维仍按原比例分摊，主修每级约数十趟，低阶单挑不追涨。
+    private static final int[] TRAINING_FACTORS = {1, 1, 3, 5, 12, 32, 48, 72, 96};
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Data(Map<String, Integer> levels, Map<String, Integer> xp, Integer hpAdjustment,
@@ -210,6 +212,34 @@ public final class HomesteadProfessions {
      */
     public Map<String, Long> grant(long actionXp, boolean won, AttackType weapon, HomesteadContent content,
                                    Map<String, Integer> professionXpBp) {
+        return grant(actionXp, won, weapon, content, professionXpBp, 1);
+    }
+
+    /** 预览沿用同一笔分摊余数，在副本上试算，不提前消耗实际战斗的经验或余数。 */
+    public Map<String, Long> preview(long actionXp, AttackType weapon, HomesteadContent content,
+                                     Map<String, Integer> professionXpBp, int enemyLevel) {
+        HomesteadProfessions copy = new HomesteadProfessions();
+        copy.levels.putAll(levels);
+        copy.xp.putAll(xp);
+        String school = schoolOf(weapon);
+        copy.allocationDebt.put(school, new LinkedHashMap<>(allocationDebt.getOrDefault(school, Map.of())));
+        return copy.grant(actionXp, true, weapon, content, professionXpBp, enemyLevel);
+    }
+
+    public boolean fullyTrained() {
+        return CODES.stream().allMatch(code -> baseLevelOf(code) >= MAX_LEVEL);
+    }
+
+    /** 自身只取存档基础等级，敌方只计已经击败的对手。低级对手和败退都不能套用高阶倍率。 */
+    private int trainingFactor(String code, int enemyLevel) {
+        int level = Math.min(baseLevelOf(code), enemyLevel);
+        if (level >= 140) return 144;
+        if (level >= 120) return 128;
+        return TRAINING_FACTORS[HomesteadTier.of(level) - 1];
+    }
+
+    public Map<String, Long> grant(long actionXp, boolean won, AttackType weapon, HomesteadContent content,
+                                   Map<String, Integer> professionXpBp, int enemyLevel) {
         long base = Math.max(0, actionXp);
         int bp = HomesteadConst.BP_BASE;
         int factor = won ? XP_FACTOR_BP : XP_FACTOR_BP * HomesteadConst.BATTLE_LOSS_XP_BP / bp;
@@ -217,7 +247,12 @@ public final class HomesteadProfessions {
         String school = schoolOf(weapon);
         var debt = allocationDebt.computeIfAbsent(school, ignored -> new LinkedHashMap<>());
         Map<String, Long> shares = allocate(total, school, debt);
-        shares.replaceAll((code, amount) -> credit(code, boosted(code, amount, professionXpBp), content));
+        shares.replaceAll((code, amount) -> {
+            // 单级阈值为 int。先限制在全程可容纳的上界，再乘训练与场地倍率。
+            long useful = Math.min(amount, (long) MAX_LEVEL * Integer.MAX_VALUE);
+            long trained = won ? useful * trainingFactor(code, enemyLevel) : useful;
+            return credit(code, boosted(code, trained, professionXpBp), content);
+        });
         return shares;
     }
 

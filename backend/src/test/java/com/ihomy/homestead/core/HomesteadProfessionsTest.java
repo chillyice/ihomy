@@ -122,6 +122,51 @@ class HomesteadProfessionsTest {
         assertEquals(10 + stats.primaryLevel(AttackType.FIRE), stats.baseAttack(AttackType.FIRE));
     }
 
+    private HomesteadProfessions atLevel(int level, Map<String, Integer> progress) {
+        Map<String, Integer> levels = new HashMap<>();
+        HomesteadProfessions.CODES.forEach(code -> levels.put(code, level));
+        var data = new HomesteadProfessions.Data(levels, progress, 0, null, 0, Map.of());
+        return HomesteadProfessions.read(JSON.writeValueAsString(data), JSON, 1, null);
+    }
+
+    @Test
+    void trainingRequiresBothRealMasteryAndADefeatedOpponent() {
+        var advanced = atLevel(100, Map.of());
+        assertEquals(160L, advanced.preview(1000, null, CONTENT, Map.of(), 1).get("MELEE"));
+        assertEquals(160L * 12, advanced.preview(1000, null, CONTENT, Map.of(), 50).get("MELEE"));
+        assertEquals(160L * 96, advanced.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(48L, advanced.grant(1000, false, null, CONTENT, Map.of(), 140).get("MELEE"));
+        var novice = atLevel(1, Map.of()).withLevelBonus(Map.of("MELEE", 149));
+        assertEquals(160L, novice.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertFalse(novice.fullyTrained());
+    }
+
+    @Test
+    void previewKeepsRoundingDebtAndExperienceIntactAndMatchesTheReloadedGrant() {
+        var stats = atLevel(75, Map.of());
+        stats.grant(24, true, AttackType.FIRE, CONTENT);
+        String before = stats.write(JSON);
+        var bonus = Map.of("MAGIC", 1000);
+        var expected = stats.preview(525, AttackType.FIRE, CONTENT, bonus, 75);
+        assertEquals(before, stats.write(JSON));
+        var restored = HomesteadProfessions.read(before, JSON, 1, null);
+        assertEquals(expected, restored.grant(525, true, AttackType.FIRE, CONTENT, bonus, 75));
+        assertEquals((long) (84 * 48 * 1.1), expected.get("MAGIC"));
+    }
+
+    @Test
+    void highLevelTrainingCreditsOnlyRemainingRoomAndNeverShowsPhantomGains() {
+        var stats = atLevel(149, Map.of("MELEE", CONTENT.xpForNextLevel(149) - 1));
+        assertEquals(1L, stats.preview(1944, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(1L, stats.grant(1944, true, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(0, stats.xpOf("MELEE"));
+        assertEquals(0L, stats.grant(1944, true, null, CONTENT, Map.of(), 140).get("MELEE"));
+        stats.grant(Long.MAX_VALUE, true, null, CONTENT, Map.of("RANGED", 200), 140);
+        assertTrue(stats.fullyTrained());
+        assertEquals(0L, stats.preview(1944, null, CONTENT, Map.of(), 140).values().stream()
+                .mapToLong(Long::longValue).sum());
+    }
+
     @Test
     void buildingBonusRaisesEffectiveLevelButNotTheXpThreshold() {
         var stats = HomesteadProfessions.fresh();

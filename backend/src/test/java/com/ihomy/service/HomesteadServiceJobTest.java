@@ -331,6 +331,49 @@ class HomesteadServiceJobTest {
     }
 
     @Test
+    void anOfflineSaleUsesTheNewSkillRateOnlyFromTheNextPiece() {
+        HomesteadSkill trade = new HomesteadSkill();
+        trade.setUserId(USER);
+        trade.setSkillCode("TRADE");
+        trade.setLevel(49);
+        trade.setXp(content.xpForNextLevel(49) - 1L);
+        when(skills.selectList(any())).thenReturn(List.of(trade));
+        var ore = new HomesteadItem();
+        ore.setItemCode("TUNGSTEN_ORE");
+        ore.setQty(2L);
+        when(items.selectList(any())).thenReturn(List.of(ore));
+        service.sell(USER, 1L, ore.getItemCode(), 2, "BARGAIN", false, null);
+        rewind(2 * slot().job().perMs() + 1_000L);
+        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        assertEquals(2, receipt.runs().size());
+        // 两件都占 35 秒，先按 49 级四阶，升至 50 后下一件按五阶。未谈成给半份。
+        long earned = (receipt.runs().get(0).ok() ? 146 : 73) + (receipt.runs().get(1).ok() ? 525 : 262);
+        assertEquals(earned, ((Number) receipt.summary().get("xp")).longValue());
+        assertEquals(50, trade.getLevel());
+        assertEquals(earned - 1L, trade.getXp());
+    }
+
+    @Test
+    void marketReceiptStopsCreditingExperienceAtTheLevelCap() {
+        HomesteadSkill trade = new HomesteadSkill();
+        trade.setUserId(USER);
+        trade.setSkillCode("TRADE");
+        trade.setLevel(149);
+        trade.setXp(content.xpForNextLevel(149) - 1L);
+        when(skills.selectList(any())).thenReturn(List.of(trade));
+        var ore = new HomesteadItem();
+        ore.setItemCode("TUNGSTEN_ORE");
+        ore.setQty(1L);
+        when(items.selectList(any())).thenReturn(List.of(ore));
+        service.sell(USER, 1L, ore.getItemCode(), 1, "BARGAIN", false, null);
+        rewind(slot().job().perMs() + 1_000L);
+        var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
+        assertEquals(1L, ((Number) receipt.summary().get("xp")).longValue());
+        assertEquals(150, trade.getLevel());
+        assertEquals(0L, trade.getXp());
+    }
+
+    @Test
     void receiptStaysUntilItsOwnIdIsAcknowledged() {
         var wood = new HomesteadItem();
         wood.setItemCode("PINE_TWIG");
@@ -419,6 +462,20 @@ class HomesteadServiceJobTest {
         @SuppressWarnings("unchecked")
         var gearView = ((List<Map<String, Object>>) state.get("gear")).get(0);
         assertEquals(0, gearView.get("ascendMaterials"), "任务装备升阶不用垫子");
+    }
+
+    @Test
+    void retiredFoodToolsCannotChargeMaterialsAndSharedServiceToolsStillWork() {
+        var tools = (List<?>) service.contentView().get("tools");
+        var retired = List.of("T_DAIRY", "T_MILL", "T_FISHERY");
+        for (var entry : tools) {
+            var tool = (Map<?, ?>) entry;
+            assertEquals(!retired.contains(tool.get("code")), tool.get("craftable"), String.valueOf(tool.get("code")));
+        }
+        for (String code : retired) {
+            assertThrows(com.ihomy.common.BizException.class, () -> service.quoteCraft(USER, 1L, code, true, false, null));
+            assertThrows(com.ihomy.common.BizException.class, () -> service.craftTool(USER, 1L, code, 0, false, false, null));
+        }
     }
 
     @Test
@@ -685,6 +742,65 @@ class HomesteadServiceJobTest {
         assertTrue(completions > threshold, "八小时应跨过磨损阈值: " + completions);
         assertEquals(1, toolRow.getEnhance(), "跨过阈值后强化从 +2 掉到 +1");
         assertEquals(completions - threshold, toolRow.getWear().longValue(), "余下磨损应保留到下一段");
+    }
+
+    @Test
+    void kitchenTakesMealsAndIngredientsOnlyWithinTheSharedQuota() {
+        var food = new HomesteadItem();
+        food.setItemCode("P2_FOOD_T9_1");
+        food.setQty(66L);
+        var base = new HomesteadItem();
+        base.setItemCode("P2_DRINK_T1_BASE");
+        base.setQty(8L);
+        when(items.selectList(any())).thenReturn(List.of(food, base));
+        long before = player.getCoins();
+        long price = content.kitchenPrice(food.getItemCode());
+        assertTrue(price > 0);
+        service.startAction(USER, 1L, "PICK_TWIG", null);
+        var result = service.sell(USER, 1L, food.getItemCode(), 56, "SUPPLY", false, null);
+        assertEquals(56 * price, result.get("saleCoins"));
+        assertEquals(10L, food.getQty());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
+        assertEquals(56, player.getMarketUsed());
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, base.getItemCode(), 5, "SUPPLY", false, null));
+        assertEquals(8L, base.getQty());
+        assertEquals(before + 56 * price, player.getCoins());
+        service.sell(USER, 1L, base.getItemCode(), 4, "SUPPLY", false, null);
+        assertEquals(60, player.getMarketUsed());
+        assertEquals(4L, base.getQty());
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, food.getItemCode(), 1, "SUPPLY", false, null));
+        player.setMarketDate(player.getMarketDate().minusDays(1));
+        service.sell(USER, 1L, base.getItemCode(), 2, "SUPPLY", false, null);
+        assertEquals(2, player.getMarketUsed());
+        assertEquals(2L, base.getQty());
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, "PINE_TWIG", 1, "SUPPLY", false, null));
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.sell(USER, 1L, food.getItemCode(), 1, "SUPPLY", true, null));
+        assertEquals(10L, food.getQty());
+    }
+
+    @Test
+    void randomSwapCannotBypassTheTradingLevelOrThePriceOfObsidianChisels() {
+        var iron = new HomesteadItem();
+        iron.setItemCode("OBSIDIAN_IRON");
+        iron.setQty(24L);
+        var trade = new HomesteadSkill();
+        trade.setSkillCode("TRADE");
+        trade.setLevel(1);
+        when(items.selectList(any())).thenReturn(List.of(iron));
+        when(skills.selectList(any())).thenReturn(List.of(trade));
+        long before = player.getCoins();
+        assertThrows(com.ihomy.common.BizException.class, () -> service.convert(USER, 1L, iron.getItemCode(), 1, false, null));
+        trade.setLevel(100);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.convert(USER, 1L, iron.getItemCode(), 1, false, null));
+        assertNull(player.getServiceJob());
+        assertEquals(24L, iron.getQty());
+        assertEquals(before, player.getCoins());
+        service.convert(USER, 1L, iron.getItemCode(), "OBSIDIAN_CHISEL", 1, false, null);
+        assertEquals(22, ((Number) slot().job().extra().get("sourceQty")).intValue());
     }
 
     @Test

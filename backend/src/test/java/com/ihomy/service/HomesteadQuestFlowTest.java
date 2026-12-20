@@ -117,6 +117,36 @@ class HomesteadQuestFlowTest {
     }
 
     @Test
+    void wildBatchChecksAllInputsBeforeRefiningAndOnlyCountsTheWeeklyWorkOnce() {
+        metaRow(currentEpoch());
+        for (String code : List.of("WILD_DROP_0", "P2_WOOD_T1_WORK_ITEM", "P2_WOOD_T1_FIELD_ITEM", "P2_DRINK_T1_1")) {
+            var item = new HomesteadItem();
+            item.setUserId(USER);
+            item.setItemCode(code);
+            item.setQty(8L);
+            items.add(item);
+        }
+        var batch = new HomesteadWildDTO(0, 0L, "REFINE", "0", "GALE", "A", false, 7);
+        for (var amount : List.of(-1, 0, 9, 100)) {
+            var invalid = new HomesteadWildDTO(0, 0L, "REFINE", "0", "GALE", "A", false, amount);
+            assertThrows(com.ihomy.common.BizException.class, () -> service.visitWild(USER, 1L, invalid, null));
+        }
+        var notRefine = new HomesteadWildDTO(0, 0L, "FIGHT", "0", "GALE", "A", false, 2);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.visitWild(USER, 1L, notRefine, null));
+        assertTrue(items.stream().allMatch(item -> item.getQty() == 8L));
+        var result = service.visitWild(USER, 1L, batch, null);
+        assertNotNull(result.get("wildReceipt"));
+        assertEquals(1, result.get("wildRevision"));
+        var weekly = (Map<?, ?>) result.get("weekly");
+        var craft = ((List<?>) weekly.get("rows")).stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "CRAFT".equals(row.get("skill"))).findFirst().orElseThrow();
+        assertEquals(7, craft.get("progress"));
+        assertFalse(service.visitWild(USER, 1L, batch, null).containsKey("wildReceipt"));
+        assertEquals(List.of(1L, 1L, 15L, 15L), items.stream().map(HomesteadItem::getQty).toList());
+        assertEquals(1_000_000L, player.getCoins());
+    }
+
+    @Test
     void wildMissingIngredientsAndInvalidMapNeverSpendCoinsOrNotes() {
         var saved = metaRow(currentEpoch());
         saved.setUpgrades("{\"PARALLEL\":1,\"WILD_SCOUT_0\":1}");
@@ -345,6 +375,8 @@ class HomesteadQuestFlowTest {
         var claim = (Map<?, ?>) state.get("questClaim");
         var awarded = (Map<?, ?>) claim.get("professionXp");
         assertEquals(7, awarded.size());
+        assertEquals(awarded.values().stream().mapToLong(value -> ((Number) value).longValue()).sum(),
+                ((Number) claim.get("xp")).longValue());
         assertTrue(((Number) awarded.get("MELEE")).longValue() > 0);
         var saved = new ObjectMapper().readTree(player.getProfessions());
         assertEquals(((Number) awarded.get("MELEE")).intValue(), saved.get("xp").get("MELEE").asInt());

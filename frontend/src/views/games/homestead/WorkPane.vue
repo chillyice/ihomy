@@ -133,6 +133,11 @@
         <section class="work-yield">
           <div class="work-row-title">
             <h3>{{ $t('games.homestead.workCard.gain') }}</h3>
+            <span v-if="row.product?.kitchenPrice">{{
+              row.kitchenRemaining
+                ? $t('games.homestead.market.kitchen', { n: fmtNumber(row.product.kitchenPrice) })
+                : $t('games.homestead.market.innFull')
+            }}</span>
             <span v-if="row.zone || row.gatherAll">{{ $t('games.homestead.workCard.oneOf') }}</span>
             <span v-else-if="runTimesValue > 1">{{ $t('games.homestead.workCard.total', { n: fmtNumber(runTimesValue) }) }}</span>
             <span v-else-if="row.maxed || preview?.maxed">{{ $t('games.homestead.workCard.per') }}</span>

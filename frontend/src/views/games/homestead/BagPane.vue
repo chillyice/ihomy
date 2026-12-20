@@ -102,6 +102,16 @@
       />
       <div class="hs-item-acts">
         <button
+          v-if="!serviceMode && item.kitchenPrice > 0"
+          type="button"
+          class="hs-mini"
+          :aria-pressed="shownMode === 'SUPPLY'"
+          :disabled="busy || !kitchenLimit(market)"
+          @click="openQty(item, 'SUPPLY')"
+        >
+          {{ kitchenLimit(market) ? saleLabel('supply', { n: Number(item.kitchenPrice).toLocaleString() }) : saleLabel('soldOut') }}
+        </button>
+        <button
           type="button"
           v-if="serviceMode !== 'CONVERT' && item.price > 0"
           class="hs-mini"
@@ -197,6 +207,7 @@
             <p>{{ bargainHint }}</p>
           </template>
           <p v-if="serviceOrder && qtyMax > 0">{{ serviceEtaText(qtyPanel.mode, item.tier, count) }}</p>
+          <p v-if="shownMode === 'SUPPLY'">{{ saleLabel('kitchenQuota', { n: kitchenLimit(market) }) }}</p>
           <p v-if="quote" aria-live="polite">{{ saleDetails }}</p>
           <template
             v-if="
@@ -279,7 +290,7 @@
 <script setup>
 // 物品页:赶集 + 背包分组。卖/用都开数量选择器;随身行囊在装备页。
 import QtyPicker from '@/components/games/QtyPicker.vue'
-import { directSale } from './directSale'
+import { directSale, kitchenLimit, kitchenSale } from './directSale'
 import { mealBuffs, bargainRange, bargainUnit, swapTotals } from '@/utils/games/homesteadBag'
 import { clampQty } from '@/utils/games/qty'
 
@@ -297,6 +308,10 @@ const { t: saleLabel } = useI18n({
       direct: '直接卖出',
       offer: '直售立即到账，议价占用工作位。',
       total: '{name} ×{qty} · {coins} 铜板 · 余 {left}',
+      supply: '客栈供货 · {n} 铜/份',
+      applySUPPLY: '供货 {qty} 份',
+      kitchenQuota: '共用赶集额度 · 今日还收 {n} 份',
+      soldOut: '客栈今日已收满',
       applySELL: '确认卖出 {qty} 件',
       applyUSE: '确认使用 {qty} 份',
       applyTRADE: '开始议价 {qty} 件',
@@ -322,6 +337,10 @@ const { t: saleLabel } = useI18n({
       direct: 'Sell now',
       offer: 'Sell instantly or use a work slot to bargain.',
       total: '{qty} × {name} · {coins} coins · {left} left',
+      supply: 'Supply inn · {n} coins each',
+      applySUPPLY: 'Deliver {qty}',
+      kitchenQuota: 'Shared market quota · {n} left today',
+      soldOut: 'Inn quota reached',
       applySELL: 'Confirm sale of {qty}',
       applyUSE: 'Use {qty} servings',
       applyTRADE: 'Bargain for {qty}',
@@ -419,16 +438,20 @@ const bargainHint = computed(() => {
   })
   return legacy ? hint + ' · ' + saleLabel('credit') : hint
 })
-const quote = computed(() =>
-  props.qtyPanel?.mode === 'SELL' && props.qtyPanel.code === item.value?.code
-    ? directSale(item.value, props.marketOrders, props.qtyValue)
-    : null,
-)
+const quote = computed(() => {
+  if (activePanel.value?.mode === 'SUPPLY') return kitchenSale(item.value, props.market, props.qtyValue)
+  return activePanel.value?.mode === 'SELL' ? directSale(item.value, props.marketOrders, props.qtyValue) : null
+})
 const saleDetails = computed(() => {
   const row = item.value
   const sale = quote.value
   if (!sale || !row) return ''
-  const total = saleLabel('total', { name: row.name, qty: sale.count, coins: sale.coins, left: sale.left })
+  const total = saleLabel('total', {
+    name: row.name,
+    qty: sale.count,
+    coins: sale.coins.toLocaleString(),
+    left: sale.left.toLocaleString(),
+  })
   return [total, sale.extra && saleLabel('income', { extra: sale.extra }), sale.carryBp && saleLabel('extra', { p: sale.carryBp / 100 })]
     .filter(Boolean)
     .join(' · ')

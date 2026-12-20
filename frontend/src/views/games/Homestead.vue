@@ -1447,7 +1447,7 @@ const guideHasChain = computed(() => guide.value?.kind === 'ITEM' && guide.value
 /** 调试面板开关(仅测试环境按钮可见) */
 const devOpen = ref(false)
 const ownedTools = computed(() => toolRows.value.filter((row) => row.tier > 0))
-const tradeTools = computed(() => toolRows.value.filter((row) => row.craftSkill === activeSkill.value))
+const tradeTools = computed(() => toolRows.value.filter((row) => row.craftable && row.craftSkill === activeSkill.value))
 /** 服务页(换物/换钱)也露出本门助手工具:没制作时显示待制作,制作了显示阶位与加成 */
 const serviceTool = computed(() => {
   if (!['CONVERT', 'TRADE'].includes(pane.value)) return null

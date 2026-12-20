@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 赶集日行情(纯函数,价格唯一口径)。
@@ -20,6 +22,39 @@ import java.util.List;
 public final class HomesteadMarket {
 
     private HomesteadMarket() {
+    }
+
+    /**
+     * 客栈只收现役食饮链上的货，和赶集共用每日限额。供货价独立于直售价，不能参与换物、议价或资产估值。
+     * 工钱按同阶拾柴保底产量折算。逐步传递未取整的原料和工时成本，不把中间品的折扣或成品溢价滚入下一步。
+     */
+    public static Map<String, Long> kitchenPrices(HomesteadContent content) {
+        var catalog = content.production();
+        Map<String, Double> costs = new LinkedHashMap<>();
+        Map<String, Long> prices = new LinkedHashMap<>();
+        for (var chain : catalog.foodChains()) {
+            var wood = catalog.action("G2_WOOD_T" + chain.tier() + "_MAIN");
+            var log = wood.yields().getFirst();
+            double rate = (double) content.sellPrice(log.item()) * log.qty() / wood.seconds();
+            for (String code : chain.actions()) {
+                var stage = catalog.action(code);
+                var out = stage.yields().getFirst();
+                if (costs.containsKey(out.item())) continue;
+                double batch = rate * stage.seconds();
+                for (var input : stage.inputs()) {
+                    double unit = costs.getOrDefault(input.item(), (double) content.sellPrice(input.item()));
+                    if (unit <= 0) throw new IllegalStateException("缺少食饮原料价值 " + input.item());
+                    batch += unit * input.qty();
+                }
+                double unit = batch / out.qty();
+                costs.put(out.item(), unit);
+                if (content.sellPrice(out.item()) == 0) {
+                    double multiplier = catalog.foodChain(out.item()) == null ? 0.8 : 1.25;
+                    prices.put(out.item(), Math.max(1L, Math.round(unit * multiplier)));
+                }
+            }
+        }
+        return Map.copyOf(prices);
     }
 
     /** 一条收购行情(basePrice 留给前端展示涨幅,quota 是当天共享额度) */

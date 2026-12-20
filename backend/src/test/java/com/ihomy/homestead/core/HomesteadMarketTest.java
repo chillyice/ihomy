@@ -19,6 +19,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 行情只依赖「日期 + 内容表」,所以这里不 mock 任何时钟或随机源。
  */
 class HomesteadMarketTest {
+    @Test
+    void kitchenBuysEveryFoodStageWithoutTurningItIntoANormalTradeGood() {
+        var game = new HomesteadContent();
+        var prices = HomesteadMarket.kitchenPrices(game);
+        assertEquals(99, prices.size());
+        for (var chain : game.production().foodChains()) {
+            for (String step : chain.actions()) {
+                var out = game.action(step).yields().getFirst();
+                assertEquals(0L, game.sellPrice(out.item()));
+                assertTrue(game.kitchenPrice(out.item()) > 0, out.item());
+            }
+        }
+        assertEquals(0L, game.kitchenPrice("P2_WOOD_T9_CARE_ITEM"));
+        assertEquals(0L, game.kitchenPrice("AGATE"));
+        assertTrue(game.kitchenPrice("P2_FOOD_T9_1") * 5 > game.kitchenPrice("P2_FOOD_T9_MATURE_BASE") * 2);
+    }
+
 
     private static final HomesteadContent CONTENT = new HomesteadContent();
     private static final LocalDate DAY = LocalDate.of(2026, 11, 28);

@@ -742,7 +742,9 @@ public final class HomesteadBonus {
                     continue;
                 }
                 int level = Math.min(entry.getValue(), building.maxLevel());
-                for (BuildingDef.EffectDef effect : building.effects()) {
+                var effects = skillCode != null && skillCode.equals(building.skill())
+                        ? building.effects() : building.currentEffects();
+                for (BuildingDef.EffectDef effect : effects) {
                     // 场地主增益只认本技能码（不走服务技能共享映射），或显式 ALL 的全局效果
                     if (!matchesBuilding(effect.target(), skillCode, kind) && !isGlobal(effect.kind())) {
                         continue;

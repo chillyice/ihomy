@@ -1688,8 +1688,9 @@ function buildBuildings() {
   const file = read('buildings.json');
   const needsSchedule = !file.schedule;
   if (needsSchedule) {
-    const construction = [1, 2, 3, 4, 5, 7, 9, 12, 16, 21];
-    file.schedule = [0, 1, 2, 2, 3, 4, 5, 6, 8, 10].map((planningDays, i) => ({ planningDays, buildingDays: construction[i] }));
+    file.schedule = [1, 1, 1, 1, 2, 2, 2, 2, 3, 4].map((days) => ({
+      planningDays: days > 1 ? 1 : 0, buildingDays: Math.max(1, days - 1),
+    }));
     for (const site of file.buildings) site.steps = constructionCosts(site.steps, site.code);
   }
   const known = new Set(file.buildings.map((b) => b.code));
@@ -1751,7 +1752,8 @@ function buildBuildings() {
         retuned++;
       }
     }
-    if (!TRADE_SITE_SKILLS.has(site.skill)) {
+    // 转入料理或酿造的旧工坊按成品用量计价，保留已经校准的施工清单。
+    if (site.production_effects || !TRADE_SITE_SKILLS.has(site.skill)) {
       continue;
     }
     site.steps = tradeSiteSteps(site.skill);
@@ -1763,7 +1765,7 @@ function buildBuildings() {
       continue;
     }
     const row = file.buildings.find((b) => b.code === site.code);
-    if (!row) {
+    if (!row || row.production_effects) {
       continue;
     }
     row.steps = produceSiteSteps(site.stock);

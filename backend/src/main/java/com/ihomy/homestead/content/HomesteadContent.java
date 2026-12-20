@@ -8,6 +8,7 @@ import com.ihomy.homestead.core.HomesteadMerge;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
+import com.ihomy.homestead.core.HomesteadMarket;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -45,8 +46,6 @@ public class HomesteadContent {
     private final int[] xpToNext;
     /** 九个阶位的计时技能 xp/小时中位:服务技能的单件经验按同一节奏折算 */
     private final int[] timedXpPerHour;
-    /** 每门计时技能九个阶位「该级已解锁的最后一个动作」:周常奖励与中位 xp/小时共用同一份取法 */
-    private final Map<String, TierAction[]> timedPace;
     private final List<SkillDef> skills;
     private final List<ProfessionDef> professions;
     private final List<BattleDifficulty> difficulties;
@@ -108,6 +107,7 @@ public class HomesteadContent {
     private final List<BattleSkillDef> monsterSkills;
     private final Map<String, BattleSkillDef> monsterSkillByCode;
     private final String contentVersion;
+    private final Map<String, Long> kitchenPrices;
 
     public HomesteadContent() {
         ObjectMapper mapper = new ObjectMapper();
@@ -142,14 +142,15 @@ public class HomesteadContent {
             rawItems = rawItems.stream().map(production::itemNames).toList();
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
-            this.timedPace = computeTimedPace(rawActions, skillsFile.skills());
-            this.timedXpPerHour = computeTimedXpPerHour(timedPace);
+            int[] oldPace = computeTimedXpPerHour(computeTimedPace(rawActions, skillsFile.skills()));
+            this.timedXpPerHour = computeTimedXpPerHour(computeTimedPace(production.actions(), skillsFile.skills()));
             if (zonesFile.gatherActions() != null) {
                 rawActions.addAll(zonesFile.gatherActions());
             }
             if (zonesFile.processing() != null) {
                 rawActions.addAll(zonesFile.processing());
             }
+            rawActions.replaceAll(action -> alignWorkshopXp(action, oldPace));
             rawActions.addAll(HomesteadStarRoutes.actions());
             rawActions.addAll(production.actions());
             this.actions = List.copyOf(resolveRares(rawActions, index(rawItems, ItemDef::code, "item")));
@@ -293,6 +294,7 @@ public class HomesteadContent {
             throw new IllegalStateException("homestead crafting-v2 内容加载失败", e);
         }
         HomesteadProductionRules.validate(this);
+        this.kitchenPrices = HomesteadMarket.kitchenPrices(this);
         this.contentVersion = computeVersion();
         log.info("[homestead] content loaded: {} skills, {} items, {} actions, {} monsters, {} zones, {} tools, {} gear ({} drop-only), "
                         + "{} rarities, {} sets, {} affixes, {} buildings, {} regions, {} shop, {} quests, "
@@ -485,7 +487,23 @@ public class HomesteadContent {
         return Map.copyOf(map);
     }
 
-    /** 某一阶位该计时技能「该级已解锁的最后一个动作」:服务兑换率与周常委托都按它算,口径只此一份 */
+    /**
+     * 仍可开工的旧加工、精炼和拆解使用原始经验。按同阶新旧生产时薪之比补齐，
+     * 保留各工序的难度差异。旧食饮、已替换的采集及新版配方不参与二次换算。
+     */
+    private ActionDef alignWorkshopXp(ActionDef action, int[] oldPace) {
+        if (!action.consumesMaterials() || action.battle() != null || !production.availableForNewWork(action)) {
+            return action;
+        }
+        int index = HomesteadTier.of(action.level()) - 1;
+        if (timedXpPerHour[index] <= oldPace[index]) return action;
+        long adjusted = Math.round((double) action.xp() * timedXpPerHour[index] / oldPace[index]);
+        return new ActionDef(action.code(), action.skill(), action.name(), action.nameEn(),
+                action.level(), action.seconds(), adjusted, action.inputs(), action.yields(),
+                action.rare(), action.rareList(), action.byproduct(), action.battle(),
+                action.requireBuilding(), action.requireBuildingLevel());
+    }
+
     private record TierAction(long xp, long seconds) {
         double perHour() {
             return xp * 3600.0 / seconds;
@@ -504,13 +522,14 @@ public class HomesteadContent {
         Map<String, TierAction[]> out = new LinkedHashMap<>();
         for (SkillDef skill : skills) {
             // 服务门与战斗动作不参与——服务技能正是拿这张表反推自己的单件经验
-            if (SkillDef.KIND_SERVICE.equals(skill.kind())) {
+            if (SkillDef.KIND_SERVICE.equals(skill.kind()) || SkillDef.KIND_COMBAT.equals(skill.kind())) {
                 continue;
             }
             List<ActionDef> list = bySkill.get(skill.code());
             if (list == null) {
                 continue;
             }
+            list.sort(java.util.Comparator.comparingInt(ActionDef::level));
             TierAction[] pace = new TierAction[HomesteadTier.LEVELS.size()];
             for (int tier = 1; tier <= pace.length; tier++) {
                 int level = HomesteadTier.LEVELS.get(tier - 1);
@@ -526,8 +545,7 @@ public class HomesteadContent {
     }
 
     /**
-     * 九个阶位的计时技能 xp/小时中位:同一张代表动作表按档取中位。
-     * 口径与 scripts/homestead-rebalance.mjs 的 medianRate 一致(那里正是这样定 xp_to_next)。
+     * 每个生产技能取一份样本，再取同阶每小时经验中位数，避免配方数量改变服务经验。
      */
     private static int[] computeTimedXpPerHour(Map<String, TierAction[]> pace) {
         int[] out = new int[HomesteadTier.LEVELS.size()];
@@ -560,9 +578,9 @@ public class HomesteadContent {
             return 0;
         }
         long xp = 0;
-        // actionsBySkill 已按等级排序,扫到最后一个够级的就是当前可挂的最高档动作
+        // 已下架的 120 / 140 级旧食饮不能覆盖仍在使用的 100 级配方。
         for (ActionDef action : list) {
-            if (action.level() <= level && action.seconds() > 0 && action.xp() > 0) {
+            if (action.level() <= level && action.seconds() > 0 && action.xp() > 0 && production.availableForNewWork(action)) {
                 xp = action.xp();
             }
         }
@@ -2417,6 +2435,8 @@ public class HomesteadContent {
             digest.update(Integer.toString(HomesteadConst.CARRY_BP_PER_ENHANCE).getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.routes().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.actions().toString().getBytes(StandardCharsets.UTF_8));
+            // 运行期校准的经验也会下发到工作预览。
+            digest.update(java.util.Arrays.toString(timedXpPerHour).getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.items().toString().getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception e) {
@@ -2448,8 +2468,16 @@ public class HomesteadContent {
      * 只给「一件成功」的基准,失败按多少比例由调用方定(换物/换钱一半、强化四成)。
      */
     public long serviceXpPerItem(String kind, int tier) {
-        int index = Math.clamp(tier, 1, timedXpPerHour.length) - 1;
-        return timedXpFor(HomesteadServiceTime.baseMs(kind, index + 1), index + 1);
+        return serviceXpPerItem(kind, tier, maxLevel);
+    }
+
+    /** 越阶服务保留实际工时，但只能按自身已掌握的阶位计经验。 */
+    public long serviceXpPerItem(String kind, int tier, int skillLevel) {
+        return timedXpFor(HomesteadServiceTime.baseMs(kind, tier), tier, skillLevel);
+    }
+
+    public long timedXpFor(long ms, int tier, int skillLevel) {
+        return timedXpFor(ms, Math.min(tier, HomesteadTier.of(skillLevel)));
     }
 
     /**
@@ -2549,6 +2577,10 @@ public class HomesteadContent {
 
     public List<ItemDef> items() {
         return items;
+    }
+
+    public long kitchenPrice(String itemCode) {
+        return kitchenPrices.getOrDefault(itemCode, 0L);
     }
 
     public HomesteadProductionCatalog production() {

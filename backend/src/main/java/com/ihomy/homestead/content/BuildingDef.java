@@ -24,6 +24,7 @@ public record BuildingDef(
         @JsonProperty("group") String group,
         @JsonProperty("max_level") int maxLevel,
         @JsonProperty("effects") List<EffectDef> effects,
+        @JsonProperty("production_effects") List<EffectDef> productionEffects,
         @JsonProperty("steps") List<BuildingStep> steps) {
 
     /** 场地分组:普通建筑(可升 10 级)与 1 级工坊摆件 */
@@ -33,7 +34,30 @@ public record BuildingDef(
     public BuildingDef {
         group = group == null || group.isBlank() ? GROUP_YARD : group.trim().toUpperCase(java.util.Locale.ROOT);
         effects = effects == null ? List.of() : List.copyOf(effects);
+        productionEffects = productionEffects == null ? List.of() : List.copyOf(productionEffects);
         steps = steps == null ? List.of() : List.copyOf(steps);
+        if (!productionEffects.isEmpty()) {
+            String target = switch (skill) {
+                case "MILL" -> "BREWING";
+                case "DAIRY", "FISHERY" -> "COOKING";
+                default -> throw new IllegalArgumentException("该场地没有转入料理或酿造：" + code);
+            };
+            for (var effect : productionEffects) {
+                if (!target.equals(effect.target()) || effect.bp() <= 0
+                        || !List.of(EffectKind.SPEED, EffectKind.SAVE, EffectKind.XP).contains(effect.kind())) {
+                    throw new IllegalArgumentException("旧工坊的新加成配置有误：" + code);
+                }
+            }
+        }
+    }
+
+    /** 已经排入旧队列的工作保留原加成。当前工作与展示共用另一份，不叠加两次。 */
+    public List<EffectDef> currentEffects() {
+        return productionEffects.isEmpty() ? effects : productionEffects;
+    }
+
+    public String currentSkill() {
+        return productionEffects.isEmpty() ? skill : productionEffects.getFirst().target();
     }
 
     /** 升到下一级的花费(level 为当前等级,0 = 还没建) */
@@ -43,6 +67,16 @@ public record BuildingDef(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Schedule(int planningDays, int buildingDays) {
+        // 旧存档只存开建、完工时刻。按旧表施工时长精确识别，反推出最初交料的时间。
+        private static final int[] OLD_PLANNING = {0, 1, 2, 2, 3, 4, 5, 6, 8, 10};
+        private static final int[] OLD_BUILDING = {1, 2, 3, 4, 5, 7, 9, 12, 16, 21};
+
+        public static long previousStart(int level, long construction, long finish) {
+            if (level <= 0 || level >= OLD_BUILDING.length || construction <= 0
+                    || finish - construction != java.time.Duration.ofDays(OLD_BUILDING[level]).toMillis()) return 0L;
+            return construction - java.time.Duration.ofDays(OLD_PLANNING[level]).toMillis();
+        }
+
         public Schedule {
             if (planningDays < 0 || buildingDays < 1) throw new IllegalArgumentException("场地工期配置有误");
         }

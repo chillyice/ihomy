@@ -221,16 +221,59 @@ class HomesteadWeeklyTest {
         assertEquals(QuestBoard.weekKey(LocalDate.now()), view.get("weekKey"));
     }
 
-    private void stubSeed(String skill, int target, int progress, int claimed) {
+    @Test
+    void allClaimsUseOneQuoteAndLeaveUnfinishedOrPreviouslyClaimedRowsAlone() {
+        var wood = lifeSkill("WOOD", 100);
+        var fishing = lifeSkill("FISHING", 50);
+        var farm = lifeSkill("FARM", 75);
+        var stone = lifeSkill("STONE", 76);
+        when(skills.selectList(any())).thenReturn(List.of(wood, fishing, farm, stone));
+        var done = weeklyItem(1, "FISHING", 60, 60, 0);
+        var ready = weeklyItem(2, "FARM", 60, 60, 0);
+        var unfinished = weeklyItem(3, "STONE", 60, 58, 0);
+        var claimed = weeklyItem(4, "WOOD", 60, 60, 1);
+        when(weeks.selectList(any())).thenReturn(List.of(done, ready, unfinished, claimed));
+        @SuppressWarnings("unchecked")
+        var rows = (List<Map<String, Object>>) weeklyView(service.state(USER, 1L)).get("rows");
+        assertEquals(content.xpForNextLevel(50) + content.xpForNextLevel(51), row(rows, "FISHING").get("extraXp"));
+        assertEquals(content.xpForNextLevel(75), row(rows, "FARM").get("extraXp"));
+        assertEquals(0, row(rows, "STONE").get("extraXp"));
+        var payout = (Map<?, ?>) service.claimWeekly(USER, 1L, "ALL", null).get("weeklyClaim");
+        assertEquals(2, payout.get("count"));
+        assertEquals(4, payout.get("crystal"));
+        assertEquals((int) row(rows, "FISHING").get("xp") + (int) row(rows, "FARM").get("xp"), payout.get("xp"));
+        assertTrue(fishing.getLevel() >= 52 && farm.getLevel() >= 76);
+        assertEquals(0, unfinished.getClaimed());
+        assertEquals(1, claimed.getClaimed());
+        assertEquals(1, done.getClaimed());
+        assertEquals(1, ready.getClaimed());
+        assertFalse(service.claimWeekly(USER, 1L, "ALL", null).containsKey("weeklyClaim"));
+        verify(weeks, times(2)).updateById(any(HomesteadWeekly.class));
+    }
+
+    private HomesteadSkill lifeSkill(String code, int level) {
+        var row = new HomesteadSkill();
+        row.setUserId(USER);
+        row.setSkillCode(code);
+        row.setLevel(level);
+        row.setXp(0L);
+        return row;
+    }
+
+    private HomesteadWeekly weeklyItem(long id, String skill, int target, int progress, int claimed) {
         HomesteadWeekly row = new HomesteadWeekly();
-        row.setId(4L);
+        row.setId(id);
         row.setUserId(USER);
         row.setSkillCode(skill);
         row.setWeekKey(QuestBoard.weekKey(LocalDate.now()));
         row.setTarget(target);
         row.setProgress(progress);
         row.setClaimed(claimed);
-        when(weeks.selectList(any())).thenReturn(List.of(row));
+        return row;
+    }
+
+    private void stubSeed(String skill, int target, int progress, int claimed) {
+        when(weeks.selectList(any())).thenReturn(List.of(weeklyItem(4L, skill, target, progress, claimed)));
     }
 
     private HomesteadWeekly captorRow() {

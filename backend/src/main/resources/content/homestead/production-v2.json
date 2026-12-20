@@ -10534,8 +10534,8 @@
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -10585,8 +10585,8 @@
       "yields": [
         {
           "item": "CAMPHOR_WOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_WOOD_T4_A",
@@ -10699,8 +10699,8 @@
       "yields": [
         {
           "item": "M2_STONE_T4_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -10750,8 +10750,8 @@
       "yields": [
         {
           "item": "M2_STONE_T4_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_STONE_T4_C",
@@ -10881,8 +10881,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -10898,8 +10898,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T4_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -10920,13 +10920,13 @@
         },
         {
           "item": "M2_RANCH_T4_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T4_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11029,8 +11029,8 @@
       "yields": [
         {
           "item": "WILD_HONEY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11080,8 +11080,8 @@
       "yields": [
         {
           "item": "WILD_HONEY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "RAMIE",
@@ -11194,8 +11194,8 @@
       "yields": [
         {
           "item": "SILVER_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11245,8 +11245,8 @@
       "yields": [
         {
           "item": "SILVER_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "RIVER_CRAB",
@@ -11359,8 +11359,8 @@
       "yields": [
         {
           "item": "BARLEY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11410,8 +11410,8 @@
       "yields": [
         {
           "item": "BARLEY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "JOB_EARS",
@@ -11708,8 +11708,8 @@
       "yields": [
         {
           "item": "REDWOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11759,8 +11759,8 @@
       "yields": [
         {
           "item": "REDWOOD",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "GINKGO_WOOD",
@@ -11873,8 +11873,8 @@
       "yields": [
         {
           "item": "COPPER_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -11924,8 +11924,8 @@
       "yields": [
         {
           "item": "COPPER_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "QUARTZ",
@@ -12055,8 +12055,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12072,8 +12072,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T5_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12094,13 +12094,13 @@
         },
         {
           "item": "M2_RANCH_T5_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T5_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12203,8 +12203,8 @@
       "yields": [
         {
           "item": "GINSENG",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12254,8 +12254,8 @@
       "yields": [
         {
           "item": "GINSENG",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "DRAGON_BEARD",
@@ -12368,8 +12368,8 @@
       "yields": [
         {
           "item": "STURGEON",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12419,8 +12419,8 @@
       "yields": [
         {
           "item": "STURGEON",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "LAKE_PRAWN",
@@ -12533,8 +12533,8 @@
       "yields": [
         {
           "item": "BUCKWHEAT",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12584,8 +12584,8 @@
       "yields": [
         {
           "item": "BUCKWHEAT",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "GORGON_NUT",
@@ -12886,8 +12886,8 @@
       "yields": [
         {
           "item": "FIR",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -12937,8 +12937,8 @@
       "yields": [
         {
           "item": "FIR",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "BASSWOOD",
@@ -13051,8 +13051,8 @@
       "yields": [
         {
           "item": "TIN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13102,8 +13102,8 @@
       "yields": [
         {
           "item": "TIN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "TOURMALINE",
@@ -13233,8 +13233,8 @@
       "yields": [
         {
           "item": "CAMEL_WOOL",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13250,8 +13250,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T6_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13272,13 +13272,13 @@
         },
         {
           "item": "CAMEL_WOOL",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T6_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13381,8 +13381,8 @@
       "yields": [
         {
           "item": "DENDROBIUM",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13432,8 +13432,8 @@
       "yields": [
         {
           "item": "DENDROBIUM",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "KUDZU",
@@ -13546,8 +13546,8 @@
       "yields": [
         {
           "item": "SEA_BASS",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13597,8 +13597,8 @@
       "yields": [
         {
           "item": "SEA_BASS",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_FISHING_T6_I",
@@ -13711,8 +13711,8 @@
       "yields": [
         {
           "item": "RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -13762,8 +13762,8 @@
       "yields": [
         {
           "item": "RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "RED_BEAN",
@@ -14064,8 +14064,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14115,8 +14115,8 @@
       "yields": [
         {
           "item": "M2_WOOD_T7_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_WOOD_T7_A",
@@ -14229,8 +14229,8 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14280,8 +14280,8 @@
       "yields": [
         {
           "item": "METEOR_IRON",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "OBSIDIAN",
@@ -14411,8 +14411,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14428,8 +14428,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T7_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14450,13 +14450,13 @@
         },
         {
           "item": "M2_RANCH_T7_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T7_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14559,8 +14559,8 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14610,8 +14610,8 @@
       "yields": [
         {
           "item": "LINGZHI",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_FORAGE_T7_F",
@@ -14724,8 +14724,8 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14775,8 +14775,8 @@
       "yields": [
         {
           "item": "EEL",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "MUSSEL",
@@ -14889,8 +14889,8 @@
       "yields": [
         {
           "item": "PROSO_MILLET",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -14940,8 +14940,8 @@
       "yields": [
         {
           "item": "PROSO_MILLET",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "SESAME",
@@ -15288,8 +15288,8 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15339,8 +15339,8 @@
       "yields": [
         {
           "item": "BLACK_EBONY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "GOLDEN_NANMU",
@@ -15453,8 +15453,8 @@
       "yields": [
         {
           "item": "M2_STONE_T8_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15504,8 +15504,8 @@
       "yields": [
         {
           "item": "M2_STONE_T8_MAIN",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "STAR_CORE_STONE",
@@ -15635,8 +15635,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15652,8 +15652,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T8_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15674,13 +15674,13 @@
         },
         {
           "item": "M2_RANCH_T8_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T8_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15783,8 +15783,8 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15834,8 +15834,8 @@
       "yields": [
         {
           "item": "SNOW_LOTUS",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "KAPOK",
@@ -15948,8 +15948,8 @@
       "yields": [
         {
           "item": "SAILFISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -15999,8 +15999,8 @@
       "yields": [
         {
           "item": "SAILFISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_FISHING_T8_I",
@@ -16113,8 +16113,8 @@
       "yields": [
         {
           "item": "BLOOD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -16164,8 +16164,8 @@
       "yields": [
         {
           "item": "BLOOD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "BLACK_SESAME",
@@ -16516,8 +16516,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -16567,8 +16567,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "ROSEWOOD",
@@ -16681,8 +16681,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -16732,8 +16732,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "CRYSTAL_SAND",
@@ -16863,8 +16863,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -16880,8 +16880,8 @@
       "yields": [
         {
           "item": "M2_RANCH_T9_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -16902,13 +16902,13 @@
         },
         {
           "item": "M2_RANCH_T9_E",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "M2_RANCH_T9_G",
-          "qty": 8,
-          "qty_max": 16
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -17011,8 +17011,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -17062,8 +17062,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "LOTUS_FIBER",
@@ -17176,8 +17176,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -17227,8 +17227,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "CORAL_CRAB",
@@ -17341,8 +17341,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         }
       ]
     },
@@ -17392,8 +17392,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 6,
+          "qty_max": 12
         },
         {
           "item": "SPIRIT_RICE",
@@ -17739,8 +17739,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17755,8 +17755,8 @@
       "yields": [
         {
           "item": "IRON_BIRCH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 16,
+          "qty_max": 32
         }
       ]
     },
@@ -17771,8 +17771,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17787,8 +17787,8 @@
       "yields": [
         {
           "item": "TUNGSTEN_ORE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 16,
+          "qty_max": 32
         }
       ]
     },
@@ -17803,8 +17803,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 9,
+          "qty_max": 18
         }
       ]
     },
@@ -17819,8 +17819,8 @@
       "yields": [
         {
           "item": "QILIN_MILK",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17835,8 +17835,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17851,8 +17851,8 @@
       "yields": [
         {
           "item": "CLOUDBERRY",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 16,
+          "qty_max": 32
         }
       ]
     },
@@ -17867,8 +17867,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17883,8 +17883,8 @@
       "yields": [
         {
           "item": "DRAGON_FISH",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 16,
+          "qty_max": 32
         }
       ]
     },
@@ -17899,8 +17899,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 12,
+          "qty_max": 24
         }
       ]
     },
@@ -17915,8 +17915,8 @@
       "yields": [
         {
           "item": "COLD_RICE",
-          "qty": 4,
-          "qty_max": 8
+          "qty": 16,
+          "qty_max": 32
         }
       ]
     },

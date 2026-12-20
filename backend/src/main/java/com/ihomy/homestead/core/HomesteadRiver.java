@@ -14,7 +14,8 @@ public final class HomesteadRiver {
     private static final String STAMP = "FERRY_ACTIVE";
     private static final List<String> FAMILIES = List.of("WOOD", "STONE", "RANCH", "FORAGE", "FISHING", "FARM");
     private static final List<String> CARGO = List.of("CARE", "FIELD", "WORK");
-    private static final List<Integer> CRATES = List.of(12, 24, 48, 96, 180, 360, 720, 1200, 1600);
+    // 每舱约 6–9 次同阶制作。高阶配方已随等级延长工时，舱位与每日限额仍按趟数算。
+    private static final List<Integer> CRATES = List.of(12, 14, 16, 18, 21, 24, 28, 32, 36);
 
     private HomesteadRiver() {}
 

@@ -43,6 +43,63 @@ class HomesteadWildTest {
     }
 
     @Test
+    void trekRewardsFollowTheFoeAndAllFiveChoicesWithoutBypassingTheTwoRoutes() {
+        for (var route : HomesteadWild.ROUTES) {
+            var progress = new HashMap<String, Integer>();
+            var loot = new HashMap<String, Long>();
+            var learned = new HashMap<String, String>();
+            int base = route.id() * 4;
+            progress.put(route.clearKey("A"), 1);
+            for (int i = 0; i < 4; i++) {
+                String choice = i < 2 ? "B" : "A";
+                var leg = HomesteadWild.trek(route, progress).leg(choice);
+                assertEquals(20_000, leg.patternPpm());
+                assertEquals(List.of(HomesteadWild.blueprint(leg.foe())), leg.patterns());
+                assertTrue(leg.learn(learned, 20_000L).isEmpty());
+                HomesteadWild.finishLeg(route, choice, progress, loot);
+                leg.learn(learned, 19_999L);
+                assertTrue(learned.containsKey(HomesteadWild.blueprint(leg.foe())));
+                assertTrue(leg.learn(learned, 0).isEmpty());
+            }
+            assertEquals(3, learned.size());
+            var finalStop = HomesteadWild.trek(route, progress);
+            assertEquals(2, finalStop.risks());
+            assertEquals(30_000, finalStop.safe().patternPpm());
+            assertEquals(40_000, finalStop.bold().patternPpm());
+            assertTrue(finalStop.bold().learn(learned, 0).isEmpty());
+            assertFalse(learned.containsKey(HomesteadWild.blueprint(base + 3)));
+            progress.put(route.clearKey("B"), 1);
+            var unlocked = HomesteadWild.trek(route, progress);
+            assertTrue(unlocked.safe().learn(learned, 30_000L).isEmpty());
+            assertTrue(unlocked.bold().learn(learned, 40_000L).isEmpty());
+            assertEquals(List.of(HomesteadWild.blueprint(base + 3)), unlocked.bold().learn(learned, 39_999L));
+            assertTrue(unlocked.bold().learn(learned, 0).isEmpty());
+            assertEquals(4, learned.size());
+        }
+    }
+
+    @Test
+    void refiningScalesTheWholeRecipeAndOnlyRewardsAvailableSkillExperience() {
+        for (int id = 0; id < 16; id++) {
+            var single = HomesteadWild.refine(id);
+            var batch = HomesteadWild.refine(id, 99);
+            assertEquals(single.skill(), batch.skill());
+            single.cost().forEach((item, qty) -> assertEquals(99L * qty, batch.cost().get(item)));
+            single.reward().forEach((item, qty) -> assertEquals(99L * qty, batch.reward().get(item)));
+        }
+        assertThrows(IllegalArgumentException.class, () -> HomesteadWild.refine(0, 0));
+        assertThrows(IllegalArgumentException.class, () -> HomesteadWild.refine(0, 100));
+        assertEquals(HomesteadWild.refineXp(CONTENT, 0, 1, 0).amount(5),
+                HomesteadWild.refineXp(CONTENT, 15, 1, 0).amount(5));
+        var high = HomesteadWild.refineXp(CONTENT, 15, 100, 0);
+        assertEquals(CONTENT.timedXpFor(6_000, 9) * 99, high.amount(99));
+        assertTrue(high.amount(1) > 54);
+        int last = CONTENT.maxLevel() - 1;
+        assertEquals(7, HomesteadWild.refineXp(CONTENT, 15, last, CONTENT.xpForNextLevel(last) - 7L).amount(99));
+        assertEquals(0, HomesteadWild.refineXp(CONTENT, 15, CONTENT.maxLevel(), 0).amount(99));
+    }
+
+    @Test
     void plannerHealthMatchesTheActualEncounterAtEveryTier() {
         var maps = HomesteadWild.maps(CONTENT, Map.of(), Set.of());
         int seen = 0;

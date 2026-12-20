@@ -70,7 +70,12 @@ public final class HomesteadTrade {
             gained.merge(run.item(), run.qty(), Long::sum);
         }
         int failed = quantity - successes;
-        return new Swap(tier, pool.size(), rate, successes, failed, Map.copyOf(gained), failed / 2, quantity * swapFee(tier));
+        return new Swap(tier, pool.size(), rate, successes, failed, Map.copyOf(gained), swapRefund(0, failed), quantity * swapFee(tier));
+    }
+
+    /** 单笔换物每失败两次退一件，上一段未配对的一次失败也算在内。 */
+    public static int swapRefund(long previousFailures, int failures) {
+        return (int) ((failures + (previousFailures & 1L)) / 2);
     }
 
     /**

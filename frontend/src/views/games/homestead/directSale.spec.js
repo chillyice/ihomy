@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { harvestExample } from '@/utils/games/homestead'
-import { directSale } from './directSale'
+import { directSale, kitchenLimit, kitchenSale } from './directSale'
 
 describe('直售报价', () => {
   const twig = { code: 'MULBERRY_BRANCH', qty: 27, price: 3, basePrice: 3, sellBonusBp: 0 }
@@ -39,5 +39,20 @@ describe('直售报价', () => {
     expect(directSale({ ...twig, price: 0 }, [], 5)).toBeNull()
     expect(directSale({ ...twig, qty: 0 }, [], 5)).toBeNull()
     expect(directSale({ ...twig, qty: 50000 }, [], 20000).count).toBe(9999)
+  })
+})
+
+describe('客栈供货', () => {
+  const food = { qty: 6, kitchenPrice: 105, sellBonusBp: 500, price: 0 }
+  it('按赶集余量整单报价，未收的仍在背包', () => {
+    expect(kitchenSale(food, { quota: 60, used: 57 }, 6)).toMatchObject({ count: 3, coins: 330, left: 3, carryBp: 7500 })
+    expect(kitchenSale(food, { quota: 60, used: 0 }, 120)).toMatchObject({ count: 6, coins: 661, left: 0 })
+    expect(directSale(food, [], 2)).toBeNull()
+  })
+  it('没有报价或当日无余量时不可供货', () => {
+    expect(kitchenSale({ qty: 3 }, { quota: 60, used: 0 }, 3)).toBeNull()
+    expect(kitchenSale(food, { quota: 60, used: 60 }, 2)).toBeNull()
+    expect(kitchenLimit(null)).toBe(0)
+    expect(kitchenLimit({ quota: 60, used: 63 })).toBe(0)
   })
 })

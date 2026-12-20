@@ -1,5 +1,5 @@
 {
-  "comment": "小院慢生活场地表:30 座可升级场地与 19 座 1 级工坊摆件，共 49 栋。max_level=10,每级按 effects 的 bp/hours 线性累加;技能场地的效果只指本技能或 ALL，所有场地等级合计每级另给全局经验/稀有 +1bp。",
+  "comment": "小院慢生活场地表:30 座可升级场地与 19 座 1 级工坊摆件，共 49 栋。max_level=10,每级按 effects 的 bp/hours 线性累加;旧工坊的 production_effects 用于现行料理和酿造，原效果保留给旧队列，所有场地等级合计每级另给全局经验/稀有 +1bp。",
   "buildings": [
     {
       "code": "LUMBER_YARD",
@@ -1558,8 +1558,8 @@
       "name": "乳坊",
       "name_en": "Dairy House",
       "icon": "🧈",
-      "desc": "乳坊提升本门工作的效率。",
-      "desc_en": "Dairy House improves this skill’s work.",
+      "desc": "乳坊提升料理经验。",
+      "desc_en": "The dairy increases cooking experience.",
       "max_level": 10,
       "effects": [
         {
@@ -1575,20 +1575,20 @@
       ],
       "steps": [
         {
-          "coins": 264,
+          "coins": 106,
           "materials": [
             {
               "item": "FRESH_CHEESE",
-              "qty": 40
+              "qty": 16
             }
           ]
         },
         {
-          "coins": 4764,
+          "coins": 833,
           "materials": [
             {
               "item": "BUTTER",
-              "qty": 200
+              "qty": 32
             },
             {
               "item": "WOOD_PLANK",
@@ -1597,11 +1597,11 @@
           ]
         },
         {
-          "coins": 10698,
+          "coins": 1291,
           "materials": [
             {
               "item": "BUTTER",
-              "qty": 450
+              "qty": 48
             },
             {
               "item": "WOOD_PLANK",
@@ -1610,15 +1610,15 @@
           ]
         },
         {
-          "coins": 76260,
+          "coins": 22555,
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 280
+              "qty": 72
             },
             {
               "item": "FRESH_CHEESE",
-              "qty": 80
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1627,15 +1627,15 @@
           ]
         },
         {
-          "coins": 146875,
+          "coins": 36654,
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 525
+              "qty": 108
             },
             {
               "item": "BUTTER",
-              "qty": 188
+              "qty": 54
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1644,15 +1644,15 @@
           ]
         },
         {
-          "coins": 234216,
+          "coins": 50148,
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 840
+              "qty": 144
             },
             {
               "item": "BUTTER",
-              "qty": 300
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1661,15 +1661,15 @@
           ]
         },
         {
-          "coins": 623124,
+          "coins": 280950,
           "materials": [
             {
               "item": "CREAM_CAKE",
-              "qty": 480
+              "qty": 210
             },
             {
               "item": "AGED_CHEESE",
-              "qty": 700
+              "qty": 105
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1682,15 +1682,15 @@
           ]
         },
         {
-          "coins": 1571856,
+          "coins": 442686,
           "materials": [
             {
               "item": "CASHMERE_CHEESE",
-              "qty": 1000
+              "qty": 300
             },
             {
               "item": "CREAM_CAKE",
-              "qty": 1200
+              "qty": 150
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1703,15 +1703,15 @@
           ]
         },
         {
-          "coins": 3677316,
+          "coins": 940290,
           "materials": [
             {
               "item": "GHEE",
-              "qty": 1650
+              "qty": 420
             },
             {
               "item": "CASHMERE_CHEESE",
-              "qty": 2100
+              "qty": 210
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1724,15 +1724,15 @@
           ]
         },
         {
-          "coins": 35814144,
+          "coins": 4989744,
           "materials": [
             {
               "item": "MILK_TEA",
-              "qty": 4200
+              "qty": 600
             },
             {
               "item": "GHEE",
-              "qty": 4400
+              "qty": 300
             },
             {
               "item": "TIMBER_TRUSS",
@@ -1745,7 +1745,14 @@
           ]
         }
       ],
-      "skill": "DAIRY"
+      "skill": "DAIRY",
+      "production_effects": [
+        {
+          "kind": "XP",
+          "target": "COOKING",
+          "bp": 100
+        }
+      ]
     },
     {
       "code": "DYE_WORKS",
@@ -3496,11 +3503,11 @@
       ],
       "steps": [
         {
-          "coins": 168,
+          "coins": 86,
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 40
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -3509,11 +3516,11 @@
           ]
         },
         {
-          "coins": 1284,
+          "coins": 156,
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 200
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -3522,11 +3529,11 @@
           ]
         },
         {
-          "coins": 18690,
+          "coins": 638,
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 630
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -3535,11 +3542,11 @@
           ]
         },
         {
-          "coins": 188832,
+          "coins": 61910,
           "materials": [
             {
               "item": "WOLF_FANG",
-              "qty": 960
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3552,11 +3559,11 @@
           ]
         },
         {
-          "coins": 937560,
+          "coins": 101323,
           "materials": [
             {
               "item": "BEAR_GALL",
-              "qty": 1500
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3569,11 +3576,11 @@
           ]
         },
         {
-          "coins": 6445200,
+          "coins": 227789,
           "materials": [
             {
               "item": "TIGER_BONE",
-              "qty": 2640
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3586,11 +3593,11 @@
           ]
         },
         {
-          "coins": 42460968,
+          "coins": 850728,
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 4200
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3603,11 +3610,11 @@
           ]
         },
         {
-          "coins": 274341336,
+          "coins": 4453116,
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 6400
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3620,11 +3627,11 @@
           ]
         },
         {
-          "coins": 851126736,
+          "coins": 15140280,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 8000
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3637,11 +3644,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3673,11 +3680,11 @@
       ],
       "steps": [
         {
-          "coins": 396,
+          "coins": 86,
           "materials": [
             {
-              "item": "LAMP_FLOWER",
-              "qty": 50
+              "item": "NIGHT_DEW",
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -3686,11 +3693,11 @@
           ]
         },
         {
-          "coins": 8316,
+          "coins": 156,
           "materials": [
             {
-              "item": "WATCH_TALISMAN",
-              "qty": 280
+              "item": "LAMP_FLOWER",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -3699,11 +3706,11 @@
           ]
         },
         {
-          "coins": 97800,
+          "coins": 638,
           "materials": [
             {
-              "item": "BRONZE_BELL",
-              "qty": 720
+              "item": "WATCH_TALISMAN",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -3712,11 +3719,11 @@
           ]
         },
         {
-          "coins": 744096,
+          "coins": 61910,
           "materials": [
             {
-              "item": "CINNABAR",
-              "qty": 1200
+              "item": "BRONZE_BELL",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3729,11 +3736,11 @@
           ]
         },
         {
-          "coins": 4044720,
+          "coins": 101323,
           "materials": [
             {
-              "item": "PEACH_NAIL",
-              "qty": 1650
+              "item": "CINNABAR",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3746,11 +3753,11 @@
           ]
         },
         {
-          "coins": 33971664,
+          "coins": 227789,
           "materials": [
             {
-              "item": "SOUL_NAIL",
-              "qty": 3360
+              "item": "PEACH_NAIL",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3763,11 +3770,11 @@
           ]
         },
         {
-          "coins": 205754088,
+          "coins": 850728,
           "materials": [
             {
-              "item": "QILIN_LAMP",
-              "qty": 4800
+              "item": "SOUL_NAIL",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3780,11 +3787,11 @@
           ]
         },
         {
-          "coins": 680870616,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "ETERNAL_WICK",
-              "qty": 6400
+              "item": "QILIN_LAMP",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3797,11 +3804,11 @@
           ]
         },
         {
-          "coins": 851126736,
+          "coins": 15140280,
           "materials": [
             {
               "item": "ETERNAL_WICK",
-              "qty": 8000
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3814,11 +3821,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "ETERNAL_WICK",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3850,11 +3857,11 @@
       ],
       "steps": [
         {
-          "coins": 168,
+          "coins": 86,
           "materials": [
             {
               "item": "TALISMAN_ASH",
-              "qty": 40
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -3863,11 +3870,11 @@
           ]
         },
         {
-          "coins": 372,
+          "coins": 156,
           "materials": [
             {
-              "item": "NIGHT_DEW",
-              "qty": 160
+              "item": "YIN_JADE",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -3876,11 +3883,11 @@
           ]
         },
         {
-          "coins": 2868,
+          "coins": 638,
           "materials": [
             {
-              "item": "YIN_JADE",
-              "qty": 450
+              "item": "DEMON_CRYSTAL",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -3889,11 +3896,11 @@
           ]
         },
         {
-          "coins": 83352,
+          "coins": 61910,
           "materials": [
             {
-              "item": "DEMON_CRYSTAL",
-              "qty": 840
+              "item": "GHOST_ORCHID",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3906,11 +3913,11 @@
           ]
         },
         {
-          "coins": 243480,
+          "coins": 101323,
           "materials": [
             {
-              "item": "GHOST_ORCHID",
-              "qty": 1200
+              "item": "SOUL_FIRE",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3923,11 +3930,11 @@
           ]
         },
         {
-          "coins": 1473744,
+          "coins": 227789,
           "materials": [
             {
-              "item": "SOUL_FIRE",
-              "qty": 2400
+              "item": "DEMON_SEAL",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3940,11 +3947,11 @@
           ]
         },
         {
-          "coins": 8052888,
+          "coins": 850728,
           "materials": [
             {
-              "item": "DEMON_SEAL",
-              "qty": 3300
+              "item": "PURE_LOTUS",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3957,11 +3964,11 @@
           ]
         },
         {
-          "coins": 56617176,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "PURE_LOTUS",
-              "qty": 5600
+              "item": "MOONSTONE",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3974,11 +3981,11 @@
           ]
         },
         {
-          "coins": 342965136,
+          "coins": 15140280,
           "materials": [
             {
-              "item": "MOONSTONE",
-              "qty": 8000
+              "item": "NINE_NETHER_PEARL",
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -3991,11 +3998,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4027,11 +4034,11 @@
       ],
       "steps": [
         {
-          "coins": 10944,
+          "coins": 86,
           "materials": [
             {
-              "item": "WOLF_FANG",
-              "qty": 80
+              "item": "RABBIT_FUR",
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -4040,11 +4047,11 @@
           ]
         },
         {
-          "coins": 228564,
+          "coins": 156,
           "materials": [
             {
-              "item": "BEAR_GALL",
-              "qty": 400
+              "item": "PHEASANT_FEATHER",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -4053,11 +4060,11 @@
           ]
         },
         {
-          "coins": 2378544,
+          "coins": 638,
           "materials": [
             {
-              "item": "TIGER_BONE",
-              "qty": 990
+              "item": "DEER_ANTLER",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -4066,11 +4073,11 @@
           ]
         },
         {
-          "coins": 16993056,
+          "coins": 61910,
           "materials": [
             {
-              "item": "LEOPARD_HIDE",
-              "qty": 1680
+              "item": "WOLF_FANG",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4083,11 +4090,11 @@
           ]
         },
         {
-          "coins": 102895320,
+          "coins": 101323,
           "materials": [
             {
-              "item": "JIAO_SINEW",
-              "qty": 2400
+              "item": "BEAR_GALL",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4100,11 +4107,11 @@
           ]
         },
         {
-          "coins": 408523728,
+          "coins": 227789,
           "materials": [
             {
-              "item": "DRAGON_SCALE",
-              "qty": 3840
+              "item": "TIGER_BONE",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4117,11 +4124,11 @@
           ]
         },
         {
-          "coins": 127128,
+          "coins": 850728,
           "materials": [
             {
-              "item": "RABBIT_FUR",
-              "qty": 1200
+              "item": "LEOPARD_HIDE",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4134,11 +4141,11 @@
           ]
         },
         {
-          "coins": 181176,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 2000
+              "item": "JIAO_SINEW",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4151,11 +4158,11 @@
           ]
         },
         {
-          "coins": 352836,
+          "coins": 15140280,
           "materials": [
             {
-              "item": "DEER_ANTLER",
-              "qty": 3500
+              "item": "DRAGON_SCALE",
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4168,11 +4175,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4204,11 +4211,11 @@
       ],
       "steps": [
         {
-          "coins": 10944,
+          "coins": 86,
           "materials": [
             {
-              "item": "WOLF_FANG",
-              "qty": 80
+              "item": "RABBIT_FUR",
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -4217,11 +4224,11 @@
           ]
         },
         {
-          "coins": 1057140,
+          "coins": 156,
           "materials": [
             {
-              "item": "TIGER_BONE",
-              "qty": 440
+              "item": "PHEASANT_FEATHER",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -4230,11 +4237,11 @@
           ]
         },
         {
-          "coins": 12700968,
+          "coins": 638,
           "materials": [
             {
-              "item": "LEOPARD_HIDE",
-              "qty": 1260
+              "item": "DEER_ANTLER",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -4243,11 +4250,11 @@
           ]
         },
         {
-          "coins": 82310304,
+          "coins": 61910,
           "materials": [
             {
-              "item": "JIAO_SINEW",
-              "qty": 1920
+              "item": "WOLF_FANG",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4260,11 +4267,11 @@
           ]
         },
         {
-          "coins": 255343800,
+          "coins": 101323,
           "materials": [
             {
-              "item": "DRAGON_SCALE",
-              "qty": 2400
+              "item": "BEAR_GALL",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4277,11 +4284,11 @@
           ]
         },
         {
-          "coins": 1473744,
+          "coins": 227789,
           "materials": [
             {
-              "item": "BEAR_GALL",
-              "qty": 2400
+              "item": "TIGER_BONE",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4294,11 +4301,11 @@
           ]
         },
         {
-          "coins": 127128,
+          "coins": 850728,
           "materials": [
             {
-              "item": "RABBIT_FUR",
-              "qty": 1200
+              "item": "LEOPARD_HIDE",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4311,11 +4318,11 @@
           ]
         },
         {
-          "coins": 251496,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "DEER_ANTLER",
-              "qty": 2800
+              "item": "JIAO_SINEW",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4328,11 +4335,11 @@
           ]
         },
         {
-          "coins": 264936,
+          "coins": 15140280,
           "materials": [
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 2500
+              "item": "DRAGON_SCALE",
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4345,11 +4352,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4381,11 +4388,11 @@
       ],
       "steps": [
         {
-          "coins": 396,
+          "coins": 86,
           "materials": [
             {
-              "item": "PHEASANT_FEATHER",
-              "qty": 50
+              "item": "RABBIT_FUR",
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -4394,11 +4401,11 @@
           ]
         },
         {
-          "coins": 8316,
+          "coins": 156,
           "materials": [
             {
-              "item": "DEER_ANTLER",
-              "qty": 280
+              "item": "PHEASANT_FEATHER",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -4407,11 +4414,11 @@
           ]
         },
         {
-          "coins": 97800,
+          "coins": 638,
           "materials": [
             {
-              "item": "WOLF_FANG",
-              "qty": 720
+              "item": "DEER_ANTLER",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -4420,11 +4427,11 @@
           ]
         },
         {
-          "coins": 3229824,
+          "coins": 61910,
           "materials": [
             {
-              "item": "TIGER_BONE",
-              "qty": 1320
+              "item": "WOLF_FANG",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4437,11 +4444,11 @@
           ]
         },
         {
-          "coins": 21248760,
+          "coins": 101323,
           "materials": [
             {
-              "item": "LEOPARD_HIDE",
-              "qty": 2100
+              "item": "BEAR_GALL",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4454,11 +4461,11 @@
           ]
         },
         {
-          "coins": 164606160,
+          "coins": 227789,
           "materials": [
             {
-              "item": "JIAO_SINEW",
-              "qty": 3840
+              "item": "TIGER_BONE",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4471,11 +4478,11 @@
           ]
         },
         {
-          "coins": 510651048,
+          "coins": 850728,
           "materials": [
             {
-              "item": "DRAGON_SCALE",
-              "qty": 4800
+              "item": "LEOPARD_HIDE",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4488,11 +4495,11 @@
           ]
         },
         {
-          "coins": 172056,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "RABBIT_FUR",
-              "qty": 1600
+              "item": "JIAO_SINEW",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4505,11 +4512,11 @@
           ]
         },
         {
-          "coins": 3105936,
+          "coins": 15140280,
           "materials": [
             {
-              "item": "BEAR_GALL",
-              "qty": 5000
+              "item": "DRAGON_SCALE",
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4522,11 +4529,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4558,11 +4565,11 @@
       ],
       "steps": [
         {
-          "coins": 396,
+          "coins": 86,
           "materials": [
             {
-              "item": "YIN_JADE",
-              "qty": 50
+              "item": "TALISMAN_ASH",
+              "qty": 8
             },
             {
               "item": "SMALL_TIMBER",
@@ -4571,11 +4578,11 @@
           ]
         },
         {
-          "coins": 8316,
+          "coins": 156,
           "materials": [
             {
-              "item": "DEMON_CRYSTAL",
-              "qty": 280
+              "item": "YIN_JADE",
+              "qty": 12
             },
             {
               "item": "WOOD_PLANK",
@@ -4584,11 +4591,11 @@
           ]
         },
         {
-          "coins": 97800,
+          "coins": 638,
           "materials": [
             {
-              "item": "GHOST_ORCHID",
-              "qty": 720
+              "item": "DEMON_CRYSTAL",
+              "qty": 16
             },
             {
               "item": "WOOD_PLANK",
@@ -4597,11 +4604,11 @@
           ]
         },
         {
-          "coins": 744096,
+          "coins": 61910,
           "materials": [
             {
-              "item": "SOUL_FIRE",
-              "qty": 1200
+              "item": "GHOST_ORCHID",
+              "qty": 24
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4614,11 +4621,11 @@
           ]
         },
         {
-          "coins": 4044720,
+          "coins": 101323,
           "materials": [
             {
-              "item": "DEMON_SEAL",
-              "qty": 1650
+              "item": "SOUL_FIRE",
+              "qty": 36
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4631,11 +4638,11 @@
           ]
         },
         {
-          "coins": 33971664,
+          "coins": 227789,
           "materials": [
             {
-              "item": "PURE_LOTUS",
-              "qty": 3360
+              "item": "DEMON_SEAL",
+              "qty": 52
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4648,11 +4655,11 @@
           ]
         },
         {
-          "coins": 205754088,
+          "coins": 850728,
           "materials": [
             {
-              "item": "MOONSTONE",
-              "qty": 4800
+              "item": "PURE_LOTUS",
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4665,11 +4672,11 @@
           ]
         },
         {
-          "coins": 680870616,
+          "coins": 4453116,
           "materials": [
             {
-              "item": "NINE_NETHER_PEARL",
-              "qty": 6400
+              "item": "MOONSTONE",
+              "qty": 100
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4682,11 +4689,11 @@
           ]
         },
         {
-          "coins": 253536,
+          "coins": 15140280,
           "materials": [
             {
-              "item": "TALISMAN_ASH",
-              "qty": 2000
+              "item": "NINE_NETHER_PEARL",
+              "qty": 140
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4699,11 +4706,11 @@
           ]
         },
         {
-          "coins": 1106514744,
+          "coins": 21646824,
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 10400
+              "qty": 200
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4723,8 +4730,8 @@
       "name": "磨坊",
       "name_en": "Mill House",
       "icon": "🌾",
-      "desc": "石碾吱呀转个不停的磨坊，麦豆进来、粉面出去。",
-      "desc_en": "A mill whose stone roller never stops, turning grain into flour.",
+      "desc": "磨坊加快酿造。",
+      "desc_en": "The mill speeds up brewing.",
       "max_level": 10,
       "effects": [
         {
@@ -4745,20 +4752,20 @@
       ],
       "steps": [
         {
-          "coins": 336,
+          "coins": 134,
           "materials": [
             {
               "item": "BEAN_MEAL",
-              "qty": 40
+              "qty": 16
             }
           ]
         },
         {
-          "coins": 5964,
+          "coins": 1025,
           "materials": [
             {
               "item": "WHEAT_FLOUR",
-              "qty": 200
+              "qty": 32
             },
             {
               "item": "WOOD_PLANK",
@@ -4767,11 +4774,11 @@
           ]
         },
         {
-          "coins": 63672,
+          "coins": 5006,
           "materials": [
             {
               "item": "MILLET_FLOUR",
-              "qty": 630
+              "qty": 48
             },
             {
               "item": "WOOD_PLANK",
@@ -4780,11 +4787,11 @@
           ]
         },
         {
-          "coins": 164100,
+          "coins": 24434,
           "materials": [
             {
               "item": "BARLEY_GRITS",
-              "qty": 560
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4793,11 +4800,11 @@
           ]
         },
         {
-          "coins": 858831,
+          "coins": 89369,
           "materials": [
             {
               "item": "BUCKWHEAT_FLOUR",
-              "qty": 1125
+              "qty": 108
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4806,11 +4813,11 @@
           ]
         },
         {
-          "coins": 3047814,
+          "coins": 276473,
           "materials": [
             {
               "item": "RICE_FLOUR",
-              "qty": 1650
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4819,11 +4826,11 @@
           ]
         },
         {
-          "coins": 12353892,
+          "coins": 1025232,
           "materials": [
             {
               "item": "SESAME_OIL",
-              "qty": 2800
+              "qty": 210
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4836,11 +4843,11 @@
           ]
         },
         {
-          "coins": 41333976,
+          "coins": 3256536,
           "materials": [
             {
               "item": "SESAME_PASTE",
-              "qty": 4000
+              "qty": 300
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4853,11 +4860,11 @@
           ]
         },
         {
-          "coins": 156846264,
+          "coins": 9865500,
           "materials": [
             {
               "item": "FINE_RICE_FLOUR",
-              "qty": 6840
+              "qty": 420
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4870,11 +4877,11 @@
           ]
         },
         {
-          "coins": 624394944,
+          "coins": 28526184,
           "materials": [
             {
               "item": "PEACH_RICE_CAKE",
-              "qty": 13300
+              "qty": 600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4887,15 +4894,22 @@
           ]
         }
       ],
-      "skill": "MILL"
+      "skill": "MILL",
+      "production_effects": [
+        {
+          "kind": "SPEED",
+          "target": "BREWING",
+          "bp": 120
+        }
+      ]
     },
     {
       "code": "FISHERY_SHED",
       "name": "鱼作棚",
       "name_en": "Fishery Shed",
       "icon": "🐟",
-      "desc": "晒架挂满鱼干的鱼作棚，剖洗腌熏一站做完。",
-      "desc_en": "A shed lined with drying racks, where fish are cleaned, cured and smoked.",
+      "desc": "鱼作棚节省料理用料。",
+      "desc_en": "The fishery saves cooking ingredients.",
       "max_level": 10,
       "effects": [
         {
@@ -4916,20 +4930,20 @@
       ],
       "steps": [
         {
-          "coins": 336,
+          "coins": 134,
           "materials": [
             {
               "item": "SALTED_MINNOW",
-              "qty": 40
+              "qty": 16
             }
           ]
         },
         {
-          "coins": 5964,
+          "coins": 1025,
           "materials": [
             {
               "item": "SHRIMP_PASTE",
-              "qty": 200
+              "qty": 32
             },
             {
               "item": "WOOD_PLANK",
@@ -4938,11 +4952,11 @@
           ]
         },
         {
-          "coins": 63672,
+          "coins": 5006,
           "materials": [
             {
               "item": "ROCKFISH_FILLET",
-              "qty": 630
+              "qty": 48
             },
             {
               "item": "WOOD_PLANK",
@@ -4951,11 +4965,11 @@
           ]
         },
         {
-          "coins": 164100,
+          "coins": 24434,
           "materials": [
             {
               "item": "SILVER_FISH_SAUCE",
-              "qty": 560
+              "qty": 72
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4964,11 +4978,11 @@
           ]
         },
         {
-          "coins": 858831,
+          "coins": 89369,
           "materials": [
             {
               "item": "CURED_STURGEON",
-              "qty": 1125
+              "qty": 108
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4977,11 +4991,11 @@
           ]
         },
         {
-          "coins": 3047814,
+          "coins": 276473,
           "materials": [
             {
               "item": "KOI_BROTH",
-              "qty": 1650
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
@@ -4990,11 +5004,11 @@
           ]
         },
         {
-          "coins": 12353892,
+          "coins": 1025232,
           "materials": [
             {
               "item": "BUTTERFLIED_EEL",
-              "qty": 2800
+              "qty": 210
             },
             {
               "item": "TIMBER_TRUSS",
@@ -5007,11 +5021,11 @@
           ]
         },
         {
-          "coins": 41333976,
+          "coins": 3256536,
           "materials": [
             {
               "item": "SHARK_FLAKES",
-              "qty": 4000
+              "qty": 300
             },
             {
               "item": "TIMBER_TRUSS",
@@ -5024,11 +5038,11 @@
           ]
         },
         {
-          "coins": 321174528,
+          "coins": 19955832,
           "materials": [
             {
               "item": "CURED_DRAGON_ROE",
-              "qty": 6840
+              "qty": 420
             },
             {
               "item": "TIMBER_TRUSS",
@@ -5041,11 +5055,11 @@
           ]
         },
         {
-          "coins": 624394944,
+          "coins": 28526184,
           "materials": [
             {
               "item": "CURED_DRAGON_ROE",
-              "qty": 13300
+              "qty": 600
             },
             {
               "item": "TIMBER_TRUSS",
@@ -5058,7 +5072,14 @@
           ]
         }
       ],
-      "skill": "FISHERY"
+      "skill": "FISHERY",
+      "production_effects": [
+        {
+          "kind": "SAVE",
+          "target": "COOKING",
+          "bp": 80
+        }
+      ]
     },
     {
       "code": "CONVERT_STAND",
@@ -5787,8 +5808,8 @@
       "name_en": "Milk Stool",
       "icon": "🥛",
       "group": "DECOR",
-      "desc": "奶桶木墩摆在院里，做本门活计时更顺手。",
-      "desc_en": "A small milk stool in the yard, smoothing this skill’s work.",
+      "desc": "加快料理。",
+      "desc_en": "Speeds up cooking.",
       "max_level": 1,
       "effects": [
         {
@@ -5808,7 +5829,14 @@
           ]
         }
       ],
-      "skill": "DAIRY"
+      "skill": "DAIRY",
+      "production_effects": [
+        {
+          "kind": "SPEED",
+          "target": "COOKING",
+          "bp": 50
+        }
+      ]
     },
     {
       "code": "DECOR_FISHERY",
@@ -5816,8 +5844,8 @@
       "name_en": "Drying Rack",
       "icon": "🐟",
       "group": "DECOR",
-      "desc": "鱼干晾架摆在院里，做本门活计时更顺手。",
-      "desc_en": "A small drying rack in the yard, smoothing this skill’s work.",
+      "desc": "加快料理。",
+      "desc_en": "Speeds up cooking.",
       "max_level": 1,
       "effects": [
         {
@@ -5837,7 +5865,14 @@
           ]
         }
       ],
-      "skill": "FISHERY"
+      "skill": "FISHERY",
+      "production_effects": [
+        {
+          "kind": "SPEED",
+          "target": "COOKING",
+          "bp": 50
+        }
+      ]
     },
     {
       "code": "DECOR_MILL",
@@ -5845,8 +5880,8 @@
       "name_en": "Mill Chime",
       "icon": "🌬️",
       "group": "DECOR",
-      "desc": "石磨风铃摆在院里，做本门活计时更顺手。",
-      "desc_en": "A small mill chime in the yard, smoothing this skill’s work.",
+      "desc": "加快酿造。",
+      "desc_en": "Speeds up brewing.",
       "max_level": 1,
       "effects": [
         {
@@ -5866,7 +5901,14 @@
           ]
         }
       ],
-      "skill": "MILL"
+      "skill": "MILL",
+      "production_effects": [
+        {
+          "kind": "SPEED",
+          "target": "BREWING",
+          "bp": 50
+        }
+      ]
     },
     {
       "code": "DECOR_SEWING",
@@ -6107,40 +6149,40 @@
       "buildingDays": 1
     },
     {
+      "planningDays": 0,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 0,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 0,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 1,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 1,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 1,
+      "buildingDays": 1
+    },
+    {
+      "planningDays": 1,
+      "buildingDays": 1
+    },
+    {
       "planningDays": 1,
       "buildingDays": 2
     },
     {
-      "planningDays": 2,
+      "planningDays": 1,
       "buildingDays": 3
-    },
-    {
-      "planningDays": 2,
-      "buildingDays": 4
-    },
-    {
-      "planningDays": 3,
-      "buildingDays": 5
-    },
-    {
-      "planningDays": 4,
-      "buildingDays": 7
-    },
-    {
-      "planningDays": 5,
-      "buildingDays": 9
-    },
-    {
-      "planningDays": 6,
-      "buildingDays": 12
-    },
-    {
-      "planningDays": 8,
-      "buildingDays": 16
-    },
-    {
-      "planningDays": 10,
-      "buildingDays": 21
     }
   ],
   "_rebalance": 1

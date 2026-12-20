@@ -36,7 +36,7 @@
           <small>{{ t('mapClears', { n: Number(map.clearsA > 0) + Number(map.clearsB > 0) }) }}</small>
         </button>
       </nav>
-      <p v-if="receipt" role="status" class="note">{{ receipt.stale ? t('stale') : local(receipt, 'message') }}</p>
+      <p v-if="receipt && tab !== 'forge'" role="status" class="note">{{ receipt.stale ? t('stale') : local(receipt, 'message') }}</p>
       <template v-if="tab === 'routes'">
         <div class="vista" :class="{ plain: textMode }">
           <div v-if="!textMode" class="landscape" :style="wildScene(mapId)" aria-hidden="true"></div>
@@ -74,6 +74,7 @@
               >
                 <strong>{{ t(i ? 'brave' : 'shelter') }} · {{ local(row.foe) }}</strong>
                 <span>{{ t('scale', { n: row.strength, drop: i ? 2 : 1 }) }}</span>
+                <span v-if="row.rate" class="ok">{{ t('planRate', { n: row.rate }) }}</span>
                 <span v-for="(qty, code) in row.cost" :key="code" :class="{ warning: !enough(row.cost) }"
                   >{{ itemName(code) }} {{ inventory[code] || 0 }} / {{ qty }}</span
                 >
@@ -204,7 +205,7 @@
             type="button"
             :disabled="pending"
             :aria-pressed="focus === i"
-            @click="i < 2 ? pickPath(i) : (focus = i)"
+            @click="pickRecipe(i)"
           >
             <span v-if="!textMode" class="sprite" :style="wildPortrait(enemy.id)" aria-hidden="true"></span>
             <b>{{ local(enemy) }}</b>
@@ -216,14 +217,41 @@
             <h3>{{ itemName(foe.drop) }} · {{ t('refine') }}</h3>
             <button type="button" class="hs-mini" @click="visit('work', foe.refine.skill)">{{ skillName(foe.refine.skill) }} ↗</button>
           </div>
-          <RiverCargo :label="t('cost')" :items="foe.refine.cost" :inventory="inventory" :item-name="itemName" @inspect="openCost" />
-          <RiverCargo :label="t('reward')" :items="foe.refine.reward" :item-name="itemName" @inspect="showSource" />
-          <div class="row">
-            <button class="hs-mini is-main" type="button" :disabled="pending || failed || !enough(foe.refine.cost)" @click="act('REFINE')">
-              {{ t('refine') }}
+          <div v-if="wild.refineXp" class="row">
+            <label>
+              {{ t('batches') }}
+              <input
+                v-model.number="quantity"
+                type="number"
+                min="1"
+                max="99"
+                inputmode="numeric"
+                class="refine-count"
+                :disabled="pending"
+                :aria-invalid="!batch.valid"
+                @input="receipt = null"
+              />
+            </label>
+            <button type="button" class="hs-mini" :disabled="pending || !batch.max" @click="fillBatch">
+              {{ t('fill', { n: batch.max }) }}
             </button>
-            <small v-if="!enough(foe.refine.cost)">{{ t('enough') }}</small>
           </div>
+          <RiverCargo :label="t('cost')" :items="batch.cost" :inventory="inventory" :item-name="itemName" @inspect="openCost" />
+          <RiverCargo :label="t('reward')" :items="batch.reward" :item-name="itemName" @inspect="showSource" />
+          <div class="row">
+            <button class="hs-mini is-main" type="button" :disabled="pending || failed || !batch.ready" @click="act('REFINE')">
+              {{ t('refine') }}<template v-if="batch.valid"> ×{{ batch.quantity }}</template>
+            </button>
+            <small v-if="batch.xp">{{ t('batchXp', { skill: skillName(foe.refine.skill), n: batch.xp }) }}</small>
+          </div>
+          <small class="refine-status" role="status" :class="{ ok: receipt && !receipt.stale }">
+            <template v-if="receipt">{{ receipt.stale ? t('stale') : local(receipt, 'message') }}</template>
+            <template v-else-if="!batch.ready">{{ t(batch.valid ? 'enough' : 'batchRange') }}</template>
+          </small>
+          <details v-if="batch.valid && !batch.ready && steps.length && !textMode">
+            <summary>{{ t('prep', { n: steps.length }) }}</summary>
+            <MaterialSteps :steps="steps" :busy="pending" @inspect="showSource" @trace="emit('trace', origin, $event)" />
+          </details>
         </div>
         <h3>{{ t('patterns') }}</h3>
         <div class="patterns">
@@ -337,6 +365,7 @@ import MaterialSteps from './MaterialSteps.vue'
 import RiverCargo from './RiverCargo.vue'
 import { wildPortrait, wildScene } from './wildArt'
 import messages from './wildMessages'
+import { trekBlueprintRate, wildRefinePlan } from './wildRefine'
 
 const props = defineProps({
   busy: Boolean,
@@ -375,6 +404,7 @@ const focus = ref(0)
 const school = ref('')
 const packed = ref(false)
 const receipt = ref(null)
+const quantity = ref(1)
 const last = ref(props.resume?.last || null)
 const region = computed(() => wild.value.maps.find((m) => m.id === mapId.value))
 const trekking = ref(false)
@@ -383,11 +413,23 @@ const legs = computed(() =>
     ...l,
     side: i ? 'B' : 'A',
     foe: region.value.foes.find((entry) => entry.id === l.foe),
+    rate: trekBlueprintRate(l, region.value.blueprints),
   })),
 )
 const leg = computed(() => (trekking.value ? legs.value[branch.value === 'B' ? 1 : 0] : null))
 const fee = computed(() => leg.value?.fee ?? region.value.fee)
 const foe = computed(() => (tab.value === 'routes' && leg.value ? leg.value.foe : region.value.foes[focus.value]))
+const batch = computed(() => wildRefinePlan(foe.value.refine, props.inventory, quantity.value, wild.value.refineXp?.[foe.value.id]))
+function fillBatch() {
+  quantity.value = batch.value.max
+  receipt.value = null
+}
+function pickRecipe(index) {
+  // 浏览战利品不能改变正在走的稳路、险路或三连战支路。
+  focus.value = index
+  quantity.value = 1
+  receipt.value = null
+}
 function toggleTrek() {
   trekking.value = !trekking.value
   pickPath(0)
@@ -434,6 +476,7 @@ const patterns = computed(() =>
     goal: [
       i === 3 ? t('both') : t('beat', { foe: local(region.value.foes[i === 2 ? 3 : i]) }),
       props.findRates && t('planRate', { n: (i < 2 ? props.findRates.pattern : props.findRates.special) / 10000 }),
+      i === 2 && props.findRates && t('viaElite', { n: props.findRates.pattern / 10000 }),
     ]
       .filter(Boolean)
       .join(' · '),
@@ -451,6 +494,7 @@ const origin = computed(() => {
     tab: tab.value,
     map: mapId.value,
     enemy: foe.value.id,
+    quantity: tab.value === 'forge' ? batch.value.quantity : 1,
     branch: branch.value,
     style: school.value,
     trek: trekking.value,
@@ -464,7 +508,7 @@ const origin = computed(() => {
           map: local(region.value),
           route: tab.value === 'forge' ? local(foe.value) : gameText('games.homestead.materialsPlan.path' + branch.value),
         })
-  const cost = tab.value === 'style' ? style.value.cost : tab.value === 'forge' ? foe.value.refine.cost : leg.value?.cost
+  const cost = tab.value === 'style' ? style.value.cost : tab.value === 'forge' ? batch.value.cost : leg.value?.cost
   return supplyGoal('WILD', name, cost, focus)
 })
 const steps = computed(() => props.planMaterials?.(origin.value.inputs, 1)?.steps || [])
@@ -483,6 +527,7 @@ function visit(event, value) {
 function openMap(map, enemy) {
   trekking.value = !!(map.trek?.open && map.trek.stage && enemy == null)
   mapId.value = map.id
+  quantity.value = 1
   const index = map.foes.findIndex((entry) => entry.id === enemy)
   branch.value = (index < 0 && map.clearsA && !map.clearsB) || index === 1 ? 'B' : 'A'
   focus.value = index >= 0 ? index : branch.value === 'B' ? 1 : 0
@@ -493,7 +538,8 @@ function returnTop() {
   if (container) container.scrollTop = 0
 }
 function pickTab(next) {
-  if (next === 'forge' && leg.value) focus.value = region.value.foes.indexOf(leg.value.foe)
+  if (next === 'forge' && leg.value) pickRecipe(region.value.foes.indexOf(leg.value.foe))
+  if (next === 'routes' && tab.value === 'forge') focus.value = branch.value === 'B' ? 1 : 0
   tab.value = next
   receipt.value = null
   returnTop()
@@ -527,6 +573,7 @@ function sync(data) {
       trekking.value = !!(resume.trek && initial.trek?.open)
       packed.value = !!(resume.packed && requested.stock)
       if (['routes', 'style', 'forge'].includes(resume.tab)) tab.value = resume.tab
+      if (tab.value === 'forge' && data.refineXp) quantity.value = resume.quantity ?? 1
     }
     school.value = requested?.code ?? data.styles.reduce((best, row) => (fit(row) > fit(best) ? row : best)).code
   }
@@ -555,7 +602,7 @@ watch([() => props.revision, () => props.trailRevision], ([revision, trail], [, 
   if (wild.value && (revision > wild.value.version || trail !== oldTrail)) load()
 })
 async function act(action) {
-  if (pending.value || failed.value) return
+  if (pending.value || failed.value || (action === 'REFINE' && !batch.value.ready)) return
   loading.value = true
   receipt.value = null
   const station = action === 'TREK' ? region.value.trek.stage + 1 : 0
@@ -567,6 +614,7 @@ async function act(action) {
     meal: meal.value,
     version: wild.value.version,
     sequence: props.campaign.seq,
+    ...(action === 'REFINE' && wild.value.refineXp ? { quantity: batch.value.quantity } : {}),
   }
   try {
     const res = await props.visitWild(request)
@@ -583,13 +631,26 @@ async function act(action) {
     failed.value = true
   } finally {
     loading.value = false
-    returnTop()
+    if (action !== 'REFINE') returnTop()
     if (!failed.value && props.revision > wild.value.version) load()
   }
 }
 </script>
 
 <style scoped>
+.refine-count {
+  width: 5em;
+  min-height: 32px;
+  padding: 4px 8px;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+  font: inherit;
+}
+.refine-status {
+  min-height: 1.55em;
+}
 .sheet summary {
   padding-block: 5px;
   color: var(--gs-accent);

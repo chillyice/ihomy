@@ -14,6 +14,7 @@ import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.homestead.core.HomesteadCampaign;
+import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +67,29 @@ class HomesteadServiceBattleTest {
                 skills.selectList(null), items.selectList(null), tools.selectList(null), wear.selectList(null),
                 List.of(), List.of(), outfits.selectList(null), List.of(), List.of(),
                 List.of(), List.of(), rareStats.selectList(null)));
+    }
+
+    @Test
+    void clearingTenWavesReturnsTheTicketOnlyOnceAndReportsTheProfit() {
+        player.setProfessions(HomesteadProfessions.migrate(150, AttackType.THRUST).write(mapper));
+        player.setCoins(15L);
+        var out = service.challenge(USER, 1L, "HUNT_1", null, 0L, null);
+        var report = (HomesteadCampaign.Report) out.get("battleReport");
+        assertTrue(report.won());
+        assertEquals(5L, report.coins());
+        assertEquals(20L, player.getCoins());
+        service.challenge(USER, 1L, "HUNT_1", null, 0L, null);
+        assertEquals(20L, player.getCoins());
+    }
+
+    @Test
+    void missingTheBossStillCostsTheTicket() {
+        player.setCoins(2205L);
+        var out = service.challenge(USER, 1L, "EXORCISE_7_DEEP", null, 0L, null);
+        var report = (HomesteadCampaign.Report) out.get("battleReport");
+        assertFalse(report.won());
+        assertEquals(0L, report.coins());
+        assertEquals(0L, player.getCoins());
     }
 
     @Test
@@ -146,6 +170,25 @@ class HomesteadServiceBattleTest {
         verify(players, never()).updateProgress(any());
         verify(players, never()).insert(any(HomesteadPlayer.class));
         verifyNoInteractions(redis);
+    }
+
+    @Test
+    void aNormalDuelReportsTheSameTrainingAsTheReadOnlyVictoryPreview() {
+        professions(100, 100, 100, 100);
+        when(players.selectOne(any())).thenReturn(player);
+        String before = player.getProfessions();
+        var scout = service.actionPreview(USER, "SLAY_DRAGON");
+        assertNotEquals("LEVEL", scout.get("limitReason"));
+        assertTrue(((Number) scout.get("xp")).longValue() > content.monster("SLAY_DRAGON").xp());
+        var view = service.actionPreview(USER, "HUNT_RABBIT");
+        assertEquals(before, player.getProfessions());
+        assertEquals(9L, view.get("xp"), "低阶对手不能按人物高阶套倍率");
+        var result = service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        var receipt = (HomesteadCampaign.Report) result.get("battleReport");
+        assertTrue(receipt.won());
+        assertEquals(view.get("professionXp"), receipt.professionXp());
+        assertEquals(view.get("xp"), receipt.xp());
+        assertEquals(receipt.xp(), receipt.professionXp().values().stream().mapToLong(Long::longValue).sum());
     }
 
     @Test
