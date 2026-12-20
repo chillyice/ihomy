@@ -15,8 +15,9 @@
         @click.stop="toggleBuff(buff.key)"
         @keydown.esc.stop="closeBuff(buff.key)"
       >
-        <span aria-hidden="true">{{ buff.icon }}</span
-        ><small v-if="buff.value">+{{ bpToPercent(buff.value) }}%</small>
+        <StatIcon :code="buff.key" />
+        <span class="hs-buff-glyph" aria-hidden="true">{{ buff.icon }}</span>
+        <small v-if="buff.value">+{{ bpToPercent(buff.value) }}%</small>
       </button>
     </div>
     <div v-if="activeBuff" :id="popupId + activeBuff.key" class="hs-buff-popover" role="dialog" :aria-label="activeBuff.label">
@@ -37,6 +38,7 @@
 <script setup>
 import { computed, ref, toRef, useId, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatIcon from './StatIcon.vue'
 import { bpToPercent } from '@/utils/games/homestead'
 const props = defineProps({
   currentAction: Object,
@@ -239,6 +241,9 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
 defineExpose({ closeBuff })
 </script>
 <style scoped>
+html:not(.ht-mode) .hs-stat-icon + .hs-buff-glyph {
+  display: none;
+}
 .hs-buff-icon.is-inactive:not(.is-open) {
   color: var(--color-text-secondary);
   background: transparent;
@@ -267,6 +272,7 @@ defineExpose({ closeBuff })
   display: inline-grid;
   place-items: center;
   grid-auto-flow: column;
+  gap: 2px;
   min-height: 26px;
   padding: 0 4px;
   border: 1px solid var(--color-border);

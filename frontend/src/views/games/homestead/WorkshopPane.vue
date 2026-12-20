@@ -144,9 +144,11 @@
             <div class="attr-label">
               <b>{{ $t('games.homestead.workCard.stats') }}</b>
               <span v-if="!entry.tool">{{ entry.row.slotName }}</span>
-              <span v-if="productPower">{{ $t('games.homestead.gear.powerShort', { n: productPower }) }}</span>
+              <span v-if="productPower"
+                ><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.gear.powerShort', { n: productPower }) }}</span
+              >
             </div>
-            <span v-if="productAttrs">{{ productAttrs }}</span>
+            <span v-if="productAttrs"><GearStatLine :stats="quote?.productStats ?? entry.row.stats" :fallback="productAttrs" /></span>
             <template v-if="entry.tool && entry.row.nextEffect">
               <p v-if="entry.row.tier">
                 <b>{{ t('games.homestead.prepStatus.nowTool', { n: entry.row.tier }) }}</b> · {{ entry.row.currentEffect }}
@@ -381,9 +383,11 @@
           </p>
           <p v-if="entry.row.desc">{{ entry.row.desc }}</p>
           <CarryTiers v-if="entry.row.bagTiers?.length" :tiers="entry.row.bagTiers" :family="entry.row.family" :instance="entry.row" />
-          <p v-if="entry.row.attrsText" class="hs-inst-attrs">{{ entry.row.attrsText }}</p>
+          <p v-if="entry.row.attrsText" class="hs-inst-attrs"><GearStatLine :stats="entry.row.stats" :fallback="entry.row.attrsText" /></p>
           <p v-if="entry.row.effectText">{{ entry.row.effectText }}</p>
-          <p v-if="entry.row.power">{{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}</p>
+          <p v-if="entry.row.power">
+            <StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.gear.powerShort', { n: entry.row.power }) }}
+          </p>
           <p>
             <button type="button" class="hs-mini" @click="openGuide">{{ $t('games.homestead.guide.openDetail') }}</button>
           </p>
@@ -485,6 +489,8 @@ import ActionDialog from './ActionDialog.vue'
 import WorkHeading from './WorkHeading.vue'
 import CraftCosts from './CraftCosts.vue'
 import GearIcon from './GearIcon.vue'
+import GearStatLine from './GearStatLine.vue'
+import StatIcon from './StatIcon.vue'
 import CarryTiers from './CarryTiers.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'

@@ -224,7 +224,7 @@
             <template v-if="prepTab === prepViews[1] && action?.battle">
               <dl class="arena-foe-stats">
                 <div>
-                  <dt>{{ $t('games.homestead.arena.foe.power') }}</dt>
+                  <dt><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.arena.foe.power') }}</dt>
                   <dd>{{ action.battle.power }}</dd>
                 </div>
                 <div>
@@ -236,7 +236,7 @@
                   <dd>{{ styleName(action.battle.move) }}</dd>
                 </div>
                 <div>
-                  <dt>{{ $t('games.homestead.arena.foe.dodge') }}</dt>
+                  <dt><StatIcon code="evadeBp" :size="16" /> {{ $t('games.homestead.arena.foe.dodge') }}</dt>
                   <dd>{{ action.battle.dodge ? $t('games.homestead.professions.' + action.battle.dodge) : '—' }}</dd>
                 </div>
                 <div>
@@ -252,9 +252,9 @@
                 <thead>
                   <tr>
                     <th scope="col">{{ $t('games.homestead.defenseColumns.style') }}</th>
-                    <th scope="col">{{ $t('games.homestead.defenseColumns.hit') }}</th>
-                    <th scope="col">{{ $t('games.homestead.defenseColumns.evade') }}</th>
-                    <th scope="col">{{ $t('games.homestead.defenseColumns.resist') }}</th>
+                    <th scope="col"><StatIcon code="ACCURACY" :size="16" /> {{ $t('games.homestead.defenseColumns.hit') }}</th>
+                    <th scope="col"><StatIcon code="evadeBp" :size="16" /> {{ $t('games.homestead.defenseColumns.evade') }}</th>
+                    <th scope="col"><StatIcon code="DEF" :size="16" /> {{ $t('games.homestead.defenseColumns.resist') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -510,6 +510,7 @@ import { feeOf, useBattleGuide } from './battleGuide'
 import { wildLabel, wildMonster } from './wildNames'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import PlaceArt from './PlaceArt.vue'
+import StatIcon from './StatIcon.vue'
 import BattleReport from './BattleReport.vue'
 import ItemTiles from './ItemTiles.vue'
 import LoadoutSelect from './LoadoutSelect.vue'

@@ -46,7 +46,8 @@
           <div class="book-details">
             <p v-if="recipe?.gate" class="hs-short">{{ recipe.gate }}</p>
             <p v-if="recipe?.effectText || recipe?.attrsText" class="book-attributes">
-              {{ [recipe.effectText, recipe.attrsText].filter(Boolean).join(' · ') }}
+              {{ recipe.effectText }}<template v-if="recipe.effectText && recipe.attrsText"> · </template>
+              <GearStatLine v-if="recipe.attrsText" :stats="recipe.stats" :fallback="recipe.attrsText" />
             </p>
             <p class="book-source">
               {{ sourceLabel(entry.source) }}
@@ -147,6 +148,7 @@ import { pickName } from '@/utils/games/homestead'
 import { matchesGearUse } from '@/utils/games/homesteadComparison'
 import CraftCosts from './CraftCosts.vue'
 import GearIcon from './GearIcon.vue'
+import GearStatLine from './GearStatLine.vue'
 const props = defineProps({
   gear: { type: Array, default: () => [] },
   gearMap: Object,

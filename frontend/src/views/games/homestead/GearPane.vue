@@ -96,9 +96,9 @@
           </div>
         </div>
         <div class="hs-gear-power">
-          <b>{{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
+          <b><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.gear.powerNow', { n: power }) }}</b>
           <span v-for="stat in attributeSummary" :key="stat.id" class="hs-power-chip">
-            <small>{{ stat.label }}</small
+            <small><StatIcon :code="stat.id" :size="15" /> {{ stat.label }}</small
             ><b>+{{ stat.text }}</b>
           </span>
         </div>
@@ -135,7 +135,7 @@
           <template v-if="selectedWorn">
             <p>
               <b :class="'is-' + selectedWorn.quality.toLowerCase()">{{ selectedWorn.name }}</b>
-              · {{ $t('games.homestead.gear.powerShort', { n: selectedWorn.power }) }}
+              · <StatIcon code="powerBp" :size="15" /> {{ $t('games.homestead.gear.powerShort', { n: selectedWorn.power }) }}
               <template v-if="selectedWorn.max">
                 · {{ $t('games.homestead.gear.enhanceLevel', { n: selectedWorn.enhance, max: selectedWorn.max }) }}</template
               >
@@ -149,7 +149,9 @@
               {{ $t('games.homestead.attackTypes.' + selectedTile.attackType) }}
               <template v-if="handActive"> · {{ $t('games.homestead.hands.selected') }}</template>
             </p>
-            <p v-if="selectedWorn.attrsText" class="hs-inst-attrs">{{ selectedWorn.attrsText }}</p>
+            <p v-if="selectedWorn.attrsText" class="hs-inst-attrs">
+              <GearStatLine :stats="selectedWorn.stats" :fallback="selectedWorn.attrsText" />
+            </p>
             <p v-if="selectedWorn.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: selectedWorn.setName }) }}</p>
             <p v-if="selectedWorn.materialName" class="hs-inst-set">
               {{ $t('games.homestead.codex.gearMaterial', { material: selectedWorn.materialName }) }}
@@ -226,11 +228,13 @@
               >
                 <span
                   >{{ gearLabel(row)
-                  }}<template v-if="row.power"> · {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}</template></span
+                  }}<template v-if="row.power">
+                    · <StatIcon code="powerBp" :size="15" /> {{ $t('games.homestead.gear.powerShort', { n: row.power }) }}</template
+                  ></span
                 >
                 <small v-if="row.workText" class="gear-work">{{ row.workText }}</small>
                 <small v-if="wearRequirement(row)" class="hs-short">{{ wearRequirement(row) }}</small>
-                <small v-if="row.attrsText" class="hs-candidate-attrs">{{ row.attrsText }}</small>
+                <small v-if="row.attrsText" class="hs-candidate-attrs"><GearStatLine :stats="row.stats" :fallback="row.attrsText" /></small>
               </button>
             </div>
           </template>
@@ -524,7 +528,9 @@
         <GearIcon :code="inspected.code" :fallback="inventoryIcon(inspected)" />
         <b :id="titleId" class="hs-inst-name">{{ inspected.name }}</b>
         <span class="hs-q" :class="'is-' + inspected.quality.toLowerCase()">{{ inspected.qualityText }}</span>
-        <b v-if="!inspected.bagTiers" class="hs-inst-power">{{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b>
+        <b v-if="!inspected.bagTiers" class="hs-inst-power"
+          ><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.gear.powerShort', { n: inspected.power }) }}</b
+        >
       </header>
     </template>
     <article v-if="inspected" class="hs-inst" :class="'is-' + inspected.quality.toLowerCase()">
@@ -553,7 +559,7 @@
       </button>
       <p v-if="inspected.baseWorkText" class="hs-inst-affix gear-work">{{ inspected.baseWorkText }}</p>
       <p v-if="inspected.combatAffixText && !inspected.attrsText" class="hs-inst-affix">{{ inspected.combatAffixText }}</p>
-      <p v-if="inspected.attrsText" class="hs-inst-attrs">{{ inspected.attrsText }}</p>
+      <p v-if="inspected.attrsText" class="hs-inst-attrs"><GearStatLine :stats="inspected.stats" :fallback="inspected.attrsText" /></p>
       <p v-if="inspected.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: inspected.setName }) }}</p>
       <p v-if="inspected.materialName" class="hs-inst-set">
         {{ $t('games.homestead.codex.gearMaterial', { material: inspected.materialName }) }}
@@ -918,6 +924,8 @@ import GearSuggestion from './GearSuggestion.vue'
 import GearComparison from './GearComparison.vue'
 import { matchesGearUse } from '@/utils/games/homesteadComparison'
 import GearIcon from './GearIcon.vue'
+import StatIcon from './StatIcon.vue'
+import GearStatLine from './GearStatLine.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CharacterEditor from './CharacterEditor.vue'

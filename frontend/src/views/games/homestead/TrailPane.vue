@@ -189,13 +189,13 @@
             <div>
               <small>{{ t('effect') }}</small>
               <b v-for="key in effectKeys" :key="key">
-                {{ statName(key) }} {{ pct(kit.stats[key] || 0) }}
+                <StatIcon :code="key" :size="16" /> {{ statName(key) }} {{ pct(kit.stats[key] || 0) }}
                 <strong v-if="tab === 'study' && !maxed && kit.stats[key] !== kit.nextStats[key]"> → {{ pct(kit.nextStats[key]) }}</strong>
               </b>
             </div>
             <div v-if="tab === 'pack'" :class="{ muted: !kit.resonance }">
               <small>{{ t(kit.resonance ? 'resonating' : 'resonance') }}</small>
-              <b v-for="(bp, key) in kit.bonus" :key="key">{{ statName(key) }} {{ pct(bp) }}</b>
+              <b v-for="(bp, key) in kit.bonus" :key="key"><StatIcon :code="key" :size="16" /> {{ statName(key) }} {{ pct(bp) }}</b>
               <small v-if="built.GEMCUTTING">{{ t('included', { name: local(built.GEMCUTTING) }) }}</small>
             </div>
             <div v-else>
@@ -323,6 +323,7 @@ import siteSheet from '@/assets/games/homestead/materials-trail-supplies.webp'
 import { skillArt } from './skillArt'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import GearIcon from './GearIcon.vue'
+import StatIcon from './StatIcon.vue'
 import RiverCargo from './RiverCargo.vue'
 import messages from './trailMessages'
 

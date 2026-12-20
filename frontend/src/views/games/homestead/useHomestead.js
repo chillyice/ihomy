@@ -1155,7 +1155,7 @@ export function useHomestead(onSettlement) {
         gear.material ? t('games.homestead.codex.gearMaterial', { material: itemName(gear.material) }) : '',
         setName ? t('games.homestead.codex.gearSet', { set: setName }) : '',
         ...attrLines(gear.stats),
-        bag ? '' : t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }),
+        bag ? '' : { code: 'powerBp', text: t('games.homestead.codex.gearPower', { n: Number(gear.power) || 0 }) },
         ...(gear.effects || []).map(effectText),
       ].filter(Boolean),
       sources: equipmentSources(gear, content.value.equipment).map(({ key, target }) => ({
@@ -1773,11 +1773,13 @@ export function useHomestead(onSettlement) {
    */
   function attrLines(stats, limit = 99) {
     if (!stats) return []
-    return topStats(stats, limit).map((row) => t(statKey(row.id)) + ' ' + row.text)
+    return topStats(stats, limit).map((row) => ({ code: row.id, text: t(statKey(row.id)) + ' ' + row.text }))
   }
 
   function attrsTextOf(stats, limit = 99) {
-    return attrLines(stats, limit).join(listSep.value)
+    return attrLines(stats, limit)
+      .map((row) => row.text)
+      .join(listSep.value)
   }
 
   /** 分解产出按品质倍率折算,和后端 HomesteadLoot.dismantle 同一口径(只用于预览) */

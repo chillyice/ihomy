@@ -31,7 +31,9 @@
       <template v-if="guide.stats?.length">
         <h3 class="hs-guide-title">{{ $t('games.homestead.codex.stats') }}</h3>
         <ul class="hs-guide-list">
-          <li v-for="line in guide.stats" :key="line">{{ line }}</li>
+          <li v-for="line in guide.stats" :key="line.code || line">
+            <StatIcon v-if="line.code" :code="line.code" :size="16" /> {{ line.text ?? line }}
+          </li>
         </ul>
       </template>
       <template v-for="group in ['sources', 'uses']" :key="group">
@@ -85,6 +87,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import GearIcon from './GearIcon.vue'
+import StatIcon from './StatIcon.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import { gearArtwork } from './gearArt'
 import { itemArt } from './productionArt'

@@ -36,7 +36,7 @@
       <template v-else-if="view !== 'title'">
         <dl class="prof-stats">
           <div v-for="row in stats.slice((page - 1) * pageSize, page * pageSize)" :key="row.code">
-            <dt>{{ row.label }}</dt>
+            <dt><StatIcon :code="statCodes[row.code] || row.code" /> {{ row.label }}</dt>
             <dd>{{ row.value }}</dd>
           </div>
         </dl>
@@ -61,6 +61,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionDialog from './ActionDialog.vue'
 import PlaceArt from './PlaceArt.vue'
+import StatIcon from './StatIcon.vue'
 
 const props = defineProps({ professions: Object, focusProfession: String })
 const { t } = useI18n()
@@ -86,6 +87,19 @@ function selectView(key) {
 function showSheet() {
   selectView('title')
   open.value = true
+}
+const statCodes = {
+  maxHp: 'HP',
+  maxMp: 'MP',
+  hitBp: 'ACCURACY',
+  critBp: 'CRIT',
+  damage: 'ATK',
+  lifeStealBp: 'LIFESTEAL',
+  blockBp: 'BLOCK',
+  pierceBp: 'PIERCE',
+  mpRegenTenths: 'MP_REGEN',
+  hitBonusBp: 'ACCURACY',
+  reflectBp: 'REFLECT',
 }
 const derivedKeys = ['maxHp', 'maxMp', 'armor', 'elementResist', 'hitBp', 'intervalMs', 'critBp', 'damage']
 const secondary = [
@@ -162,6 +176,9 @@ const stats = computed(() =>
   margin: 10px 0;
 }
 .prof-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
 }
 .prof-stats dd {

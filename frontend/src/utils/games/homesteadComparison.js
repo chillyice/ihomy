@@ -25,20 +25,21 @@ export function compareGear(snapshot, skills, sets, t) {
     if (!grouped.has(id)) grouped.set(id, { id, key, before, after, targets: new Set() })
     grouped.get(id).targets.add(skill)
   }
-  function change(id, name, before, after, format) {
+  function change(id, name, before, after, format, statCode = id) {
     const delta = after - before
-    return { id, name, before: format(before), after: format(after), delta, text: (delta > 0 ? '+' : '') + format(delta) }
+    return { id, statCode, name, before: format(before), after: format(after), delta, text: (delta > 0 ? '+' : '') + format(delta) }
   }
   const work = [...grouped.values()].map(({ id, key, before, after, targets }) => {
     const label = t('games.homestead.bonus.' + workLabels[key])
     const target =
       targets.size === skillNames.size ? '' : [...targets].map((code) => skillNames.get(code)).join(t('games.homestead.listSep'))
     const format = key === 'capHours' ? (h) => t('games.homestead.bonusCap', { h, label: '' }).trim() : percentText
-    return change(id, target ? target + ' · ' + label : label, before, after, format)
+    return change(id, target ? target + ' · ' + label : label, before, after, format, key)
   })
   const { before, after } = snapshot
   const combat = []
-  if (before.power !== after.power) combat.push(change('power', t('games.homestead.gear.statsPower'), before.power, after.power, String))
+  if (before.power !== after.power)
+    combat.push(change('power', t('games.homestead.gear.statsPower'), before.power, after.power, String, 'powerBp'))
   for (const { id } of COMBAT_STATS) {
     const cap = id === 'HP' ? 'maxHp' : id === 'MP' ? 'maxMp' : ''
     if (cap && before[cap] != null && after[cap] != null) {

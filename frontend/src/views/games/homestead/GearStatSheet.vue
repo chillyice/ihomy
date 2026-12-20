@@ -29,8 +29,8 @@
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsCombat') }}</h3>
         <dl class="gs-rows">
-          <div v-for="row in overviewRows" :key="row.label">
-            <dt>{{ row.label }}</dt>
+          <div v-for="row in overviewRows" :key="row.code">
+            <dt><StatIcon :code="row.code" /> {{ row.label }}</dt>
             <dd>{{ row.value }}</dd>
           </div>
         </dl>
@@ -40,7 +40,7 @@
         <h3 class="gs-title">{{ $t('games.homestead.statGroup.' + block.group) }}</h3>
         <div class="gs-chips">
           <div v-for="row in block.rows" :key="row.id" class="gs-chip">
-            <small>{{ $t(statKey(row.id)) }}</small>
+            <small><StatIcon :code="row.id" /> {{ $t(statKey(row.id)) }}</small>
             <b>{{ row.text }}</b>
           </div>
         </div>
@@ -50,8 +50,8 @@
       <section class="gs-block">
         <h3 class="gs-title">{{ $t('games.homestead.gear.statsWork') }}</h3>
         <dl class="gs-rows">
-          <div v-for="row in workRows" :key="row.label">
-            <dt>{{ row.label }}</dt>
+          <div v-for="row in workRows" :key="row.code">
+            <dt><StatIcon :code="row.code" /> {{ row.label }}</dt>
             <dd>{{ row.value }}</dd>
           </div>
         </dl>
@@ -81,6 +81,7 @@ import { workSourceRows } from '@/utils/games/homesteadComparison'
 import { pickName } from '@/utils/games/homestead'
 import { groupedStats, percentText, statKey } from '@/utils/games/homesteadStats.js'
 import PlaceArt from './PlaceArt.vue'
+import StatIcon from './StatIcon.vue'
 
 const props = defineProps({
   open: Boolean,
@@ -106,16 +107,16 @@ const overviewRows = computed(() => {
   const sheet = props.sheet
   const combat = sheet?.combat || {}
   return [
-    { label: t('games.homestead.gear.statsPower'), value: Number(sheet?.power) || 0 },
-    { label: t('games.homestead.gear.statsHpMax'), value: Number(combat.maxHp) || 0 },
-    { label: t('games.homestead.gear.statsMpMax'), value: Number(combat.mpMax) || 0 },
-    { label: t('games.homestead.gear.statsDamage'), value: Number(combat.damage) || 0 },
-    { label: t('games.homestead.gear.statsSpeed'), value: (Number(combat.speedBp) || 0) / 10000 + '×' },
-    { label: t('games.homestead.gear.statsCrit'), value: percent(combat.critBp) },
-    { label: t('games.homestead.gear.statsHit'), value: percent(combat.hitBonusBp) },
-    { label: t('games.homestead.gear.statsEvade'), value: percent(combat.evadeBp) },
-    { label: t('games.homestead.gear.statsResistP'), value: percent(combat.physicalResistBp) },
-    { label: t('games.homestead.gear.statsResistM'), value: percent(combat.magicResistBp) },
+    { code: 'powerBp', label: t('games.homestead.gear.statsPower'), value: Number(sheet?.power) || 0 },
+    { code: 'HP', label: t('games.homestead.gear.statsHpMax'), value: Number(combat.maxHp) || 0 },
+    { code: 'MP', label: t('games.homestead.gear.statsMpMax'), value: Number(combat.mpMax) || 0 },
+    { code: 'ATK', label: t('games.homestead.gear.statsDamage'), value: Number(combat.damage) || 0 },
+    { code: 'ATK_SPEED', label: t('games.homestead.gear.statsSpeed'), value: (Number(combat.speedBp) || 0) / 10000 + '×' },
+    { code: 'CRIT', label: t('games.homestead.gear.statsCrit'), value: percent(combat.critBp) },
+    { code: 'ACCURACY', label: t('games.homestead.gear.statsHit'), value: percent(combat.hitBonusBp) },
+    { code: 'evadeBp', label: t('games.homestead.gear.statsEvade'), value: percent(combat.evadeBp) },
+    { code: 'physicalResistBp', label: t('games.homestead.gear.statsResistP'), value: percent(combat.physicalResistBp) },
+    { code: 'magicResistBp', label: t('games.homestead.gear.statsResistM'), value: percent(combat.magicResistBp) },
   ]
 })
 
@@ -125,20 +126,21 @@ const statBlocks = computed(() => groupedStats(props.sheet?.stats))
 const workRows = computed(() => {
   const bonus = props.sheet?.bonus || {}
   return [
-    { label: t('games.homestead.bonus.speed'), value: percent(bonus.speedBp) },
-    { label: t('games.homestead.bonus.xp'), value: percent(bonus.xpBp) },
-    { label: t('games.homestead.bonus.yield'), value: percent(bonus.yieldBp) },
-    { label: t('games.homestead.bonus.rare'), value: percent(bonus.rareBp) },
-    { label: t('games.homestead.bonus.essence'), value: percent(bonus.essenceBp) },
-    { label: t('games.homestead.bonus.efficiency'), value: percent(bonus.efficiencyBp) },
-    { label: t('games.homestead.bonus.save'), value: percent(bonus.saveBp) },
-    { label: t('games.homestead.bonus.sell'), value: percent(bonus.sellBonusBp) },
+    { code: 'speedBp', label: t('games.homestead.bonus.speed'), value: percent(bonus.speedBp) },
+    { code: 'xpBp', label: t('games.homestead.bonus.xp'), value: percent(bonus.xpBp) },
+    { code: 'yieldBp', label: t('games.homestead.bonus.yield'), value: percent(bonus.yieldBp) },
+    { code: 'rareBp', label: t('games.homestead.bonus.rare'), value: percent(bonus.rareBp) },
+    { code: 'essenceBp', label: t('games.homestead.bonus.essence'), value: percent(bonus.essenceBp) },
+    { code: 'efficiencyBp', label: t('games.homestead.bonus.efficiency'), value: percent(bonus.efficiencyBp) },
+    { code: 'saveBp', label: t('games.homestead.bonus.save'), value: percent(bonus.saveBp) },
+    { code: 'sellBonusBp', label: t('games.homestead.bonus.sell'), value: percent(bonus.sellBonusBp) },
     {
+      code: 'capHours',
       label: t('games.homestead.bonus.cap'),
       value: t('games.homestead.bonusCap', { label: '', h: Number(bonus.capHours) || 0 }).trim(),
     },
-    { label: t('games.homestead.gear.statsTaskSpeed'), value: percent(bonus.taskSpeedBp) },
-    { label: t('games.homestead.gear.statsTaskDamage'), value: percent(bonus.taskDamageBp) },
+    { code: 'taskSpeedBp', label: t('games.homestead.gear.statsTaskSpeed'), value: percent(bonus.taskSpeedBp) },
+    { code: 'taskDamageBp', label: t('games.homestead.gear.statsTaskDamage'), value: percent(bonus.taskDamageBp) },
   ]
 })
 
@@ -227,7 +229,7 @@ const sourceRows = computed(() => {
 }
 .gs-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.1rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: 0.25rem 0.8rem;
   margin: 0;
 }
@@ -248,8 +250,15 @@ const sourceRows = computed(() => {
   white-space: nowrap;
 }
 .gs-rows:not(.gs-sources) > div {
-  flex-wrap: wrap;
+  align-items: center;
   gap: 2px 6px;
+}
+.gs-rows:not(.gs-sources) dt,
+.gs-chip small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 .gs-rows.gs-sources {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -266,12 +275,12 @@ const sourceRows = computed(() => {
 }
 .gs-chips {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.1rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: 0.25rem 0.5rem;
 }
 .gs-chip {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
   padding: 0.2rem 0.5rem;

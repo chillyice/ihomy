@@ -12,7 +12,7 @@
       </thead>
       <tbody>
         <tr v-for="row in group.entries" :key="row.id">
-          <th scope="row">{{ row.name }}</th>
+          <th scope="row"><StatIcon :code="row.statCode" :size="16" /> {{ row.name }}</th>
           <td>{{ row.before }}</td>
           <td>{{ row.after }}</td>
           <td :class="row.delta > 0 ? 'gain' : 'loss'">{{ row.text }}</td>
@@ -32,6 +32,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { compareGear } from '@/utils/games/homesteadComparison'
+import StatIcon from './StatIcon.vue'
 
 const props = defineProps({
   snapshot: { type: Object, required: true },
