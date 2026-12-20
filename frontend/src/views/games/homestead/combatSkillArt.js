@@ -1,3 +1,4 @@
+import routes from '@/assets/games/homestead/combat-routes.svg'
 import commonHunt from '@/assets/games/homestead/combat-common-hunt.webp'
 import meleeWard from '@/assets/games/homestead/combat-melee-ward.webp'
 import spiritPassive from '@/assets/games/homestead/combat-spirit-passive.webp'
@@ -31,4 +32,10 @@ registerSheet(spiritPassive, [
   ['EXORCISE_BURN', 'EXORCISE_THUNDER', 'EXORCISE_BREATH', 'EXORCISE_PURGE'],
   ['EXORCISE_EDICT', 'EXORCISE_STUN', 'PASSIVE_IRONBODY', 'PASSIVE_KEEN'],
   ['PASSIVE_SWIFT', 'PASSIVE_CRUEL', 'PASSIVE_BLOOD'],
+])
+
+registerSheet(routes, [
+  ['MELEE_NEEDLE', 'MELEE_CRESCENT', 'WARD_RAMPART', 'MELEE_QUAKE'],
+  ['HUNT_LONGBOW', 'HUNT_VOLLEY', 'HUNT_RICOCHET', 'EXORCISE_GOLD'],
+  ['EXORCISE_BLOOM', 'EXORCISE_TIDE', 'EXORCISE_FLARE', 'EXORCISE_ROCK'],
 ])

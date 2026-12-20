@@ -73,7 +73,10 @@ public enum CombatStat {
     // 收益(权重按 0.03/点折算:低档 36 点也要能折出整数战力,九档预算才不倒挂)
     XP_BONUS(Unit.BP, Group.UTILITY, 5_000, 30_000),
     RARE_BONUS(Unit.BP, Group.UTILITY, 5_000, 30_000),
-    COIN_BONUS(Unit.BP, Group.UTILITY, 5_000, 30_000);
+    COIN_BONUS(Unit.BP, Group.UTILITY, 5_000, 30_000),
+    SINGLE_DMG(Unit.BP, Group.OFFENSE, 5_000, 20_000),
+    AREA_DMG(Unit.BP, Group.OFFENSE, 5_000, 20_000),
+    BUFF_DURATION(Unit.BP, Group.UTILITY, 5_000, 12_000);
 
     public enum Unit { FLAT, BP }
 

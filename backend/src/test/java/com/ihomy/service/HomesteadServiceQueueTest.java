@@ -711,7 +711,7 @@ class HomesteadServiceQueueTest {
         player.setCoins(10L);
         service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 2, null);
         var rows = queue();
-        assertEquals(1, rows.size(), "铜板不够就原地等,只有后面还有活才丢队头");
+        assertEquals(1, rows.size(), "铜板不够时保留队头");
         assertTrue(rows.get(0).battle());
         assertEquals(2, rows.get(0).times());
         assertEquals(10L, player.getCoins());
@@ -742,6 +742,165 @@ class HomesteadServiceQueueTest {
         assertEquals("HUNT_1", viewRows.get(0).get("region"), "快照要带战斗字段给前端显示");
         assertEquals("HARD", viewRows.get(0).get("difficulty"));
         assertEquals(2, viewRows.get(0).get("loadout"));
+    }
+
+    @Test
+    void continuousBattleStartsOnceAndKeepsItsClockAcrossRefreshesAndAcknowledgements() {
+        var state = service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 0, true, null);
+        assertEquals(1, state.get("queueRan"));
+        var first = queue().getFirst();
+        assertEquals(1, first.done());
+        var campaign = HomesteadCampaign.read(player.getCombatJournal());
+        var report = campaign.reports.getFirst();
+        assertEquals(report.at() + report.durationMs() + 1_000L, first.nextAt());
+        assertNotNull(campaign.lastMp);
+        var stats = (Map<?, ?>) state.get("campaign");
+        assertEquals(Math.min(campaign.lastMp, (long) stats.get("maxMp")), stats.get("mp"));
+        var battle = (Map<?, ?>) state.get("battle");
+        assertEquals(first.entryId(), battle.get("entryId"));
+        var wave = (Map<?, ?>) ((List<?>) battle.get("waves")).getFirst();
+        assertTrue(((Number) wave.get("playerReadyAtMs")).intValue() > 0);
+        for (var entry : (List<?>) wave.get("foes")) {
+            assertTrue(((Number) ((Map<?, ?>) entry).get("readyAtMs")).intValue() > 0);
+        }
+        var events = (List<?>) wave.get("events");
+        assertTrue(events.stream().map(e -> (Map<?, ?>) e)
+                .allMatch(e -> e.containsKey("actorSlot") && e.containsKey("nextAtMs") && e.containsKey("targetSlot")));
+        var id = (String) battle.get("id");
+        var rows = (List<?>) ((Map<?, ?>) state.get("player")).get("queue");
+        assertEquals(Math.max(first.nextAt(), campaign.vitals.reviveAt()), ((Map<?, ?>) rows.getFirst()).get("nextAt"));
+
+        var again = service.state(USER, 1L);
+        assertEquals(id, ((Map<?, ?>) again.get("battle")).get("id"));
+        service.ackBattle(USER, 1L, id);
+        assertNull(service.state(USER, 1L).get("battle"));
+        assertEquals(1, HomesteadCampaign.read(player.getCombatJournal()).seq);
+        assertEquals(first.nextAt(), queue().getFirst().nextAt());
+        assertEquals(first.entryId(), queue().getFirst().entryId());
+    }
+
+    @Test
+    void offlineBattlesUseActualRoundTimesAndKeepOnlyTheLatestReplay() {
+        long firstAt = System.currentTimeMillis() - 3_600_000L;
+        var job = new HomesteadService.QueueJob(null, 3, 0, "HUNT_1", "HUNT_RABBIT", "NORMAL", null)
+                .battleClock(firstAt, null);
+        player.setActionQueue(new ObjectMapper().writeValueAsString(List.of(job)));
+        rewind(3_601_000L);
+        var state = service.state(USER, 1L);
+        var reports = HomesteadCampaign.read(player.getCombatJournal()).reports;
+        assertEquals(3, reports.size());
+        assertEquals(firstAt, reports.getLast().at());
+        for (int i = 1; i < reports.size(); i++) {
+            var previous = reports.get(i);
+            var next = reports.get(i - 1);
+            long earliest = previous.at() + previous.durationMs() + 1_000L;
+            assertEquals(previous.sequence() + 1, next.sequence());
+            if (previous.won()) assertEquals(earliest, next.at());
+            else assertTrue(next.at() >= Math.max(earliest, previous.at() + 80_000L), "一阶战败至少休养 80 秒");
+        }
+        assertTrue(queue().isEmpty());
+        var latest = (Map<?, ?>) state.get("battle");
+        assertEquals(job.entryId(), latest.get("entryId"));
+        assertEquals(3, latest.get("done"));
+        assertEquals(reports.getFirst().at(), latest.get("at"));
+        service.ackBattle(USER, 1L, "DUNGEON:" + firstAt + ":0");
+        assertEquals(latest.get("id"), ((Map<?, ?>) service.state(USER, 1L).get("battle")).get("id"));
+        assertEquals(3, HomesteadCampaign.read(player.getCombatJournal()).seq);
+    }
+
+    @Test
+    void unlimitedBattleResumesMultipleDueRoundsWithoutThePreviousReplayBeingAcknowledged() {
+        long now = System.currentTimeMillis();
+        var job = new HomesteadService.QueueJob(null, 0, 8, "HUNT_1", "FIGHT_WOLF", "NORMAL", null)
+                .battleClock(now - 360_000L, null);
+        var campaign = new HomesteadCampaign();
+        campaign.seq = 8;
+        player.setCombatJournal(campaign.write());
+        player.setBattleLog("{\"id\":\"old-replay\"}");
+        player.setActionQueue(new ObjectMapper().writeValueAsString(List.of(job)));
+        rewind(361_000L);
+        var state = service.state(USER, 1L);
+        var head = queue().getFirst();
+        assertEquals(job.entryId(), head.entryId());
+        assertEquals(0, head.times());
+        assertTrue(head.done() >= 10, "离开六分钟，至少两轮到期");
+        assertEquals(head.done(), HomesteadCampaign.read(player.getCombatJournal()).seq);
+        var battle = (Map<?, ?>) state.get("battle");
+        assertNotEquals("old-replay", battle.get("id"));
+        assertEquals(head.done(), battle.get("done"));
+        var row = (Map<?, ?>) ((List<?>) ((Map<?, ?>) state.get("player")).get("queue")).getFirst();
+        assertTrue((long) row.get("nextAt") > now);
+    }
+
+    @Test
+    void aLegacyBattleQueueRespectsTheOfflineCapAndResumesAfterRest() {
+        player.setActionQueue("[{\"action\":null,\"times\":2,\"done\":0,"
+                + "\"region\":\"HUNT_1\",\"difficulty\":\"NORMAL\"}]");
+        rewind(3 * DAY);
+        long now = System.currentTimeMillis();
+        service.state(USER, 1L);
+        var campaign = HomesteadCampaign.read(player.getCombatJournal());
+        assertEquals(2, campaign.seq);
+        assertTrue(campaign.reports.getLast().at() >= now - HomesteadConst.OFFLINE_CAP_MS);
+        assertTrue(campaign.reports.getFirst().at() >= campaign.reports.getLast().at() + 80_000L);
+        assertTrue(queue().isEmpty());
+    }
+
+    @Test
+    void immediateBattlePausesTheCurrentWorkAndHandsBackOnlyTimeAfterTheLastRound() {
+        service.startAction(USER, 1L, "PICK_TWIG", 0, null);
+        String workId = queue().getFirst().entryId();
+        rewind(1_000);
+        service.enqueueBattle(USER, 1L, "HUNT_1", "HUNT_RABBIT", "NORMAL", null, 1, true, null);
+        var rows = queue();
+        assertEquals(2, rows.size());
+        assertEquals(1, rows.getFirst().done());
+        assertEquals(workId, rows.getLast().entryId());
+        assertTrue(rows.getLast().progress() >= 1_000L);
+        assertNull(player.getActionCode());
+        // 离线一小时，最后一轮五秒前才交接。此前一小时不能计给采集。
+        long before = player.getTotalActions() == null ? 0L : player.getTotalActions();
+        player.setActionQueue(new ObjectMapper().writeValueAsString(List.of(
+                rows.getFirst().battleClock(System.currentTimeMillis() - 5_000L, null), rows.getLast())));
+        rewind(3_600_000);
+        service.state(USER, 1L);
+        assertEquals(workId, queue().getFirst().entryId());
+        assertEquals("G2_WOOD_T1_A", player.getActionCode());
+        assertTrue(player.getTotalActions() > before && player.getTotalActions() - before < 5);
+        assertEquals(1, HomesteadCampaign.read(player.getCombatJournal()).seq);
+    }
+
+    @Test
+    void movingABattleOutAndBackDoesNotGrantAnotherFirstRound() {
+        long at = System.currentTimeMillis() + 120_000L;
+        var battle = new HomesteadService.QueueJob(null, 0, 1, "HUNT_1", "HUNT_RABBIT", "NORMAL", null)
+                .battleClock(at, null);
+        var wood = new HomesteadService.QueueJob("G2_WOOD_T1_A", 0, 0);
+        player.setActionQueue(new ObjectMapper().writeValueAsString(List.of(battle, wood)));
+        service.moveQueue(USER, 1L, 1, 0, null);
+        var paused = queue().getLast();
+        assertNull(paused.nextAt());
+        assertTrue(paused.progress() > 0L);
+        service.moveQueue(USER, 1L, 1, 0, null);
+        var resumed = queue().getFirst();
+        assertEquals(battle.entryId(), resumed.entryId());
+        assertTrue(resumed.nextAt() >= at);
+        assertEquals(1, resumed.done());
+        assertEquals(0, HomesteadCampaign.read(player.getCombatJournal()).seq);
+    }
+
+    @Test
+    void enteringABattleNeverDisplacesAFullQueueOrDropsWorkWhileWaitingForMoney() {
+        player.setCoins(0L);
+        service.enqueueBattle(USER, 1L, "HUNT_1", null, "NORMAL", null, 0, true, null);
+        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        var original = queue().stream().map(HomesteadService.QueueJob::entryId).toList();
+        assertEquals(2, original.size());
+        service.state(USER, 1L);
+        assertThrows(BizException.class,
+                () -> service.enqueueBattle(USER, 1L, "HUNT_1", "HUNT_RABBIT", "NORMAL", null, 0, true, null));
+        assertEquals(original, queue().stream().map(HomesteadService.QueueJob::entryId).toList());
+        assertEquals(0, HomesteadCampaign.read(player.getCombatJournal()).seq);
     }
 
     /** 地图、目标与难度的校验都在入队前拦下,别让坏任务进队列。 */

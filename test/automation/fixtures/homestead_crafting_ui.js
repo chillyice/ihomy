@@ -1,5 +1,7 @@
 import { createApp, h, reactive } from "vue";
 import { createI18n } from "vue-i18n";
+import { ElSelect, ElOptionGroup, ElOption } from "element-plus";
+import "element-plus/dist/index.css";
 import { homesteadApi } from "@/api";
 import zh from "@/i18n/zh-CN";
 import BlueprintBook from "@/views/games/homestead/BlueprintBook.vue";
@@ -48,6 +50,7 @@ homesteadApi.blueprints = async () => ({
     {
       ...blueprint,
       code: "BP_OPEN",
+      output: "OPEN",
       type: "CRAFT",
       unlocked: true,
       name: "开锋刀",
@@ -55,6 +58,7 @@ homesteadApi.blueprints = async () => ({
     {
       ...blueprint,
       code: "BP_LOCKED",
+      output: "LOCKED",
       type: "CRAFT",
       unlocked: false,
       name: "护手刀",
@@ -62,6 +66,7 @@ homesteadApi.blueprints = async () => ({
     {
       ...blueprint,
       code: "BP_FOLD",
+      output: "FOLD",
       type: "MERGE",
       unlocked: true,
       name: "折锋刀",
@@ -203,4 +208,7 @@ app.component("ElDialog", {
           ])
         : null,
 });
+app.component("ElSelect", ElSelect);
+app.component("ElOptionGroup", ElOptionGroup);
+app.component("ElOption", ElOption);
 app.mount("#app");

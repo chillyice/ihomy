@@ -116,7 +116,8 @@ class HomesteadCombatClockTest {
                     && ("BASIC".equals(e.kind()) || "SKILL".equals(e.kind()))).toList();
             assertEquals(attacks.size(),report.outcome().swings());
             assertEquals(report.outcome().damage(),attacks.stream().mapToLong(HomesteadDuel.Event::value).sum());
-            assertTrue(attacks.stream().allMatch(e -> e.value() <= foe.maxHp()));
+            assertTrue(attacks.stream().flatMap(e -> e.hits().stream()).allMatch(hit -> hit.value() <= foe.maxHp()));
+            assertTrue(attacks.stream().filter(e -> "SKILL".equals(e.kind())).allMatch(e -> e.hits().size() <= 1));
             missed += attacks.stream().filter(e -> "SKILL".equals(e.kind()) && e.value() == 0).count();
         }
         assertTrue(missed > 0);

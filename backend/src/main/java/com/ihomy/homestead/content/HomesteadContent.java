@@ -168,7 +168,7 @@ public class HomesteadContent {
             this.zones = List.copyOf(zonesFile.zones() == null ? List.of() : zonesFile.zones());
             this.tools = HomesteadStarRoutes.appendTools(load(mapper, "tools.json", ToolsFile.class).tools());
             equipmentFile = load(mapper, "equipment.json", EquipmentFile.class);
-            this.equipment = List.copyOf(equipmentFile.slots());
+            this.equipment = HomesteadArsenal.extend(equipmentFile.slots(), production);
             this.rarities = List.copyOf(equipmentFile.rarities());
             this.gearSets = List.copyOf(equipmentFile.sets());
             this.affixPool = List.copyOf(equipmentFile.affixes());
@@ -1990,7 +1990,7 @@ public class HomesteadContent {
             int materialExtra = cellMaterials.getOrDefault(family, Map.of()).values().stream()
                     .mapToInt(materials -> materials.size() - 1).sum();
             if ("WEAPON".equals(family)) {
-                int wantCrafted = AttackType.values().length * tiers;
+                int wantCrafted = AttackType.values().length * tiers + HomesteadArsenal.branchesIn(family);
                 if (crafted < wantCrafted || crafted > wantCrafted + materialExtra + 4) {
                     throw new IllegalStateException("homestead content 非法:武器打造档数量应为 " + wantCrafted
                             + "(+材质版本" + materialExtra + ",+旧版备选)");
@@ -2002,7 +2002,7 @@ public class HomesteadContent {
                 }
                 continue;
             }
-            int wantCrafted = tiers * EquipmentDef.SCHOOLS.size();
+            int wantCrafted = tiers * EquipmentDef.SCHOOLS.size() + HomesteadArsenal.branchesIn(family);
             // 每条登记的工作线在网格之外净增最多 4 件打造(旧线占用 COMMON 档位,数量不涨)
             int workLines = familyLines.getOrDefault(family, Set.of()).size();
             if (crafted < wantCrafted || crafted > wantCrafted + 2 + 4 * workLines + materialExtra) {
@@ -2463,6 +2463,7 @@ public class HomesteadContent {
             digest.update(actions.stream().map(ActionDef::seconds).toList().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(java.util.Arrays.toString(timedXpPerHour).getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.items().toString().getBytes(StandardCharsets.UTF_8));
+            digest.update(HomesteadArsenal.signature(equipment).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception e) {
             throw new IllegalStateException("content_version 计算失败", e);

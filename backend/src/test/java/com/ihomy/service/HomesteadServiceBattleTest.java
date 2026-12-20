@@ -558,7 +558,7 @@ class HomesteadServiceBattleTest {
             assertEquals(2, ((List<?>) battle.get("weak")).size(), "弱点两项: " + battle);
             assertEquals(2, ((List<?>) battle.get("tough")).size(), "抗性两项: " + battle);
             assertNotNull(battle.get("dodge"), "闪避倾向要下发: " + battle);
-            assertEquals(12, ((Map<?, ?>) battle.get("defenses")).size(), "11 种攻击方式 + 徒手");
+            assertEquals(AttackType.values().length + 1, ((Map<?, ?>) battle.get("defenses")).size(), "所有攻击方式 + 徒手");
         }
         assertEquals(60, monsters.size(), "全部怪物都带完整对手属性");
     }

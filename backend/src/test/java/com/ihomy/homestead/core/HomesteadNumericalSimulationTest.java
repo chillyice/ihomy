@@ -404,7 +404,8 @@ class HomesteadNumericalSimulationTest {
             int powerBp = HomesteadBonus.resolve(CONTENT, openingAction, 0, sample.worn(), Map.of()).powerBp();
             long runDuration = 0;
             for (List<String> group : roster) {
-                int scale = 30000 / (group.size() + 1);
+                int scale = HomesteadDungeon.groupScaleBp(region, wave, group.size());
+                int attack = HomesteadDungeon.groupAttackBp(region, wave, grade.atkBp());
                 long waveSeed = HomesteadEngine.mix64(seed + wave);
                 int[] formation = HomesteadFormation.place(waveSeed, group.size(),
                         wave == 9 ? group.indexOf(region.boss()) : -1);
@@ -415,7 +416,7 @@ class HomesteadNumericalSimulationTest {
                     var slots = CONTENT.monsterBattleSkills(monster.kind(), monster.move().group).stream()
                             .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
                     foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale,
-                            region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp()),
+                            region.difficultyBp(grade.hpBp()), region.difficultyBp(attack),
                             formation[index], group.get(index)));
                     power = Math.max(power, monster.power());
                 }

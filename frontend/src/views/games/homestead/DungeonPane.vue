@@ -255,6 +255,8 @@
               {{ explain('feeShort', { n: fee - coins }) }}
               <button type="button" class="hs-mini" @click="go('TRADE')">{{ $t('games.homestead.services.bargain') }} ↗</button>
             </p>
+            <p v-else-if="queueFull && Number(runTimes) !== 1" class="arena-note is-invalid">{{ $t('games.homestead.queue.full') }}</p>
+            <p v-else-if="currentAction && Number(runTimes) !== 1" class="arena-note">{{ $t('games.homestead.arsenal.resumeWork') }}</p>
             <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
           </template>
           <template v-else>
@@ -263,6 +265,14 @@
                 <div>
                   <dt><StatIcon code="powerBp" :size="16" /> {{ $t('games.homestead.arena.foe.power') }}</dt>
                   <dd>{{ action.battle.power }}</dd>
+                </div>
+                <div v-if="action.battle.maxHp">
+                  <dt>{{ $t('games.homestead.battle.hp') }}</dt>
+                  <dd>{{ action.battle.maxHp }}</dd>
+                </div>
+                <div v-if="action.battle.intervalMs">
+                  <dt>{{ $t('games.homestead.arsenal.interval') }}</dt>
+                  <dd>{{ action.battle.intervalMs / 1000 }}s</dd>
                 </div>
                 <div>
                   <dt>{{ $t('games.homestead.arena.foe.kind') }}</dt>
@@ -370,7 +380,7 @@
       <article v-else class="hs-inspector arena-session" aria-live="polite">
         <header class="arena-session-head">
           <b>{{ $t(runTimes ? 'games.homestead.arena.roundOf' : 'games.homestead.arena.roundN', { n: roundNumber, max: runTimes }) }}</b>
-          <em v-if="session.rounds">{{ tally }}</em>
+          <em v-if="session.rounds">{{ priorRounds ? $t('games.homestead.arsenal.recent') + ' · ' : '' }}{{ tally }}</em>
         </header>
         <!-- 战场常驻:加载与间隔期间保留上一场画面,血量条不闪退,底部按钮不上下跳 -->
         <div v-if="phase !== 'END' || (lastBattle && session.rounds && endReason !== 'STOP')" class="arena-stage-slot">
@@ -378,17 +388,21 @@
             v-if="lastBattle && (phase !== 'LOADING' || session.rounds > 0)"
             :text-mode="textMode"
             :battle="lastBattle"
+            :elapsed="followed ? Math.max(0, arenaClock - lastBattle.at) : 0"
             :table="battleTable"
             :name-of="monsterName"
             :locale="locale"
+            @vitals="$emit('vitals', $event)"
             @done="onStageDone"
           />
         </div>
         <div class="arena-session-status" role="status">
           <template v-if="phase === 'LOADING'">
-            <div class="arena-load"><i :style="{ width: loadPct + '%' }" /></div>
             <span>{{ $t('games.homestead.arena.loading') }}</span>
           </template>
+          <span v-else-if="phase === 'GAP' && followed && !followed.nextAt && mode !== 'ONE' && coins < fee">{{
+            $t('games.homestead.arena.endCoins')
+          }}</span>
           <span v-else-if="phase === 'GAP'">{{ $t('games.homestead.arena.nextIn', { s: gapLeft }) }}</span>
           <span v-else-if="phase === 'REST'">{{ $t('games.homestead.arena.resting', { s: restLeft }) }}</span>
           <span v-else-if="phase === 'END'">{{ endText }}</span>
@@ -545,7 +559,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from '@/utils/overlayFeedback'
 import { homesteadApi } from '@/api'
-import { battleBudget, battlePatterns, battleSession, projectedHp } from '@/utils/games/homesteadBattle'
+import { battleBudget, battlePatterns, battleSession, campaignRounds, projectedHp } from '@/utils/games/homesteadBattle'
 import { battleDefenses, battleDropRows, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
@@ -574,6 +588,8 @@ const props = defineProps({
   carryBags: Array,
   combatOrder: { type: Array, default: () => [] },
   queuePosition: Number,
+  pendingBattle: Object,
+  stopAction: Function,
   dungeons: { type: Array, default: () => [] },
   difficulties: { type: Array, default: () => [] },
   deepDungeons: { type: Array, default: () => [] },
@@ -603,7 +619,7 @@ const props = defineProps({
   tab: { type: String, default: 'FIELD' },
   ackBattle: Function,
 })
-const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail', 'wild', 'locate', 'go', 'blueprint'])
+const emit = defineEmits(['inspect', 'update:tab', 'prepared', 'trail', 'wild', 'locate', 'go', 'blueprint', 'vitals'])
 const explain = useBattleGuide()
 const { t, locale } = useI18n()
 const TABS = ['FIELD', 'STAGE', 'LOG']
@@ -875,10 +891,12 @@ const blocked = computed(
   () =>
     props.busy ||
     !!props.serviceJob ||
+    (props.queueFull && Number(runTimes.value) !== 1) ||
     !targetValid.value ||
     (mode.value !== 'ONE' && props.coins < fee.value) ||
     wait.value > 0 ||
-    (runTimes.value !== '' && (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > 9999)),
+    (runTimes.value !== '' &&
+      (!Number.isInteger(Number(runTimes.value)) || Number(runTimes.value) < 1 || Number(runTimes.value) > queueMaxTimes)),
 )
 
 /** 战斗排队:次数空 = 不限(一直打),填 1–999 就打满这么多场;队满或铜板不够一场时不能排 */
@@ -907,11 +925,9 @@ async function queueBattle() {
   ElMessage.success(ran > 0 ? t('games.homestead.queue.queuedAndRan', { n: ran }) : t('games.homestead.queue.queued'))
 }
 
-// ---------- 整轮:加载 → 逐轮结算与回放 → 每轮间隔 1 秒 ----------
-const LOAD_MS = 2400
-const GAP_MS = 1000
-/** 休养倒计时多等一点点,别在服务端还没清掉复活标记时又发一轮 */
-const REST_PAD_MS = 1200
+// 页面只负责回放。离开、重进、暂停日志或开启减少动态效果均不改变开战时间。
+const followed = ref(null)
+let seenSequence = -1
 const phase = ref('PREP')
 const running = computed(() => phase.value !== 'PREP' && phase.value !== 'END')
 const requesting = ref(false)
@@ -927,21 +943,19 @@ watch(
 const roundWon = ref(true)
 const roundGains = ref(null)
 const appliedLoadout = ref(null)
-let sessionId = 0
+let disposed = false
 const ledger = reactive(battleSession())
 const session = computed(() => ledger.result)
-const roundNumber = computed(() =>
-  ['LOADING', 'FIGHT'].includes(phase.value) ? session.value.rounds + 1 : Math.max(1, session.value.rounds),
+// 存档只带最近二十份战报。离线多轮后保留队列总场次，分开标明可追溯的战利品范围。
+const priorRounds = ref(0)
+const roundTotal = computed(() => priorRounds.value + session.value.rounds)
+const roundNumber = computed(
+  () => followed.value?.done || (['LOADING', 'FIGHT'].includes(phase.value) ? roundTotal.value + 1 : Math.max(1, roundTotal.value)),
 )
 const roundLoot = ref('')
-const loadPct = ref(0)
-const gapLeft = ref(1)
-/** 战败后按服务端复活时刻倒计时;到点自动接着打下一轮(不限次数就一直循环) */
-const restLeft = ref(0)
+const gapLeft = computed(() => remaining(followed.value?.nextAt))
+const restLeft = computed(() => remaining(Math.max(props.campaign.reviveAt || 0, followed.value?.nextAt || 0)))
 const endReason = ref('')
-let stopped = false
-let tickTimer = null
-let stepTimer = null
 const tally = computed(() =>
   t('games.homestead.arena.tally', {
     rounds: session.value.rounds,
@@ -977,79 +991,118 @@ const endText = computed(() => {
   if (!roundWon.value && wait.value && session.value.rounds) return t('games.homestead.arena.endDefeat', { s: wait.value })
   if (endReason.value === 'DEFEAT') return t('games.homestead.arena.rested')
   if (endReason.value === 'COINS') return t('games.homestead.arena.endCoins')
-  if (endReason.value === 'LIMIT') return t('games.homestead.preparation.limit', { rounds: session.value.rounds })
-  if (endReason.value === 'STOP') return t('games.homestead.arena.endStop', { rounds: session.value.rounds, waves: session.value.waves })
+  if (endReason.value === 'LIMIT') return t('games.homestead.preparation.limit', { rounds: roundTotal.value })
+  if (endReason.value === 'STOP')
+    return priorRounds.value
+      ? t('games.homestead.preparation.limit', { rounds: roundTotal.value })
+      : t('games.homestead.arena.endStop', { rounds: session.value.rounds, waves: session.value.waves })
   return t('games.homestead.arena.endError')
 })
-function clearTimers() {
-  clearInterval(tickTimer)
-  clearTimeout(stepTimer)
-  tickTimer = null
-  stepTimer = null
-}
 function switchTab(key) {
   if (!running.value) emit('update:tab', key)
 }
-function begin() {
-  if (blocked.value || running.value) return
+
+function startLedger() {
   prepOpen.value = false
-  clearTimers()
-  stopped = false
   roundLoot.value = ''
   roundGains.value = null
   appliedLoadout.value = null
-  sessionId++
   endReason.value = ''
-  restLeft.value = 0
+  priorRounds.value = 0
   Object.assign(ledger, battleSession())
-  phase.value = 'LOADING'
-  loadPct.value = 0
-  const started = performance.now()
-  tickTimer = setInterval(() => {
-    loadPct.value = Math.min(100, Math.round(((performance.now() - started) / LOAD_MS) * 100))
-  }, 60)
-  stepTimer = setTimeout(() => {
-    clearTimers()
-    loadPct.value = 100
-    playRound()
-  }, LOAD_MS)
 }
-/** 发一轮:服务端当场结算并回本轮战报,拿不到就把这一轮记成没打起来 */
-async function playRound() {
-  if (stopped) return
-  const id = sessionId
-  if (!targetValid.value) {
-    finish('ERROR')
-    return
-  }
-  let res
+
+async function begin() {
+  if (blocked.value || running.value) return
+  startLedger()
+  lastBattle.value = null
+  phase.value = 'LOADING'
   requesting.value = true
-  phase.value = 'LOADING'
+  const args = [region.value.code, mode.value === 'ONE' ? chosen.value : null, difficulty.value, loadoutIndex.value]
   try {
-    res = await props.runDungeon?.(region.value.code, mode.value === 'ONE' ? chosen.value : null, difficulty.value, loadoutIndex.value)
+    if (queueTimes.value !== 1) {
+      // 请求发出后即使组件被卸载，服务端仍保留这格战斗。
+      const res = await props.queueDungeon(...args, queueTimes.value, true)
+      if (!disposed && !res) finish('ERROR')
+      return
+    }
+    const res = await props.runDungeon(...args)
+    if (disposed) return
+    if (!res?.battleReport) return finish('ERROR')
+    appliedLoadout.value = res.battleReport.loadoutApplied
+    playReport(res.battleReport, res.battle, res.combatSkills?.levelUps)
   } catch {
-    if (!stopped && id === sessionId) finish('ERROR')
-    return
+    if (!disposed) finish('ERROR')
   } finally {
-    if (id === sessionId) requesting.value = false
+    requesting.value = false
   }
-  const report = res?.battleReport
-  if (stopped || id !== sessionId || phase.value === 'PREP') return
-  if (!report) {
-    finish('ERROR')
-    return
-  }
-  ledger.receive(report, res.battle?.id, res.combatSkills?.levelUps)
-  appliedLoadout.value = report.loadoutApplied
-  if (!res.battle?.id) {
-    lastBattle.value = null
-    revealRound()
-    afterRound()
-    return
-  }
-  lastBattle.value = res.battle
-  phase.value = 'FIGHT'
 }
+function playReport(report, log, levelUps) {
+  ledger.receive(report, log?.id, levelUps)
+  lastBattle.value = log
+  phase.value = 'FIGHT'
+  if (!log?.id) onStageDone()
+}
+
+function followBattle(job) {
+  const prior = followed.value
+  if (!job && !prior) return
+  if (job && job.entryId !== prior?.entryId) {
+    startLedger()
+    const deep = props.deepDungeons.some((row) => row.code === job.region)
+    selected.value = deep ? 'DEEP' : job.region
+    chosen.value = deep ? job.region : job.monster || 'REGION'
+    difficulty.value = job.difficulty || 'NORMAL'
+    loadoutIndex.value = job.loadout
+    appliedLoadout.value = job.loadout
+    seenSequence = -1
+    lastBattle.value = null
+    phase.value = 'GAP'
+  }
+  if (job) {
+    followed.value = job
+    runTimes.value = job.times ? String(job.times) : ''
+  }
+  const current = job || prior
+  const reports = campaignRounds(props.campaign, current, seenSequence)
+  if (reports.length) {
+    if (phase.value === 'FIGHT') revealRound()
+    const done = job?.done || (props.battle?.entryId === prior?.entryId ? props.battle?.done : 0)
+    if (done > roundTotal.value + reports.length) priorRounds.value = done - session.value.rounds - reports.length
+    for (const report of reports.slice(0, -1)) {
+      ledger.receive(report)
+      revealRound()
+    }
+    const latest = reports.at(-1)
+    seenSequence = latest.sequence
+    const log =
+      props.battle?.at === latest.at &&
+      props.battle?.region === current.region &&
+      (!props.battle?.entryId || props.battle.entryId === current.entryId)
+        ? props.battle
+        : null
+    if (!job) followed.value = null
+    playReport(latest, log)
+  } else if (!job) {
+    // 收工或切换队头时，最后一轮可能尚在回放，但战果已经发放。
+    if (phase.value === 'FIGHT') revealRound()
+    followed.value = null
+    finish(prior.times && prior.done >= prior.times ? 'LIMIT' : 'STOP')
+  } else if (phase.value !== 'FIGHT') phase.value = wait.value ? 'REST' : 'GAP'
+}
+
+watch(
+  () => [
+    props.pendingBattle?.entryId,
+    props.pendingBattle?.done,
+    props.pendingBattle?.times,
+    props.pendingBattle?.nextAt,
+    props.campaign?.seq,
+  ],
+  () => followBattle(props.pendingBattle),
+  { immediate: true, flush: 'post' },
+)
+
 function revealRound(id) {
   const result = ledger.reveal(id)
   if (!result) return false
@@ -1066,62 +1119,32 @@ function revealRound(id) {
   return true
 }
 function onStageDone(id) {
-  if (phase.value !== 'FIGHT') return
-  const key = id || lastBattle.value?.id
-  if (!revealRound(key)) return
-  props.ackBattle?.(key)
-  afterRound()
-}
-/** 一轮播完:次数打满 / 铜板不够就收工;被打倒就休养,到点自动接着打(不填次数就一直打下去) */
-function afterRound() {
-  if (stopped) return
-  if (Number(runTimes.value) > 0 && session.value.rounds >= Number(runTimes.value)) {
-    finish('LIMIT')
+  if (phase.value !== 'FIGHT' || !revealRound(id)) return
+  emit('vitals', null)
+  if (followed.value) {
+    phase.value = wait.value ? 'REST' : 'GAP'
     return
   }
-  if (mode.value !== 'ONE' && props.coins < fee.value) {
-    finish('COINS')
-    return
-  }
-  if (!roundWon.value) {
-    restThenContinue()
-    return
-  }
-  phase.value = 'GAP'
-  const until = performance.now() + GAP_MS
-  gapLeft.value = 1
-  tickTimer = setInterval(() => {
-    gapLeft.value = Math.max(0, Math.ceil((until - performance.now()) / 1000))
-  }, 100)
-  stepTimer = setTimeout(() => {
-    clearTimers()
-    playRound()
-  }, GAP_MS)
-}
-/** 战败:按服务端的复活时刻休养,到点自动开下一轮;休养期间随时可以终止 */
-function restThenContinue() {
-  phase.value = 'REST'
-  const until = (Number(props.campaign.reviveAt) || 0) + REST_PAD_MS
-  const clockAt = props.arenaClock
-  const startedAt = performance.now()
-  const left = () => Math.ceil((until - (clockAt + (performance.now() - startedAt))) / 1000)
-  restLeft.value = Math.max(0, left())
-  tickTimer = setInterval(() => {
-    restLeft.value = Math.max(0, left())
-    if (restLeft.value <= 0) {
-      clearTimers()
-      playRound()
-    }
-  }, 250)
+  props.ackBattle?.(id)
+  finish('LIMIT')
 }
 function finish(reason) {
-  clearTimers()
-  stopped = true
+  emit('vitals', null)
   endReason.value = reason
   phase.value = 'END'
 }
-function stop() {
+async function stop() {
   if (phase.value === 'END' || requesting.value) return
+  if (followed.value) {
+    if (followed.value.entryId !== props.pendingBattle?.entryId) return
+    requesting.value = true
+    try {
+      await props.stopAction()
+    } finally {
+      requesting.value = false
+    }
+    return
+  }
   if (phase.value === 'FIGHT' && revealRound()) props.ackBattle?.(lastBattle.value?.id)
   finish('STOP')
 }
@@ -1131,10 +1154,7 @@ function changeTarget() {
   chosen.value = ''
 }
 function restart() {
-  clearTimers()
-  stopped = false
   endReason.value = ''
-  restLeft.value = 0
   phase.value = 'PREP'
   if (targetValid.value) {
     runTimes.value = '1'
@@ -1143,8 +1163,8 @@ function restart() {
   }
 }
 onBeforeUnmount(() => {
-  stopped = true
-  clearTimers()
+  emit('vitals', null)
+  disposed = true
 })
 </script>
 <style scoped>

@@ -61,6 +61,7 @@
               />
               <path d="M179 217 Q191 222 211 220 L212 244 L178 239Z" fill="#eac09b" />
               <CharacterPart name="coat" :class="{ dyed: worn.BODY }" />
+              <CharacterVestment v-if="worn.BODY?.artCode?.startsWith('AR_')" :code="worn.BODY.artCode" />
               <path
                 v-if="look.gender === 'female'"
                 d="M157 344 Q193 353 237 341 M235 345 Q249 366 231 383 L236 364 L228 353Z"
@@ -124,7 +125,8 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onMounted, onBeforeUnmount, ref, toRaw, watch } from 'vue'
+import { armedGesture } from './characterCombatActions'
 import { actionFrames, articulated } from './characterRig'
 import { characterKey } from './characterProfile'
 import WorkImpactScene from './WorkImpactScene.vue'
@@ -135,6 +137,7 @@ import CharacterFace from './CharacterFace.vue'
 import CharacterBow from './CharacterBow.vue'
 import CharacterRelease from './CharacterRelease.vue'
 import CharacterArm from './CharacterArm.vue'
+import CharacterVestment from './CharacterVestment.vue'
 
 const props = defineProps({
   tiles: Array,
@@ -176,6 +179,7 @@ const worn = computed(() => {
 })
 const offActive = computed(() => !!worn.value.OFF_HAND?.active && !props.workSkill)
 const attackTile = computed(() => worn.value[offActive.value ? 'OFF_HAND' : 'WEAPON'])
+const clip = computed(() => armedGesture(attackTile.value?.artCode, toRaw(props.clip)))
 const activeBow = computed(
   () =>
     !!props.clip &&
@@ -184,10 +188,10 @@ const activeBow = computed(
     !!attackTile.value &&
     !worn.value[offActive.value ? 'WEAPON' : 'OFF_HAND'],
 )
-const paired = computed(() => !!props.clip?.supportGrip && !offActive.value && !worn.value.OFF_HAND)
+const paired = computed(() => !!clip.value?.supportGrip && !offActive.value && !worn.value.OFF_HAND)
 const idle = computed(() => !props.clip && !props.attack && !props.workSkill && !props.portrait && !Object.keys(props.pose).length)
 const motion = computed(() => {
-  if (!idle.value) return props.clip
+  if (!idle.value) return clip.value
   return worn.value.WEAPON || worn.value.OFF_HAND ? idleEquipped : idleGesture
 })
 const advanced = computed(() => !!articulated(motion.value))

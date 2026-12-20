@@ -13,21 +13,12 @@
       <i :style="{ width: percent(mp, mpMax) }" />
       <em>{{ mp }} / {{ mpMax }}</em>
     </div>
-    <div class="bs-castbar" role="progressbar" :aria-label="$t('games.homestead.battle.casting')" :aria-valuemin="0" :aria-valuemax="100">
-      <i
-        v-if="bar"
-        :key="bar.key"
-        :class="{ idle: !casting }"
-        :style="{
-          animationDuration: Math.max(120, Number(bar.ms) || 0) + 'ms',
-          animationPlayState: paused ? 'paused' : 'running',
-        }"
-      />
-    </div>
+    <BattleClock :bar="bar" :casting="casting" :enemy="tone === 'foe'" :paused="paused" />
   </article>
 </template>
 <script setup>
 import { computed } from 'vue'
+import BattleClock from './BattleClock.vue'
 import { ratio } from '@/utils/games/homesteadBattle.js'
 
 const props = defineProps({
@@ -112,35 +103,6 @@ const beaten = computed(() => Number(props.hp) <= 0)
 .bs-side.beaten {
   opacity: 0.6;
 }
-.bs-castbar {
-  position: relative;
-  height: 4px;
-  overflow: hidden;
-  background: rgba(var(--color-brand-rgb), 0.08);
-  border-radius: 2px;
-}
-.bs-castbar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
-  background: var(--gs-accent, var(--color-brand));
-  animation: bs-cast-fill linear forwards;
-}
-/* 等待下一次出手(触发间隔)读得淡一些,施法读条才是亮的 */
-.bs-castbar i.idle {
-  opacity: 0.4;
-}
-.bs-side.foe .bs-castbar i {
-  background: var(--color-danger);
-}
-@keyframes bs-cast-fill {
-  from {
-    width: 0;
-  }
-  to {
-    width: 100%;
-  }
-}
 @media (max-height: 530px) and (orientation: landscape) {
   .bs-side {
     gap: 2px;
@@ -156,15 +118,6 @@ const beaten = computed(() => Number(props.hp) <= 0)
   .bs-gauge em {
     font-size: 11px;
     line-height: 14px;
-  }
-  .bs-castbar {
-    height: 3px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bs-castbar i {
-    width: 100%;
-    animation: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

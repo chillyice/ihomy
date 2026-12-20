@@ -1218,6 +1218,351 @@
           "duration_ms": 1000
         }
       ]
+    },
+    {
+      "code": "MELEE_NEEDLE",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "穿心刺",
+      "name_en": "Heartseeker",
+      "desc": "刺向一人要害，暴击率提高。",
+      "desc_en": "Strike one vital spot with extra critical chance.",
+      "icon": "🗡️",
+      "mp": 24,
+      "power_bp": 21600,
+      "req_level": 50,
+      "per_level_bp": 550,
+      "effects": [
+        {
+          "stat": "CRIT",
+          "value_bp": 2000,
+          "duration_ms": 1000
+        }
+      ],
+      "cast_ms": 1400,
+      "target": "SINGLE",
+      "cd_ms": 6000,
+      "recover_ms": 0,
+      "duration_ms": 1000,
+      "channel": "MELEE",
+      "affinity": "THRUST"
+    },
+    {
+      "code": "MELEE_CRESCENT",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "弦月斩",
+      "name_en": "Crescent Sweep",
+      "desc": "横扫同列敌人，令其更易受伤。",
+      "desc_en": "Sweep a column and expose its foes.",
+      "icon": "🌙",
+      "mp": 28,
+      "power_bp": 15800,
+      "req_level": 62,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "EXPOSE",
+          "value_bp": 1200,
+          "duration_ms": 3500
+        }
+      ],
+      "cast_ms": 1800,
+      "target": "SINGLE",
+      "cd_ms": 5500,
+      "recover_ms": 0,
+      "duration_ms": 3500,
+      "channel": "MELEE",
+      "shape": "COLUMN",
+      "affinity": "SLASH"
+    },
+    {
+      "code": "MELEE_QUAKE",
+      "school": "MELEE",
+      "type": "ATTACK",
+      "name": "崩山锤",
+      "name_en": "Mountain Breaker",
+      "desc": "重锤破甲，尝试击晕目标。",
+      "desc_en": "Pierce armour and attempt to stun.",
+      "icon": "🔨",
+      "mp": 32,
+      "power_bp": 17500,
+      "req_level": 75,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "PIERCE",
+          "value_bp": 5000,
+          "duration_ms": 1000
+        },
+        {
+          "stat": "STUN",
+          "value_bp": 1,
+          "duration_ms": 2500
+        }
+      ],
+      "cast_ms": 2100,
+      "target": "SINGLE",
+      "cd_ms": 8000,
+      "recover_ms": 0,
+      "duration_ms": 2500,
+      "channel": "MELEE",
+      "affinity": "BLUNT"
+    },
+    {
+      "code": "WARD_RAMPART",
+      "school": "DEFENSE",
+      "type": "ATTACK",
+      "name": "铁山靠",
+      "name_en": "Iron Rampart",
+      "desc": "撞击一人，随后减伤并反伤。",
+      "desc_en": "Body-check one foe, then guard and reflect.",
+      "icon": "🛡️",
+      "mp": 22,
+      "power_bp": 14800,
+      "req_level": 50,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "GUARD",
+          "value_bp": 2000,
+          "duration_ms": 4000
+        },
+        {
+          "stat": "REFLECT",
+          "value_bp": 2200,
+          "duration_ms": 4000
+        }
+      ],
+      "cast_ms": 1500,
+      "target": "SINGLE",
+      "cd_ms": 6500,
+      "recover_ms": 0,
+      "duration_ms": 4000,
+      "affinity": "BASH"
+    },
+    {
+      "code": "HUNT_LONGBOW",
+      "school": "RANGED",
+      "type": "ATTACK",
+      "name": "满弓逐日",
+      "name_en": "Sun Chaser",
+      "desc": "蓄力重射，穿透单体抗性。",
+      "desc_en": "Draw deeply for one piercing shot.",
+      "icon": "🏹",
+      "mp": 32,
+      "power_bp": 34000,
+      "req_level": 50,
+      "per_level_bp": 650,
+      "effects": [
+        {
+          "stat": "PIERCE",
+          "value_bp": 3000,
+          "duration_ms": 1000
+        }
+      ],
+      "cast_ms": 2900,
+      "target": "SINGLE",
+      "cd_ms": 7500,
+      "recover_ms": 500,
+      "duration_ms": 1000,
+      "channel": "RANGED",
+      "affinity": "BOW"
+    },
+    {
+      "code": "HUNT_VOLLEY",
+      "school": "RANGED",
+      "type": "ATTACK",
+      "name": "连机弩",
+      "name_en": "Quick Trigger",
+      "desc": "快射一矢，易暴击，冷却短。",
+      "desc_en": "A quick bolt with extra critical chance and a short cooldown.",
+      "icon": "⚡",
+      "mp": 11,
+      "power_bp": 10100,
+      "req_level": 62,
+      "per_level_bp": 225,
+      "effects": [
+        {
+          "stat": "CRIT",
+          "value_bp": 1800,
+          "duration_ms": 1000
+        }
+      ],
+      "cast_ms": 600,
+      "target": "SINGLE",
+      "cd_ms": 1900,
+      "recover_ms": 0,
+      "duration_ms": 1000,
+      "channel": "RANGED",
+      "affinity": "CROSSBOW"
+    },
+    {
+      "code": "HUNT_RICOCHET",
+      "school": "RANGED",
+      "type": "ATTACK",
+      "name": "回风镖",
+      "name_en": "Windwheel",
+      "desc": "飞镖回旋，削弱全场敌人。",
+      "desc_en": "Ricochet across the field and weaken all foes.",
+      "icon": "🪃",
+      "mp": 31,
+      "power_bp": 11200,
+      "req_level": 75,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "WEAKEN",
+          "value_bp": 1000,
+          "duration_ms": 3000
+        }
+      ],
+      "cast_ms": 1600,
+      "target": "ALL",
+      "cd_ms": 6700,
+      "recover_ms": 0,
+      "duration_ms": 3000,
+      "channel": "RANGED",
+      "shape": "ALL",
+      "affinity": "THROW"
+    },
+    {
+      "code": "EXORCISE_GOLD",
+      "school": "MAGIC",
+      "type": "ATTACK",
+      "name": "金芒贯阵",
+      "name_en": "Gilded Ray",
+      "desc": "金光贯穿一行，穿透抗性。",
+      "desc_en": "Pierce the resistance of a row of foes.",
+      "icon": "✨",
+      "mp": 26,
+      "power_bp": 16900,
+      "req_level": 50,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "PIERCE",
+          "value_bp": 4500,
+          "duration_ms": 1000
+        }
+      ],
+      "cast_ms": 1900,
+      "target": "SINGLE",
+      "cd_ms": 5700,
+      "recover_ms": 0,
+      "duration_ms": 1000,
+      "channel": "MAGIC",
+      "shape": "ROW",
+      "element": "METAL",
+      "affinity": "METAL"
+    },
+    {
+      "code": "EXORCISE_BLOOM",
+      "school": "MAGIC",
+      "type": "ATTACK",
+      "name": "青藤汲露",
+      "name_en": "Dewvine",
+      "desc": "缠住一人，按伤害回复生命。",
+      "desc_en": "Drain health from one foe based on damage dealt.",
+      "icon": "🌱",
+      "mp": 22,
+      "power_bp": 15500,
+      "req_level": 50,
+      "per_level_bp": 400,
+      "effects": [
+        {
+          "stat": "LIFESTEAL",
+          "value_bp": 3500,
+          "duration_ms": 1000
+        }
+      ],
+      "cast_ms": 1400,
+      "target": "SINGLE",
+      "cd_ms": 5200,
+      "recover_ms": 0,
+      "duration_ms": 1000,
+      "channel": "MAGIC",
+      "element": "WOOD",
+      "affinity": "WOOD"
+    },
+    {
+      "code": "EXORCISE_TIDE",
+      "school": "MAGIC",
+      "type": "RESTORE",
+      "name": "回澜引",
+      "name_en": "Returning Tide",
+      "desc": "引潮迅速回复法力。",
+      "desc_en": "Draw in the tide to restore mana.",
+      "icon": "💧",
+      "mp": 0,
+      "power_bp": 3800,
+      "req_level": 62,
+      "per_level_bp": 250,
+      "cast_ms": 900,
+      "target": "SINGLE",
+      "cd_ms": 8500,
+      "recover_ms": 0,
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "element": "WATER",
+      "affinity": "WATER"
+    },
+    {
+      "code": "EXORCISE_FLARE",
+      "school": "MAGIC",
+      "type": "ATTACK",
+      "name": "赤焰连城",
+      "name_en": "Wildfire",
+      "desc": "长吟后烈火席卷全场。",
+      "desc_en": "Channel a fierce blast against every foe.",
+      "icon": "🔥",
+      "mp": 48,
+      "power_bp": 21500,
+      "req_level": 62,
+      "per_level_bp": 500,
+      "cast_ms": 3100,
+      "target": "ALL",
+      "cd_ms": 9600,
+      "recover_ms": 800,
+      "duration_ms": 0,
+      "channel": "MAGIC",
+      "shape": "ALL",
+      "element": "FIRE",
+      "affinity": "FIRE"
+    },
+    {
+      "code": "EXORCISE_ROCK",
+      "school": "MAGIC",
+      "type": "BUFF",
+      "name": "厚土成垒",
+      "name_en": "Earthen Wall",
+      "desc": "筑起土垒，提升防御并减伤。",
+      "desc_en": "Raise an earthen wall to increase defence and reduce damage.",
+      "icon": "⛰️",
+      "mp": 27,
+      "power_bp": 0,
+      "req_level": 75,
+      "per_level_bp": 200,
+      "effects": [
+        {
+          "stat": "DEFENSE",
+          "value_bp": 2500,
+          "duration_ms": 6000
+        },
+        {
+          "stat": "GUARD",
+          "value_bp": 1800,
+          "duration_ms": 6000
+        }
+      ],
+      "cast_ms": 1200,
+      "target": "SINGLE",
+      "cd_ms": 10000,
+      "recover_ms": 0,
+      "duration_ms": 6000,
+      "channel": "MAGIC",
+      "element": "EARTH",
+      "affinity": "EARTH"
     }
   ]
 }

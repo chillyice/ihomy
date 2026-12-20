@@ -1,13 +1,13 @@
 <template>
   <g v-if="clip && source" class="release" aria-hidden="true">
-    <g v-if="attack === 'SLASH'">
+    <g v-if="attack === 'SLASH' || attack === 'BLUNT'">
       <path
         class="release-effect blade-trail"
         :d="bladeTrail"
         pathLength="1"
         fill="none"
-        stroke="#c6a674"
-        stroke-width="4"
+        :stroke="attack === 'BLUNT' ? '#e5a056' : '#c6a674'"
+        :stroke-width="attack === 'BLUNT' ? 8 : 4"
         stroke-linecap="round"
       />
     </g>
@@ -38,14 +38,16 @@ const marks = {
   FIRE: { tip: [0.62, 0.22], color: '#dc8b55', shape: 'M-9 7 Q-9 0 1 -11 L0 -3 9 -9 Q15 8 -9 7Z' },
   EARTH: { tip: [0.48, 0.2], color: '#b7986d', shape: 'M-12 5 L-8 -7 5 -9 12 1 4 8Z' },
   SLASH: { tip: [0.1, 0.9] },
+  BLUNT: { tip: [0.58, 0.41] },
 }
 const art = computed(() => marks[props.attack])
 const mount = computed(() => weaponMount({ ...props.tile, attackType: props.attack }))
 function tipAt(frame) {
   const grip = stageGrip(props.clip, props.nearLead, frame)
   const { x, y, size, turn, flip } = mount.value
-  const dx = (art.value.tip[0] - x) * size * (flip ? -1 : 1)
-  const dy = (art.value.tip[1] - y) * size
+  const tip = mount.value.tip ?? art.value.tip
+  const dx = (tip[0] - x) * size * (flip ? -1 : 1)
+  const dy = (tip[1] - y) * size
   const radians = ((turn + grip.angle) * Math.PI) / 180
   return { x: grip.x + dx * Math.cos(radians) - dy * Math.sin(radians), y: grip.y + dx * Math.sin(radians) + dy * Math.cos(radians) }
 }

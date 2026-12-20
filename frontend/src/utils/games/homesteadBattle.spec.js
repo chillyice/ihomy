@@ -18,6 +18,8 @@ import {
   waveFrames,
   waveRecovery,
   waveStartBars,
+  campaignRounds,
+  replayPosition,
 } from './homesteadBattle'
 
 const content = {
@@ -399,5 +401,60 @@ describe('战场回放与结算时点', () => {
     ledger.reveal()
     expect(ledger.result).toMatchObject({ rounds: 2, wins: 1, coins: 21 })
     expect(battleSession().result.rounds).toBe(0)
+  })
+})
+
+describe('玩家与每格敌人的出手时钟', () => {
+  const base = {
+    playerReadyAtMs: 2400,
+    hp0: 100,
+    foes: [
+      { slot: 1, hp0: 50, readyAtMs: 1600 },
+      { slot: 5, hp0: 60, readyAtMs: 2800 },
+    ],
+  }
+  it('首击前就有进度，其他格和受击者的普攻、读条互不重置', () => {
+    const [a, b, c, d] = waveFrames({
+      ...base,
+      events: [
+        { actor: 1, actorSlot: 1, kind: 0, atMs: 1600, nextAtMs: 3200, value: 5, hp: 110 },
+        { actor: 0, actorSlot: -1, kind: 9, atMs: 2400, nextAtMs: 4000, skill: 'HUNT_AIM', value: 1600, hp: 95 },
+        { actor: 1, actorSlot: 5, kind: 0, atMs: 2800, nextAtMs: 5600, value: 3, hp: 110 },
+        { actor: 1, actorSlot: 1, kind: 0, atMs: 3200, nextAtMs: 4800, value: 6, hp: 110 },
+      ],
+    })
+    expect(waveStartBars({ ...base, foes: base.foes.slice(0, 1) }).map((row) => row.ms)).toEqual([2400, 1600])
+    expect(a.bars[0]).toEqual(waveStartBars(base)[0])
+    expect(a.foes[1].bar.end).toBe(2800)
+    expect(b.bars[0]).toBe(d.bars[0])
+    expect(c.foes[1].bar).toBe(d.foes[1].bar)
+    expect(c.foes[0].bar).toBe(a.foes[0].bar)
+    expect(d.foes[0].bar.end).toBe(4800)
+    expect(d.you.hp).toBe(86)
+  })
+  it('读条只暂停受控那一格，击杀后清空，结束同时停条', () => {
+    const [a, b, c] = waveFrames({
+      ...base,
+      events: [
+        { actor: 1, actorSlot: 1, kind: 8, skill: 'STUN', atMs: 800, nextAtMs: 2800, value: 1200, hp: 110 },
+        { actor: 0, actorSlot: -1, kind: 0, atMs: 2400, nextAtMs: 4800, hp: 100, hits: [{ slot: 1, v: 60, hp: 0 }] },
+        { actor: 0, actorSlot: -1, kind: 7, atMs: 3000, hp: 100 },
+      ],
+    })
+    expect(a.foes[0].bar).toMatchObject({ from: 0.5, delay: 1200, ms: 800 })
+    expect(b.foes[0].bar).toBeNull()
+    expect(a.foes[1].bar).toBe(b.foes[1].bar)
+    expect(c.bars).toEqual([null, null])
+    expect(c.foes.every((foe) => !foe.bar)).toBe(true)
+  })
+  it('重新进入仅追上当前委托的已结算轮次，跨波从正确位置播放', () => {
+    const job = { region: 'HUNT_1', monster: 'HUNT_RABBIT', done: 2 }
+    const campaign = {
+      reports: [4, 3, 2, 1].map((sequence) => ({ region: job.region, target: sequence === 3 ? 'OTHER' : job.monster, sequence })),
+    }
+    expect(campaignRounds(campaign, job).map((r) => r.sequence)).toEqual([2, 4])
+    expect(campaignRounds(campaign, job, 2).map((r) => r.sequence)).toEqual([4])
+    expect(campaignRounds(campaign, job, 4)).toHaveLength(0)
+    expect(replayPosition([{ durationMs: 1200 }, { durationMs: 3300 }], 2200)).toEqual({ wave: 1, offset: 1000 })
   })
 })

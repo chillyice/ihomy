@@ -30,6 +30,7 @@ import com.ihomy.entity.HomesteadWeekly;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.content.ActionDef;
 import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.HomesteadArsenal;
 import com.ihomy.homestead.content.BattleDifficulty;
 import com.ihomy.homestead.content.BattleSkillDef;
 import com.ihomy.homestead.content.BuildingDef;
@@ -327,12 +328,19 @@ public class HomesteadService {
     }
 
     /**
-     * 把一场战斗排到队尾:region=地图,monster 空=整区一轮、有值=单挑一只;难度与配装随这一格记下。
+     * 安排一场战斗:region=地图,monster 空=整区一轮、有值=单挑一只;难度与配装随这一格记下。
      * 空闲时新排的战斗当场开打(与工作队列「空闲加入直接开工」同口径),返回里的 queueRan 说明本次打了几场。
      */
     @Transactional
     public Map<String, Object> enqueueBattle(Long userId, Long familyId, String regionCode, String monster,
                                              String difficulty, Integer loadoutIndex, Integer times, String opId) {
+        return enqueueBattle(userId, familyId, regionCode, monster, difficulty, loadoutIndex, times, false, opId);
+    }
+
+    @Transactional
+    public Map<String, Object> enqueueBattle(Long userId, Long familyId, String regionCode, String monster,
+                                             String difficulty, Integer loadoutIndex, Integer times,
+                                             boolean immediate, String opId) {
         Profile profile = load(userId, familyId);
         HomesteadEngine.SettleResult settle = advance(profile, familyId);
         HomesteadDungeon.Region region = HomesteadDungeon.get(regionCode);
@@ -350,16 +358,20 @@ public class HomesteadService {
         if (content.difficulties().stream().noneMatch(one -> one.code().equals(grade))) {
             throw new BizException(ResultCode.BAD_REQUEST, "请选择有效的战斗难度");
         }
-        if (profile.queue.size() >= profile.queueSlots) {
-            throw new BizException(ResultCode.BAD_REQUEST, "队列已经排满,先收工或扩容队列");
-        }
         int runs = 0;
         if (allowOp(userId, opId)) {
-            profile.queue.add(new QueueJob(null, battleTimes(times), 0, region.code(), monster, grade, loadoutIndex));
-            ensureQueueRunning(profile);
-            if (profile.player.getActionCode() == null && !profile.queue.isEmpty()
-                    && profile.queue.get(0).battle()) {
-                runs = drainBattleQueue(profile, Instant.now().toEpochMilli(), HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+            if (profile.queue.size() >= profile.queueSlots) {
+                throw new BizException(ResultCode.BAD_REQUEST, "队列已满，请先腾出一格");
+            }
+            if (loadoutIndex != null && loadoutIndex > 0) requireLoadout(profile, loadoutIndex);
+            long nowMs = Instant.now().toEpochMilli();
+            QueueJob job = new QueueJob(null, battleTimes(times), 0, region.code(), monster, grade, loadoutIndex);
+            // 立即开战只暂停原来的队头，不挤掉队尾，也不重置别的战斗的等待时间。
+            if (immediate) captureRunningHead(profile, nowMs);
+            profile.queue.add(immediate ? 0 : profile.queue.size(), job);
+            if (profile.queue.getFirst() == job) {
+                startQueueHead(profile, nowMs);
+                runs = startBattleQueue(profile, nowMs);
             }
             saveQueue(profile);
             playerMapper.updateProgress(profile.player);
@@ -372,7 +384,7 @@ public class HomesteadService {
     /**
      * 队列换位:把第 from 格挪到第 to 格。to=0 就是「立即执行」——
      * 正在做的那件连同半截进度被挤到队列第一位(原第二格),目标这件当场开工;
-     * 队头是战斗任务时瞬时开打,返回里的 queueRan 说明本次打了几场。
+     * 战斗队头只结算已到期的场次,返回里的 queueRan 说明本次打了几场。
      */
     @Transactional
     public Map<String, Object> moveQueue(Long userId, Long familyId, Integer from, Integer to, String opId) {
@@ -403,8 +415,7 @@ public class HomesteadService {
                 startQueueHead(profile);
                 if (profile.player.getActionCode() == null && !profile.queue.isEmpty()
                         && profile.queue.get(0).battle()) {
-                    runs = drainBattleQueue(profile, Instant.now().toEpochMilli(),
-                            HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+                    runs = startBattleQueue(profile, Instant.now().toEpochMilli());
                 }
             }
             saveQueue(profile);
@@ -417,7 +428,7 @@ public class HomesteadService {
 
     /**
      * 从队列里删掉某一格:删队头就是把正在做的那件取消掉(连同半截进度),后面的格子顶上继续;
-     * 删等待中的格子只摘掉它,正在做的活不受影响。轮到战斗队头上位时瞬时开打,queueRan 说明本次打了几场。
+     * 删等待中的格子只摘掉它,正在做的活不受影响。战斗队头按剩余等待时间开打,queueRan 说明本次打了几场。
      */
     @Transactional
     public Map<String, Object> removeQueue(Long userId, Long familyId, Integer index, String opId) {
@@ -447,8 +458,7 @@ public class HomesteadService {
                 startQueueHead(profile);
                 if (profile.player.getActionCode() == null && !profile.queue.isEmpty()
                         && profile.queue.get(0).battle()) {
-                    runs = drainBattleQueue(profile, Instant.now().toEpochMilli(),
-                            HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+                    runs = startBattleQueue(profile, Instant.now().toEpochMilli());
                 }
             }
             saveQueue(profile);
@@ -611,8 +621,9 @@ public class HomesteadService {
             return;
         }
         QueueJob head = profile.queue.get(0);
-        // 战斗任务是瞬时结算,不占工作位:action_code 留空,轮到它时由 drainBattleQueue 按场开打
+        // 战斗不占普通动作槽。第一次轮到立即开打，换回队头时只等此前还没走完的时间。
         if (head.battle()) {
+            if (head.nextAt() == null) profile.queue.set(0, head.battleClock(nowMs + head.progress(), null));
             profile.player.setActionCode(null);
             profile.player.setActionSeq(0L);
             profile.player.setActionProgressMs(0L);
@@ -690,7 +701,7 @@ public class HomesteadService {
         saveServiceSlot(profile);
     }
 
-    /** 空闲判定:既没有挂机动作,也没有在跑的服务(队列里只剩战斗也算空闲,战斗是瞬时结算) */
+    /** 普通动作与服务槽均空闲，此时才可按战斗队头的计时开战。 */
     private boolean queueIdle(Profile profile) {
         if (profile.player.getActionCode() != null) {
             return false;
@@ -727,7 +738,11 @@ public class HomesteadService {
             }
             profile.serviceSlot = new ServiceSlot(null, profile.serviceSlot == null ? null : profile.serviceSlot.last());
             saveServiceSlot(profile);
-        } else if (!head.battle()) {
+        } else if (head.battle()) {
+            if (head.nextAt() != null) {
+                profile.queue.set(0, head.battleClock(null, Math.max(0L, head.nextAt() - nowMs)));
+            }
+        } else {
             profile.queue.set(0, head.withProgress(nz(profile.player.getActionProgressMs())));
         }
         profile.player.setActionCode(null);
@@ -761,7 +776,7 @@ public class HomesteadService {
         }
         startQueueHead(profile);
         if (profile.player.getActionCode() == null && !profile.queue.isEmpty() && profile.queue.get(0).battle()) {
-            drainBattleQueue(profile, nowMs, HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE);
+            startBattleQueue(profile, nowMs);
         }
         saveQueue(profile);
     }
@@ -3874,6 +3889,9 @@ public class HomesteadService {
         combat.put("physicalResistBp", stats.physicalResistBp());
         combat.put("magicResistBp", stats.magicResistBp());
         combat.put("skillDmgBp", stats.skillDamageBp());
+        combat.put("singleDmgBp", stats.value(CombatStat.SINGLE_DMG));
+        combat.put("areaDmgBp", stats.value(CombatStat.AREA_DMG));
+        combat.put("buffDurationBp", stats.value(CombatStat.BUFF_DURATION));
         combat.put("bossDmgBp", stats.bossDamageBp());
         combat.put("castSpeedBp", stats.castSpeedBp());
         combat.put("cooldownBp", stats.cooldownBp());
@@ -5704,8 +5722,8 @@ public class HomesteadService {
      * 动作任务是 action 非空 + 执行次数(0 = 不限,做到材料断掉为止);
      * 战斗任务 region 非空,按场结算,记打哪张图、单挑谁、难度、配装;
      * 服务任务 service 非空,按件结算,perMs 在入队时算一次。
-     * 队头就是正在做的那件:动作任务靠 action_code 对齐,战斗任务瞬时结算,服务任务由 service_job 跑运行态。
-     * progressMs 只在被「立即执行」顶下去时记下这半件的进度,轮到它时接着做。
+     * 队头就是正在做的那件:动作任务靠 action_code 对齐,战斗按 nextAt 触发,服务任务由 service_job 跑运行态。
+     * 被「立即执行」顶下去时，progressMs 保存半件进度或下一轮战斗的剩余等待。
      */
     public record FoodOrder(String item, List<HomesteadProductionCatalog.FoodStage> stages, int stage) {
         public FoodOrder { stages = List.copyOf(stages); }
@@ -5717,10 +5735,20 @@ public class HomesteadService {
 
     public record QueueJob(String action, int times, int done,
                            String region, String monster, String difficulty, Integer loadout,
-                           Long progressMs, ServiceJob service, FoodOrder foodOrder, String entryId, Boolean paced) {
+                           Long progressMs, ServiceJob service, FoodOrder foodOrder, String entryId, Boolean paced, Long nextAt) {
         public QueueJob {
             // 旧存档没有标识时在首次读档补齐，advance 会把它和进度一同写回。
             if (entryId == null || entryId.isBlank()) entryId = UUID.randomUUID().toString();
+        }
+
+        public QueueJob(String action, int times, int done, String region, String monster, String difficulty, Integer loadout,
+                        Long progressMs, ServiceJob service, FoodOrder foodOrder, String entryId, Boolean paced) {
+            this(action, times, done, region, monster, difficulty, loadout, progressMs, service, foodOrder, entryId, paced, null);
+        }
+
+        /** 队头以绝对时间计时，退到队中只记剩余等待毫秒。 */
+        QueueJob battleClock(Long at, Long wait) {
+            return new QueueJob(action, times, done, region, monster, difficulty, loadout, wait, service, foodOrder, entryId, paced, at);
         }
 
         public QueueJob(String action, int times, int done, String region, String monster, String difficulty, Integer loadout,
@@ -5750,7 +5778,7 @@ public class HomesteadService {
         QueueJob withRemaining(int remaining) {
             int limit = remaining == 0 ? 0 : Math.addExact(done, remaining);
             return new QueueJob(action, limit, done, region, monster, difficulty, loadout, progressMs,
-                    service == null ? null : service.withQuantity(limit), foodOrder, entryId, paced);
+                    service == null ? null : service.withQuantity(limit), foodOrder, entryId, paced, nextAt);
         }
 
         QueueJob(String action, int times, int done, String region, String monster, String difficulty, Integer loadout,
@@ -5777,7 +5805,7 @@ public class HomesteadService {
         }
 
         QueueJob advanced(int completed) {
-            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs, service, foodOrder, entryId);
+            return new QueueJob(action, times, done + completed, region, monster, difficulty, loadout, progressMs, service, foodOrder, entryId, paced, nextAt);
         }
 
         /** 顶下去时攒下的半件进度(毫秒);轮到它时从这里接着做 */
@@ -6456,6 +6484,10 @@ public class HomesteadService {
         /** 技能动作队列(队头即当前动作;times=0 不限次数)与格数(含队头) */
         List<QueueJob> queue = new ArrayList<>();
         int queueSlots = HomesteadConst.QUEUE_SLOTS_INITIAL;
+        /** 同一请求中的离线分段、交接和立即开战共享次数与耗时上限。 */
+        int queueBattles;
+        long battleStartedNs;
+        long battleBacklogAt;
         /** 主动战斗技能:各流派技能栏顺序、等级与熟练度 */
         HomesteadCombatBook combatBook = HomesteadCombatBook.empty();
         HomesteadProfessions professions;
@@ -6576,7 +6608,7 @@ public class HomesteadService {
             }
         }
         // 与 action_code 对齐:老存档只有 action_code、没有队列 → 补一条不限次数的任务;空闲则清空队列。
-        // 例外:队头是战斗(瞬时结算)或服务(由 service_job 点亮)时 action_code 本来就为空,不能当空闲清掉。
+        // 例外:队头是战斗(独立按场计时)或服务(由 service_job 点亮)时 action_code 本来就为空,不能当空闲清掉。
         if (player.getActionCode() == null) {
             if (profile.queue.isEmpty() || (!profile.queue.get(0).battle() && !profile.queue.get(0).isService())) {
                 profile.queue.clear();
@@ -6772,16 +6804,21 @@ public class HomesteadService {
     /**
      * 结算当前动作并把结果落库;空闲时只把锚点前移(空闲时长不入账)。返回本次结算摘要(可能为 null)。
      * 同一次结算里顺手收尾到点的探险(手记落库、奖励入账),两者共用一个事务与一次玩家行回写。
-     * last_settle_at 无论是否入账都推进到 now,时钟回拨后也不会把「未来时间」反复重算。
+     * 一般推进到 now；战斗补算遇到单次请求上限时保留尚未结算的游标。
      */
     private HomesteadEngine.SettleResult advance(Profile profile, Long familyId) {
         var result = settleToNow(profile, familyId);
-        saveTrail(profile);
-        saveCampaign(profile);
-        saveBattle(profile);
+        saveCombat(profile);
         saveQueue(profile);
         playerMapper.updateProgress(profile.player);
         return result;
+    }
+
+    /** 批量补算仅序列化最后一份完整回放，历史摘要与角色成长保留每一场。 */
+    private void saveCombat(Profile profile) {
+        saveTrail(profile);
+        saveCampaign(profile);
+        saveBattle(profile);
     }
 
     /** 战斗日志与技能熟练度随玩家行落库(对局结束才写,平时不动这两列) */
@@ -6849,13 +6886,11 @@ public class HomesteadService {
         }
         earliest = Math.max(earliest, nowMs - cap);
         long cursor = earliest;
-        // 排队战斗的自动结算次数全场共享:建筑到点的分段结算不会各自再打一批
-        int[] battleBudget = {HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE};
         HomesteadEngine.SettleResult total = null;
         for (var boundary : due.entrySet()) {
             long finish = boundary.getKey();
             if (cursor < finish) {
-                var part = settleWork(profile, familyId, finish, cursor, battleBudget);
+                var part = settleWork(profile, familyId, finish, cursor);
                 if (part != null) total = part.after(total);
                 cursor = finish;
             }
@@ -6881,15 +6916,17 @@ public class HomesteadService {
             }
         }
         // 队头无论是工作、战斗还是服务,都由 settleWork 在同一段补算里推进;服务做完接着做下一件
-        var part = settleWork(profile, familyId, nowMs, Math.min(cursor, nowMs), battleBudget);
+        var part = settleWork(profile, familyId, nowMs, Math.min(cursor, nowMs));
         if (part != null) total = part.after(total);
         settleExpeditions(profile, nowMs);
         settleApprentices(profile, nowMs);
-        profile.campaign.rest(maxCombatHp(profile), nowMs);
-        purgeExpiredBuffs(profile, nowMs);
+        // 补算受请求预算打断时，不能把战斗恢复、饮品过期或下次补算的起点提前推到现在。
+        long settledAt = profile.battleBacklogAt > 0L ? profile.battleBacklogAt : nowMs;
+        profile.campaign.rest(maxCombatHp(profile), settledAt);
+        purgeExpiredBuffs(profile, settledAt);
         profile.player.setFamilyId(familyId);
         profile.player.setContentVersion(content.contentVersion());
-        profile.player.setLastSettleAt(fromMillis(nowMs));
+        profile.player.setLastSettleAt(fromMillis(settledAt));
         return total;
     }
 
@@ -6904,8 +6941,7 @@ public class HomesteadService {
      * 结算当前动作。队头这件做满次数(或材料断了/做不下去)时,在同一个窗口里接着结算下一件——
      * 靠引擎交还的 leftoverMs 把「做满那一刻」之后的时长原样交给下一件,离线回来也能整段补算。
      */
-    private HomesteadEngine.SettleResult settleWork(Profile profile, Long familyId, long nowMs, long windowStart,
-                                                    int[] battleBudget) {
+    private HomesteadEngine.SettleResult settleWork(Profile profile, Long familyId, long nowMs, long windowStart) {
         HomesteadEngine.SettleResult total = null;
         long until = nowMs;
         long from = windowStart;
@@ -6922,10 +6958,8 @@ public class HomesteadService {
                 continue;
             }
             if (profile.player.getActionCode() == null) {
-                // 队头是战斗任务:瞬时结算,不吃时间窗口;工作队列暂停(有队头动作)时不会走到这里
-                int ran = drainBattleQueue(profile, nowMs, battleBudget[0], from);
-                battleBudget[0] -= ran;
-                if (ran == 0 && (profile.queue.isEmpty() || profile.queue.getFirst().battle())) break;
+                from = drainBattleQueue(profile, until, from);
+                if (profile.queue.isEmpty() || profile.queue.getFirst().battle() || from >= until) break;
                 continue;
             }
             ActionDef head = content.action(profile.player.getActionCode());
@@ -6954,80 +6988,86 @@ public class HomesteadService {
         return total;
     }
 
-    /**
-     * 队伍最前面的战斗任务按场结算(瞬时完成,不占工作位、不吃时间窗口),返回本次打了几场。
-     * 服务任务占位 / 休养中 / 铜板不足就停;铜板不足且后面还有活时丢掉这格继续(与材料断掉同口径)。
-     * 一场 = 单挑一只或整区十波,完全复用 challenge() 的 resolveRun:门票、战报、任务进度、稀有保底都同一套。
-     * 次数 = 0 表示不限场次:打多少都留在队头,直到收工或打不动;一次请求最多花 QUEUE_BATTLE_SETTLE_MS,
-     * 剩下的由下次读档接着打(前端在战斗队头存在时会快速对账,玩家看到的是连续的场次,不再按固定批数切)。
-     */
-    private int drainBattleQueue(Profile profile, long nowMs, int budget) {
-        return drainBattleQueue(profile, nowMs, budget, nowMs);
+    /** 显式开战/队列调序发生在 advance 之后，最新一场要随本次存档一起写回。 */
+    private int startBattleQueue(Profile profile, long nowMs) {
+        int before = profile.queueBattles;
+        drainBattleQueue(profile, nowMs, nowMs);
+        if (profile.queueBattles > before) saveCombat(profile);
+        return profile.queueBattles - before;
     }
 
-    private int drainBattleQueue(Profile profile, long nowMs, int budget, long nextAt) {
-        int runs = 0;
-        Integer applied = null;
-        String outfitKey = null;
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(HomesteadConst.QUEUE_BATTLE_SETTLE_MS);
-        while (budget > 0 && profile.player.getActionCode() == null && !profile.queue.isEmpty()) {
-            // 至少先打一场(哪怕这场就打满了预算),到点把余下的留给下一次读档
-            if (runs > 0 && System.nanoTime() >= deadline) break;
-            QueueJob job = profile.queue.get(0);
-            if (!job.battle()) break;
+    /**
+     * 队头首轮立即结算，之后按每轮战报的真实时长加一秒间隙续战。
+     * 游标从本次离线窗口内开始；每次只结算已到期的场次，读档和战报确认都不能快进。
+     * 返回交给后续工作的时刻。尚有战斗在等时，外层不再尝试同一队头。
+     */
+    private long drainBattleQueue(Profile profile, long until, long from) {
+        if (profile.battleBacklogAt != 0L) return from;
+        String outfitEntry = null;
+        while (queueIdle(profile) && !profile.queue.isEmpty() && profile.queue.getFirst().battle()) {
+            QueueJob job = profile.queue.getFirst();
+            long at = Math.max(from, job.nextAt() == null ? from + job.progress() : job.nextAt());
+            boolean finished = job.times() > 0 && job.remaining() == 0;
+            if (!finished && profile.campaign.vitals != null) {
+                at = Math.max(at, profile.campaign.vitals.reviveAt());
+            }
+            if (at > until) {
+                if (job.nextAt() == null) profile.queue.set(0, job.battleClock(at, null));
+                break;
+            }
             HomesteadDungeon.Region region = HomesteadDungeon.get(job.region());
             BattleDifficulty grade = job.difficulty() == null ? null : content.difficulties().stream()
                     .filter(one -> one.code().equals(job.difficulty())).findFirst().orElse(null);
             boolean broken = region == null || grade == null
                     || (job.monster() != null && (!region.contains(job.monster()) || region.deep() || region.boss().equals(job.monster())));
-            if (broken) {
-                // 内容改版后这条战斗已不成立:这格作废,接着看下一件
-                profile.queue.remove(0);
-                startQueueHead(profile, nextAt);
-                saveQueue(profile);
+            if (finished || broken) {
+                profile.queue.removeFirst();
+                from = at;
+                startQueueHead(profile, at);
                 continue;
             }
-            if (profile.serviceSlot.job() != null) break;
-            long max = maxCombatHp(profile);
-            profile.campaign.vitals = profile.campaign.vitals == null
-                    ? HomesteadVitals.full(max, nowMs) : profile.campaign.vitals.rest(max, nowMs);
-            if (profile.campaign.vitals.reviveAt() > 0) break;
             int fee = job.monster() == null ? region.entryFee() : 0;
             if (nz(profile.player.getCoins()) < fee) {
-                if (profile.queue.size() > 1) {
-                    profile.queue.remove(0);
-                    startQueueHead(profile, nextAt);
-                    saveQueue(profile);
-                    continue;
-                }
+                // 不吃掉排在后面的任务，也不把等钱的时长折算成以后补发的战斗。
+                profile.queue.set(0, job.battleClock(null, null));
                 break;
             }
-            // 同一格战斗只在开打前换一次配装(后续场次沿用);换格或换配装才再换
-            String key = region.code() + "|" + job.monster() + "|" + job.loadout();
-            if (!key.equals(outfitKey)) {
-                applied = prepareLoadout(profile, profile.player.getUserId(), job.loadout());
-                outfitKey = key;
+            if (profile.queueBattles == 0) profile.battleStartedNs = System.nanoTime();
+            long elapsedMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - profile.battleStartedNs);
+            if (profile.queueBattles >= HomesteadConst.QUEUE_BATTLE_RUNS_PER_SETTLE
+                    || elapsedMs >= HomesteadConst.QUEUE_BATTLE_SETTLE_MS) {
+                // 请求预算耗尽，保持精确的离线游标，下次读档接着补，不能按当前时间重新起算。
+                profile.queue.set(0, job.battleClock(at, null));
+                profile.battleBacklogAt = at;
+                break;
             }
+            Integer applied = null;
+            if (!job.entryId().equals(outfitEntry)) {
+                // 旧存档的配装可能已被清空，沿用当前穿戴，不能阻断整个读档。
+                var outfit = job.loadout() == null || job.loadout() <= 0 ? null : findLoadout(profile, job.loadout());
+                if (outfit != null && outfit.getPayload() != null && !outfit.getPayload().isBlank()) {
+                    applied = prepareLoadout(profile, profile.player.getUserId(), job.loadout());
+                }
+                outfitEntry = job.entryId();
+            }
+            profile.campaign.rest(maxCombatHp(profile), at);
             long seed = HomesteadEngine.mix64(profile.player.getUserId() ^ ((long) region.code().hashCode() << 32)
                     ^ profile.campaign.seq);
             profile.player.setCoins(nz(profile.player.getCoins()) - fee);
-            var report = resolveRun(profile, region, job.monster(), profile.campaign.seq, seed, nowMs, grade, applied);
-            applied = null;
-            runs++;
-            budget--;
+            var report = resolveRun(profile, region, job.monster(), profile.campaign.seq, seed, at, grade, applied);
+            profile.queueBattles++;
             QueueJob done = job.advanced(1);
-            // 次数 0 = 不限场次,打多少都留在队头;有次数的打满就出队
-            if (job.times() > 0 && job.remaining() <= 1) {
-                profile.queue.remove(0);
-                startQueueHead(profile, nextAt);
-            } else {
-                profile.queue.set(0, done);
+            profile.battle.put("entryId", job.entryId());
+            profile.battle.put("done", done.done());
+            // 单独一格打完即出队；有后续工作时，最后一轮也要走完再移交。
+            if (done.times() > 0 && done.remaining() == 0 && profile.queue.size() == 1) {
+                profile.queue.removeFirst();
+                break;
             }
-            saveQueue(profile);
-            // 战败就要休养,后面的活等复活后由下次读档接着做
-            if (!report.won()) break;
+            from = at + Math.max(0L, report.durationMs()) + 1_000L;
+            profile.queue.set(0, done.battleClock(from, null));
         }
-        return runs;
+        return from;
     }
 
     /**
@@ -9449,9 +9489,12 @@ public class HomesteadService {
         var loadout = combatLoadout(profile);
         var stats = loadout.stats();
         Map<String, Object> view = new LinkedHashMap<>(Map.of("hp", vitality.hp(), "maxHp", max, "reviveAt", vitality.reviveAt(),
-                "interval", loadout.weapon() == null ? 12 : loadout.weapon().interval, "critBp", stats.critBp(),
+                "interval", loadout.weapon() == null ? 12 : loadout.weapon().interval, "critBp", stats.previewCritBp(),
                 "stats", stats.view(),
                 "seq", campaign.seq, "readyAt", campaign.readyAt, "reports", campaign.reports, "bossKills", campaign.bossKills));
+        long maxMp = HomesteadDuel.playerMpMax(loadout);
+        view.put("maxMp", maxMp);
+        view.put("mp", campaign.lastMp == null ? maxMp : Math.min(maxMp, campaign.lastMp));
         view.put("rareBonusBp", stats.value(CombatStat.RARE_BONUS));
         var learned = learnedCraftBlueprints(profile);
         view.put("trailPatterns", HomesteadTrailBook.missingPatterns(profile.upgrades, learned.keySet()));
@@ -9510,6 +9553,9 @@ public class HomesteadService {
         }
         profile.trailChanged |= HomesteadTrailBook.battle(profile.upgrades, code, boss, tier, report.outcome());
         journal.vitals = journal.vitals.after(report.outcome().hp(), tier, at);
+        if (report.events() != null && !report.events().isEmpty()) {
+            journal.lastMp = report.events().getLast().mp();
+        }
         profile.combatBook.grant(report.casts(), content);
         if (profile.battleWaves != null && maxEvents > 0) {
             long groupMax = HomesteadDuel.groupMax(foes);
@@ -9625,12 +9671,14 @@ public class HomesteadService {
         }
         List<String> order = configuredSkills(profile);
         var conditions = order.stream().map(profile.combatBook::triggerOf).toList();
+        var loadout = combatLoadout(profile);
+        var stats = loadout.stats();
         List<Map<String, Object>> schools = new ArrayList<>();
         for (String school : HomesteadCombatBook.SCHOOLS) {
             int schoolLevel = profile.professions.levelOf(school);
             List<Map<String, Object>> skills = new ArrayList<>();
             for (BattleSkillDef def : content.battleSkillsOf(school)) {
-                skills.add(combatSkillRow(profile, def, books, order.indexOf(def.code())));
+                skills.add(combatSkillRow(profile, def, books, order.indexOf(def.code()), loadout.weapon(), stats));
             }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("school", school);
@@ -9644,7 +9692,7 @@ public class HomesteadService {
         }
         List<Map<String, Object>> passives = new ArrayList<>();
         for (BattleSkillDef def : content.passiveBattleSkills()) {
-            passives.add(combatSkillRow(profile, def, books, -1));
+            passives.add(combatSkillRow(profile, def, books, -1, loadout.weapon(), stats));
         }
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("maxLevel", content.battleMaxLevel());
@@ -9660,7 +9708,8 @@ public class HomesteadService {
 
     /** 技能行:解锁看对应维度的门槛,习得看技能书,等级/熟练度只对已学会的技能展示 */
     private Map<String, Object> combatSkillRow(Profile profile, BattleSkillDef def,
-                                               Map<String, Long> books, int slot) {
+                                               Map<String, Long> books, int slot, AttackType weapon,
+                                               HomesteadDuel.CombatStats stats) {
         boolean learned = profile.combatBook.learned(def.code());
         int level = profile.combatBook.levelOf(def.code());
         String book = HomesteadCombatBook.bookCode(def.code());
@@ -9679,6 +9728,17 @@ public class HomesteadService {
         view.put("xpToNext", !learned || level >= content.battleMaxLevel() ? 0
                 : content.battleXpForNextLevel(level));
         view.put("slot", slot);
+        if (def.affinity() != null) view.put("affinityActive", def.affinity() == weapon);
+        if (BattleSkillDef.TYPE_ATTACK.equals(def.type()) || BattleSkillDef.TYPE_DOT.equals(def.type())) {
+            int bonus = HomesteadDuel.skillDamageBp(weapon, stats, def);
+            view.put("effectivePowerBp", (long) def.scaledPower(level) * (10000 + bonus) / 10000);
+        } else if (BattleSkillDef.TYPE_RESTORE.equals(def.type())) {
+            view.put("effectivePowerBp", HomesteadDuel.restorePowerBp(weapon, def, level));
+        }
+        if (!def.effects().isEmpty()) {
+            view.put("effectMs", def.effects().stream()
+                    .map(effect -> HomesteadDuel.effectDurationMs(weapon, stats, def, effect)).toList());
+        }
         return view;
     }
 
@@ -9704,6 +9764,7 @@ public class HomesteadService {
         view.put("channel", def.channel());
         view.put("element", def.element());
         view.put("dotKind", def.dotKind());
+        if (def.affinity() != null) view.put("affinity", def.affinity());
         view.put("powerBp", def.powerBp());
 
         view.put("reqLevel", def.reqLevel());
@@ -9791,7 +9852,7 @@ public class HomesteadService {
     /**
      * 打一轮战斗:当场结算(不再占工作位、没有路程等待),入场费开打即扣,快照里带回本轮战报。
      * 区域一轮 = 十波(前九波 2~5 只小怪、第十波首领);副本是同一张图的精英版(门票与奖励更高);
-     * 单挑一只不收入场费。连续进本是前端一轮播完再发下一轮,血量与吃喝在轮间无缝衔接,死了要休养。
+     * 单挑一只不收入场费。手动挑战只打一轮，持续战斗走可离线补算的战斗队列。
      * 旧存档里在途的 DUNGEON 服务任务仍由 dungeonUnit 兼容结算。
      */
     @Transactional
@@ -9841,7 +9902,9 @@ public class HomesteadService {
             var report = resolveRun(profile, region, monster, expected, seed, at, grade, applied);
             // 打完把队头接着点亮,工作从半截进度续上
             startQueueHead(profile);
+            saveCombat(profile);
             saveQueue(profile);
+            playerMapper.updateProgress(profile.player);
             var result = snapshot(profile, settle);
             result.put("battleReport", report);
             return result;
@@ -9874,7 +9937,7 @@ public class HomesteadService {
         var openingAction = content.action(roster.getFirst().getFirst());
         // 开打前的随身快照:打完用差额倒推这一场真吃掉/喝掉的补给(干粮在收工统一扣、饮品开战即扣)
         var carryBefore = carrySnapshot(profile);
-        battleDrink(profile, userId, openingAction);
+        battleDrink(profile, userId, openingAction, at);
         // Each route uses one skill, one loadout and a single encounter timestamp.
         int powerBp = effectiveBonus(profile, openingAction, at).powerBp();
         List<String> blueprints = new ArrayList<>();
@@ -9883,8 +9946,8 @@ public class HomesteadService {
         for (List<String> group : roster) {
             int count = group.size();
             boolean lastWave = waves.size() + 1 == roster.size();
-            // 一窝怪的整体强度折算:2 只 100%、3 只 75%、4 只 60%(总血与总伤害 ≈ 单只的 2~2.4 倍)
-            int scaleBp = 10000 * 3 / (count + 1);
+            int scaleBp = monster != null ? 10_000 : HomesteadDungeon.groupScaleBp(region, waves.size(), count);
+            int attackBp = monster != null ? grade.atkBp() : HomesteadDungeon.groupAttackBp(region, waves.size(), grade.atkBp());
             long waveSeed = HomesteadEngine.mix64(seed + waves.size());
             // 九宫格站位由波次种子决定;首领波把首领固定在中宫,其余按种子洗牌
             int bossIndex = monster == null && lastWave ? group.indexOf(region.boss()) : -1;
@@ -9901,7 +9964,7 @@ public class HomesteadService {
                 power = Math.max(power, action.battle().power());
                 waveLevel = Math.max(waveLevel, action.level());
                 foes.add(new HomesteadDuel.Foe(action.battle(), finalBoss, monsterSlots(action.battle()), scaleBp,
-                        region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp()), slots[index], code));
+                        region.difficultyBp(grade.hpBp()), region.difficultyBp(attackBp), slots[index], code));
             }
             ActionDef lead = content.action(group.getFirst());
             var plan = battlePlan(profile, loadout, power);
@@ -10000,15 +10063,11 @@ public class HomesteadService {
                 coins, xp, professionXp, grade.code(), applied, consumed, blueprints);
         journal.record(report);
         journal.seq++;
-        saveTrail(profile);
         ActionDef active = content.action(profile.player.getActionCode());
         if (!won && active != null && active.battle() != null) {
             profile.player.setActionCode(null);
             profile.player.setActionProgressMs(0L);
         }
-        saveCampaign(profile);
-        saveBattle(profile);
-        playerMapper.updateProgress(profile.player);
         return report;
     }
 
@@ -10136,7 +10195,13 @@ public class HomesteadService {
                 row.put("foodOrder", job.foodOrder());
             }
             // 被「立即执行」挤下队的活保留已做的进度,轮回来时接着做
-            row.put("progressMs", job.progress());
+            row.put("progressMs", job.battle() ? 0L : job.progress());
+            long nextAt = nz(job.nextAt());
+            if (queueIndex == 0 && job.battle() && profile.campaign.vitals != null
+                    && (job.times() == 0 || job.remaining() > 0)) {
+                nextAt = Math.max(nextAt, profile.campaign.vitals.reviveAt());
+            }
+            row.put("nextAt", nextAt);
             // 服务任务(制造/强化/拆解/换物…):没有动作码,靠 kind+target 认身份,按 done/qty 显示件数
             ServiceJob service = job.service();
             if (service != null) {
@@ -11315,10 +11380,13 @@ public class HomesteadService {
      * 饮品按袋内格位选取，治疗食物在交战时按缺失生命单独消耗。
      */
     private void battleDrink(Profile profile, Long userId, ActionDef action) {
+        battleDrink(profile, userId, action, Instant.now().toEpochMilli());
+    }
+
+    private void battleDrink(Profile profile, Long userId, ActionDef action, long nowMs) {
         if (action.battle() == null || profile.carry.isEmpty()) {
             return;
         }
-        long nowMs = Instant.now().toEpochMilli();
         String skillKind = skillKind(action);
         boolean covered = profile.buffs.stream().anyMatch(buff -> buff.getExpireAt() != null
                 && toMillis(buff.getExpireAt()) > nowMs
@@ -11627,6 +11695,8 @@ public class HomesteadService {
         } else {
             Map<String, Object> battle = new LinkedHashMap<>();
             battle.put("power", def.battle().power());
+            battle.put("maxHp", HomesteadDuel.enemyMax(def.battle(), ActionDef.BATTLE_BOSS.equals(def.battle().kind())));
+            battle.put("intervalMs", HomesteadDuel.monsterIntervalMs(def.battle().move()));
             // 领阵敌人胜利掉落的基础数量范围，难度倍率在其后计算。
             battle.put("minLoot", 1);
             battle.put("maxLoot", 2);
@@ -12013,7 +12083,7 @@ public class HomesteadService {
             view.put("line", def.line());
             view.put("material", def.material());
             view.put("stats", def.stats());
-            view.put("twoHanded", HomesteadHands.twoHanded(def));
+            putWeaponRoute(view, def);
             view.put("set", def.set());
             view.put("name", def.name());
             view.put("nameEn", def.nameEn());
@@ -12053,7 +12123,7 @@ public class HomesteadService {
             view.put("school", def.school());
             view.put("line", def.line());
             view.put("stats", def.stats());
-            view.put("twoHanded", HomesteadHands.twoHanded(def));
+            putWeaponRoute(view, def);
             view.put("set", def.set());
             view.put("name", def.name());
             view.put("nameEn", def.nameEn());
@@ -12429,7 +12499,19 @@ public class HomesteadService {
         return def;
     }
 
-    /** 传承档位:四阶起吃上一档同部位打造装,低阶返回 0 表示这件蓝图不收传承料 */
+    private static void putWeaponRoute(Map<String, Object> view, EquipmentDef def) {
+        view.put("twoHanded", HomesteadHands.twoHanded(def));
+        if (def.attackType() != null) {
+            view.put("baseIntervalMs", HomesteadDuel.baseIntervalMs(def.attackType()));
+            view.put("basicPercent", def.attackType().damagePercent);
+        }
+        if (HomesteadArsenal.branch(def) != null) {
+            view.put("branch", HomesteadArsenal.branch(def));
+            view.put("previousGear", HomesteadArsenal.previous(def));
+        }
+    }
+
+    /** 旧式图样自四阶起消耗上一档同部位装备。分支另有自愿指定的前件。 */
     private int feedTier(EquipmentDef def) {
         if (def == null || !def.craftable()) {
             return 0;
@@ -12439,13 +12521,14 @@ public class HomesteadService {
     }
 
     private String feedRuleText(EquipmentDef def) {
+        if (HomesteadArsenal.branch(def) != null) return "请选择未穿戴、未锁定、无词缀且不在配装中的上一级装备";
         return "造这件装备要拿一件 T" + feedTier(def) + " 的同部位打造装当传承料(未锁定、没穿在身上、没词缀)";
     }
 
-    /** 这件实例能不能当 def 的传承料:同部位、正好低一档、可打造、无词缀、未锁未穿 */
+    /** 分支只允许沿图鉴的前件传承，可以跨档，但不得动用已保存的配装。 */
     private boolean feedEligible(Profile profile, EquipmentDef def, HomesteadGear row) {
         int want = feedTier(def);
-        if (want <= 0 || row == null || nzInt(row.getLocked()) > 0 || gearReserved(profile, row.getId())) {
+        if (row == null || nzInt(row.getLocked()) > 0 || gearReserved(profile, row.getId())) {
             return false;
         }
         if (row.getAffixes() != null && !row.getAffixes().isBlank()) {
@@ -12455,7 +12538,11 @@ public class HomesteadService {
         if (src == null || !src.craftable() || !def.slot().equals(src.slot())) {
             return false;
         }
-        if (HomesteadTier.of(src.requireLevel()) != want) {
+        if (HomesteadArsenal.branch(def) != null) {
+            return src.code().equals(HomesteadArsenal.previous(def)) && wornSlotOf(profile, row.getId()) == null
+                    && !mergeLoadoutIds(profile).contains(row.getId());
+        }
+        if (want <= 0 || HomesteadTier.of(src.requireLevel()) != want) {
             return false;
         }
         return wornSlotOf(profile, row.getId()) == null;
@@ -12476,9 +12563,8 @@ public class HomesteadService {
 
     /** 传承取件:先按玩家指定顺序(已被喂掉/状态变了的跳过),再从池子里自动挑;没有就 null */
     private HomesteadGear pickFeed(Profile profile, EquipmentDef def, ServiceJob job) {
-        if (feedTier(def) <= 0) {
-            return null;
-        }
+        boolean branch = HomesteadArsenal.branch(def) != null;
+        if (!branch && feedTier(def) <= 0) return null;
         Object raw = job.extra() == null ? null : job.extra().get("feedIds");
         if (raw instanceof List<?> list) {
             for (Object one : list) {
@@ -12489,6 +12575,7 @@ public class HomesteadService {
             }
             if (jobCraftSpec(job) != null) return null;
         }
+        if (branch) return null;
         List<HomesteadGear> pool = feedPool(profile, def);
         return pool.isEmpty() ? null : pool.getFirst();
     }

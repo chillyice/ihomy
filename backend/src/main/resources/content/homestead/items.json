@@ -5768,6 +5768,90 @@
       "sell_price": 0
     },
     {
+      "code": "BOOK_MELEE_NEEDLE",
+      "name": "穿心刺秘籍",
+      "name_en": "Heartseeker Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_CRESCENT",
+      "name": "弦月斩秘籍",
+      "name_en": "Crescent Sweep Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_MELEE_QUAKE",
+      "name": "崩山锤秘籍",
+      "name_en": "Mountain Breaker Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_WARD_RAMPART",
+      "name": "铁山靠秘籍",
+      "name_en": "Iron Rampart Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_HUNT_LONGBOW",
+      "name": "满弓逐日秘籍",
+      "name_en": "Sun Chaser Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_HUNT_VOLLEY",
+      "name": "连机弩秘籍",
+      "name_en": "Quick Trigger Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_HUNT_RICOCHET",
+      "name": "回风镖秘籍",
+      "name_en": "Windwheel Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_GOLD",
+      "name": "金芒贯阵秘籍",
+      "name_en": "Gilded Ray Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_BLOOM",
+      "name": "青藤汲露秘籍",
+      "name_en": "Dewvine Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_TIDE",
+      "name": "回澜引秘籍",
+      "name_en": "Returning Tide Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_FLARE",
+      "name": "赤焰连城秘籍",
+      "name_en": "Wildfire Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
+      "code": "BOOK_EXORCISE_ROCK",
+      "name": "厚土成垒秘籍",
+      "name_en": "Earthen Wall Manual",
+      "category": "BOOK",
+      "sell_price": 0
+    },
+    {
       "code": "CRUCIAN_PASTE",
       "name": "鲫鱼酱",
       "name_en": "Crucian Paste",

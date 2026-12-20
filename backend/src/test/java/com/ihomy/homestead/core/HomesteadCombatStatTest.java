@@ -25,7 +25,7 @@ class HomesteadCombatStatTest {
 
     @Test
     void catalogUnitsAndCapsAreConsistent() {
-        assertEquals(44, CombatStat.values().length, "属性目录 44 项");
+        assertEquals(47, CombatStat.values().length, "属性目录 47 项");
         Set<String> i18n = new HashSet<>();
         for (CombatStat stat : CombatStat.values()) {
             assertTrue(stat.weightPpm() > 0, stat + " 要有战力权重");

@@ -162,13 +162,16 @@
     <div class="hs-wrap" :data-pane="pane" :class="{ 'is-text': textMode }">
       <CurrentWork
         ref="workBar"
-        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork)"
+        v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork || recentBattle)"
         :recent="recentWork"
+        :campaign="workVitals"
+        :arena-clock="arenaClock"
         :gather-bonus-name="currentAction?.gatherBonus?.item ? itemName(currentAction.gatherBonus.item) : ''"
-        @dismiss="recentWork = null"
+        @dismiss="dismissSummary"
         @repeat="repeatWork"
         :loadout-name="villageActivity?.loadoutName"
         @enter="enterGame"
+        @battle="enterGame('DUNGEON')"
         v-bind="{
           busy,
           combat,
@@ -931,6 +934,7 @@
             @wild="openWild"
             v-model:tab="dungeonTab"
             :loadouts="loadoutRows"
+            @vitals="combatFrame = $event"
             :initial-target="pendingDuel"
             :initial-runs="pendingRuns"
             :initial-seq="pendingSeq"
@@ -946,6 +950,8 @@
               focusMap,
               arenaClock,
               runDungeon,
+              pendingBattle,
+              stopAction,
               queueDungeon,
               queueFull,
               actionMap,
@@ -1036,6 +1042,7 @@ import StarRoutes from './homestead/StarRoutes.vue'
 import BlueprintBook from './homestead/BlueprintBook.vue'
 import FieldKit from './homestead/FieldKit.vue'
 import CurrentWork from './homestead/CurrentWork.vue'
+import { useRecentBattle } from './homestead/currentWorkBattle'
 import { provideCharacter } from './homestead/characterProfile'
 import GearPane from './homestead/GearPane.vue'
 import CombatSkillBoard from './homestead/CombatSkillBoard.vue'
@@ -1466,7 +1473,7 @@ const queuePending = computed(() => {
   const rows = queueRows.value || []
   return rows[0]?.battle ? rows : rows.slice(1)
 })
-/** 工作条在没有挂机动作时可显示「待开打」的战斗队头 */
+/** 战斗在队头时，工作栏也保留场次和停止入口。 */
 const pendingBattle = computed(() => (queueRows.value?.[0]?.battle && !currentAction.value ? queueRows.value[0] : null))
 const heldTallies = computed(() => bagGroups.value.flatMap((group) => group.rows).filter((item) => item.serviceSkill === 'CONVERT'))
 const tradeGear = computed(() => craftRows.value.filter((row) => row.craftSkill === activeSkill.value))
@@ -1526,11 +1533,24 @@ function openDiscoveryJob(job, runs = 0) {
 const workBar = ref(null)
 // 最后一件入库时不卸载整条工作栏。只在主动收起或切换页面后让出空间。
 const recentWork = ref(null)
+const { recentBattle, dismissBattle } = useRecentBattle(campaign, pendingBattle)
+const combatFrame = ref(null)
+const workVitals = computed(() =>
+  recentBattle.value && combatFrame.value && combatFrame.value.id === battle.value?.id ? combatFrame.value : recentBattle.value,
+)
+function dismissSummary() {
+  recentWork.value = null
+  dismissBattle()
+}
 watch(
   [villageActivity, () => queueRows.value[0]],
   ([active, head]) => {
+    if (head?.battle) {
+      recentWork.value = null
+      return
+    }
     if (!active && !head) return
-    const canRepeat = currentAction.value && !head?.foodOrder && !head?.battle && !head?.service
+    const canRepeat = currentAction.value && !head?.foodOrder && !head?.service
     recentWork.value = {
       name: active?.name || head?.name,
       skill: active?.skill,
@@ -1855,8 +1875,13 @@ function navigate(code, keepTrace = false) {
     pane.value = 'WORK'
   } else pane.value = code
 }
-/** 「进入游戏」:落到正在工作的功能页,空闲时进工作页 */
-function enterGame() {
+/** 点血蓝条直接回战斗，点工作名仍回当前工作。 */
+function enterGame(target) {
+  if (target === 'DUNGEON' || pendingBattle.value) {
+    navigate('DUNGEON')
+    dungeonTab.value = 'FIELD'
+    return
+  }
   if (currentAction.value) {
     openWorkAction(currentAction.value.skill, currentAction.value.code)
     return

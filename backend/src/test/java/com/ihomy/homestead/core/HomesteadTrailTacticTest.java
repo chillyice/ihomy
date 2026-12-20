@@ -21,8 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class HomesteadTrailTacticTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
     private static final Loadout GEAR = new Loadout(null, CombatStat.zeros(), HomesteadProfessions.fresh());
-    private static final Foe RABBIT = new Foe(CONTENT.action("HUNT_RABBIT").battle(), false, List.of(),
-            10_000, 20_000, 10_000, 0);
+    private static final Foe TARGET = HomesteadCombatFixtures.slowTarget(0, "TRAINING");
     private static final Foe BOSS = new Foe(CONTENT.action("EXORCISE_BOSS_4").battle(), false);
 
     private static SkillSlot slot(String skill) {
@@ -51,8 +50,8 @@ class HomesteadTrailTacticTest {
     @Test
     void woodRecoversOnlyFirstMissWithoutAdvancingTheRandomSequence() {
         var tactic = new Tactic("WOOD");
-        var normal = events(basic(RABBIT, 1, null), 0, "BASIC");
-        var report = basic(RABBIT, 1, tactic);
+        var normal = events(basic(TARGET, 1, null), 0, "BASIC");
+        var report = basic(TARGET, 1, tactic);
         var attacks = events(report, 0, "BASIC");
         assertEquals(0, normal.get(0).value());
         assertEquals(0, normal.get(1).value());
@@ -66,8 +65,8 @@ class HomesteadTrailTacticTest {
     @Test
     void fishingWaitsForANoncriticalHitAndUsesActualRemainingHp() {
         var tactic = new Tactic("FISHING");
-        var normal = events(basic(RABBIT, 0, null), 0, "BASIC");
-        var report = basic(RABBIT, 0, tactic);
+        var normal = events(basic(TARGET, 0, null), 0, "BASIC");
+        var report = basic(TARGET, 0, tactic);
         var attacks = events(report, 0, "BASIC");
         assertTrue(tactic.triggered());
         assertEquals(normal.getFirst().value(), attacks.getFirst().value(), "第一下自然暴击不消耗共鸣");
@@ -76,7 +75,7 @@ class HomesteadTrailTacticTest {
         assertEquals(second + (second + 1) / 2, attacks.get(1).value());
         assertEquals(normal.get(2).value(), attacks.get(2).value());
         assertTrue(report.outcome().crits() >= 2);
-        assertEquals(RABBIT.maxHp(), report.outcome().damage());
+        assertEquals(TARGET.maxHp(), report.outcome().damage());
         verifyBasicLog(report);
     }
 
@@ -86,9 +85,9 @@ class HomesteadTrailTacticTest {
                 .filter(s -> "MON_HEAVY".equals(s.code())).findFirst().orElseThrow(), 1);
         for (boolean skill : List.of(false, true)) {
             var plan = new BattlePlan(SkillBook.EMPTY, skill ? List.of(heavy) : List.of(), 0, 100);
-            var normal = HomesteadDuel.duel(List.of(RABBIT), GEAR, 0, 1, 500, 500, missing -> 0, plan, 72);
+            var normal = HomesteadDuel.duel(List.of(TARGET), GEAR, 0, 1, 500, 500, missing -> 0, plan, 72);
             var tactic = new Tactic("STONE");
-            var report = HomesteadDuel.duel(List.of(RABBIT), GEAR, 0, 1, 500, 500, missing -> 0, plan, 72, tactic);
+            var report = HomesteadDuel.duel(List.of(TARGET), GEAR, 0, 1, 500, 500, missing -> 0, plan, 72, tactic);
             var received = normal.events().stream().filter(e -> e.actor() == 1 && e.value() > 0
                     && ("BASIC".equals(e.kind()) || "SKILL".equals(e.kind()))).toList();
             assertTrue(tactic.triggered());
@@ -106,7 +105,7 @@ class HomesteadTrailTacticTest {
     void ranchRecoversAtFortyPercentBeforeFoodAndCannotRevive() {
         var missingAtMeal = new AtomicLong();
         var tactic = new Tactic("RANCH");
-        var report = HomesteadDuel.duel(List.of(RABBIT), GEAR, 0, 1, 100, 44, missing -> {
+        var report = HomesteadDuel.duel(List.of(TARGET), GEAR, 0, 1, 100, 44, missing -> {
             missingAtMeal.compareAndSet(0, missing);
             return 1;
         }, BattlePlan.NONE, 72, tactic);
@@ -119,7 +118,7 @@ class HomesteadTrailTacticTest {
         assertEquals(56, events(report, 0, "EAT").getFirst().hp());
         assertEquals(2, report.outcome().meals());
         var lethal = new Tactic("RANCH");
-        var loss = HomesteadDuel.duel(List.of(RABBIT), GEAR, 0, 1, 100, 4, missing -> 100, BattlePlan.NONE, 72, lethal);
+        var loss = HomesteadDuel.duel(List.of(TARGET), GEAR, 0, 1, 100, 4, missing -> 100, BattlePlan.NONE, 72, lethal);
         assertFalse(lethal.triggered());
         assertEquals(0, loss.outcome().hp());
         assertEquals(0, loss.outcome().meals());
@@ -132,14 +131,14 @@ class HomesteadTrailTacticTest {
         var gear = new Loadout(null, stats, HomesteadProfessions.fresh());
         var book = new SkillBook(List.of(slot("COMMON_STRIKE")));
         var tactic = new Tactic("FORAGE");
-        var report = HomesteadDuel.duel(List.of(RABBIT), gear, 0, 1, 500, 500, missing -> 0,
+        var report = HomesteadDuel.duel(List.of(TARGET), gear, 0, 1, 500, 500, missing -> 0,
                 new BattlePlan(book, List.of(), 20, 0), 72, tactic);
         assertTrue(tactic.triggered());
         var casts = events(report, 0, "CAST");
         assertEquals(16, casts.getFirst().mp(), "10 点降低为 9 点，返还 5 点");
         assertEquals(11, casts.get(1).mp(), "第二次回满后扣 9 点，不再返还");
         var shortfall = new Tactic("FORAGE");
-        var plain = HomesteadDuel.duel(List.of(RABBIT), gear, 0, 1, 500, 500, missing -> 0,
+        var plain = HomesteadDuel.duel(List.of(TARGET), gear, 0, 1, 500, 500, missing -> 0,
                 new BattlePlan(book, List.of(), 8, 0), 72, shortfall);
         assertFalse(shortfall.triggered());
         assertTrue(plain.casts().isEmpty());
@@ -155,7 +154,7 @@ class HomesteadTrailTacticTest {
         long direct = normal.stream().filter(e -> e.value() > 0).findFirst().orElseThrow().value();
         assertEquals(direct + direct / 2, strikes.stream().filter(e -> e.value() > 0).findFirst().orElseThrow().value());
         var sweep = new BattlePlan(new SkillBook(List.of(slot("WARD_SWEEP"))), List.of(), 100, 0);
-        var roster = List.of(RABBIT, BOSS, new Foe(BOSS.def(), true, List.of(), 10_000, 10_000, 10_000, 8));
+        var roster = List.of(TARGET, BOSS, new Foe(BOSS.def(), true, List.of(), 10_000, 10_000, 10_000, 8));
         var base = HomesteadDuel.duel(roster, GEAR, 0, 0, 500, 500, missing -> 0, sweep, 72);
         var boosted = HomesteadDuel.duel(roster, GEAR, 0, 0, 500, 500, missing -> 0, sweep, 72, new Tactic("FARM"));
         var before = events(base, 0, "SKILL").getFirst().hits();
@@ -173,7 +172,7 @@ class HomesteadTrailTacticTest {
         var stats = CombatStat.zeros();
         stats[CombatStat.ATK.ordinal()] = 5000;
         var fast = new Loadout(null, stats, HomesteadProfessions.fresh());
-        var wave = List.of(RABBIT);
+        var wave = List.of(TARGET);
         var plain = HomesteadDuel.duel(wave, fast, 0, 0, 500, 500, missing -> 0, BattlePlan.NONE, 72);
         for (String skill : List.of("WOOD", "STONE", "RANCH", "FORAGE", "FISHING", "FARM")) {
             var tactic = new Tactic(skill);
@@ -184,6 +183,6 @@ class HomesteadTrailTacticTest {
         var silent = HomesteadDuel.duel(wave, GEAR, 0, 1, 500, 500, missing -> 0, BattlePlan.NONE, 0, offline);
         assertTrue(offline.triggered());
         assertTrue(silent.events().isEmpty());
-        assertEquals(basic(RABBIT, 1, new Tactic("WOOD")).outcome(), silent.outcome());
+        assertEquals(basic(TARGET, 1, new Tactic("WOOD")).outcome(), silent.outcome());
     }
 }

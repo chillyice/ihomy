@@ -1,7 +1,17 @@
 <template>
-  <header class="hs-now current-work" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': !currentAction && !serviceJob }">
+  <header class="hs-now current-work" :class="{ 'is-warn': currentMaterialsOut, 'is-idle': finished }">
     <div class="hs-now-top">
       <button
+        v-if="battleSummary"
+        type="button"
+        class="receipt-slot"
+        :aria-label="t('games.homestead.battle.tabs.field')"
+        @click="$emit('battle')"
+      >
+        <StatIcon code="ATK" :size="34" />
+      </button>
+      <button
+        v-else
         type="button"
         class="receipt-slot"
         :disabled="!workTotals.length"
@@ -20,29 +30,20 @@
         <i v-else-if="workTotals.length" aria-hidden="true"></i>
       </button>
       <div class="hs-now-main">
-        <button
-          type="button"
-          class="hs-now-text"
-          :disabled="finished && !workTotals.length"
-          @click="finished ? (showGains = true) : $emit('enter')"
-        >
+        <button type="button" class="hs-now-text" :disabled="finished && !battleSummary && !workTotals.length" @click="openSummary">
           <b class="hs-now-title">
             <template v-if="currentAction">{{ $t('games.homestead.working', { name: pickName(currentAction, locale) }) }}</template>
             <template v-else-if="serviceJob">{{ serviceKindText(serviceJob.kind) }} · {{ serviceTargetName }}</template>
-            <template v-else-if="pendingBattle">{{ $t('games.homestead.queue.pendingBattle', { name: pendingBattle.name }) }}</template>
+            <template v-else-if="battleSummary">{{ pendingBattle?.name || $t('games.homestead.tabDungeon') }}</template>
             <template v-else>{{ $t('games.homestead.queue.finishedName', { name: recent?.name }) }}</template>
           </b>
-          <span v-if="finished && workTotals.length" class="hs-now-sub"
+          <span v-if="battleSummary" class="hs-now-sub" :title="status.progress">{{ status.progress }}</span>
+          <span v-else-if="finished && workTotals.length" class="hs-now-sub"
             >{{ $t('games.homestead.queue.viewGains', { n: workTotals.length }) }} ↗</span
           >
           <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
           <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
             [currentCostText, currentRunsText, loadoutName].filter(Boolean).join(' · ')
-          }}</span>
-          <span v-else-if="pendingBattle" class="hs-now-sub">{{
-            pendingBattle.times
-              ? $t('games.homestead.queue.battleProgress', { done: pendingBattle.done, n: pendingBattle.times })
-              : $t('games.homestead.queue.endless')
           }}</span>
         </button>
         <div class="hs-now-meta">
@@ -51,8 +52,9 @@
             v-if="currentAction"
             v-bind="{ currentAction, currentSkillKind, bonus, buffs, bonusProviderNames, preview, gatherBonusName }"
           />
+          <span v-if="battleSummary && status.wait" class="hs-now-sub" :title="status.wait">{{ status.wait }}</span>
           <button
-            v-if="(finished || serviceJob?.kind === 'TRADE') && workTotals.length"
+            v-else-if="!battleSummary && (finished || serviceJob?.kind === 'TRADE') && workTotals.length"
             type="button"
             class="receipt-summary"
             @click="showGains = true"
@@ -63,9 +65,10 @@
             </span>
             <span v-if="workTotals.length > 3">+{{ workTotals.length - 3 }}</span>
           </button>
-          <span v-else-if="finished || !currentAction" class="receipt-placeholder">
+          <span v-else-if="!battleSummary && !currentAction" class="receipt-placeholder">
             {{ finished ? $t('games.homestead.idle') : loadoutName || currentYieldText }}
           </span>
+          <CombatVitals v-if="campaign?.maxHp > 0" :campaign="campaign" :now="arenaClock" @click="$emit('battle')" />
         </div>
       </div>
       <div class="hs-now-controls">
@@ -94,7 +97,7 @@
           <span v-if="queueBlocked" aria-hidden="true">! </span
           >{{ $t('games.homestead.queue.short', { n: queueRows.length, max: queueSlots }) }}
         </button>
-        <el-button v-if="currentAction || serviceJob" size="small" round :disabled="busy" @click="stopAction">
+        <el-button v-if="currentAction || serviceJob || pendingBattle" size="small" round :disabled="busy" @click="stopAction">
           {{ $t('games.homestead.stop') }}
         </el-button>
         <template v-if="finished">
@@ -139,6 +142,9 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { homesteadApi } from '@/api'
 import WorkIllustration from './WorkIllustration.vue'
+import CombatVitals from './CombatVitals.vue'
+import { battleStatus } from './currentWorkBattle'
+import StatIcon from './StatIcon.vue'
 import WorkBonuses from './WorkBonuses.vue'
 import WorkProgress from './WorkProgress.vue'
 import ActionDialog from './ActionDialog.vue'
@@ -146,7 +152,7 @@ import MaterialIcon from './MaterialIcon.vue'
 import QueueDialog from './QueueDialog.vue'
 import { skillArt } from './skillArt.js'
 
-defineEmits(['enter', 'repeat', 'dismiss'])
+const emit = defineEmits(['enter', 'battle', 'repeat', 'dismiss'])
 const props = defineProps({
   busy: null,
   combat: null,
@@ -170,6 +176,8 @@ const props = defineProps({
   locale: null,
   pickName: null,
   pendingBattle: null,
+  campaign: Object,
+  arenaClock: Number,
   currentTimer: Object,
   loadoutName: String,
   queueRows: Array,
@@ -198,8 +206,15 @@ const details = ref(false)
 const queueBlocked = computed(() => props.queueRows?.slice(0, -1).some((row) => !row.times))
 const serviceRuns = computed(() => props.serviceRunRows?.runs || [])
 const serviceKind = computed(() => props.serviceRunRows?.kind)
-const finished = computed(() => !props.currentAction && !props.serviceJob && !props.queueRows?.length)
+const finished = computed(() => !props.currentAction && !props.serviceJob && !props.pendingBattle && !props.queueRows?.length)
+const battleSummary = computed(() => !!props.pendingBattle || (finished.value && !!props.campaign && !props.recent))
+const status = computed(() => battleStatus(props.pendingBattle, props.campaign, props.arenaClock, t))
 const showGains = ref(false)
+function openSummary() {
+  if (battleSummary.value) emit('battle')
+  else if (finished.value) showGains.value = true
+  else emit('enter')
+}
 const amount = (row) => (row.money ? '+' : '×') + row.qty.toLocaleString()
 const freshText = computed(() => props.workGains.map((g) => g.name + ' ' + amount(g)).join(' · '))
 const receiptTitle = computed(() => freshText.value || (props.workTotals.length ? t('games.homestead.queue.onlineGains') : ''))

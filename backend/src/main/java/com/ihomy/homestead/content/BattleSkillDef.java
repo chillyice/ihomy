@@ -41,7 +41,8 @@ public record BattleSkillDef(
         @JsonProperty("dot_kind") String dotKind,
         @JsonProperty("shape") String shape,
         @JsonProperty("channel") String channel,
-        @JsonProperty("element") String element) {
+        @JsonProperty("element") String element,
+        @JsonProperty("affinity") AttackType affinity) {
 
     public static final String TARGET_SINGLE = "SINGLE";
     public static final String TARGET_ALL = "ALL";

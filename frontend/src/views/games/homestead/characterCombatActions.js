@@ -46,6 +46,22 @@ export const combatActions = {
     support: [-29, 11, 15, -12],
     supportElbow: [-62, -42, -31, -42],
   },
+  BLUNT: {
+    // 单手锤先提肘，再伸臂落锤。副手留在身前，可以独立持盾。
+    rest: { arm: -3, elbow: -46, implement: 6, supportElbow: -36 },
+    torso: [-8, 11, 14, 2],
+    neck: [6, -7, -5, 0],
+    weightX: [-6, 12, 14, 3],
+    weightY: [-5, 3, 8, 1],
+    frontLeg: [4, -7, -8, 0],
+    backLeg: [-3, 6, 7, 0],
+    arm: [-46, -47, -11, 3],
+    elbow: [-75, -24, -23, -58],
+    wrist: [-12, 12, 19, -3],
+    implement: [-46, 46, 89, 25],
+    support: [-24, -6, -2, -15],
+    supportElbow: [-65, -44, -30, -36],
+  },
   BASH: {
     rest: { arm: -9, elbow: -39, supportElbow: -35 },
     torso: [-6, 13, 11, -4],
@@ -153,6 +169,60 @@ export const combatActions = {
     support: [-31, -18, -14, -13],
     supportElbow: [-58, -29, -24, -40],
   },
+}
+
+// 双手兵器的握点沿图集中倾斜 45° 的柄排列。主手走预设轨迹，副手由骨架反解到靠近柄尾的位置。
+const heavySwing = {
+  rest: { handX: 275, handY: 292, implement: 11 },
+  handX: [261, 319, 301, 280],
+  handY: [219, 276, 333, 306],
+  implement: [-40, 43, 82, 40],
+  torso: [-8, 10, 12, 1],
+  neck: [5, -7, -4, 1],
+  weightX: [-6, 13, 17, 3],
+  weightY: [-3, 5, 9, 2],
+  frontLeg: [4, -7, -9, 0],
+  backLeg: [-4, 7, 8, 0],
+  supportGrip: [-57, 57],
+}
+const greatsword = {
+  ...heavySwing,
+  rest: { handX: 259, handY: 287, implement: 22 },
+  handX: [248, 300, 287, 255],
+  handY: [222, 275, 300, 290],
+  implement: [-31, 45, 93, 46],
+  supportGrip: [-34, 34],
+}
+const lance = {
+  ...combatActions.THRUST,
+  rest: { handX: 287, handY: 292, implement: 33 },
+  handX: [255, 342, 325, 280],
+  handY: [284, 269, 283, 300],
+  implement: [40, 44, 49, 39],
+  gripOffset: undefined,
+  supportGrip: [-62, 62],
+}
+const staff = {
+  rest: { handX: 273, handY: 284, implement: 8 },
+  handX: [266, 311, 300, 281],
+  handY: [253, 261, 280, 288],
+  implement: [-10, 34, 44, 15],
+  torso: [-6, 7, 8, 2],
+  weightX: [-4, 8, 6, 1],
+  neck: [3, -5, -6, -1],
+  supportGrip: [-55, 55],
+}
+
+export function armedGesture(code, clip) {
+  if (!code?.startsWith('AR_') || !clip) return clip
+  if (code.startsWith('AR_MAUL_') && clip === combatActions.BLUNT) return heavySwing
+  if (code.startsWith('AR_GREATSWORD_') && clip === combatActions.SLASH) return greatsword
+  if (code.startsWith('AR_LANCE_') && clip === combatActions.THRUST) return lance
+  if (code.startsWith('AR_STAFF_')) {
+    if (clip === combatReactions.SPELL) return staffSpell
+    if (clip === combatActions[code.split('_')[2]]) return staff
+  }
+  return clip
 }
 
 // 反应也沿用整副骨架。动作结束后保持原装备，但不播放攻击专属的释放特效。
@@ -310,6 +380,8 @@ export const combatReactions = {
     end: { torso: 18, neck: 15, weightX: 6, weightY: 10, backLeg: 3, arm: 18, elbow: -9, support: -12, supportElbow: -15, implement: 63 },
   }),
 }
+
+const staffSpell = gesture(combatReactions.SPELL.timing, staff)
 
 // 战斗反应按身体左右侧编排。主动作手改为近侧手时，骨架交换通道，
 // 反向对调一次可让手势继续落在胸前、额侧或迎向敌人的一侧。

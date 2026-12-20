@@ -30,4 +30,7 @@ public class HomesteadBattleQueueDTO {
     @Min(value = 0, message = "战斗次数不能是负数")
     @Max(value = 999, message = "一次最多排 999 场")
     private Integer times;
+
+    /** 立即开战时保留当前任务及进度，默认排至队尾。 */
+    private boolean immediate;
 }

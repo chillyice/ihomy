@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { combatActions, idleEquipped, idleGesture, workActions, workImpactPoints } from './characterActions'
 import { actionFrames, arms, stageGrip } from './characterRig'
+import { armedGesture } from './characterCombatActions'
 
 // Evaluate the actual keyframe transforms in their SVG nesting order.
 function turn([x, y], pivot, angle, scale = 1) {
@@ -32,6 +33,10 @@ it.each([
   ['axe', workActions.WOOD],
   ['pickaxe', workActions.STONE],
   ['spear', combatActions.THRUST],
+  ['maul', armedGesture('AR_MAUL_50', combatActions.BLUNT)],
+  ['greatsword', armedGesture('AR_GREATSWORD_75', combatActions.SLASH)],
+  ['lance', armedGesture('AR_LANCE_25', combatActions.THRUST)],
+  ['staff', armedGesture('AR_STAFF_FIRE_100', combatActions.FIRE)],
 ])('keeps the supporting palm on the %s shaft through wind-up, contact and recovery', (_, clip) => {
   expect(clip.supportGrip).toHaveLength(2)
   for (const { transforms } of actionFrames(clip, false, true)) {

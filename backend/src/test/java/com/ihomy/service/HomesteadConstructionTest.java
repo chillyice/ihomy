@@ -817,6 +817,110 @@ class HomesteadConstructionTest {
         verify(gears).insert(argThat((HomesteadGear row) -> bracer.code().equals(row.getGearCode())));
     }
 
+    private void readyForWeapons(HomesteadGear... weapons) {
+        var smith = new HomesteadSkill();
+        smith.setSkillCode("SMITH");
+        smith.setLevel(50);
+        var craft = new HomesteadSkill();
+        craft.setSkillCode("CRAFT");
+        craft.setLevel(50);
+        when(skills.selectList(any())).thenReturn(List.of(smith, craft));
+        player.setGearCraftTier(5);
+        when(gears.selectList(any())).thenReturn(List.of(weapons));
+    }
+
+    private List<HomesteadWear> emptyHands() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HomesteadWear.class);
+        var main = new HomesteadWear();
+        main.setSlotCode("WEAPON");
+        var off = new HomesteadWear();
+        off.setSlotCode("OFF_HAND");
+        when(wear.selectList(any())).thenReturn(List.of(main, off));
+        return List.of(main, off);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"APPRENTICE_BOW,BOW", "AR_BOW_AIM_25,BOW", "AR_BOW_VOLLEY_25,BOW", "AR_MAUL_25,BLUNT",
+            "AR_STAFF_WOOD_25,WOOD", "AR_STAFF_FIRE_25,FIRE", "AR_STAFF_METAL_25,METAL",
+            "AR_STAFF_WATER_25,WATER", "AR_STAFF_EARTH_25,EARTH"})
+    void twoHandedRoutesAndShieldsAreExclusiveInBothEquipOrders(String weapon, String attack) {
+        var hands = emptyHands();
+        readyForWeapons(piece(1L, "APPRENTICE_CROSSBOW", "COMMON", 0), piece(2L, "APPRENTICE_BASH", "COMMON", 0),
+                piece(3L, weapon, "COMMON", 0));
+
+        assertEquals("CROSSBOW", service.wear(USER, 1L, "MAIN_HAND", 1L, null, null).get("attackType"));
+        service.wear(USER, 1L, "OFF_HAND", 2L, null, null);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "WEAPON", 3L, null, null));
+        assertEquals(1L, hands.getFirst().getGearId());
+        assertEquals(2L, hands.getLast().getGearId());
+        service.wear(USER, 1L, "OFF_HAND", null, null, null);
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "OFF_HAND", 3L, null, null));
+        assertEquals(attack, service.wear(USER, 1L, "WEAPON", 3L, null, null).get("attackType"));
+        assertThrows(com.ihomy.common.BizException.class, () -> service.wear(USER, 1L, "OFF_HAND", 2L, null, null));
+        assertEquals(3L, hands.getFirst().getGearId());
+        assertNull(hands.getLast().getGearId());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"AR_CROSSBOW_RAPID_25,CROSSBOW", "AR_CROSSBOW_CRIT_25,CROSSBOW", "AR_HAMMER_25,BLUNT"})
+    void oneHandedBranchesKeepTheShieldUsable(String weapon, String attack) {
+        var hands = emptyHands();
+        readyForWeapons(piece(1L, weapon, "COMMON", 0), piece(2L, "APPRENTICE_BASH", "COMMON", 0));
+        service.wear(USER, 1L, "WEAPON", 1L, null, null);
+        service.wear(USER, 1L, "OFF_HAND", 2L, null, null);
+        assertEquals("BASH", service.selectHand(USER, 1L, "OFF_HAND", null).get("attackType"));
+        assertEquals(attack, service.selectHand(USER, 1L, "WEAPON", null).get("attackType"));
+        assertEquals(1L, hands.getFirst().getGearId());
+        assertEquals(2L, hands.getLast().getGearId());
+    }
+
+    private HomesteadGear readyForAimBow() {
+        var chosen = piece(1L, "AR_BOW_AIM_25", "FINE", 20);
+        readyForWeapons(chosen, piece(2L, "AR_BOW_AIM_25", "COMMON", 0), piece(3L, "AR_BOW_VOLLEY_25", "FINE", 20));
+        stock(content.gear("AR_BOW_AIM_50").craft().materials());
+        return chosen;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aimBowSkipsAnEquipmentTierButOnlyInheritsAnExplicitlySelectedPredecessor(boolean inherit) {
+        readyForAimBow();
+        service.craftGear(USER, 1L, "AR_BOW_AIM_50", false, 1, inherit ? List.of(1L) : null, false, null);
+        var receipt = completedReceipt(finishServiceJob());
+        assertEquals(1, receipt.done());
+        assertFalse(receipt.stopped());
+        verify(gears, times(inherit ? 1 : 0)).deleteById(1L);
+        verify(gears, never()).deleteById(2L);
+        verify(gears, never()).deleteById(3L);
+        verify(gears).insert(argThat((HomesteadGear row) -> "AR_BOW_AIM_50".equals(row.getGearCode())
+                && (inherit ? "FINE" : "COMMON").equals(row.getQuality())));
+        verify(gears).updateById(argThat((HomesteadGear row) -> "AR_BOW_AIM_50".equals(row.getGearCode())
+                && row.getEnhance() != null && row.getEnhance() == (inherit ? 14 : 0)));
+    }
+
+    @Test
+    void aimBowRejectsOtherBranchesAndRechecksLocksWithoutReplacingTheChosenPiece() {
+        var chosen = readyForAimBow();
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "AR_BOW_AIM_50", false, 1, List.of(3L), false, null));
+        chosen.setLocked(1);
+        assertThrows(com.ihomy.common.BizException.class,
+                () -> service.craftGear(USER, 1L, "AR_BOW_AIM_50", false, 1, List.of(1L), false, null));
+        chosen.setLocked(0);
+        service.craftGear(USER, 1L, "AR_BOW_AIM_50", false, 1, List.of(1L), false, null);
+        chosen.setLocked(1);
+        long coins = player.getCoins();
+        var receipt = completedReceipt(finishServiceJob());
+        assertTrue(receipt.stopped());
+        assertEquals("FEED", receipt.reason());
+        assertEquals(0, receipt.done());
+        assertEquals(coins, player.getCoins());
+        verify(gears, never()).deleteById(1L);
+        verify(gears, never()).deleteById(2L);
+        verify(gears, never()).deleteById(3L);
+        verify(gears, never()).insert(any(HomesteadGear.class));
+    }
+
     @Test
     void heritageFeedKeepsTheChosenPieceAtSeventyPercentEnhanceAndQuality() {
         readyForHerbHat();

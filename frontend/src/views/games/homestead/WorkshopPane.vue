@@ -92,6 +92,18 @@
             @select="pickCraft($event.key)"
           />
         </section>
+        <nav v-if="gearFilters.length" class="weapon-filters" :aria-label="t('games.homestead.arsenal.filter')">
+          <button
+            v-for="key in ['all', ...gearFilters]"
+            :key="key"
+            class="hs-mini"
+            type="button"
+            :aria-pressed="key === gearFilter"
+            @click="gearFilter = key"
+          >
+            {{ t('games.homestead.' + (['armor', 'all'].includes(key) ? 'arsenal.' : 'attackTypes.') + key) }}
+          </button>
+        </nav>
         <section v-for="group in gearGroups" :key="group.key" class="hs-bench-group gear-section">
           <h3 class="hs-sub">{{ group.label }} · {{ group.rows.length }}</h3>
           <ItemTiles :rows="group.rows" :selected="craftOpen ? entry?.key : ''" :label="group.label" @select="pickCraft($event.key)" />
@@ -140,6 +152,22 @@
             </button>
           </div>
           <p v-if="replacing">{{ $t('games.homestead.remake.replaceHint', { tier: entry.row.tier }) }}</p>
+          <WeaponStyle v-if="!entry.tool" :row="entry.row" />
+          <nav v-if="routeEntries.length > 1" class="weapon-route" :aria-label="t('games.homestead.arsenal.routes')">
+            <button
+              type="button"
+              v-for="step in routeEntries"
+              :key="step.code"
+              :aria-current="step.code === entry.code ? 'step' : null"
+              :disabled="busy || step.code === entry.code"
+              @click="pickCraft(step.key)"
+              :title="step.name"
+            >
+              <GearIcon :code="step.code" :fallback="step.icon" />
+              <span>{{ step.name.split(' · ')[0] }}</span
+              ><small>{{ t('games.homestead.workCard.level', { n: step.row.requireLevel }) }}</small>
+            </button>
+          </nav>
           <section v-if="productAttrs || entry.row.nextEffect || entry.row.effectText || productPower || toolAuxiliary" class="bench-attrs">
             <div class="attr-label">
               <b>{{ $t('games.homestead.workCard.stats') }}</b>
@@ -245,6 +273,15 @@
             {{ entry.row.feedNeed }}
           </p>
           <p v-if="entry.row.pending" role="status">{{ entry.row.pending }}</p>
+          <label v-if="!entry.tool && entry.row.inheritFrom?.length" class="bench-count">
+            {{ t('games.homestead.arsenal.inherit') }}
+            <select v-model="feedId" :disabled="busy || !!confirmation">
+              <option :value="null">{{ t('games.homestead.arsenal.fresh') }}</option>
+              <option v-for="gear in entry.row.inheritFrom" :key="gear.id" :value="gear.id">
+                {{ gear.name }} +{{ gear.enhance }} · {{ gear.qualityText }} #{{ gear.id }}
+              </option>
+            </select>
+          </label>
           <label v-if="!entry.tool && craftMax > 1" class="bench-count">
             {{ t(entry.row.pending ? 'games.homestead.compareGear.newBatch' : 'games.homestead.workshop.qtyLabel') }}
             <input v-model.number="craftQty" type="number" min="1" :max="craftMax" :disabled="busy" @change="craftQty = craftCount" />
@@ -269,7 +306,8 @@
             </div>
           </template>
           <div v-if="confirmation" class="hs-inspector" role="group" :aria-label="$t('games.homestead.remake.confirmReplace')">
-            <p>
+            <p v-if="feed">{{ t('games.homestead.arsenal.keep', { name: feed.name + ' +' + feed.enhance + ' #' + feed.id }) }}</p>
+            <p v-else>
               {{
                 $t('games.homestead.remake.' + (replacing ? 'replaceCheck' : 'upgradeCheck'), {
                   tier: quote.tier,
@@ -278,16 +316,20 @@
                 })
               }}
             </p>
-            <p>{{ quote.materials.map((m) => itemName(m.item) + ' × ' + m.qty).join(' · ') }}</p>
+            <p v-if="quote">{{ quote.materials.map((m) => itemName(m.item) + ' × ' + m.qty).join(' · ') }}</p>
             <div class="hs-recipe-line">
               <button type="button" class="hs-mini" :disabled="busy" @click="confirmation = null">{{ $t('common.cancel') }}</button>
               <button
                 type="button"
                 class="hs-card-go"
                 :disabled="busy || !canCraft || (confirmation.queued && queueFull)"
-                @click="startCraft(false, confirmation.queued, true)"
+                @click="startCraft(confirmation.useFind, confirmation.queued, true)"
               >
-                {{ $t('games.homestead.remake.' + (confirmation.queued ? 'queueReplace' : 'confirmReplace')) }}
+                {{
+                  feed
+                    ? t('games.homestead.arsenal.confirm')
+                    : $t('games.homestead.remake.' + (confirmation.queued ? 'queueReplace' : 'confirmReplace'))
+                }}
               </button>
             </div>
           </div>
@@ -489,6 +531,8 @@ import ActionDialog from './ActionDialog.vue'
 import WorkHeading from './WorkHeading.vue'
 import CraftCosts from './CraftCosts.vue'
 import GearIcon from './GearIcon.vue'
+import WeaponStyle from './WeaponStyle.vue'
+import { weaponRoute } from './weaponRoutes'
 import GearStatLine from './GearStatLine.vue'
 import StatIcon from './StatIcon.vue'
 import CarryTiers from './CarryTiers.vue'
@@ -618,9 +662,16 @@ const gearEntries = computed(() =>
       tool: false,
     })),
 )
+const gearFilter = ref('all')
+const filterKey = (row) => row.attackType || (row.branch ? 'armor' : null)
+const gearFilters = computed(() => [...new Set(gearEntries.value.map((item) => filterKey(item.row)).filter(Boolean))])
+watch(gearFilters, (keys) => {
+  if (!keys.includes(gearFilter.value)) gearFilter.value = 'all'
+})
 const gearGroups = computed(() => {
   const groups = { life: [], battle: [], both: [] }
-  for (const entry of gearEntries.value) groups[gearPurpose(entry.row)].push(entry)
+  for (const entry of gearEntries.value)
+    if (gearFilter.value === 'all' || filterKey(entry.row) === gearFilter.value) groups[gearPurpose(entry.row)].push(entry)
   return Object.entries(groups)
     .filter(([, rows]) => rows.length)
     .map(([key, rows]) => ({ key, rows, label: t('games.homestead.workshopLabels.' + key) }))
@@ -695,6 +746,12 @@ const toolAuxiliary = computed(() =>
 )
 const replacing = ref(false)
 const confirmation = ref(null)
+const feedId = ref(null)
+const feed = computed(() => entry.value?.row?.inheritFrom?.find((row) => row.id === feedId.value))
+const routeEntries = computed(() => (entry.value?.tool ? [] : weaponRoute(gearEntries.value, entry.value?.row)))
+watch(feedId, () => {
+  confirmation.value = null
+})
 const canReplace = computed(
   () => props.customCraft && entry.value?.tool && entry.value.row.tier > 0 && !entry.value.code.startsWith('OFF_'),
 )
@@ -713,6 +770,7 @@ const canCraft = computed(() => {
   )
 })
 function chooseMode(replace) {
+  feedId.value = null
   replacing.value = replace
   confirmation.value = null
   selections.value = {}
@@ -737,8 +795,9 @@ function openGuide() {
 /** queued=true 是「加入队列」:排到队尾,正在做的活不被打断;不带就是插到队头立即开工 */
 async function startCraft(useFind, queued = false, confirmed = false) {
   if (!entry.value || props.busy || (queued && props.queueFull) || (!useFind && !canCraft.value)) return
-  if (!confirmed && (replacing.value || quote.value?.doubled)) {
-    confirmation.value = { queued }
+  if (feedId.value != null && !feed.value) return
+  if (!confirmed && (replacing.value || quote.value?.doubled || feed.value)) {
+    confirmation.value = { queued, useFind }
     return
   }
   const { tool, row } = entry.value
@@ -749,7 +808,9 @@ async function startCraft(useFind, queued = false, confirmed = false) {
       : undefined
   const res = await (tool
     ? props.craftTool(row.code, useFind, queued, selected, replacing.value)
-    : props.craftGear(row.code, useFind, craftCount.value, queued, selected))
+    : feed.value
+      ? props.craftGear(row.code, useFind, 1, queued, selected, [feed.value.id])
+      : props.craftGear(row.code, useFind, craftCount.value, queued, selected))
   if (res) craftOpen.value = false
 }
 // 任务装备条点「强化」过来时预选那件(列表里没有就保持原状),顺手把强化面板弹出来
@@ -794,7 +855,9 @@ const entry = computed(
 )
 // 装备打造可一次排多件:件数默认 1,切换蓝本时归位;上限由铜板与材料共同封顶
 const craftQty = ref(props.restoreCraft?.code === props.focus ? props.restoreCraft.runs : 1)
-const craftMax = computed(() => (quoteEnabled.value ? (entry.value?.row.unique ? 1 : 999) : Number(entry.value?.row?.maxQty) || 1))
+const craftMax = computed(() =>
+  feedId.value != null ? 1 : quoteEnabled.value ? (entry.value?.row.unique ? 1 : 999) : Number(entry.value?.row?.maxQty) || 1,
+)
 const craftCount = computed(() => {
   const n = Math.floor(Number(craftQty.value) || 1)
   return Math.min(craftMax.value, Math.max(1, n))
@@ -929,6 +992,54 @@ async function attempt(queued = false) {
 }
 </script>
 <style scoped>
+.weapon-filters,
+.weapon-route {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: 4px;
+  scrollbar-width: thin;
+}
+.weapon-filters button,
+.weapon-route button {
+  flex: none;
+  white-space: nowrap;
+}
+.weapon-filters button[aria-pressed='true'],
+.weapon-route button[aria-current] {
+  color: var(--gs-accent, var(--color-brand));
+  border-color: currentColor;
+  background: rgba(var(--color-brand-rgb), 0.09);
+  opacity: 1;
+}
+.weapon-route button {
+  display: grid;
+  grid-template-columns: 26px auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  padding: 4px 8px;
+  text-align: start;
+  font-size: 12px;
+  cursor: pointer;
+}
+.weapon-route button > :first-child {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+}
+.weapon-route small {
+  color: var(--color-text-secondary);
+}
+.bench-count select {
+  min-width: 0;
+  max-width: 75%;
+}
 .research {
   padding: 10px 12px;
   margin-bottom: 16px;

@@ -24,9 +24,9 @@ function backendStats() {
 }
 
 describe('homesteadStats 属性目录', () => {
-  it('44 项且顺序/单位/分组与后端 CombatStat 枚举一致', () => {
+  it('47 项且顺序/单位/分组与后端 CombatStat 枚举一致', () => {
     const rows = backendStats()
-    expect(rows).toHaveLength(44)
+    expect(rows).toHaveLength(47)
     expect(COMBAT_STATS.map(({ id, bp, group }) => ({ id, bp, group }))).toEqual(rows)
   })
 

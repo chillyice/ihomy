@@ -79,9 +79,10 @@ watch(
 const previewClip = computed(() =>
   previewMode.value === 'idle' ? undefined : (previewMode.value === 'work' ? workActions : combatActions)[movement.value],
 )
+const sampleWeapons = { SLASH: 'IRON_SWORD', BLUNT: 'AR_HAMMER_50' }
 const previewTiles = computed(() =>
   previewMode.value === 'combat' && movement.value !== 'UNARMED'
-    ? [{ code: 'WEAPON', item: true, artCode: movement.value === 'SLASH' ? 'IRON_SWORD' : 'APPRENTICE_' + movement.value }]
+    ? [{ code: 'WEAPON', item: true, artCode: sampleWeapons[movement.value] || 'APPRENTICE_' + movement.value }]
     : [],
 )
 const presets = { male: { hair: 'bun', shape: 'classic' }, female: { hair: 'braid', shape: 'oval' } }

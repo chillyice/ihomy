@@ -91,6 +91,21 @@ public final class HomesteadDungeon {
                 .filter(g -> g.hasStats() && HomesteadTier.dropBand(g.requireLevel()) == region.tier()).toList();
     }
 
+    /** 一阶地图第一波只安排本区最初两种对手。深处和后续地图仍按原规则抽取。 */
+    private static boolean openingPair(Region region, int waveIndex) {
+        return waveIndex == 0 && !region.deep() && region.tier() == 1;
+    }
+
+    public static int groupScaleBp(Region region, int waveIndex, int count) {
+        if (count <= 1) return 10000;
+        return openingPair(region, waveIndex) ? 7400 : 30000 / (count + 1);
+    }
+
+    /** 起步时降低两人围攻的压力，保留足够生命展示装备差别，难度倍率继续生效。 */
+    public static int groupAttackBp(Region region, int waveIndex, int gradeBp) {
+        return openingPair(region, waveIndex) ? gradeBp * 24 / 100 : gradeBp;
+    }
+
     /**
      * 一轮十波:前九波每波 2~5 只本区小怪(同一波优先不重复,波与波之间可重复),
      * 第十波首领独自压阵。种子固定即可复算。
@@ -99,6 +114,10 @@ public final class HomesteadDungeon {
         var result = new ArrayList<List<String>>(10);
         int normalWaves = 9;
         for (int i = 0; i < normalWaves; i++) {
+            if (openingPair(region, i)) {
+                result.add(region.monsters().subList(0, 2));
+                continue;
+            }
             long roll = HomesteadEngine.mix64(seed + i * 31L);
             int count = 2 + (int) Long.remainderUnsigned(roll, 4);
             var pool = new ArrayList<>(region.monsters());

@@ -58,6 +58,9 @@ export const COMBAT_STATS = Object.freeze([
   { id: 'XP_BONUS', group: 'UTILITY', bp: true },
   { id: 'RARE_BONUS', group: 'UTILITY', bp: true },
   { id: 'COIN_BONUS', group: 'UTILITY', bp: true },
+  { id: 'SINGLE_DMG', group: 'OFFENSE', bp: true },
+  { id: 'AREA_DMG', group: 'OFFENSE', bp: true },
+  { id: 'BUFF_DURATION', group: 'UTILITY', bp: true },
 ])
 
 const STAT_INDEX = new Map(COMBAT_STATS.map((stat) => [stat.id, stat]))

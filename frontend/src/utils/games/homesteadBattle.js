@@ -99,6 +99,9 @@ export function readEvent(row) {
     hp: Number(row.hp) || 0,
     mp: Number(row.mp) || 0,
     atMs: Number.isFinite(at) ? at : null,
+    actorSlot: row.actorSlot,
+    targetSlot: row.targetSlot,
+    nextAtMs: Number(row.nextAtMs) || 0,
     hits: Array.isArray(row.hits) ? row.hits : [],
   }
 }
@@ -115,6 +118,7 @@ export function waveFoes(wave) {
         code: foe?.code || '',
         name: foe?.name || '',
         boss: !!foe?.boss,
+        ...(foe?.readyAtMs > 0 ? { bar: openingBar(foe.slot, foe.readyAtMs) } : {}),
         hpMax: max,
         hp: Number.isFinite(hp0) ? Math.max(0, hp0) : max,
         index,
@@ -267,6 +271,9 @@ export function waveFrames(wave, table) {
       kind,
       skill: skill || '',
       value: amount,
+      actorSlot: event.actorSlot,
+      targetSlot: event.targetSlot,
+      nextAtMs: event.nextAtMs,
       you: { hp: youHp, mp: youMp },
       foe: { hp: foes.reduce((sum, foe) => sum + Math.max(0, foe.hp), 0), mp: foeMp },
       foes: foes.map((foe) => ({
@@ -283,8 +290,50 @@ export function waveFrames(wave, table) {
       cds: Object.fromEntries(Object.entries(cds).map(([code, end]) => [code, Math.max(0, Math.ceil((end - atMs) / 1000))])),
     })
   }
-  attachBars(frames)
+  if (wave?.playerReadyAtMs > 0 && wave.foes?.every((foe) => foe.readyAtMs > 0)) attachActorBars(wave, frames)
+  else attachBars(frames)
   return frames
+}
+
+function openingBar(slot, readyAtMs) {
+  return { key: slot + ':start', ms: readyAtMs, end: readyAtMs, start: 0 }
+}
+
+// 新战报给出每个时钟的下次出手时间。普通受击、吸血、反伤和其他人的动作都不换条。
+function attachActorBars(wave, frames) {
+  const clocks = new Map(wave.foes.map((foe) => [foe.slot, openingBar(foe.slot, foe.readyAtMs)]))
+  clocks.set(-1, openingBar(-1, wave.playerReadyAtMs))
+  for (const [index, frame] of frames.entries()) {
+    const { actorSlot: slot, atMs, nextAtMs: end, kind, skill } = frame
+    const prev = clocks.get(slot)
+    if (kind === EVENT_KIND.END) clocks.clear()
+    else if (prev && end > atMs) {
+      const key = slot + ':' + index
+      if (kind === EVENT_KIND.CONTROL && (end > prev.end || prev.interrupted)) {
+        // 没打断技能时保留已读进度，只把这次控制新增的冻结时间加到剩余时长。
+        const delay =
+          Math.max(0, prev.start - atMs) +
+          (prev.interrupted ? (skill === 'STUN' ? frame.value : skill === 'BLIND' ? Math.min(2000, frame.value) : 0) : end - prev.end)
+        const from = prev.interrupted ? 0 : (prev.from || 0) + (1 - (prev.from || 0)) * ratio(atMs - prev.start, prev.ms)
+        clocks.set(slot, { key, start: atMs + delay, end, ms: Math.max(1, end - atMs - delay), delay, from })
+      } else if (kind === EVENT_KIND.INTERRUPT || prev.end !== end) {
+        clocks.set(slot, {
+          key,
+          start: atMs,
+          end,
+          ms: end - atMs,
+          cast: kind === EVENT_KIND.CAST ? skill : '',
+          interrupted: kind === EVENT_KIND.INTERRUPT,
+        })
+      }
+    }
+    for (const foe of frame.foes) {
+      if (foe.hp <= 0) clocks.delete(foe.slot)
+      foe.bar = clocks.get(foe.slot) || null
+    }
+    // 九宫格按格子显示。单挑的敌方条与九宫格取相同的服务端时钟。
+    frame.bars = [frame.you.hp > 0 ? clocks.get(-1) || null : null, frame.foes.length === 1 ? frame.foes[0].bar : null]
+  }
 }
 
 /**
@@ -324,6 +373,10 @@ function attachBars(frames) {
 
 /** 开场读条:从 0 到双方各自第一个动作边界(旧档每行 650ms) */
 export function waveStartBars(wave) {
+  if (wave?.playerReadyAtMs > 0 && wave.foes?.every((foe) => foe.readyAtMs > 0)) {
+    const first = wave.foes[0]
+    return [openingBar(-1, wave.playerReadyAtMs), wave.foes.length === 1 ? openingBar(first.slot, first.readyAtMs) : null]
+  }
   const first = [null, null]
   ;(wave?.events || []).forEach((row, index) => {
     const event = readEvent(row)
@@ -354,7 +407,9 @@ export function waveCount(wave) {
 
 /** New logs carry the server's event clock. Older rows use their sequence at 650ms per row. */
 export function frameDuration(current, next) {
-  return Math.max(0, (next?.atMs ?? current?.atMs ?? 0) - (current?.atMs ?? 0))
+  const delta = Math.max(0, (next?.atMs ?? current?.atMs ?? 0) - (current?.atMs ?? 0))
+  // 旧存档的长战斗可能只剩首段事件与结局，省去截断后的空白。
+  return next?.kind === EVENT_KIND.END && delta > 5000 ? 0 : delta
 }
 
 /** 整场对局的合计(波数/胜场/输出/承伤/回合),战报与文字模式共用 */
@@ -402,4 +457,32 @@ export function battleSession() {
       return { report, levelUps }
     },
   }
+}
+
+// 切回战场只读最近的同一任务战报，绝不靠回放完成事件触发下一场。
+export function campaignRounds(campaign, job, after = -1) {
+  if (!job) return []
+  return (campaign?.reports || [])
+    .filter(
+      (row) =>
+        row.sequence > after &&
+        row.region === job.region &&
+        (row.target || '') === (job.monster || '') &&
+        (row.difficulty || 'NORMAL') === (job.difficulty || 'NORMAL'),
+    )
+    .slice(0, job.done)
+    .reverse()
+}
+
+// 回到已经开打的场次，跳过之前各波和所有已结算的同刻事件。
+export function replayPosition(waves, elapsed) {
+  let offset = Math.max(0, Number(elapsed) || 0)
+  let wave = 0
+  while (wave + 1 < waves.length) {
+    const duration = Number(waves[wave].durationMs) || Number(waves[wave].events?.at(-1)?.atMs) || 0
+    if (offset < duration) break
+    wave++
+    offset -= duration
+  }
+  return { wave, offset }
 }

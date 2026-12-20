@@ -1,6 +1,6 @@
 // Work code, monster, English name, two vulnerabilities, two resistances, preferred dodge and attack.
 const opponents = [
-  ['HUNT_RABBIT','草窠野兔','Meadow hare','BOW THROW','BASH EARTH','MELEE','BASH'],
+  ['HUNT_RABBIT','草窠野兔','Meadow hare','BOW THROW','BASH EARTH','MELEE','THROW'],
   ['SHOOT_PHEASANT','锦尾山雉','Brocade pheasant','CROSSBOW METAL','THRUST WOOD','MELEE','THRUST'],
   ['TRACK_DEER','青角鹿','Green-antler deer','WOOD THRUST','THROW WATER','RANGED','THRUST'],
   ['FIGHT_WOLF','灰鬃狼','Grey-maned wolf','BASH FIRE','BOW SLASH','RANGED','SLASH'],

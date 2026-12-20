@@ -66,6 +66,7 @@ public final class HomesteadBattleLog {
         wave.put("turns", report.outcome().turns());
         wave.put("durationMs", report.outcome().durationMs());
         wave.put("controls", report.controls());
+        wave.put("playerReadyAtMs", report.playerReadyAtMs());
         wave.put("damage", report.outcome().damage());
         wave.put("taken", report.outcome().damageTaken());
         if (report.recovery().used()) wave.put("recovery", report.recovery());
@@ -75,6 +76,7 @@ public final class HomesteadBattleLog {
             one.put("code", foe.code());
             one.put("name", foe.def().name());
             one.put("slot", foe.slot());
+            one.put("readyAtMs", report.foeReadyAtMs().get(foe.slot()));
             one.put("hp0", foe.maxHp());
             one.put("hpMax", foe.maxHp());
             one.put("boss", foe.finalBoss() || "BOSS".equals(foe.def().kind()));
@@ -92,6 +94,9 @@ public final class HomesteadBattleLog {
             one.put("hp", event.hp());
             one.put("mp", event.mp());
             one.put("atMs", event.atMs());
+            one.put("actorSlot", event.actorSlot());
+            one.put("targetSlot", event.targetSlot());
+            one.put("nextAtMs", event.nextAtMs());
             if (!event.hits().isEmpty()) {
                 List<Map<String, Object>> hits = new ArrayList<>(event.hits().size());
                 for (HomesteadDuel.Hit hit : event.hits()) {

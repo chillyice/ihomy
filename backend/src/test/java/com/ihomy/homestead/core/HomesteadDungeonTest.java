@@ -160,14 +160,14 @@ class HomesteadDungeonTest {
         var training = HomesteadProfessions.fresh();
         long reward = content.action("HUNT_RABBIT").xp();
         for (long earned = 0; earned < xp; earned += reward) training.grant(reward, true, AttackType.BOW, content);
-        // 采集曲线总量按 40% 折算训练经验:主修 ≈100、副修 ≈90、其余 ≈75–82,训练明显慢于采集
+        // 采集曲线总量按 40% 折算训练经验:本系占一半，未使用的攻击系保持初始等级
         for (String code : HomesteadProfessions.CODES) {
             int value = training.levelOf(code);
             LOG.info("[balance] HUNT_RABBIT L1-150 {} = {}", code, value);
             switch (code) {
                 case "RANGED" -> assertTrue(value >= 90 && value <= 110, code + " " + value);
                 case "ATTACK" -> assertTrue(value >= 85 && value <= 95, code + " " + value);
-                case "MELEE", "MAGIC" -> assertTrue(value >= 70 && value <= 80, code + " " + value);
+                case "MELEE", "MAGIC" -> assertEquals(1, value, code);
                 default -> assertTrue(value >= 78 && value <= 88, code + " " + value);
             }
         }
@@ -229,7 +229,8 @@ class HomesteadDungeonTest {
             var openingAction = content.action(roster.getFirst().getFirst());
             int powerBp = HomesteadBonus.resolve(content, openingAction, 0, sample.worn(), Map.of()).powerBp();
             for (List<String> group : roster) {
-                int scale = 30000 / (group.size() + 1);
+                int scale = HomesteadDungeon.groupScaleBp(region, wave, group.size());
+                int attack = HomesteadDungeon.groupAttackBp(region, wave, grade.atkBp());
                 long waveSeed = HomesteadEngine.mix64(seed + wave);
                 // 与线上一致:首领波首领固定中宫,其余按波次种子洗牌
                 int[] formation = HomesteadFormation.place(waveSeed, group.size(),
@@ -242,7 +243,7 @@ class HomesteadDungeonTest {
                     var slots = content.monsterBattleSkills(monster.kind(), monster.move().group).stream()
                             .map(def -> new HomesteadDuel.SkillSlot(def, 1)).toList();
                     foes.add(new HomesteadDuel.Foe(monster, wave == 9, slots, scale,
-                            region.difficultyBp(grade.hpBp()), region.difficultyBp(grade.atkBp()),
+                            region.difficultyBp(grade.hpBp()), region.difficultyBp(attack),
                             formation[index], code));
                     power = Math.max(power, monster.power());
                 }

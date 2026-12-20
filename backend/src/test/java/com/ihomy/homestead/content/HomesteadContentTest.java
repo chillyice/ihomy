@@ -42,13 +42,14 @@ class HomesteadContentTest {
         assertEquals(4, activeSkills.stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
-        assertEquals(700 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
+        assertEquals(58, CONTENT.battleSkills().size(), "新增 12 本武器技能书");
+        assertEquals(700 + 12 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
                 CONTENT.items().size());
         assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
-        assertEquals(932, CONTENT.equipment().size(),
-                "九档 × 四流派 + 行囊/任务件 + 工作线 40 件与补薄 6 件 + 木作/缝纫/锻造特产版 373 件");
+        assertEquals(932 + 9 + 17 * 4, CONTENT.equipment().size(),
+                "原网格 932 件，另有九档单手战锤、12 条武器和 5 条防具分支");
         assertEquals(5, CONTENT.rarities().size());
         assertEquals(5, CONTENT.gearSets().size(), "破军/惊羽/玄机三套流派套 + 磐石/琳琅两套槽位套");
         assertEquals(40, CONTENT.affixPool().size());
@@ -222,9 +223,9 @@ class HomesteadContentTest {
         // 第五轮材质分线:木作武器 +30、WRIST +29、CHARM +29;缝纫六部位各 +29、水法器 +5;
         // 锻造肩/颈/戒各 +29、四类武器 +19(都是主材版之外的特产版,掉落不变)。
         Map<String, int[]> expected = Map.ofEntries(
-                Map.entry("WEAPON", new int[]{155, 154}),
+                Map.entry("WEAPON", new int[]{212, 211}),
                 Map.entry("HEAD", new int[]{73, 71}),
-                Map.entry("BODY", new int[]{68, 67}),
+                Map.entry("BODY", new int[]{88, 87}),
                 Map.entry("WAIST", new int[]{71, 69}),
                 Map.entry("SHOULDER", new int[]{71, 69}),
                 Map.entry("HANDS", new int[]{71, 69}),

@@ -1,3 +1,4 @@
+import routes from '@/assets/games/homestead/combat-routes.svg'
 import vigor from '@/assets/games/homestead/stats-vigor.webp'
 import elements from '@/assets/games/homestead/stats-elements.webp'
 import technique from '@/assets/games/homestead/stats-technique.webp'
@@ -43,3 +44,9 @@ for (const [src, codes] of sheets) {
     statArt[code] = { backgroundImage: `url('${src}')`, backgroundPosition: `${x}% ${y}%` }
   })
 }
+
+// 技能图集的第四行保留给对应的新属性。
+const routeStats = ['BUFF_DURATION', 'SINGLE_DMG', 'AREA_DMG']
+routeStats.forEach((code, index) => {
+  statArt[code] = { backgroundImage: `url('${routes}')`, backgroundPosition: `${(index * 100) / 3}% 100%` }
+})

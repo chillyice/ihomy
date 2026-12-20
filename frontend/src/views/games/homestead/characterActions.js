@@ -1,6 +1,11 @@
 import { combatActions } from './characterCombatActions'
 
 export { combatActions }
+
+export function arsenalTrim(code) {
+  const level = code?.split('_').at(-1)
+  return { 25: '#b3784d', 50: '#77b9ab', 75: '#e3b04d', 100: '#9086de' }[level] || '#b78a54'
+}
 // Palm coordinates, angles and weight shifts use the same SVG units as characterRig.
 // First value is rest, then reach, contact, follow-through and recovery.
 function gesture({ supportStation, supportTool, thread, timing, ...tracks }) {
@@ -253,6 +258,17 @@ export function jointMotion(clip, joint) {
 // grip, including swords drawn hilt-up and compact items supported in the palm.
 export function weaponMount(tile) {
   const code = tile?.artCode || ''
+  // 武库原图的握点、刃尖和弩箭在整格内的位置，与旧武器的角度不同。
+  if (code.startsWith('AR_')) {
+    const branch = code.split('_')[1]
+    if (branch === 'HAMMER') return { x: 0.34, y: 0.71, size: 157, turn: 7, tip: [0.58, 0.41] }
+    if (branch === 'MAUL') return { x: 0.42, y: 0.58, size: 237, turn: 2, tip: [0.64, 0.36] }
+    if (branch === 'LANCE') return { x: 0.44, y: 0.56, size: 240, turn: 1, tip: [0.916, 0.068] }
+    if (branch === 'GREATSWORD') return { x: 0.31, y: 0.7, size: 240, turn: 1, tip: [0.916, 0.068] }
+    if (branch === 'STAFF') return { x: 0.42, y: 0.58, size: 232, turn: 1, tip: [0.76, 0.23] }
+    if (branch === 'BOW') return { x: 0.65, y: 0.5, size: 177, turn: -29, tip: [0.95, 0.5] }
+    if (branch === 'CROSSBOW') return { x: 0.39, y: 0.73, size: 142, turn: 26, tip: [0.7, 0.08] }
+  }
   const type = tile?.attackType || tile?.gear?.attackType || code.split('_').find((part) => part in combatActions)
   if (type === 'SLASH' || ['STONE_KNIFE', 'IRON_SWORD', 'STEEL_SWORD', 'STAR_SABRE'].includes(code))
     return { x: 0.76, y: 0.22, size: 175, turn: 180 }

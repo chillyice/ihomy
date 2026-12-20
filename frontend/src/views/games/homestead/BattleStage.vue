@@ -56,6 +56,8 @@
       <!-- 多只怪上九宫格;1v1 与旧战报(没有 foes)仍用单列敌方条 -->
       <BattleFormation
         v-if="multiFoes"
+        :key="cursor.wave"
+        :individual="wave?.playerReadyAtMs > 0"
         :foes="formationFoes"
         :title="foeName"
         :name-of="nameOf"
@@ -156,6 +158,7 @@ import { pickDesc, pickName } from '@/utils/games/homestead.js'
 import {
   EVENT_KIND,
   frameDuration,
+  replayPosition,
   waveCasts,
   waveCount,
   waveFoes,
@@ -177,6 +180,7 @@ import { useBattleAudio } from './useHomesteadAudio'
 
 const props = defineProps({
   battle: Object,
+  elapsed: Number,
   // code → 主动战斗技能定义(skillTable 的产物),日志里只有技能码
   table: Object,
   // 怪物/地点显示名(动作表里带中英名与昵称)
@@ -184,7 +188,7 @@ const props = defineProps({
   locale: { type: String, default: 'zh-CN' },
   textMode: Boolean,
 })
-const emit = defineEmits(['done'])
+const emit = defineEmits(['done', 'vitals'])
 const { t } = useI18n()
 const { describe } = useWildBattle()
 
@@ -231,14 +235,30 @@ const shown = current
 const bars = computed(() => current.value?.bars || waveStartBars(wave.value))
 function barFor(side) {
   const bar = bars.value?.[side]
-  return bar ? { key: bar.key, ms: Math.max(1, Math.round(bar.ms)) } : null
+  return bar ? resumedBar(bar) : null
 }
 const you = computed(() => shown.value?.you || { hp: Number(wave.value?.hp0) || 0, mp: Number(wave.value?.mp0) || 0 })
+// 战场中工作栏与角色使用同一帧；退出或收工后显示服务端战后数值。
+watch([you, playing], ([value, active]) => {
+  if (active && wave.value && !finished.value)
+    emit('vitals', { id: props.battle.id, hp: value.hp, mp: value.mp, maxHp: wave.value.hpMax, maxMp: wave.value.mpMax, reviveAt: 0 })
+})
 const foe = computed(() => shown.value?.foe || { hp: Number(wave.value?.ehp0) || 0, mp: Number(wave.value?.emp0) || 0 })
 /** 九宫格只在这波真的有多只怪时启用(服务端 foes 名单为准;旧战报没有 foes 就还是一条合计血条) */
 const multiFoes = computed(() => (wave.value?.foes?.length || 0) > 1)
 const duel = computed(() => !props.textMode && !wild.value && !multiFoes.value && !!wave.value?.code)
-const formationFoes = computed(() => shown.value?.foes || waveFoes(wave.value))
+const seek = ref(0)
+function resumedBar(bar) {
+  const elapsed = seek.value - bar.start
+  const key = cursor.wave + ':' + bar.key
+  if (!seek.value || bar.start == null) return { ...bar, key }
+  if (elapsed < 0) return { ...bar, key, delay: Math.min(bar.delay || 0, -elapsed) }
+  const from = (bar.from || 0) + (1 - (bar.from || 0)) * Math.min(1, elapsed / bar.ms)
+  return { ...bar, key, from, ms: Math.max(1, bar.end - seek.value), delay: 0 }
+}
+const formationFoes = computed(() =>
+  (shown.value?.foes || waveFoes(wave.value)).map((foe) => (foe.bar ? { ...foe, bar: resumedBar(foe.bar) } : foe)),
+)
 const foeCount = computed(() => waveCount(wave.value))
 const casts = computed(() => waveCasts(wave.value))
 const pulse = computed(() => cursor.wave + ':' + cursor.step)
@@ -336,7 +356,11 @@ const skillMp = (code) => Number(props.table?.get(code)?.mp) || 0
 const cooldown = (code) => Number(current.value?.cds?.[code]) || 0
 
 function labelOf(frame) {
-  const who = frame.actor === 1 ? t('games.homestead.battle.foe') : t('games.homestead.battle.you')
+  const source = frame.actor === 1 ? frame.foes?.find((one) => one.slot === frame.actorSlot) : null
+  const who =
+    frame.actor === 1
+      ? (source?.code && props.nameOf?.(source.code)) || source?.name || t('games.homestead.battle.foe')
+      : t('games.homestead.battle.you')
   const name = skillName(frame.skill)
   switch (frame.kind) {
     case EVENT_KIND.CAST:
@@ -405,13 +429,16 @@ function resetMotion() {
   strike.value = 0
 }
 
-/** 开始播放第 index 帧:要先读条的就停在 cast,即时结算的直接落到 settle */
+// 同刻的出手、反伤、控制一起播放。一次计时只走到下一个不同的时间点。
 function beginFrame(index) {
-  cursor.step = index
-  const frame = frames.value[index]
-  audio?.combat(frame, props.table?.get(frame.skill), wave.value?.wild?.pulses?.[index] || 0, weapon.value, wave.value?.wild?.style)
-  if (!props.textMode && cues.value[index]) pose(cues.value[index])
-  schedule(frameDuration(frame, frames.value[index + 1]))
+  const atMs = frames.value[index].atMs
+  do {
+    const frame = frames.value[index]
+    audio?.combat(frame, props.table?.get(frame.skill), wave.value?.wild?.pulses?.[index] || 0, weapon.value, wave.value?.wild?.style)
+    if (!props.textMode && cues.value[index]) pose(cues.value[index])
+  } while (frames.value[++index]?.atMs === atMs)
+  cursor.step = index - 1
+  schedule(frameDuration(current.value, frames.value[index]))
 }
 
 function tick() {
@@ -425,6 +452,7 @@ function tick() {
   if (cursor.wave + 1 < waves.value.length) {
     resetMotion()
     cursor.wave++
+    seek.value = 0
     cursor.step = -1
     schedule(frames.value[0]?.atMs || 0)
     return
@@ -472,7 +500,15 @@ function restart() {
     return
   }
   playing.value = true
-  schedule(frames.value[0]?.atMs || 0)
+  const { wave, offset } = replayPosition(waves.value, props.elapsed)
+  cursor.wave = wave
+  seek.value = offset
+  if (offset > 0) cursor.step = frames.value.findLastIndex((row) => row.atMs <= offset)
+  if (cursor.step >= 0 && cursor.step === frames.value.length - 1) {
+    tick()
+    return
+  }
+  schedule(Math.max(0, (frames.value[cursor.step + 1]?.atMs || 0) - offset))
 }
 
 /** 只用于「打开详情弹窗时暂停、关掉继续」,不做加速/跳过 */

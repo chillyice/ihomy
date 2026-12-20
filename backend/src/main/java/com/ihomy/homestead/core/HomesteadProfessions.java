@@ -171,7 +171,7 @@ public final class HomesteadProfessions {
     }
 
     /** Carry the unpaid hundredths between fights in one school. Even a small fight stays
-     *  within one point per profession, and repeated small fights can train off-school skills. */
+     *  within one point per profession, without training an unused weapon school. */
     private static Map<String, Long> allocate(long total, String school, Map<String, Integer> debt) {
         if (total < 0) throw new IllegalArgumentException("negative profession experience");
         Map<String, Long> shares = new LinkedHashMap<>();
@@ -181,7 +181,7 @@ public final class HomesteadProfessions {
             int percent = switch (code) {
                 case "VITALITY", "QI", "SPIRIT" -> 10;
                 case "ATTACK" -> 20;
-                default -> code.equals(school) ? 40 : 5;
+                default -> code.equals(school) ? 50 : 0;
             };
             long tail = total % 100 * percent;
             long share = total / 100 * percent + tail / 100;

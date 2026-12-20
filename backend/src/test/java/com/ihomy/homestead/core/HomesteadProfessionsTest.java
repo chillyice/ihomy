@@ -17,13 +17,13 @@ class HomesteadProfessionsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
-    void smallFightsStillTrainBothOffSchoolsAndReloadDoesNotResetRounding() {
+    void smallFightsOnlyTrainTheHeldWeaponAndReloadDoesNotResetRounding() {
         var stats = HomesteadProfessions.fresh();
         Map<String, Long> totals = new HashMap<>();
         for (int i = 0; i < 100; i++) {
             var gains = stats.grant(24, true, null, CONTENT);
             assertEquals(9, gains.values().stream().mapToLong(Long::longValue).sum());
-            assertTrue(gains.get("MELEE") == 3 || gains.get("MELEE") == 4);
+            assertTrue(gains.get("MELEE") == 4 || gains.get("MELEE") == 5);
             gains.forEach((code, amount) -> totals.merge(code, amount, Long::sum));
             stats = HomesteadProfessions.read(stats.write(JSON), JSON, 99, AttackType.FIRE);
         }
@@ -74,7 +74,7 @@ class HomesteadProfessionsTest {
                     int weight = switch (code) {
                         case "VITALITY", "QI", "SPIRIT" -> 10;
                         case "ATTACK" -> 20;
-                        default -> type.group.name().equals(code) ? 40 : 5;
+                        default -> type.group.name().equals(code) ? 50 : 0;
                     };
                     assertTrue(Math.abs(100 * shares.get(code) - amount * weight) < 100);
                 }
@@ -88,12 +88,16 @@ class HomesteadProfessionsTest {
         var stats = HomesteadProfessions.fresh();
         var earned = stats.grant(1000, false, AttackType.BOW, CONTENT);
         assertEquals(120, earned.values().stream().mapToLong(Long::longValue).sum());
-        assertEquals(48L, earned.get("RANGED"));
-        assertEquals(6L, earned.get("MAGIC"));
+        assertEquals(60L, earned.get("RANGED"));
+        assertEquals(0L, earned.get("MAGIC"));
+        assertEquals(0L, earned.get("MELEE"));
         var restored = HomesteadProfessions.read(stats.write(JSON), JSON, 99, AttackType.FIRE);
         assertEquals(stats.xpOf("RANGED"), restored.xpOf("RANGED"));
 
-        var toCap = restored.grant(Long.MAX_VALUE, true, null, CONTENT);
+        Map<String, Long> toCap = new HashMap<>();
+        for (AttackType type : List.of(AttackType.SLASH, AttackType.CROSSBOW, AttackType.WATER)) {
+            restored.grant(Long.MAX_VALUE, true, type, CONTENT).forEach((code, amount) -> toCap.merge(code, amount, Long::sum));
+        }
         long fullCurve = 0;
         for (int level = 1; level < 150; level++) fullCurve += CONTENT.xpForNextLevel(level);
         for (String code : HomesteadProfessions.CODES) {
@@ -132,12 +136,12 @@ class HomesteadProfessionsTest {
     @Test
     void trainingRequiresBothRealMasteryAndADefeatedOpponent() {
         var advanced = atLevel(100, Map.of());
-        assertEquals(160L, advanced.preview(1000, null, CONTENT, Map.of(), 1).get("MELEE"));
-        assertEquals(160L * 12, advanced.preview(1000, null, CONTENT, Map.of(), 50).get("MELEE"));
-        assertEquals(160L * 96, advanced.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
-        assertEquals(48L, advanced.grant(1000, false, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(200L, advanced.preview(1000, null, CONTENT, Map.of(), 1).get("MELEE"));
+        assertEquals(200L * 12, advanced.preview(1000, null, CONTENT, Map.of(), 50).get("MELEE"));
+        assertEquals(200L * 96, advanced.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(60L, advanced.grant(1000, false, null, CONTENT, Map.of(), 140).get("MELEE"));
         var novice = atLevel(1, Map.of()).withLevelBonus(Map.of("MELEE", 149));
-        assertEquals(160L, novice.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
+        assertEquals(200L, novice.preview(1000, null, CONTENT, Map.of(), 140).get("MELEE"));
         assertFalse(novice.fullyTrained());
     }
 
@@ -151,7 +155,7 @@ class HomesteadProfessionsTest {
         assertEquals(before, stats.write(JSON));
         var restored = HomesteadProfessions.read(before, JSON, 1, null);
         assertEquals(expected, restored.grant(525, true, AttackType.FIRE, CONTENT, bonus, 75));
-        assertEquals((long) (84 * 48 * 1.1), expected.get("MAGIC"));
+        assertEquals((long) (105 * 48 * 1.1), expected.get("MAGIC"));
     }
 
     @Test
@@ -162,6 +166,9 @@ class HomesteadProfessionsTest {
         assertEquals(0, stats.xpOf("MELEE"));
         assertEquals(0L, stats.grant(1944, true, null, CONTENT, Map.of(), 140).get("MELEE"));
         stats.grant(Long.MAX_VALUE, true, null, CONTENT, Map.of("RANGED", 200), 140);
+        assertFalse(stats.fullyTrained());
+        stats.grant(Long.MAX_VALUE, true, AttackType.FIRE, CONTENT);
+        stats.grant(Long.MAX_VALUE, true, AttackType.BOW, CONTENT);
         assertTrue(stats.fullyTrained());
         assertEquals(0L, stats.preview(1944, null, CONTENT, Map.of(), 140).values().stream()
                 .mapToLong(Long::longValue).sum());

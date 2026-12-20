@@ -125,7 +125,7 @@ public class HomesteadController {
         return Result.success(homesteadService.enqueuePlan(user.getUserId(), user.getFamilyId(), dto, opId));
     }
 
-    @Operation(summary = "把一场战斗排到队列尾(服务端到点自动开打)")
+    @Operation(summary = "安排战斗，支持立即开战或排队")
     @com.ihomy.annotation.OperationLog(module = "GAME", operationType = "UPDATE", description = "战斗排队")
     @PostMapping("/queue/battle")
     public Result<Map<String, Object>> queueBattle(@RequestBody @Valid HomesteadBattleQueueDTO dto,
@@ -133,7 +133,7 @@ public class HomesteadController {
         LoginUser user = current();
         return Result.success(homesteadService.enqueueBattle(
                 user.getUserId(), user.getFamilyId(), dto.getRegionCode(), dto.getMonster(),
-                dto.getDifficulty(), dto.getLoadoutIndex(), dto.getTimes(), opId));
+                dto.getDifficulty(), dto.getLoadoutIndex(), dto.getTimes(), dto.isImmediate(), opId));
     }
 
     @Operation(summary = "调整动作队列顺序(挪到第 0 格 = 立即执行)")

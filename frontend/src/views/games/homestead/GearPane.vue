@@ -149,6 +149,7 @@
               {{ $t('games.homestead.attackTypes.' + selectedTile.attackType) }}
               <template v-if="handActive"> · {{ $t('games.homestead.hands.selected') }}</template>
             </p>
+            <WeaponStyle :row="selectedWorn" />
             <p v-if="selectedWorn.attrsText" class="hs-inst-attrs">
               <GearStatLine :stats="selectedWorn.stats" :fallback="selectedWorn.attrsText" />
             </p>
@@ -561,6 +562,7 @@
       </button>
       <p v-if="inspected.baseWorkText" class="hs-inst-affix gear-work">{{ inspected.baseWorkText }}</p>
       <p v-if="inspected.combatAffixText && !inspected.attrsText" class="hs-inst-affix">{{ inspected.combatAffixText }}</p>
+      <WeaponStyle :row="inspected" />
       <p v-if="inspected.attrsText" class="hs-inst-attrs"><GearStatLine :stats="inspected.stats" :fallback="inspected.attrsText" /></p>
       <p v-if="inspected.setName" class="hs-inst-set">{{ $t('games.homestead.gear.setOf', { name: inspected.setName }) }}</p>
       <p v-if="inspected.materialName" class="hs-inst-set">
@@ -928,6 +930,7 @@ import { matchesGearUse } from '@/utils/games/homesteadComparison'
 import GearIcon from './GearIcon.vue'
 import StatIcon from './StatIcon.vue'
 import GearStatLine from './GearStatLine.vue'
+import WeaponStyle from './WeaponStyle.vue'
 import ToolGallery from './ToolGallery.vue'
 import MaterialIcon from './MaterialIcon.vue'
 import CharacterEditor from './CharacterEditor.vue'
@@ -1243,7 +1246,7 @@ const groupTitle = (group, pieces = []) => {
 }
 /** 一件装备只能进自己的槽:武器占主手/副手,行囊占食盒/水囊,其余按蓝本槽位 */
 const itemSlotName = (piece) => {
-  if (piece.family === 'WEAPON') return t('games.homestead.gear.slotWeapon')
+  if (piece.family === 'WEAPON') return t(piece.twoHanded ? 'games.homestead.hands.main' : 'games.homestead.gear.slotWeapon')
   if (piece.family === 'BOX') return t('games.homestead.carry.box')
   if (piece.family === 'SKIN') return t('games.homestead.carry.skin')
   return props.slotName(piece.family)
@@ -1323,6 +1326,7 @@ const byCode = computed(() => new Map((props.slotRows || []).map((row) => [row.c
 const weaponIcons = {
   THRUST: '🗡️',
   BASH: '🛡️',
+  BLUNT: '🔨',
   SLASH: '⚔️',
   BOW: '🏹',
   CROSSBOW: '🏹',

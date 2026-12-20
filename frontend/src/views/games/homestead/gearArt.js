@@ -1,3 +1,4 @@
+import arsenal from '@/assets/games/homestead/gear-arsenal.svg'
 import collection01 from '@/assets/games/homestead/gear-final-01.webp'
 import collection02 from '@/assets/games/homestead/gear-final-02.webp'
 import collection03 from '@/assets/games/homestead/gear-final-03.webp'
@@ -510,3 +511,35 @@ registerSheet(collection25, [
   ['G_CROSSBOW_88_ALT', 'G_THROW_13_ALT', 'G_THROW_25_ALT', 'G_THROW_50_ALT'],
   ['G_THROW_62_ALT', 'G_THROW_88_ALT'],
 ])
+
+// 武库每行从左到右为四个等级，单手锤单列九档，沿用同一图集坐标系。
+const routes = [
+  'BOW_AIM',
+  'BOW_VOLLEY',
+  'CROSSBOW_RAPID',
+  'CROSSBOW_CRIT',
+  'MAUL',
+  'LANCE',
+  'GREATSWORD',
+  'STAFF_METAL',
+  'STAFF_WOOD',
+  'STAFF_WATER',
+  'STAFF_FIRE',
+  'STAFF_EARTH',
+  'PLATE',
+  'RAIDER',
+  'ROBE',
+  'LIGHT',
+  'MYSTIC',
+]
+registerSheet(
+  arsenal,
+  [
+    ...routes.map((route) => [25, 50, 75, 100].map((level) => `AR_${route}_${level}`)),
+    ['AR_HAMMER_1', 'AR_HAMMER_13', 'AR_HAMMER_25', 'AR_HAMMER_37'],
+    ['AR_HAMMER_50', 'AR_HAMMER_62', 'AR_HAMMER_75', 'AR_HAMMER_88'],
+    ['AR_HAMMER_100'],
+  ],
+  4,
+  20,
+)

@@ -1,36 +1,36 @@
 // Values are basis points in attack-style order. Shapes describe how the creature moves
 // and what covers its body. Its own vulnerabilities and deflections then specialize the table.
 const attacks = [
-  'THRUST', 'BASH', 'SLASH', 'METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH', 'BOW', 'CROSSBOW', 'THROW',
+  'THRUST', 'BASH', 'SLASH', 'METAL', 'WOOD', 'WATER', 'FIRE', 'EARTH', 'BOW', 'CROSSBOW', 'THROW', 'BLUNT',
 ];
 const shapes = {
   QUICK: {
-    dodge: [1350, 1600, 950, 720, 810, 620, 1050, 1450, 850, 1000, 1250],
-    resist: [260, 140, 350, 190, 510, 390, 220, 640, 370, 170, 510],
+    dodge: [1350, 1600, 950, 720, 810, 620, 1050, 1450, 850, 1000, 1250, 1900],
+    resist: [260, 140, 350, 190, 510, 390, 220, 640, 370, 170, 510, 350],
   },
   WING: {
-    dodge: [1450, 1750, 1300, 900, 600, 850, 1150, 1500, 450, 750, 520],
-    resist: [310, 560, 170, 600, 750, 250, 120, 1100, 320, 410, 250],
+    dodge: [1450, 1750, 1300, 900, 600, 850, 1150, 1500, 450, 750, 520, 1950],
+    resist: [310, 560, 170, 600, 750, 250, 120, 1100, 320, 410, 250, 580],
   },
   PLATE: {
-    dodge: [240, 320, 550, 690, 760, 450, 610, 270, 390, 180, 720],
-    resist: [350, 470, 1500, 910, 490, 680, 1150, 850, 1400, 590, 1520],
+    dodge: [240, 320, 550, 690, 760, 450, 610, 270, 390, 180, 720, 280],
+    resist: [350, 470, 1500, 910, 490, 680, 1150, 850, 1400, 590, 1520, -1800],
   },
   HIDE: {
-    dodge: [550, 630, 710, 590, 800, 880, 910, 750, 690, 820, 930],
-    resist: [550, 620, 800, 470, 390, 520, 710, 630, 910, 330, 860],
+    dodge: [550, 630, 710, 590, 800, 880, 910, 750, 690, 820, 930, 620],
+    resist: [550, 620, 800, 470, 390, 520, 710, 630, 910, 330, 860, 720],
   },
   SCALES: {
-    dodge: [880, 940, 1100, 820, 550, 720, 950, 660, 690, 760, 1060],
-    resist: [640, 510, 1200, 870, 470, 1150, 1300, 780, 1100, 410, 1280],
+    dodge: [880, 940, 1100, 820, 550, 720, 950, 660, 690, 760, 1060, 440],
+    resist: [640, 510, 1200, 870, 470, 1150, 1300, 780, 1100, 410, 1280, -1100],
   },
   SPIRIT: {
-    dodge: [1100, 1350, 1250, 480, 590, 680, 770, 890, 950, 1120, 1290],
-    resist: [860, 690, 1050, 150, 460, 650, 310, 410, 1200, 1180, 1060],
+    dodge: [1100, 1350, 1250, 480, 590, 680, 770, 890, 950, 1120, 1290, 1000],
+    resist: [860, 690, 1050, 150, 460, 650, 310, 410, 1200, 1180, 1060, 5450],
   },
   FIBER: {
-    dodge: [630, 900, 740, 520, 440, 680, 790, 870, 620, 650, 940],
-    resist: [950, 1100, 230, 340, 1280, 890, 120, 490, 760, 610, 930],
+    dodge: [630, 900, 740, 520, 440, 680, 790, 870, 620, 650, 940, 700],
+    resist: [950, 1100, 230, 340, 1280, 890, 120, 490, 760, 610, 930, 930],
   },
 };
 
@@ -53,7 +53,7 @@ export function assignMonsterDefenses(actions) {
     const shape = shapeFor.get(action.code);
     const defenses = {};
     for (const [index, type] of attacks.entries()) {
-      const group = index < 3 ? 'MELEE' : index < 8 ? 'MAGIC' : 'RANGED';
+      const group = index < 3 || type === 'BLUNT' ? 'MELEE' : index < 8 ? 'MAGIC' : 'RANGED';
       const weak = monster.weak.indexOf(type), tough = monster.tough.indexOf(type);
       let dodge = shape.dodge[index] + (group === monster.dodge ? 1100 : 0);
       if (weak === 0) dodge -= 150;

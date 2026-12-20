@@ -42,19 +42,20 @@ def mounted_fixture(source, base=None, *, real_scene=False):
 import vue from '@vitejs/plugin-vue'
 const dir = """ + folder_url + r"""
 const realScene = """ + json.dumps(real_scene) + r"""
+const elementPlus = """ + json.dumps(real_scene or "element-plus" in source) + r"""
 export default {
   plugins: [{
     name: 'homestead-fixture-art', enforce: 'pre',
     load(id) {
       if (realScene) return
-      if (/\/(gearArt|materialArt)\.js$/.test(id)) return 'export const gearArt = new Map(), materialArt = {}, fieldArt = {}, observationArt = {}'
+      if (/\/(gearArt|materialArt)\.js$/.test(id)) return 'export const gearArt = new Map(), gearArtwork = code => gearArt.get(code), materialArt = {}, fieldArt = {}, observationArt = {}, starLensArt = {}'
       if (/\/(HomesteadCharacter|CharacterEditor)\.vue$/.test(id)) return '<template><span /></template>'
     },
   }, vue()],
   resolve: { alias: [{ find: /^@[/]api$/, replacement: dir + '/api.js' }, { find: '@', replacement: """ + src_url + """ }] },
   cacheDir: dir + '/cache',
   server: { hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, include: realScene ? ['vue', 'vue-i18n', 'element-plus'] : ['vue', 'vue-i18n'] },
+  optimizeDeps: { noDiscovery: true, include: elementPlus ? ['vue', 'vue-i18n', 'element-plus'] : ['vue', 'vue-i18n'] },
 }
 """, encoding="utf-8")
                 with socket.socket() as sock:

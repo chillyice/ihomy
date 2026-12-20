@@ -6,17 +6,7 @@
       <span class="bf-badge count">{{ $t('games.homestead.battle.foeCount', { n: foes.length }) }}</span>
       <span class="bf-mp">{{ mp }} / {{ mpMax }}</span>
     </header>
-    <div class="bf-castbar" role="progressbar" :aria-label="$t('games.homestead.battle.casting')" :aria-valuemin="0" :aria-valuemax="100">
-      <i
-        v-if="bar"
-        :key="bar.key"
-        :class="{ idle: !casting }"
-        :style="{
-          animationDuration: Math.max(120, Number(bar.ms) || 0) + 'ms',
-          animationPlayState: paused ? 'paused' : 'running',
-        }"
-      />
-    </div>
+    <BattleClock v-if="!individual" :bar="bar" :casting="casting" enemy :paused="paused" />
     <!-- 九宫格按槽位行优先摆放:col 0 贴玩家一侧(最左),敌人面朝左 -->
     <div class="bf-grid">
       <div
@@ -34,6 +24,7 @@
           <span class="bf-face" aria-hidden="true">◀</span>
           <b class="bf-name">{{ displayName(cell.foe) }}</b>
           <span class="bf-gauge"><i :style="{ width: percent(cell.foe.hp, cell.foe.hpMax) }" /></span>
+          <BattleClock v-if="individual" class="bf-charge" :bar="cell.foe.bar" enemy :paused="paused" />
           <small class="bf-hp">{{ cell.foe.hp }} / {{ cell.foe.hpMax }}</small>
           <small v-if="cell.foe.hit" :key="cell.foe.hit" class="bf-float">-{{ cell.foe.hit }}</small>
         </template>
@@ -43,6 +34,7 @@
 </template>
 <script setup>
 import { computed } from 'vue'
+import BattleClock from './BattleClock.vue'
 import { formationCells, ratio } from '@/utils/games/homesteadBattle.js'
 
 const props = defineProps({
@@ -54,6 +46,7 @@ const props = defineProps({
   mp: Number,
   mpMax: Number,
   casting: Boolean,
+  individual: Boolean,
   // 敌方正在读的一段:{ key, ms },与玩家条同一口径
   bar: { type: Object, default: null },
   paused: Boolean,
@@ -100,23 +93,8 @@ function displayName(foe) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.bf-castbar {
-  position: relative;
-  height: 4px;
-  overflow: hidden;
-  background: rgba(var(--color-brand-rgb), 0.08);
-  border-radius: 2px;
-}
-.bf-castbar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0;
-  background: var(--color-danger);
-  animation: bf-cast-fill linear forwards;
-}
-/* 等待下一次出手(触发间隔)读得淡一些,施法读条才是亮的 */
-.bf-castbar i.idle {
-  opacity: 0.4;
+.bf-charge {
+  height: 3px;
 }
 .bf-grid {
   display: grid;
@@ -206,14 +184,6 @@ function displayName(foe) {
   pointer-events: none;
   animation: bf-float 0.6s ease-out both;
 }
-@keyframes bf-cast-fill {
-  from {
-    width: 0;
-  }
-  to {
-    width: 100%;
-  }
-}
 @keyframes bf-float {
   from {
     opacity: 1;
@@ -232,9 +202,6 @@ function displayName(foe) {
     gap: 4px;
     font-size: 13px;
   }
-  .bf-castbar {
-    height: 3px;
-  }
   .bf-grid {
     gap: 3px;
   }
@@ -250,10 +217,6 @@ function displayName(foe) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bf-castbar i {
-    width: 100%;
-    animation: none;
-  }
   .bf-gauge i {
     transition: none;
   }

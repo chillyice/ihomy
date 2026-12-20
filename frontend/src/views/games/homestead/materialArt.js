@@ -1,3 +1,4 @@
+import routeBooks from '@/assets/games/homestead/materials-routes.svg'
 import woodland from '@/assets/games/homestead/materials-woodland.webp'
 import riverstone from '@/assets/games/homestead/materials-riverstone.webp'
 import farmstead from '@/assets/games/homestead/materials-farmstead.webp'
@@ -50,6 +51,11 @@ import wardGemsAndEssences from '@/assets/games/homestead/materials-ward-gems-an
 // Each line matches one row of the painted 4 × 4 sheet.
 // prettier-ignore
 const sheets = [
+  [routeBooks, [
+    'BOOK_MELEE_NEEDLE', 'BOOK_MELEE_CRESCENT', 'BOOK_WARD_RAMPART', 'BOOK_MELEE_QUAKE',
+    'BOOK_HUNT_LONGBOW', 'BOOK_HUNT_VOLLEY', 'BOOK_HUNT_RICOCHET', 'BOOK_EXORCISE_GOLD',
+    'BOOK_EXORCISE_BLOOM', 'BOOK_EXORCISE_TIDE', 'BOOK_EXORCISE_FLARE', 'BOOK_EXORCISE_ROCK',
+  ]],
   [woodland, [
     'PINE_TWIG', 'SMALL_TIMBER', 'MULBERRY_BRANCH', 'DRY_WOOD',
     'WILLOW', 'JUJUBE_WOOD', 'WILD_BERRY', 'FLAX',

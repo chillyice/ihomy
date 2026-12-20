@@ -73,6 +73,7 @@ import {
 import { groupedSkills } from '@/utils/games/homesteadNavigation.js'
 import { craftEffectLines, selectedMaterial } from './craftMaterials'
 import { upgradeCandidates } from '@/utils/games/homesteadComparison'
+import { armament, inheritedPieces } from './weaponRoutes'
 import { productUses } from '@/utils/games/homesteadWorkList'
 import { plannedMaterials, queueAdmission, queuePortion } from '@/utils/games/homesteadPlan.js'
 import { equipmentSources, guideTarget, itemRoutes, skillBookPools } from '@/utils/games/homesteadItems.js'
@@ -841,6 +842,7 @@ export function useHomestead(onSettlement) {
         service,
         serviceKind: kind || null,
         serviceTarget: row.serviceTarget || null,
+        nextAt: Number(row.nextAt) || 0,
         region: row.region || null,
         monster: row.monster || null,
         difficulty: row.difficulty || null,
@@ -1940,8 +1942,8 @@ export function useHomestead(onSettlement) {
         ascendLack: lackTextOf(ascendGap),
         canWear: levelOk && bandOk && !pending && !row.reservedForMerge,
         weapon: !!def.attackType,
-        attackType: def.attackType,
-        twoHanded: !!def.twoHanded,
+        ...armament(def),
+        hasAffixes: !!row.affixes?.length,
         offBlocked: !!slotRows.value.find((slot) => slot.code === 'WEAPON')?.twoHanded,
         // 副手无论是武器还是工作工具,双手武器都穿不上(后端会顺手把副手工具卸掉)
         mainBlocked: !!def.twoHanded && !!(wornBySlot.value.OFF_HAND || wornToolCodes.value.OFF_HAND),
@@ -2186,6 +2188,8 @@ export function useHomestead(onSettlement) {
         return {
           code: def.code,
           craftSkill: def.craftSkill,
+          ...armament(def),
+          inheritFrom: def.previousGear ? inheritedPieces(gearInstRows.value, def.previousGear) : [],
           family: def.slot,
           blueprintCode: def.blueprintCode,
           blueprintSource: def.blueprintSource,
@@ -3232,12 +3236,14 @@ export function useHomestead(onSettlement) {
   /** 学一门主动技能:扣掉背包里那本书,返回的技能表里 learned/bookQty 随之更新 */
   const learnCombatSkill = (code) => runOp((key) => homesteadApi.learnSkill(code, key))
 
-  /** 一轮副本:服务端即时结算并在快照里带本轮战报,前端一轮播完再发下一轮 */
+  /** 单场直接取战报；持续战斗与限次连战统一由服务端计时。 */
   const runDungeon = (region, monster, difficulty, loadoutIndex) =>
     runOp((key) => homesteadApi.dungeon(region, monster, campaign.value.seq, key, difficulty, loadoutIndex))
   /** 战斗排到队尾(单挑/整区/副本整轮):轮到就由服务端自动开打,返回 queueRan=本次自动打了几场 */
-  const queueDungeon = (region, monster, difficulty, loadoutIndex, times) =>
-    runWork((key) => homesteadApi.queueBattle({ regionCode: region, monster, difficulty, loadoutIndex, times }, key), true)
+  const queueDungeon = (region, monster, difficulty, loadoutIndex, times, immediate = false) => {
+    const call = (key) => homesteadApi.queueBattle({ regionCode: region, monster, difficulty, loadoutIndex, times, immediate }, key)
+    return immediate ? runOp(call) : runWork(call, true)
+  }
   const startAction = async (code, times = 0, loadoutIndex) => {
     const def = actionMap.value[code]
     if (!def || stateOfAction(def) !== 'READY') return
@@ -3539,8 +3545,8 @@ export function useHomestead(onSettlement) {
   }
 
   // ---------- 装备 ----------
-  const craftGear = async (code, useFind = false, qty = 1, queued = false, selections) => {
-    const res = await runWork((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, undefined, selections), queued)
+  const craftGear = async (code, useFind = false, qty = 1, queued = false, selections, feedIds) => {
+    const res = await runWork((key) => homesteadApi.craftGear(code, key, useFind, qty, queued, feedIds, selections), queued)
     if (res) noticeStarted('GEAR', pickName(gearMap.value[code], locale.value) || code, startedEta(res), queued)
     return res
   }
@@ -4184,8 +4190,7 @@ export function useHomestead(onSettlement) {
     const tripDue = activeTrip.value?.endsAt <= arenaClock.value
     const projectDue = nextFinish.value <= arenaClock.value
     if (projectDue || tripDue || (timer && now >= timer.start + timer.unit)) refreshState()
-    // 队头是排队战斗:战斗瞬时结算,队头还在就马上对账,把填的场次连续打完(休养中先不催)
-    else if (queueRows.value[0]?.battle && !campaignResting.value) refreshState()
+    else if (queueRows.value[0]?.battle && queueRows.value[0].nextAt > 0 && queueRows.value[0].nextAt <= arenaClock.value) refreshState()
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') refreshState()

@@ -1,6 +1,6 @@
 package com.ihomy.homestead.core;
 
-import com.ihomy.homestead.content.AttackType;
+import com.ihomy.homestead.content.HomesteadArsenal;
 import com.ihomy.homestead.content.EquipmentDef;
 
 /** WEAPON remains the storage key for the main hand so saved gear and outfits keep working. */
@@ -15,7 +15,7 @@ public final class HomesteadHands {
     }
 
     public static boolean twoHanded(EquipmentDef gear) {
-        return gear != null && (gear.attackType() == AttackType.BOW || gear.attackType() == AttackType.CROSSBOW);
+        return gear != null && HomesteadArsenal.twoHanded(gear);
     }
 
     public static boolean canHoldOff(EquipmentDef gear) {

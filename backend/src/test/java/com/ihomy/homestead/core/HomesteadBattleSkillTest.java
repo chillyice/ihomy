@@ -85,21 +85,24 @@ class HomesteadBattleSkillTest {
     @Test
     void contentShipsCommonWeaponSharedPassiveSchoolsBooksAndMonsterTemplates() {
         List<BattleSkillDef> skills = CONTENT.battleSkills();
-        assertEquals(46, skills.size());
+        assertEquals(58, skills.size());
+        for (AttackType type : AttackType.values()) {
+            assertEquals(1, skills.stream().filter(def -> def.affinity() == type).count(), type.name());
+        }
         assertEquals(7, skills.stream().filter(def -> "COMMON".equals(def.school())).count());
         for (String school : List.of("MELEE", "RANGED", "MAGIC", "DEFENSE")) {
             assertEquals(
-                    "MELEE".equals(school) || "RANGED".equals(school) ? 8 : 9,
+                    "MAGIC".equals(school) ? 14 : "DEFENSE".equals(school) ? 10 : 11,
                     skills.stream().filter(def -> school.equals(def.school())).count(), school);
         }
         assertEquals(5, skills.stream().filter(def -> "PASSIVE".equals(def.school())).count());
         assertTrue(CONTENT.battleSkillsOf("MELEE").stream().anyMatch(def -> "COMMON_STRIKE".equals(def.code())));
-        assertEquals(24, CONTENT.battleSkillsOf("MELEE").size(), "8 本流派 + 9 防御 + 7 通用");
+        assertEquals(28, CONTENT.battleSkillsOf("MELEE").size(), "11 本流派 + 10 防御 + 7 通用");
         assertEquals(7, CONTENT.battleSkillsOf("DEFENSE").stream()
                 .filter(def -> "COMMON".equals(def.school())).count());
-        assertEquals(List.of(1, 13, 25, 50), CONTENT.battleSkillsOf("MELEE").stream()
+        assertEquals(List.of(1, 13, 25, 50, 62, 75), CONTENT.battleSkillsOf("MELEE").stream()
                 .filter(def -> "MELEE".equals(def.school())).map(BattleSkillDef::reqLevel).distinct().toList(),
-                "每门武器流派四档门槛");
+                "近战招式按等级开放");
         assertEquals(5, CONTENT.passiveBattleSkills().size());
         assertTrue(CONTENT.passiveBattleSkills().stream().allMatch(def -> "PASSIVE".equals(def.type())));
 
@@ -112,7 +115,8 @@ class HomesteadBattleSkillTest {
             assertEquals(0, book.sellPrice(), "技能书不出售: " + def.code());
         }
 
-        assertEquals(List.of("HUNT_RAIN", "HUNT_KING", "WARD_SWEEP", "EXORCISE_PURGE", "MELEE_WHIRL", "MELEE_EXECUTE"),
+        assertEquals(List.of("HUNT_RAIN", "HUNT_KING", "WARD_SWEEP", "EXORCISE_PURGE", "MELEE_WHIRL", "MELEE_EXECUTE",
+                        "HUNT_RICOCHET", "EXORCISE_FLARE"),
                 skills.stream().filter(BattleSkillDef::aoe).map(BattleSkillDef::code).toList(), "群体技能名单");
         assertEquals(BattleSkillDef.DOT_POISON, CONTENT.battleSkill("HUNT_POISON").dotKind());
         assertEquals(BattleSkillDef.DOT_BURN, CONTENT.battleSkill("EXORCISE_BURN").dotKind());
@@ -189,12 +193,17 @@ class HomesteadBattleSkillTest {
         // 一波三只:群体技能一次结算全部存活怪,单体技能只能一只一只清
         ActionDef boss = CONTENT.action("HUNT_BOSS_1");
         List<String> roster = List.of("HUNT_BOSS_1", "HUNT_BOSS_1", "HUNT_BOSS_1");
-        var area = runWave(roster, boss, List.of("HUNT_RAIN"), 400, 17L);
-        var single = runWave(roster, boss, List.of("HUNT_PIERCE"), 400, 17L);
-        assertTrue(of(area, HomesteadDuel.EVENT_SKILL, "HUNT_RAIN").size() >= 1);
-        assertTrue(area.outcome().damage() > 0);
-        assertTrue(area.outcome().turns() < single.outcome().turns(),
-                "群体应更快清场: " + area.outcome().turns() + " vs " + single.outcome().turns());
+        long areaMs = 0, singleMs = 0;
+        // 用同组种子抵消闪避、暴击和出手顺序的波动；比较实耗时间而非事件数。
+        for (long seed = 0; seed < 64; seed++) {
+            var area = runWave(roster, boss, List.of("HUNT_RAIN"), 400, seed);
+            var single = runWave(roster, boss, List.of("HUNT_PIERCE"), 400, seed);
+            assertTrue(area.outcome().won() && single.outcome().won(), "seed " + seed);
+            assertFalse(of(area, HomesteadDuel.EVENT_SKILL, "HUNT_RAIN").isEmpty());
+            areaMs += area.outcome().durationMs();
+            singleMs += single.outcome().durationMs();
+        }
+        assertTrue(areaMs < singleMs, "群体应更快清场: " + areaMs + " ms vs " + singleMs + " ms");
     }
 
     @Test

@@ -23,8 +23,7 @@ class HomesteadWildCombatTest {
     private static final Loadout GEAR = new Loadout(null, CombatStat.zeros(), HomesteadProfessions.fresh());
 
     private static Foe foe(int enemy) {
-        return new Foe(CONTENT.action("HUNT_RABBIT").battle(), false, List.of(),
-                10_000, 20_000, 10_000, 4, "WILD_" + enemy);
+        return HomesteadCombatFixtures.slowTarget(4, "WILD_" + enemy);
     }
 
     private static BattlePlan plan(String skill, int mana) {

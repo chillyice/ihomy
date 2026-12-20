@@ -72,7 +72,7 @@
                 type="button"
                 class="cs-tile"
                 :title="skillTitleOf(one.code) + ' · ' + tileStatus(one)"
-                :class="{ 'is-in': isInUse(one), 'is-book': !one.learned && one.bookQty > 0 }"
+                :class="{ 'is-in': isInUse(one), 'is-book': !one.learned && one.bookQty > 0, 'is-matched': one.affinityActive }"
                 :draggable="one.learned && one.type !== 'PASSIVE'"
                 @dragstart="dragStart(one.code, bar.indexOf(one.code), $event)"
                 @dragend="dragEnd"
@@ -109,7 +109,24 @@
           </div>
           <p v-if="detailText" class="cs-detail-desc">{{ detailText }}</p>
           <p v-if="isPassive" class="cs-note">{{ $t('games.homestead.battle.skillBoard.passiveHint') }}</p>
-          <dl v-if="detailSkill.learned && detail" class="cs-detail-stats">
+          <p v-if="detail?.affinity" class="cs-match" :class="{ active: detailSkill.affinityActive }">
+            {{
+              t('games.homestead.arsenal.match', {
+                name: t('games.homestead.attackTypes.' + detail.affinity),
+                effect: t('games.homestead.arsenal.' + matchStat),
+              })
+            }}
+            <b v-if="detailSkill.affinityActive">✓ {{ t('games.homestead.arsenal.active') }}</b>
+          </p>
+          <dl v-if="detail && !isPassive" class="cs-detail-stats">
+            <div v-if="detailSkill.effectivePowerBp && detail.type !== 'DOT'">
+              <dt>{{ t('games.homestead.arsenal.' + matchStat) }}</dt>
+              <dd>{{ percentText(detailSkill.effectivePowerBp) }}</dd>
+            </div>
+            <div v-for="line in effectLines" :key="line.stat">
+              <dt>{{ line.label }}</dt>
+              <dd>{{ line.amount }}</dd>
+            </div>
             <div>
               <dt>{{ $t('games.homestead.battle.skillBoard.mp') }}</dt>
               <dd>{{ detail.mp }}</dd>
@@ -209,6 +226,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBattleGuide } from './battleGuide'
+import { percentText } from '@/utils/games/homesteadStats'
 import ActionDialog from './ActionDialog.vue'
 import CombatSkillIcon from './CombatSkillIcon.vue'
 import {
@@ -358,6 +376,28 @@ const detailTrigger = computed(() => triggerFor(detailCode.value))
 const detailText = computed(() => {
   if (!detail.value) return ''
   return (locale.value === 'en' ? detail.value.descEn : detail.value.desc) || detail.value.desc || ''
+})
+const matchStat = computed(() => (detail.value?.type === 'RESTORE' ? 'mana' : detail.value?.type === 'BUFF' ? 'duration' : 'power'))
+const effectLines = computed(() => {
+  if (!detail.value?.affinity && !detailSkill.value?.effectMs?.some((ms, i) => ms !== detail.value?.effects?.[i]?.durationMs)) return []
+  return (detail.value?.effects || []).flatMap((effect, index) => {
+    const stat = effect.stat
+    const instant = ['LIFESTEAL', 'CRIT', 'HIT', 'PIERCE'].includes(stat)
+    const control = ['STUN', 'BLIND', 'SILENCE'].includes(stat)
+    const label =
+      instant || control
+        ? t('games.homestead.combatTime.' + stat)
+        : ['DEFENSE', 'GUARD', 'EXPOSE', 'WEAKEN'].includes(stat)
+          ? t('games.homestead.arsenal.' + stat)
+          : stat === 'REFLECT'
+            ? t('games.homestead.combatTime.REFLECT')
+            : t('games.homestead.arsenal.duration')
+    const ms = detailSkill.value.effectMs?.[index] ?? effect.durationMs
+    const amount = [!control && detail.value.affinity ? percentText(effect.valueBp) : '', !instant && ms ? ms / 1000 + 's' : '']
+      .filter(Boolean)
+      .join(' · ')
+    return amount ? [{ stat, label, amount }] : []
+  })
 })
 const typeText = computed(() => (detail.value ? t('games.homestead.battle.skillType.' + detail.value.type) : ''))
 const proficiencyText = computed(() => {
@@ -620,6 +660,20 @@ async function learn(code) {
 .cs-detail-icon {
   font-size: 30px;
   line-height: 1;
+}
+.cs-match {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.cs-match.active {
+  color: var(--gs-accent, var(--color-brand));
+}
+.cs-match b {
+  margin-inline-start: 6px;
+}
+.cs-tile.is-matched {
+  border-color: var(--gs-accent, var(--color-brand));
 }
 .cs-detail-desc {
   margin: 10px 0;

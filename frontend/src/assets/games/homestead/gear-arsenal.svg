@@ -1,0 +1,702 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="1600" viewBox="0 0 320 1600" stroke="#33212a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  <title>瓦舍炊烟 · 兵器与衣甲</title>
+  <defs>
+    <linearGradient id="bronze" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fff0b0"/><stop offset="25%" stop-color="#c37740"/><stop offset="50%" stop-color="#915136"/><stop offset="75%" stop-color="#e0a360"/><stop offset="100%" stop-color="#592e26"/></linearGradient>
+    <linearGradient id="jade" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#f5ffe5"/><stop offset="25%" stop-color="#b8e5c9"/><stop offset="50%" stop-color="#599494"/><stop offset="75%" stop-color="#87c4c6"/><stop offset="100%" stop-color="#30546a"/></linearGradient>
+    <linearGradient id="gold" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fff2a3"/><stop offset="25%" stop-color="#e19423"/><stop offset="50%" stop-color="#874027"/><stop offset="75%" stop-color="#f6c35a"/><stop offset="100%" stop-color="#a94524"/></linearGradient>
+    <linearGradient id="astral" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#f6ffff"/><stop offset="25%" stop-color="#79e1fa"/><stop offset="50%" stop-color="#5366be"/><stop offset="75%" stop-color="#c593f7"/><stop offset="100%" stop-color="#492d88"/></linearGradient>
+    <linearGradient id="wood" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#f6bf7f"/><stop offset="33%" stop-color="#c66c3a"/><stop offset="67%" stop-color="#835131"/><stop offset="100%" stop-color="#542530"/></linearGradient>
+    <linearGradient id="wine" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#ff9667"/><stop offset="33%" stop-color="#d13e34"/><stop offset="67%" stop-color="#701e39"/><stop offset="100%" stop-color="#3c1729"/></linearGradient>
+    <linearGradient id="steel" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fffef1"/><stop offset="25%" stop-color="#e4f3fc"/><stop offset="50%" stop-color="#8296b4"/><stop offset="75%" stop-color="#485670"/><stop offset="100%" stop-color="#302f44"/></linearGradient>
+    <linearGradient id="leather" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#f6bd6d"/><stop offset="33%" stop-color="#a05030"/><stop offset="67%" stop-color="#74372d"/><stop offset="100%" stop-color="#492533"/></linearGradient>
+    <linearGradient id="black" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#a1b3c5"/><stop offset="33%" stop-color="#555371"/><stop offset="67%" stop-color="#303452"/><stop offset="100%" stop-color="#181425"/></linearGradient>
+    <linearGradient id="brass" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fff5bf"/><stop offset="33%" stop-color="#f7ce71"/><stop offset="67%" stop-color="#b47c31"/><stop offset="100%" stop-color="#743821"/></linearGradient>
+    <linearGradient id="green" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fdffa7"/><stop offset="33%" stop-color="#87da72"/><stop offset="67%" stop-color="#2f9f70"/><stop offset="100%" stop-color="#12423e"/></linearGradient>
+    <linearGradient id="blue" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#ebffff"/><stop offset="33%" stop-color="#85ebf9"/><stop offset="67%" stop-color="#2794d2"/><stop offset="100%" stop-color="#193174"/></linearGradient>
+    <linearGradient id="fire" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#fff5a9"/><stop offset="33%" stop-color="#ffbd40"/><stop offset="67%" stop-color="#f54b28"/><stop offset="100%" stop-color="#911931"/></linearGradient>
+    <linearGradient id="amethyst" x1="0" x2="0.85" y1="0" y2="1"><stop offset="0%" stop-color="#ffeeba"/><stop offset="33%" stop-color="#ec96ff"/><stop offset="67%" stop-color="#8854be"/><stop offset="100%" stop-color="#45306e"/></linearGradient>
+    <g id="shaft">
+      <path d="M37 18h6v65l-3 5-3-5Z" fill="url(#wood)"/>
+      <path d="M39 22v53" stroke="#fdd28c" stroke-width="1.5"/>
+      <path d="M36 49h8v23h-8Z" fill="url(#black)"/>
+      <path d="M37 53l6-3m-6 8 6-3m-6 8 6-3m-6 8 6-3m-6 8 6-3" stroke="#d3a059" stroke-width="1.8"/>
+      <path d="M35 44h10v5H35Zm0 28h10v4H35Zm0 6h10v5l-5 4-5-4Z" stroke-width="1.7"/>
+    </g>
+    <g id="socket">
+      <path d="M30 14h20l-5 19H35Z"/>
+      <path d="M32 22h16m-14 8h12" stroke="#fff4b1" stroke-width="2"/>
+    </g>
+    <g id="seal1">
+      <circle r="5.4" fill="url(#brass)"/>
+      <circle r="2" fill="#6d3932" stroke="none"/>
+    </g>
+    <g id="seal2">
+      <path d="m0-10 9 10-9 10-9-10Z" fill="url(#brass)"/>
+      <path d="m0-6 5 6-5 6-5-6Z" fill="url(#green)" stroke-width="1.3"/>
+      <path d="m-2 0 2-3" stroke="#fffae6" stroke-width="1.5"/>
+    </g>
+    <g id="seal3">
+      <path d="M-5-4Q-14-4-18-11L-16-1l6 3-4 2 7 3L0 5 7 7l7-3-4-2 6-3 2-10Q13-4 5-4Z" fill="url(#brass)"/>
+      <path d="M0-12 9-2 6 6 0 12-6 6-9-2Z" fill="#743322"/>
+      <path d="m0-8 6 7-6 8-6-8Z" fill="url(#fire)" stroke="#ffe095"/>
+      <path d="m-2-2 2-3" stroke="#fffbd8" stroke-width="1.6"/>
+    </g>
+    <g id="seal4">
+      <path d="M-5-5Q-16-4-19-14l-2 10 5 5-4 3 10 2-2 6 12-5 12 5-2-6 10-2-4-3 5-5-2-10Q15-4 5-5Z" fill="url(#astral)"/>
+      <path d="m-17-5 9 6m25-6L8 1" stroke="#effffe" stroke-width="1.7"/>
+      <path d="M0-15 5-7 11 0 5 7 0 15-5 7-11 0-5-7Z" fill="url(#brass)"/>
+      <path d="m0-10 7 10-7 10-7-10Z" fill="url(#blue)" stroke-width="2"/>
+      <path d="m0-7 1.6 5L5 0 1.6 1.5 0 6-1.6 1.5-5 0l3.4-2Z" stroke="none" fill="#edfff8"/>
+    </g>
+    <g id="arrow">
+      <path d="M10 40h58" stroke-width="4"/>
+      <path d="M10 40h58" stroke="#ebc47c" stroke-width="1.8"/>
+      <path d="m63 35 13 5-13 5 2-5Z" fill="url(#steel)" stroke-width="1.7"/>
+      <path d="M10 40 6 35h9l5 5-5 5H6Z" fill="url(#wine)" stroke-width="1.5"/>
+    </g>
+    <g id="aim">
+      <path d="M42 6 15 40l27 34" fill="none" stroke-width="2"/>
+      <path d="M42 3q-1 6 7 9 15 9 10 21l-4 7 4 7q5 12-10 21-8 3-7 9l-7-5 4-8q21-8 10-20v-8Q60 24 39 16l-4-8Z" fill="url(#wood)"/>
+      <path d="M39 14q24 10 13 24m-13 28q24-10 13-24" stroke="#f7d283" fill="none" stroke-width="1.8"/>
+      <path d="M37 3 51 9l-2 10-12-5-5-6Zm0 74 14-6-2-10-12 5-5 6ZM47 30h12v20H47Z"/>
+      <path d="M43 32v16" stroke="#ffca78" stroke-width="3"/>
+      <use xlink:href="#arrow"/>
+    </g>
+    <g id="volley">
+      <path d="M22 9 10 40l12 31" fill="none"/>
+      <path d="M24 4q2 8 13 7 20-2 23 14L54 40l6 15Q57 71 37 69 26 68 24 76l-6-9q13-9 21-8 18 2 6-19 12-21-6-19-8 1-21-8Z" fill="url(#wine)"/>
+      <path d="M24 10q8 7 17 6 21 1 11 18M24 70q8-7 17-6 21-1 11-18" fill="none" stroke="#ffce6b" stroke-width="2"/>
+      <path d="m43 8 13 1 5 6 6-2-5 14-11 1Zm0 64 13-1 5-6 6 2-5-14-11-1ZM47 31h9v18h-9Z"/>
+      <use xlink:href="#arrow" transform="rotate(-16 10 40)"/>
+      <use xlink:href="#arrow" transform="rotate(16 10 40)"/>
+      <use xlink:href="#arrow"/>
+    </g>
+    <g id="rapid">
+      <path d="M12 16 40 61l28-45" stroke-width="2" fill="none"/>
+      <path d="M10 9q0 12 11 10l19-5 19 5q11 2 11-10l4 14q-4 9-17 6l-17-4-17 4Q10 32 6 23Z" fill="url(#wood)"/>
+      <path d="M11 23q4 4 17-1l12-3 12 3q13 5 17 1" stroke="#ffdb92" fill="none"/>
+      <path d="M37 9h6l6 44-5 3 1 14-11 5-3-6 6-13-6-3Z" fill="url(#leather)"/>
+      <path d="M22 13h8v25l-4 7-4-7Zm28 0h8v25l-4 7-4-7Z"/>
+      <path d="M26 9v22M54 9v22M40 5v38" stroke="#ecf1f8" stroke-width="3"/>
+      <path d="m26 5 5 11H21Zm28 0 5 11H49Zm-14-3 6 12H34Z" fill="url(#steel)" stroke-width="1.8"/>
+      <path d="M29 33h22v8H29Zm3 12h16v6H32Z"/>
+    </g>
+    <g id="crit">
+      <path d="M10 29 40 57l30-28" fill="none"/>
+      <path d="M10 13 6 28l7 10 11-10 16-2 16 2 11 10 7-10-4-15-9 9-13-8H32l-13 8Z"/>
+      <path d="M8 28l14-4 17-3 18 3 15 4-5 6-13-5-14-2-14 2-13 5Z" fill="url(#steel)"/>
+      <path d="M31 22h18l-3 34-3 3 4 11-13 5-4-6 6-13Z" fill="url(#black)"/>
+      <path d="M40 5v53" stroke="#ffb965" stroke-width="4"/>
+      <path d="M40 2 30 16l10-4 10 4Z" fill="url(#fire)"/>
+      <path d="m28 34 12 7 12-7-1 10-11 8-11-8Z"/>
+      <path d="M36 65h9m-10 5h11" stroke="#e5b16b" stroke-width="2"/>
+    </g>
+    <g id="maul">
+      <use xlink:href="#shaft"/>
+      <path d="M29 20 24 12h32l-5 8v14l-11 5-11-5Z" fill="url(#black)"/>
+      <path d="M14 23 19 14l9-4 5 5h14l5-5 9 4 5 9v9l-7 7-11-5H32l-11 5-7-7Z"/>
+      <path d="M14 23l8-5 6-1-2 17-6 2-6-5Zm52 0-8-5-6-1 2 17 6 2 6-5Z" fill="url(#steel)"/>
+      <path d="M29 14 26 35m25-21 3 21" stroke="#ffe990" stroke-width="2.7"/>
+      <path d="M36 9h8l4 5H32Zm-3 27h14v6H33Z" fill="url(#brass)"/>
+    </g>
+    <g id="lance">
+      <use xlink:href="#shaft"/>
+      <path d="M40-8 29 14l11 12 11-12Z" fill="url(#steel)"/>
+      <path d="M40-6v29l9-9Z" stroke="none" fill="#627792"/>
+      <path d="M40-4 34 14l4 5" stroke="#fbffff" stroke-width="1.8" fill="none"/>
+      <path d="M37 24Q22 25 25 40T8 67Q18 61 24 49l-9-2q18-1 19-16Zm3 1q-7 21-1 34l-8-4q-5-17 9-30Z" fill="url(#wine)" stroke-width="1.7"/>
+      <path d="M27 17l13 8 13-8-5 13-8 4-8-4Z"/>
+      <path d="M36 35h8m-8 4h8" stroke="#fddc79"/>
+    </g>
+    <g id="greatsword">
+      <path d="M35 41h10v40l-5 6-5-6Z" fill="url(#wine)"/>
+      <path d="M35 59l10 5-10 5 10 5-9 5" stroke="#eeb578" stroke-width="2.3" fill="none"/>
+      <path d="M34 77h12v5l-6 5-6-5Z"/>
+      <path d="M40-8Q19 11 22 33l8 24h21l4-40-8-5 4-4Z" fill="url(#steel)"/>
+      <path d="M40 1Q25 23 37 52h12l3-32-8-7 3-4Z"/>
+      <path d="M40 1q-8 22-4 42m7-21-3 5 3 4-3 5" stroke="#ffedbd" fill="none" stroke-width="2"/>
+      <path d="M20 46 30 53h20l10-7-3 13-8 2H31l-8-2Z"/>
+      <path d="M26 54h28" stroke="#ffec9e"/>
+    </g>
+    <g id="metal">
+      <use xlink:href="#shaft"/>
+      <use xlink:href="#socket"/>
+      <path d="M40-7 44 6l12 8-7 8-9 3-9-3-7-8 12-8Z" fill="url(#brass)"/>
+      <path d="m40-1 7 12-7 10-7-10Z" fill="url(#steel)" stroke-width="1.8"/>
+      <path d="m26 20-6 8 9 2 11-4 11 4 9-2-6-8-2 5-12-5-12 5Z"/>
+      <path d="M40 3v13" stroke="#fffed1" stroke-width="2"/>
+    </g>
+    <g id="tree">
+      <use xlink:href="#shaft"/>
+      <path d="M39 54Q31 37 39 28c10-11-8-20 1-28l-8 8-3 12-9 10 2 6 8-8 3 13Z" fill="url(#wood)"/>
+      <path d="M39 28Q24 11 38-5q13 13 1 33ZM35 24Q20 9 18 26q6 10 17-2Zm8-6Q47 5 53 6q7 13-10 18ZM36 47Q19 41 22 53t14-6Z" fill="url(#green)"/>
+      <path d="M39 24V5m-6 20-8-3m18 0 8-9M34 47l-7 3" stroke="#e7ff9f" stroke-width="2"/>
+      <path d="M26 27Q37 34 54 19l-7 16-9 5-10-6Z"/>
+    </g>
+    <g id="water">
+      <use xlink:href="#shaft"/>
+      <use xlink:href="#socket"/>
+      <path d="M40-7q4 8 10 14c15 19-25 24-19 4Z" fill="url(#blue)"/>
+      <path d="M39 3q-10 15 0 12" stroke="#fffffb" stroke-width="3" fill="none"/>
+      <path d="M25 14Q24 25 40 22 62 19 49 6q21 13 3 29l-10 6q3-7 10-13-31 13-27-14Z"/>
+      <path d="M50 20q10 0 0-11m-26 13q1 7 11 7" fill="none" stroke="#dcfff7"/>
+      <circle cx="23" cy="36" r="4" fill="url(#blue)"/>
+    </g>
+    <g id="flame">
+      <use xlink:href="#shaft"/>
+      <use xlink:href="#socket"/>
+      <path d="M27 23Q25 18 30 8l3 5q6-8 6-20Q52 0 48 13l5-4q9 14-9 22Z" fill="url(#fire)"/>
+      <path d="M36 22Q35 16 42 5q9 16-1 19Z" fill="#fff5a2" stroke="none"/>
+      <path d="M19 18Q25 26 40 25q17-1 20-11l-1 15-12 8H33l-11-7Z"/>
+      <path d="M25 27q15 9 28 0" fill="none" stroke="#ffef9f"/>
+    </g>
+    <g id="rock">
+      <use xlink:href="#shaft"/>
+      <path d="M21 19 35 1l14 3 9 14-9 10H30Z" fill="url(#bronze)"/>
+      <path d="m30 18 9-13 9 12-7 7-11-5Z" fill="url(#brass)" stroke-width="1.8"/>
+      <path d="M22 17h36v8l-5 6H27l-5-6Zm6 14h24l-8 7h-8Z"/>
+      <path d="M24 21h32m-22-9 5-6" fill="none" stroke="#fff5ac"/>
+      <path d="M20 22v13m40-14v11" stroke="#704329" stroke-width="3"/>
+    </g>
+    <g id="chest">
+      <path d="M30 7 15 13l-6 15 8 8 3 19-4 13 13 6 11-7 11 7 13-6-4-13 3-19 8-8-6-15-15-6Z" fill="url(#black)"/>
+      <path d="M26 10 40 22 54 10 51 5H29Z" fill="#362136"/>
+      <path d="M21 44 31 54l9-4 9 4 10-10 3 20-12 5-10-6-10 6-12-5Z"/>
+      <path d="M23 51 40 56l17-5m-35 6 18 5 18-5" fill="none" stroke="#382439"/>
+    </g>
+    <g id="plate">
+      <use xlink:href="#chest"/>
+      <path d="m25 8 15 13L55 8l8 13-3 23-20 8-20-8-3-23Z"/>
+      <path d="m22 27 18 6 18-6-3 11-15 7-15-7Z" fill="url(#steel)"/>
+      <path d="M8 16 24 7l7 10-8 9-5 12-15-5Zm64 0L56 7l-7 10 8 9 5 12 15-5Z"/>
+      <path d="m6 22 17-6m34 0 17 6M5 29l14-4m42 0 14 4M40 23v20" fill="none" stroke="#ffe8aa"/>
+      <path d="M28 6 40 15 52 6l-2 12-10 8-10-8Z" fill="url(#brass)"/>
+      <path d="M19 48h42v8H19Z" fill="url(#leather)"/>
+      <path d="M24 52h31" stroke="#eec573" stroke-dasharray="2 6" stroke-width="3"/>
+    </g>
+    <g id="raider">
+      <use xlink:href="#chest"/>
+      <path d="M21 12 36 20l22-8 10 10-9 24-19 6-21-9Z" fill="url(#leather)"/>
+      <path d="M29 5q20 13 32 3L49 25 36 30 15 13Z" fill="url(#wine)"/>
+      <path d="m48 19 18-12 10 18-12-1 6 12-12-3-8-9Zm-32 6L34 7 15 10 4 24l9-1-4 14 10-2Z"/>
+      <path d="M25 25 53 53 59 44 34 19Zm26-4L21 43l7 10 30-28Z"/>
+      <path d="M25 26 53 50m3-26L26 48" stroke="#fff4ba" stroke-width="1.8"/>
+      <path d="M20 49h39v9H21Zm35 8 18 6-3-12Z" fill="url(#wine)"/>
+      <path d="M40 51v5M33 53h14" stroke="#ffda77"/>
+    </g>
+    <g id="light">
+      <path d="M25 7 12 13 6 31l13 7 6 17-8 13 15 5 9-5 10 5 14-7-8-12 5-16 12-6-8-19-14-6Z" fill="url(#wood)"/>
+      <path d="M25 7 40 24 55 7l3 15-15 25h-7L19 19Z" fill="url(#jade)"/>
+      <path d="M14 12 31 8l10 12 10-12 16 5-2 10-12 5-4-6-9 11-11-12-3 8-17-6Z"/>
+      <path d="M17 37q18 5 13 33l-9-4 4-10Zm46-1Q46 41 51 70l10-4-4-10Z" fill="url(#green)"/>
+      <path d="M22 48h36l2 10H20Z" fill="url(#black)"/>
+      <path d="m14 17 12-4m40 4-12-4M25 52h30" fill="none" stroke="#ffedac" stroke-width="2.1"/>
+      <path d="M30 60 40 69 50 60l-3 11-7 5-7-5Z"/>
+    </g>
+    <g id="robe">
+      <path d="M27 6 10 14 5 49l14 7 6-18-8 33 23-4 23 4-8-33 6 18 14-7-5-35-17-8Z" fill="url(#wine)"/>
+      <path d="M27 6h26l-13 19Z" fill="url(#black)"/>
+      <path d="m28 4 12 19L52 4l9 5-17 26-4 31-22 6 12-32 6-9-16-22Z"/>
+      <path d="M23 9 36 31M58 8 35 41 25 69M44 38l7 25 9 4" stroke="#ffe496" stroke-width="2" fill="none"/>
+      <path d="M7 39 21 44l-4 12-13-6Zm66 0-14 5 4 12 13-6ZM25 35h30l2 10H23Z"/>
+      <path d="M46 46q13 6 9 17l-4-4-2 2Z" fill="url(#brass)" stroke-width="1.6"/>
+    </g>
+    <g id="mystic">
+      <path d="M23 9 11 17 4 43l16 8 6-12-7 30 21 7 21-7-7-30 6 12 16-8-7-26-12-8Z" fill="url(#amethyst)"/>
+      <path d="M28 5h24l10 23-21 44-23-44Z" fill="url(#black)"/>
+      <path d="M24 4 40 23 56 4l7 9-23 23-23-23Z"/>
+      <path d="M15 16 4 31l14-5 4 14 9-17Zm50 0 11 15-14-5-4 14-9-17Z"/>
+      <path d="M13 38 9 45m58-7 4 7M22 59l15 11m21-11L43 70" stroke="#d3ffed" stroke-width="3"/>
+      <path d="M26 40h28l-2 7-12 21-12-21Z"/>
+      <path d="m40 44-5 9 5 7 5-7Z" fill="url(#blue)" stroke="#d3ffed" stroke-width="1.6"/>
+    </g>
+    <g id="short">
+      <path d="M35 32h10v45l-5 4-5-4Z" fill="url(#wood)"/>
+      <path d="M34 52h12v19H34Z" fill="url(#wine)"/>
+      <path d="m35 56 10-3m-10 9 10-3m-10 9 10-3" stroke="#ffc578" stroke-width="1.9"/>
+      <path d="M34 46h12v5H34Zm0 26h12v5l-6 5-6-5Z"/>
+    </g>
+    <g id="square">
+      <use xlink:href="#short"/>
+      <path d="M19 19h36l11 8v9l-12-1-6 7H22l-5-5Z"/>
+      <path d="m19 19 6-5h23l7 5ZM17 36l5 6V18h-5Z" fill="url(#brass)"/>
+      <path d="M24 24h24l11 6M28 27v10" fill="none" stroke="#fff0b5" stroke-width="2"/>
+    </g>
+    <g id="spike">
+      <use xlink:href="#short"/>
+      <path d="M17 19h13l5 5h11l6-3 15 7 4 8-16-3-10 8H33l-5 4H17l-4-6V26Z"/>
+      <path d="M16 20h8v24h-8l-3-6V26Zm36 2 12 6 7 8-15-4-5 3Z" fill="url(#steel)"/>
+      <path d="M27 22v20m4-17v13M47 24l2 10" stroke="#ffdb85"/>
+      <path d="M35 14h10v9H35Z" fill="url(#brass)"/>
+    </g>
+    <g id="double">
+      <use xlink:href="#short"/>
+      <path d="M13 26 21 17l12 6h14l12-6 8 9v17l-10 4-12-6H35l-12 6-10-4Z"/>
+      <path d="M13 26 21 18l3 29-11-4Zm54 0-8-8-3 29 11-4Z" fill="url(#black)"/>
+      <path d="M20 26v14m40-14v14M28 21l2 20m22-20-2 20" fill="none" stroke="#ffe49a" stroke-width="3"/>
+      <path d="M34 25v-6l6-5 6 5v6Z" fill="url(#brass)"/>
+    </g>
+  </defs>
+  <g id="AR_BOW_AIM_25" transform="translate(0 0)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#aim" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(53 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_AIM_50" transform="translate(80 0)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#aim" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(53 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_AIM_75" transform="translate(160 0)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#aim" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(53 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_AIM_100" transform="translate(240 0)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#aim" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(53 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_VOLLEY_25" transform="translate(0 80)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#volley" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(51 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_VOLLEY_50" transform="translate(80 80)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#volley" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(51 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_VOLLEY_75" transform="translate(160 80)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#volley" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(51 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_BOW_VOLLEY_100" transform="translate(240 80)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#volley" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(51 40) scale(0.75)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_RAPID_25" transform="translate(0 160)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#rapid" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 36) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_RAPID_50" transform="translate(80 160)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#rapid" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 36) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_RAPID_75" transform="translate(160 160)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#rapid" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 36) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_RAPID_100" transform="translate(240 160)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#rapid" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 36) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_CRIT_25" transform="translate(0 240)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#crit" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 31) scale(0.87)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_CRIT_50" transform="translate(80 240)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#crit" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 31) scale(0.87)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_CRIT_75" transform="translate(160 240)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#crit" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 31) scale(0.87)"/>
+    </g>
+  </g>
+  <g id="AR_CROSSBOW_CRIT_100" transform="translate(240 240)">
+    <g transform="rotate(25 40 40)">
+      <use xlink:href="#crit" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 31) scale(0.87)"/>
+    </g>
+  </g>
+  <g id="AR_MAUL_25" transform="translate(0 320)">
+    <g transform="rotate(43 40 40)">
+      <use xlink:href="#maul" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 25) scale(0.89)"/>
+    </g>
+  </g>
+  <g id="AR_MAUL_50" transform="translate(80 320)">
+    <g transform="rotate(43 40 40)">
+      <use xlink:href="#maul" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 25) scale(0.89)"/>
+    </g>
+  </g>
+  <g id="AR_MAUL_75" transform="translate(160 320)">
+    <g transform="rotate(43 40 40)">
+      <use xlink:href="#maul" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 25) scale(0.89)"/>
+    </g>
+  </g>
+  <g id="AR_MAUL_100" transform="translate(240 320)">
+    <g transform="rotate(43 40 40)">
+      <use xlink:href="#maul" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 25) scale(0.89)"/>
+    </g>
+  </g>
+  <g id="AR_LANCE_25" transform="translate(0 400)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#lance" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 26) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_LANCE_50" transform="translate(80 400)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#lance" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 26) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_LANCE_75" transform="translate(160 400)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#lance" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 26) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_LANCE_100" transform="translate(240 400)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#lance" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 26) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_GREATSWORD_25" transform="translate(0 480)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#greatsword" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 53) scale(0.9)"/>
+    </g>
+  </g>
+  <g id="AR_GREATSWORD_50" transform="translate(80 480)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#greatsword" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 53) scale(0.9)"/>
+    </g>
+  </g>
+  <g id="AR_GREATSWORD_75" transform="translate(160 480)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#greatsword" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 53) scale(0.9)"/>
+    </g>
+  </g>
+  <g id="AR_GREATSWORD_100" transform="translate(240 480)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#greatsword" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 53) scale(0.9)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_METAL_25" transform="translate(0 560)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#metal" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 27) scale(0.73)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_METAL_50" transform="translate(80 560)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#metal" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 27) scale(0.73)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_METAL_75" transform="translate(160 560)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#metal" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 27) scale(0.73)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_METAL_100" transform="translate(240 560)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#metal" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 27) scale(0.73)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WOOD_25" transform="translate(0 640)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#tree" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 29) scale(0.7)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WOOD_50" transform="translate(80 640)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#tree" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 29) scale(0.7)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WOOD_75" transform="translate(160 640)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#tree" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 29) scale(0.7)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WOOD_100" transform="translate(240 640)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#tree" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 29) scale(0.7)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WATER_25" transform="translate(0 720)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#water" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 28) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WATER_50" transform="translate(80 720)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#water" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 28) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WATER_75" transform="translate(160 720)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#water" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 28) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_WATER_100" transform="translate(240 720)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#water" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 28) scale(0.76)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_FIRE_25" transform="translate(0 800)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#flame" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 29) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_FIRE_50" transform="translate(80 800)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#flame" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 29) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_FIRE_75" transform="translate(160 800)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#flame" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 29) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_FIRE_100" transform="translate(240 800)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#flame" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 29) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_EARTH_25" transform="translate(0 880)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#rock" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 26) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_EARTH_50" transform="translate(80 880)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#rock" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 26) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_EARTH_75" transform="translate(160 880)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#rock" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 26) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_STAFF_EARTH_100" transform="translate(240 880)">
+    <g transform="rotate(44 40 40)">
+      <use xlink:href="#rock" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 26) scale(0.78)"/>
+    </g>
+  </g>
+  <g id="AR_PLATE_25" transform="translate(0 960)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#plate" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 37) scale(0.98)"/>
+    </g>
+  </g>
+  <g id="AR_PLATE_50" transform="translate(80 960)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#plate" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 37) scale(0.98)"/>
+    </g>
+  </g>
+  <g id="AR_PLATE_75" transform="translate(160 960)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#plate" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 37) scale(0.98)"/>
+    </g>
+  </g>
+  <g id="AR_PLATE_100" transform="translate(240 960)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#plate" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 37) scale(0.98)"/>
+    </g>
+  </g>
+  <g id="AR_RAIDER_25" transform="translate(0 1040)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#raider" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 37) scale(0.85)"/>
+    </g>
+  </g>
+  <g id="AR_RAIDER_50" transform="translate(80 1040)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#raider" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 37) scale(0.85)"/>
+    </g>
+  </g>
+  <g id="AR_RAIDER_75" transform="translate(160 1040)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#raider" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 37) scale(0.85)"/>
+    </g>
+  </g>
+  <g id="AR_RAIDER_100" transform="translate(240 1040)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#raider" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 37) scale(0.85)"/>
+    </g>
+  </g>
+  <g id="AR_ROBE_25" transform="translate(0 1120)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#robe" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 40) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_ROBE_50" transform="translate(80 1120)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#robe" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 40) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_ROBE_75" transform="translate(160 1120)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#robe" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 40) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_ROBE_100" transform="translate(240 1120)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#robe" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 40) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_LIGHT_25" transform="translate(0 1200)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#light" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 39) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_LIGHT_50" transform="translate(80 1200)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#light" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 39) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_LIGHT_75" transform="translate(160 1200)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#light" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 39) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_LIGHT_100" transform="translate(240 1200)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#light" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 39) scale(0.8)"/>
+    </g>
+  </g>
+  <g id="AR_MYSTIC_25" transform="translate(0 1280)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#mystic" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 35) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_MYSTIC_50" transform="translate(80 1280)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#mystic" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 35) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_MYSTIC_75" transform="translate(160 1280)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#mystic" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 35) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_MYSTIC_100" transform="translate(240 1280)">
+    <g transform="rotate(0 40 40)">
+      <use xlink:href="#mystic" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 35) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_1" transform="translate(0 1360)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#square" fill="url(#wood)"/>
+      <use xlink:href="#seal1" transform="translate(40 31) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_13" transform="translate(80 1360)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#spike" fill="url(#bronze)"/>
+      <use xlink:href="#seal1" transform="translate(40 31) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_25" transform="translate(160 1360)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#double" fill="url(#steel)"/>
+      <use xlink:href="#seal1" transform="translate(40 31) scale(0.84)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_37" transform="translate(240 1360)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#square" fill="url(#jade)"/>
+      <use xlink:href="#seal2" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_50" transform="translate(0 1440)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#spike" fill="url(#black)"/>
+      <use xlink:href="#seal2" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_62" transform="translate(80 1440)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#double" fill="url(#brass)"/>
+      <use xlink:href="#seal2" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_75" transform="translate(160 1440)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#square" fill="url(#gold)"/>
+      <use xlink:href="#seal3" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_88" transform="translate(240 1440)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#spike" fill="url(#amethyst)"/>
+      <use xlink:href="#seal3" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+  <g id="AR_HAMMER_100" transform="translate(0 1520)">
+    <g transform="rotate(38 40 40)">
+      <use xlink:href="#double" fill="url(#astral)"/>
+      <use xlink:href="#seal4" transform="translate(40 31) scale(0.88)"/>
+    </g>
+  </g>
+</svg>

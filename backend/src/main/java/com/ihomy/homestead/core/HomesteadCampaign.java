@@ -26,6 +26,8 @@ public final class HomesteadCampaign {
     private static final TypeReference<List<Report>> REPORTS = new TypeReference<>() {};
 
     public HomesteadVitals vitals;
+    /** 上一波结算余蓝，供工作栏显示。每波仍按当前配装的法力上限起手。 */
+    public Long lastMp;
     public long seq;
     public long readyAt;
     public long healReadyAt;
@@ -89,7 +91,7 @@ public final class HomesteadCampaign {
     private interface StoredOutcome {}
 
     private record Journal(HomesteadVitals vitals, long seq, long readyAt, long healReadyAt, long bossKills, List<Report> history,
-                           @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reports) {}
+                           @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reports, @JsonInclude(JsonInclude.Include.NON_NULL) Long lastMp) {}
 
     public static HomesteadCampaign read(String json) {
         HomesteadCampaign campaign = new HomesteadCampaign();
@@ -97,6 +99,7 @@ public final class HomesteadCampaign {
         Journal stored = STORAGE.readValue(json, Journal.class);
         if (stored == null) return campaign;
         campaign.vitals = stored.vitals();
+        campaign.lastMp = stored.lastMp();
         campaign.seq = stored.seq();
         campaign.readyAt = stored.readyAt();
         campaign.healReadyAt = stored.healReadyAt();
@@ -110,7 +113,7 @@ public final class HomesteadCampaign {
     }
 
     public String write() {
-        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, healReadyAt, bossKills, reports, null));
+        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, healReadyAt, bossKills, reports, null, lastMp));
     }
 
     public void record(Report report) {

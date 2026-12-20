@@ -72,6 +72,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -154,6 +158,10 @@
           "THROW": {
             "dodge_bp": 1240,
             "resist_bp": 6030
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
+            "resist_bp": 930
           }
         }
       },
@@ -241,6 +249,10 @@
           "THROW": {
             "dodge_bp": 940,
             "resist_bp": 5330
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
+            "resist_bp": 930
           }
         }
       },
@@ -323,6 +335,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -404,6 +420,10 @@
           },
           "THROW": {
             "dodge_bp": 2040,
+            "resist_bp": 930
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
             "resist_bp": 930
           }
         }
@@ -487,6 +507,10 @@
           "THROW": {
             "dodge_bp": 2650,
             "resist_bp": 6310
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -569,6 +593,10 @@
           "THROW": {
             "dodge_bp": 1140,
             "resist_bp": -3460
+          },
+          "BLUNT": {
+            "dodge_bp": 2100,
+            "resist_bp": 5450
           }
         }
       },
@@ -651,6 +679,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -738,6 +770,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -820,6 +856,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 5220
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -902,6 +942,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -984,6 +1028,10 @@
           "THROW": {
             "dodge_bp": 930,
             "resist_bp": 860
+          },
+          "BLUNT": {
+            "dodge_bp": 1720,
+            "resist_bp": 720
           }
         }
       },
@@ -1066,6 +1114,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": -2760
+          },
+          "BLUNT": {
+            "dodge_bp": 2100,
+            "resist_bp": 5450
           }
         }
       },
@@ -1158,6 +1210,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 1380,
+            "resist_bp": -1800
           }
         }
       },
@@ -1255,6 +1311,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -1359,6 +1419,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -1441,6 +1505,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -1533,6 +1601,10 @@
           "THROW": {
             "dodge_bp": 1060,
             "resist_bp": 1280
+          },
+          "BLUNT": {
+            "dodge_bp": 1540,
+            "resist_bp": -1100
           }
         }
       },
@@ -1621,6 +1693,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 2100,
+            "resist_bp": 5450
           }
         }
       },
@@ -1713,6 +1789,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 5460
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -1760,7 +1840,7 @@
           "EARTH"
         ],
         "dodge": "MELEE",
-        "move": "BASH",
+        "move": "THROW",
         "defenses": {
           "THRUST": {
             "dodge_bp": 2450,
@@ -1805,6 +1885,10 @@
           "THROW": {
             "dodge_bp": 1250,
             "resist_bp": -2910
+          },
+          "BLUNT": {
+            "dodge_bp": 3000,
+            "resist_bp": 350
           }
         }
       },
@@ -1887,6 +1971,10 @@
           "THROW": {
             "dodge_bp": 2030,
             "resist_bp": 860
+          },
+          "BLUNT": {
+            "dodge_bp": 620,
+            "resist_bp": 720
           }
         }
       },
@@ -1974,6 +2062,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -2056,6 +2148,10 @@
           "THROW": {
             "dodge_bp": 2350,
             "resist_bp": 510
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -2138,6 +2234,10 @@
           "THROW": {
             "dodge_bp": 2650,
             "resist_bp": 6310
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -2220,6 +2320,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -2302,6 +2406,10 @@
           "THROW": {
             "dodge_bp": 2350,
             "resist_bp": 510
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -2384,6 +2492,10 @@
           "THROW": {
             "dodge_bp": 780,
             "resist_bp": -3260
+          },
+          "BLUNT": {
+            "dodge_bp": 1720,
+            "resist_bp": 720
           }
         }
       },
@@ -2471,6 +2583,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 5220
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -2553,6 +2669,10 @@
           "THROW": {
             "dodge_bp": 1820,
             "resist_bp": 5220
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -2635,6 +2755,10 @@
           "THROW": {
             "dodge_bp": 930,
             "resist_bp": 860
+          },
+          "BLUNT": {
+            "dodge_bp": 1720,
+            "resist_bp": 720
           }
         }
       },
@@ -2716,6 +2840,10 @@
           },
           "THROW": {
             "dodge_bp": 940,
+            "resist_bp": 930
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
             "resist_bp": 930
           }
         }
@@ -2799,6 +2927,10 @@
           "THROW": {
             "dodge_bp": 2200,
             "resist_bp": -3610
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -2887,6 +3019,10 @@
           "THROW": {
             "dodge_bp": 1060,
             "resist_bp": 1280
+          },
+          "BLUNT": {
+            "dodge_bp": 440,
+            "resist_bp": -1100
           }
         }
       },
@@ -2980,6 +3116,10 @@
           "THROW": {
             "dodge_bp": 1060,
             "resist_bp": 1280
+          },
+          "BLUNT": {
+            "dodge_bp": 440,
+            "resist_bp": -1100
           }
         }
       },
@@ -3076,6 +3216,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 1950,
+            "resist_bp": 580
           }
         }
       },
@@ -3158,6 +3302,10 @@
           "THROW": {
             "dodge_bp": 1060,
             "resist_bp": 1280
+          },
+          "BLUNT": {
+            "dodge_bp": 1540,
+            "resist_bp": -1100
           }
         }
       },
@@ -3246,6 +3394,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -3334,6 +3486,10 @@
           "THROW": {
             "dodge_bp": 2030,
             "resist_bp": 860
+          },
+          "BLUNT": {
+            "dodge_bp": 620,
+            "resist_bp": 720
           }
         }
       },
@@ -3422,6 +3578,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 5460
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -3510,6 +3670,10 @@
           "THROW": {
             "dodge_bp": 370,
             "resist_bp": -3350
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -3592,6 +3756,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 5460
+          },
+          "BLUNT": {
+            "dodge_bp": 2100,
+            "resist_bp": 5450
           }
         }
       },
@@ -3679,6 +3847,10 @@
           "THROW": {
             "dodge_bp": 2350,
             "resist_bp": 510
+          },
+          "BLUNT": {
+            "dodge_bp": 1900,
+            "resist_bp": 350
           }
         }
       },
@@ -3761,6 +3933,10 @@
           "THROW": {
             "dodge_bp": 940,
             "resist_bp": 5330
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
+            "resist_bp": 930
           }
         }
       },
@@ -3843,6 +4019,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -3924,6 +4104,10 @@
           },
           "THROW": {
             "dodge_bp": 2040,
+            "resist_bp": 930
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
             "resist_bp": 930
           }
         }
@@ -4007,6 +4191,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -4089,6 +4277,10 @@
           "THROW": {
             "dodge_bp": 720,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -4176,6 +4368,10 @@
           "THROW": {
             "dodge_bp": 1820,
             "resist_bp": 5220
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -4258,6 +4454,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -4339,6 +4539,10 @@
           },
           "THROW": {
             "dodge_bp": 940,
+            "resist_bp": 930
+          },
+          "BLUNT": {
+            "dodge_bp": 700,
             "resist_bp": 930
           }
         }
@@ -4422,6 +4626,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -4504,6 +4712,10 @@
           "THROW": {
             "dodge_bp": 1820,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -4592,6 +4804,10 @@
           "THROW": {
             "dodge_bp": 1620,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 1950,
+            "resist_bp": 580
           }
         }
       },
@@ -4685,6 +4901,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -4781,6 +5001,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": -2650
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -4863,6 +5087,10 @@
           "THROW": {
             "dodge_bp": 520,
             "resist_bp": 250
+          },
+          "BLUNT": {
+            "dodge_bp": 3050,
+            "resist_bp": 580
           }
         }
       },
@@ -4951,6 +5179,10 @@
           "THROW": {
             "dodge_bp": 2390,
             "resist_bp": 1060
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
@@ -5043,6 +5275,10 @@
           "THROW": {
             "dodge_bp": 1820,
             "resist_bp": 1520
+          },
+          "BLUNT": {
+            "dodge_bp": 280,
+            "resist_bp": -1800
           }
         }
       },
@@ -5131,6 +5367,10 @@
           "THROW": {
             "dodge_bp": 1290,
             "resist_bp": 5460
+          },
+          "BLUNT": {
+            "dodge_bp": 1000,
+            "resist_bp": 5450
           }
         }
       },
