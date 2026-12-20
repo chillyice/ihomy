@@ -22,52 +22,53 @@
       <div class="bb-meta">
         <div class="bb-mission">
           <span>{{ stageName }}</span>
-          <strong v-if="state.goal"><BubbleOrb :value="7" />{{ text('rescue') }} {{ state.saved }}/{{ state.goal }}</strong>
+          <strong v-if="state.goal"><BubbleOrb :value="7" />{{ text('rescue') }} {{ hud.saved }}/{{ state.goal }}</strong>
           <strong v-else-if="state.mode === 'story'">{{ text('clear') }}</strong>
           <strong v-else-if="local">{{ text(waitingOpponent ? 'turnHint' : 'left', { n: turnLeft }) }}</strong>
-          <strong v-else>{{ text('wave', { n: state.wave }) }}</strong>
+          <strong v-else>{{ text('wave', { n: hud.wave }) }}</strong>
         </div>
         <div class="bb-numbers">
           <span
             ><small>{{ text('score') }}</small
-            ><b>{{ state.score }}</b></span
+            ><b ref="scoreNumber" :aria-label="String(hud.score)">{{ hud.score }}</b></span
           >
           <span v-if="state.limit"
             ><small>{{ text('shots') }}</small
             ><b :class="{ 'is-low': remaining <= 3 }">{{ remaining }}</b></span
           >
-          <span v-if="state.untilPush"
+          <span v-if="hud.untilPush"
             ><small>{{ text('push') }}</small
-            ><b :class="{ 'is-low': state.untilPush === 1 }">{{ state.untilPush }}</b></span
+            ><b :class="{ 'is-low': hud.untilPush === 1 }">{{ hud.untilPush }}</b></span
           >
           <span v-if="!state.limit"
             ><small>{{ text('best') }}</small
-            ><b>{{ progress.endless }}</b></span
+            ><b>{{ Math.max(previousBest, hud.score) }}</b></span
           >
         </div>
       </div>
       <div class="bb-table">
         <BubbleBoard
           ref="board"
-          :state="state"
+          :state="hud"
           :text="text"
           :hint="hint"
           :sound="sound"
           :active="active"
           @fire="launch"
+          @impact="impact"
           @settled="settled"
         />
-        <div v-if="state.combo >= 2 && state.grid.length < 10" class="bb-combo">{{ text('combo') }} ×{{ state.combo }}</div>
-        <img :src="dragon" class="bb-sidekick" alt="" />
+        <BubbleRewards :state="hud" :hit="hit" :text="text" />
+        <img :src="dragon" class="bb-sidekick" :class="{ 'is-cheering': !!hit }" alt="" />
       </div>
       <div v-if="local" class="bb-opponents">
         <span v-for="(b, i) in boards" :key="i" :class="{ 'is-me': i === player }"
-          >{{ text('player', { n: i + 1 }) }} <b>{{ b.score }}</b></span
+          >{{ text('player', { n: i + 1 }) }} <b>{{ i === player ? hud.score : b.score }}</b></span
         >
       </div>
       <div v-else-if="play.active && !play.coop" class="bb-opponents">
         <span v-for="s in scores" :key="s.userId" :class="{ 'is-me': s.userId === play.myId }"
-          >{{ s.name }} <b>{{ s.score }}</b></span
+          >{{ s.name }} <b>{{ s.userId === play.myId ? hud.score : s.score }}</b></span
         >
       </div>
     </section>
@@ -123,7 +124,15 @@
 
         <template v-else-if="play.active">
           <h2>{{ roomTitle }}</h2>
-          <p v-if="play.coop && state">{{ text('team') }} · {{ state.score }}</p>
+          <BubbleSummary
+            v-if="play.coop && state && !invalidRoom && state.status !== 'playing'"
+            :state="state"
+            :stars="stars"
+            :sound="sound"
+            :text="text"
+            coop
+          />
+          <p v-else-if="play.coop && state">{{ text('team') }} · {{ state.score }}</p>
           <ol v-if="!play.coop && state && !invalidRoom" class="bb-standings">
             <li v-for="s in scores" :key="s.userId" :class="{ 'is-me': s.userId === play.myId }">
               <span>{{ s.name }}</span
@@ -142,14 +151,22 @@
 
         <template v-else-if="screen === 'result'">
           <h2 aria-live="polite">{{ resultTitle }}</h2>
-          <div v-if="stars" class="bb-stars"><i v-for="s in 3" :key="s" :class="{ lit: stars >= s }">★</i></div>
-          <p v-if="local">
-            {{ text('player', { n: 1 }) }} <b>{{ boards[0].score }}</b> · {{ text('player', { n: 2 }) }} <b>{{ boards[1].score }}</b>
-          </p>
-          <p v-else>
-            {{ text('score') }} <b>{{ state.score }}</b> · {{ text('best') }}
-            <b>{{ state.mode === 'story' ? progress.scores[state.level - 1] : progress.endless }}</b>
-          </p>
+          <ol v-if="local" class="bb-standings">
+            <li v-for="(b, i) of boards" :key="i">
+              <span>{{ text('player', { n: i + 1 }) }}</span>
+              <small>{{ text('highest') }} {{ b.bestCombo }}</small>
+              <b>{{ b.score }}</b>
+            </li>
+          </ol>
+          <BubbleSummary
+            v-else
+            :state="state"
+            :stars="stars"
+            :sound="sound"
+            :text="text"
+            :previous-best="previousBest"
+            :best="state.mode === 'story' ? progress.scores[state.level - 1] : progress.endless"
+          />
           <div class="bb-row">
             <button type="button" v-if="stars && state.level < LEVEL_COUNT" class="bb-primary" @click="start('story', state.level + 1)">
               {{ text('next') }}
@@ -173,9 +190,12 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } 
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowRightBold } from '@element-plus/icons-vue'
+import { gsap } from 'gsap'
 import GameShell from '@/components/games/GameShell.vue'
 import BubbleMenu from '@/components/games/bubble/BubbleMenu.vue'
 import BubbleBoard from '@/components/games/bubble/BubbleBoard.vue'
+import BubbleRewards from '@/components/games/bubble/BubbleRewards.vue'
+import BubbleSummary from '@/components/games/bubble/BubbleSummary.vue'
 import BubbleOrb from '@/components/games/bubble/BubbleOrb.vue'
 import messages from '@/components/games/bubble/messages'
 import { createGame, shoot, LEVEL_COUNT } from '@/utils/games/bubbleEngine'
@@ -197,6 +217,12 @@ const sound = createBubbleSound()
 watch(gameMuted, sound.mute)
 const board = ref(null)
 const state = shallowRef(null)
+// 房间与存档立即接收新局面，计分牌和道具只在命中帧切换。
+const flyingFrom = shallowRef(null)
+const hud = computed(() => flyingFrom.value ?? state.value)
+const hit = shallowRef(null)
+const scoreNumber = ref(null)
+const previousBest = ref(0)
 const boards = shallowRef([])
 const screen = ref(useRoute().query.room ? 'game' : 'menu')
 const player = ref(0)
@@ -207,11 +233,14 @@ const suggested = computed(() => {
   const incomplete = progress.value.stars.indexOf(0)
   return incomplete < 0 ? 1 : incomplete + 1
 })
-const remaining = computed(() => state.value.limit - state.value.shots)
+const remaining = computed(() => hud.value.limit - hud.value.shots)
 const waitingOpponent = computed(() => boards.value[1 - player.value]?.status === 'playing')
-const turnLeft = computed(() =>
-  waitingOpponent.value ? Math.min(remaining.value, TURN_SIZE - (state.value.shots % TURN_SIZE)) : remaining.value,
-)
+const turnLeft = computed(() => {
+  if (!waitingOpponent.value) return remaining.value
+  const taken = hud.value.shots % TURN_SIZE
+  if (hud.value.status !== 'playing' || (!taken && animating.value && !flyingFrom.value)) return 0
+  return Math.min(remaining.value, TURN_SIZE - taken)
+})
 const local = computed(() => boards.value.length === 2)
 const stars = computed(() => earnedStars(state.value))
 const invalidRoom = computed(
@@ -224,9 +253,12 @@ const roomPanel = computed(
     play.active &&
     (invalidRoom.value ||
       !state.value ||
-      reportFailed.value ||
-      syncing.value ||
-      (!animating.value && (play.ended || state.value.status !== 'playing' || (play.myMember?.finishedAt && !play.isSpectator)))),
+      (!animating.value &&
+        (reportFailed.value ||
+          syncing.value ||
+          play.ended ||
+          state.value.status !== 'playing' ||
+          (play.myMember?.finishedAt && !play.isSpectator)))),
 )
 const active = computed(
   () =>
@@ -282,6 +314,7 @@ const roomTitle = computed(() => {
 
 function home() {
   sound.click()
+  clearEffects()
   state.value = null
   boards.value = []
   animating.value = false
@@ -302,6 +335,8 @@ function resume() {
 }
 function start(mode, level = 1) {
   const seed = mode === 'story' ? level * 701 : Math.floor(Math.random() * 2147483647)
+  clearEffects()
+  previousBest.value = mode === 'story' ? progress.value.scores[level - 1] : progress.value.endless
   state.value = createGame({ mode, level, seed })
   // 引擎每发返回新状态，开局共享同一个只读初始盘面。
   boards.value = mode === 'duel' ? [state.value, state.value] : []
@@ -325,15 +360,55 @@ function launch(action) {
 }
 function onState(next, result) {
   const before = state.value
+  clearEffects()
   state.value = next
   if (before && result && board.value) {
     animating.value = true
-    board.value.animate(before, result)
+    flyingFrom.value = before
+    const handoff = local.value && nextPlayer(boards.value, player.value) !== player.value
+    board.value.animate(before, result, handoff)
   } else {
     animating.value = false
     board.value?.reset()
   }
 }
+function clearEffects() {
+  flyingFrom.value = null
+  hit.value = null
+}
+function impact(result, before) {
+  flyingFrom.value = null
+  if (!result.points) return
+  const { state: after } = result
+  hit.value = {
+    ...result,
+    rescued: after.saved - before.saved,
+    waveClear: after.wave > before.wave,
+    charged: after.charge === 100 && before.charge < 100 && after.status === 'playing',
+  }
+}
+watch(
+  hit,
+  (reward, _, onCleanup) => {
+    const el = scoreNumber.value
+    if (!el || !reward || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const total = reward.state.score
+    const pulse = gsap.timeline()
+    pulse.fromTo(
+      el,
+      { textContent: total - reward.points },
+      { textContent: total, snap: { textContent: 1 }, ease: 'power2.out', duration: 0.38 },
+    )
+    pulse.fromTo(el, { scale: 1.27, color: '#ffea66' }, { scale: 1, color: '#fff', duration: 0.48, clearProps: 'transform,color' }, 0)
+    onCleanup(() => {
+      pulse.kill()
+      el.style.removeProperty('color')
+      el.style.removeProperty('transform')
+      if (hud.value) el.textContent = String(hud.value.score)
+    })
+  },
+  { flush: 'post' },
+)
 function settled() {
   animating.value = false
   if (play.active) return
@@ -344,6 +419,7 @@ function settled() {
   const next = nextPlayer(boards.value, player.value)
   if (next === null) screen.value = 'result'
   else if (next !== player.value) {
+    clearEffects()
     player.value = next
     state.value = boards.value[next]
     board.value.reset()
@@ -456,18 +532,25 @@ html.dark .bb-shell.gs-on-dark {
   pointer-events: none;
   filter: drop-shadow(0 6px 6px #00294f55);
 }
-.bb-combo {
-  position: absolute;
-  right: 4%;
-  bottom: 24.7%;
-  transform: rotate(-5deg);
-  font-weight: 1000;
-  color: #ffec7d;
-  font-size: clamp(14px, 2.8cqh, 32px);
-  text-shadow:
-    0 2px #c34a17,
-    1px 3px #032951;
-  pointer-events: none;
+@media (prefers-reduced-motion: no-preference) {
+  .bb-sidekick.is-cheering {
+    animation: cheer 560ms ease-out;
+    transform-origin: 50% 90%;
+  }
+}
+@keyframes cheer {
+  12% {
+    transform: scale(1.05, 0.92);
+  }
+  45% {
+    transform: translateY(-17%) rotate(-9deg);
+  }
+  81% {
+    transform: scale(1.04, 0.95);
+  }
+}
+.bb-table:has(.bb-field:active) .bb-rewards {
+  opacity: 0.2;
 }
 .bb-opponents {
   grid-area: vs;
@@ -631,16 +714,11 @@ html.dark .bb-shell.gs-on-dark {
 }
 .bb-stars {
   color: #729bb7;
-  font-size: 2em;
+  font-size: 1.15em;
   line-height: 1.16;
   display: flex;
   justify-content: center;
   gap: 0.12em;
-  margin-top: 12px;
-}
-.bb-levels .bb-stars {
-  font-size: 1.15em;
-  margin-top: 0;
 }
 .bb-stars i {
   font-style: normal;

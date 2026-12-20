@@ -1,9 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { center, createGame, LEVEL_COUNT, MAX_ANGLE, R, shoot, SX, SY, traceShot, W, WARN_Y } from './bubbleEngine'
+import { center, comboMultiplier, createGame, LEVEL_COUNT, MAX_ANGLE, R, shoot, SX, SY, traceShot, W, WARN_Y } from './bubbleEngine'
 import { seededRng } from './seededRng'
 
 const rowGame = (row, fields = {}) => ({ ...createGame(), grid: [row], ...fields })
 const pair = [0, 0, 0, 0, 1, 1, 0, 0, 0, 0]
+
+describe('潮汐岛 · 命中奖励', () => {
+  it('三连、六连额外加分，五连以后倍率封顶，奖励不再乘倍率', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map(comboMultiplier)).toEqual([1, 1, 1.25, 1.5, 1.75, 2, 2])
+    for (const [combo, points, tideBonus] of [
+      [2, 200, 50],
+      [3, 175, 0],
+      [4, 200, 0],
+      [5, 250, 50],
+    ]) {
+      const state = { ...createGame(), combo, tidePoints: 50, score: 500 }
+      expect(shoot(state, { angle: 0 })).toMatchObject({
+        tideBonus,
+        points,
+        state: { bestCombo: combo + 1, bestClear: 10, score: 500 + points, tidePoints: 50 + tideBonus },
+      })
+    }
+  })
+
+  it('首关爆破与通关都能触发三连奖励，一局内只计两笔', () => {
+    let s = createGame({ level: 1, seed: 701 })
+    for (const angle of [0, -0.105, -0.77, 0, -0.175, 0.175]) {
+      const hit = shoot(s, { angle, bomb: s.shots === 2 })
+      expect(hit.tideBonus).toBe(hit.state.shots % 3 ? 0 : 50)
+      expect(hit.state.score).toBe(s.score + hit.points)
+      s = hit.state
+    }
+    expect(s).toMatchObject({ status: 'won', score: 868, bestCombo: 6, tidePoints: 100 })
+  })
+
+  it('失手打断连击但保留高光数据，不发放奖励', () => {
+    const s = { ...createGame(), combo: 2, bestCombo: 5, bestClear: 13, tidePoints: 50 }
+    expect(shoot(s, { angle: 0, swap: true })).toMatchObject({
+      points: 0,
+      tideBonus: 0,
+      state: { combo: 0, bestCombo: 5, bestClear: 13, tidePoints: 50 },
+    })
+  })
+})
 
 describe('潮汐岛 · 瞄准与落位', () => {
   it('首关正中发射消除整簇，返回的动画起点、落点和计分与预览一致', () => {

@@ -153,6 +153,22 @@ describe('泡泡龙 · 一起玩', () => {
     expect(guest.room.canShoot.value).toBe(true)
   })
 
+  it('合作交替三连，房主、访客和观战者收到相同奖励，重连还原总分但不重播特效', () => {
+    const host = join(1),
+      guest = join(2),
+      watcher = join(3)
+    host.room.fire({ angle: -0.7 })
+    guest.room.fire({ angle: -1 })
+    host.room.fire({ angle: -0.9 })
+    for (const client of [host, guest, watcher]) {
+      expect(client.state).toMatchObject({ shots: 3, score: 268, bestCombo: 3, tidePoints: 50 })
+      expect(client.updates.mock.lastCall[1]).toMatchObject({ points: 140, tideBonus: 50 })
+    }
+    const fresh = join(1)
+    expect(fresh.state).toEqual(host.state)
+    expect(fresh.updates.mock.lastCall[1]).toBeNull()
+  })
+
   it('合作重连补发漏掉的多发，房主刷新后从本局记录继续', async () => {
     const host = join(1),
       guest = join(2)

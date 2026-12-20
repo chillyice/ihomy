@@ -13,7 +13,9 @@
       @lostpointercapture="cancel"
       @keydown="keyboard"
     ></canvas>
-    <div v-if="hint && !bomb && state.grid.length < 10" class="bb-hint" aria-live="polite">{{ hint }}</div>
+    <div v-if="hint && !bomb && state.grid.length < 10" class="bb-hint" :class="{ 'has-combo': state.combo >= 2 }" aria-live="polite">
+      {{ hint }}
+    </div>
     <div class="bb-base">
       <button
         class="bb-swap"
@@ -48,7 +50,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { Switch } from '@element-plus/icons-vue'
 import { W, H, SX, SY, MAX_ANGLE } from '@/utils/games/bubbleEngine'
-import { paintBoard, shotAnimation } from '@/utils/games/bubblePainter'
+import { paintBoard, shotAnimation, SPLASH_MS } from '@/utils/games/bubblePainter'
 import { BOMB } from '@/utils/games/bubbleArt'
 import BubbleOrb from './BubbleOrb.vue'
 
@@ -59,7 +61,7 @@ const props = defineProps({
   text: { type: Function, required: true },
   sound: { type: Object, required: true },
 })
-const emit = defineEmits(['fire', 'settled'])
+const emit = defineEmits(['fire', 'impact', 'settled'])
 const canvas = ref(null)
 const bomb = ref(false)
 const swap = ref(false)
@@ -70,6 +72,7 @@ let ctx,
   angle = 0,
   pointer = null
 let startedAtCannon = false
+let trails = []
 const clamp = (a) => Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, a))
 
 function schedule() {
@@ -81,34 +84,44 @@ function draw(now) {
     const t = now - animation.started - animation.duration
     if (t >= 0 && !animation.impacted) {
       animation.impacted = true
-      props.sound.impact(animation.result)
+      props.sound.impact(animation.result, animation.before)
+      emit('impact', animation.result, animation.before)
     }
     const result = animation.result
-    const terminal = result.state.status !== 'playing'
-    const duration = animation.reduced ? 40 : terminal ? 710 : result.dropped.length || result.points ? 625 : 200
+    const terminal = result.state.status !== 'playing' || animation.handoff
+    const victory = result.state.status === 'won' && result.state.mode === 'story'
+    const duration = terminal ? (animation.reduced && !victory ? 320 : SPLASH_MS) : animation.reduced ? 40 : result.points ? SPLASH_MS : 200
     if (t >= (terminal ? duration : Math.min(duration, 110)) && !animation.settled) {
       animation.settled = true
       emit('settled')
     }
     if (t >= duration) animation = null
   }
-  paintBoard(ctx, { state: props.state, angle, swap: swap.value, bomb: bomb.value, active: props.active }, animation, now)
-  if (animation) schedule()
+  if (trails.length) trails = trails.filter((shot) => now - shot.started - shot.duration < SPLASH_MS)
+  // 命中事件引起的 Vue 更新在这一帧绘制后才提交，用本发的结果避免残留一帧旧盘面。
+  const state = animation?.result.state ?? props.state
+  paintBoard(ctx, { state, angle, swap: swap.value, bomb: bomb.value, active: props.active, trails }, animation, now)
+  if (animation || trails.length) schedule()
 }
 function reset(focus = false) {
   pointer = null
   angle = 0
   swap.value = bomb.value = false
   animation = null
+  trails = []
   if (focus) focusBoard()
   schedule()
 }
-function animate(before, result) {
+function animate(before, result, handoff) {
   pointer = null
-  animation = shotAnimation(before, result, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced) trails = []
+  else if (animation?.impacted && animation.splash && animation.result.points) trails = [...trails.slice(-1), animation]
+  animation = shotAnimation(before, result, reduced)
+  animation.handoff = handoff
   angle = animation.angle
   swap.value = bomb.value = false
-  props.sound.fire()
+  props.sound.fire(result)
   schedule()
 }
 defineExpose({ animate, reset })
@@ -128,13 +141,14 @@ function focusBoard() {
 function toggleSwap() {
   if (!props.active || bomb.value) return
   swap.value = !swap.value
-  props.sound.click()
+  props.sound.swap()
   focusBoard()
 }
 function toggleBomb() {
   if (!props.active || props.state.charge !== 100) return
   bomb.value = !bomb.value
-  props.sound.click()
+  if (bomb.value) props.sound.arm()
+  else props.sound.click()
   focusBoard()
 }
 function aim(e) {
@@ -268,6 +282,10 @@ onBeforeUnmount(() => {
   text-wrap: balance;
   width: max-content;
 }
+.bb-hint.has-combo {
+  left: 39%;
+  max-width: 68%;
+}
 .bb-base {
   position: absolute;
   bottom: 1.8%;
@@ -335,7 +353,10 @@ onBeforeUnmount(() => {
   opacity: 0.75;
 }
 .bb-bomb.is-full .bb-charge {
-  box-shadow: 0 0 3cqw #ffa521;
+  position: relative;
+  box-shadow:
+    0 0 0 0.45cqw #fff9ce,
+    0 0 4cqw #ffa521;
 }
 .bb-bomb[aria-pressed='true'] .bb-charge {
   background: #fff;
@@ -343,5 +364,40 @@ onBeforeUnmount(() => {
 }
 .bb-base .is-full {
   color: #fff082;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bb-bomb.is-full .bb-charge {
+    animation: charged 450ms cubic-bezier(0.23, 1.55, 0.44, 1);
+  }
+  .bb-bomb.is-full .bb-charge::after {
+    content: '';
+    position: absolute;
+    inset: -2%;
+    border-radius: 50%;
+    border: 0.8cqw solid #fff094;
+    animation: ping 1.65s ease-out infinite;
+  }
+  .bb-bomb[aria-pressed='true'] .bb-charge::after {
+    animation-duration: 0.88s;
+  }
+}
+@keyframes charged {
+  0% {
+    transform: scale(0.72) rotate(-24deg);
+  }
+  45% {
+    transform: scale(1.17) rotate(9deg);
+  }
+}
+@keyframes ping {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
 }
 </style>

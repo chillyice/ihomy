@@ -131,6 +131,9 @@ export function createGame({ mode = 'story', level = 1, seed = 0 } = {}) {
     score: 0,
     charge: 0,
     combo: 0,
+    bestCombo: 0,
+    bestClear: 0,
+    tidePoints: 0,
     saved: 0,
     goal: 0,
     limit: mode === 'duel' ? 30 : 0,
@@ -280,6 +283,10 @@ function resolve(state, cell, color, bomb) {
   return { popped, dropped, cracked }
 }
 
+export function comboMultiplier(combo) {
+  return 1 + Math.min(4, Math.max(0, combo - 1)) * 0.25
+}
+
 /** 单发结算。事件坐标均在下压或换波之前，调用方可用旧盘面完整播放动画。 */
 export function shoot(state, action) {
   const { angle, swap = false, bomb = false } = action ?? {}
@@ -294,8 +301,13 @@ export function shoot(state, action) {
   const stars = [...popped, ...dropped].filter((p) => p.value === STAR).length
   next.saved += stars
   next.combo = popped.length ? state.combo + 1 : 0
-  const bonus = 1 + Math.min(4, Math.max(0, next.combo - 1)) * 0.25
-  let points = Math.round((popped.length * 10 + dropped.length * 20 + stars * 50 + cracked.length * 5) * bonus)
+  next.bestCombo = Math.max(state.bestCombo, next.combo)
+  next.bestClear = Math.max(state.bestClear, popped.length + dropped.length)
+  // 每三连固定送分，独立于连击倍率和过关奖励。房间只传操作，重放时由同一规则结算。
+  const tideBonus = next.combo && next.combo % 3 === 0 ? 50 : 0
+  next.tidePoints += tideBonus
+  const base = popped.length * 10 + dropped.length * 20 + stars * 50 + cracked.length * 5
+  let points = Math.round(base * comboMultiplier(next.combo)) + tideBonus
   next.charge = bomb ? 0 : Math.min(100, state.charge + popped.length * 5 + dropped.length * 8 + (next.combo > 1 ? 5 : 0))
 
   const story = state.mode === 'story'
@@ -335,5 +347,5 @@ export function shoot(state, action) {
     if (!colors.has(next.next)) next.next = pickColor(palette, random, next.current)
   }
   next.score += points
-  return { state: next, ...trace, ...effects, points, pushed, color, bomb, swap, action: { angle, swap, bomb } }
+  return { state: next, ...trace, ...effects, points, tideBonus, pushed, color, bomb, swap, action: { angle, swap, bomb } }
 }
