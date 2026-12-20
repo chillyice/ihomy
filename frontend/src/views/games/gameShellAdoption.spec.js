@@ -16,6 +16,7 @@ const EMBEDDED_DIR = join(GAME_DIR, 'embedded')
 
 /** 已迁到 GameShell 的游戏页(全部自研舞台页;P9/P10 的 embed 本地化组件同批登记) */
 const MIGRATED = [
+  'ArrowEscape.vue',
   'Baohuang.vue',
   'BubbleGame.vue',
   'Cards.vue',

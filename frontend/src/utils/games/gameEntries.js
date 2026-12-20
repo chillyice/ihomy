@@ -26,6 +26,13 @@ export const BUILTIN_GAMES = [
     category: 'PUZZLE',
   },
   {
+    key: 'arrow-escape',
+    titleKey: 'games.arrowEscape.title',
+    descKey: 'games.arrowEscape.desc',
+    path: '/games/arrow-escape',
+    category: 'PUZZLE',
+  },
+  {
     key: 'huarong',
     titleKey: 'games.huarong.title',
     descKey: 'games.huarong.desc',

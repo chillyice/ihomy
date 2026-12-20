@@ -79,6 +79,7 @@ const { t: text } = useI18n({
 })
 
 function groupName(group) {
+  if (group === 'arrow-escape') return t('games.arrowEscape.title')
   if (group === 'garden') return t('gardenEntry.name')
   if (['bubble', 'space-cadet', 'trex'].includes(group)) return t(`games.embedded.${group}.title`)
   if (['homestead', 'huarong', 'mahjong', 'petlink'].includes(group)) return t(`games.${group}.title`)

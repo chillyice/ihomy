@@ -523,7 +523,7 @@ const onFilePicked = (e) => {
 
 /** 本机小游戏存档打包下载(模拟器日志/小院存档在服务器,不在此列) */
 const exportSaves = () => {
-  const built = buildSaveFile({ storage: saveStorage(), appVersion: getWebVersion() })
+  const built = buildSaveFile({ storage: saveStorage(), memberId: myId.value, appVersion: getWebVersion() })
   if (!built) {
     ElMessage.warning(t('games.saves.exportEmpty'))
     return
@@ -551,7 +551,7 @@ const onSaveFilePicked = async (e) => {
     ElMessage.error(t('games.saves.readFailed'))
     return
   }
-  const parsed = parseSaveFile(text)
+  const parsed = parseSaveFile(text, myId.value)
   if (!parsed.ok) {
     ElMessage.error(t(`games.saves.err.${parsed.reason}`))
     return
@@ -564,7 +564,7 @@ const onSaveFilePicked = async (e) => {
     return
   }
   try {
-    const written = applySaveFile(parsed.file, saveStorage())
+    const written = applySaveFile(parsed.file, saveStorage(), myId.value)
     ElMessage.success(t('games.saves.importDone', { n: written }))
   } catch (err) {
     ElMessage.error(t('games.saves.writeFailed'))

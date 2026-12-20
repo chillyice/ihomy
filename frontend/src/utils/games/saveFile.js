@@ -19,7 +19,14 @@ export const SAVE_MAX_KEYS = 300
  */
 const SKIP_PATTERNS = [/^ihomy:games:eight-ball:room:/, /^ihomy:games:cat:/, /^ihomy:games:cards:mode:/, /^ihomy:games:lastRoomGame$/]
 
-const isSkipped = (key) => SKIP_PATTERNS.some((re) => re.test(key))
+// 新游戏按成员隔离。旧设备存档不带 member 段，继续按原规则处理。
+const MEMBER_PREFIX = SAVE_KEY_PREFIX + 'member:'
+export const memberSavePrefix = (id) => MEMBER_PREFIX + id + ':'
+
+function isSkipped(key, memberId) {
+  if (key.startsWith(MEMBER_PREFIX)) return memberId == null || !key.startsWith(memberSavePrefix(memberId))
+  return SKIP_PATTERNS.some((re) => re.test(key))
+}
 
 /** 页面可用的 localStorage;隐私模式/被禁用时返回 null(调用方当没存档处理) */
 export function saveStorage() {
@@ -33,22 +40,22 @@ export function saveStorage() {
 }
 
 /** 收集要进存档的键(已排序,跳过界面偏好与房间临时态) */
-export function listSaveKeys(storage) {
+export function listSaveKeys(storage, memberId) {
   if (!storage || typeof storage.key !== 'function' || !Number.isInteger(storage.length)) return []
   const keys = []
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i)
     if (typeof key !== 'string' || !key.startsWith(SAVE_KEY_PREFIX)) continue
-    if (isSkipped(key)) continue
+    if (isSkipped(key, memberId)) continue
     keys.push(key)
   }
   return keys.sort()
 }
 
 /** 打包成存档文件对象;没有可导出的键时返回 null */
-export function buildSaveFile({ storage, now = Date.now(), appVersion = '' } = {}) {
+export function buildSaveFile({ storage, memberId, now = Date.now(), appVersion = '' } = {}) {
   const keys = {}
-  for (const key of listSaveKeys(storage)) {
+  for (const key of listSaveKeys(storage, memberId)) {
     const value = storage.getItem(key)
     if (typeof value === 'string') keys[key] = value
   }
@@ -84,7 +91,7 @@ const fail = (reason) => ({ ok: false, reason })
  * EMPTY / TOO_LARGE / NOT_JSON / NOT_SAVE_FILE / BAD_VERSION / NO_KEYS / TOO_MANY_KEYS
  * 只收 `ihomy:games:` 前缀且值为字符串的键,别的一概不写。
  */
-export function parseSaveFile(text) {
+export function parseSaveFile(text, memberId) {
   if (typeof text !== 'string' || !text.trim()) return fail('EMPTY')
   if (byteLength(text) > SAVE_MAX_BYTES) return fail('TOO_LARGE')
   let raw
@@ -100,7 +107,7 @@ export function parseSaveFile(text) {
 
   const entries = {}
   for (const [key, value] of Object.entries(raw.keys)) {
-    if (!key.startsWith(SAVE_KEY_PREFIX) || isSkipped(key)) continue
+    if (!key.startsWith(SAVE_KEY_PREFIX) || isSkipped(key, memberId)) continue
     if (typeof value !== 'string') continue
     entries[key] = value
     if (Object.keys(entries).length > SAVE_MAX_KEYS) return fail('TOO_MANY_KEYS')
@@ -115,10 +122,11 @@ export function parseSaveFile(text) {
 }
 
 /** 把解析结果写回 storage;写不进去(配额满/被禁用)时抛错,由页面提示 */
-export function applySaveFile(file, storage) {
+export function applySaveFile(file, storage, memberId) {
   if (!file || !file.keys || !storage) return 0
   let written = 0
   for (const [key, value] of Object.entries(file.keys)) {
+    if (isSkipped(key, memberId)) continue
     storage.setItem(key, value)
     written += 1
   }

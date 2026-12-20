@@ -25,7 +25,7 @@ describe('游戏资源路由守卫', () => {
       expect(gameAssetGroup('/games/' + game)).toBe('poker')
     }
     for (const game of ['mahjong', 'mahjong3d']) expect(gameAssetGroup('/games/' + game)).toBe('mahjong')
-    for (const game of ['homestead', 'huarong', 'petlink']) expect(gameAssetGroup('/games/' + game)).toBe(game)
+    for (const game of ['homestead', 'huarong', 'petlink', 'arrow-escape']) expect(gameAssetGroup('/games/' + game)).toBe(game)
     for (const game of ['space-cadet', 'trex', 'bubble']) expect(gameAssetGroup('/games/embed/' + game)).toBe(game)
   })
 

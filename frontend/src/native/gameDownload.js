@@ -7,7 +7,7 @@ import { ensureGameAssets } from './gameCache'
 export function gameAssetGroup(path) {
   const [, section, game, slug] = path.toLowerCase().split('/')
   if (section !== 'games') return
-  if (['homestead', 'petlink', 'huarong'].includes(game)) return game
+  if (['homestead', 'petlink', 'huarong', 'arrow-escape'].includes(game)) return game
   if (['mahjong', 'mahjong3d'].includes(game)) return 'mahjong'
   if (['cards', 'doudizhu', 'guandan', 'baohuang', 'gouji'].includes(game)) return 'poker'
   if (game === 'embed' && ['space-cadet', 'bubble', 'trex'].includes(slug)) return slug
