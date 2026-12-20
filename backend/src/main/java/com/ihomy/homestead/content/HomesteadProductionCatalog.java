@@ -2,6 +2,7 @@ package com.ihomy.homestead.content;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.ihomy.homestead.core.HomesteadPace;
 import com.ihomy.homestead.core.HomesteadTier;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ public final class HomesteadProductionCatalog {
     private final List<Material> materials;
     private final List<GatheringJob> gatheringJobs;
     private final List<ItemDef> items;
+    private final List<ActionDef> baseActions;
     private final List<ActionDef> actions;
     private final List<FoodChain> foodChains;
     private final List<LegacyFood> legacyFood;
@@ -53,7 +55,8 @@ public final class HomesteadProductionCatalog {
         this.materials = List.copyOf(materials);
         this.gatheringJobs = List.copyOf(gatheringJobs);
         this.items = List.copyOf(items);
-        this.actions = List.copyOf(actions);
+        this.baseActions = List.copyOf(actions);
+        this.actions = actions.stream().map(HomesteadPace::timed).toList();
         this.foodChains = List.copyOf(foodChains);
         this.legacyFood = List.copyOf(legacyFood);
         this.legacyGather = Map.copyOf(legacyGather);
@@ -67,7 +70,7 @@ public final class HomesteadProductionCatalog {
         this.byItem = index(materials, Material::item);
         this.byLegacyItem = index(materials, Material::legacyItem);
         this.byJob = index(gatheringJobs, GatheringJob::code);
-        this.byAction = index(actions, ActionDef::code);
+        this.byAction = index(this.actions, ActionDef::code);
         this.byFood = index(foodChains, FoodChain::item);
         Map<DeliveryBand, List<String>> alternatives = new LinkedHashMap<>();
         for (Usage usage : usages) {
@@ -114,6 +117,7 @@ public final class HomesteadProductionCatalog {
     public List<Material> materials() { return materials; }
     public List<GatheringJob> gatheringJobs() { return gatheringJobs; }
     public List<ItemDef> items() { return items; }
+    List<ActionDef> baseActions() { return baseActions; }
     public List<ActionDef> actions() { return actions; }
     public List<FoodChain> foodChains() { return foodChains; }
     public List<LegacyFood> legacyFood() { return legacyFood; }

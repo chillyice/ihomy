@@ -43,7 +43,7 @@
         {{ $t('games.homestead.prepStatus.studyFirst', { n: research.next.tier }) }} ↗
       </button>
       <p>
-        {{ t('games.homestead.costCoins', { coins: study.coins }) }} ·
+        {{ t('games.homestead.costCoins', { coins: study.coins.toLocaleString() }) }} ·
         {{ t('games.homestead.workshop.days', { n: study.days }) }}
       </p>
       <div class="research-items">
@@ -61,7 +61,7 @@
         </button>
       </div>
       <p v-if="coins < study.coins" class="hs-short">
-        {{ $t('games.homestead.prepStatus.coinShort', { n: study.coins - coins }) }}
+        {{ $t('games.homestead.prepStatus.coinShort', { n: (study.coins - coins).toLocaleString() }) }}
       </p>
       <details v-if="researchSteps.length" class="research-plan">
         <summary>{{ $t('games.homestead.prepStatus.researchList', { n: researchSteps.length }) }}</summary>
@@ -393,7 +393,7 @@
           </p>
           <div v-if="cost" class="hs-recipe-line">
             <strong>{{ $t('games.homestead.workshop.inputs') }}</strong>
-            <span>{{ $t('games.homestead.costCoins', { coins: cost.coins }) }}</span>
+            <span>{{ $t('games.homestead.costCoins', { coins: cost.coins.toLocaleString() }) }}</span>
             <button v-for="m in cost.materials" :key="m.item" class="hs-mini" @click="$emit('inspect', m.item)">
               {{ itemName(m.item) }} ×{{ m.qty }}
             </button>
@@ -756,7 +756,9 @@ async function startCraft(useFind, queued = false, confirmed = false) {
 watch(
   () => props.focus,
   (id) => {
-    if (!id || !entries.value.some((r) => String(r.key) === String(id))) return
+    if (!id) return
+    if (gemEntries.value.some((gem) => gem.code === id)) return pickGemRow(id)
+    if (!entries.value.some((r) => String(r.key) === String(id))) return
     if (props.enhancing) {
       chosen.value = id
       enhanceOpen.value = true

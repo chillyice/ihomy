@@ -27,6 +27,10 @@
       </b>
       <span v-if="activeBuff.inactive">{{ $t('games.homestead.workshopLabels.inactive') }}</span>
       <span v-if="activeBuff.key === 'yieldBp' && example">{{ example }}</span>
+      <span v-if="activeBuff.key === 'gatherProcessBp'">
+        <template v-if="gatherBonusName">{{ gatherBonusName }} ×1 · </template>
+        {{ $t('games.homestead.meal.extraHint') }}
+      </span>
       <span v-for="(entry, index) in activeBuff.providers" :key="index" class="hs-buff-provider">
         <span>{{ providerText(entry) }}</span>
         <em v-if="entry.guaranteed">{{ $t('games.homestead.buffKind.RARE_GUARANTEE') }}</em>
@@ -40,9 +44,11 @@ import { computed, ref, toRef, useId, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StatIcon from './StatIcon.vue'
 import { bpToPercent } from '@/utils/games/homestead'
+import { matchesMeal } from '@/utils/games/homesteadMeals'
 const props = defineProps({
   currentAction: Object,
   currentSkillKind: String,
+  gatherBonusName: String,
   bonus: Object,
   buffs: Array,
   preview: Object,
@@ -64,6 +70,7 @@ const STAT_ICONS = {
   sellBonusBp: '🪙',
   xpBp: '✨',
   yieldBp: '🌾',
+  gatherProcessBp: '🪵',
   rareBp: '💎',
   essenceBp: '🔮',
   efficiencyBp: '♻️',
@@ -77,6 +84,7 @@ const STAT_LABELS = {
   sellBonusBp: 'sell',
   xpBp: 'xp',
   yieldBp: 'yield',
+  gatherProcessBp: 'gatherProcess',
   rareBp: 'rare',
   essenceBp: 'essence',
   efficiencyBp: 'efficiency',
@@ -90,6 +98,7 @@ const STAT_KIND = {
   sellBonusBp: 'SELL_BONUS',
   xpBp: 'XP',
   yieldBp: 'YIELD',
+  gatherProcessBp: 'GATHER_PROCESS',
   rareBp: 'RARE',
   essenceBp: 'ESSENCE',
   efficiencyBp: 'EFFICIENCY',
@@ -114,6 +123,7 @@ const statKeys = computed(() => {
   const keys = ['speedBp']
   if (Number(action.xp) > 0 && !preview.value?.maxed) keys.push('xpBp')
   if (props.currentSkillKind === 'GATHER') keys.push('yieldBp')
+  if (action.gatherBonus && (preview.value?.gatherBonus?.chancePpm ?? props.bonus?.gatherProcessBp) > 0) keys.push('gatherProcessBp')
   keys.push('rareBp')
   if (essenceForAction.value) keys.push('essenceBp')
   if (!action.battle) keys.push('efficiencyBp')
@@ -123,12 +133,7 @@ const statKeys = computed(() => {
   return keys
 })
 function buffMatchesTarget(buff) {
-  const action = props.currentAction
-  const target = buff?.target
-  if (!target || target === 'ALL') return true
-  if (action?.skill && target === action.skill) return true
-  if (props.currentSkillKind && target === props.currentSkillKind) return true
-  return false
+  return matchesMeal(buff, props.currentAction?.skill, props.currentSkillKind)
 }
 const guaranteeBuffs = computed(() => (props.buffs || []).filter((buff) => buff.kind === 'RARE_GUARANTEE' && buffMatchesTarget(buff)))
 function sourceLabel(source) {
@@ -140,7 +145,7 @@ function providerText(entry) {
   return entry.label && entry.label !== names ? `${entry.label} · ${names}` : names
 }
 function buffProvider(buff) {
-  return [buff.name, buff.timeLeft].filter(Boolean).join(' · ')
+  return [buff.name, buff.targetName, buff.timeLeft].filter(Boolean).join(' · ')
 }
 function providerNamesFor(source, stat) {
   if (source === 'BUFF') {
@@ -189,6 +194,7 @@ const buffIcons = computed(() => {
       })
     }
     total = Number(preview.value?.bonusTotal?.[stat] ?? (total || props.bonus?.[stat] || 0))
+    if (stat === 'gatherProcessBp' && preview.value?.gatherBonus) total = preview.value.gatherBonus.chancePpm / 100
     if (total <= 0 && !providers.length) continue
     icons.push({
       key: stat,

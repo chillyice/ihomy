@@ -235,14 +235,17 @@ class HomesteadWeeklyTest {
         when(weeks.selectList(any())).thenReturn(List.of(done, ready, unfinished, claimed));
         @SuppressWarnings("unchecked")
         var rows = (List<Map<String, Object>>) weeklyView(service.state(USER, 1L)).get("rows");
-        assertEquals(content.xpForNextLevel(50) + content.xpForNextLevel(51), row(rows, "FISHING").get("extraXp"));
-        assertEquals(content.xpForNextLevel(75), row(rows, "FARM").get("extraXp"));
-        assertEquals(0, row(rows, "STONE").get("extraXp"));
+        assertEquals(content.xpForNextLevel(50) / 4, row(rows, "FISHING").get("extraXp"));
+        assertEquals(content.xpForNextLevel(75) / 8, row(rows, "FARM").get("extraXp"));
+        assertEquals(content.xpForNextLevel(76) * 24L / 200, ((Number) row(rows, "STONE").get("extraXp")).longValue());
         var payout = (Map<?, ?>) service.claimWeekly(USER, 1L, "ALL", null).get("weeklyClaim");
         assertEquals(2, payout.get("count"));
         assertEquals(4, payout.get("crystal"));
         assertEquals((int) row(rows, "FISHING").get("xp") + (int) row(rows, "FARM").get("xp"), payout.get("xp"));
-        assertTrue(fishing.getLevel() >= 52 && farm.getLevel() >= 76);
+        assertEquals(50, fishing.getLevel());
+        assertEquals(75, farm.getLevel());
+        assertEquals(((Number) row(rows, "FISHING").get("xp")).longValue(), fishing.getXp());
+        assertEquals(((Number) row(rows, "FARM").get("xp")).longValue(), farm.getXp());
         assertEquals(0, unfinished.getClaimed());
         assertEquals(1, claimed.getClaimed());
         assertEquals(1, done.getClaimed());

@@ -58,7 +58,7 @@
           {{ $t('games.homestead.workshop.inputs') }} ·
           {{ supplies.map((row) => `${itemName(row.item)} ${status.stock?.[row.item] || 0}/${row.qty}`).join(' · ') }}
         </p>
-        <p>{{ $t('games.homestead.explore.eventKind.' + route.eventKind) }} · {{ $t('games.homestead.remake.starRisk') }}</p>
+        <p>{{ $t('games.homestead.eventKind.' + route.eventKind) }} · {{ $t('games.homestead.remake.starRisk') }}</p>
         <p v-if="route.rewardItem">
           {{ $t('games.homestead.preparation.gain') }} · {{ itemName(route.rewardItem) }} ×{{ route.rewardQty }}
           <template v-if="route.blueprintTier && patternPpm">

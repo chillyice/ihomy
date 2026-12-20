@@ -13,7 +13,7 @@ public final class HomesteadStarRoutes {
     private static final List<Sky> SKIES = List.of(
             new Sky("OBSERVE_WILD", "STAR_WILD_LOG", "山野", "Wilds", 1, 24, 28),
             new Sky("OBSERVE_CRAFT", "STAR_CRAFT_LOG", "百工", "Workshops", 13, 36, 70),
-            new Sky("OBSERVE_TRAVEL", "STAR_TRAVEL_LOG", "远行", "Journeys", 37, 54, 180));
+            new Sky("OBSERVE_TRAVEL", "STAR_TRAVEL_LOG", "远行", "Journeys", 37, 54, 266));
 
     private static final List<Route> ROUTES = List.of(
             new Route("HILLSIDE", SKIES.get(0), "坡林旧径", "Hillside Trail", "林梢", "Treetop", "霜松", "Frost Pine", 1,
@@ -79,6 +79,11 @@ public final class HomesteadStarRoutes {
     private static ItemDef supply(String code, String name, String nameEn, String uses) {
         return new ItemDef(code, name, nameEn, ItemDef.CAT_MATERIAL, 0L, null, null, null, null,
                 uses, false, null, null);
+    }
+
+    static boolean observation(ActionDef action) {
+        return SKILL.equals(action.skill()) && action.yields().stream().allMatch(out ->
+                SKIES.stream().anyMatch(sky -> sky.recordItem().equals(out.item()) && sky.level() <= action.level()));
     }
 
     public static List<ActionDef> actions() {

@@ -42,7 +42,7 @@ public final class HomesteadServiceTime {
 
     /**
      * 制造类工作的单件工期(毫秒),键 = 工具目标阶位(1–9)、装备工艺档位(1/3/5/7/9)或副手阶位(1–3)。
-     * 制造是「花材料换成品」,时间只是占位:一阶十秒级、九阶封顶两分钟,不再按天读条。
+     * 经验按基准值折算，实际耗时再按阶延长。
      */
     private static final Map<String, Map<Integer, Long>> CRAFT_MS = Map.of(
             TOOL, Map.of(1, 10 * SECOND, 2, 15 * SECOND, 3, 20 * SECOND, 4, 30 * SECOND, 5, 40 * SECOND,
@@ -60,8 +60,11 @@ public final class HomesteadServiceTime {
 
     /** 制造单件工期(毫秒);未知档位返回 0(调用方按 1 毫秒兜底) */
     public static long craftMs(String kind, int tier) {
-        Map<Integer, Long> table = CRAFT_MS.get(kind);
-        return table == null ? 0L : table.getOrDefault(tier, 0L);
+        if (!craft(kind)) return 0L;
+        long base = rewardMs(kind, tier);
+        if (base == 0L) return 0L;
+        int band = HAND.equals(kind) ? HomesteadTier.of(HomesteadWorkHand.LEVELS.get(tier - 1)) : tier;
+        return HomesteadPace.serviceMs(Math.toIntExact(base / SECOND), band);
     }
 
     public static boolean supports(String kind) {
@@ -80,6 +83,13 @@ public final class HomesteadServiceTime {
 
     /** 单件基准毫秒(未套等级/加成) */
     public static long baseMs(String kind, int tier) {
+        long reward = rewardMs(kind, tier);
+        return supports(kind) ? HomesteadPace.serviceMs(Math.toIntExact(reward / SECOND), tier) : reward;
+    }
+
+    /** 单件经验依据原工时计算，延长工期不会把经验一起放大。 */
+    public static long rewardMs(String kind, int tier) {
+        if (craft(kind)) return CRAFT_MS.get(kind).getOrDefault(tier, 0L);
         List<Integer> table = SECONDS.get(kind);
         if (table == null) {
             return switch (kind) {

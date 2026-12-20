@@ -31,7 +31,6 @@
           {{ $t('games.homestead.trailLink.' + (trailSupply.bossOnly ? 'boss' : 'all')) }}
           <strong v-if="trailSupply.resonance"> · {{ $t('games.homestead.trailLink.resonance') }}</strong>
         </span>
-        <span v-else>{{ $t('games.homestead.trailLink.empty') }}</span>
       </div>
 
       <aside v-if="phase === 'PREP' && firstDuel" class="arena-start">
@@ -93,9 +92,6 @@
             </template>
           </ItemTiles>
           <div v-if="selected !== 'DEEP' && region.boss" class="arena-path">
-            <div>
-              {{ explain('region', { boss: monsterName(region.boss), fee }) }}
-            </div>
             <div v-if="region.boss === patternMap?.boss">{{ explain('plans') }}</div>
             <div v-else-if="region.tier >= 4">{{ explain('progress') }}</div>
             <template v-else-if="patternMap">
@@ -120,6 +116,22 @@
             </button>
           </nav>
 
+          <div class="prep-lineup" role="group" :aria-label="explain('lineup')">
+            <button
+              v-for="foe in opponents"
+              :key="foe.code"
+              type="button"
+              :class="{ 'is-boss': foe.boss }"
+              :aria-pressed="prepTab !== prepViews[0] && (mode === 'ONE' || inspectedMonster === foe.code)"
+              @click="scout(foe.code)"
+            >
+              <BestiaryPortrait :code="foe.code" />
+              <span>
+                <small v-if="foe.boss">{{ explain('bossWave') }} · {{ $t('games.homestead.battleKind.BOSS') }}</small>
+                {{ monsterName(foe.code) }}
+              </span>
+            </button>
+          </div>
           <p v-if="loadoutIndex && presetFailed" class="arena-note is-invalid">
             {{ $t('games.homestead.compareGear.failed') }}
             <button type="button" class="hs-mini" @click="retryPreset++">{{ $t('common.retry') }}</button>
@@ -138,7 +150,7 @@
           </div>
           <template v-if="prepTab === prepViews[0]">
             <div class="arena-cost">
-              <strong>{{ mode === 'ONE' ? explain('single') : explain('region', { boss: monsterName(region.boss), fee }) }}</strong>
+              <strong>{{ mode === 'ONE' ? explain('single') : explain('ticket', { fee: fee.toLocaleString() }) }}</strong>
               <span v-if="budget">{{ explain('total', { n: budget.total.toLocaleString() }) }}</span>
               <span v-if="budget?.short && coins >= fee" class="is-short">{{ explain('affordable', { n: budget.affordable }) }}</span>
             </div>
@@ -151,25 +163,53 @@
                   </option>
                 </select>
               </label>
-              <label>
-                <span>{{ $t('games.homestead.queue.times') }}</span>
-                <input
-                  :value="runTimes"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  maxlength="4"
-                  :placeholder="explain('times')"
-                  @input="runTimes = digitsOnly($event.target.value)"
-                />
-              </label>
+              <div class="prep-times">
+                <label for="arena-run-count">{{ $t('games.homestead.queue.times') }}</label>
+                <div>
+                  <input
+                    id="arena-run-count"
+                    :value="runTimes"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    maxlength="4"
+                    :placeholder="explain('times')"
+                    @input="runTimes = digitsOnly($event.target.value)"
+                  />
+                  <button
+                    type="button"
+                    :aria-label="explain('once')"
+                    :title="explain('once')"
+                    :aria-pressed="runTimes === '1'"
+                    @click="runTimes = '1'"
+                  >
+                    1
+                  </button>
+                  <button
+                    type="button"
+                    :aria-label="explain('repeat')"
+                    :title="explain('repeat')"
+                    :aria-pressed="runTimes === ''"
+                    @click="runTimes = ''"
+                  >
+                    ∞
+                  </button>
+                </div>
+              </div>
               <LoadoutSelect v-model="loadoutIndex" :loadouts="loadouts" />
             </div>
             <p v-if="runTimes !== '' && !queueReady" class="arena-note is-invalid">
               {{ explain(queueTimes > queueMaxTimes && queueTimes <= 9999 ? 'queueLimit' : 'invalid') }}
             </p>
             <div class="prep-kit">
-              <span v-if="foodBag">{{ foodHint }}</span>
+              <span class="prep-stock" :aria-label="explain('kit')">
+                <span v-if="loadoutIndex">{{ explain('presets') }}</span>
+                <template v-else-if="stock.HEAL || stock.RESTORE_MP">
+                  <span v-if="stock.HEAL">{{ explain('healCount', { n: stock.HEAL.toLocaleString() }) }}</span>
+                  <span v-if="stock.RESTORE_MP">{{ explain('manaCount', { n: stock.RESTORE_MP.toLocaleString() }) }}</span>
+                </template>
+                <span v-else>{{ explain('noMeal') }}</span>
+              </span>
               <div>
                 <button
                   v-if="!loadoutIndex && foodBag && !foodBag.cap && !foodBag.owned && foodBag.workshop"
@@ -180,7 +220,15 @@
                   {{ explain('makeBox') }} ↗
                 </button>
                 <button type="button" class="hs-mini" @click="go('GEAR')">{{ $t('games.homestead.tabGear') }} ↗</button>
-                <button type="button" class="hs-mini" @click="go('SKILLS')">{{ $t('games.homestead.battle.tabs.skill') }} ↗</button>
+                <button type="button" class="hs-mini prep-skills" @click="go('SKILLS')">
+                  <template v-if="!loadoutIndex && equipped.length">
+                    <span v-for="skill in equipped" :key="skill.code" :title="skill.name">
+                      <CombatSkillIcon :code="skill.code" />
+                      <span class="prep-skill-label">{{ skill.name }}</span>
+                    </span>
+                  </template>
+                  {{ $t('games.homestead.battle.tabs.skill') }} ↗
+                </button>
               </div>
             </div>
             <p v-if="trailSupply" class="arena-note">
@@ -207,20 +255,9 @@
               {{ explain('feeShort', { n: fee - coins }) }}
               <button type="button" class="hs-mini" @click="go('TRADE')">{{ $t('games.homestead.services.bargain') }} ↗</button>
             </p>
-            <p v-else-if="queueFull" class="arena-note">{{ $t('games.homestead.queue.full') }}</p>
             <p v-else-if="currentAction" class="arena-note">{{ $t('games.homestead.arena.idleStop') }}</p>
           </template>
           <template v-else>
-            <div v-if="mode !== 'ONE'" class="action-fields arena-fields">
-              <label>
-                <span>{{ $t('games.homestead.preparation.opponents') }}</span>
-                <select v-model="inspectedMonster">
-                  <option v-for="code in routeMonsters" :key="code" :value="code">
-                    {{ monsterName(code) }}{{ code === region.boss ? ' · ' + $t('games.homestead.battleKind.BOSS') : '' }}
-                  </option>
-                </select>
-              </label>
-            </div>
             <template v-if="prepTab === prepViews[1] && action?.battle">
               <dl class="arena-foe-stats">
                 <div>
@@ -309,7 +346,13 @@
           <template #footer>
             <div class="arena-prep-actions">
               <button type="button" class="hs-mini" :disabled="queueBlocked" @click="queueBattle">
-                {{ $t('games.homestead.queue.addBattle') }}
+                {{
+                  queueFull
+                    ? $t('games.homestead.queue.full')
+                    : queuePosition
+                      ? explain('queueSlot', { n: queuePosition })
+                      : $t('games.homestead.queue.addBattle')
+                }}
               </button>
               <button type="button" class="hs-card-go" :disabled="blocked" @click="begin">
                 {{
@@ -506,7 +549,8 @@ import { battleBudget, battlePatterns, battleSession, projectedHp } from '@/util
 import { battleDefenses, battleDropRows, pickName } from '@/utils/games/homestead.js'
 import { digitsOnly } from '@/utils/games/homesteadTimes'
 import BattleStage from './BattleStage.vue'
-import { feeOf, useBattleGuide } from './battleGuide'
+import { battleOpponents, battleSupplies, feeOf, useBattleGuide } from './battleGuide'
+import CombatSkillIcon from './CombatSkillIcon.vue'
 import { wildLabel, wildMonster } from './wildNames'
 import BestiaryPortrait from './BestiaryPortrait.vue'
 import PlaceArt from './PlaceArt.vue'
@@ -528,6 +572,8 @@ const props = defineProps({
   focusProfession: String,
   victories: Number,
   carryBags: Array,
+  combatOrder: { type: Array, default: () => [] },
+  queuePosition: Number,
   dungeons: { type: Array, default: () => [] },
   difficulties: { type: Array, default: () => [] },
   deepDungeons: { type: Array, default: () => [] },
@@ -659,12 +705,18 @@ function go(pane) {
   emit('go', pane)
 }
 const foodBag = computed(() => props.carryBags?.find((row) => row.bag === 'FOOD'))
-const foodHint = computed(() => {
-  if (loadoutIndex.value) return explain('presets')
-  if (!foodBag.value.cap) return explain('pack')
-  const packed = foodBag.value.slots.filter((slot) => slot.qty > 0).map((row) => row.name + ' ×' + row.qty)
-  return packed.length ? explain('packed', { name: packed.join(' · ') }) : explain('empty')
-})
+const stock = computed(() => battleSupplies(props.carryBags))
+const equipped = computed(() =>
+  (props.combatOrder || []).filter(Boolean).map((code) => ({
+    code,
+    name: pickName(props.battleTable?.get(code), locale.value) || code,
+  })),
+)
+const opponents = computed(() => battleOpponents(mode.value, chosen.value, region.value))
+function scout(code) {
+  inspectedMonster.value = code
+  if (prepTab.value === prepViews[0]) prepTab.value = prepViews[1]
+}
 const tiles = computed(() =>
   selected.value === 'DEEP'
     ? props.deepDungeons.map((map) => ({ code: map.code, name: map.label, cost: feeOf(map) }))
@@ -1245,6 +1297,110 @@ onBeforeUnmount(() => {
   color: var(--color-text);
   font: inherit;
 }
+.prep-lineup {
+  display: flex;
+  gap: 5px;
+  margin: 4px 0 10px;
+  flex-wrap: wrap;
+}
+.prep-lineup button {
+  display: flex;
+  flex: 1 1 60px;
+  min-width: 0;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid transparent;
+  background: var(--hs-tone);
+  color: var(--color-text);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.prep-lineup button:only-child {
+  flex-direction: row;
+  gap: 10px;
+}
+.prep-lineup button.is-boss {
+  flex-grow: 1.45;
+  flex-basis: 90px;
+  flex-direction: row;
+  font-weight: 600;
+  color: var(--gs-accent);
+}
+@media (max-width: 480px) {
+  .prep-lineup button {
+    flex-basis: calc(25% - 5px);
+  }
+  .prep-lineup button.is-boss {
+    flex-basis: 100%;
+    gap: 8px;
+  }
+  .prep-lineup button.is-boss small {
+    display: inline;
+    margin-right: 8px;
+  }
+}
+.prep-lineup small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+}
+.prep-lineup :deep(.bestiary-portrait) {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.prep-lineup button:hover,
+.prep-lineup button[aria-pressed='true'] {
+  border-color: var(--gs-accent);
+}
+.prep-stock,
+.prep-skills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.prep-skills :deep(.cs-icon) {
+  display: grid;
+  font-size: 21px;
+}
+.prep-skill-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.prep-times {
+  display: grid;
+  font-size: 13px;
+}
+.prep-times > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px 32px;
+  gap: 3px;
+}
+.prep-times button {
+  border: 1px solid var(--hs-line);
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-card);
+  cursor: pointer;
+}
+.prep-times button[aria-pressed='true'] {
+  color: var(--gs-accent);
+  border-color: currentColor;
+  background: var(--hs-tone);
+}
 .arena-cost {
   display: flex;
   gap: 3px 12px;
@@ -1264,7 +1420,8 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 14px;
 }
-.arena-fields.prep-options > label {
+.arena-fields.prep-options > label,
+.arena-fields.prep-options > .prep-times {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -1300,7 +1457,7 @@ onBeforeUnmount(() => {
 }
 @media (min-width: 500px) {
   .arena-fields.prep-options {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.15fr) minmax(0, 1.2fr);
   }
   .arena-fields.prep-options > label:last-child {
     grid-column: auto;

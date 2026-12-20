@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadMerge;
+import com.ihomy.homestead.core.HomesteadPace;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
@@ -136,6 +137,8 @@ public class HomesteadContent {
             if (zonesFile.items() != null) {
                 rawItems.addAll(zonesFile.items());
             }
+            PracticeFile practice = load(mapper, "practice.json", PracticeFile.class);
+            rawItems.addAll(practice.items());
             rawItems.addAll(HomesteadStarRoutes.items());
             rawItems.addAll(production.items());
             rawItems.addAll(wilds.items());
@@ -143,7 +146,7 @@ public class HomesteadContent {
             this.items = rawItems;
             List<ActionDef> rawActions = new ArrayList<>(load(mapper, "actions.json", ActionsFile.class).actions());
             int[] oldPace = computeTimedXpPerHour(computeTimedPace(rawActions, skillsFile.skills()));
-            this.timedXpPerHour = computeTimedXpPerHour(computeTimedPace(production.actions(), skillsFile.skills()));
+            this.timedXpPerHour = computeTimedXpPerHour(computeTimedPace(production.baseActions(), skillsFile.skills()));
             if (zonesFile.gatherActions() != null) {
                 rawActions.addAll(zonesFile.gatherActions());
             }
@@ -152,6 +155,11 @@ public class HomesteadContent {
             }
             rawActions.replaceAll(action -> alignWorkshopXp(action, oldPace));
             rawActions.addAll(HomesteadStarRoutes.actions());
+            // 新增观星与琢石沿用同阶基准时薪，保留原有观测录解锁顺序。
+            for (ActionDef action : practice.actions()) {
+                rawActions.add(withXp(action, timedXpFor(action.baseMs(), HomesteadTier.of(action.level()))));
+            }
+            rawActions.replaceAll(HomesteadPace::timed);
             rawActions.addAll(production.actions());
             this.actions = List.copyOf(resolveRares(rawActions, index(rawItems, ItemDef::code, "item")));
             // 怪物曾是战斗动作,独立成表后仍按同一套稀有掉率口径折算
@@ -330,6 +338,10 @@ public class HomesteadContent {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    private record PracticeFile(@JsonProperty("actions") List<ActionDef> actions,
+                                @JsonProperty("items") List<ItemDef> items) {
+    }
+
     private record ActionsFile(@JsonProperty("actions") List<ActionDef> actions) {
     }
 
@@ -498,8 +510,12 @@ public class HomesteadContent {
         int index = HomesteadTier.of(action.level()) - 1;
         if (timedXpPerHour[index] <= oldPace[index]) return action;
         long adjusted = Math.round((double) action.xp() * timedXpPerHour[index] / oldPace[index]);
+        return withXp(action, adjusted);
+    }
+
+    private static ActionDef withXp(ActionDef action, long xp) {
         return new ActionDef(action.code(), action.skill(), action.name(), action.nameEn(),
-                action.level(), action.seconds(), adjusted, action.inputs(), action.yields(),
+                action.level(), action.seconds(), xp, action.inputs(), action.yields(),
                 action.rare(), action.rareList(), action.byproduct(), action.battle(),
                 action.requireBuilding(), action.requireBuildingLevel());
     }
@@ -667,7 +683,7 @@ public class HomesteadContent {
             if (item.buff() != null) {
                 validateEffect("物品 " + item.code() + " buff", item.buff().kind(), item.buff().target(),
                         item.buff().bp(), 0);
-                if (item.buff().minutes() <= 0) {
+                if (EffectKind.RESTORE_MP.equals(item.buff().kind()) ? item.buff().minutes() != 0 : item.buff().minutes() <= 0) {
                     throw new IllegalStateException("homestead content 非法:物品 " + item.code() + " buff minutes 非法");
                 }
             }
@@ -786,11 +802,12 @@ public class HomesteadContent {
                             + " 等级低于稀有物门槛 " + rareItem.code());
                 }
             }
-            // 仅工坊和场景同采可以有多项产出，同采还要校验与三种单采素材一致。
+            // 多项产出限工坊、场景同采和已经解锁的多星野观测录。
             if (action.yields().size() > 3) {
                 throw new IllegalStateException("homestead content 非法:动作 " + action.code() + " 产出超过 3 条");
             }
-            if (action.yields().size() >= 2 && !action.consumesMaterials() && !production.gatherAll(action.code())) {
+            if (action.yields().size() >= 2 && !action.consumesMaterials()
+                    && !production.gatherAll(action.code()) && !HomesteadStarRoutes.observation(action)) {
                 throw new IllegalStateException("采集工作只能产出本格的原料: " + action.code());
             }
             if (action.needsBuilding()) {
@@ -2359,12 +2376,14 @@ public class HomesteadContent {
         Set<String> effectKinds = Set.of(EffectKind.SPEED, EffectKind.XP, EffectKind.YIELD, EffectKind.RARE,
                 EffectKind.EFFICIENCY, EffectKind.SAVE, EffectKind.OFFLINE_CAP, EffectKind.SELL_BONUS,
                 EffectKind.POWER, EffectKind.HEAL, EffectKind.TASK_SPEED, EffectKind.TASK_DAMAGE,
+                EffectKind.GATHER_PROCESS, EffectKind.RESTORE_MP, EffectKind.REGEN_HP, EffectKind.REGEN_MP,
                 EffectKind.WEAR_GUARD, EffectKind.RARE_GUARANTEE, EffectKind.ESSENCE);
         if (!effectKinds.contains(kind)) {
             throw new IllegalStateException("homestead content 非法:" + where + " kind 未知 " + kind);
         }
         // 场地/探险的目标除了生活技能家族,还接受七维战斗职业(场地升级直接抬对应维度)
         boolean knownTarget = EffectKind.TARGET_ALL.equals(target) || EffectKind.TARGET_GATHER.equals(target)
+                || EffectKind.TARGET_WORKSHOP.equals(target)
                 || EffectKind.TARGET_PROCESS.equals(target) || EffectKind.TARGET_COMBAT.equals(target)
                 || EffectKind.TARGET_REFINE.equals(target) || EffectKind.TARGET_SERVICE.equals(target)
                 || HomesteadProfessions.CODES.contains(target)
@@ -2372,8 +2391,13 @@ public class HomesteadContent {
         if (!knownTarget) {
             throw new IllegalStateException("homestead content 非法:" + where + " target 未知 " + target);
         }
-        if (EffectKind.HEAL.equals(kind) && !EffectKind.TARGET_COMBAT.equals(target)) {
-            throw new IllegalStateException("homestead content 非法:" + where + " HEAL 只能配战斗");
+        if (Set.of(EffectKind.HEAL, EffectKind.RESTORE_MP, EffectKind.REGEN_HP, EffectKind.REGEN_MP).contains(kind)
+                && (!EffectKind.TARGET_COMBAT.equals(target) || bp > HomesteadConst.BP_BASE)) {
+            throw new IllegalStateException("homestead content 非法:" + where + " 恢复类仅限战斗且不能超过上限");
+        }
+        if (EffectKind.GATHER_PROCESS.equals(kind)
+                && (!EffectKind.TARGET_GATHER.equals(target) || bp > HomesteadConst.MAX_GATHER_PROCESS_BP)) {
+            throw new IllegalStateException("homestead content 非法:" + where + " 顺手加工仅限采集且不能超过概率上限");
         }
         // 稀有引子必须点名一门具体技能,且 bp 固定 10000(语义是「必出」,不是概率加成)
         if (EffectKind.RARE_GUARANTEE.equals(kind)
@@ -2416,7 +2440,7 @@ public class HomesteadContent {
             List<String> names = List.of("actions.json", "battle-skills.json", "buildings.json", "enhance.json",
                     "essence.json", "battle_difficulty.json", "equipment.json", "expeditions.json", "gems.json",
                     "items.json", "monsters.json", "professions.json", "quests.json", "skills.json", "tools.json", "crafting-v2.json",
-                    "zones.json", HomesteadProductionCatalog.FILE, HomesteadWildCatalog.FILE);
+                    "zones.json", "practice.json", HomesteadProductionCatalog.FILE, HomesteadWildCatalog.FILE);
             for (String name : names.stream().sorted().toList()) {
                 ClassPathResource resource = new ClassPathResource("content/homestead/" + name);
                 if (!resource.exists()) {
@@ -2435,7 +2459,8 @@ public class HomesteadContent {
             digest.update(Integer.toString(HomesteadConst.CARRY_BP_PER_ENHANCE).getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.routes().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.actions().toString().getBytes(StandardCharsets.UTF_8));
-            // 运行期校准的经验也会下发到工作预览。
+            // 运行期校准的工期与经验也会下发到工作预览。
+            digest.update(actions.stream().map(ActionDef::seconds).toList().toString().getBytes(StandardCharsets.UTF_8));
             digest.update(java.util.Arrays.toString(timedXpPerHour).getBytes(StandardCharsets.UTF_8));
             digest.update(HomesteadStarRoutes.items().toString().getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest.digest());
@@ -2473,7 +2498,7 @@ public class HomesteadContent {
 
     /** 越阶服务保留实际工时，但只能按自身已掌握的阶位计经验。 */
     public long serviceXpPerItem(String kind, int tier, int skillLevel) {
-        return timedXpFor(HomesteadServiceTime.baseMs(kind, tier), tier, skillLevel);
+        return timedXpFor(HomesteadServiceTime.rewardMs(kind, tier), tier, skillLevel);
     }
 
     public long timedXpFor(long ms, int tier, int skillLevel) {
@@ -2481,7 +2506,7 @@ public class HomesteadContent {
     }
 
     /**
-     * 按「同档计时技能的 xp/小时」把一段工期折成经验——只要占着唯一工作位,就按同样的小时节奏长经验。
+     * 按同档未延长前的基准工时折算单件经验，实际工期只用于结算时间。
      * 服务门(换物/换钱/强化/拆解)与制造类(工具升阶/装备打造/副手)共用这一处。
      */
     public long timedXpFor(long ms, int tier) {

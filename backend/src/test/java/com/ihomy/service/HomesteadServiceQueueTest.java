@@ -210,6 +210,56 @@ class HomesteadServiceQueueTest {
     }
 
     @Test
+    void migrationKeepsTheTimeLeftOnActiveAndPausedWorkOnlyOnce() {
+        var wood = new HomesteadSkill();
+        wood.setSkillCode("WOOD");
+        wood.setLevel(100);
+        when(skills.selectList(any())).thenReturn(List.of(wood));
+        player.setActionCode("G2_WOOD_T9_MAIN");
+        player.setActionProgressMs(12_000L);
+        player.setActionQueue("""
+                [{"action":"G2_WOOD_T9_MAIN","times":10,"done":1},
+                 {"action":"G2_WOOD_T9_A","times":1,"done":0,"progressMs":9000},
+                 {"action":"G2_WOOD_T9_B","times":1,"done":0}]
+                """);
+        service.state(USER, 1L);
+        var rows = queue();
+        assertTrue(rows.stream().allMatch(HomesteadService.QueueJob::paced));
+        // 原来 36 秒一件，现需 105 秒。手上这件仍剩 24 秒，暂停项仍剩 27 秒。
+        assertTrue(player.getActionProgressMs() >= 81_000L);
+        assertEquals(78_000L, rows.get(1).progressMs());
+        assertNull(rows.getLast().progressMs());
+        rewind(10_000);
+        service.state(USER, 1L);
+        assertEquals(1, queue().getFirst().done());
+        assertEquals(78_000L, queue().get(1).progressMs());
+        rewind(16_000);
+        service.state(USER, 1L);
+        assertEquals(2, queue().getFirst().done());
+        rewind(40_000);
+        service.state(USER, 1L);
+        assertEquals(2, queue().getFirst().done(), "从下一件起按新工期计算");
+    }
+
+    @Test
+    void gemcuttingUsesOrdinaryStoneAndHandsOffToStargazingWhenOffline() {
+        var stone = new HomesteadItem();
+        stone.setItemCode("PEBBLE");
+        stone.setQty(8L);
+        when(items.selectList(any())).thenReturn(List.of(stone));
+        service.startAction(USER, 1L, "POLISH_T1", 2, null);
+        service.enqueueAction(USER, 1L, "OBSERVE_WILD", 1, null);
+        rewind(50_000);
+        var state = service.state(USER, 1L);
+        var gains = (Map<?, ?>) state.get("workGains");
+        assertEquals(2L, gains.get("POLISHED_LENS_T1"));
+        assertEquals(1L, gains.get("STAR_WILD_LOG"));
+        assertEquals(2, weeklySkill(state, "GEMCUTTING").get("progress"));
+        assertEquals(1, weeklySkill(state, "STARGAZING").get("progress"));
+        assertNull(player.getActionCode());
+    }
+
+    @Test
     void sameSourceCanBeSplitAcrossDifferentSwapsAndAnExtraBatch() {
         var wood = tradingStock(43L);
         service.expandQueue(USER, 1L, null);
@@ -271,6 +321,51 @@ class HomesteadServiceQueueTest {
         assertEquals(player.getCoins() - before, result.get("workCoins"));
         assertFalse(result.containsKey("saleCoins"));
         assertFalse(service.state(USER, 1L).containsKey("workCoins"), "累计回执不能当成新收入");
+    }
+
+    @Test
+    void offlineWorkPassesTheRestOfTheWindowThroughTwoTradesAndBackToWork() {
+        var wood = tradingStock(43L);
+        player.setQueueSlots(4);
+        service.startAction(USER, 1L, "CATCH_MINNOW", 1, null);
+        service.sell(USER, 1L, "PINE_TWIG", 1, "BARGAIN", true, null);
+        service.sell(USER, 1L, "PINE_TWIG", 2, "BARGAIN", true, null);
+        service.enqueueAction(USER, 1L, "PICK_TWIG", 1, null);
+        assertEquals(4, queue().size());
+        long coins = player.getCoins();
+        rewind(3_600_000L);
+        var state = service.state(USER, 1L);
+        assertTrue(queue().isEmpty(), "离线剩余时间应在同一次对账中交给后续订单");
+        assertNull(player.getActionCode());
+        assertTrue(player.getCoins() > coins);
+        assertEquals(player.getCoins() - coins, state.get("workCoins"));
+        assertTrue(wood.getQty() >= 41L, "议价共卖三件，随后拾柴入账");
+        var amount = wood.getQty();
+        assertFalse(service.state(USER, 1L).containsKey("workCoins"));
+        assertEquals(amount, wood.getQty());
+    }
+
+    @Test
+    void oldTradeKeepsItsQuoteButCannotGrowAfterReloadPauseOrReduction() {
+        tradingStock(43L);
+        service.sell(USER, 1L, "PINE_TWIG", 8, "BARGAIN", false, null);
+        String id = queue().getFirst().entryId();
+        var mapper = new ObjectMapper();
+        var json = mapper.readTree(player.getActionQueue());
+        ((tools.jackson.databind.node.ObjectNode) json.get(0)).remove("paced");
+        player.setActionQueue(mapper.writeValueAsString(json));
+        var state = service.state(USER, 1L);
+        var rows = (List<?>) ((Map<?, ?>) state.get("player")).get("queue");
+        assertEquals(8, ((Map<?, ?>) rows.getFirst()).get("batchLimit"));
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, 9, null));
+        service.changeQueueTimes(USER, 1L, 0, id, 3, null);
+        assertEquals(3, queue().getFirst().batchLimit());
+        service.startAction(USER, 1L, "CATCH_MINNOW", 1, null);
+        assertEquals(id, queue().getLast().entryId());
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 1, id, 4, null));
+        service.moveQueue(USER, 1L, 1, 0, id, null);
+        assertEquals(3, queue().getFirst().batchLimit());
+        assertThrows(BizException.class, () -> service.changeQueueTimes(USER, 1L, 0, id, 4, null));
     }
 
     @Test

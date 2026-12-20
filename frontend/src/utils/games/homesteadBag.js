@@ -1,4 +1,5 @@
 import { sellAmount } from './homestead'
+import { firstAid } from './homesteadMeals'
 import { clampQty, USE_MAX } from './qty'
 
 // 老内容缓存未带限制时沿用原规则，结算和实际扣除份数由 /consume 返回。
@@ -15,7 +16,13 @@ export function mealBuffs(buffs) {
 }
 
 /** 和服务端相同，按物品续时。相同属性的另一种餐点仍要占新位置。 */
-export function mealPlan(item, buffs, qty, limits) {
+export function mealPlan(item, buffs, qty, limits, campaign, now) {
+  if (item?.buff?.kind === 'RESTORE_MP') return null
+  if (item?.buff?.kind === 'HEAL') {
+    const status = firstAid(campaign, now)
+    const max = !status.block && item.qty > 0 ? 1 : 0
+    return { ...status, instant: true, count: max, max }
+  }
   const unit = Number(item?.buff?.minutes) * 60000
   if (!(unit > 0)) return null
   const active = mealBuffs(buffs)

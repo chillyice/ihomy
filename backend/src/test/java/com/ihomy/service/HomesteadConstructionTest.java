@@ -90,8 +90,8 @@ class HomesteadConstructionTest {
         when(items.selectList(any())).thenReturn(materials);
         service.upgradeBuilding(USER, 1L, "LUMBER_YARD", 9, false, null);
         long started = player.getLastSettleAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        assertEquals(started + DAY, site.getConstructionAt());
-        assertEquals(started + 4 * DAY, site.getFinishAt());
+        assertEquals(started + 20 * DAY, site.getConstructionAt());
+        assertEquals(started + 76 * DAY, site.getFinishAt());
         assertEquals(9, site.getLevel());
         assertEquals(1945176L, player.getCoins());
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
@@ -107,23 +107,28 @@ class HomesteadConstructionTest {
         assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
     }
 
-    @Test
-    void oldBuildingKeepsTimeAlreadyPaidAndIsShortenedOnlyOnce() {
+    @ParameterizedTest
+    @CsvSource({"1,4", "10,31"})
+    void existingBuildingsKeepTheOriginalStartAndDeadline(int planning, int total) {
         long started = Instant.now().toEpochMilli() - 2 * DAY;
-        site.setConstructionAt(started + 10 * DAY);
-        site.setFinishAt(started + 31 * DAY);
-        service.state(USER, 1L);
+        site.setConstructionAt(started + planning * DAY);
+        site.setFinishAt(started + total * DAY);
+        var state = service.state(USER, 1L);
+        var buildings = (List<?>) state.get("buildings");
+        var building = buildings.stream().map(row -> (Map<?, ?>) row)
+                .filter(row -> "LUMBER_YARD".equals(row.get("code"))).findFirst().orElseThrow();
+        assertEquals(started, building.get("startedAt"));
         service.state(USER, 1L);
         assertEquals(9, site.getLevel());
-        assertEquals(started + DAY, site.getConstructionAt());
-        assertEquals(started + 4 * DAY, site.getFinishAt());
+        assertEquals(started + planning * DAY, site.getConstructionAt());
+        assertEquals(started + total * DAY, site.getFinishAt());
         assertEquals(2_000_000L, player.getCoins());
-        verify(sites, times(1)).updateById(site);
+        verify(sites, never()).updateById(site);
     }
 
     @Test
-    void shortenedOverdueBuildingCompletesOnceWithoutRecharging() {
-        long started = Instant.now().toEpochMilli() - 6 * DAY;
+    void overdueBuildingCompletesOnceWithoutRecharging() {
+        long started = Instant.now().toEpochMilli() - 32 * DAY;
         site.setConstructionAt(started + 10 * DAY);
         site.setFinishAt(started + 31 * DAY);
         service.state(USER, 1L);
@@ -342,7 +347,7 @@ class HomesteadConstructionTest {
         var job = currentServiceJob();
         assertEquals("HAND", job.kind());
         // 30 秒基准只吃染坊 9 级 PROCESS 提速 250×9=2250bp → 12250bp,约 24.5 秒;等级不再缩短读条
-        assertEquals(24_490L, job.perMs(), "30 秒基准只按 9 级染坊提速折成约 24.5 秒");
+        assertEquals(40_817L, job.perMs(), "副手一阶按 50 级工期 50 秒再叠加 9 级染坊速度");
         assertEquals(0, basket.getTier(), "读条走完才算到手");
         assertEquals(2000000L, player.getCoins(), "开工不先扣料");
         finishServiceJob();
@@ -644,7 +649,7 @@ class HomesteadConstructionTest {
             rare.setQty(full);
             service.researchGear(USER, 1L, tier, null);
             var job = currentProject();
-            assertEquals((tier == 7 ? 4 : 7) * DAY, job.finishAt() - job.startedAt());
+            assertEquals((tier == 7 ? 48 : 96) * DAY, job.finishAt() - job.startedAt());
             assertEquals(before - cost.coins(), player.getCoins());
             assertTrue(materials.stream().allMatch(row -> row.getQty() == 1L));
             finish(job);
@@ -659,6 +664,9 @@ class HomesteadConstructionTest {
         player.setWorkshopProjects(new ObjectMapper().writeValueAsString(List.of(
                 new HomesteadService.Project("RESEARCH", "GEAR", 9, now - 8 * DAY, now + 24 * DAY))));
         service.state(USER, 1L);
+        assertEquals(7, player.getGearCraftTier());
+        assertEquals(now + 24 * DAY, currentProject().finishAt());
+        finish(currentProject());
         assertEquals(9, player.getGearCraftTier());
         assertNull(player.getWorkshopProjects());
         service.state(USER, 1L);
@@ -677,7 +685,7 @@ class HomesteadConstructionTest {
         service.researchGear(USER, 1L, 3, null);
         assertEquals(1, player.getGearCraftTier());
         var work = currentProject();
-        assertEquals(DAY, work.finishAt() - work.startedAt());
+        assertEquals(3 * DAY, work.finishAt() - work.startedAt());
         finish(work);
         assertEquals(3, player.getGearCraftTier());
         assertThrows(com.ihomy.common.BizException.class, () -> service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null));
@@ -686,7 +694,7 @@ class HomesteadConstructionTest {
         stock(second.materials());
         service.researchGear(USER, 1L, 5, null);
         work = currentProject();
-        assertEquals(2 * DAY, work.finishAt() - work.startedAt());
+        assertEquals(24 * DAY, work.finishAt() - work.startedAt());
         finish(work);
         assertEquals(5, player.getGearCraftTier());
         var sewing = new HomesteadSkill();
@@ -699,7 +707,7 @@ class HomesteadConstructionTest {
         service.craftGear(USER, 1L, blueprint.code(), false, 1, null, false, null);
         var order = currentServiceJob();
         assertEquals("GEAR", order.kind());
-        assertEquals(40_000L, order.perMs(), "40 秒基准不因等级缩短读条");
+        assertEquals(66_000L, order.perMs(), "五阶 66 秒不因等级缩短读条");
         verify(gears, never()).insert(any(com.ihomy.entity.HomesteadGear.class));
         finishServiceJob();
         verify(gears).insert(any(com.ihomy.entity.HomesteadGear.class));
@@ -976,7 +984,7 @@ class HomesteadConstructionTest {
         assertThrows(com.ihomy.common.BizException.class, () -> service.sellGear(USER, 1L, 1L, null));
         verify(gears, never()).deleteById(1L);
         var work = currentProject();
-        assertEquals(DAY, work.finishAt() - work.startedAt());
+        assertEquals(3 * DAY, work.finishAt() - work.startedAt());
         finish(work);
         assertEquals("FINE", gear.get(0).getQuality());
         assertEquals(1, gear.get(0).getRerollSeq());
@@ -1010,7 +1018,7 @@ class HomesteadConstructionTest {
 
         assertEquals(nextTier, base.get("ascendTier"));
         var cost = (HomesteadService.WorkCost) base.get("ascendCost");
-        assertEquals(Map.of(3, 1, 5, 2, 7, 4).get(nextTier), cost.days());
+        assertEquals(Map.of(3, 3, 5, 10, 7, 28).get(nextTier), cost.days());
         if (nextTier == 7) {
             assertTrue(cost.materials().contains(ActionDef.ItemAmount.of("STAR_DUST", 1)));
             assertTrue(cost.materials().contains(ActionDef.ItemAmount.of("AGATE", 2)));
@@ -1124,7 +1132,7 @@ class HomesteadConstructionTest {
         service.ascendGear(USER, 1L, 9L, List.of(), null);
         var work = currentProject();
         assertEquals("ASCEND", work.kind());
-        assertEquals(DAY, work.finishAt() - work.startedAt());
+        assertEquals(3 * DAY, work.finishAt() - work.startedAt());
         assertEquals(2000000L - 337L, player.getCoins());
         assertEquals(1L, stones.getQty());
         assertEquals(1L, crystals.getQty());

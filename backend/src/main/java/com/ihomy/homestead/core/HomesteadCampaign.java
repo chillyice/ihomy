@@ -28,6 +28,7 @@ public final class HomesteadCampaign {
     public HomesteadVitals vitals;
     public long seq;
     public long readyAt;
+    public long healReadyAt;
     public long bossKills;
     public List<Report> reports = new ArrayList<>();
 
@@ -87,7 +88,7 @@ public final class HomesteadCampaign {
     @JsonPropertyOrder({"won", "hp", "damage", "swings", "hits", "crits", "meals", "turns", "attackType", "damageTaken", "durationMs"})
     private interface StoredOutcome {}
 
-    private record Journal(HomesteadVitals vitals, long seq, long readyAt, long bossKills, List<Report> history,
+    private record Journal(HomesteadVitals vitals, long seq, long readyAt, long healReadyAt, long bossKills, List<Report> history,
                            @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reports) {}
 
     public static HomesteadCampaign read(String json) {
@@ -98,6 +99,7 @@ public final class HomesteadCampaign {
         campaign.vitals = stored.vitals();
         campaign.seq = stored.seq();
         campaign.readyAt = stored.readyAt();
+        campaign.healReadyAt = stored.healReadyAt();
         campaign.bossKills = stored.bossKills();
         List<Report> recent = stored.history();
         if (recent == null && stored.reports() != null && !stored.reports().isNull()) {
@@ -108,7 +110,7 @@ public final class HomesteadCampaign {
     }
 
     public String write() {
-        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, bossKills, reports, null));
+        return STORAGE.writeValueAsString(new Journal(vitals, seq, readyAt, healReadyAt, bossKills, reports, null));
     }
 
     public void record(Report report) {

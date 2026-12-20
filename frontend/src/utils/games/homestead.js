@@ -264,14 +264,14 @@ export function serviceJobProgress(job, elapsedMs = 0) {
   }
   const qty = Math.max(1, Number(job.qty) || 1)
   const perMs = Math.max(1, Number(job.perMs) || 1)
-  const total = qty * perMs
   const add = Math.max(0, Number(elapsedMs) || 0)
-  const remainingMs = Math.max(0, (Number(job.remainingMs) || 0) - add)
-  const spent = Math.min(total, Math.max(0, total - remainingMs))
-  const done = Math.min(qty, Math.max(Number(job.done) || 0, Math.floor(spent / perMs)))
-  const finished = done >= qty && remainingMs <= 0
-  // 当前这一件的已走时长:服务端快照给的 unitElapsedMs + 本地流逝,按单件时长取模
-  const unitElapsed = finished ? perMs : (Math.max(0, Number(job.unitElapsedMs) || 0) + add) % perMs
+  const confirmed = Math.max(0, Number(job.done) || 0)
+  const partial = Math.max(0, Number(job.unitElapsedMs) || 0)
+  // 预计工期已包含未来的效率加成。不能用缩短的工期反推已做件数，否则刚开工便会显示完成了好几件。
+  const remainingMs = Math.max(0, (job.remainingMs ?? (qty - confirmed) * perMs - partial) - add)
+  const finished = confirmed >= qty || remainingMs === 0
+  const done = finished ? qty : Math.min(qty - 1, confirmed + Math.floor((partial + add) / perMs))
+  const unitElapsed = finished ? perMs : (partial + add) % perMs
   const unitRatio = finished ? 1 : unitElapsed / perMs
   return {
     qty,
@@ -280,7 +280,7 @@ export function serviceJobProgress(job, elapsedMs = 0) {
     remainingMs,
     unitRemainingMs: finished ? 0 : perMs - unitElapsed,
     ratio: unitRatio,
-    batchRatio: total > 0 ? spent / total : 0,
+    batchRatio: finished ? 1 : (done + unitRatio) / qty,
     pieceRatio: unitRatio,
   }
 }

@@ -14,11 +14,14 @@ import com.ihomy.homestead.content.SkillDef;
 import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadCombatBook;
 import com.ihomy.homestead.core.HomesteadCampaign;
+import com.ihomy.homestead.core.HomesteadVitals;
 import com.ihomy.homestead.content.AttackType;
 import com.ihomy.homestead.core.HomesteadProfessions;
 import com.ihomy.mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -106,6 +109,7 @@ class HomesteadServiceBattleTest {
         assertEquals(1, waves.size(), "单挑一场一波");
         var wave = (Map<?, ?>) waves.get(0);
         assertEquals("HUNT_RABBIT", wave.get("code"));
+        assertTrue(((Number) wave.get("cooldownBp")).intValue() >= 0);
         assertTrue(((Number) wave.get("hpMax")).longValue() > 0);
         assertTrue(((Number) wave.get("mpMax")).longValue() > 0, "玩家有蓝条");
         assertTrue(((Number) wave.get("empMax")).longValue() > 0, "怪物也有蓝条");
@@ -369,6 +373,126 @@ class HomesteadServiceBattleTest {
     }
 
     @Test
+    void firstAidIsImmediateSingleUseAndNeverSpendsAtFullHealthDuringRestOrOnCooldown() {
+        String code = "P2_FOOD_T1_2";
+        var food = item(code, 3L);
+        when(items.selectList(any())).thenReturn(List.of(food));
+        var state = service.state(USER, 1L);
+        long max = ((Number) ((Map<?, ?>) state.get("campaign")).get("maxHp")).longValue();
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, code, 1, false, null));
+        var campaign = HomesteadCampaign.read(player.getCombatJournal());
+        long now = System.currentTimeMillis();
+        campaign.vitals = new HomesteadVitals(0L, now, now + 60_000L);
+        player.setCombatJournal(campaign.write());
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, code, 1, false, null));
+        assertEquals(3L, food.getQty());
+
+        campaign.vitals = new HomesteadVitals(1L, now, 0L);
+        player.setCombatJournal(campaign.write());
+        var used = service.consume(USER, 1L, code, 3, false, null);
+        var receipt = (Map<?, ?>) used.get("consume");
+        assertEquals(1, receipt.get("qty"));
+        assertEquals(true, receipt.get("capped"));
+        long restored = Math.max(1L, max * content.item(code).buff().bp() / 10_000L);
+        assertEquals(restored, receipt.get("healed"));
+        var saved = HomesteadCampaign.read(player.getCombatJournal());
+        assertEquals(1L + restored, saved.vitals.hp());
+        assertEquals(now, saved.vitals.at());
+        assertTrue(saved.healReadyAt >= now + 5_000L);
+        assertEquals(saved.healReadyAt, ((Map<?, ?>) used.get("campaign")).get("healReadyAt"));
+        saved.healReadyAt = System.currentTimeMillis() + 60_000L;
+        player.setCombatJournal(saved.write());
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, code, 1, false, null));
+        assertEquals(2L, food.getQty());
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
+    }
+
+    @Test
+    void instantManaRequiresAWaterskinAndARealDeficit() {
+        var cup = drink(1L, "P2_DRINK_T9_6", 3);
+        wearWaterskin();
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(), List.of(cup)));
+        assertThrows(BizException.class, () -> service.consume(USER, 1L, cup.getItemCode(), 1, true, null));
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("COMMON_STRIKE"))));
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        assertEquals(3L, cup.getQty(), "十点缺口不消耗二十八点的饮品");
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
+    }
+
+    @Test
+    void aHighTierDrinkIsConsumedByAHeavySkillAndRecordedInTheReplay() {
+        var cup = drink(1L, "P2_DRINK_T9_6", 3);
+        wearWaterskin();
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(), List.of(cup)));
+        professions(150, 150, 150, 150);
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("EXORCISE_EDICT"))));
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        var battle = (Map<?, ?>) service.state(USER, 1L).get("battle");
+        var wave = (Map<?, ?>) ((List<?>) battle.get("waves")).getFirst();
+        assertEquals(2L, cup.getQty());
+        var recovery = (Map<?, ?>) wave.get("recovery");
+        assertTrue(((Number) recovery.get("drinkMp")).longValue() >= 28L);
+        assertTrue(((List<?>) wave.get("events")).stream()
+                .map(event -> (Map<?, ?>) event).anyMatch(event -> ((Number) event.get("kind")).intValue() == 11));
+        verify(buffs, never()).insert(any(HomesteadBuff.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {27, 28})
+    void enhancedWaterskinUsesTheBaseDoseAsTheMinimumManaDeficit(int deficit) {
+        var cup = drink(1L, "P2_DRINK_T9_6", 3);
+        // 强化水囊加成 6%，28 点最多可回 29 点。主手词缀按四分之一生效，省气 1% 后实耗为 27 点。
+        wearWaterskin(20, deficit == 27 ? "MP_COST:COMBAT:400" : "");
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(), List.of(cup)));
+        professions(150, 150, 150, 150);
+        player.setCombatSkills(mapper.writeValueAsString(new HomesteadCombatBook.Data(
+                Map.of(), Map.of(), Map.of(), List.of("EXORCISE_PURGE"))));
+        service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 0L, null);
+        var state = service.state(USER, 1L);
+        var bags = (List<?>) ((Map<?, ?>) state.get("carry")).get("bags");
+        var skin = bags.stream().map(b -> (Map<?, ?>) b).filter(b -> "DRINK".equals(b.get("bag")))
+                .findFirst().orElseThrow();
+        assertEquals(600, skin.get("bonusBp"));
+        var wave = (Map<?, ?>) ((List<?>) ((Map<?, ?>) state.get("battle")).get("waves")).getFirst();
+        var events = ((List<?>) wave.get("events")).stream().map(e -> (Map<?, ?>) e).toList();
+        var cast = events.stream().filter(e -> "EXORCISE_PURGE".equals(e.get("skill"))
+                && ((Number) e.get("kind")).intValue() == 9).findFirst().orElseThrow();
+        long max = ((Number) wave.get("mpMax")).longValue();
+        assertEquals(deficit, max - ((Number) cast.get("mp")).longValue());
+        var drinks = events.stream().filter(e -> ((Number) e.get("kind")).intValue() == 11).toList();
+        if (deficit == 27) {
+            assertEquals(3L, cup.getQty());
+            assertTrue(drinks.isEmpty());
+            assertFalse(wave.containsKey("recovery"));
+        } else {
+            assertEquals(2L, cup.getQty());
+            assertEquals(1, drinks.size());
+            assertEquals(28L, ((Number) drinks.getFirst().get("value")).longValue());
+            assertEquals(max, ((Number) drinks.getFirst().get("mp")).longValue());
+            assertEquals(28L, ((Number) ((Map<?, ?>) wave.get("recovery")).get("drinkMp")).longValue());
+        }
+    }
+
+    @Test
+    void ongoingRecoveryWorksFromBothBackpackAndWaterskin() {
+        var cup = drink(1L, "P2_DRINK_T9_7", 2);
+        var food = item("P2_FOOD_T1_5", 2);
+        wearWaterskin();
+        when(items.selectList(any())).thenReturn(List.of(food));
+        when(players.settlementRows(eq(USER), any())).thenAnswer(call -> rows(List.of(), List.of(cup)));
+        service.consume(USER, 1L, cup.getItemCode(), 1, true, null);
+        service.consume(USER, 1L, food.getItemCode(), 1, false, null);
+        verify(buffs).insert(argThat((HomesteadBuff row) -> EffectKind.REGEN_MP.equals(row.getKind())
+                && row.getBp() >= 44 && row.getExpireAt().isAfter(LocalDateTime.now().plusMinutes(41))));
+        verify(buffs).insert(argThat((HomesteadBuff row) -> EffectKind.REGEN_HP.equals(row.getKind())
+                && row.getBp() == 12 && row.getExpireAt().isAfter(LocalDateTime.now().plusMinutes(17))));
+        assertEquals(1L, cup.getQty());
+        assertEquals(1L, food.getQty());
+    }
+
+    @Test
     void anActiveCombatPowerBuffSkipsTheBattleDrink() {
         // 包里带着 POWER/COMBAT 的战斗加成(碎片)时,开战前那瓶酒不该再白喝一份
         var shard = powerBuff("HUNT_SHARD_1", EffectKind.TARGET_COMBAT);
@@ -485,22 +609,45 @@ class HomesteadServiceBattleTest {
 
     /** 随身格要有水囊才装得下:没戴行囊时载入会把超出容量的东西退回背包,这里先把水囊穿上 */
     private void wearWaterskin() {
+        wearWaterskin(0, null);
+    }
+
+    private void wearWaterskin(int enhance, String bowAffixes) {
         var skin = new HomesteadGear();
         skin.setId(31L);
         skin.setUserId(USER);
         skin.setGearCode("WATER_SKIN");
-        skin.setQuality("COMMON");
+        skin.setQuality(enhance > 0 ? "LEGENDARY" : "COMMON");
         skin.setAffixes("");
-        skin.setEnhance(0);
+        skin.setEnhance(enhance);
         skin.setWear(0);
         skin.setWornLevel(0);
         skin.setLocked(0);
-        when(gears.selectList(any())).thenReturn(List.of(skin));
         var row = new HomesteadWear();
         row.setUserId(USER);
         row.setSlotCode("SKIN");
         row.setGearId(31L);
-        when(wear.selectList(any())).thenReturn(List.of(row));
+        if (bowAffixes == null) {
+            when(gears.selectList(any())).thenReturn(List.of(skin));
+            when(wear.selectList(any())).thenReturn(List.of(row));
+            return;
+        }
+        var bow = new HomesteadGear();
+        bow.setId(32L);
+        bow.setUserId(USER);
+        bow.setGearCode("APPRENTICE_BOW");
+        bow.setQuality("COMMON");
+        bow.setAffixes(bowAffixes);
+        bow.setEnhance(0);
+        bow.setWear(0);
+        bow.setWornLevel(0);
+        bow.setLocked(0);
+        var hand = new HomesteadWear();
+        hand.setUserId(USER);
+        hand.setSlotCode("WEAPON");
+        hand.setGearId(32L);
+        when(gears.selectList(any())).thenReturn(List.of(skin, bow));
+        when(wear.selectList(any())).thenReturn(List.of(row, hand));
     }
 
     private static HomesteadBuff powerBuff(String itemCode, String target) {

@@ -1,5 +1,6 @@
 package com.ihomy.homestead.content;
 
+import com.ihomy.homestead.core.HomesteadBonus;
 import com.ihomy.homestead.core.HomesteadEngine;
 import org.junit.jupiter.api.Test;
 
@@ -180,8 +181,9 @@ class HomesteadProductionCatalogTest {
                         .mapToDouble(a -> hourlyCopper(a, level)).max().orElseThrow();
                 assertTrue(hourlyCopper(job, level) > prior, job.code());
                 if (level > 100) {
-                    int min = "RANCH".equals(job.skill()) ? 9 : 12;
-                    assertEquals(level == 120 ? min : min * 4 / 3, out.qty(), job.code());
+                    boolean ranch = "RANCH".equals(job.skill());
+                    int min = level == 120 ? (ranch ? 10 : 13) : (ranch ? 15 : 20);
+                    assertEquals(min, out.qty(), job.code());
                 }
             }
         }
@@ -195,8 +197,45 @@ class HomesteadProductionCatalogTest {
     }
 
     @Test
+    void eachTierOffersDistinctGatheringWorkshopAndCombatChoicesFromUsableIngredients() {
+        var variants = Map.of("DRINK_T%d_4", EffectKind.GATHER_PROCESS, "DRINK_T%d_5", EffectKind.EFFICIENCY,
+                "FOOD_T%d_5", EffectKind.REGEN_HP, "DRINK_T%d_6", EffectKind.RESTORE_MP, "DRINK_T%d_7", EffectKind.REGEN_MP);
+        for (var entry : variants.entrySet()) {
+            int previous = 0;
+            for (int tier = 1; tier <= 9; tier++) {
+                String code = "P2_" + entry.getKey().formatted(tier);
+                var item = CONTENT.item(code);
+                assertTrue(item.carryable(), code);
+                assertEquals(entry.getValue(), item.buff().kind(), code);
+                assertTrue(item.buff().bp() > previous, code);
+                previous = item.buff().bp();
+                assertEquals(EffectKind.RESTORE_MP.equals(entry.getValue()) ? 0 : 15 + tier * 3, item.buff().minutes(), code);
+                var chain = CATALOG.foodChain(code);
+                assertEquals(tier, chain.tier());
+                assertEquals(2 + (tier - 1) / 3, chain.actions().size());
+                var finish = CONTENT.action(chain.actions().getLast());
+                assertEquals(code, finish.yields().getFirst().item());
+                var prior = CONTENT.action(chain.actions().get(chain.actions().size() - 2));
+                assertEquals(prior.yields().getFirst().item(), finish.inputs().getFirst().item());
+                assertEquals(tier, CATALOG.material(finish.inputs().getLast().item()).tier());
+            }
+        }
+    }
+
+    @Test
+    void artisanTeaOnlyHelpsProcessingAndRefiningWhileActive() {
+        var tea = CONTENT.item("P2_DRINK_T9_5").buff();
+        var effects = List.of(new HomesteadBonus.BuffSpan(tea.kind(), tea.target(), tea.bp(), 2000, 1000));
+        for (String kind : List.of("PROCESS", "REFINE", "SERVICE", "COMBAT", "GATHER")) {
+            int expected = List.of("PROCESS", "REFINE").contains(kind) ? 1400 : 0;
+            assertEquals(expected, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "CRAFT", kind, effects, 1000).efficiencyBp());
+            assertEquals(0, HomesteadBonus.withBuffs(HomesteadBonus.NONE, "CRAFT", kind, effects, 2000).efficiencyBp());
+        }
+    }
+
+    @Test
     void manualFoodStagesUseThePreviousOutputAndMapAllOldWork() {
-        assertEquals(63, CATALOG.foodChains().size());
+        assertEquals(108, CATALOG.foodChains().size());
         assertEquals(111, CATALOG.legacyFood().size());
         assertEquals(37, CATALOG.legacyFood().stream().filter(row -> "MILL".equals(row.legacySkill())).count());
         var drinks = CATALOG.legacyFood().stream().filter(row -> "BREWING".equals(row.station()))

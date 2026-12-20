@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongBinaryOperator;
 import java.util.function.LongUnaryOperator;
 
 /**
@@ -506,7 +507,24 @@ public final class HomesteadDuel {
     /** 一场战斗的完整结果:聚合结论 + 逐回合事件 + 各技能施放次数(用于熟练度) */
     public record ControlSummary(int actor, int targetIndex, int successes, int resisted, int immune,
                                  int interrupted, int controlledMs, int frozenMs) {}
-    public record BattleReport(Outcome outcome, List<Event> events, Map<String, Integer> casts, List<ControlSummary> controls) {}
+    /** 一波的实际恢复量，排除自然回复、技能和溢出部分。即使关闭逐事件回放也会统计。 */
+    public record Recovery(long foodHp, long drinkMp, long regenHp, long regenMp) {
+        public boolean used() { return foodHp > 0 || drinkMp > 0 || regenHp > 0 || regenMp > 0; }
+    }
+
+    public record BattleReport(Outcome outcome, List<Event> events, Map<String, Integer> casts,
+                               List<ControlSummary> controls, Recovery recovery) {}
+
+    /** 回气回调按「可容纳点数、最低所需点数」选择一份。持续效果取开战时快照。 */
+    public record Provisions(LongUnaryOperator heal, LongBinaryOperator drink, int regenHpBp, int regenMpBp) {
+        public static final int COOLDOWN_MS = 5_000;
+        private static final int LIMIT_PER_WAVE = 2;
+
+        public Provisions {
+            regenHpBp = Math.clamp(regenHpBp, 0, 10_000);
+            regenMpBp = Math.clamp(regenMpBp, 0, 10_000);
+        }
+    }
 
     public static final String EVENT_BASIC = "BASIC";
     public static final String EVENT_SKILL = "SKILL";
@@ -514,6 +532,7 @@ public final class HomesteadDuel {
     public static final String EVENT_BUFF = "BUFF";
     public static final String EVENT_DOT = "DOT";
     public static final String EVENT_EAT = "EAT";
+    public static final String EVENT_DRINK = "DRINK";
     public static final String EVENT_REFLECT = "REFLECT";
     public static final String EVENT_END = "END";
 
@@ -573,9 +592,16 @@ public final class HomesteadDuel {
     public static BattleReport duel(List<Foe> foes, Loadout gear, int powerBp, long seed,
                                     long playerMax, long startingHp, LongUnaryOperator heal,
                                     BattlePlan plan, int maxEvents, Tactic tactic, HomesteadWildCombat.Context wild) {
+        return duelWithProvisions(foes, gear, powerBp, seed, playerMax, startingHp,
+                new Provisions(heal, null, 0, 0), plan, maxEvents, tactic, wild);
+    }
+
+    public static BattleReport duelWithProvisions(List<Foe> foes, Loadout gear, int powerBp, long seed,
+                                                  long playerMax, long startingHp, Provisions provisions,
+                                                  BattlePlan plan, int maxEvents, Tactic tactic, HomesteadWildCombat.Context wild) {
         // 仅允许单敌奇境波，显式上下文与服务端波次编码必须匹配。
         if (wild != null && (foes.size() != 1 || !wild.matches(foes.getFirst().code()))) wild = null;
-        return new Encounter(foes, gear.atLevel(1), powerBp, seed, playerMax, startingHp, heal,
+        return new Encounter(foes, gear.atLevel(1), powerBp, seed, playerMax, startingHp, provisions,
                 plan == null ? BattlePlan.NONE : plan, maxEvents, tactic, wild).run();
     }
 
@@ -586,6 +612,7 @@ public final class HomesteadDuel {
     private static final class ActorClock {
         int readyAtMs;
         int castStartMs;
+        boolean drinkBoost;
         SkillSlot casting;
         int frozenUntil;
         int controlledUntil, controlledMs, frozenMs;
@@ -593,6 +620,12 @@ public final class HomesteadDuel {
         int controls;
         int controlTimeMs;
         final Map<String, Integer> cooldowns = new LinkedHashMap<>();
+
+        void startCooldown(String skill, int now, int duration) {
+            int adjusted = drinkBoost ? duration * 9 / 10 : duration;
+            cooldowns.put(skill, now + Math.max(0, adjusted));
+            drinkBoost = false;
+        }
 
         ControlSummary summary(int actor, int index, int end) {
             return new ControlSummary(actor, index, controls, resisted, immune, interrupted,
@@ -649,7 +682,9 @@ public final class HomesteadDuel {
         private final CombatStats ratings;
         private final long seed;
         private final long playerMax;
-        private final LongUnaryOperator heal;
+        private final Provisions provisions;
+        private int drinks, nextMealMs, nextDrinkMs;
+        private long foodHp, drinkMp, regenHp, regenMp, hpRemainder, mpRemainder;
         private final BattlePlan plan;
         private final Tactic tactic;
         private final HomesteadWildCombat.Context wild;
@@ -671,14 +706,14 @@ public final class HomesteadDuel {
 
 
         Encounter(List<Foe> roster, Loadout gear, int powerBp, long seed,
-                  long playerMax, long startingHp, LongUnaryOperator heal,
+                  long playerMax, long startingHp, Provisions provisions,
                   BattlePlan plan, int maxEvents, Tactic tactic, HomesteadWildCombat.Context wild) {
             this.gear = gear;
             this.weapon = gear.weapon();
             this.ratings = gear.stats();
             this.seed = seed;
             this.playerMax = playerMax;
-            this.heal = heal;
+            this.provisions = provisions;
             this.plan = plan;
             this.tactic = tactic;
             this.wild = wild;
@@ -725,6 +760,7 @@ public final class HomesteadDuel {
                     if (ratings.hpRegen() > 0) {
                         playerHp = Math.min(playerMax, playerHp + ratings.hpRegen());
                     }
+                    recoverFromProvisions();
                     for (var foe : foes) foe.mp = Math.min(foe.mpMax, foe.mp + ENEMY_MP_REGEN);
                     nextRegenMs += 1000;
                 }
@@ -751,7 +787,7 @@ public final class HomesteadDuel {
             summaries.add(playerClock.summary(0, 0, now));
             for (var foe : foes) summaries.add(foe.clock.summary(1, foe.index, Math.min(now, foe.defeatedAtMs)));
             return new BattleReport(outcome, events == null ? List.of() : List.copyOf(events),
-                    Map.copyOf(castCount), List.copyOf(summaries));
+                    Map.copyOf(castCount), List.copyOf(summaries), new Recovery(foodHp, drinkMp, regenHp, regenMp));
         }
 
         private void act(FoeState foe) {
@@ -764,7 +800,7 @@ public final class HomesteadDuel {
                 clock.casting = null;
                 int cooldown = slot.def().cdMs();
                 if (player) cooldown = cooldown * (10000 - ratings.cooldownBp()) / 10000;
-                clock.cooldowns.put(slot.code(), now + Math.max(0, cooldown));
+                clock.startCooldown(slot.code(), now, cooldown);
                 clock.readyAtMs = now + swing + slot.def().recoverMs();
                 long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
                 if (player) castPlayer(slot, draw); else castFoe(foe, slot, draw);
@@ -785,10 +821,15 @@ public final class HomesteadDuel {
                 clock.casting = slot;
                 clock.castStartMs = now;
                 int duration = slot.def().castMs();
-                if (player) duration = duration * 2000 / (2000 + gear.professions().levelOf("ATTACK"))
-                        * (10000 - ratings.castSpeedBp()) / 10000;
+                if (player) {
+                    duration = duration * 2000 / (2000 + gear.professions().levelOf("ATTACK"))
+                            * (10000 - ratings.castSpeedBp()) / 10000;
+                    // 回气饮品额外缩短前摇。多种叠加时至多缩短 10%。
+                    duration = duration * (10000 - Math.min(1000, provisions.regenMpBp() * 10)) / 10000;
+                }
                 clock.readyAtMs = now + Math.max(1, duration);
                 emit("CAST", actor, slot.code(), clock.readyAtMs - now);
+                if (player && slot.def().cdMs() > 0 && slot.def().mp() > 0) drink(slot.code(), 1L);
             } else {
                 clock.readyAtMs = now + swing;
                 long draw = HomesteadEngine.mix64(seed + serial++ * 0x9E3779B97F4A7C15L);
@@ -803,7 +844,6 @@ public final class HomesteadDuel {
             for (SkillSlot slot : plan.skills().slots()) {
                 BattleSkillDef def = slot.def();
                 if (playerClock.cooldowns.getOrDefault(def.code(), 0) > now) continue;
-                if (playerMp < mpCost(def)) continue;
                 if (!slot.trigger().holds(playerHp, playerMax, playerMp, plan.playerMpMax(),
                         active(playerBuffs, BattleSkillDef.STAT_SILENCE) || active(playerBuffs, BattleSkillDef.STAT_BLIND),
                         front() != null && "BOSS".equals(front().def.kind()))) continue;
@@ -811,6 +851,9 @@ public final class HomesteadDuel {
                 if (BattleSkillDef.TYPE_HEAL.equals(def.type()) && playerHp * 100 >= playerMax * 95) continue;
                 if (BattleSkillDef.TYPE_RESTORE.equals(def.type()) && playerMp * 100 >= plan.playerMpMax() * 95
                         && !hasEffect(def, BattleSkillDef.STAT_HEAL)) continue;
+                int cost = mpCost(def);
+                // 只有其余条件都满足且一份足以施放时，才在起手前救急。
+                if (playerMp < cost && !drink(slot.code(), cost - playerMp)) continue;
                 return slot;
             }
             return null;
@@ -1192,14 +1235,53 @@ public final class HomesteadDuel {
             emit(EVENT_HEAL, 0, skill, restored);
         }
 
+        /** 每秒按上限累计万分比余数。满值不预存，低等级的微量回复也能生效。 */
+        private void recoverFromProvisions() {
+            if (provisions.regenHpBp() > 0) {
+                hpRemainder += playerMax * provisions.regenHpBp();
+                long hp = Math.min(playerMax - playerHp, hpRemainder / 10_000L);
+                playerHp += hp;
+                regenHp += hp;
+                hpRemainder = playerHp == playerMax ? 0L : hpRemainder % 10_000L;
+                if (wild != null && hp > 0) wild.healed();
+            }
+            if (provisions.regenMpBp() > 0) {
+                mpRemainder += plan.playerMpMax() * provisions.regenMpBp();
+                long mp = Math.min(plan.playerMpMax() - playerMp, mpRemainder / 10_000L);
+                playerMp += mp;
+                regenMp += mp;
+                mpRemainder = playerMp == plan.playerMpMax() ? 0L : mpRemainder % 10_000L;
+            }
+        }
+
         private void eat() {
-            if (meals >= 2 || playerHp >= playerMax) return;
-            long restored = heal.applyAsLong(playerMax - playerHp);
+            if (provisions.heal() == null || meals >= Provisions.LIMIT_PER_WAVE
+                    || now < nextMealMs || playerHp >= playerMax) return;
+            long missing = playerMax - playerHp;
+            long restored = Math.min(missing, provisions.heal().applyAsLong(missing));
             if (restored <= 0) return;
-            playerHp = Math.min(playerMax, playerHp + restored);
+            playerHp += restored;
+            foodHp += restored;
             if (wild != null) wild.healed();
             meals++;
+            nextMealMs = now + Provisions.COOLDOWN_MS;
             emit(EVENT_EAT, 0, null, restored);
+        }
+
+        private boolean drink(String skill, long required) {
+            if (provisions.drink() == null || drinks >= Provisions.LIMIT_PER_WAVE
+                    || now < nextDrinkMs || playerMp >= plan.playerMpMax()) return false;
+            long missing = plan.playerMpMax() - playerMp;
+            if (missing < required) return false;
+            long restored = provisions.drink().applyAsLong(missing, required);
+            if (restored < required || restored > missing) return false;
+            playerClock.drinkBoost = true;
+            playerMp += restored;
+            drinkMp += restored;
+            drinks++;
+            nextDrinkMs = now + Provisions.COOLDOWN_MS;
+            emit(EVENT_DRINK, 0, skill, restored);
+            return true;
         }
 
         private void tickDots() {
@@ -1276,7 +1358,7 @@ public final class HomesteadDuel {
                 clock.interrupted++;
                 emit("INTERRUPT", actor, interrupted.code(), now - clock.castStartMs);
                 clock.casting = null;
-                clock.cooldowns.put(interrupted.code(), now + interrupted.cdMs());
+                clock.startCooldown(interrupted.code(), now, interrupted.cdMs());
                 clock.readyAtMs = now + interval(foe == null ? playerSpeed() : foeSpeed(foe));
             }
             int freeze = switch (effect.stat()) {

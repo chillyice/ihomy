@@ -1,8 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { productUses, workSections } from './homesteadWorkList'
+import { filterWorkSections, productUses, workSections } from './homesteadWorkList'
 
 describe('工作分类', () => {
   const make = (code, kind, category = 'FOOD', level = 1) => ({ code, level, product: { category, buff: kind ? { kind } : null } })
+  it('按用途选配方，已解锁项不会因材料暂缺而消失', () => {
+    const groups = workSections([
+      { ...make('LIGHT', 'HEAL'), muted: false, state: 'LACK' },
+      { ...make('RICH', 'HEAL', 'FOOD', 100), muted: true, state: 'LOCKED' },
+      { ...make('SOUP', 'REGEN_HP'), muted: true, state: 'BUILDING' },
+    ])
+    expect(filterWorkSections(groups, 'HEAL', true)[0].rows.map((row) => row.code)).toEqual(['LIGHT'])
+    expect(filterWorkSections(groups, 'REGEN_HP', true)).toEqual([])
+    expect(filterWorkSections(groups, '', true)).toHaveLength(1)
+    expect(filterWorkSections(groups, 'HEAL', false)[0].rows).toHaveLength(2)
+  })
+  it('战斗的即时与持续补给分组，顺手加工和额外加工分别列出', () => {
+    const kinds = ['HEAL', 'RESTORE_MP', 'REGEN_HP', 'REGEN_MP', 'GATHER_PROCESS', 'EFFICIENCY']
+    const groups = workSections(kinds.map((kind) => make(kind, kind)).reverse())
+    expect(groups.map((group) => group.stage)).toEqual(kinds)
+  })
   it('按成品作用分组，组内按等级排列，饮品和同效果的辅剂分开', () => {
     const mix = { ...make('MIX', null, 'PRODUCT'), stage: 'SECOND' }
     const rows = [

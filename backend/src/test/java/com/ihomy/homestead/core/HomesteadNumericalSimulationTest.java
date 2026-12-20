@@ -100,6 +100,10 @@ class HomesteadNumericalSimulationTest {
             }
             if (scene) expectedRun = tier < 4 ? 10 : "RANCH".equals(action.skill()) ? 8 : 11;
             assertEquals(expectedRun, qtyRun, 1e-8, action.code());
+            long expectedMs = List.of(3, 5, 10, 15, 25, 38, 56, 78, 105).get(tier - 1) * 1_000L;
+            int expectedXp = List.of(6, 13, 30, 51, 225, 912, 3_024, 5_760, 10_816).get(tier - 1);
+            assertEquals(expectedMs, perMs, action.code());
+            assertEquals(expectedXp, action.xp(), action.code());
             double qtyHour = qtyRun * reps * HOUR / perMs;
             double xpHour = action.xp() * reps * HOUR / perMs;
             String[] before = baseline.get(action.code());
@@ -116,9 +120,11 @@ class HomesteadNumericalSimulationTest {
             maxQtyDelta = Math.max(maxQtyDelta, Math.abs(qtyDelta));
             maxXpDelta = Math.max(maxXpDelta, Math.abs(xpDelta));
             if (before != null) {
-                double adjustedHour = qtyHourBefore * expectedRun / qtyRunBefore;
+                double timeRatio = parseDouble(before[7]) / expectedMs;
+                double adjustedHour = qtyHourBefore * expectedRun / qtyRunBefore * timeRatio;
+                double adjustedXp = xpHourBefore * expectedXp / xpBefore * timeRatio;
                 maxQtyRel = Math.max(maxQtyRel, Math.abs(qtyHour - adjustedHour) / adjustedHour);
-                maxXpRel = Math.max(maxXpRel, Math.abs(xpDelta) / Math.max(1.0, Math.abs(xpHourBefore)));
+                maxXpRel = Math.max(maxXpRel, Math.abs(xpHour - adjustedXp) / Math.max(1.0, adjustedXp));
             }
             out.append(row(action.code(), action.skill(), tier, action.level(), scene ? "ALL" : "DIRECTED",
                     action.baseMs(), perMsBefore, perMs, xpBefore, action.xp(), essenceBefore, essence,
@@ -128,9 +134,9 @@ class HomesteadNumericalSimulationTest {
             count++;
         }
         assertEquals(216, count, "标准采集入口应为 216 条");
-        // 报告保留相对旧版的实际增减。断言先扣除有意调整的产量差，余差只允许来自旧版毫秒取整。
+        // 报告保留相对旧版的实际增减。断言先扣除有意调整的产量、单次经验与工期差，余差只允许来自旧版毫秒取整。
         assertTrue(maxQtyRel < 0.002, "与折算基线的件数/小时偏差过大: " + maxQtyRel + "，原始最大增减 " + maxQtyDelta);
-        assertTrue(maxXpRel < 0.002, "与基线 CSV 的经验/小时偏差应仅来自整数毫秒取整: " + maxXpRel + " / " + maxXpDelta);
+        assertTrue(maxXpRel < 0.002, "与折算基线的经验/小时偏差应仅来自整数毫秒取整: " + maxXpRel + " / " + maxXpDelta);
         Files.writeString(dir.resolve("gather-216.csv"), out, StandardCharsets.UTF_8);
     }
 
@@ -153,7 +159,7 @@ class HomesteadNumericalSimulationTest {
         int[] targets = {13, 25, 37, 50, 62, 75, 88, 100, 120, 140, 150};
         StringBuilder out = new StringBuilder();
         out.append(row("targetLevel", "hours", "expectedHoursFromPlan", "deltaHours", "engineMsPerItemAtTarget"));
-        double[] expected = {1.74, 9.93, 37.22, 132.35, 220.37, 320.92, 429.20, 561.98, 793.64, 1054.70, 1187.83};
+        double[] expected = {1.74, 9.93, 40.62, 157.63, 304.32, 505.41, 758.04, 1103.25, 1778.93, 2533.05, 2923.97};
         int level = 1;
         long xp = 0;
         double hours = 0;
@@ -231,7 +237,7 @@ class HomesteadNumericalSimulationTest {
         Files.writeString(dir.resolve("craft-net.csv"), out, StandardCharsets.UTF_8);
     }
 
-    /** 63 条食饮路线:链首成品、档位、技能、中间/收尾工序与输入输出闭包。 */
+    /** 108 条食饮路线:链首成品、档位、技能、中间/收尾工序与输入输出闭包。 */
     private void foodChainReport(Path dir) throws IOException {
         StringBuilder out = new StringBuilder();
         out.append(row("chainItem", "skill", "tier", "actions", "steps", "inputItems", "outputItems",
@@ -256,8 +262,8 @@ class HomesteadNumericalSimulationTest {
             out.append(row(chain.item(), chain.skill(), chain.tier(), actions, actions.size(),
                     inputs, outputs, cost, finalMs));
         }
-        assertEquals(63, CONTENT.production().foodChains().size());
-        Files.writeString(dir.resolve("food-chains-63.csv"), out, StandardCharsets.UTF_8);
+        assertEquals(108, CONTENT.production().foodChains().size());
+        Files.writeString(dir.resolve("food-chains-108.csv"), out, StandardCharsets.UTF_8);
     }
 
     /** 同一件水泽护腕 8 小时:初始磨损 0 与 2000,快收/护线两种姿态。 */
@@ -502,7 +508,7 @@ class HomesteadNumericalSimulationTest {
         out.append("| gather-216.csv | 216 条标准采集入口:修改前(方案 CSV)与当前真实 Java 引擎逐列对照 |\n");
         out.append("| upgrade-hours.csv | 拾柴从零到 13/25/37/50/62/75/88/100/120/140/150 级累计工作小时 |\n");
         out.append("| craft-net.csv | `P2_` 加工与食饮:已有库存增值、每小时净值与素材闭包;零售价产物标 N/A/UNSELLABLE_USE_ONLY |\n");
-        out.append("| food-chains-63.csv | 63 条食饮路线的工序、食材闭包与原料机会成本 |\n");
+        out.append("| food-chains-108.csv | 108 条食饮路线的工序、食材闭包与原料机会成本 |\n");
         out.append("| gear-water-brace.csv | 水泽护腕快收/护线 × 起始磨损 0/2000 的 8 小时实测 |\n");
         out.append("| expedition.csv | 技能 20、战力 40、难度 105 的 2,001 档扰动穷举 |\n");
         out.append("| trade.csv | 行情拆价、议价期望、零价物品轮转修复前后对比 |\n");

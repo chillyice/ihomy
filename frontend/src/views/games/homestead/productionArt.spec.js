@@ -6,7 +6,11 @@ it('provides illustrated icons for every production material, intermediate and f
   const catalog = JSON.parse(
     readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/production-v2.json', import.meta.url), 'utf8'),
   )
+  const practice = JSON.parse(
+    readFileSync(new URL('../../../../../backend/src/main/resources/content/homestead/practice.json', import.meta.url), 'utf8'),
+  )
   for (const code of [
+    ...practice.items.map((row) => row.code),
     ...catalog.materials.map((row) => row.item),
     ...catalog.items.map((row) => row.code),
     'STAR_TRAVEL_LOG',

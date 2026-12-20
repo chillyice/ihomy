@@ -462,6 +462,8 @@
     <CarryDock
       v-if="openBag"
       :bag="openBag"
+      :initial-item="packItem"
+      :aid-hint="aidHint"
       :carryables="carryables"
       :auto-used-text="carryAutoText"
       :busy="busy"
@@ -945,6 +947,8 @@ const bandName = (tier) => {
 
 const props = defineProps({
   initialSlot: String,
+  initialCarry: Object,
+  aidHint: String,
   initialTrial: Object,
   workSkill: String,
   workAction: String,
@@ -1094,6 +1098,19 @@ const stockTools = computed(() =>
 const selectedSlot = ref(props.initialSlot || '')
 const panel = ref('mine')
 const bagCode = ref('')
+const packItem = ref('')
+watch(
+  () => props.initialCarry,
+  (focus) => {
+    if (!focus) return
+    bagCode.value = focus.bag
+    packItem.value = focus.item
+  },
+  { immediate: true },
+)
+watch(bagCode, (code) => {
+  if (!code) packItem.value = ''
+})
 const inspectId = ref(0)
 // 食盒/水囊槽常驻在纸娃娃上:没穿容器就只留虚线空槽,穿上了才显示格数与内容
 const bagTiles = computed(() => props.carryBags.map((bag) => ({ ...DOLL_CARRY.find((layout) => layout.bag === bag.bag), ...bag })))

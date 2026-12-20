@@ -71,10 +71,22 @@ public record BuildingDef(
         private static final int[] OLD_PLANNING = {0, 1, 2, 2, 3, 4, 5, 6, 8, 10};
         private static final int[] OLD_BUILDING = {1, 2, 3, 4, 5, 7, 9, 12, 16, 21};
 
-        public static long previousStart(int level, long construction, long finish) {
-            if (level <= 0 || level >= OLD_BUILDING.length || construction <= 0
-                    || finish - construction != java.time.Duration.ofDays(OLD_BUILDING[level]).toMillis()) return 0L;
-            return construction - java.time.Duration.ofDays(OLD_PLANNING[level]).toMillis();
+        private static final int[] SHORT_PLANNING = {0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
+        private static final int[] SHORT_BUILDING = {1, 1, 1, 1, 1, 1, 1, 1, 2, 3};
+
+        /** 开工后沿用已付费时的截止日，只还原展示进度所需的交料时刻。 */
+        public long startedAt(int level, long construction, long finish) {
+            if (construction <= 0 || finish <= construction) return 0L;
+            long elapsed = finish - construction;
+            int planning = planningDays;
+            if (level >= 0 && level < OLD_BUILDING.length) {
+                if (elapsed == java.time.Duration.ofDays(SHORT_BUILDING[level]).toMillis()) {
+                    planning = SHORT_PLANNING[level];
+                } else if (elapsed == java.time.Duration.ofDays(OLD_BUILDING[level]).toMillis()) {
+                    planning = OLD_PLANNING[level];
+                }
+            }
+            return Math.max(0L, construction - java.time.Duration.ofDays(planning).toMillis());
         }
 
         public Schedule {

@@ -1,4 +1,4 @@
-import { fieldArt, materialArt, observationArt } from './materialArt'
+import { fieldArt, materialArt, observationArt, starLensArt } from './materialArt'
 
 // Production variants reuse the nearest illustrated material or preparation in the same family.
 const main = { WOOD: 'SMALL_TIMBER', STONE: 'IRON_ORE', RANCH: 'MILK', FORAGE: 'WILD_BERRY', FISHING: 'STREAM_FISH', FARM: 'RICE' }
@@ -41,6 +41,7 @@ export function itemArt(code) {
   if (typeof code !== 'string' || !code) return undefined
   if (materialArt[code]) return materialArt[code]
   const [family, skill, band, role, stage] = code.split('_')
+  if (family === 'POLISHED' && skill === 'LENS') return starLensArt
   if (family === 'M2') return materialArt[role === 'MAIN' ? main[skill] : lines[role]]
   if (family === 'STAR') return band === 'MAP' ? materialArt.BOOK_WARD_ORDERS : observationArt[skill] || materialArt.WATCH_TALISMAN
   if (family === 'P2' && role === 'FIELD') return fieldArt[skill]

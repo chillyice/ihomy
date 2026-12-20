@@ -2,8 +2,10 @@ package com.ihomy.homestead.content;
 
 import com.ihomy.homestead.HomesteadConst;
 import com.ihomy.homestead.core.HomesteadBonus;
+import com.ihomy.homestead.core.HomesteadEngine;
 import com.ihomy.homestead.core.HomesteadGems;
 import com.ihomy.homestead.core.HomesteadMerge;
+import com.ihomy.homestead.core.HomesteadPace;
 import com.ihomy.homestead.core.HomesteadServiceTime;
 import com.ihomy.homestead.core.HomesteadTier;
 import com.ihomy.homestead.core.HomesteadTrade;
@@ -40,9 +42,9 @@ class HomesteadContentTest {
         assertEquals(4, activeSkills.stream().filter(skill -> SkillDef.KIND_SERVICE.equals(skill.kind())).count());
         assertEquals(Set.of("MILL", "DAIRY", "FISHERY", "SALVAGE", "CONVERT"), CONTENT.skills().stream()
                 .map(SkillDef::code).filter(code -> !CONTENT.activeSkill(code)).collect(java.util.stream.Collectors.toSet()));
-        assertEquals(700 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
+        assertEquals(700 + 9 + CONTENT.production().items().size() + HomesteadStarRoutes.items().size() + 16,
                 CONTENT.items().size());
-        assertEquals(516 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
+        assertEquals(516 + 15 + CONTENT.production().actions().size() + HomesteadStarRoutes.actions().size(), CONTENT.actions().size());
         assertEquals(60, CONTENT.monsters().size(), "45 只副本地图怪 + 15 只巡逻怪");
         assertEquals(CONTENT.skills().size(), CONTENT.tools().size(), "每门现役和历史技能都有工具定义");
         assertEquals(932, CONTENT.equipment().size(),
@@ -666,8 +668,8 @@ class HomesteadContentTest {
                 assertEquals(1, CONTENT.toolsOfSkill(skill.code()).size(), "服务技能应有 1 件工具:" + skill.code());
                 continue;
             }
-            if (HomesteadStarRoutes.SKILL.equals(skill.code())) {
-                assertEquals(3, CONTENT.actionsOf(skill.code()).size(), "三个星野均可排队观测");
+            if (HomesteadStarRoutes.SKILL.equals(skill.code()) || HomesteadStarRoutes.GEM_SKILL.equals(skill.code())) {
+                assertEquals(HomesteadTier.LEVELS, CONTENT.actionsOf(skill.code()).stream().map(ActionDef::level).toList());
             } else {
                 assertTrue(CONTENT.actionsOf(skill.code()).size() >= 12, "每技能应保留基础动作:" + skill.code());
             }
@@ -916,15 +918,15 @@ class HomesteadContentTest {
         long day = java.time.Duration.ofDays(1).toMillis();
         long start = 123456789L;
         long now = start;
-        int[] elapsed = {1, 2, 3, 4, 6, 8, 10, 12, 15, 19};
+        int[] elapsed = {1, 4, 9, 17, 29, 47, 73, 111, 164, 240};
         for (int level = 0; level < elapsed.length; level++) {
             now = CONTENT.constructionSchedule(level).finishAt(now);
             assertEquals(elapsed[level] * day, now - start, "升级到 " + (level + 1));
         }
         assertEquals(start, CONTENT.constructionSchedule(0).constructionAt(start));
         assertEquals(start + day, CONTENT.constructionSchedule(0).finishAt(start));
-        assertEquals(start + day, CONTENT.constructionSchedule(9).constructionAt(start));
-        assertEquals(start + 4 * day, CONTENT.constructionSchedule(9).finishAt(start));
+        assertEquals(start + 20 * day, CONTENT.constructionSchedule(9).constructionAt(start));
+        assertEquals(start + 76 * day, CONTENT.constructionSchedule(9).finishAt(start));
         var step = CONTENT.building("LUMBER_YARD").nextStep(9);
         assertEquals(4054824L, step.coins());
         assertEquals(Map.of("AGARWOOD", 4200L, "SUNKEN_WOOD", 4400L, "TIMBER_TRUSS", 240L, "IRON_BRACKET", 360L),
@@ -1122,17 +1124,24 @@ class HomesteadContentTest {
             consumables++;
             ItemDef.BuffDef buff = item.buff();
             assertTrue(buff.bp() > 0, "buff 数值应为正:" + item.code());
-            assertTrue(buff.minutes() > 0, "buff 时长应为正:" + item.code());
+            if (ItemDef.BuffDef.KIND_RESTORE_MP.equals(buff.kind())) {
+                assertEquals(0, buff.minutes(), "即时回蓝不应创建定时增益");
+                assertTrue(buff.bp() >= 12 && buff.bp() <= 28, item.code());
+            } else {
+                assertTrue(buff.minutes() > 0, "buff 时长应为正:" + item.code());
+            }
             assertTrue(Set.of(ItemDef.BuffDef.KIND_SPEED, ItemDef.BuffDef.KIND_XP,
                             ItemDef.BuffDef.KIND_YIELD, ItemDef.BuffDef.KIND_RARE,
                             ItemDef.BuffDef.KIND_EFFICIENCY, ItemDef.BuffDef.KIND_SAVE,
                             ItemDef.BuffDef.KIND_POWER, ItemDef.BuffDef.KIND_HEAL,
+                            ItemDef.BuffDef.KIND_GATHER_PROCESS, ItemDef.BuffDef.KIND_RESTORE_MP,
+                            ItemDef.BuffDef.KIND_REGEN_HP, ItemDef.BuffDef.KIND_REGEN_MP,
                             ItemDef.BuffDef.KIND_SELL_BONUS, ItemDef.BuffDef.KIND_WEAR_GUARD,
                             ItemDef.BuffDef.KIND_RARE_GUARANTEE).contains(buff.kind()),
                     "buff 类型非法:" + item.code());
             assertTrue(Set.of(EffectKind.TARGET_ALL, EffectKind.TARGET_GATHER, EffectKind.TARGET_PROCESS,
                             EffectKind.TARGET_COMBAT, EffectKind.TARGET_REFINE,
-                            EffectKind.TARGET_SERVICE).contains(buff.target())
+                            EffectKind.TARGET_SERVICE, EffectKind.TARGET_WORKSHOP).contains(buff.target())
                             || CONTENT.skill(buff.target()) != null,
                     "buff 目标非法:" + item.code());
         }
@@ -1159,13 +1168,13 @@ class HomesteadContentTest {
     @Test
     void serviceXpKeepsTheSameHourlyPaceAsTimedWork() {
         // 各档经验按当前生产目录折算，不能退回兼容表的旧时薪。
-        int[] expected = {7_200, 9_360, 12_150, 15_055, 54_000, 172_800, 453_600, 691_200, 1_081_600};
+        int[] expected = {7_200, 9_360, 13_500, 16_691, 54_000, 172_800, 453_600, 691_200, 1_081_600};
         for (int tier = 1; tier <= expected.length; tier++) {
             assertEquals(expected[tier - 1], CONTENT.timedXpPerHour(tier), "第 " + tier + " 阶计时技能中位");
             for (String kind : List.of(HomesteadTrade.CONVERT, HomesteadTrade.TRADE,
                     HomesteadTrade.ENHANCE, HomesteadServiceTime.SALVAGE)) {
                 long xp = CONTENT.serviceXpPerItem(kind, tier);
-                long seconds = HomesteadServiceTime.baseMs(kind, tier) / 1000;
+                long seconds = HomesteadServiceTime.rewardMs(kind, tier) / 1000;
                 double rate = xp * 3600.0 / seconds;
                 double bound = 1800.0 / seconds + 1;
                 assertTrue(Math.abs(rate - expected[tier - 1]) <= bound,
@@ -1185,20 +1194,80 @@ class HomesteadContentTest {
 
     @Test
     void activeWorkshopRecipesAndWeekliesKeepUpWithNewProduction() {
-        assertEquals(171L, CONTENT.action("FORGE_BRACKET").xp(), "四阶以前不改动");
+        assertEquals(196L, CONTENT.action("FORGE_BRACKET").xp(), "四阶按同阶基准时薪校准");
         assertEquals(8_448L, CONTENT.action("P2_WOOD_T9_CARE").xp(), "新版经验只计算一次");
         assertEquals(406L * 32, CONTENT.action("MAKE_ROSEWOOD_BLOCK").xp());
         assertEquals(1_270L * 32, CONTENT.action("SMITH_ALT_T9").xp());
-        assertEquals(748L * 32, CONTENT.action("WEDDING_DRESS").xp());
-        assertEquals(2_268L * 32, CONTENT.action("NINE_TURN_RITE").xp());
-        assertEquals(2_268L * 32, CONTENT.action("HUNDRED_FORGINGS").xp());
+        assertEquals(915L * 32, CONTENT.action("WEDDING_DRESS").xp());
+        assertEquals(2_766L * 32, CONTENT.action("NINE_TURN_RITE").xp());
+        assertEquals(2_766L * 32, CONTENT.action("HUNDRED_FORGINGS").xp());
         assertEquals(2_268L * 32, CONTENT.action("ALL_THINGS_FLOW").xp());
-        assertEquals(748L * 32, CONTENT.timedXpAt("CRAFT", 140));
+        assertEquals(915L * 32, CONTENT.timedXpAt("CRAFT", 140));
         assertEquals(554L, CONTENT.action("SEVEN_STAR").xp(), "已退役的在途旧工单不重新定价");
         for (String skill : List.of("COOKING", "BREWING")) {
             int atHundred = CONTENT.timedXpAt(skill, 100);
             assertTrue(atHundred > 8_000);
             assertEquals(atHundred, CONTENT.timedXpAt(skill, 140), "周常不被隐藏的旧食饮覆盖");
+        }
+    }
+
+    @Test
+    void timeIsAppliedExactlyOnceAndDoesNotInflateTheExperienceReward() {
+        assertEquals(3L, CONTENT.action("G2_WOOD_T1_A").seconds());
+        assertEquals(105L, CONTENT.action("G2_WOOD_T9_MAIN").seconds());
+        assertEquals(141L, CONTENT.action("G2_WOOD_M120").seconds());
+        assertEquals(182L, CONTENT.action("G2_WOOD_M140").seconds());
+        for (ActionDef source : CONTENT.production().baseActions()) {
+            var active = CONTENT.action(source.code());
+            assertEquals(source.seconds(), HomesteadPace.originalSeconds(active), source.code());
+            assertEquals(active.seconds(), CONTENT.production().action(source.code()).seconds());
+            assertEquals(source.xp(), active.xp());
+        }
+        assertEquals(102_000L, HomesteadServiceTime.baseMs(HomesteadServiceTime.TRADE, 9));
+        assertEquals(348_000L, HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, 9));
+        assertEquals(348_000L, HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, 3));
+        assertEquals(30_000L, HomesteadServiceTime.baseMs(HomesteadServiceTime.EXCHANGE, 9));
+        for (ActionDef monster : CONTENT.monsters()) assertEquals(monster, HomesteadPace.timed(monster));
+    }
+
+    @Test
+    void eachTierOffersFasterExperienceThanRepeatingEasierWorkEvenWithMastery() {
+        for (String code : List.of("WOOD", "FORAGE", "STONE", "FISHING", "RANCH", "FARM",
+                "CRAFT", "SEWING", "SMITH", "ALCHEMY", "COOKING", "BREWING", "STARGAZING", "GEMCUTTING")) {
+            var actions = CONTENT.production().visibleActions(CONTENT.actionsOf(code));
+            for (int level : actions.stream().map(ActionDef::level).distinct().toList()) {
+                java.util.function.ToDoubleFunction<ActionDef> rate = action -> action.xp()
+                        * (10_000.0 + HomesteadEngine.totalEfficiencyBp(0, level, action.level(), false))
+                        / action.baseMs();
+                double current = actions.stream().filter(a -> a.level() == level).mapToDouble(rate).max().orElseThrow();
+                double earlier = actions.stream().filter(a -> a.level() < level).mapToDouble(rate).max().orElse(0.0);
+                assertTrue(current > earlier, code + " Lv." + level + " " + current + " <= " + earlier);
+            }
+        }
+    }
+
+    @Test
+    void eachPracticeTierHasOrdinaryInputsAndNoRareOrGemCost() {
+        for (int tier = 1; tier <= 9; tier++) {
+            var cut = CONTENT.action("POLISH_T" + tier);
+            var stone = CONTENT.production().material(cut.inputs().getFirst().item());
+            assertEquals(tier, stone.tier());
+            assertEquals("STONE", stone.skill());
+            assertEquals(1, cut.inputs().size());
+            var lens = CONTENT.item(cut.yields().getFirst().item());
+            assertTrue(lens.consumable());
+            assertEquals(HomesteadStarRoutes.SKILL, lens.buff().target());
+            assertEquals("XP", lens.buff().kind());
+            assertEquals(300 + tier * 100, lens.buff().bp());
+            assertTrue(lens.sellPrice() > 0);
+            var observe = CONTENT.actionsOf(HomesteadStarRoutes.SKILL).get(tier - 1);
+            assertTrue(HomesteadStarRoutes.observation(observe));
+            assertTrue(observe.inputs().isEmpty());
+            if (tier >= 5) {
+                for (ActionDef job : List.of(cut, observe)) {
+                    assertEquals(CONTENT.timedXpFor(1_000L * HomesteadPace.originalSeconds(job), tier), job.xp());
+                }
+            }
         }
     }
 
@@ -1215,13 +1284,13 @@ class HomesteadContentTest {
 
     @Test
     void craftXpKeepsTheSameHourlyPaceAsTimedWork() {
-        // 制造类(工具升阶/装备打造/副手)同样占着唯一工作位:按该件工期折成同档计时技能的经验
-        assertEquals(20L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, 1), 1));
-        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.TOOL, 9), 9));
-        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.GEAR, 9), 9));
+        // 制造类(工具升阶/装备打造/副手)同样占着唯一工作位:按该件基准工时折成同档计时技能的经验
+        assertEquals(20L, CONTENT.timedXpFor(HomesteadServiceTime.rewardMs(HomesteadServiceTime.TOOL, 1), 1));
+        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.rewardMs(HomesteadServiceTime.TOOL, 9), 9));
+        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.rewardMs(HomesteadServiceTime.GEAR, 9), 9));
         // 副手工期表按阶记(1–3),经验档位按该阶门槛等级(50/75/100 → 5/7/9 档)
-        assertEquals(450L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, 1), 5));
-        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.craftMs(HomesteadServiceTime.HAND, 3), 9));
+        assertEquals(450L, CONTENT.timedXpFor(HomesteadServiceTime.rewardMs(HomesteadServiceTime.HAND, 1), 5));
+        assertEquals(36_053L, CONTENT.timedXpFor(HomesteadServiceTime.rewardMs(HomesteadServiceTime.HAND, 3), 9));
         // 工期为 0 或档位越界仍按首/末档给至少 1 秒的量,不抛错
         assertEquals(300L, CONTENT.timedXpFor(0L, 99));
         assertEquals(2L, CONTENT.timedXpFor(1_000L, -3));

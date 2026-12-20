@@ -50,6 +50,7 @@ public final class HomesteadEngine {
     static final long SALT_QTY = 0xDB4F0B9175AE2165L;
     /** 技能精华的掷点盐:独立于稀有(两条通道各掷各的,概率互不影响) */
     static final long SALT_ESSENCE = 0xD6E8FEB86659FD93L;
+    static final long SALT_GATHER_PROCESS = 0x37A5E93D68C842BFL;
 
     /** 稀有掷点切片宽度(21 位,约 210 万档) */
     public static final int RARE_BITS = 21;
@@ -321,6 +322,7 @@ public final class HomesteadEngine {
         var production = content.production();
         boolean gatheringDiscovery = production != null && production.gatheringAction(action.code());
         boolean gatherAll = gatheringDiscovery && production.gatherAll(action.code());
+        String gatherBonus = HomesteadGatheringBonus.item(production, action);
         boolean pool = isZone(action);
 
         // 怪物/战斗动作不绑生活技能,按 COMBAT 归类,否则 target=COMBAT 的 buff 与装备匹配不上
@@ -480,6 +482,13 @@ public final class HomesteadEngine {
                             earned.merge(essenceCode, 1L, Long::sum);
                         }
                     }
+                }
+
+                // 顺手加工只在自然读条完成时独立掷一次，不跟随效率、多收、稀有或同采材料数放大。
+                if (gatherBonus != null && eff.gatherProcessBp() > 0
+                        && Long.remainderUnsigned(derived(baseRoll, SALT_GATHER_PROCESS, 0), HomesteadConst.BP_BASE)
+                        < eff.gatherProcessBp()) {
+                    earned.merge(gatherBonus, 1L, Long::sum);
                 }
 
                 // 修具石:战斗专属掉落,不能出现在内容表的 inputs/yields 里(装载校验强制)

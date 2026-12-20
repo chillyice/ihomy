@@ -15,6 +15,7 @@ class HomesteadCampaignTest {
     @Test void roundTripsEveryWaveAndRewardWithoutChangingPublicReports() {
         var campaign = new HomesteadCampaign();
         campaign.vitals = new HomesteadVitals(1200, 1000, 0);
+        campaign.healReadyAt = 6000L;
         campaign.readyAt = 2087L;
         campaign.seq = 25;
         campaign.bossKills = 72;
@@ -36,6 +37,7 @@ class HomesteadCampaignTest {
         var compact = campaign.write();
         var restored = HomesteadCampaign.read(compact);
         assertEquals(campaign.vitals, restored.vitals);
+        assertEquals(campaign.healReadyAt, restored.healReadyAt);
         assertEquals(campaign.readyAt, restored.readyAt);
         assertEquals(campaign.seq, restored.seq);
         assertEquals(campaign.bossKills, restored.bossKills);

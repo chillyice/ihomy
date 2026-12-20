@@ -128,7 +128,7 @@ final class HomesteadProductionRules {
     private static void validateProductionCatalog(HomesteadContent content) {
         var catalog = content.production();
         if (catalog.version() != 2 || catalog.gatheringJobs().size() != 108 || catalog.materials().size() != 162
-                || catalog.foodChains().size() != 63 || catalog.legacyFood().size() != 111) {
+                || catalog.foodChains().size() != HomesteadTier.LEVELS.size() * 12 || catalog.legacyFood().size() != 111) {
             throw new IllegalStateException("新版生产目录数量有误");
         }
         Set<String> allTargets = new HashSet<>();
@@ -216,6 +216,17 @@ final class HomesteadProductionRules {
             if (!chain.item().equals(previous) || !category.equals(content.item(previous).category())
                     || !content.item(previous).carryable()) {
                 throw new IllegalStateException("食饮末道工序不出对应的随身成品: " + chain.item());
+            }
+        }
+        for (int tier = 1; tier <= HomesteadTier.LEVELS.size(); tier++) {
+            int band = tier;
+            var meals = catalog.foodChains().stream().filter(chain -> chain.tier() == band).toList();
+            var effects = meals.stream().map(chain -> content.item(chain.item()).buff().kind()).collect(Collectors.toSet());
+            if (meals.size() != 12 || meals.stream().filter(chain -> "COOKING".equals(chain.skill())).count() != 5
+                    || !effects.containsAll(Set.of(EffectKind.HEAL, EffectKind.REGEN_HP, EffectKind.RESTORE_MP, EffectKind.REGEN_MP,
+                    EffectKind.EFFICIENCY, EffectKind.GATHER_PROCESS, EffectKind.YIELD, EffectKind.SAVE,
+                    EffectKind.SPEED, EffectKind.XP, EffectKind.RARE))) {
+                throw new IllegalStateException("食饮缺少同阶用途: " + tier);
             }
         }
         Set<String> legacyCodes = new HashSet<>();

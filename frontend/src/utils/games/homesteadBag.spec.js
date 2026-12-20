@@ -6,6 +6,21 @@ const pie = { code: 'PIE', qty: 100, buff: { minutes: 18, bp: 325 } }
 const limits = consumeLimits()
 const active = (item, minutes) => ({ item, kind: 'YIELD', bp: 400, remainingMs: minutes * minute })
 describe('背包整单预览', () => {
+  it('满三种增益仍能用一份急救，急饮只可放水囊，持续恢复仍按份续时', () => {
+    const meal = (kind) => ({ ...pie, buff: { ...pie.buff, kind } })
+    const activeMeals = [active('A', 1), active('B', 2), active('C', 9)]
+    expect(mealPlan(meal('HEAL'), activeMeals, 90, limits, { hp: 70, maxHp: 115 }, 1000)).toMatchObject({
+      instant: true,
+      count: 1,
+      max: 1,
+      hp: 70,
+      maxHp: 115,
+    })
+    expect(mealPlan(meal('HEAL'), [], 5, limits, { hp: 115, maxHp: 115 }, 1000).max).toBe(0)
+    expect(mealPlan(meal('RESTORE_MP'), [], 1, limits)).toBeNull()
+    expect(mealPlan(meal('REGEN_MP'), activeMeals, 1, limits).full).toBe(true)
+    expect(mealPlan(meal('REGEN_HP'), [], 2, limits).after).toBe(36 * minute)
+  })
   it('按整份续时，同名可续，标出随身品强度将被普通品质覆盖', () => {
     const rows = [active('PIE', 26), active('A', 1), active('B', 2)]
     expect(mealPlan(pie, rows, 2, limits)).toMatchObject({

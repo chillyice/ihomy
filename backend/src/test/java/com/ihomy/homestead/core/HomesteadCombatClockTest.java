@@ -25,6 +25,83 @@ class HomesteadCombatClockTest {
         return new HomesteadDuel.SkillSlot(CONTENT.battleSkill(code), 1);
     }
 
+    @Test void provisionsUseEachClockIndependentlyAndPassiveRecoverySurvivesTruncatedReplays() {
+        var foe = new HomesteadDuel.Foe(CONTENT.action("TAIYI_CLEANSE").battle(), true);
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(
+                List.of(slot("EXORCISE_THUNDER"), slot("EXORCISE_FIRE"), slot("COMMON_STRIKE"))),
+                List.of(), 200, 100);
+        var food = new HomesteadDuel.Provisions(missing -> 3L, (missing, required) -> 4L, 12, 44);
+        var battle = HomesteadDuel.duelWithProvisions(List.of(foe), GEAR, 0, 7L,
+                100_000, 50_000, food, plan, 72, null, null);
+        for (String kind : List.of(HomesteadDuel.EVENT_EAT, HomesteadDuel.EVENT_DRINK)) {
+            var events = battle.events().stream().filter(e -> kind.equals(e.kind())).toList();
+            assertEquals(2, events.size(), kind);
+            assertTrue(events.getLast().atMs() - events.getFirst().atMs() >= 5_000, kind);
+        }
+        assertEquals(6L, battle.recovery().foodHp());
+        assertEquals(8L, battle.recovery().drinkMp());
+        assertTrue(battle.recovery().regenHp() > 0);
+        assertTrue(battle.recovery().regenMp() > 0, "每秒不足一点的回气需要累计余数");
+        assertTrue(battle.events().stream().filter(e -> e.actor() == 0).allMatch(e -> e.hp() <= 100_000 && e.mp() <= 200));
+        var offline = HomesteadDuel.duelWithProvisions(List.of(foe), GEAR, 0, 7L,
+                100_000, 50_000, food, plan, 0, null, null);
+        assertEquals(battle.recovery(), offline.recovery());
+        assertEquals(battle.outcome(), offline.outcome());
+        assertTrue(offline.events().isEmpty());
+    }
+
+    @Test void aDrinkBoostsOnlyThatCastAndSustainedRecoveryReducesTheWindup() {
+        var foe = new HomesteadDuel.Foe(CONTENT.action("TAIYI_CLEANSE").battle(), true);
+        var skill = (tools.jackson.databind.node.ObjectNode) MAPPER.valueToTree(CONTENT.battleSkill("COMMON_STRIKE"));
+        // 2100 ms 比 2000 ms 的出手间隔稍长。饮用后只需 1890 ms，下一轮即可再次施放。
+        skill.put("cd_ms", 2100);
+        skill.put("mp", 30);
+        var slot = new HomesteadDuel.SkillSlot(MAPPER.treeToValue(skill, BattleSkillDef.class), 1);
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(List.of(slot)), List.of(), 200, 100);
+        var standard = HomesteadDuel.duel(List.of(foe), GEAR, 0, 7L, 100_000, 100_000,
+                null, plan, 72).events().stream().filter(e -> e.actor() == 0 && "CAST".equals(e.kind())).toList();
+        var food = new HomesteadDuel.Provisions(null, (missing, required) -> 28L, 0, 44);
+        var result = HomesteadDuel.duelWithProvisions(List.of(foe), GEAR, 0, 7L,
+                100_000, 100_000, food, plan, 72, null, null);
+        var casts = result.events().stream().filter(e -> e.actor() == 0 && "CAST".equals(e.kind())).toList();
+        var drink = result.events().stream().filter(e -> HomesteadDuel.EVENT_DRINK.equals(e.kind())).findFirst().orElseThrow();
+        assertEquals(slot.code(), drink.skill());
+        assertEquals(casts.getFirst().atMs(), drink.atMs());
+        assertEquals(28L, drink.value());
+        assertEquals(standard.getFirst().value() * 9560 / 10_000, casts.getFirst().value());
+        assertTrue(casts.get(1).atMs() < standard.get(1).atMs() - 1500);
+        assertTrue(casts.get(2).atMs() - casts.get(1).atMs() > casts.get(1).atMs() - casts.get(0).atMs() + 1500,
+                "第二次出手仍在饮用冷却内，不能重复缩短技能冷却时间");
+    }
+
+    @Test void preCastManaRescueRequiresEnoughForTheChosenSkill() {
+        var foe = new HomesteadDuel.Foe(CONTENT.action("TAIYI_CLEANSE").battle(), true);
+        var skill = (tools.jackson.databind.node.ObjectNode) MAPPER.valueToTree(CONTENT.battleSkill("COMMON_STRIKE"));
+        skill.put("cd_ms", 0);
+        skill.put("mp", 36);
+        var slot = new HomesteadDuel.SkillSlot(MAPPER.treeToValue(skill, BattleSkillDef.class), 1);
+        var plan = new HomesteadDuel.BattlePlan(new HomesteadDuel.SkillBook(List.of(slot)), List.of(), 36, 100);
+        var drink = new HomesteadDuel.Provisions(null,
+                (missing, required) -> required <= 18L && missing >= 18L ? 18L : 0L, 0, 0);
+        var events = HomesteadDuel.duelWithProvisions(List.of(foe), GEAR, 0, 7L,
+                100_000, 100_000, drink, plan, 72, null, null).events();
+        var rescue = events.stream().filter(e -> HomesteadDuel.EVENT_DRINK.equals(e.kind())).findFirst().orElseThrow();
+        var cast = events.get(events.indexOf(rescue) + 1);
+        assertEquals("CAST", cast.kind());
+        assertEquals(rescue.atMs(), cast.atMs());
+        assertEquals(36L, rescue.mp());
+        assertEquals(0L, cast.mp());
+    }
+
+    @Test void aFullManaPoolNeverRequestsAnEmergencyDrink() {
+        var foe = new HomesteadDuel.Foe(CONTENT.action("HUNT_RABBIT").battle(), false);
+        var plan = new HomesteadDuel.BattlePlan(HomesteadDuel.SkillBook.EMPTY, List.of(), 110, 30);
+        var food = new HomesteadDuel.Provisions(null, (missing, required) -> fail("满气不能自动消耗饮品"), 0, 44);
+        var result = HomesteadDuel.duelWithProvisions(List.of(foe), GEAR, 0, 7L,
+                200, 200, food, plan, 72, null, null);
+        assertFalse(result.recovery().used());
+    }
+
     @Test void missedSkillsCountAsAttemptsAndOverkillCannotDrainTheNextFoe() {
         var target = CONTENT.action("HUNT_BEAR").battle();
         var foe = new HomesteadDuel.Foe(target,false);

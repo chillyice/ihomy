@@ -16,6 +16,7 @@ export function battleCue(frame, skill, pulse, attackType, style) {
     case K.BUFF:
       return 'buff'
     case K.EAT:
+    case K.RESTORE_MP:
       return 'eat'
     case K.HEAL:
       return 'heal'

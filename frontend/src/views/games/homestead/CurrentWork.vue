@@ -37,13 +37,7 @@
           >
           <span v-if="currentMaterialsOut" class="hs-now-hint">{{ $t('games.homestead.materialsAuto') }}</span>
           <span v-else-if="currentAction || serviceJob" class="hs-now-sub">{{
-            [
-              $t('games.homestead.village.cost', { n: perText(currentAction ? currentPerMs : serviceJob.perMs) }),
-              currentRunsText,
-              loadoutName,
-            ]
-              .filter(Boolean)
-              .join(' · ')
+            [currentCostText, currentRunsText, loadoutName].filter(Boolean).join(' · ')
           }}</span>
           <span v-else-if="pendingBattle" class="hs-now-sub">{{
             pendingBattle.times
@@ -55,7 +49,7 @@
           <WorkBonuses
             ref="boosts"
             v-if="currentAction"
-            v-bind="{ currentAction, currentSkillKind, bonus, buffs, bonusProviderNames, preview }"
+            v-bind="{ currentAction, currentSkillKind, bonus, buffs, bonusProviderNames, preview, gatherBonusName }"
           />
           <button
             v-if="(finished || serviceJob?.kind === 'TRADE') && workTotals.length"
@@ -159,9 +153,10 @@ const props = defineProps({
   attackStyle: null,
   currentAction: null,
   currentSkillKind: null,
+  gatherBonusName: String,
   currentIcon: null,
   currentMaterialsOut: null,
-  currentPerMs: null,
+  currentCostText: String,
   currentRunsText: null,
   currentXp: null,
   currentYieldText: null,
@@ -173,7 +168,6 @@ const props = defineProps({
   buffs: { type: Array, default: () => [] },
   bonusProviderNames: { type: Object, default: () => ({}) },
   locale: null,
-  perText: null,
   pickName: null,
   pendingBattle: null,
   currentTimer: Object,

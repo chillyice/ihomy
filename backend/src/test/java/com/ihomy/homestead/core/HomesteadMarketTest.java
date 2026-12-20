@@ -23,7 +23,7 @@ class HomesteadMarketTest {
     void kitchenBuysEveryFoodStageWithoutTurningItIntoANormalTradeGood() {
         var game = new HomesteadContent();
         var prices = HomesteadMarket.kitchenPrices(game);
-        assertEquals(99, prices.size());
+        assertEquals(9 * (12 + 4), prices.size(), "每档 12 种成品和 4 种中间品");
         for (var chain : game.production().foodChains()) {
             for (String step : chain.actions()) {
                 var out = game.action(step).yields().getFirst();

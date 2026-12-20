@@ -109,6 +109,8 @@ public final class HomesteadConst {
     public static final int MAX_XP_BONUS_BP = 30000;
     /** 收集物/稀有/节约都是概率,封顶 50% */
     public static final int MAX_CHANCE_BP = 5000;
+    /** 顺手加工按读条独立判定，叠加后最高 15%。 */
+    public static final int MAX_GATHER_PROCESS_BP = 1500;
     /** 效率是「额外完成次数」,允许超过 100%:封顶 40000 = 最多多做四次 */
     public static final int MAX_EFFICIENCY_BP = 40000;
 

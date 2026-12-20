@@ -178,7 +178,7 @@
       "name_en": "Refine Calming Ointment",
       "level": 37,
       "seconds": 30,
-      "xp": 171,
+      "xp": 177,
       "inputs": [
         {
           "item": "WILD_HONEY",
@@ -213,7 +213,7 @@
       "name_en": "Prepare honey balm",
       "level": 37,
       "seconds": 30,
-      "xp": 171,
+      "xp": 177,
       "inputs": [
         {
           "item": "WILD_HONEY",
@@ -634,7 +634,7 @@
       "name_en": "Philosopher's Stone",
       "level": 120,
       "seconds": 120,
-      "xp": 1704,
+      "xp": 1912,
       "inputs": [
         {
           "item": "TAIYI_PILL",
@@ -673,7 +673,7 @@
       "name_en": "Nine-Turn Rite",
       "level": 140,
       "seconds": 140,
-      "xp": 2268,
+      "xp": 2766,
       "inputs": [
         {
           "item": "PHILOSOPHER_ELIXIR",
@@ -2246,7 +2246,7 @@
       "name_en": "Prepare camphor beam",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "CAMPHOR_WOOD",
@@ -2277,7 +2277,7 @@
       "name_en": "Join a timber truss",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "CAMPHOR_BEAM",
@@ -2308,7 +2308,7 @@
       "name_en": "Joint a Nanmu Frame",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "NANMU_BEAM",
@@ -2800,7 +2800,7 @@
       "name_en": "Lu Ban Rite",
       "level": 120,
       "seconds": 66,
-      "xp": 554,
+      "xp": 622,
       "inputs": [
         {
           "item": "BLACK_EBONY",
@@ -2839,7 +2839,7 @@
       "name_en": "Heavenly Workshop",
       "level": 140,
       "seconds": 78,
-      "xp": 748,
+      "xp": 915,
       "inputs": [
         {
           "item": "IRON_BIRCH",
@@ -8110,7 +8110,7 @@
       "name_en": "Prepare ramie cloth",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "RAMIE",
@@ -8137,7 +8137,7 @@
       "name_en": "Sew a Padded Coat",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "RAMIE_CLOTH",
@@ -8168,7 +8168,7 @@
       "name_en": "Make Sisal Shirt",
       "level": 37,
       "seconds": 16,
-      "xp": 54,
+      "xp": 59,
       "inputs": [
         {
           "item": "SISAL_CLOTH",
@@ -8668,7 +8668,7 @@
       "name_en": "Patchwork Robe",
       "level": 120,
       "seconds": 66,
-      "xp": 554,
+      "xp": 622,
       "inputs": [
         {
           "item": "BROCADE",
@@ -8707,7 +8707,7 @@
       "name_en": "Wedding Dress",
       "level": 140,
       "seconds": 78,
-      "xp": 748,
+      "xp": 915,
       "inputs": [
         {
           "item": "DRAGON_SATIN",
@@ -8896,7 +8896,7 @@
       "name_en": "Make Blade Paste",
       "level": 37,
       "seconds": 30,
-      "xp": 171,
+      "xp": 177,
       "inputs": [
         {
           "item": "JADE_ORE",
@@ -8927,7 +8927,7 @@
       "name_en": "Forge an iron bracket",
       "level": 37,
       "seconds": 30,
-      "xp": 171,
+      "xp": 177,
       "inputs": [
         {
           "item": "BLADE_PASTE",
@@ -8962,7 +8962,7 @@
       "name_en": "Make Opal Clasp",
       "level": 37,
       "seconds": 30,
-      "xp": 171,
+      "xp": 177,
       "inputs": [
         {
           "item": "OPAL_PASTE",
@@ -9486,7 +9486,7 @@
       "name_en": "Divine Weapon",
       "level": 120,
       "seconds": 120,
-      "xp": 1704,
+      "xp": 1912,
       "inputs": [
         {
           "item": "HEAVEN_STONE",
@@ -9525,7 +9525,7 @@
       "name_en": "A Hundred Forgings",
       "level": 140,
       "seconds": 140,
-      "xp": 2268,
+      "xp": 2766,
       "inputs": [
         {
           "item": "DIVINE_EDGE",

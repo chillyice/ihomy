@@ -25,8 +25,9 @@ class HomesteadProductionProgressionTest {
         assertEquals(List.of(1, 2, 3, 4), newYard.stream().map(Milestone::tier).toList());
         assertEquals(List.of(7, 8, 9), oldYard.stream().map(Milestone::tier).toList());
         long day = 24 * 3_600_000L;
-        assertTrue(newYard.getLast().elapsedMs() < 5 * day);
-        assertTrue(oldYard.getLast().elapsedMs() >= 14 * day && oldYard.getLast().elapsedMs() <= 35 * day);
+        // 裸装连续工作，拾柴和木作共用一格。1→37 约 3.70 天，75→100 约 56.85 天。
+        assertTrue(newYard.getLast().elapsedMs() >= 3 * day && newYard.getLast().elapsedMs() < 5 * day);
+        assertTrue(oldYard.getLast().elapsedMs() >= 55 * day && oldYard.getLast().elapsedMs() <= 60 * day);
         for (var stage : List.of(newYard.getLast(), oldYard.getLast())) {
             // 等级效率会额外完成并额外产出,末档至少留下一次配方的基础产出(2 件)
             assertTrue(stage.stock() >= 2L, "末档应至少留下一份配方产出: " + stage.stock());

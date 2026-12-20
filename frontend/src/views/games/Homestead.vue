@@ -164,6 +164,7 @@
         ref="workBar"
         v-if="!loading && !loadError && !textMode && (currentAction || serviceJob || queueRows.length || recentWork)"
         :recent="recentWork"
+        :gather-bonus-name="currentAction?.gatherBonus?.item ? itemName(currentAction.gatherBonus.item) : ''"
         @dismiss="recentWork = null"
         @repeat="repeatWork"
         :loadout-name="villageActivity?.loadoutName"
@@ -176,7 +177,7 @@
           currentSkillKind,
           currentIcon,
           currentMaterialsOut,
-          currentPerMs,
+          currentCostText,
           currentRunsText,
           currentXp,
           currentYieldText,
@@ -187,7 +188,6 @@
           bonusProviderNames,
           buffs: buffRows,
           locale,
-          perText,
           pickName,
           pendingBattle,
           currentTimer,
@@ -410,10 +410,11 @@
               }"
             />
             <WorkshopPane
-              v-else-if="activeSkill === 'GEMCUTTING'"
+              v-else-if="section === 'gems' || (activeSkill === 'GEMCUTTING' && !actionRows.length)"
               :tools="[]"
               :gear="[]"
-              v-bind="{ itemName, busy, craftGem, gemRows, etaText, queueFull }"
+              :focus="craftFocus"
+              v-bind="{ itemName, busy, craftGem, gemRows, etaText, queueFull, inventory, coins }"
               @inspect="inspectItem"
             />
             <template v-else-if="gatheringJobs.length">
@@ -591,6 +592,8 @@
             </button>
           </div>
           <BagPane
+            :aid-hint="aidHint"
+            @pack="openCarry"
             :initial-sale="saleFocus"
             v-if="['BAG', 'CONVERT', 'TRADE'].includes(pane)"
             :key="pane + marketMode"
@@ -721,6 +724,8 @@
             :work-skill="currentAction?.skill"
             :work-action="currentAction?.code"
             :initial-slot="focusSlot"
+            :initial-carry="carryFocus"
+            :aid-hint="aidHint"
             :initial-trial="initialTrial"
             @supply="openSupply"
             @craft-pad="craftPads"
@@ -914,6 +919,8 @@
             :learned-patterns="learnedPatterns"
             :victories="victories"
             :carry-bags="carryBags"
+            :combat-order="combatSkills?.order"
+            :queue-position="queueRows.length + 1"
             :resume-prep="battleDraft"
             @locate="locateSource"
             @go="navigate"
@@ -1204,8 +1211,7 @@ const {
   workingSkill,
   activeSkill,
   currentIcon,
-  perText,
-  currentPerMs,
+  currentCostText,
   currentXp,
   currentYieldText,
   workGains,
@@ -1229,6 +1235,7 @@ const {
   buffRows,
   mealLimits,
   mealQuote,
+  aidHint,
   bagAvailable,
   actionRows,
   market,
@@ -1479,7 +1486,7 @@ async function openBlueprintCraft(entry, draft = null, keep = false) {
   navigate(entry.workshop, !!draft || keep || (['CHAIN', 'CODEX'].includes(pane.value) && !!previousWork.value))
   restoreCraft.value = draft
   await nextTick()
-  section.value = 'craft'
+  section.value = entry.workshop === 'GEMCUTTING' && gemRows.value.some((gem) => gem.code === entry.output) ? 'gems' : 'craft'
   craftFocus.value = entry.output
 }
 /** 从任务板「前往」跳到战斗页时,让战斗页先选上这张地图 */
@@ -1504,6 +1511,9 @@ watch(
 )
 const sections = computed(() => {
   const parts = [{ key: 'work', name: t('games.homestead.tabWork') }]
+  if (activeSkill.value === 'GEMCUTTING' && actionRows.value.length && gemRows.value.length) {
+    parts.push({ key: 'gems', name: t('games.homestead.category.GEM') })
+  }
   if (activeSkill.value === 'SALVAGE' && !textMode.value) parts.push({ key: 'recycle', name: t('games.homestead.workshop.recycle') })
   if (tradeTools.value.length || tradeGear.value.length) parts.push({ key: 'craft', name: t('games.homestead.workshop.makeGear') })
   return parts
@@ -1550,7 +1560,7 @@ function openWorkGoal(row, goal) {
   navigate(row.skill)
   if (pane.value !== 'WORK') return
   section.value = 'work'
-  if (activeTrade.value?.kind === 'SERVICE') return
+  if (activeTrade.value?.kind === 'SERVICE' && !actionRows.value.length) return
   const left = row.target - row.progress
   if (left > 0 && scheduledWork(actionRows.value, queueRows.value, left) >= left) {
     navigate(from)
@@ -1881,9 +1891,12 @@ function guideJump(target) {
 }
 /** 详情、图册和技能页共用来源跳转，回程保留原来的选择。 */
 function locateSource(target, context) {
+  if (target.type === 'carry') return openCarry(target.code, target.item, keepOrigin(context))
   if (target.type === 'blueprint') return openTrailBlueprint(target.code, keepOrigin(context))
   if (target.monster) return openHunt(target.monster, context, target.map)
-  if (target.output) return openBlueprintCraft({ workshop: target.code, output: target.output }, null, keepOrigin(context))
+  if (target.output || (target.code === 'GEMCUTTING' && gemRows.value.some((gem) => gem.code === target.action))) {
+    return openBlueprintCraft({ workshop: target.code, output: target.output || target.action }, null, keepOrigin(context))
+  }
   if (target.action && context) {
     const step = recipeFor(context).steps.find((s) => s.action?.code === target.action)
     return traceIngredient(context, step || { action: { skill: target.code, code: target.action }, runs: 1 })
@@ -1927,9 +1940,15 @@ function openTaskGearAscend(gearId) {
   ascendPanel.value = Number(gearId) || 0
   navigate('GEAR')
 }
+const carryFocus = ref(null)
+function openCarry(bag, item, keep = false) {
+  carryFocus.value = { bag, item }
+  navigate('GEAR', keep)
+}
 watch(pane, (now) => {
   if (now !== 'ENHANCE') enhanceFocus.value = 0
   if (now !== 'GEAR') {
+    carryFocus.value = null
     ascendPanel.value = 0
     ascendPick.value = []
     mergePanel.value = 0

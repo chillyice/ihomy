@@ -6149,40 +6149,40 @@
       "buildingDays": 1
     },
     {
-      "planningDays": 0,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 0,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 0,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 1,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 1,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 1,
-      "buildingDays": 1
-    },
-    {
-      "planningDays": 1,
-      "buildingDays": 1
-    },
-    {
       "planningDays": 1,
       "buildingDays": 2
     },
     {
-      "planningDays": 1,
+      "planningDays": 2,
       "buildingDays": 3
+    },
+    {
+      "planningDays": 2,
+      "buildingDays": 6
+    },
+    {
+      "planningDays": 3,
+      "buildingDays": 9
+    },
+    {
+      "planningDays": 5,
+      "buildingDays": 13
+    },
+    {
+      "planningDays": 7,
+      "buildingDays": 19
+    },
+    {
+      "planningDays": 10,
+      "buildingDays": 28
+    },
+    {
+      "planningDays": 14,
+      "buildingDays": 39
+    },
+    {
+      "planningDays": 20,
+      "buildingDays": 56
     }
   ],
   "_rebalance": 1

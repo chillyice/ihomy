@@ -5,6 +5,7 @@ const workLabels = {
   xpBp: 'xp',
   efficiencyBp: 'efficiency',
   yieldBp: 'yield',
+  gatherProcessBp: 'gatherProcess',
   rareBp: 'rare',
   essenceBp: 'essence',
   saveBp: 'save',

@@ -14,7 +14,17 @@ const messages = {
     fee: '十波 · {fee} 铜板',
     region: '十波 · {boss} · 门票 {fee} 铜，通关退还',
     strongest: '首波最高战力 {power}',
-    single: '单挑免费 · 获胜提升修为',
+    single: '免费单挑',
+    ticket: '门票 {fee} 铜板 · 通关退还',
+    bossWave: '第 10 波',
+    lineup: '本轮对手',
+    queueSlot: '加入队列 · 第 {n} 位',
+    once: '只打一次',
+    repeat: '不限次数',
+    kit: '战斗补给',
+    noMeal: '未带急救品',
+    healCount: '回血 ×{n}',
+    manaCount: '回蓝 ×{n}',
     times: '不限轮数',
     queueLimit: '排队最多 999 轮，直接挑战最多 9999 轮。',
     invalid: '填 1–9999，留空不限。',
@@ -26,7 +36,7 @@ const messages = {
     makeBox: '制作食盒',
     empty: '食盒未装食物',
     packed: '食盒 · {name}',
-    presets: '开战时切换食盒',
+    presets: '随配装切换',
     plans: '首领可掉图样，困难或深处可得合并图。',
     progress: '四阶以上首领胜 5 次后有机会掉合并图。',
     next: '通关得碎片，{map}首领可掉图样。',
@@ -48,7 +58,17 @@ const messages = {
     fee: '10 waves · {fee} coins',
     region: '10 waves · {boss} · {fee} coins, refunded on clear',
     strongest: 'Peak opening power {power}',
-    single: 'Free duel · Win to train',
+    single: 'Free duel',
+    ticket: '{fee} coins · Refunded on clear',
+    bossWave: 'Wave 10',
+    lineup: 'Opponents',
+    queueSlot: 'Queue · #{n}',
+    once: 'One run',
+    repeat: 'Unlimited runs',
+    kit: 'Battle supplies',
+    noMeal: 'No instant supplies',
+    healCount: 'HP ×{n}',
+    manaCount: 'MP ×{n}',
     times: 'Unlimited runs',
     queueLimit: 'Queue up to 999 runs or start up to 9999.',
     invalid: 'Enter 1–9999. Leave blank for unlimited runs.',
@@ -60,7 +80,7 @@ const messages = {
     makeBox: 'Craft lunchbox',
     empty: 'Lunchbox empty',
     packed: 'Lunchbox · {name}',
-    presets: 'Lunchbox changes on start',
+    presets: 'Switches with loadout',
     plans: 'The boss may drop blueprints. Hard or Depths can also give fusion plans.',
     progress: 'Fusion plans may drop after 5 tier 4+ boss wins.',
     next: 'Clear for shards. The boss at {map} may drop blueprints.',
@@ -77,4 +97,21 @@ const messages = {
 export function useBattleGuide() {
   const { t } = useI18n({ useScope: 'local', messages })
   return t
+}
+
+// 战前只统计能在本轮自动触发的随身物品。加成饮品和背包库存不计入。
+export function battleSupplies(bags = []) {
+  const totals = { HEAL: 0, RESTORE_MP: 0 }
+  for (const bag of bags || []) {
+    if (!bag.cap || !['FOOD', 'DRINK'].includes(bag.bag)) continue
+    for (const { kind, qty } of bag.slots || []) {
+      if (Object.hasOwn(totals, kind) && qty > 0) totals[kind] += Number(qty)
+    }
+  }
+  return totals
+}
+
+export function battleOpponents(mode, chosen, region) {
+  const codes = mode === 'ONE' ? [chosen] : [...(region?.monsters || []), region?.boss]
+  return [...new Set(codes.filter(Boolean))].map((code) => ({ code, boss: mode !== 'ONE' && code === region?.boss }))
 }

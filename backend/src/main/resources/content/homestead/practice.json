@@ -1,0 +1,454 @@
+{
+  "comment": "观星与琢石的常规工作。单件经验按同阶基准工时折算，工期随后按档延长。",
+  "actions": [
+    {
+      "code": "OBSERVE_T3",
+      "skill": "STARGAZING",
+      "name": "观测双曜",
+      "name_en": "Observe Twin Lights",
+      "level": 25,
+      "seconds": 45,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_WILD_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_CRAFT_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OBSERVE_T5",
+      "skill": "STARGAZING",
+      "name": "观测北斗",
+      "name_en": "Observe Northern Dipper",
+      "level": 50,
+      "seconds": 60,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_CRAFT_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_TRAVEL_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OBSERVE_T6",
+      "skill": "STARGAZING",
+      "name": "观测参宿",
+      "name_en": "Observe Orion",
+      "level": 62,
+      "seconds": 65,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_WILD_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_TRAVEL_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OBSERVE_T7",
+      "skill": "STARGAZING",
+      "name": "观测银河",
+      "name_en": "Observe Milky Way",
+      "level": 75,
+      "seconds": 70,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_WILD_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_CRAFT_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_TRAVEL_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OBSERVE_T8",
+      "skill": "STARGAZING",
+      "name": "观测星桥",
+      "name_en": "Observe Star Bridge",
+      "level": 88,
+      "seconds": 75,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_TRAVEL_LOG",
+          "qty": 2
+        },
+        {
+          "item": "STAR_WILD_LOG",
+          "qty": 1
+        },
+        {
+          "item": "STAR_CRAFT_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "OBSERVE_T9",
+      "skill": "STARGAZING",
+      "name": "观测周天",
+      "name_en": "Observe Celestial Sphere",
+      "level": 100,
+      "seconds": 80,
+      "xp": 0,
+      "inputs": [],
+      "yields": [
+        {
+          "item": "STAR_CRAFT_LOG",
+          "qty": 2
+        },
+        {
+          "item": "STAR_TRAVEL_LOG",
+          "qty": 2
+        },
+        {
+          "item": "STAR_WILD_LOG",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T1",
+      "skill": "GEMCUTTING",
+      "name": "研磨卵石",
+      "name_en": "Polish Pebble",
+      "level": 1,
+      "seconds": 12,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "PEBBLE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T1",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T2",
+      "skill": "GEMCUTTING",
+      "name": "研磨板岩",
+      "name_en": "Polish Slate",
+      "level": 13,
+      "seconds": 14,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "M2_STONE_T2_D",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T2",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T3",
+      "skill": "GEMCUTTING",
+      "name": "研磨白云石",
+      "name_en": "Polish Dolomite",
+      "level": 25,
+      "seconds": 15,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "DOLOMITE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T3",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T4",
+      "skill": "GEMCUTTING",
+      "name": "研磨蛋白石",
+      "name_en": "Polish Opal",
+      "level": 37,
+      "seconds": 20,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "OPAL",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T4",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T5",
+      "skill": "GEMCUTTING",
+      "name": "研磨萤石",
+      "name_en": "Polish Fluorite",
+      "level": 50,
+      "seconds": 30,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "FLUORITE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T5",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T6",
+      "skill": "GEMCUTTING",
+      "name": "研磨墨玉",
+      "name_en": "Polish Ink Jade",
+      "level": 62,
+      "seconds": 36,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "INK_JADE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T6",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T7",
+      "skill": "GEMCUTTING",
+      "name": "研磨黑纹玉",
+      "name_en": "Polish Black Vein Jade",
+      "level": 75,
+      "seconds": 45,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "M2_STONE_T7_D",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T7",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T8",
+      "skill": "GEMCUTTING",
+      "name": "研磨寒玉",
+      "name_en": "Polish Frost Jade",
+      "level": 88,
+      "seconds": 54,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "FROST_JADE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T8",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "code": "POLISH_T9",
+      "skill": "GEMCUTTING",
+      "name": "研磨太初玉",
+      "name_en": "Polish Primordial Jade",
+      "level": 100,
+      "seconds": 66,
+      "xp": 0,
+      "inputs": [
+        {
+          "item": "PRIMORDIAL_STONE",
+          "qty": 4
+        }
+      ],
+      "yields": [
+        {
+          "item": "POLISHED_LENS_T9",
+          "qty": 1
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "code": "POLISHED_LENS_T1",
+      "name": "卵石星镜",
+      "name_en": "Pebble Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 15,
+      "min_level": 1,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 400,
+        "minutes": 18
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T2",
+      "name": "板岩星镜",
+      "name_en": "Slate Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 50,
+      "min_level": 13,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 500,
+        "minutes": 21
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T3",
+      "name": "白云石星镜",
+      "name_en": "Dolomite Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 175,
+      "min_level": 25,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 600,
+        "minutes": 24
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T4",
+      "name": "蛋白石星镜",
+      "name_en": "Opal Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 490,
+      "min_level": 37,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 700,
+        "minutes": 27
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T5",
+      "name": "萤石星镜",
+      "name_en": "Fluorite Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 1295,
+      "min_level": 50,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 800,
+        "minutes": 30
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T6",
+      "name": "墨玉星镜",
+      "name_en": "Ink Jade Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 3195,
+      "min_level": 62,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 900,
+        "minutes": 33
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T7",
+      "name": "黑纹玉星镜",
+      "name_en": "Black Vein Jade Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 7605,
+      "min_level": 75,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 1000,
+        "minutes": 36
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T8",
+      "name": "寒玉星镜",
+      "name_en": "Frost Jade Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 17850,
+      "min_level": 88,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 1100,
+        "minutes": 39
+      }
+    },
+    {
+      "code": "POLISHED_LENS_T9",
+      "name": "太初玉星镜",
+      "name_en": "Primordial Jade Star Lens",
+      "category": "PRODUCT",
+      "sell_price": 39760,
+      "min_level": 100,
+      "buff": {
+        "kind": "XP",
+        "target": "STARGAZING",
+        "bp": 1200,
+        "minutes": 42
+      }
+    }
+  ]
+}

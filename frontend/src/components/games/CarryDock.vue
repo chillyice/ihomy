@@ -26,8 +26,14 @@
     </div>
     <div v-if="picked && !adding" class="cd-actions">
       <b>{{ picked.name }} ×{{ picked.qty }}</b>
-      <button v-if="bag.cap" type="button" class="hs-mini" :disabled="busy" @click="$emit('use', picked.code)">
-        {{ $t('games.homestead.carry.one') }}
+      <button
+        v-if="bag.cap && picked.kind !== 'RESTORE_MP'"
+        type="button"
+        class="hs-mini"
+        :disabled="busy || !!blocked"
+        @click="$emit('use', picked.code)"
+      >
+        {{ blocked || $t('games.homestead.carry.one') }}
       </button>
       <button type="button" class="hs-mini" :disabled="busy" @click="$emit('unpack', bag.bag, picked.slot)">
         {{ $t('games.homestead.carry.off') }}
@@ -42,12 +48,14 @@
         {{ $t('games.homestead.carry.add') }}
       </button>
     </div>
+    <p v-if="picked?.buffText && !adding">{{ picked.buffText }}</p>
     <div v-if="adding && bag.cap" class="cd-pack">
       <select v-if="options.length" v-model="code" :aria-label="$t('games.homestead.carry.pick')" @change="qty = 1">
         <option value="">{{ $t('games.homestead.carry.pick') }}</option>
         <option v-for="item in options" :key="item.code" :value="item.code">{{ item.name }} ×{{ item.qty }}</option>
       </select>
       <p v-else>{{ $t('games.homestead.carry.none') }}</p>
+      <p v-if="supply?.buffText">{{ supply.buffText }}</p>
       <QtyPicker v-if="supply" v-model="qty" :max="supply.qty" :hint="$t('games.homestead.qtyHint', { n: supply.qty })" />
       <div class="cd-actions">
         <button type="button" class="hs-mini is-main" :disabled="busy || !supply" @click="pack">
@@ -67,16 +75,19 @@ import QtyPicker from '@/components/games/QtyPicker.vue'
 
 const props = defineProps({
   bag: { type: Object, required: true },
+  initialItem: String,
+  aidHint: String,
   carryables: { type: Array, default: () => [] },
   autoUsedText: String,
   busy: Boolean,
 })
 const emit = defineEmits(['pack', 'unpack', 'use'])
-const selected = ref('')
+const selected = ref(props.initialItem || '')
 const adding = ref(false)
 const code = ref('')
 const qty = ref(1)
 const picked = computed(() => props.bag.slots.find((slot) => slot.code === selected.value))
+const blocked = computed(() => (picked.value?.kind === 'HEAL' ? props.aidHint : ''))
 const options = computed(() =>
   props.carryables.filter(
     (item) =>
@@ -86,6 +97,7 @@ const options = computed(() =>
   ),
 )
 const supply = computed(() => options.value.find((item) => item.code === code.value))
+if (props.bag.cap && props.initialItem && options.value.some((item) => item.code === props.initialItem)) startPacking(props.initialItem)
 function pick(itemCode) {
   selected.value = itemCode
   adding.value = false

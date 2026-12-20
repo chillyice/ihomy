@@ -39,7 +39,16 @@ export const EVENT_KIND = Object.freeze({
   CONTROL: 8,
   CAST: 9,
   INTERRUPT: 10,
+  RESTORE_MP: 11,
 })
+
+/** 急救、急饮和持续回复的净值由服务端按波汇总，不能把战技或吸血算入补给。 */
+export function waveRecovery(wave, t) {
+  return ['foodHp', 'drinkMp', 'regenHp', 'regenMp']
+    .filter((key) => wave?.recovery?.[key] > 0)
+    .map((key) => t('games.homestead.meal.' + key, { n: wave.recovery[key] }))
+    .join(' · ')
+}
 
 /** 倒计时跨过复活时刻时展示服务端给出的气血，不改动快照。 */
 export function projectedHp(campaign, now, max = campaign?.maxHp) {
@@ -193,6 +202,8 @@ export function hitSide(event, def) {
 export function waveFrames(wave, table) {
   const frames = []
   const cds = {}
+  // 水囊可在读条之前救急，也可在扣蓝后补充。两种都只影响本次施法结束时开始的冷却。
+  const flaskCasts = new Set()
   const foes = waveFoes(wave)
   let youHp = Number(wave?.hp0) || 0
   let youMp = Number(wave?.mp0) || 0
@@ -219,8 +230,12 @@ export function waveFrames(wave, table) {
       // 旧日志/单挑没有逐格命中,hp 就是这只怪自己的血量;多怪时 hp 只是合计,不动分格
       if (!event.hits.length && foes.length === 1) foes[0].hp = Math.max(0, Number(hp) || 0)
     }
+    if (actor === 0 && skill && kind === EVENT_KIND.RESTORE_MP) flaskCasts.add(skill)
     if (actor === 0 && skill && (CAST_KINDS.has(kind) || kind === EVENT_KIND.INTERRUPT)) {
-      cds[skill] = atMs + (Number(def?.cdMs) || (Number(def?.cdTurns) || 0) * 1000)
+      const base = Number(def?.cdMs) || (Number(def?.cdTurns) || 0) * 1000
+      const gear = kind === EVENT_KIND.INTERRUPT ? 0 : Number(wave?.cooldownBp) || 0
+      const duration = Math.floor((base * (10000 - gear)) / 10000)
+      cds[skill] = atMs + (flaskCasts.delete(skill) ? Math.floor((duration * 9) / 10) : duration)
     }
     if (actor === 0 && kind === EVENT_KIND.CONTROL && (skill === 'STUN' || skill === 'BLIND')) {
       const end = atMs + (skill === 'BLIND' ? Math.min(2000, amount) : amount)

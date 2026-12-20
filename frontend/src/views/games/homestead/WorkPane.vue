@@ -43,8 +43,16 @@
         </button>
       </nav>
       <div ref="workBody" class="hs-place-body work-zone-body">
-        <section v-for="group in catalogGroups" :key="group.stage" class="work-section">
-          <h3 v-if="catalogGroups.length > 1" class="work-heading">{{ group.label }}</h3>
+        <div v-if="filterable" class="work-filters">
+          <select v-model="pickedStage" :aria-label="t('games.homestead.workCard.purpose')">
+            <option value="">{{ t('games.homestead.workCard.allUses') }}</option>
+            <option v-for="group in catalogGroups" :key="group.stage" :value="group.stage">{{ group.label }}</option>
+          </select>
+          <label><input v-model="knownOnly" type="checkbox" />{{ t('games.homestead.workCard.unlocked') }}</label>
+        </div>
+        <p v-if="filterable && !shownGroups.length" class="hs-empty">{{ t('games.homestead.workCard.noUnlocked') }}</p>
+        <section v-for="group in shownGroups" :key="group.stage" class="work-section">
+          <h3 v-if="!pickedStage && catalogGroups.length > 1" class="work-heading">{{ group.label }}</h3>
           <ItemTiles
             class="work-cards"
             :rows="group.rows"
@@ -194,7 +202,7 @@
         <div v-if="!picker" class="work-timing">
           <span
             ><el-icon aria-hidden="true"><Timer /></el-icon>
-            {{ timeText || $t('games.homestead.workCard.cycle', { n: preview ? +(preview.perMs / 1000).toFixed(2) : row.per }) }}
+            {{ timeText || cycleText }}
           </span>
           <button
             v-if="plan?.available && !editing && plan.atTail == null"
@@ -253,6 +261,7 @@
             :preview="preview"
             :current-action="row.definition"
             :current-skill-kind="row.skillKind"
+            :gather-bonus-name="row.gatherBonusName"
             :bonus-provider-names="bonusProviderNames"
             :buffs="buffs"
             :example="extraExample"
@@ -276,9 +285,7 @@
           </button>
           <span>
             {{ row.skillName }} {{ $t('games.homestead.workCard.level', { n: row.currentLevel }) }}
-            <template v-if="timeText || picker">
-              · {{ $t('games.homestead.workCard.cycle', { n: preview ? +(preview.perMs / 1000).toFixed(2) : row.per }) }}
-            </template>
+            <template v-if="timeText || picker"> · {{ cycleText }}</template>
           </span>
           <p v-if="preview" class="work-estimate">
             {{
@@ -372,7 +379,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { homesteadApi } from '@/api'
-import { workSections } from '@/utils/games/homesteadWorkList'
+import { filterWorkSections, workSections } from '@/utils/games/homesteadWorkList'
 import WorkBonuses from './WorkBonuses.vue'
 import LoadoutSelect from './LoadoutSelect.vue'
 import { useI18n } from 'vue-i18n'
@@ -391,8 +398,10 @@ import ItemPicker from './ItemPicker.vue'
 import { buildRegions, essencePercent } from './workRegions'
 import { skillArt } from './skillArt'
 import { useWorkDraft } from './useWorkDraft'
+import { workDuration } from './workProgress'
 import { discoveryEstimate, discoveryBatch, offlineBatch } from '@/utils/games/homesteadGrowth'
 import { harvestExample } from '@/utils/games/homestead'
+import { gatheringExtra } from '@/utils/games/homesteadMeals'
 const { t, locale } = useI18n()
 const fmtNumber = (n) => Number(n || 0).toLocaleString(locale.value)
 const props = defineProps({
@@ -495,6 +504,19 @@ const catalogGroups = computed(() => {
   if (props.stageSplit && !region.value) return workSections(rows).map((group) => ({ ...group, label: categoryName(group.stage) }))
   return [{ stage: 'ALL', label: region.value?.name || t('games.homestead.tabWork'), rows }]
 })
+const pickedStage = ref('')
+const knownOnly = ref(false)
+const filterable = computed(() => catalogGroups.value.length >= 4)
+const shownGroups = computed(() =>
+  filterable.value ? filterWorkSections(catalogGroups.value, pickedStage.value, knownOnly.value) : catalogGroups.value,
+)
+watch(
+  () => props.actionRows[0]?.skill,
+  () => {
+    pickedStage.value = ''
+    knownOnly.value = false
+  },
+)
 watch(row, (value) => {
   if (!value) isOpen.value = false
 })
@@ -545,6 +567,11 @@ const reliesOnQueue = computed(() => admission.value.check && plan.value.availab
 const hasChances = computed(() => row.value?.rareRows?.length || row.value?.essenceRows?.length)
 const offline = computed(() => offlineBatch(preview.value, runTimesValue.value))
 const estimate = computed(() => batchEstimate(row.value, runTimesValue.value, preview.value))
+const cycleText = computed(() => {
+  const ms = preview.value?.perMs ?? row.value?.perMs
+  if (ms >= 60000) return t('games.homestead.village.cycle') + ' ' + workDuration(ms, t)
+  return t('games.homestead.workCard.cycle', { n: preview.value ? +(ms / 1000).toFixed(2) : row.value?.per })
+})
 const timeText = computed(() => {
   if (!props.etaText || !estimate.value?.maxMs) return ''
   const progress = editing.value?.progressMs || 0
@@ -563,7 +590,13 @@ function traceStep(step) {
 const previewFailed = ref(false)
 const retry = ref(0)
 watch(
-  [() => (isOpen.value || props.picker ? row.value?.code : null), loadoutIndex, () => props.snapshotTime, retry],
+  [
+    () => (isOpen.value || props.picker ? row.value?.code : null),
+    loadoutIndex,
+    () => props.snapshotTime,
+    retry,
+    () => props.buffs?.map((buff) => buff.item).join(','),
+  ],
   async ([code, outfit], previous, onCleanup) => {
     let active = true
     onCleanup(() => {
@@ -618,6 +651,16 @@ const gainRows = computed(() => {
         name: out.name,
         value: job.gatherAll ? qtyText(out) + ' · ' + Math.round(1000 / Math.max(1, job.outputs.length)) / 10 + '%' : qtyText(out),
       }))
+  const extra = gatheringExtra(preview.value)
+  if (extra && extra.item === job.definition?.gatherBonus?.item) {
+    yields.push({
+      key: 'processed:' + extra.item,
+      item: extra.item,
+      name: t('games.homestead.meal.extra', { name: job.gatherBonusName }),
+      value: qtyText(extra) + ' · ' + t('games.homestead.meal.chance', { p: extra.percent }),
+      rare: true,
+    })
+  }
   return [
     ...yields,
     ...job.rareRows.map((rare) => {
@@ -673,6 +716,10 @@ watch(
     if (!job) return
     const group = regions.value.find((group) => group.key === job.code || group.rows.some((candidate) => candidate.code === job.code))
     if (group) pickedRegion.value = group.key
+    if (filterable.value && !shownGroups.value.some((section) => section.rows.some((candidate) => candidate.code === job.code))) {
+      pickedStage.value = catalogGroups.value.find((section) => section.rows.some((candidate) => candidate.code === job.code))?.stage || ''
+      knownOnly.value = false
+    }
     const outfit = props.loadouts?.some((loadout) => loadout.index === props.initialLoadout) ? props.initialLoadout : null
     openWork(job.code, { runs: props.initialRuns, outfit, order: props.initialOrder })
     nextTick(() => workBody.value?.querySelector('.hs-tile.is-chosen')?.scrollIntoView({ block: 'nearest' }))
@@ -746,6 +793,35 @@ watch(
 }
 html.ht-mode .work-mark {
   display: none;
+}
+.work-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.work-filters select {
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  color: var(--color-text);
+  border: 1px solid var(--hs-line);
+  border-radius: 8px;
+  background: var(--color-card);
+  font: inherit;
+}
+.work-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.work-filters input {
+  accent-color: var(--gs-accent);
 }
 .work-section {
   display: grid;

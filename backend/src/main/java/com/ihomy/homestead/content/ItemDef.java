@@ -68,6 +68,7 @@ public record ItemDef(
     public record BuffDef(
             @JsonProperty("kind") String kind,
             @JsonProperty("target") String target,
+            // RESTORE_MP 是固定法力点数，其余按基点计。
             @JsonProperty("bp") int bp,
             @JsonProperty("minutes") int minutes) {
 
@@ -79,6 +80,10 @@ public record ItemDef(
         public static final String KIND_SAVE = "SAVE";
         public static final String KIND_POWER = "POWER";
         public static final String KIND_HEAL = "HEAL";
+        public static final String KIND_GATHER_PROCESS = EffectKind.GATHER_PROCESS;
+        public static final String KIND_RESTORE_MP = EffectKind.RESTORE_MP;
+        public static final String KIND_REGEN_HP = EffectKind.REGEN_HP;
+        public static final String KIND_REGEN_MP = EffectKind.REGEN_MP;
         public static final String KIND_SELL_BONUS = "SELL_BONUS";
         /** 保养件专用:修具时给的磨损减速,不参与料理加成结算(第四轮 §8 A) */
         public static final String KIND_WEAR_GUARD = "WEAR_GUARD";

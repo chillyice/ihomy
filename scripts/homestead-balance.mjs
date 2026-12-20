@@ -8,6 +8,7 @@
  *   node scripts/homestead-balance.mjs --quests  # 任务目录与 14 天实际发榜、礼包和宝箱收益
  *   node scripts/homestead-balance.mjs --professions  # 只看七维成长、迁移与九图通关率
  *   node scripts/homestead-balance.mjs --content      # 只跑内容报表,不起 JDK(改数值时最快)
+ *   node scripts/homestead-pace.mjs                # 现行生活技能成长与工期
  *   node scripts/homestead-balance.mjs --gathering    # 现行采集直售、满级成本和工期，不起 JDK
  *
  * 校验与报表(口径见 docs/设计想法/功能/小院慢生活-内容扩展计划.md):
@@ -31,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workSeconds } from "./homestead-pace-rules.mjs";
 import { LEVELS as GEAR_LEVELS, gearStatValue } from "./homestead-gear-content.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -92,8 +94,24 @@ function bandOf(action) {
   return action.require_building || action.requireBuilding ? "W" : action.level;
 }
 
+// 在用加工技能的 37 级配方和后期精修单列经验预算，保证延长工期后换档时薪递增。
+function baseXp(action, standard) {
+  const skill = action.skill;
+  if (skill === "ALCHEMY" || skill === "SMITH") {
+    if (action.level === 37) return 177;
+    if (action.level === 120) return 1912;
+    if (action.level === 140) return 2766;
+  }
+  if (skill === "CRAFT" || skill === "SEWING") {
+    if (action.level === 37) return 59;
+    if (action.level === 120) return 622;
+    if (action.level === 140) return 915;
+  }
+  return standard;
+}
+
 function checkBandTable() {
-  console.log("\n[1] 旧工作表档位时间 vs §5(±5%)");
+  console.log("\n[1] 旧工作表档位时间与精修经验基准(±5%)");
   let rows = 0;
   // 怪物没有生活技能,固定按战斗栏核对(第三轮重规划后战斗动作只在 monsters.json)
   for (const action of [...actions, ...monsters]) {
@@ -112,7 +130,7 @@ function checkBandTable() {
     rows += 1;
     for (const [label, actual, want] of [
       ["秒", action.seconds, expected[idx]],
-      ["经验", action.xp, expected[idx + 1]],
+      ["经验", action.xp, baseXp(action, expected[idx + 1])],
     ]) {
       const dev = Math.abs(actual - want) / want;
       if (dev > 0.05) {
@@ -277,6 +295,25 @@ function netIncome() {
 }
 
 // ---------------- [3a] 现行采集 ----------------
+// 玩家可以留在熟练的旧配方。比较同一个人解锁当天的最佳时薪，避免长工期让新档失去价值。
+function productionExperience() {
+  const groups = Map.groupBy(read("production-v2.json").actions, (job) => job.skill);
+  let checks = 0;
+  let smallest = Infinity;
+  for (const [skill, list] of groups) {
+    const levels = [...new Set(list.map((job) => job.level))].sort((a, b) => a - b);
+    for (const level of levels.slice(1)) {
+      const rate = (job) => job.xp * throughputAt(level, job) / workSeconds(job.seconds, job.level);
+      const old = Math.max(...list.filter((job) => job.level < level).map(rate));
+      const next = Math.max(...list.filter((job) => job.level === level).map(rate));
+      if (!(next > old && old > 0)) red.push(`${skill} ${level} 级新档经验时薪未超过旧档`);
+      smallest = Math.min(smallest, next / old - 1);
+      checks++;
+    }
+  }
+  console.log(`\n[3b] 现行采集与加工 ${groups.size} 门，共 ${checks} 次换档，最佳经验时薪最低提升 ${(100 * smallest).toFixed(2)}%`);
+}
+
 function gatheringIncome() {
   const production = read("production-v2.json");
   const prices = new Map(
@@ -295,11 +332,11 @@ function gatheringIncome() {
     }, 0);
     // HomesteadEngine 对一起采集的每种材料独立掷 1/n，期望相加后等于总价除以 n。
     const expected = isAll(job) ? value / job.yields.length : value;
-    return expected * throughputAt(level, job) * 3600 / job.seconds;
+    return expected * throughputAt(level, job) * 3600 / workSeconds(job.seconds, job.level);
   };
   const range = rates => `${Math.round(Math.min(...rates))}–${Math.round(Math.max(...rates))}`;
 
-  console.log(`\n[3a] 现行采集 ${jobs.length} 项（解锁等级直售铜钱/小时，含等级效率，不计装备、增益及稀有）`);
+  console.log(`\n[3a] 现行采集 ${jobs.length} 项（解锁等级直售铜钱/小时，含分档工期和等级效率，不计装备、增益及稀有）`);
   let t9Rate;
   for (const level of Object.keys(BAND_TABLE).map(Number)) {
     const directed = [];
@@ -884,6 +921,7 @@ function javaBalanceTest(filter, name) {
 const onlyQuests = process.argv.includes("--quests");
 if (process.argv.includes("--gathering")) {
   costLadder(gatheringIncome(), true);
+  productionExperience();
 } else {
   if (onlyQuests) questReport();
   if (!onlyTable && !onlyProfessions && !onlyContent) javaBalanceTest("-Dtest=HomesteadQuestEconomyTest", "14 天任务与兑换");
@@ -892,6 +930,7 @@ if (process.argv.includes("--gathering")) {
     timeAccount();
     netIncome();
     const t9Rate = gatheringIncome();
+    productionExperience();
     rareHours();
     battleReport();
     questReport();

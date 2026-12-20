@@ -164,13 +164,26 @@ function namePair(value) {
   return value.split('|').map((part) => part.split('/'))
 }
 
+// 低档补回整秒取整与熟练度造成的时薪倒挂，按工序的基础秒数计单件经验。
+function productionXp(skill, level, seconds, standard) {
+  if (lines[skill]) return ({ 25: 30, 37: 51, 120: 16400, 140: 23800 })[level] ?? standard
+  if (skill === 'COOKING' || skill === 'BREWING') {
+    const budgets = { 13: { 4: 9, 6: 14 }, 25: { 5: 16, 8: 27 }, 37: { 7: 30, 9: 37, 10: 42, 11: 45 } }
+    return budgets[level]?.[seconds] ?? standard
+  }
+  if (level === 25 && seconds === 8) return 25
+  if (level === 37) return ({ 10: 40, 20: 118 })[seconds] ?? standard
+  return standard
+}
+
 function recipe(code, skill, name, nameEn, tier, inputs, output, qty, speed = 1) {
   const level = levels[tier - 1]
   const reference = oldJobs.find((job) => job.skill === skill && job.level === level)
+  const seconds = Math.max(2, Math.round(reference.seconds * speed))
+  const standard = Math.max(1, Math.round(reference.xp * speed)) * productionXpByTier[tier - 1]
   const entry = {
-    code, skill, name, name_en: nameEn, level,
-    seconds: Math.max(2, Math.round(reference.seconds * speed)),
-    xp: Math.max(1, Math.round(reference.xp * speed)) * productionXpByTier[tier - 1],
+    code, skill, name, name_en: nameEn, level, seconds,
+    xp: productionXp(skill, level, seconds, standard),
     inputs, yields: [inputs.length ? amount(output, qty) : harvestAmount(output, skill, level, code.endsWith('_MAIN'))],
   }
   actions.push(entry)
@@ -188,8 +201,8 @@ function product(code, name, nameEn, tier, category = 'PRODUCT', buff) {
 function harvestAmount(item, skill, level, main) {
   const ranch = skill === 'RANCH'
   let qty
-  if (level === 140) qty = ranch ? 12 : 16
-  else if (level === 120) qty = ranch ? 9 : 12
+  if (level === 140) qty = ranch ? 15 : 20
+  else if (level === 120) qty = ranch ? 10 : 13
   else if (level < 37) qty = main ? 4 : 8
   else if (ranch) qty = main ? 4 : 6
   else qty = main ? 6 : 8
@@ -257,7 +270,7 @@ function buildGatheringMastery(skill) {
     const code = `G2_${skill}_M${prior.level}`
     const seconds = prior.seconds
     actions.push({ code, skill, name: prior.name, name_en: prior.name_en, level: prior.level,
-      seconds, xp: prior.xp * productionXpByTier[tier - 1], yields: [harvestAmount(mainItem, skill, prior.level, true)] })
+      seconds, xp: productionXp(skill, prior.level, seconds, prior.xp * productionXpByTier[tier - 1]), yields: [harvestAmount(mainItem, skill, prior.level, true)] })
     legacyGather[prior.code] = code
     // 精修沿用旧动作自己的 300 小时稀有与精华，不能照抄九阶表
     const rareRewards = new Map()
@@ -451,6 +464,37 @@ for (const chain of foodChains.slice()) {
       { kind, target, bp: 250 + 75 * tier, minutes: 15 + tier * 3 })
     recipe(code, skill, ...names, tier, source.inputs, item, source.yields[0].qty, 0.7)
     foodChains.push({ item, skill, tier, actions: [...chain.actions.slice(0, -1), code] })
+  }
+}
+// 补给共用原有备料路线，最后一道再按用途加入同档配料。保留旧工序编号和存档映射。
+const soup = [
+  ['鲜乳豆羹', 'Milk and Bean Soup'], ['羊乳虾羹', 'Goat Milk Shrimp Soup'], ['奶白石斑汤', 'Creamy Rockfish Soup'],
+  ['银鳞奶汤', 'Silver Fish Chowder'], ['牦乳鲟鱼羹', 'Yak Milk Sturgeon Chowder'], ['驼乳鲈鱼汤', 'Camel Milk Sea Bass Soup'],
+  ['鹿乳鳗羹', 'Deer Milk Eel Soup'], ['马乳旗鱼羹', 'Mare Milk Sailfish Chowder'], ['麟乳龙鱼羹', 'Qilin Milk Dragon Fish Chowder'],
+]
+const brewBase = ['野莓', '桑葚', '山李', '青梅', '葡萄', '糯米', '蜜枣', '雪梨', '仙桃']
+const brewEn = ['Berry', 'Mulberry', 'Plum', 'Green Plum', 'Grape', 'Rice', 'Date', 'Pear', 'Peach']
+for (const chain of foodChains.filter(row => row.item.endsWith('_1'))) {
+  const { tier, skill } = chain
+  const i = tier - 1
+  const source = actions.find(row => row.code === chain.actions.at(-1))
+  const minutes = 18 + 3 * i
+  function finish(id, names, kind, target, bp, ingredient, duration = minutes) {
+    const item = chain.item.slice(0, -1) + id
+    const code = source.code.slice(0, -1) + id
+    const inputs = [source.inputs[0], amount(ingredient, 1)]
+    product(item, ...names, tier, skill === 'COOKING' ? 'FOOD' : 'DRINK', { kind, target, bp, minutes: duration })
+    recipe(code, skill, ...names, tier, inputs, item, source.yields[0].qty, 0.7)
+    foodChains.push({ item, skill, tier, actions: [...chain.actions.slice(0, -1), code] })
+  }
+  if (skill === 'COOKING') {
+    finish(5, soup[i], 'REGEN_HP', 'COMBAT', 12 + i * 2, rawCode('RANCH', tier, 0))
+  } else {
+    const brew = (zh, en) => [zh + brewBase[i] + '饮', en + ' ' + brewEn[i] + ' Tea']
+    finish(4, brew('开料', 'Handy'), 'GATHER_PROCESS', 'GATHER', 400 + i * 100, rawCode('FORAGE', tier, 2))
+    finish(5, brew('百工', 'Artisan'), 'EFFICIENCY', 'WORKSHOP', 400 + i * 125, rawCode('FARM', tier, 1))
+    finish(6, brew('回灵', 'Mana'), 'RESTORE_MP', 'COMBAT', 12 + i * 2, rawCode('RANCH', tier, 2), 0)
+    finish(7, brew('养神', 'Meditation'), 'REGEN_MP', 'COMBAT', 20 + i * 3, rawCode('RANCH', tier, 0))
   }
 }
 assert.ok(items.every((item) => item.code.length <= 24), 'Inventory codes must fit the save column')

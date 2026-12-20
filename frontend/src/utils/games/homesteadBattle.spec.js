@@ -16,6 +16,7 @@ import {
   waveCount,
   waveFoes,
   waveFrames,
+  waveRecovery,
   waveStartBars,
 } from './homesteadBattle'
 
@@ -28,6 +29,45 @@ const content = {
 }
 
 const table = skillTable(content)
+
+it('水囊在读条前或扣蓝后触发，只缩短该次技能冷却，前摇按回放时长展示', () => {
+  const skills = new Map([['S', { code: 'S', type: 'ATTACK', cdMs: 10000, castMs: 2000 }]])
+  const drink = [1, 0, EVENT_KIND.RESTORE_MP, 'S', 16, 100, 26, 900]
+  const cast = [1, 0, EVENT_KIND.CAST, 'S', 1900, 100, 10, 900]
+  for (const pair of [
+    [drink, cast],
+    [cast, drink],
+  ]) {
+    const events = [...pair, [1, 0, EVENT_KIND.SKILL, 'S', 5, 100, 10, 2800], [2, 0, EVENT_KIND.SKILL, 'S', 6, 100, 9, 15000]]
+    const frames = waveFrames({ events }, skills)
+    expect(frames[1].casting[0].duration).toBe(1900)
+    expect(frames[2].cds.S).toBe(9)
+    expect(frames[3].cds.S).toBe(10)
+    const geared = waveFrames({ events, cooldownBp: 2000 }, skills)
+    expect(geared[2].cds.S).toBe(8)
+    expect(geared[3].cds.S).toBe(8)
+    const interrupted = waveFrames({ cooldownBp: 2000, events: [...pair, [1, 0, EVENT_KIND.INTERRUPT, 'S', 0, 100, 10, 1600]] }, skills)
+    expect(interrupted[2].cds.S).toBe(9)
+  }
+})
+
+it('水囊急饮只回法力，不算出招、攻击或施法；每波只汇总真实生效的补给', () => {
+  const report = {
+    mp0: 12,
+    ehp0: 70,
+    events: [[1, 0, 11, '', 9, 100, 21, 4000]],
+    recovery: { foodHp: 0, drinkMp: 9, regenHp: 18, regenMp: 6 },
+  }
+  const [frame] = waveFrames(report, table)
+  expect(frame.kind).toBe(EVENT_KIND.RESTORE_MP)
+  expect(frame.you).toEqual({ hp: 100, mp: 21 })
+  expect(frame.foe.hp).toBe(70)
+  expect(hitSide(frame)).toBeNull()
+  expect(waveCasts(report)).toEqual([])
+  const t = (key, { n }) => key.split('.').at(-1) + '+' + n
+  expect(waveRecovery(report, t)).toBe('drinkMp+9 · regenHp+18 · regenMp+6')
+  expect(waveRecovery({}, t)).toBe('')
+})
 
 /** 构造一波:玩家普攻、怪物重击、玩家技能、玩家回血、结算 */
 const wave = {

@@ -78,6 +78,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { workSourceRows } from '@/utils/games/homesteadComparison'
+import { matchesMeal } from '@/utils/games/homesteadMeals'
 import { pickName } from '@/utils/games/homestead'
 import { groupedStats, percentText, statKey } from '@/utils/games/homesteadStats.js'
 import PlaceArt from './PlaceArt.vue'
@@ -129,6 +130,9 @@ const workRows = computed(() => {
     { code: 'speedBp', label: t('games.homestead.bonus.speed'), value: percent(bonus.speedBp) },
     { code: 'xpBp', label: t('games.homestead.bonus.xp'), value: percent(bonus.xpBp) },
     { code: 'yieldBp', label: t('games.homestead.bonus.yield'), value: percent(bonus.yieldBp) },
+    ...(bonus.gatherProcessBp > 0
+      ? [{ code: 'gatherProcessBp', label: t('games.homestead.bonus.gatherProcess'), value: percent(bonus.gatherProcessBp) }]
+      : []),
     { code: 'rareBp', label: t('games.homestead.bonus.rare'), value: percent(bonus.rareBp) },
     { code: 'essenceBp', label: t('games.homestead.bonus.essence'), value: percent(bonus.essenceBp) },
     { code: 'efficiencyBp', label: t('games.homestead.bonus.efficiency'), value: percent(bonus.efficiencyBp) },
@@ -149,14 +153,15 @@ const sourceRows = computed(() => {
   const sheet = props.sheet || {}
   const skill = props.skills.find((row) => row.code === props.skill)
   const rows = workSourceRows(sheet.sources, props.providers, t)
-  const buffs = props.buffRows.filter((buff) => ['ALL', skill?.code, skill?.kind].includes(buff.target))
+  const buffs = props.buffRows.filter((buff) => matchesMeal(buff, skill?.code, skill?.kind))
+  const separate = (buff) => ['RARE_GUARANTEE', 'REGEN_HP', 'REGEN_MP'].includes(buff.kind)
   const meal = rows.find((row) => row.id === 'BUFF')
-  if (meal && buffs.length) {
-    meal.label = buffs.map((buff) => buff.name + ' · ' + buff.timeLeft).join(t('games.homestead.listSep'))
+  const providers = buffs.filter((buff) => !separate(buff))
+  if (meal && providers.length) {
+    meal.label = providers.map((buff) => buff.name + ' · ' + buff.timeLeft).join(t('games.homestead.listSep'))
   }
   for (const buff of buffs) {
-    if (!sheet.sources || buff.kind === 'RARE_GUARANTEE')
-      rows.push({ label: buff.name, value: [buff.effect, buff.timeLeft].filter(Boolean).join(' · ') })
+    if (!sheet.sources || separate(buff)) rows.push({ label: buff.name, value: [buff.effect, buff.timeLeft].filter(Boolean).join(' · ') })
   }
   for (const set of props.setRows) {
     if (sheet.sources && rows.some((row) => row.id === 'SET/' + set.code)) continue

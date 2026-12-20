@@ -261,6 +261,17 @@ describe('homestead display helpers', () => {
     expect(serviceJobProgress(null).ratio).toBe(0)
   })
 
+  it('工期已计入效率额外件数时，开工、重进和跨日不会提前增加完工件数', () => {
+    const hour = 3600000
+    const job = { qty: 100, perMs: hour, done: 0, remainingMs: 66 * hour, unitElapsedMs: 0 }
+    expect(serviceJobProgress(job)).toMatchObject({ done: 0, batchRatio: 0 })
+    const resumed = { ...job, done: 30, remainingMs: 45.5 * hour, unitElapsedMs: hour / 2 }
+    expect(serviceJobProgress(resumed)).toMatchObject({ done: 30, ratio: 0.5, batchRatio: 0.305 })
+    expect(serviceJobProgress(resumed, hour / 2)).toMatchObject({ done: 31, remainingMs: 45 * hour, ratio: 0 })
+    expect(serviceJobProgress(resumed, 45.5 * hour)).toMatchObject({ done: 100, remainingMs: 0, ratio: 1, batchRatio: 1 })
+    expect(serviceJobProgress({ qty: 3, perMs: hour, done: 1, unitElapsedMs: hour / 2 }).remainingMs).toBe(1.5 * hour)
+  })
+
   it('service eta reads the nine-row table by tier and multiplies by quantity', () => {
     const times = { CONVERT: [5000, 6000, 8000], REDEEM: 10000, EXCHANGE: 30000 }
     expect(serviceEta(times, 'CONVERT', 1, 1)).toBe(5000)

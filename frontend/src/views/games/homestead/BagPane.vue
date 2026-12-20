@@ -132,6 +132,15 @@
           {{ $t('games.homestead.use') }}
         </button>
         <button
+          v-if="!serviceMode && item.packLabel"
+          type="button"
+          class="hs-mini"
+          :disabled="busy"
+          @click="$emit('pack', item.category, item.code)"
+        >
+          {{ item.packLabel }}
+        </button>
+        <button
           v-if="serviceMode !== 'TRADE' && item.directedSwap?.length"
           type="button"
           class="hs-mini"
@@ -169,7 +178,7 @@
           {{ $t('games.homestead.queue.lockedSwap', { level: item.tradeLevel, need: item.swapLevel }) }}
         </p>
         <QtyPicker
-          v-if="qtyMax > 0 && !swapLocked"
+          v-if="qtyMax > 0 && !swapLocked && !mealQuote?.instant"
           :model-value="qtyValue"
           @update:model-value="$emit('update:qtyValue', $event)"
           :max="qtyMax"
@@ -179,7 +188,10 @@
         />
         <div v-if="!swapLocked" class="bag-summary">
           <template v-if="qtyPanel.mode === 'USE' && mealQuote">
-            <p v-if="mealQuote.full" class="bag-note">
+            <p v-if="mealQuote.instant" :class="{ 'bag-note': aidHint }">
+              {{ aidHint || (mealQuote.maxHp ? $t('games.homestead.arena.health', { hp: mealQuote.hp, max: mealQuote.maxHp }) : '') }}
+            </p>
+            <p v-else-if="mealQuote.full" class="bag-note">
               {{ saleLabel('full', { n: mealLimits.active, time: durationText(mealQuote.wait) }) }}
             </p>
             <p v-else-if="!mealQuote.count" class="bag-note">
@@ -248,7 +260,7 @@
           </template>
         </div>
         <button v-if="qtyMax > 0 && !swapLocked" type="button" class="hs-mini is-main" :disabled="busy" @click="confirmQty()">
-          {{ saleLabel('apply' + qtyPanel.mode, { qty: count }) }}
+          {{ mealQuote?.instant ? $t('games.homestead.meal.aid') : saleLabel('apply' + qtyPanel.mode, { qty: count }) }}
         </button>
         <button
           v-if="serviceOrder && qtyMax > 0 && !swapLocked"
@@ -367,10 +379,11 @@ const { t: saleLabel } = useI18n({
 const selected = ref('')
 // 换物/换钱选中物品就弹详情弹窗;页内只留虚线选物区和空闲提示卡
 const serviceOpen = ref(false)
-const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo'])
+const emit = defineEmits(['update:qtyValue', 'inspect', 'swap-target', 'cargo', 'pack'])
 const props = defineProps({
   bagGroups: null,
   mealQuote: Object,
+  aidHint: String,
   bagAvailable: Object,
   mealLimits: Object,
   buffRows: Array,

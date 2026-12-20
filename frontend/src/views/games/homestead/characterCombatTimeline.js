@@ -21,6 +21,7 @@ function motion(frame, skill, attack, style, reaction) {
     case K.REFLECT:
       return reaction('COUNTER', 580, 7)
     case K.EAT:
+    case K.RESTORE_MP:
       return reaction('EAT', 750, 4)
     case K.HEAL:
       // 吸血的恢复先记入日志，随后同一时刻的原招式仍应完整演出。

@@ -40,6 +40,17 @@ public final class EffectKind {
      */
     public static final String RARE_GUARANTEE = "RARE_GUARANTEE";
 
+    /** 采集结束额外获得一份初加工品的概率 */
+    public static final String GATHER_PROCESS = "GATHER_PROCESS";
+    /** 战斗随身补充法力，数值按点数结算 */
+    public static final String RESTORE_MP = "RESTORE_MP";
+    /** 战斗中每秒恢复生命，按上限结算 */
+    public static final String REGEN_HP = "REGEN_HP";
+    /** 战斗中每秒恢复法力，按上限结算 */
+    public static final String REGEN_MP = "REGEN_MP";
+
+    /** 普通加工与精炼工作 */
+    public static final String TARGET_WORKSHOP = "WORKSHOP";
     public static final String TARGET_GATHER = "GATHER";
     public static final String TARGET_PROCESS = "PROCESS";
     public static final String TARGET_COMBAT = "COMBAT";

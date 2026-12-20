@@ -15,8 +15,12 @@ const groupOrder = [
   'SPEED',
   'XP',
   'HEAL',
+  'RESTORE_MP',
+  'REGEN_HP',
+  'REGEN_MP',
   'POWER',
   'YIELD',
+  'GATHER_PROCESS',
   'SAVE',
   'RARE',
   'EFFICIENCY',
@@ -54,4 +58,11 @@ export function productUses(code, routes) {
     }
   }
   return [...results]
+}
+
+// 解锁取决于等级和场地，不随收货或消耗材料改变筛选结果。
+export function filterWorkSections(groups, stage, knownOnly) {
+  const selected = stage ? groups.filter((group) => group.stage === stage) : groups
+  if (!knownOnly) return selected
+  return selected.map((group) => ({ ...group, rows: group.rows.filter((row) => !row.muted) })).filter((group) => group.rows.length)
 }

@@ -4,7 +4,16 @@
 // 本地不模拟收益 —— 否则会和 HomesteadEngine 变成两套引擎,离线回来数字对不上。
 // 内容表(蓝本/区域/商店)走独立端点并按 contentVersion 复用,60 秒轮询只带存档本身。
 import { computed, h, onBeforeUnmount, onMounted, provide, ref } from 'vue'
-import { projectTiming, workClock, workPercent, workTiming } from './workProgress'
+import {
+  nextProjectFinish,
+  projectTiming,
+  serviceTiming,
+  siteSchedule,
+  workClock,
+  workDuration,
+  workPercent,
+  workTiming,
+} from './workProgress'
 import { createWorkSync, useWorkGains } from './useWorkGains'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +23,7 @@ import { essencePercent } from './workRegions'
 import { USE_MAX, affordableQty, clampQty } from '@/utils/games/qty'
 import { kitchenLimit } from './directSale'
 import { bagAvailability, consumeLimits, mealPlan } from '@/utils/games/homesteadBag'
+import { carriedMeal, firstAid, mealDescription } from '@/utils/games/homesteadMeals'
 import { readPref, syncPref, writePref } from '@/utils/userPref'
 import {
   actionLines,
@@ -414,7 +424,9 @@ export function useHomestead(onSettlement) {
     currentAction.value ? msPerItem(currentAction.value, levelOf(currentAction.value.skill), bonus.value.speedBp) : 0,
   )
   const currentPerMs = computed(() => Number(state.value?.msPerItem) || perItemMs.value)
-  const currentXp = computed(() => xpText(currentAction.value?.xp, bonus.value.xpBp))
+  const currentXp = computed(() =>
+    levelOf(currentAction.value?.skill) >= content.value?.maxLevel ? 0 : xpText(currentAction.value?.xp, bonus.value.xpBp),
+  )
   /** 数量文案:有区间上限时显示 ×5–10(采集按件掷点) */
   function qtyText(amount) {
     const min = Number(amount?.qty) || 0
@@ -518,19 +530,7 @@ export function useHomestead(onSettlement) {
   }
   /** 预估一次服务要多久:九阶表按阶取单件 × 件数(REDEEM/EXCHANGE 是固定毫秒) */
   const serviceEtaMs = (kind, tier = 1, qty = 1) => serviceEta(serviceTimes.value, kind, tier, qty)
-  function durationText(ms) {
-    const total = Math.max(0, Math.ceil((Number(ms) || 0) / 1000))
-    if (total >= 86400) {
-      return t('games.homestead.serviceJob.etaDay', { d: Math.floor(total / 86400), h: Math.floor((total % 86400) / 3600) })
-    }
-    if (total >= 3600) {
-      return t('games.homestead.serviceJob.etaHour', { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60) })
-    }
-    const { minutes, seconds } = countdownParts(total * 1000)
-    return minutes > 0
-      ? t('games.homestead.serviceJob.etaMinute', { m: minutes, s: seconds })
-      : t('games.homestead.serviceJob.etaSecond', { s: seconds })
-  }
+  const durationText = (ms) => workDuration(ms, t)
   const etaText = (ms) => t('games.homestead.materialsPlan.totalTime', { time: durationText(ms) })
   const serviceEtaText = (kind, tier = 1, qty = 1) => etaText(serviceEtaMs(kind, tier, qty))
   /** 在途服务的对象名:副本按地区、强化/分解按实例、兑换按商品、其余按物品 */
@@ -562,13 +562,19 @@ export function useHomestead(onSettlement) {
     return job ? serviceTargetLabel(job.kind, job.target, job.swapTarget) : ''
   })
 
-  /** 刚开工那趟服务的预计时长:用服务端冻结的单件毫秒 × 件数,不用前端表重估 */
-  const startedEta = (res) => Number(res?.serviceJob?.perMs || 0) * Number(res?.serviceJob?.qty || 1)
+  /** 以开工后的服务端预计时长为准，包含效率带来的额外件数。 */
+  const startedEta = (res) => serviceJobProgress(res?.serviceJob).remainingMs
 
   /** 同一件东西正在读条时的提示(制造与副手共用服务工作位) */
   function servicePendingText(kind, target) {
     const job = serviceJob.value
     if (!job || job.kind !== kind || String(job.target) !== String(target)) return ''
+    if (job.perMs >= 60000) {
+      return [
+        t('games.homestead.queue.serviceProgress', { done: job.done, n: job.qty }),
+        t('games.homestead.workshop.perItem', { eta: durationText(job.perMs) }),
+      ].join(' · ')
+    }
     return t('games.homestead.workshop.crafting', { done: job.done, qty: job.qty, s: perText(job.perMs) })
   }
 
@@ -585,12 +591,8 @@ export function useHomestead(onSettlement) {
           expireAt: buff.expireAt,
           bp: Number(buff.bp) || 0,
           remainingMs,
-          effect: [
-            targetLabel(buff.target),
-            t('games.homestead.buffKind.' + buff.kind) + (buff.kind === 'RARE_GUARANTEE' ? '' : ' +' + bpToPercent(buff.bp) + '%'),
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          targetName: targetLabel(buff.target),
+          effect: mealDescription(buff, t, targetLabel, true),
           timeLeft: t('games.homestead.growth.mealLeft', { time: durationText(remainingMs) }),
           leftText: t('games.homestead.buffLeft', {
             m: left.minutes,
@@ -670,7 +672,8 @@ export function useHomestead(onSettlement) {
           qtyMax: out.qtyMax,
         })),
         inputs: inputs.map((need) => ({ ...need, name: itemName(need.item), have: inventory.value[need.item] || 0 })),
-        productEffects: product?.buff ? [buffDescription(product.buff)] : [],
+        productEffects: product?.buff ? [buffDescription(product.buff, product.carry)] : [],
+        gatherBonusName: def.gatherBonus?.item ? itemName(def.gatherBonus.item) : '',
         outputs: (def.yields || []).map((out) => ({ ...out, name: itemName(out.item) })),
         inputsText: inputs.map(amountText).join(listSep.value),
         outputsText: (def.yields || []).map(amountText).join(listSep.value),
@@ -881,10 +884,16 @@ export function useHomestead(onSettlement) {
         Math.min(batchLeft || Infinity, material || Infinity),
       )
     }
+    return serviceTiming(anchorAt.value, serviceJob.value)
+  })
+  const currentCostText = computed(() => {
     const job = serviceJob.value
-    if (!job) return null
-    const left = Math.max(0, job.qty - (job.done || 0))
-    return workTiming(anchorAt.value, job.perMs, left ? job.unitElapsedMs : job.perMs, left || 1)
+    if (job && job.perMs * job.qty >= 60000) {
+      const left = serviceProgress.value.remainingMs
+      return left > 0 ? etaText(left) : t('games.homestead.prepStatus.toFinish')
+    }
+    const ms = currentAction.value ? currentPerMs.value : job?.perMs
+    return ms >= 60000 ? durationText(ms) : t('games.homestead.village.cost', { n: perText(ms) })
   })
   const currentRunsText = computed(() => {
     if (currentAction.value) {
@@ -943,20 +952,15 @@ export function useHomestead(onSettlement) {
     const key = 'games.homestead.effectTarget.' + target
     return te(key) ? t(key) : target
   }
-  function buffDescription(buff) {
-    const p = bpToPercent(buff.bp)
-    const m = buff.minutes
-    const target = targetLabel(buff.target)
-    if (buff.kind === 'WEAR_GUARD') return t('games.homestead.wearGuardText', { p, m })
-    if (buff.kind === 'RARE_GUARANTEE') return t('games.homestead.rareGuaranteeText', { target, m })
-    return t('games.homestead.buffText', { kind: target + ' · ' + t('games.homestead.buffKind.' + buff.kind), p, m })
-  }
+  const buffDescription = (buff, carryable = true) => mealDescription(buff, t, targetLabel, false, carryable)
+  const packLabel = (bag) => t('games.homestead.meal.pack', { bag: t('games.homestead.carry.' + (bag === 'DRINK' ? 'skin' : 'box')) })
   function workBrief(def, product, inputs) {
     if (def.zone || def.gatherAll) return t('games.homestead.workCard.random')
     const desc = pickDesc(product || def, locale.value)
     if (desc) return desc
     const uses = productUses(product?.code, guideIndex.value).map(itemName)
     const main = inputs[0]?.item
+    if (product?.code?.startsWith('POLISHED_LENS_') && main) return t('games.homestead.workCard.lens', { name: itemName(main) })
     if (product?.buff && main) {
       const kind = ['FOOD', 'DRINK'].includes(product.category) ? product.category : 'BOOSTER'
       return t('games.homestead.workCard.made' + kind, { name: itemName(main) })
@@ -1257,10 +1261,13 @@ export function useHomestead(onSettlement) {
       uses.push({ text: t('games.homestead.services.findUse.' + def.serviceSkill), target: { type: 'pane', code: pane } })
     }
     const stats = []
-    if (def.buff) stats.push(buffDescription(def.buff))
+    if (def.buff) stats.push(buffDescription(def.buff, def.carry))
     if (Number(def.expectedHours) > 0 && links.sources.some((row) => row.kind !== 'dungeon' && row.kind !== 'battle'))
       stats.push(t('games.homestead.guide.rareExpected', { hours: def.expectedHours }))
-    if (def.buff) uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
+    if (def.buff && def.buff.kind !== 'RESTORE_MP' && def.category !== 'REPAIR') {
+      uses.push({ text: t('games.homestead.guide.eatBuff'), target: { type: 'pane', code: 'BAG' } })
+    }
+    if (def.carry) uses.push({ text: packLabel(def.category), target: { type: 'carry', code: def.category, item: def.code } })
     for (const link of content.value?.trailUses?.[def.code] || []) {
       uses.push({
         text: t('games.homestead.trailLink.' + link.tab, { skill: skillName(link.skill), n: link.step, qty: link.quantity }),
@@ -1386,10 +1393,12 @@ export function useHomestead(onSettlement) {
             conversionRateBp: row.conversionRateBp,
             bargainRateBp: row.bargainRateBp,
             buff,
-            consumable: !!buff && def.category !== 'REPAIR',
+            consumable: !!buff && buff.kind !== 'RESTORE_MP' && def.category !== 'REPAIR',
+            packLabel: def.carry ? packLabel(def.category) : '',
+            category: def.category,
             serviceSkill: def.serviceSkill,
             redeemTargets: (def.redeemTargets || []).map((code) => ({ code, name: itemName(code) })),
-            buffText: buff ? buffDescription(buff) : '',
+            buffText: buff ? buffDescription(buff, def.carry) : '',
           }
         }),
     })).filter((group) => group.rows.length > 0),
@@ -1435,12 +1444,17 @@ export function useHomestead(onSettlement) {
                 p: bpToPercent(bag.bonusBp),
               })
             : '',
-        slots: (bag.slots || []).map((slot) => ({
-          slot: Number(slot.slot) || 0,
-          code: slot.code,
-          qty: Number(slot.qty) || 0,
-          name: itemName(slot.code),
-        })),
+        slots: (bag.slots || []).map((slot) => {
+          const buff = itemMap.value[slot.code]?.buff
+          return {
+            slot: Number(slot.slot) || 0,
+            code: slot.code,
+            qty: Number(slot.qty) || 0,
+            name: itemName(slot.code),
+            kind: buff?.kind,
+            buffText: buffDescription(carriedMeal(buff, bag.bonusBp)),
+          }
+        }),
       }
     }),
   )
@@ -1452,6 +1466,12 @@ export function useHomestead(onSettlement) {
         code: row.code,
         name: itemName(row.code),
         category: itemMap.value[row.code]?.category || '',
+        buffText: buffDescription(
+          carriedMeal(
+            itemMap.value[row.code]?.buff,
+            state.value?.carry?.bags?.find((bag) => bag.bag === itemMap.value[row.code]?.category)?.bonusBp,
+          ),
+        ),
         qty: Number(row.qty) || 0,
       })),
   )
@@ -1528,7 +1548,7 @@ export function useHomestead(onSettlement) {
     if (!current || current.tier !== tier || research.value.pending || !research.value.ok) return null
     if (
       !(await confirmWork(
-        t('games.homestead.prepStatus.studyAsk', { coins: current.coins, days: current.days }),
+        t('games.homestead.prepStatus.studyAsk', { coins: current.coins.toLocaleString(), days: current.days }),
         t('games.homestead.workshop.study', { n: tier, name: bandName(tier) }),
         t('games.homestead.prepStatus.startStudy'),
       ))
@@ -2247,13 +2267,7 @@ export function useHomestead(onSettlement) {
   )
 
   // ---------- 场地 ----------
-  const nextSiteFinish = computed(() => {
-    let next = Infinity
-    for (const site of state.value?.buildings || []) {
-      if (site.finishAt > 0) next = Math.min(next, site.finishAt)
-    }
-    return next
-  })
+  const nextFinish = computed(() => nextProjectFinish(state.value))
   // 施工状态只在筹建结束或竣工时变化，不要每秒重新生成全部场地与材料清单。
   const sitePhaseAt = computed(() => {
     let checkpoint = Number(state.value?.serverNow) || 0
@@ -2279,6 +2293,7 @@ export function useHomestead(onSettlement) {
       const action = def.unlockAction ? actionMap.value[def.unlockAction] : null
       const site = state.value?.buildings?.find((row) => row.code === def.code)
       const project = site?.finishAt ? buildingProject(site, sitePhaseAt.value) : null
+      const schedule = siteSchedule(site, step)
       const phaseText = project ? t('games.homestead.yard.' + project.phase, { n: site.targetLevel }) : ''
       const finishText = project ? t('games.homestead.yard.finishAt', { date: new Date(site.finishAt).toLocaleString(locale.value) }) : ''
       return {
@@ -2295,10 +2310,15 @@ export function useHomestead(onSettlement) {
         alternate: alternateCost(step?.alternate, !project && !maxed),
         phaseText,
         finishText,
-        scheduleText: buildSchedule(step),
+        scheduleText: buildSchedule(schedule),
         timer:
-          project && step
-            ? projectTiming(anchorAt.value, state.value.serverNow, site.finishAt, (step.planningDays + step.buildingDays) * 86400000)
+          project && schedule
+            ? projectTiming(
+                anchorAt.value,
+                state.value.serverNow,
+                site.finishAt,
+                (schedule.planningDays + schedule.buildingDays) * 86400000,
+              )
             : null,
         costText: step ? t('games.homestead.costCoins', { coins: compact(step.coins) }) : '',
         materials: step?.materials || [],
@@ -2807,6 +2827,7 @@ export function useHomestead(onSettlement) {
   const offlineTime = computed(() => {
     if (!offlineInfo.value) return ''
     const span = elapsedText(offlineInfo.value.elapsedMs)
+    if (span.unit !== 'minute' && span.value >= 24) return durationText(offlineInfo.value.elapsedMs)
     if (span.unit === 'minute') return t('games.homestead.duration.minute', { n: span.value })
     if (span.unit === 'hourMinute') return t('games.homestead.duration.hourMinute', { h: span.value, m: span.rest })
     return t('games.homestead.duration.hour', { n: span.value })
@@ -3373,7 +3394,30 @@ export function useHomestead(onSettlement) {
   const sellItem = (code, qty) => {
     if (qty > 0) return runOp((key) => homesteadApi.sell(code, qty, key))
   }
-  const eatItem = (code, qty = 1) => runOp((key) => homesteadApi.consume(code, qty, key))
+  const aidStatus = computed(() => firstAid(campaign.value, arenaClock.value))
+  const aidHint = computed(() => {
+    const { block, wait } = aidStatus.value
+    return block ? t('games.homestead.meal.' + block, { time: durationText(wait) }) : ''
+  })
+  async function eatItem(code, qty = 1, source) {
+    const kind = itemMap.value[code]?.buff?.kind
+    if (kind === 'RESTORE_MP' || (kind === 'HEAL' && aidHint.value)) {
+      const text = kind === 'RESTORE_MP' ? packLabel('DRINK') : aidHint.value
+      if (textMode.value) pushTextLog({ text, tone: 'warn' })
+      else ElMessage.info(text)
+      return
+    }
+    const result = await runOp((key) => homesteadApi.consume(code, kind === 'HEAL' ? 1 : qty, key, source))
+    const used = result?.consume
+    if (used?.qty || used?.healed) {
+      const msg = used.healed
+        ? t('games.homestead.meal.healed', { n: used.healed })
+        : t('games.homestead.growth.mealUsed', { name: itemName(used.itemCode), n: used.qty })
+      if (textMode.value) pushTextLog({ text: msg })
+      else ElMessage.success(msg)
+    }
+    return result
+  }
 
   // ---------- 数量选择(卖 / 用 / 兑换共用一处状态,同时只开一个面板) ----------
   const qtyPanel = ref(null)
@@ -3396,7 +3440,7 @@ export function useHomestead(onSettlement) {
     const panel = qtyPanel.value
     if (panel?.mode !== 'USE') return null
     const row = bagGroups.value.flatMap((group) => group.rows).find((row) => row.code === panel.code)
-    return mealPlan(row, buffRows.value, qtyValue.value, mealLimits.value)
+    return mealPlan(row, buffRows.value, qtyValue.value, mealLimits.value, campaign.value, arenaClock.value)
   })
   /** 料理按整份和剩余时长计算，卖出和换物按库存及可负担批次计算。 */
   const qtyMax = computed(() => {
@@ -3444,12 +3488,6 @@ export function useHomestead(onSettlement) {
         if (!(await confirmWork(warning, itemName(panel.code), label)) || panel !== qtyPanel.value) return
       }
       result = await eatItem(panel.code, count)
-      if (result?.consume?.qty) {
-        const used = result.consume
-        const msg = t('games.homestead.growth.mealUsed', { name: itemName(used.itemCode), n: used.qty })
-        if (textMode.value) pushTextLog({ text: msg })
-        else ElMessage.success(msg)
-      }
     }
     // 中途取消插队或请求失败时保留本单，避免重选物品、目标和数量。
     if (result && qtyPanel.value === panel) qtyPanel.value = null
@@ -3480,7 +3518,7 @@ export function useHomestead(onSettlement) {
   }
   /** 随身行囊:整袋全量提交(差额守恒),取用走 /consume 的 CARRY 来源 */
   const submitCarry = (bag, slots) => runOp((key) => homesteadApi.carry(bag, slots, key))
-  const useCarry = (code) => runOp((key) => homesteadApi.consume(code, 1, key, 'CARRY'))
+  const useCarry = (code) => eatItem(code, 1, 'CARRY')
   const redeemFind = async (token, target, queued = false) => {
     const res = await runWork((key) => homesteadApi.redeemFind(token, target, key, queued), queued)
     if (res) noticeStarted('REDEEM', itemName(token), serviceEtaMs('REDEEM', 1, 1), queued)
@@ -3730,7 +3768,7 @@ export function useHomestead(onSettlement) {
     const workRows = currentAction.value
       ? workLines({
           name: pickName(currentAction.value, locale.value),
-          progressText: t('games.homestead.village.cost', { n: perText(currentPerMs.value) }),
+          progressText: currentCostText.value,
           done: pct,
           total: 100,
           detail: t('games.homestead.actionMeta', { s: perText(currentPerMs.value), xp: currentXp.value }),
@@ -3738,7 +3776,7 @@ export function useHomestead(onSettlement) {
       : serviceJob.value
         ? workLines({
             name: serviceKindText(serviceJob.value.kind) + ' · ' + serviceTargetName.value,
-            progressText: t('games.homestead.village.cost', { n: perText(serviceJob.value.perMs) }),
+            progressText: currentCostText.value,
             done: pct,
             total: 100,
             detail: t('games.homestead.serviceJob.meta', {
@@ -4140,12 +4178,12 @@ export function useHomestead(onSettlement) {
     if (document.hidden) return
     const now = performance.now()
     if (now - nowTick.value >= 1000) nowTick.value = now
-    // 场地施工不占工作位。空闲或切到其他页也要在竣工时对账，服务端确认后才升阶。
+    // 建造、研习和升品不占工作位。空闲或切到其他页也在到期时对账，服务端确认后才升阶。
     if (Date.now() - syncedAt <= DUE_SYNC_GAP_MS) return
     const timer = currentTimer.value
     const tripDue = activeTrip.value?.endsAt <= arenaClock.value
-    const siteDue = nextSiteFinish.value <= arenaClock.value
-    if (siteDue || tripDue || (timer && now >= timer.start + timer.unit)) refreshState()
+    const projectDue = nextFinish.value <= arenaClock.value
+    if (projectDue || tripDue || (timer && now >= timer.start + timer.unit)) refreshState()
     // 队头是排队战斗:战斗瞬时结算,队头还在就马上对账,把填的场次连续打完(休养中先不催)
     else if (queueRows.value[0]?.battle && !campaignResting.value) refreshState()
   }
@@ -4298,8 +4336,7 @@ export function useHomestead(onSettlement) {
     workingSkill,
     activeSkill,
     currentIcon,
-    perText,
-    currentPerMs,
+    currentCostText,
     currentXp,
     currentYieldText,
     workGains,
@@ -4320,6 +4357,7 @@ export function useHomestead(onSettlement) {
     buffRows,
     mealLimits,
     mealQuote,
+    aidHint,
     bagAvailable,
     actionRows,
     idleChoices,

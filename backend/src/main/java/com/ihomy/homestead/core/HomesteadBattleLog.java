@@ -20,6 +20,7 @@ public final class HomesteadBattleLog {
     public static final int KIND_EAT = 5;
     public static final int KIND_REFLECT = 6;
     public static final int KIND_END = 7;
+    public static final int KIND_DRINK = 11;
 
     private HomesteadBattleLog() {}
 
@@ -29,6 +30,7 @@ public final class HomesteadBattleLog {
         if (HomesteadDuel.EVENT_BUFF.equals(kind)) return KIND_BUFF;
         if (HomesteadDuel.EVENT_DOT.equals(kind)) return KIND_DOT;
         if (HomesteadDuel.EVENT_EAT.equals(kind)) return KIND_EAT;
+        if (HomesteadDuel.EVENT_DRINK.equals(kind)) return KIND_DRINK;
         if (HomesteadDuel.EVENT_REFLECT.equals(kind)) return KIND_REFLECT;
         if (HomesteadDuel.EVENT_END.equals(kind)) return KIND_END;
         if ("CONTROL".equals(kind)) return 8;
@@ -66,6 +68,7 @@ public final class HomesteadBattleLog {
         wave.put("controls", report.controls());
         wave.put("damage", report.outcome().damage());
         wave.put("taken", report.outcome().damageTaken());
+        if (report.recovery().used()) wave.put("recovery", report.recovery());
         List<Map<String, Object>> roster = new ArrayList<>(foes.size());
         for (HomesteadDuel.Foe foe : foes) {
             Map<String, Object> one = new LinkedHashMap<>();

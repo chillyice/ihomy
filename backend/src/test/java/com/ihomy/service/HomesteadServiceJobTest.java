@@ -159,6 +159,25 @@ class HomesteadServiceJobTest {
     }
 
     @Test
+    void gatheringDrinkPreviewMatchesCurrentBonusAndLeavesOrdinaryOutputUnchanged() {
+        var plain = service.actionPreview(USER, "G2_WOOD_T1_MAIN");
+        assertEquals(Map.of("item", "WOOD_PLANK", "qty", 1L, "chancePpm", 0), plain.get("gatherBonus"));
+        var buff = new HomesteadBuff();
+        buff.setKind("GATHER_PROCESS");
+        buff.setTarget("GATHER");
+        buff.setBp(400);
+        buff.setExpireAt(LocalDateTime.now().plusHours(1));
+        when(buffs.selectList(any())).thenReturn(List.of(buff));
+        var preview = service.actionPreview(USER, "G2_WOOD_T1_MAIN");
+        assertEquals(Map.of("item", "WOOD_PLANK", "qty", 1L, "chancePpm", 40_000), preview.get("gatherBonus"));
+        assertEquals(plain.get("expectedOutputs"), preview.get("expectedOutputs"));
+        assertEquals(400, ((HomesteadBonus.Bonus) preview.get("bonusTotal")).gatherProcessBp());
+        assertFalse(service.actionPreview(USER, "SAW_PLANK").containsKey("gatherBonus"));
+        var current = service.startAction(USER, 1L, "G2_WOOD_T1_MAIN", null);
+        assertEquals(400, ((Map<?, ?>) current.get("bonus")).get("gatherProcessBp"));
+    }
+
+    @Test
     void previewReportsSceneEqualWeightAndFiniteStockLimit() {
         var scene = service.actionPreview(USER, "G2_WOOD_T1_ALL");
         @SuppressWarnings("unchecked")
@@ -346,8 +365,8 @@ class HomesteadServiceJobTest {
         rewind(2 * slot().job().perMs() + 1_000L);
         var receipt = (HomesteadService.ServiceReceipt) service.state(USER, 1L).get("serviceDone");
         assertEquals(2, receipt.runs().size());
-        // 两件都占 35 秒，先按 49 级四阶，升至 50 后下一件按五阶。未谈成给半份。
-        long earned = (receipt.runs().get(0).ok() ? 146 : 73) + (receipt.runs().get(1).ok() ? 525 : 262);
+        // 九阶每件实际 102 秒，经验仍以 35 秒为基准。先按 49 级四阶，升至 50 后下一件按五阶。
+        long earned = (receipt.runs().get(0).ok() ? 162 : 81) + (receipt.runs().get(1).ok() ? 525 : 262);
         assertEquals(earned, ((Number) receipt.summary().get("xp")).longValue());
         assertEquals(50, trade.getLevel());
         assertEquals(earned - 1L, trade.getXp());

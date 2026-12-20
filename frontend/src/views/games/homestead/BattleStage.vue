@@ -119,13 +119,14 @@
           <p>{{ skillTitle(detailSkill) }}</p>
         </div>
         <div v-else class="bs-wave-list">
-          <div v-for="{ one, index, info } in visibleWaves" :key="index">
+          <div v-for="{ one, index, info, recovery } in visibleWaves" :key="index">
             <span class="bs-dot" :class="dotClass(index)">{{ index + 1 }}</span>
-            <span v-if="info" class="bs-wave-wild">
-              <strong>{{ nameOf?.(info.code) || one.name }}</strong>
-              <small>{{ info.player }} · {{ info.enemy }}</small>
+            <span class="bs-wave-wild">
+              <strong v-if="info">{{ nameOf?.(info.code) || one.name }}</strong>
+              <span v-else>{{ nameOf?.(one.code) || one.name }}</span>
+              <small v-if="info">{{ info.player }} · {{ info.enemy }}</small>
+              <small v-if="recovery">{{ recovery }}</small>
             </span>
-            <span v-else>{{ nameOf?.(one.code) || one.name }}</span>
             <small v-if="dotClass(index) === 'now'">{{ $t('games.homestead.current') }}</small>
             <small v-else-if="dotClass(index) !== 'todo'">{{
               $t(dotClass(index) === 'won' ? 'games.homestead.arena.win' : 'games.homestead.arena.loss')
@@ -152,7 +153,16 @@
 import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pickDesc, pickName } from '@/utils/games/homestead.js'
-import { EVENT_KIND, frameDuration, waveCasts, waveCount, waveFoes, waveFrames, waveStartBars } from '@/utils/games/homesteadBattle.js'
+import {
+  EVENT_KIND,
+  frameDuration,
+  waveCasts,
+  waveCount,
+  waveFoes,
+  waveFrames,
+  waveRecovery,
+  waveStartBars,
+} from '@/utils/games/homesteadBattle.js'
 import HomesteadCharacter from './HomesteadCharacter.vue'
 import { characterKey } from './characterProfile'
 import CombatCueArt from './CombatCueArt.vue'
@@ -245,14 +255,7 @@ const castLine = computed(() => {
   if (!frame) return t('games.homestead.battle.ready')
   return labelOf(frame)
 })
-const tone = computed(() => {
-  const frame = current.value
-  if (!frame) return ''
-  if (frame.kind === EVENT_KIND.BUFF) return 'buff'
-  if (frame.kind === EVENT_KIND.END) return frame.value > 0 ? 'win' : 'loss'
-  if (frame.kind === EVENT_KIND.HEAL || frame.kind === EVENT_KIND.EAT) return 'heal'
-  return 'hit'
-})
+const tone = computed(() => (current.value ? toneOf(current.value) : ''))
 const detailOpen = ref(false)
 const motionPaused = computed(() => detailOpen.value || (!playing.value && !finished.value))
 const detail = ref('LOG')
@@ -285,7 +288,7 @@ const visibleHistory = computed(() =>
 const visibleWaves = computed(() =>
   waves.value
     .slice(firstRow.value, firstRow.value + rowsPerPage)
-    .map((one, i) => ({ one, index: firstRow.value + i, info: describe(one) })),
+    .map((one, i) => ({ one, index: firstRow.value + i, info: describe(one), recovery: waveRecovery(one, t) })),
 )
 const detailSkill = computed(() => casts.value[detailPage.value - 1])
 const pageCount = computed(() => {
@@ -309,7 +312,7 @@ function closeDetails() {
 }
 
 function toneOf(frame) {
-  if (frame.kind === EVENT_KIND.HEAL || frame.kind === EVENT_KIND.EAT) return 'heal'
+  if ([EVENT_KIND.HEAL, EVENT_KIND.EAT, EVENT_KIND.RESTORE_MP].includes(frame.kind)) return 'heal'
   if (frame.kind === EVENT_KIND.BUFF) return 'buff'
   if (frame.kind === EVENT_KIND.END) return frame.value > 0 ? 'win' : 'loss'
   return 'hit'
@@ -353,6 +356,8 @@ function labelOf(frame) {
           : t('games.homestead.battle.skillMiss', { who, name })
       return t('games.homestead.battle.buff', { who, name })
     }
+    case EVENT_KIND.RESTORE_MP:
+      return t('games.homestead.meal.mana', { who, n: frame.value })
     case EVENT_KIND.HEAL:
       return t('games.homestead.battle.heal', { who, n: frame.value })
     case EVENT_KIND.BUFF:
