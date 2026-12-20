@@ -191,17 +191,17 @@ class HomesteadConstructionTest {
         var report = (com.ihomy.homestead.core.HomesteadCampaign.Report) started.get("battleReport");
         assertNotNull(report, "一轮副本当场结算并回战报");
         assertNull(started.get("serviceJob"), "不再占用工作位");
-        assertEquals(1999990L, player.getCoins(), "入场费开打即扣,通关奖励也随本轮当场到账");
+        assertEquals(2_000_005L, player.getCoins(), "通关退还门票，净得 5 铜板");
         assertTrue(report.won());
         assertEquals(10, report.waves().size(), "满轮十波");
         assertEquals(1, report.waves().stream().filter(w -> w.boss()).count(), "只有第十波是首领");
         assertTrue(report.waves().getLast().boss());
         assertEquals(1L, report.loot().get("HUNT_SHARD_1"));
-        assertEquals(1999990L, player.getCoins());
+        assertEquals(2_000_005L, player.getCoins());
         assertEquals(report, service.challenge(USER, 1L, "HUNT_1", null, 0, null).get("battleReport"),
                 "同一序号重放只回当时的战报");
         assertEquals(10L, player.getTotalBattles());
-        assertEquals(1999990L, player.getCoins());
+        assertEquals(2_000_005L, player.getCoins());
         assertEquals(HomesteadConst.MAX_ITEM_QTY, previousLoot.getQty());
         verify(items).addDungeonLoot(USER, report.loot(), HomesteadConst.MAX_ITEM_QTY);
         verify(rareStats).saveDungeonCounters(eq(USER), anyMap());
@@ -210,7 +210,7 @@ class HomesteadConstructionTest {
         var second = (com.ihomy.homestead.core.HomesteadCampaign.Report)
                 service.challenge(USER, 1L, "HUNT_1", null, 1, null).get("battleReport");
         assertNotEquals(report, second);
-        assertEquals(before - 15 + (second.won() ? 5 : 0), player.getCoins(), "每轮各扣一次入场费");
+        assertEquals(before + (second.won() ? 5 : -15), player.getCoins(), "新一轮通关得 5 铜板，未通关扣 15 铜板");
         assertEquals(10L + second.waves().size(), player.getTotalBattles());
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.challenge(USER, 1L, "HUNT_1", "HUNT_RABBIT", 99, null));
@@ -228,7 +228,7 @@ class HomesteadConstructionTest {
         assertEquals("HUNT_1_DEEP", report.region());
         assertTrue(report.waves().size() >= 1 && report.waves().size() <= 10);
         // 裸装打不穿副本深处是设计如此:更强的小怪血与伤害,免不了中途力竭
-        assertEquals(2000000L - 45 + (report.won() ? 15L : 0L), player.getCoins(), "门票三倍,赢了铜板也三倍");
+        assertEquals(2_000_000L + (report.won() ? 15L : -45L), player.getCoins(), "深处门票和通关净奖励均为三倍");
         assertThrows(com.ihomy.common.BizException.class,
                 () -> service.challenge(USER, 1L, "HUNT_1_DEEP", "HUNT_RABBIT", 99, null), "副本只能整轮打");
     }
