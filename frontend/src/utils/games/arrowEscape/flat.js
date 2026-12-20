@@ -1,3 +1,4 @@
+import { easyLevel } from './rewards'
 import { blocker, randomFromSeed } from './board'
 
 function create(level) {
@@ -6,9 +7,10 @@ function create(level) {
     rows = 15 + size,
     total = cols * rows
   // 轮换密集短线和长折线，关数越高棋盘越大。
-  const style = [0, 0, -1, 1, 0, 1, -1][level % 7]
+  const easy = easyLevel(level)
+  const style = level === 1 ? 0 : easy ? 2 : -2
   const desired = total * (0.112 - style * 0.011)
-  const minDepth = 11 + size
+  const minDepth = easy ? 11 + size : 16 + size
   const random = randomFromSeed(Math.imul(level, 0x9e3779b1) + Math.floor(level / 4294967296))
   const stride = cols + 2,
     steps = [1, stride, -1, -stride]
@@ -40,7 +42,7 @@ function create(level) {
       turns = 0,
       longest = 0,
       depth = 0
-    for (;;) {
+    while (!easy || level === 1 || filled < total * 0.72) {
       let h = 0,
         dir = 0,
         dependency = 0,
@@ -70,7 +72,8 @@ function create(level) {
           }
           if (grid[q] === -2 || grid[q + step] !== -1) continue
         }
-        const s = random() * 3 - counts[d] * 0.29 - (skip ? 1.12 : 0) + (dep ? (free >= 3 ? 2.3 : 0) + dep * 0.075 : 0)
+        const s =
+          random() * 3 - counts[d] * 0.29 - (skip ? 1.12 : 0) + (dep ? (free >= (easy && level > 1 ? 6 : 3) ? 2.3 : 0) + dep * 0.075 : 0)
         if (s > score) {
           score = s
           h = q
@@ -128,16 +131,16 @@ function create(level) {
     }
     const n = pieces.length
     const penalty =
-      Math.abs(filled - total * 0.9) * 0.58 +
+      Math.abs(filled - total * (easy && level > 1 ? 0.74 : 0.9)) * 0.58 +
       Math.abs(n - desired) * 1.6 +
-      Math.abs(free - 4) * 2 +
+      Math.abs(free - (easy && level > 1 ? 7 : 4)) * 2 +
       Math.max(0, short - n * 0.25) +
       Math.max(0, straight - n * 0.24) +
       Math.max(0, n * 2 - turns) * 0.8 +
       (Math.max(...counts) - Math.min(...counts)) +
       Math.max(0, 14 + style * 2 - longest) +
       Math.max(0, minDepth - depth) * 3.2 +
-      Math.max(0, Math.floor(total * 0.087) - n) * 50
+      Math.max(0, Math.floor(total * (easy && level > 1 ? 0.052 : 0.087)) - n) * 50
     return { penalty, board: { cols, rows, pieces } }
   }
   let winner = generate()

@@ -1,3 +1,4 @@
+import { easyLevel } from './rewards'
 import { blocker, randomFromSeed } from './board'
 
 const dirs = [
@@ -101,8 +102,8 @@ function build(geo, level, rand) {
   const pieces = [],
     counts = Array(6).fill(0),
     faceArrows = Array(6).fill(0)
-  const merges = Math.floor(n * (level === 1 ? 0.4375 : 0.4 + 0.048 * rand()))
-  const target = Math.round((n - merges) * (0.078 + 0.085 / Math.sqrt(level)))
+  const merges = Math.floor(n * (level === 1 ? 0.4375 : (easyLevel(level) ? 0.49 : 0.32) + 0.02 * rand()))
+  const target = Math.round((n - merges) * ((easyLevel(level) && level > 1 ? 0.16 : 0.078) + 0.085 / Math.sqrt(level)))
   const options = new Array(lines.length * 3)
   let left = n,
     saved = 0,

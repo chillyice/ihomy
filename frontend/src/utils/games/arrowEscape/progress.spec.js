@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { readLevel, storeLevel } from './progress'
+import { dollCount, nextGoal } from './rewards'
+import { completeLevel, readYarn, readLevel, storeLevel } from './progress'
 import { buildSaveFile, parseSaveFile, applySaveFile } from '../saveFile'
 
 function memory() {
@@ -14,6 +15,20 @@ function memory() {
   }
 }
 describe('箭头出逃的关数', () => {
+  it('旧关号升级、重复结算、跨模式累计与存档迁移', () => {
+    const s = memory()
+    storeLevel(8, 'flat', 6, s)
+    expect(completeLevel(8, 'flat', 6, 25, s)).toEqual({ gained: 25, total: 25, saved: true })
+    expect(completeLevel(8, 'flat', 6, 25, s).gained).toBe(0)
+    expect(completeLevel(8, 'cube', 1, 110, s).total).toBe(135)
+    expect(readYarn(81, s)).toBe(0)
+    const b = memory()
+    applySaveFile(buildSaveFile({ storage: s, memberId: 8 }).file, b, 8)
+    expect(readYarn(8, b)).toBe(135)
+    expect(readLevel(8, 'flat', b)).toBe(7)
+    expect([24, 25, 124, 125, 425].map(dollCount)).toEqual([0, 1, 1, 2, 5])
+    expect(nextGoal(135)).toBe(225)
+  })
   it('成员和模式互不影响，另一窗口的旧进度不会倒退关数', () => {
     const s = memory()
     expect(storeLevel(8, 'flat', 6, s)).toBe(true)

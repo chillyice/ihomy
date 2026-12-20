@@ -1,3 +1,4 @@
+import { comboTune } from '@/views/games/arrowEscape/sounds'
 import { assert, describe, expect, it } from 'vitest'
 import { Flat, Volume } from './index'
 
@@ -63,7 +64,7 @@ function verify(game, board) {
 }
 
 describe('箭头消除 · 关卡生成', () => {
-  it.each([1, 3, 12, 23, 38, 4294967297])('平面第 %i 关路径连续且可全部消除', (level) => {
+  it.each([1, 2, 3, 4, 12, 23, 38, 4294967297])('平面第 %i 关路径连续且可全部消除', (level) => {
     const board = Flat.create(level)
     const stats = verify(Flat, board)
     expect(stats.depth).toBeGreaterThan(1)
@@ -94,6 +95,18 @@ describe('箭头消除 · 关卡生成', () => {
     }
   })
 
+  it('相邻平面关的线条密度有明显起伏', () => {
+    const density = (n) => {
+      const b = Flat.create(n)
+      return b.pieces.flatMap((p) => p.points).length / (b.cols * b.rows)
+    }
+    for (const n of [3, 11, 39]) expect(density(n + 1)).toBeGreaterThan(density(n) + 0.05)
+  })
+  it('连击逐步升调并叠加和声，最高档不会回落', () => {
+    for (let i = 2; i <= 12; i++) expect(comboTune(i)[0][0]).toBeGreaterThan(comboTune(i - 1)[0][0])
+    expect([1, 4, 8, 12].map((i) => comboTune(i).length)).toEqual([2, 3, 4, 5])
+    expect(comboTune(90)).toEqual(comboTune(12))
+  })
   it('仅凭保存的关号即可还原相同的题面', () => {
     for (const game of [Flat, Volume]) {
       const first = game.create(9)

@@ -28,6 +28,7 @@
         <strong>{{ tr('rules.goal') }}</strong>
       </p>
       <ul>
+        <li>{{ tr('yarnRule') }}</li>
         <li v-for="item in ['flat', 'cube', 'zoom', 'keys', 'save']" :key="item">{{ tr('rules.' + item) }}</li>
       </ul>
     </template>
@@ -39,6 +40,15 @@
           <span>{{ tr('level', { n: level }) }}</span>
           <svg viewBox="0 0 66 40" aria-hidden="true"><path :d="wing" /></svg>
         </h2>
+        <div class="ae-stats">
+          <span>{{ tr(easyLevel(level) ? 'easy' : 'hard') }} · {{ remaining }}</span>
+          <strong :key="combo" :class="{ hot: combo >= 12 }" :style="{ '--kick': 1 + intensity(combo) * 0.35 }"
+            >{{ tr('combo') }} ×{{ combo }}</strong
+          >
+          <button type="button" :aria-label="tr('collection') + ' ' + tr('meters', { n: yarn })" @click="album = true">
+            🧶 {{ tr('meters', { n: yarn }) }} ›
+          </button>
+        </div>
         <div class="ae-frame">
           <div class="ae-surface">
             <canvas
@@ -68,7 +78,9 @@
               </button>
             </template>
             <div v-if="victory" class="ae-win" role="status">
-              <strong>{{ tr('cleared') }}</strong>
+              <YarnDoll v-if="won" :kind="won" class="ae-prize" />
+              <strong>{{ won ? tr('won', { name: tr(won) }) : tr('cleared') }}</strong>
+              <small>{{ tr('earned', { n: gained }) }} · {{ tr('best', { n: best }) }}</small>
               <small>{{ tr('next', { n: level + 1 }) }}</small>
             </div>
             <canvas ref="effectsEl" class="ae-effects" aria-hidden="true" />
@@ -87,10 +99,28 @@
         <span class="ae-live" role="status">{{ announcement }}</span>
       </div>
     </div>
+    <el-dialog v-model="album" :title="tr('collection')" class="dialog-sm" append-to-body>
+      <div class="ae-total">
+        <b>🧶 {{ tr('meters', { n: yarn }) }}</b
+        ><span>{{ tr('left', { n: nextGoal(yarn) - yarn }) }} · {{ tr(dolls[count % dolls.length]) }}</span>
+      </div>
+      <el-progress :percentage="100 * (1 - (nextGoal(yarn) - yarn) / (count ? 100 : 25))" :show-text="false" :stroke-width="9" />
+      <div class="ae-dolls">
+        <div v-for="(kind, i) in dolls" :key="kind">
+          <YarnDoll :kind="kind" :class="{ locked: count <= i }" />
+          <b>{{ tr(kind) }}</b>
+          <span>{{ count > i ? '×' + Math.ceil((count - i) / dolls.length) : tr('meters', { n: 25 + i * 100 }) }}</span>
+        </div>
+      </div>
+      <p>{{ tr('yarnRule') }}</p>
+    </el-dialog>
   </GameShell>
 </template>
 
 <script setup>
+import { ref, computed } from 'vue'
+import YarnDoll from './arrowEscape/YarnDoll.vue'
+import { dolls, dollCount, nextGoal, intensity, easyLevel } from '@/utils/games/arrowEscape/rewards'
 import { Aim, Box, FullScreen, Grid, Refresh, Sunny } from '@element-plus/icons-vue'
 import GameShell from '@/components/games/GameShell.vue'
 import seaside from '@/assets/games/arrow-escape/seaside.webp'
@@ -101,6 +131,10 @@ const scenery = { '--ae-wide': 'url("' + seaside + '")', '--ae-tall': 'url("' + 
 const wing = 'M64 12C47 13 21 5 2 3Q6 16 21 17L56 20ZM56 23 16 20Q20 29 31 30L50 31ZM51 34 31 33Q38 41 47 39Z'
 const {
   tr,
+  combo,
+  best,
+  yarn,
+  gained,
   boardEl,
   effectsEl,
   mode,
@@ -126,6 +160,9 @@ const {
   blur,
   keydown,
 } = useArrowEscape()
+const album = ref(false)
+const count = computed(() => dollCount(yarn.value))
+const won = computed(() => (count.value > dollCount(yarn.value - gained.value) ? dolls[(count.value - 1) % dolls.length] : null))
 </script>
 
 <style scoped>
@@ -145,10 +182,77 @@ const {
   -webkit-user-select: none;
 }
 .ae-play {
-  --board-width: min(95cqw, 97cqh);
+  --board-width: min(95cqw, 90cqh);
   width: var(--board-width);
   position: relative;
   margin-bottom: 2.4cqh;
+}
+.ae-stats,
+.ae-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 1.5cqh;
+}
+.ae-stats {
+  color: #14539b;
+  font-weight: 800;
+  font-size: clamp(12px, min(2.4cqh, 3.6cqw), 20px);
+  background: #f3fbffed;
+  border-radius: 22px;
+  padding: 3px 4px 3px 12px;
+  box-shadow: 0 2px #1873bb55;
+}
+.ae-stats button {
+  border: 0;
+  border-radius: 18px;
+  background: #ffe594;
+  color: #743b16;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.22em 0.65em;
+}
+.ae-stats strong {
+  --kick: 1;
+  color: #a33662;
+}
+.ae-stats .hot {
+  color: #c64200;
+  text-shadow: 0 0 7px #ffbd24;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ae-stats strong {
+    animation: ae-pop 0.28s ease-out;
+  }
+}
+@keyframes ae-pop {
+  40% {
+    transform: scale(var(--kick)) rotate(-4deg);
+  }
+}
+.ae-prize {
+  width: min(24%, 18cqh);
+}
+.ae-dolls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 20px 0;
+  text-align: center;
+}
+.ae-dolls div {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.ae-dolls svg {
+  width: 100%;
+  max-width: 96px;
+}
+.locked {
+  filter: grayscale(1);
+  opacity: 0.4;
 }
 .ae-level {
   margin: 0 0 1.7cqh;
@@ -260,7 +364,7 @@ const {
 }
 .ae-reset {
   top: auto;
-  bottom: calc(100% + 1cqh);
+  bottom: 2%;
   right: 1%;
 }
 .ae-win {

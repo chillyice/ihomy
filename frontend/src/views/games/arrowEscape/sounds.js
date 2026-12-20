@@ -1,5 +1,18 @@
 import { gameMuted } from '@/utils/games/gameSound'
 
+export function comboTune(combo) {
+  const notes = [330, 392, 440, 523, 587, 659, 784, 880, 988, 1047, 1175, 1319]
+  const tone = notes[Math.min(combo, notes.length) - 1]
+  const tune = [
+    [tone, 0, 0.16],
+    [tone * 1.5, 0.046, 0.14],
+  ]
+  if (combo >= 4) tune.push([tone / 2, 0, 0.23])
+  if (combo >= 8) tune.push([tone * 1.25, 0.082, 0.18])
+  if (combo >= 12) tune.push([tone * 2, 0.125, 0.22])
+  return tune
+}
+
 // 首次交互后才创建音频上下文，静音与其他小游戏共用开关。
 export function createSounds() {
   let audio
@@ -28,7 +41,7 @@ export function createSounds() {
       [1318, 0.4, 0.5],
     ],
   }
-  const notes = [523.25, 587.33, 659.26, 783.99, 880, 1046.5, 1174.66, 1318.51]
+
   function init() {
     if (gameMuted.value) return
     try {
@@ -38,15 +51,11 @@ export function createSounds() {
       /* 无法创建音频上下文时，保持静音。 */
     }
   }
-  function play(name, i = 0) {
+  function play(name, combo = 1) {
     if (gameMuted.value) return
     init()
     if (!audio) return
-    const tone = notes[i % notes.length]
-    const tune = tunes[name] || [
-      [tone, 0, 0.155],
-      [tone * 1.5, 0.046, 0.138],
-    ]
+    const tune = tunes[name] || comboTune(combo)
     const t = audio.currentTime
     for (const [hz, delay, d] of tune) {
       const o = audio.createOscillator(),

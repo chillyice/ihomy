@@ -5,7 +5,8 @@ import { useUndoHotkey } from '@/composables/useUndoHotkey'
 import { isBlockingOverlayOpen } from '@/composables/useHotkeys'
 import { ElMessage, ElMessageBox } from '@/utils/overlayFeedback'
 import { Flat, Volume, flatScene, cubeScene, colors, limit, star } from '@/utils/games/arrowEscape'
-import { readLevel, storeLevel } from '@/utils/games/arrowEscape/progress'
+import { intensity, dollCount } from '@/utils/games/arrowEscape/rewards'
+import { readLevel, readYarn, completeLevel } from '@/utils/games/arrowEscape/progress'
 import { createSounds } from './sounds'
 
 // Vue 只更新模式、关数和按钮状态，棋盘与动画留在当前组件的画布里。
@@ -23,6 +24,10 @@ export function useArrowEscape() {
     finished = ref(false),
     victory = ref(false),
     announcement = ref('')
+  const combo = ref(0),
+    best = ref(0),
+    yarn = ref(0),
+    gained = ref(0)
   const fx = createSounds()
   let canvas, ctx, fxCanvas, particles, observer, member
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -56,6 +61,7 @@ export function useArrowEscape() {
       board,
       alive: new Set(board.pieces.map((p) => p.id)),
       history: [],
+      best: 0,
       scene: (name === 'flat' ? flatScene : cubeScene)(board, level),
     }
   }
@@ -94,6 +100,7 @@ export function useArrowEscape() {
   function update() {
     modeName.value = mode
     level.value = state.level
+    best.value = state.best
     remaining.value = state.alive.size
     canUndo.value = !!state.history.length && !winning
     finished.value = winning
@@ -106,6 +113,7 @@ export function useArrowEscape() {
   }
   function clear() {
     focus = hintId = hover = drag = null
+    combo.value = gained.value = 0
     animations.clear()
     pointers.clear()
     resetView()
@@ -183,9 +191,14 @@ export function useArrowEscape() {
     ctx.scale(view.k, view.k)
     scene.render(ctx, { motion, flashes, alive: state.alive, hover, focus, hint: hintId, pulse })
     ctx.restore()
+    particles.clearRect(0, 0, w, h)
+    if (!reduced.matches)
+      for (const a of motion.values()) {
+        if (a.kind === 'fly' && a.combo > 1) drawBurst(a, limit((now - a.start) / a.duration))
+      }
     if (winning && now >= win) {
       if (!victory.value) celebrate()
-      if (now > win + (reduced.matches ? 880 : 1360)) {
+      if (now > win + (dollCount(yarn.value) > dollCount(yarn.value - gained.value) ? 3000 : 1900)) {
         select(mode, 'next')
         return
       }
@@ -193,11 +206,30 @@ export function useArrowEscape() {
     }
     if (motion.size || turning || winning || (hintId !== null && !reduced.matches && now < hintUntil)) request()
   }
+  function drawBurst({ origin: [x, y], combo }, t) {
+    const power = intensity(combo)
+    const radius = Math.min(w, h) * (0.045 + power * 0.12) * (1 - (1 - t) ** 3)
+    const count = 5 + Math.round(power * 15)
+    particles.save()
+    particles.translate(x, y)
+    particles.globalAlpha = (1 - t) ** 1.4
+    particles.strokeStyle = combo >= 12 ? '#ff9d00' : '#50cafa'
+    particles.lineWidth = 1 + power * 4
+    particles.beginPath()
+    particles.arc(0, 0, radius * 0.72, 0, Math.PI * 2)
+    particles.stroke()
+    for (let i = 0; i < count; i++) {
+      const angle = (i * Math.PI * 2) / count + t * 0.36
+      const r = radius * (i % 2 ? 1 : 0.73)
+      star(particles, r * Math.cos(angle), r * Math.sin(angle), (3 + power * 8) * (1 - t), i % 3 ? colors[i % colors.length] : '#ffbd12')
+    }
+    particles.restore()
+  }
   function celebrate() {
     victory.value = true
     fx.play('win')
     if (reduced.matches) return
-    confetti = Array.from({ length: 94 }, (_, i) => {
+    confetti = Array.from({ length: 65 + Math.round(intensity(state.best) * 105) }, (_, i) => {
       const side = i % 2 ? 1 : -1
       return {
         x: w * (0.5 + 0.32 * side),
@@ -233,6 +265,7 @@ export function useArrowEscape() {
       now = performance.now()
     hintId = focus = hover = null
     if (hit) {
+      combo.value = 0
       animations.set(id, { kind: 'hit', start: now, duration: reduced.matches ? 350 : 490, other: hit.id, distance: hit.distance })
       fx.play('bump')
       message(tr('blocked'))
@@ -245,12 +278,17 @@ export function useArrowEscape() {
     state.alive.delete(id)
     state.history.push(id)
     const duration = reduced.matches ? 115 : mode === 'cube' ? 420 : Math.min(600, 265 + scene.extent(id) * 10)
-    animations.set(id, { kind: 'fly', duration, start: now })
-    fx.play('pop', state.history.length - 1)
+    combo.value++
+    state.best = Math.max(state.best, combo.value)
+    animations.set(id, { kind: 'fly', duration, start: now, combo: combo.value, origin: center(id) })
+    fx.play('pop', combo.value)
     if (!state.alive.size) {
       winning = true
       win = now + duration
-      if (!storeLevel(member, mode, state.level + 1)) ElMessage.warning(tr('saveError'))
+      const reward = completeLevel(member, mode, state.level, state.board.pieces.length)
+      gained.value = reward.gained
+      yarn.value = reward.saved ? reward.total : yarn.value + reward.gained
+      if (!reward.saved) ElMessage.warning(tr('saveError'))
     }
     update()
     render(now)
@@ -481,6 +519,7 @@ export function useArrowEscape() {
   function resetMember(id) {
     if (!canvas) return
     member = id
+    yarn.value = readYarn(id)
     sessions = {}
     winning = false
     select('flat', 'init')
@@ -510,6 +549,10 @@ export function useArrowEscape() {
     boardEl,
     effectsEl,
     mode: modeName,
+    combo,
+    best,
+    yarn,
+    gained,
     level,
     remaining,
     announcement,
