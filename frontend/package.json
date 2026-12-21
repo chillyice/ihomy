@@ -19,6 +19,7 @@
     "format:check": "prettier --check \"src/**/*.{js,vue,css}\"",
     "app:build": "vite build --mode app",
     "app:sync": "npm run app:build && npx cap sync android",
+    "ios:store:web": "vite build --mode app --config vite.ios-store.config.js",
     "ios:sync": "npm run app:build && npx cap sync ios",
     "ios:open": "npx cap open ios",
     "app:open": "npx cap open android"

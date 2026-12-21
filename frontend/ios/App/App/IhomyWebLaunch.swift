@@ -2,6 +2,7 @@ import Foundation
 import Capacitor
 import UIKit
 
+#if !IHOMY_IOS_STORE
 private final class WebDownload: NSObject, URLSessionDownloadDelegate {
     private let expected: Int
     init(_ size: Int) { expected = size }
@@ -211,6 +212,8 @@ extension IhomyUpdaterPlugin {
         }
     }
 }
+
+#endif
 
 /// 阻止页面通过框架内置的 WebView 插件直接指定任意文件目录。
 @objc(IhomyLockedWebView)

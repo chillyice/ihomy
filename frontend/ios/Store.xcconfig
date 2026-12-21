@@ -1,0 +1,3 @@
+// Only passed to the unsigned Store verification build. Preserve each extension's IHOMY_EXTENSION.
+OTHER_SWIFT_FLAGS = $(inherited) -D IHOMY_IOS_STORE
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) IhomyWebArchive.swift IhomyWebRelease.swift

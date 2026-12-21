@@ -216,6 +216,7 @@ class IhomyWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 // MARK: - 应用内更新
 
+#if !IHOMY_IOS_STORE
 /// 原生安装入口仅供 Android。两端共用签名 Web 资源更新，iOS 实现在 IhomyWebLaunch.swift。
 @objc(IhomyUpdaterPlugin)
 class IhomyUpdaterPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -274,6 +275,8 @@ class IhomyUpdaterPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 }
+
+#endif
 
 // MARK: - 画中画
 

@@ -70,7 +70,7 @@
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
     <CallOverlay v-if="userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
-    <AppUpdateDialog v-if="isNative" />
+    <AppUpdateDialog v-if="isNative && AppUpdateDialog" />
     <!-- 命令面板(Ctrl/⌘+K):独立页与沉浸页不渲染,触屏由组件内 hasPointer 兜底;儿童模式关闭 -->
     <CommandPalette v-if="paletteUsed && !standalone && !immersive && !isChild" />
     <!-- 儿童模式:右下角家长退出入口(需本机密码) -->
@@ -129,7 +129,7 @@ const ScreensaverOverlay = defineAsyncComponent(() => import('@/components/scree
 // 每日首屏早安页:全端共用,懒加载(天气动效与看板取数只在真正展示时才需要)
 const MorningOverlay = defineAsyncComponent(() => import('@/components/morning/MorningOverlay.vue'))
 // 应用内更新弹窗:内部 import Capacitor 插件,必须懒加载且只在壳内渲染
-const AppUpdateDialog = defineAsyncComponent(() => import('@/components/AppUpdateDialog.vue'))
+const AppUpdateDialog = import.meta.env.IHOMY_IOS_STORE ? null : defineAsyncComponent(() => import('@/components/AppUpdateDialog.vue'))
 // 壳内判定(静态读一次,不随运行期变化)
 const isNative = isNativeApp()
 // 本机 nginx 托管的 dist 也能用显式评审链接验收，正式站点仍由后续入口配置开放。
@@ -289,7 +289,7 @@ watch(
       requestAnimationFrame(() => {
         window.__ihomyBootPainted = true
         // 试用新页面时，首屏真正绘制后立即确认启动成功。离线和关闭自动更新也要确认。
-        if (isNative) import('@/native/webUpdate').then((m) => m.webPainted()).catch(() => {})
+        if (!import.meta.env.IHOMY_IOS_STORE && isNative) import('@/native/webUpdate').then((m) => m.webPainted()).catch(() => {})
       }),
     )
   },

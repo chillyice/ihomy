@@ -1,8 +1,12 @@
 <!-- 手机客户端设置(仅壳内可见):按「更新 / 游戏缓存 / 提醒 / 备份与安全 / 设备」分区。
      文案只讲用户能做什么,机制细节留在代码注释里。 -->
 <template>
+  <div v-if="isStore" class="card settings-card">
+    <div class="section-label">{{ $t('appSettings.aboutTitle') }}</div>
+    <div class="opt-meta">{{ $t('appSettings.currentVersion', { version: appVersion }) }}</div>
+  </div>
   <!-- 应用与更新 -->
-  <div class="card settings-card">
+  <div v-else class="card settings-card">
     <div class="section-label">{{ $t('appSettings.section.update') }}</div>
 
     <div class="opt">
@@ -279,6 +283,7 @@ import { haptic, hapticsEnabled, setHapticsEnabled } from '@/utils/haptics'
 const GameCacheSettings = defineAsyncComponent(() => import('./GameCacheSettings.vue'))
 const { t } = useI18n()
 /** 页面资源共用同一更新通道，原生安装包分别检查 APK 和 IPA。 */
+const isStore = import.meta.env.IHOMY_IOS_STORE
 const isAndroid = isAndroidApp()
 const isIOS = isIOSApp()
 
@@ -468,9 +473,10 @@ const widgetNative = () => import('@/native/widgets')
 /** 闲时自动更新(默认开):排期与去重都在原生;设备所有者才真静默,其余人下好给一条通知 */
 const autoUpdate = ref(true)
 const autoUpdateDeviceOwner = ref(false)
-const updaterNative = () => import('@/native/updater')
+const updaterNative = () => (import.meta.env.IHOMY_IOS_STORE ? null : import('@/native/updater'))
 
 async function loadAutoUpdate() {
+  if (import.meta.env.IHOMY_IOS_STORE) return
   try {
     if (isIOS) {
       const m = await import('@/native/iosUpdate')
@@ -487,6 +493,7 @@ async function loadAutoUpdate() {
 }
 
 async function onAutoUpdateChange(v) {
+  if (import.meta.env.IHOMY_IOS_STORE) return
   if (isIOS) {
     try {
       const m = await import('@/native/iosUpdate')
@@ -813,6 +820,7 @@ async function onCheckPage() {
 
 /** 手动检查更新:有新版本会弹出更新弹窗,已是最新/失败给一条轻提示 */
 async function onCheckUpdate() {
+  if (import.meta.env.IHOMY_IOS_STORE) return
   checking.value = true
   try {
     const m = await import('@/native/appUpdate')
@@ -829,11 +837,11 @@ async function onCheckUpdate() {
 onMounted(async () => {
   load()
   loadVersion()
-  import('@/native/webUpdate').then((m) => (webUpdater.value = m)).catch(() => {})
+  if (!import.meta.env.IHOMY_IOS_STORE) import('@/native/webUpdate').then((m) => (webUpdater.value = m)).catch(() => {})
   loadDiagnostics()
   loadUnreadNotify()
   loadDailyWeather()
-  loadAutoUpdate()
+  if (!isStore) loadAutoUpdate()
   loadPhotoBackup()
   await loadBiometric()
   await loadAppLock()

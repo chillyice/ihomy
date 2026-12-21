@@ -18,7 +18,9 @@ const appVersion = (() => {
   }
 })()
 
-export default defineConfig(({ mode }) => {
+export default defineConfig((env) => frontendConfig(env))
+
+export function frontendConfig({ mode }, iosStore = false) {
   // App 构建(--mode app,Copacitor 壳)不挂 PWA:壳内不需要 Service Worker,
   // 且旧 SW 预缓存的 index.html 会顶掉升级后新 APK 的壳(踩坑速查 §7.2 同类问题)
   const isApp = mode === 'app'
@@ -26,10 +28,11 @@ export default defineConfig(({ mode }) => {
   const shellFiles = new Set()
   return {
     define: {
+      'import.meta.env.IHOMY_IOS_STORE': JSON.stringify(iosStore),
       __APP_VERSION__: JSON.stringify(appVersion),
     },
     plugins: [
-      isApp && appGameAssets(appVersion),
+      isApp && appGameAssets(appVersion, iosStore ? 'dist-ios-store-game-assets' : 'dist-game-assets'),
       vue(),
       AutoImport({
         imports: ['vue', 'vue-router', 'pinia'],
@@ -144,6 +147,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      ...(iosStore ? { outDir: 'dist-ios-store' } : {}),
       // 浏览器目标:与 Vite 5 的 modules 下限保持一致(家里仍有 iOS < 16.4 的 iPad),
       // 不接受 Vite 8 默认的 Chrome 111 / Safari 16.4;改动前先在最老 iPad 上实测。
       target: ['chrome87', 'edge88', 'firefox78', 'safari14'],
@@ -208,4 +212,4 @@ export default defineConfig(({ mode }) => {
       },
     },
   }
-})
+}

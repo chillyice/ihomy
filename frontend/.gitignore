@@ -1,6 +1,8 @@
 node_modules
 dist
 dist-game-assets
+dist-ios-store
+dist-ios-store-game-assets
 dist-ssr
 *.local
 .DS_Store

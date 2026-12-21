@@ -36,7 +36,7 @@ export function makeGamePacks(files, emit) {
   return groups
 }
 
-export function appGameAssets(version) {
+export function appGameAssets(version, packDir = 'dist-game-assets') {
   let root, publicDir
   const files = new Map()
   function register(group, path, usage) {
@@ -87,7 +87,7 @@ export function appGameAssets(version) {
           return !['ruffle', 'emulatorjs'].includes(key) && !engines.some((file) => key === pinball + file)
         },
       })
-      const out = join(root, 'dist-game-assets')
+      const out = join(root, packDir)
       mkdirSync(out, { recursive: true })
       const current = new Set()
       const groups = makeGamePacks(files, (digest, buffer) => {

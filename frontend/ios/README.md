@@ -11,6 +11,26 @@ npm run ios:open   # 用 Xcode 打开 ios/App/App.xcodeproj
 
 依赖走 **SPM**(`App/CapApp-SPM/Package.swift`),**没有 CocoaPods / Podfile**。
 
+## 商店版无签名检查
+
+此通道用于验证编译与更新隔离，仍含尚未完成首发评审的模块。不会创建可安装 IPA 或上传 App Store Connect。现有 `npm run ios:sync`、个人 IPA 流程和 Android 继续使用常规 app 构建。
+
+在仓库根执行以下命令。前端依赖需按锁文件安装。
+
+```sh
+python3 scripts/build-ios-store.py --check
+python3 frontend/ios/Tests/store_checks.py
+npm --prefix frontend run ios:store:web
+python3 scripts/build-ios-store.py --check-web
+```
+
+- 商店页面和独立资源分别写入 `frontend/dist-ios-store` 和 `frontend/dist-ios-store-game-assets`。保持 app API 基址，不注册 PWA。打包时检查更新模块未进产物，随后核对通道、VERSION 和脚本。常规 dist 和 dist-game-assets 不参与本通道。
+- 在具备 Xcode 的 Mac 上运行 `python3 scripts/build-ios-store.py --build`。该命令自行构建商店页面，复制到临时工程后执行 Capacitor 同步，以 [Store.xcconfig](Store.xcconfig) 构建模拟器和真机架构 Release，核验三份可执行文件、两个嵌入扩展、版本和原生目录锁。工作副本的 iOS public、配置和 SPM 工程不变。[独立工作流](../../.github/workflows/ios-store-check.yml) 可手动触发或由匹配的 PR 运行，无需签名密钥。
+- 仅商店构建定义 `IHOMY_IOS_STORE`，主程序通过新的 InstanceDescriptor 保持内置目录，忽略其他通道遗留的页面与持久化路径。WebView 目录锁继续生效。禁止把商店前端单独混装到个人版壳中。
+- 设备验证时先在隔离测试环境准备有待切换页面的旧安装，再覆盖安装同标识商店包。冷启动、断网重开、返回前台及打开设置，核对版本始终来自包内，不访问更新清单、个人 IPA 或 Web ZIP，不出现更新按钮。个人版需复测原更新和回滚。无签名构建不能替代签名真机、App Group 和隐私报告验收。
+
+参见[上架计划](../../docs/设计想法/功能/iOS上架与原生体验-开发计划.md)、[数据与权限清单](../../docs/设计想法/功能/iOS数据与权限清单.md)、[账号注销与家庭移交设计](../../docs/设计想法/功能/iOS账号注销与家庭移交设计.md)。
+
 ## 个人 iPhone 试装
 
 [`iOS personal IPA`](../../.github/workflows/ios-ipa.yml) 在包含此工作流的 `codex/ios-ipa` 或 `main` 分支收到 iOS 原生代码、Capacitor 配置、前端依赖清单、打包脚本或工作流变更时自动运行。单改页面或样式无需重打 IPA。工作流进入默认分支后也能在 Actions 页面手动触发。

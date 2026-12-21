@@ -14,19 +14,27 @@ import UIKit
 import WebKit
 import Capacitor
 
+#if IHOMY_IOS_STORE && IHOMY_PERSONAL
+#error("Store and personal signing modes cannot be combined")
+#endif
+
 class MainViewController: CAPBridgeViewController {
 
     override func instanceDescriptor() -> InstanceDescriptor {
         // 仅使用原生层已校验的目录，忽略 WebView 插件中遗留的持久化路径。
         let descriptor = InstanceDescriptor()
+        #if !IHOMY_IOS_STORE
         descriptor.appLocation = IhomyWebLaunch.shared.select(builtIn: descriptor.appLocation)
+        #endif
         return descriptor
     }
 
+    #if !IHOMY_IOS_STORE
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         IhomyWebLaunch.shared.watch(self)
     }
+    #endif
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -60,7 +68,9 @@ class MainViewController: CAPBridgeViewController {
         bridge.registerPluginInstance(IhomyHealthPlugin())
 
         bridge.registerPluginInstance(IhomyWidgetsPlugin())
+        #if !IHOMY_IOS_STORE
         bridge.registerPluginInstance(IhomyUpdaterPlugin())
+        #endif
         bridge.registerPluginInstance(IhomyLockedWebView())
         bridge.registerPluginInstance(IhomyPipPlugin())
 
