@@ -969,7 +969,7 @@ public class HomesteadContent {
                 BattleSkillDef.STAT_WEAKEN, BattleSkillDef.STAT_PIERCE, BattleSkillDef.STAT_LIFESTEAL,
                 BattleSkillDef.STAT_HIT, BattleSkillDef.STAT_DISPEL, BattleSkillDef.STAT_HEAL,
                 BattleSkillDef.STAT_BLIND, BattleSkillDef.STAT_STUN, BattleSkillDef.STAT_SILENCE, BattleSkillDef.STAT_CLEANSE);
-        if (battleMaxLevel < 2 || battleMaxLevel > 99) {
+        if (battleMaxLevel != BattleSkillDef.MAX_LEVEL) {
             throw new IllegalStateException("homestead content 非法:战斗技能 max_level 越界");
         }
         Map<String, Integer> counts = new HashMap<>();
@@ -1057,7 +1057,7 @@ public class HomesteadContent {
         if (def.recoverMs() < 0 || def.recoverMs() > 2000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " cast_turns 越界");
         }
-        if (def.perLevelBp() < 0 || def.perLevelBp() > 5000) {
+        if (def.legacyStepBp() < 0 || def.legacyStepBp() > 5000) {
             throw new IllegalStateException("homestead content 非法:战斗技能 " + def.code() + " per_level_bp 越界");
         }
         if (def.durationMs() < 0 || def.durationMs() > 20000) {

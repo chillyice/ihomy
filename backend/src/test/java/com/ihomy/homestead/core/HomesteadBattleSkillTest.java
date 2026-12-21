@@ -267,9 +267,37 @@ class HomesteadBattleSkillTest {
     void skillLevelScalesDamage() {
         BattleSkillDef strike = CONTENT.battleSkill("COMMON_STRIKE");
         int base = strike.scaledPower(1);
-        int leveled = strike.scaledPower(10);
-        assertTrue(leveled > base * 3 / 2, "10 级应明显高于 1 级: " + base + "->" + leveled);
+        int leveled = strike.scaledPower(150);
+        assertTrue(leveled > base * 3 / 2, "150 级应明显高于 1 级: " + base + "->" + leveled);
         assertTrue(CONTENT.battleXpForNextLevel(1) > 0);
         assertEquals(0, CONTENT.battleXpForNextLevel(CONTENT.battleMaxLevel()));
+    }
+
+    @Test
+    void fineStepsPreservePowerAndEffectCaps() {
+        assertEquals(150, CONTENT.battleMaxLevel());
+        for (var skill : CONTENT.battleSkills()) {
+            long factor = 10000L + 9L * skill.legacyStepBp();
+            assertEquals(skill.powerBp() * factor / 10000, skill.scaledPower(150));
+            for (var effect : skill.effects()) {
+                assertEquals(effect.valueBp() * factor / 10000, skill.scaledEffect(effect, 150));
+            }
+        }
+        var book = HomesteadCombatBook.empty();
+        book.grant(java.util.Map.of("COMMON_STRIKE", 3351), CONTENT);
+        assertEquals(149, book.levelOf("COMMON_STRIKE"));
+        book.grant(java.util.Map.of("COMMON_STRIKE", 1), CONTENT);
+        assertEquals(150, book.levelOf("COMMON_STRIKE"));
+    }
+
+    @Test
+    void migrateOldSkillProgressOnce() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var book = HomesteadCombatBook.read("""
+                {"levels":{"a":10,"b":2},"xp":{"b":2},"learned":["a","b"]}
+                """, mapper);
+        assertEquals(150, book.levelOf("a"));
+        assertEquals(25, book.levelOf("b"));
+        assertEquals(25, HomesteadCombatBook.read(book.write(mapper), mapper).levelOf("b"));
     }
 }

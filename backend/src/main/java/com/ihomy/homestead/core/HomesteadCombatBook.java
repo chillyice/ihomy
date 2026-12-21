@@ -85,7 +85,12 @@ public final class HomesteadCombatBook {
                        @JsonProperty("levels") Map<String, Integer> levels,
                        @JsonProperty("xp") Map<String, Integer> xp,
                        @JsonProperty("learned") List<String> learned,
-                       @JsonProperty("triggers") Map<String, List<Trigger>> triggers) {
+                       @JsonProperty("triggers") Map<String, List<Trigger>> triggers,
+                       @JsonProperty("levelCap") Integer levelCap) {
+        public Data(Map<String,List<String>> slots, Map<String,Integer> levels, Map<String,Integer> xp,
+                    List<String> learned, Map<String,List<Trigger>> triggers) {
+            this(slots, levels, xp, learned, triggers, BattleSkillDef.MAX_LEVEL);
+        }
         public Data(Map<String,List<String>> slots, Map<String,Integer> levels, Map<String,Integer> xp, List<String> learned) {
             this(slots, levels, xp, learned, Map.of());
         }
@@ -140,7 +145,7 @@ public final class HomesteadCombatBook {
             }
             if (data.levels() != null) {
                 data.levels().forEach((code, level) -> {
-                    if (level != null) book.levels.put(code, Math.max(1, level));
+                    if (level != null) book.levels.put(code, Math.clamp(level, 1, BattleSkillDef.MAX_LEVEL));
                 });
             }
             if (data.xp() != null) {
@@ -148,6 +153,7 @@ public final class HomesteadCombatBook {
                     if (value != null) book.xp.put(code, Math.max(0, value));
                 });
             }
+            if (data.levelCap() == null) book.migrateTenLevels();
             if (data.learned() == null) {
                 book.legacy = true;
             } else {
@@ -160,6 +166,20 @@ public final class HomesteadCombatBook {
             return book;
         }
         return book;
+    }
+
+    /** 旧档按已完成等级和本级进度换算，向上取整避免降低已有倍率。 */
+    private void migrateTenLevels() {
+        int[] oldCosts = {3, 5, 8, 12, 16, 21, 27, 34, 42};
+        var codes = new java.util.HashSet<>(levels.keySet());
+        codes.addAll(xp.keySet());
+        for (String code : codes) {
+            int done = Math.min(levelOf(code) - 1, oldCosts.length);
+            double progress = done == oldCosts.length ? done
+                    : done + Math.min(1.0, xpOf(code) / (double) oldCosts[done]);
+            levels.put(code, 1 + (int) Math.ceil(progress * (BattleSkillDef.MAX_LEVEL - 1) / oldCosts.length));
+            xp.remove(code);
+        }
     }
 
     public String write(ObjectMapper mapper) {

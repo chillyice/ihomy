@@ -35,7 +35,7 @@ public record BattleSkillDef(
         @JsonProperty("duration_ms") Integer durationMs,
         @JsonProperty("effects") List<Effect> effects,
         @JsonProperty("req_level") int reqLevel,
-        @JsonProperty("per_level_bp") int perLevelBp,
+        @JsonProperty("per_level_bp") int legacyStepBp,
         @JsonProperty("target") String target,
         @JsonProperty("cast_ms") int castMs,
         @JsonProperty("dot_kind") String dotKind,
@@ -151,15 +151,25 @@ public record BattleSkillDef(
         }
     }
 
-    /** 本场战斗内这条效果的实际命中值:按技能等级成长(1 级不加成) */
-    public int scaledEffect(Effect effect, int level) {
-        int lv = Math.max(1, level);
-        return (int) ((long) effect.valueBp() * (10000L + (long) perLevelBp * (lv - 1)) / 10000);
+    public static final int MAX_LEVEL = 150;
+    public static final int LEGACY_STEPS = 9;
+
+    /** 内容表保留旧十级制的步长，面板返回摊到每一级的基点数。 */
+    public double perLevelBp() {
+        return legacyStepBp * (double) LEGACY_STEPS / (MAX_LEVEL - 1);
     }
 
-    /** 伤害/治疗/回蓝倍率按等级成长 */
+    private int scale(int base, int level) {
+        long steps = Math.clamp(level, 1, MAX_LEVEL) - 1L;
+        long denominator = 10000L * (MAX_LEVEL - 1);
+        return (int) (base * (denominator + legacyStepBp * LEGACY_STEPS * steps) / denominator);
+    }
+
+    public int scaledEffect(Effect effect, int level) {
+        return scale(effect.valueBp(), level);
+    }
+
     public int scaledPower(int level) {
-        int lv = Math.max(1, level);
-        return (int) ((long) powerBp * (10000L + (long) perLevelBp * (lv - 1)) / 10000);
+        return scale(powerBp, level);
     }
 }
