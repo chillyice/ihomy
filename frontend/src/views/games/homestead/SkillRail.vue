@@ -72,12 +72,13 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Aim, ArrowDown, Compass, House } from '@element-plus/icons-vue'
-import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
+import { railGroups, yardPages, journeys } from '@/utils/games/homesteadNavigation.js'
 import { skillArt } from './skillArt.js'
 import { yardPageArt } from './yardPageArt'
 import PlaceArt from './PlaceArt.vue'
 const props = defineProps({
   skillRows: Array,
+  expansions: Object,
   professions: { type: Array, default: () => [] },
   selected: String,
   workingSkill: String,
@@ -108,7 +109,12 @@ const groups = computed(() => {
       entries: pages(yardPages),
     },
     ...railGroups(props.skillRows, props.professions, t),
-  ]
+    {
+      key: 'journeys',
+      name: t('games.homestead.journeys'),
+      entries: pages(journeys).filter((entry) => props.expansions?.[entry.code]?.open),
+    },
+  ].filter((group) => group.entries.length)
 })
 /** 折叠状态按组独立记:默认全展开,点哪组只动哪组 */
 const collapsed = ref(new Set())

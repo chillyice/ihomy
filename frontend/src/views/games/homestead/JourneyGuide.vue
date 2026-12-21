@@ -33,7 +33,10 @@
       <div>
         <span>{{ label(active.done ? 'cleared' : active === current ? 'next' : 'plan') }}</span>
         <strong>{{ label(goal.name) }}</strong>
-        <p>
+        <p v-if="expansions?.[goal.pane]?.open === false">
+          {{ $t('games.homestead.' + (goal.pane === 'RIVER' ? 'workGate' : 'powerGate'), expansions[goal.pane]) }}
+        </p>
+        <p v-else>
           {{
             label(goal.name + 'Hint', {
               gap: goal.gap || 0,
@@ -49,7 +52,7 @@
         <p v-if="goal.subject">{{ goal.subject }} · {{ label('rank', { n: goal.rank }) }}</p>
         <p v-if="goal.need" class="stock">{{ label('stock', { item: itemName(goal.need.item), n: goal.have, target: goal.need.qty }) }}</p>
       </div>
-      <button type="button" class="go" @click="$emit('go', goal)">
+      <button type="button" class="go" :disabled="expansions?.[goal.pane]?.open === false" @click="$emit('go', goal)">
         {{
           running
             ? label('working', { name: actionName })
@@ -60,6 +63,9 @@
         <span aria-hidden="true">→</span>
       </button>
     </div>
+    <p v-if="active.index === 2 && expansions?.WILD && !expansions.WILD.open">
+      {{ $t('games.homestead.tabWild') }} · {{ $t('games.homestead.powerGate', expansions.WILD) }}
+    </p>
     <div class="steps">
       <button type="button" v-for="step in active.goals" :key="step.name" @click="$emit('go', step.direct || step)">
         {{ step.done ? '✓ ' : '' }}{{ label(step.name + 'Go') }}{{ step.optional ? label('optional') : '' }}
@@ -86,6 +92,7 @@ const props = defineProps({
   toolRows: Array,
   buildingRows: Array,
   ferryStarted: Boolean,
+  expansions: Object,
   trailDelivered: Boolean,
   trailWood: Boolean,
   combatSkills: Object,
@@ -168,7 +175,7 @@ const { t: label, locale } = useI18n({
       outfitGo: '穿戴装备',
       sewGo: '缝纫护具',
       river: '在百工渡修一间铺子',
-      riverHint: '任意铺子修到一期。船坞回赠原木，可交手札。',
+      riverHint: '修好乌篷船坞，阿桐会备好首航的木料。',
       riverGo: '百工渡',
       trail: '交付第一章手札',
       trailHint: '交付后开启下章。图样未掉落可再战本章目标。',
@@ -250,7 +257,7 @@ const { t: label, locale } = useI18n({
       outfitGo: 'Equip gear',
       sewGo: 'Sew armor',
       river: 'Rebuild a shop at the ferry',
-      riverHint: 'Repair any shop once. The boatyard gives logs for your trail.',
+      riverHint: 'Repair the boatyard. A-Tong brings timber for the first trip.',
       riverGo: 'Ferry',
       trail: 'Turn in chapter one',
       trailHint: 'Delivery opens the next chapter. Rematch the target for a missed blueprint.',
@@ -278,7 +285,11 @@ const current = computed(() => stages.value.find((step) => !step.done) || stages
 const active = computed(() => stages.value[choice.value] || current.value)
 const continuingMeal = computed(() => props.mealRoute && stages.value[1]?.goals.find((step) => step.optional && !step.done))
 const goal = computed(() => {
-  const step = continuingMeal.value || active.value.goals.find((step) => !step.done && !step.optional) || active.value.goals[0]
+  const step =
+    continuingMeal.value ||
+    active.value.goals.find((step) => !step.done && !step.optional && props.expansions?.[step.pane]?.open !== false) ||
+    active.value.goals.find((step) => !step.done) ||
+    active.value.goals[0]
   return step.next || step
 })
 const illustration = computed(() => {

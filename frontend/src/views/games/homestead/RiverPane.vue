@@ -7,8 +7,19 @@
     <button v-if="failed" class="hs-mini" type="button" @click="load">{{ t('common.retry') }}</button>
     <p v-else-if="!river" class="hs-empty">{{ t('common.loading') }}</p>
     <template v-if="river">
-      <RiverPath :river="river" :inventory="inventory" :item-name="itemName" :busy="pending" @go="follow" @chain="preparePath" />
-      <nav class="tabs" :aria-label="t('games.homestead.tabRiver')">
+      <p v-if="!boatyard.level && !river.voyage.trip">{{ t('games.homestead.flood') }}</p>
+      <p v-else-if="!arrived && !river.voyage.trip">{{ t('games.homestead.castOff') }}</p>
+      <p v-else-if="arrived && nextShop && tab === 'quay'">{{ t('games.homestead.nextShop', { site: local(nextShop) }) }}</p>
+      <RiverPath
+        v-if="!river.voyage.trip || tab !== 'voyage'"
+        :river="river"
+        :inventory="inventory"
+        :item-name="itemName"
+        :busy="pending"
+        @go="follow"
+        @chain="preparePath"
+      />
+      <nav v-if="tabs.length > 1" class="tabs" :aria-label="t('games.homestead.tabRiver')">
         <button v-for="name in tabs" :key="name" type="button" :aria-pressed="tab === name" :disabled="pending" @click="showTab(name)">
           {{ label(name) }}
           <small v-if="name === 'voyage' && river.voyage.trip">{{ river.voyage.trip.step }}/{{ river.voyage.trip.steps }}</small>
@@ -28,11 +39,11 @@
             type="button"
             :class="{ lit: site.level }"
             :aria-pressed="site.skill === place.skill"
-            :disabled="pending"
+            :disabled="pending || !accessible(site)"
             @click="choose(site)"
           >
             <span>{{ local(site) }}</span
-            ><small>{{ site.level }}/4</small>
+            ><small>{{ accessible(site) ? site.level + '/4' : '🔒' }}</small>
           </button>
         </div>
         <div ref="sitePanel" class="site" tabindex="-1">
@@ -47,7 +58,7 @@
             </div>
             <div class="stages">
               <button
-                v-for="step in place.stages"
+                v-for="step in place.stages.slice(0, nextStage)"
                 :key="step.level"
                 type="button"
                 :aria-label="label('stage', { n: step.level })"
@@ -94,7 +105,7 @@
             <button v-if="place.level >= 3" type="button" class="hs-mini" @click="showTab('cargo')">{{ label('cargo') }}</button>
           </div>
         </div>
-        <details ref="fairPanel" :open="river.quay.total === 24" class="fair" tabindex="-1">
+        <details v-if="!nextShop" ref="fairPanel" :open="river.quay.total === 24" class="fair" tabindex="-1">
           <summary>{{ label('fair') }} · {{ label('progress', { n: river.quay.total }) }}</summary>
           <p>{{ fair.claimed ? local(fair, 'message') : river.quay.total < 24 ? label('fairWait') : '' }}</p>
           <RiverCargo :items="fair.reward" :item-name="itemName" @inspect="$emit('inspect', $event)" />
@@ -125,7 +136,14 @@
         :item-name="itemName"
         @act="act"
         @inspect="$emit('inspect', $event)"
-      />
+      >
+        <template #stop>
+          <details :open="river.water.best < 0">
+            <summary>{{ t('games.homestead.lightStop') }}</summary>
+            <RiverWaterway :key="river.day" :board="river.water" :busy="pending" @act="act" />
+          </details>
+        </template>
+      </RiverVoyage>
       <RiverFreight
         v-else-if="tab === 'cargo'"
         ref="freightPanel"
@@ -185,15 +203,6 @@
           </article>
         </div>
       </template>
-      <RiverWaterway
-        v-show="tab === 'water'"
-        :key="river.day"
-        ref="waterPanel"
-        tabindex="-1"
-        :board="river.water"
-        :busy="pending"
-        @act="act"
-      />
     </template>
   </section>
 </template>
@@ -228,7 +237,18 @@ const emit = defineEmits(['chain', 'inspect', 'remember', 'supply'])
 const { t, locale } = useI18n()
 const label = (key, params) => t('games.homestead.river.' + key, params || {})
 const local = (row, key = 'name') => (locale.value.startsWith('en') && row[key + 'En']) || row[key]
-const tabs = ['quay', 'voyage', 'water', 'cargo', 'stamps']
+const boatyard = computed(() => river.value.quay.places[0])
+const arrived = computed(() => river.value.voyage.routes[0].finished > 0)
+const nextShop = computed(() => river.value.quay.places.find((site) => !site.level))
+function accessible(site) {
+  return site.level || (site === nextShop.value && (site === boatyard.value || arrived.value))
+}
+const tabs = computed(() => [
+  'quay',
+  ...(boatyard.value.level || river.value.voyage.trip ? ['voyage'] : []),
+  ...(arrived.value || river.value.collected.length ? ['stamps'] : []),
+  ...(river.value.wharves.some((row) => row.limit) ? ['cargo'] : []),
+])
 const river = ref(null)
 const receipt = ref(null)
 const failed = ref(false)
@@ -239,7 +259,7 @@ const initial = props.initialCargo
   ? { tab: 'cargo', skill: props.initialCargo.split('_')[1], cargo: props.initialCargo }
   : props.initialFocus || {}
 const cargo = ref(initial.cargo || '')
-const tab = ref(tabs.includes(initial.tab) ? initial.tab : 'quay')
+const tab = ref(initial.tab || 'quay')
 const siteCode = ref(initial.skill || 'WOOD')
 const preview = ref(initial.step || 0)
 const route = ref(initial.route || '')
@@ -267,15 +287,22 @@ watch([tab, siteCode, preview, route, crew, order, cargo], () => {
 })
 const place = computed(() => river.value.quay.places.find((row) => row.skill === siteCode.value) || river.value.quay.places[0])
 const fair = computed(() => river.value.quay.fair)
-const stage = computed(() => place.value.stages[preview.value - 1] || place.value.stages[place.value.level] || place.value.stages.at(-1))
+const nextStage = computed(() =>
+  !arrived.value && place.value.skill === 'WOOD' && place.value.level === 1
+    ? 1
+    : Math.min(place.value.level + 1, place.value.stages.length),
+)
+const stage = computed(() => place.value.stages[Math.min(preview.value || nextStage.value, nextStage.value) - 1])
 const ready = computed(() => Object.entries(stage.value.cost).every(([code, qty]) => (props.inventory[code] || 0) >= qty))
 const seals = computed(() =>
-  river.value.stamps.map((seal) => ({
-    ...seal,
-    site: river.value.quay.places.find((row) => row.skill === seal.skill),
-    active: seal.skill === river.value.active,
-    owned: river.value.collected.includes(seal.skill),
-  })),
+  river.value.stamps
+    .filter((seal) => accessible(river.value.quay.places.find((row) => row.skill === seal.skill)))
+    .map((seal) => ({
+      ...seal,
+      site: river.value.quay.places.find((row) => row.skill === seal.skill),
+      active: seal.skill === river.value.active,
+      owned: river.value.collected.includes(seal.skill),
+    })),
 )
 
 function forwardSupply(item, goal) {
@@ -305,17 +332,21 @@ function choose(site) {
 function showTab(name) {
   if (name === tab.value) return
   receipt.value = null
+  if (name === 'quay' && arrived.value && nextShop.value) choose(nextShop.value)
+  if (name === 'cargo' && !river.value.wharves.find((port) => port.skill === siteCode.value)?.limit)
+    choose(river.value.wharves.find((port) => port.limit))
   tab.value = name
 }
 function restoreSite(skill) {
   showTab('quay')
-  choose({ skill })
+  const site = river.value.quay.places.find((row) => row.skill === skill)
+  choose(accessible(site) ? site : arrived.value ? nextShop.value : boatyard.value)
 }
 const sitePanel = ref(null)
 const fairPanel = ref(null)
 const voyagePanel = ref(null)
 const freightPanel = ref(null)
-const waterPanel = ref(null)
+
 const sealPanels = ref([])
 async function follow(plan) {
   if (pending.value) return
@@ -332,8 +363,8 @@ async function follow(plan) {
   } else if (plan.tab === 'cargo') {
     freightPanel.value.choose(plan.site.skill, plan.cargo.item)
     destination = freightPanel.value.$el
-  } else if (plan.tab === 'water') destination = waterPanel.value.$el
-  else destination = sealPanels.value.find((row) => row.dataset.skill === (plan.stamp?.skill || river.value.active)) || sealPanels.value[0]
+  } else
+    destination = sealPanels.value.find((row) => row.dataset.skill === (plan.stamp?.skill || river.value.active)) || sealPanels.value[0]
   await nextTick()
   destination?.focus({ preventScroll: true })
   destination?.scrollIntoView({ block: 'nearest' })
@@ -346,6 +377,10 @@ async function load() {
     const data = await homesteadApi.river()
     if (!river.value && !props.initialCargo && data.voyage.trip) tab.value = 'voyage'
     river.value = data
+    if (!tabs.value.includes(tab.value)) tab.value = 'quay'
+    if (!accessible(place.value)) choose(boatyard.value)
+    if (!initial.skill && !initial.tab && arrived.value && nextShop.value && tab.value === 'quay') choose(nextShop.value)
+    if (!arrived.value && boatyard.value.level && !initial.tab && !props.initialCargo) tab.value = 'voyage'
   } catch {
     failed.value = true
   } finally {
@@ -369,7 +404,11 @@ async function act({ action, target, quantity = 1 }) {
     river.value = response.river
     preview.value = 0
     if (!response.riverReceipt) receipt.value = { message: label('stale'), reward: {} }
-    else if (!action.startsWith('VOY_')) receipt.value = response.riverReceipt
+    else if (action === 'QUAY_RESTORE' && target === 'WOOD' && quantity === 1) {
+      crew.value = 'WOOD'
+      tab.value = 'voyage'
+      receipt.value = response.riverReceipt
+    } else if (!action.startsWith('VOY_')) receipt.value = response.riverReceipt
   } finally {
     sending.value = false
   }
@@ -474,6 +513,10 @@ async function act({ action, target, quantity = 1 }) {
 .street small {
   color: inherit;
   font-weight: 400;
+}
+.street button:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 .street .lit {
   background: #154c44ed;

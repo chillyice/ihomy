@@ -40,7 +40,7 @@ function pastIntro(levels) {
 }
 
 describe('百工渡游玩指引', () => {
-  it('优先给出船坞和具体缺料，其他铺面备齐时也可先结识那里的同行者', () => {
+  it('优先给出船坞和具体缺料，其他铺面备齐也不能跳过船坞', () => {
     const state = riverAt()
     const snapshot = structuredClone(state)
     expect(buildRiverPath(state, { WOOD: 4 })).toMatchObject({
@@ -49,7 +49,7 @@ describe('百工渡游玩指引', () => {
       site: { skill: 'WOOD' },
       missing: { item: 'WOOD', count: 6 },
     })
-    expect(buildRiverPath(state, { STONE: 10 }).site.skill).toBe('STONE')
+    expect(buildRiverPath(state, { STONE: 10 }).site.skill).toBe('WOOD')
     expect(state).toEqual(snapshot)
   })
 
@@ -57,30 +57,26 @@ describe('百工渡游玩指引', () => {
     const state = riverAt([1, 0])
     expect(buildRiverPath(state)).toMatchObject({ action: 'depart', route: { code: 'REEDS' }, missing: { item: 'REEDS', count: 4 } })
     state.voyage.remaining = 0
-    expect(buildRiverPath(state).tab).toBe('water')
+    expect(buildRiverPath(state).action).toBe('rest')
     state.voyage.trip = { step: 2, route: 'REEDS' }
     expect(buildRiverPath(state)).toMatchObject({ action: 'resume', tab: 'voyage', trip: { step: 2 } })
   })
 
-  it('按首枚印记价格给出够用的灯数，重走只算比今日最佳多出的花灯', () => {
+  it('首航赠签后直接指向印记，不再跳转独立灯局', () => {
     const state = riverAt([1, 0])
     state.voyage.routes[0].finished = 1
-    expect(buildRiverPath(state)).toMatchObject({ action: 'light', lights: 2, stamp: { price: 6 } })
-    state.tickets = 3
-    expect(buildRiverPath(state).lights).toBe(1)
-    state.water.best = 1
-    expect(buildRiverPath(state).lights).toBe(3)
+    state.tickets = 6
+    expect(buildRiverPath(state)).toMatchObject({ action: 'unlock', stamp: { skill: 'WOOD' } })
+    state.collected.push('WOOD')
+    expect(buildRiverPath(state)).toMatchObject({ action: 'repair', site: { skill: 'STONE' } })
   })
 
-  it('首枚印记先满足铺面、手记和潮签，再指向对应印记', () => {
-    const state = pastIntro([0, 1])
-    state.collected = []
-    state.tickets = 12
-    expect(buildRiverPath(state)).toMatchObject({ action: 'repair', site: { skill: 'WOOD' } })
-    state.pages = 1
-    expect(buildRiverPath(state)).toMatchObject({ action: 'unlock', stamp: { skill: 'STONE' } })
-    state.tickets = 4
-    expect(buildRiverPath(state).action).toBe('light')
+  it('新航线需先走完前线，达到修缮数后优先推荐首航', () => {
+    const state = pastIntro([1, 0])
+    state.voyage.routes[1].required = 1
+    expect(buildRiverPath(state)).toMatchObject({ action: 'depart', route: { code: 'KILN' } })
+    state.voyage.remaining = 0
+    expect(buildRiverPath(state)).toMatchObject({ action: 'repair', site: { skill: 'STONE' } })
   })
 
   it('今天灯已全亮时优先用有余舱的铺子和库存中的急需品补潮签', () => {
@@ -127,7 +123,7 @@ describe('百工渡游玩指引', () => {
     state.collected.push('STONE')
     const plan = buildRiverPath(state)
     expect(plan.done).toBe(plan.goals.length)
-    expect(plan.tab).toBe('water')
+    expect(plan.tab).toBe('cargo')
     state.water.best = 3
     expect(buildRiverPath(state).tab).toBe('cargo')
     for (const wharf of state.wharves) wharf.sent = wharf.limit

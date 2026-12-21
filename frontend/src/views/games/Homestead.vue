@@ -221,6 +221,7 @@
 
       <div v-else class="hs-grid">
         <SkillRail
+          :expansions="expansions"
           :show-village="!textMode"
           :skill-rows="skillRows"
           :professions="professions?.rows"
@@ -1124,6 +1125,7 @@ const {
   visitRiver,
   visitTrail,
   visitWild,
+  expansions,
   wildRevision,
   campaignResting,
   trailSpeeds,
@@ -1751,6 +1753,7 @@ const journeyData = reactive({
   toolRows,
   buildingRows,
   ferryStarted,
+  expansions,
   trailDelivered,
   trailWood,
   gearInstRows,
@@ -1842,6 +1845,8 @@ function pickText(action) {
   onTextPick(action)
 }
 function navigate(code, keepTrace = false) {
+  const gate = expansions.value[code]
+  if (gate && !gate.open) return ElMessage.info(t('games.homestead.' + (code === 'RIVER' ? 'workGate' : 'powerGate'), gate))
   battleDraft.value = null
   if (!keepTrace) workTrail.value = []
   restoreCraft.value = null

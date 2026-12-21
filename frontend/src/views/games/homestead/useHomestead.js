@@ -4267,6 +4267,7 @@ export function useHomestead(onSettlement) {
     visitWild: (data) => (data ? runOp((key) => homesteadApi.visitWild(data, key)) : homesteadApi.wild()),
     wildRevision: computed(() => state.value?.wildRevision),
     campaignResting,
+    expansions: computed(() => state.value?.expansions || {}),
     trailRevision: computed(() => state.value?.trailRevision),
     trailSupply: computed(() => state.value?.trailSupply),
     trailSpeeds,

@@ -24,7 +24,7 @@ public final class HomesteadVoyage {
 
     /** 承运在原航线中段插入两次靠泊。旧航次没有 ORDER 标记，途中更新也不会改写原来的航段。 */
     private static Route commission(Route route) {
-        int tier = switch (route.code()) { case "REEDS" -> 1; case "KILN" -> 4; default -> 7; };
+        int tier = route.required() < 4 ? 1 : route.required() < 10 ? 4 : 7;
         String food = "P2_FOOD_T" + tier + "_1";
         String drink = "P2_DRINK_T" + tier + "_1";
         var cost = new LinkedHashMap<>(route.cost());
@@ -96,6 +96,8 @@ public final class HomesteadVoyage {
     public static Map<String, Object> view(Context ctx) {
         var result = new LinkedHashMap<String, Object>();
         result.put("limit", DAILY_LIMIT);
+        result.put("stop", atStop(ctx));
+        result.put("rested", ctx.value(TRIP + "REST") > 0);
         result.put("remaining", DAILY_LIMIT - usedToday(ctx));
         result.put("sailed", ctx.value(SAILED));
         result.put("finished", ctx.value(FINISHED));
@@ -184,7 +186,7 @@ public final class HomesteadVoyage {
         int cargo = ctx.value(CARGO);
         var choices = new ArrayList<Choice>();
         List<Copy> names = List.of(scene.steady(), scene.daring(), scene.aided());
-        int risk = weather.risk() - companion.bonus("FISHING") * 5;
+        int risk = ctx.value(TRIP + "REST") == 1 ? 0 : weather.risk() - companion.bonus("FISHING") * 5;
         int loss = Math.max(0, weather.loss() - companion.bonus("RANCH"));
         boolean hosted = companion.bonus("FARM") > ctx.value(TRIP + "HOSTED");
         for (int index = 0; index < names.size(); index++) {
@@ -254,6 +256,10 @@ public final class HomesteadVoyage {
             return sail(ctx, target);
         }
         if (!sailing) throw new IllegalArgumentException("请先选择航线出发");
+        if ("VOY_REST".equals(action) && atStop(ctx) && ctx.value(TRIP + "REST") == 0 && route.code().equals(target)) {
+            ctx.progress().put(TRIP + "REST", 1);
+            return new Change(Map.of(), Map.of(), "驿站歇脚，下一次涉险有船夫护航。", "Rested. The ferryman guards your next risk.");
+        }
         if ("VOY_CHOOSE".equals(action)) return choose(ctx, route, target);
         if ("VOY_LAND".equals(action) && route.code().equals(target)) {
             ctx.progress().put(CLOSED, ASHORE);
@@ -262,12 +268,21 @@ public final class HomesteadVoyage {
         throw new IllegalArgumentException("没有这项行舟操作");
     }
 
+    static boolean atStop(Context ctx) {
+        return ctx.value(STEP) == 2 && ctx.value(CLOSED) == 0 && currentRoute(ctx) != null;
+    }
+
     private static Change sail(Context ctx, String target) {
         String[] parts = target.split(":", -1);
         boolean order = parts.length == 3 && "ORDER".equals(parts[2]);
         if (parts.length != 2 && !order) throw new IllegalArgumentException("请选择航线和同行人");
         Route route = ROUTES.stream().filter(row -> row.code().equals(parts[0])).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("没有这条航线"));
+        if (ctx.value("QUAY_WOOD") < 1) throw new IllegalArgumentException("先修好乌篷船坞");
+        int index = ROUTES.indexOf(route);
+        if (index > 0 && ctx.value(FINISHED + "_" + route.code()) == 0
+                && ctx.value(FINISHED + "_" + ROUTES.get(index - 1).code()) == 0)
+            throw new IllegalArgumentException("请先抵达上一条航线的终点");
         if (order) {
             if (ctx.value(FINISHED + "_" + route.code()) == 0) throw new IllegalArgumentException("先完整走完这条航线再承运");
             route = commission(route);
@@ -303,6 +318,7 @@ public final class HomesteadVoyage {
         boolean missed = roll(ctx, "VOY_RISK", 100) < choice.risk();
         int delta = missed ? -choice.loss() : choice.gain();
         var progress = ctx.progress();
+        if (index == 1 && ctx.value(TRIP + "REST") == 1) progress.put(TRIP + "REST", 2);
         progress.put(TRIP + "PICK_" + step, index);
         progress.put(TRIP + "DELTA_" + step, delta);
         if (index == 2) progress.put(TRIP + "AIDED", 1);
@@ -315,7 +331,8 @@ public final class HomesteadVoyage {
         if (step < trip.steps()) return new Change(choice.cost(), Map.of(), line.text(), line.textEn());
         progress.put(CLOSED, ARRIVED);
         progress.merge(FINISHED, 1, Integer::sum);
-        progress.merge(FINISHED + "_" + route.code(), 1, Integer::sum);
+        if (progress.merge(FINISHED + "_" + route.code(), 1, Integer::sum) == 1)
+            progress.merge("FERRY_TICKETS", 6, Math::addExact);
         if (!missed && progress.putIfAbsent("VOY_PAGE_" + choice.page(), 1) == null) {
             progress.merge("VOY_PAGES", 1, Integer::sum);
             progress.put(TRIP + "PAGE", index + 1);

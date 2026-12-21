@@ -35,14 +35,13 @@ export function railGroups(skills, professions, t) {
 }
 
 /** 院中事务的桌面目录与移动端菜单共用此顺序。 */
+export const journeys = { TRAIL: 'tabTrail', WILD: 'tabWild', RIVER: 'tabRiver' }
+
 export const yardPages = {
   BAG: 'tabBag',
   GEAR: 'tabGear',
   SKILLS: 'battle.tabs.skill',
-  TRAIL: 'tabTrail',
-  WILD: 'tabWild',
   YARD: 'tabYard',
-  RIVER: 'tabRiver',
   QUEST: 'tabQuest',
   WEEKLY: 'tabWeekly',
   APPRENTICE: 'tabApprentice',

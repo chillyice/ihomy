@@ -50,10 +50,13 @@ class HomesteadVoyageTest {
     void firstLaunchAndChoicesArePaidOnceAndCannotSkipOrReplayALeg() {
         var ctx = context(5);
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO"));
+        ctx.progress().clear();
         ctx.stock().put("SMALL_TIMBER", 4L);
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:WOOD"));
         assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "KILN:SOLO"));
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "REEDS:SOLO"));
         assertTrue(ctx.progress().isEmpty());
+        ctx.progress().put("QUAY_WOOD", 1);
         assertEquals(Map.of("SMALL_TIMBER", 4L), act(ctx, "VOY_SAIL", "REEDS:SOLO").cost());
         assertEquals(0L, ctx.count("SMALL_TIMBER"));
         Trip first = trip(ctx);
@@ -104,7 +107,7 @@ class HomesteadVoyageTest {
     }
 
     @Test
-    void allRoutesForkAndAllNineJournalPagesAreObtainableWithoutDuplicateCredit() {
+    void allRoutesForkAndAllEighteenJournalPagesAreObtainableWithoutDuplicateCredit() {
         var ctx = context(91);
         for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
         Set<String> earned = new HashSet<>();
@@ -142,12 +145,34 @@ class HomesteadVoyageTest {
             assertEquals(3, forks.size());
             assertEquals(0, CONTENT.item(route.item()).sellPrice());
         }
-        assertEquals(9, ctx.value("VOY_PAGES"));
+        assertEquals(18, ctx.value("VOY_PAGES"));
         ctx.stock().put("SMALL_TIMBER", 4L);
         act(ctx, "VOY_SAIL", "REEDS:SOLO");
         for (int step = 0; step < 3; step++) act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
         assertEquals("", last(ctx).page());
-        assertEquals(9, ctx.value("VOY_PAGES"));
+        assertEquals(18, ctx.value("VOY_PAGES"));
+    }
+
+    @Test
+    void innIsOncePerTripAndFirstArrivalFundsOneStamp() {
+        var ctx = context(5);
+        ctx.progress().put("QUAY_WOOD", 4);
+        ctx.stock().put("SMALL_TIMBER", 8L);
+        ctx.stock().put("P2_STONE_T4_FIELD_ITEM", 2L);
+        assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_SAIL", "KILN:WOOD"));
+        for (int i = 0; i < 2; i++) {
+            act(ctx, "VOY_SAIL", "REEDS:WOOD");
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_REST", "REEDS"));
+            act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+            assertTrue(HomesteadVoyage.atStop(ctx));
+            act(ctx, "VOY_REST", "REEDS");
+            assertThrows(IllegalArgumentException.class, () -> act(ctx, "VOY_REST", "REEDS"));
+            assertEquals(0, trip(ctx).choices().get(1).risk());
+            act(ctx, "VOY_CHOOSE", trip(ctx).choices().get(1).code());
+            assertTrue(trip(ctx).choices().get(1).risk() > 0);
+            act(ctx, "VOY_CHOOSE", trip(ctx).choices().getFirst().code());
+            assertEquals(6, ctx.value("FERRY_TICKETS"));
+        }
     }
 
     @Test
@@ -177,7 +202,7 @@ class HomesteadVoyageTest {
     }
 
     private static Context context(long user) {
-        return new Context(CONTENT, new HashMap<>(), new HashMap<>(), user, 20000);
+        return new Context(CONTENT, new HashMap<>(Map.of("QUAY_WOOD", 1)), new HashMap<>(), user, 20000);
     }
 
     private static Trip trip(Context ctx) {

@@ -195,6 +195,23 @@ class HomesteadFirstDayTest {
     }
 
     @Test
+    void tripsAreLockedUntilEveryTradeIsReadyAndStayOpenAfterUnlock() {
+        rows.meta().getFirst().setUpgrades("{\"TRAIL_VERSION\":1,\"TRAIL_BOOK_CHAPTER_HUNT_RABBIT\":1,\"WILD_REV\":1,\"WILD_SCOUT_0\":1}");
+        assertThrows(BizException.class, () -> service.trail(USER, FAMILY));
+        assertThrows(BizException.class, () -> service.wild(USER, FAMILY));
+        assertThrows(BizException.class, () -> service.river(USER, FAMILY));
+        rows.skills().forEach(row -> row.setLevel(5));
+        var last = rows.skills().stream().filter(row -> "SMITH".equals(row.getSkillCode())).findFirst().orElseThrow();
+        last.setLevel(4);
+        assertThrows(BizException.class, () -> service.river(USER, FAMILY));
+        last.setLevel(5);
+        var gates = (Map<?, ?>) service.state(USER, FAMILY).get("expansions");
+        assertEquals(true, ((Map<?, ?>) gates.get("RIVER")).get("open"));
+        last.setLevel(1);
+        assertNotNull(service.river(USER, FAMILY));
+    }
+
+    @Test
     void fromEmptySaveToFirstTrailCraft() {
         assertEquals(0, player.getCoins());
         assertTrue(rows.items().isEmpty());
@@ -243,6 +260,10 @@ class HomesteadFirstDayTest {
         assertEquals(1L, player.getTotalWins());
         assertEquals(0, count("BOOK_COMMON_STRIKE"));
 
+        // 补齐游历前置条件，再继续核对库存、图样及战斗结算。
+        var meta = rows.meta().getFirst();
+        var upgrades = (tools.jackson.databind.node.ObjectNode) json.readTree(meta.getUpgrades());
+        meta.setUpgrades(json.writeValueAsString(upgrades.put("OPEN_TRAIL", 1).put("OPEN_RIVER", 1)));
         // 船坞第一期需十二根原木和四根松枝，回赠四根原木，正好可用于交信。
         if (count("SMALL_TIMBER") < 12) work("G2_WOOD_T1_MAIN", (int) Math.ceil((12 - count("SMALL_TIMBER")) / 4.0));
         if (count("PINE_TWIG") < 4) work("G2_WOOD_T1_A", 2);
@@ -259,7 +280,13 @@ class HomesteadFirstDayTest {
         var campaign = (Map<?, ?>) claim.get("campaign");
         assertEquals(List.of("BP_TRAIL_WOOD_A"), ((Map<?, ?>) campaign.get("trailPatterns")).get("HUNT_RABBIT"));
         long timber = count("SMALL_TIMBER");
+        // 修街与交信跨过休息时段。首战后仅余的气血不够再打一轮。
+        var journal = com.ihomy.homestead.core.HomesteadCampaign.read(player.getCombatJournal());
+        journal.vitals = new com.ihomy.homestead.core.HomesteadVitals(journal.vitals.hp(),
+                System.currentTimeMillis() - 3 * 60 * 60_000L, 0L);
+        player.setCombatJournal(journal.write());
         var retry = service.challenge(USER, FAMILY, "HUNT_1", "HUNT_RABBIT", 1L, "NORMAL", 0, null);
+        assertEquals(2L, player.getTotalWins());
         assertTrue(player.getCraftBlueprints().contains("BP_TRAIL_WOOD_A"));
         assertEquals(1L, count("BOOK_COMMON_STRIKE"));
         assertEquals(timber, count("SMALL_TIMBER"));

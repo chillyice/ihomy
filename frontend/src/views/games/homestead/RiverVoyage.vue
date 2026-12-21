@@ -27,7 +27,7 @@
 
       <div class="routes" role="group" :aria-label="t('routes')">
         <button
-          v-for="entry in voyage.routes"
+          v-for="entry in visibleRoutes"
           :key="entry.code"
           type="button"
           :aria-pressed="route.code === entry.code"
@@ -49,6 +49,7 @@
       <section class="paper chart">
         <div class="bill">
           <p>{{ textOf(route, 'desc') }}</p>
+          <strong v-if="!route.finished">{{ $t('games.homestead.firstLand') }}</strong>
           <div class="order" v-if="route.order">
             <label v-if="route.finished"
               ><input type="checkbox" v-model="takeOrder" :disabled="busy" /> {{ t('order', route.order) }}</label
@@ -76,8 +77,8 @@
             <strong>{{ t('crew') }}</strong>
             <select v-model="crewCode" :disabled="busy">
               <option value="SOLO">{{ t('solo') }}</option>
-              <option v-for="member in voyage.crew" :key="member.code" :value="member.code" :disabled="member.level < 1">
-                {{ member.level ? crewName(member.code, member.level) : nameOf(member) + ' · ' + t('locked') }}
+              <option v-for="member in voyage.crew.filter((row) => row.level)" :key="member.code" :value="member.code">
+                {{ crewName(member.code, member.level) }}
               </option>
             </select>
           </label>
@@ -123,6 +124,12 @@
         </div>
       </section>
 
+      <section v-if="voyage.stop && !landing" class="paper">
+        <button type="button" class="hs-mini" :disabled="busy || voyage.rested" @click="act('VOY_REST', trip.route)">
+          {{ $t(voyage.rested ? 'games.homestead.pilot' : 'games.homestead.stopOver') }}
+        </button>
+        <slot name="stop" />
+      </section>
       <div v-if="!landing" class="choices" role="group" :aria-label="t('choices')">
         <article v-for="choice in trip.choices" :key="choice.code" :class="{ chosen: choice === decision }">
           <button type="button" :aria-pressed="choice === decision" :disabled="busy || !affords(choice.cost)" @click="chosen = choice.code">
@@ -187,7 +194,7 @@
 
     <details class="paper journal">
       <summary>{{ t('journal') }} · {{ voyage.pages.filter((row) => row.unlocked).length }} / {{ voyage.pages.length }}</summary>
-      <section v-for="entry in voyage.routes" :key="entry.code">
+      <section v-for="entry in visibleRoutes" :key="entry.code">
         <h4><PlaceArt :code="art[entry.code]" :size="28" />{{ nameOf(entry) }}</h4>
         <div class="pages">
           <article v-for="page in routePages(entry.code)" :key="page.code" :class="{ recorded: page.unlocked }">
@@ -222,7 +229,17 @@ const props = defineProps({
 })
 const emit = defineEmits(['act', 'inspect', 'supply', 'remember', 'quay'])
 const { locale, t } = useI18n({ useScope: 'local', messages })
-const art = { REEDS: 'ZONE_FARM_T9', KILN: 'ZONE_FISHING_T6', STARS: 'ZONE_FISHING_T9' }
+const visibleRoutes = computed(() =>
+  props.voyage.routes.filter((entry, index) => !index || entry.finished || props.voyage.routes[index - 1].finished),
+)
+const art = {
+  LOOM: 'ZONE_RANCH_T1',
+  HERON: 'ZONE_FORAGE_T4',
+  BELL: 'ZONE_FISHING_T7',
+  REEDS: 'ZONE_FARM_T9',
+  KILN: 'ZONE_FISHING_T6',
+  STARS: 'ZONE_FISHING_T9',
+}
 function prepare(item, cost) {
   const focus = { tab: 'voyage', route: route.value.code, crew: crewCode.value, order: ordered.value }
   emit('supply', item, supplyGoal('RIVER', nameOf(route.value), cost, focus))
@@ -247,13 +264,16 @@ const crewName = (code, level) => {
   return level ? t('level', { name, level }) : name
 }
 
-const selectedRoute = ref(routeOf(props.initialRoute)?.code || '')
+const selectedRoute = ref(visibleRoutes.value.find((row) => row.code === props.initialRoute)?.code || '')
 function selectRoute(code) {
-  if (!props.voyage.trip && routeOf(code)) selectedRoute.value = code
+  if (!props.voyage.trip && visibleRoutes.value.some((row) => row.code === code)) selectedRoute.value = code
 }
 defineExpose({ selectRoute })
 const scene = ref(null)
-const crewCode = ref(props.voyage.crew.find((member) => member.code === props.initialCrew && member.level > 0)?.code || 'SOLO')
+const crewCode = ref(
+  props.voyage.crew.find((member) => member.code === props.initialCrew && member.level > 0)?.code ||
+    (props.initialCrew === 'SOLO' ? 'SOLO' : props.voyage.crew.find((member) => member.level)?.code || 'SOLO'),
+)
 const chosen = ref('')
 const landing = ref(false)
 const trip = computed(() => props.voyage.trip)

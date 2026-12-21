@@ -72,6 +72,7 @@ class HomesteadQuestFlowTest {
         var saved = metaRow(currentEpoch());
         var progress = new java.util.LinkedHashMap<String,Integer>();
         progress.put("PARALLEL", 1);
+        progress.put("OPEN_WILD", 1);
         progress.put("WILD_SCOUT_0", 1);
         HomesteadTrail.act(content, progress, "TRAIL_PACK", "WOOD_1", 1);
         HomesteadTrail.act(content, progress, "TRAIL_EQUIP", "WOOD", 1);
@@ -118,7 +119,7 @@ class HomesteadQuestFlowTest {
 
     @Test
     void wildBatchChecksAllInputsBeforeRefiningAndOnlyCountsTheWeeklyWorkOnce() {
-        metaRow(currentEpoch());
+        metaRow(currentEpoch()).setUpgrades("{\"OPEN_WILD\":1}");
         for (String code : List.of("WILD_DROP_0", "P2_WOOD_T1_WORK_ITEM", "P2_WOOD_T1_FIELD_ITEM", "P2_DRINK_T1_1")) {
             var item = new HomesteadItem();
             item.setUserId(USER);
@@ -149,7 +150,7 @@ class HomesteadQuestFlowTest {
     @Test
     void wildMissingIngredientsAndInvalidMapNeverSpendCoinsOrNotes() {
         var saved = metaRow(currentEpoch());
-        saved.setUpgrades("{\"PARALLEL\":1,\"WILD_SCOUT_0\":1}");
+        saved.setUpgrades("{\"PARALLEL\":1,\"OPEN_WILD\":1,\"WILD_SCOUT_0\":1}");
         for (var dto : List.of(new HomesteadWildDTO(0, 0L, "FIGHT", "1", "GALE", "A", true),
                 new HomesteadWildDTO(0, 0L, "FIGHT", "4", "GALE", "A", false),
                 new HomesteadWildDTO(0, 0L, "REFINE", "0", "GALE", "A", false),
@@ -163,7 +164,7 @@ class HomesteadQuestFlowTest {
     @Test
     void workAndBattleOpenOnlyTheEarnedTrailPatternAndNeverSpendTwiceOnReplay() {
         var saved = metaRow(currentEpoch());
-        saved.setUpgrades("{\"PARALLEL\":1,\"QUAY_WOOD\":1}");
+        saved.setUpgrades("{\"PARALLEL\":1,\"OPEN_TRAIL\":1,\"QUAY_WOOD\":1}");
         for (String code : List.of("SMALL_TIMBER", "RABBIT_FUR", "P2_WOOD_T1_FIELD_ITEM", "P2_DRINK_T1_1",
                 "P2_WOOD_T1_WORK_ITEM", "P2_FORAGE_T1_CARE_ITEM")) {
             var item = new HomesteadItem();
@@ -233,7 +234,7 @@ class HomesteadQuestFlowTest {
     @Test
     void restoringAndSailingShareTheLockedInventoryWithoutOverwritingQuestUpgrades() {
         var saved = metaRow(currentEpoch());
-        saved.setUpgrades("{\"PARALLEL\":1}");
+        saved.setUpgrades("{\"PARALLEL\":1,\"OPEN_RIVER\":1}");
         Map.of("SMALL_TIMBER", 12L, "PINE_TWIG", 4L, "P2_WOOD_T1_FIELD_ITEM", 0L).forEach((code, qty) -> {
             var item = new HomesteadItem();
             item.setUserId(USER);

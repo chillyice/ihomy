@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { railGroups, yardPages } from '@/utils/games/homesteadNavigation.js'
+import { railGroups, yardPages, journeys } from '@/utils/games/homesteadNavigation.js'
 
 describe('homestead skill directory', () => {
   it('places skills immediately after gear among the yard pages and keeps the trades and combat attributes in order', () => {
@@ -8,21 +8,8 @@ describe('homestead skill directory', () => {
     const codes = ['VITALITY', 'QI', 'SPIRIT', 'ATTACK', 'MELEE', 'RANGED', 'MAGIC']
     const rows = codes.map((code) => ({ code, icon: '★', level: 0, xp: 3, nextXp: 12 }))
     const groups = railGroups(JSON.parse(readFileSync(file, 'utf8')).skills.reverse(), rows, (key) => key)
-    expect(Object.keys(yardPages)).toEqual([
-      'BAG',
-      'GEAR',
-      'SKILLS',
-      'TRAIL',
-      'WILD',
-      'YARD',
-      'RIVER',
-      'QUEST',
-      'WEEKLY',
-      'APPRENTICE',
-      'SHOP',
-      'CODEX',
-      'CHAIN',
-    ])
+    expect(Object.keys(journeys)).toEqual(['TRAIL', 'WILD', 'RIVER'])
+    expect(Object.keys(yardPages)).toEqual(['BAG', 'GEAR', 'SKILLS', 'YARD', 'QUEST', 'WEEKLY', 'APPRENTICE', 'SHOP', 'CODEX', 'CHAIN'])
     expect(groups.map((g) => g.key)).toEqual(['gather', 'process', 'service', 'combat'])
     expect(groups.map((g) => g.entries.map((s) => s.code))).toEqual([
       ['WOOD', 'FORAGE', 'FISHING', 'STONE', 'RANCH', 'FARM'],

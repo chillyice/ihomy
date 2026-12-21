@@ -25,13 +25,59 @@ final class HomesteadVoyageAtlas {
         }
     }
 
-    static final List<Route> ROUTES = List.of(reeds(), kiln(), stars());
+    static final List<Route> ROUTES = List.of(reeds(),
+            crossing("LOOM", "染溪寻梭", "The Lost Shuttle", 2, 8, "RANCH", 1,
+                    "蓝布挂满树梢，织娘的梭子却随水漂走了。", "Indigo cloth hangs from every tree. The weaver lost her shuttle upstream.",
+                    "染坊", "Dyehouse", "木梭", "shuttle", "布上的水纹织成了下一程的峡谷图。", "Watermarks on the cloth chart the gorge ahead."),
+            kiln(),
+            crossing("HERON", "鹭洲送药", "Heron Island", 7, 11, "FORAGE", 4,
+                    "白鹭衔走了药包，岛上还有人在等药。", "A heron carried off the medicine. A patient on the island is waiting.",
+                    "药庐", "Infirmary", "药包", "medicine pouch", "病人醒来，画出通往外海的星图。", "The patient wakes and sketches a chart of the outer sea."),
+            stars(),
+            crossing("BELL", "沉钟归港", "The Sunken Bell", 16, 16, "FISHING", 7,
+                    "雾封归港的水道，老船工说沉在海外的铜钟能为百船指路。", "Fog seals the harbour. The old pilot wants the sunken bell to guide the fleet home.",
+                    "灯塔", "Lighthouse", "铜钟", "bell", "钟响三声，六家铺子的灯一盏接一盏亮了。", "Three peals bring all six shops to life."));
+
+    private static Route crossing(String code, String zh, String en, int need, int capacity, String family, int tier,
+                                  String story, String storyEn, String port, String portEn, String relic, String relicEn,
+                                  String ending, String endingEn) {
+        String supply = "P2_" + family + "_T" + tier + "_FIELD_ITEM";
+        var safe = new Copy("沿岸慢行", "Hug the shore");
+        var risk = new Copy("抢过急弯", "Shoot the rapids");
+        var help = new Copy("备物请船工引路", "Provision a pilot");
+        var forks = List.of(new Copy("浅滩苇痕", "Reed tracks"), new Copy("回流深潭", "Whirlpool"), new Copy("渡夫旧舍", "Pilot’s hut"));
+        var clues = List.of(new Copy("芦叶倒向水底，篙尖碰到了什么。", "Bent reeds lead down to something solid."),
+                new Copy("漩涡里闪过一道亮光，船正在打转。", "A glint in the eddy. The boat starts to spin."),
+                new Copy("老船工指着屋后的旧网，网里缠着东西。", "The pilot points to a tangle in his old nets."));
+        var find = List.of(new Copy("下篙探取", "Probe with a pole"), new Copy("潜水打捞", "Dive for it"), new Copy("借网合捞", "Haul together"));
+        var legs = new java.util.ArrayList<Scene>();
+        var pages = new java.util.ArrayList<Page>();
+        for (int i = 0; i < forks.size(); i++) {
+            legs.add(new Scene(forks.get(i), clues.get(i), find.get(0), find.get(1), find.get(2), supply));
+            pages.add(new Page(code + "_" + i, new Copy(zh + " · " + forks.get(i).zh(), en + " · " + forks.get(i).en()),
+                    new Copy(find.get(i).zh() + "，终于找回了" + relic + "。" + ending, "Recovered the " + relicEn + ". " + endingEn)));
+        }
+        var downstream = new java.util.ArrayList<Scene>();
+        if (tier >= 4) downstream.add(new Scene(new Copy("断缆", "Snapped line"),
+                new Copy("拖缆断了，水势把船推向暗礁。", "A line snaps. The boat drifts toward a reef."),
+                new Copy("抛锚重结", "Anchor and retie"), new Copy("借风脱险", "Ride a gust"), new Copy("换上新缆", "Rig a spare line"), supply));
+        if (tier >= 7) downstream.add(new Scene(new Copy("雾中辨声", "Blind passage"),
+                new Copy("钟声从两面石壁传来，哪边才是港口？", "The cliffs echo on both sides. Where is the harbour?"),
+                new Copy("等雾散", "Wait for dawn"), new Copy("循低音驶入", "Follow the lower note"), help, supply));
+        downstream.add(new Scene(new Copy(port, portEn), new Copy("岸上有人招手，如何把" + relic + "送上岸？",
+                "Someone waves. How will you land the " + relicEn + "?"),
+                new Copy("靠岸交还", "Hand it over"), new Copy("飞索送抵", "Use a flying line"), new Copy("搭浮桥相送", "Build a pontoon"), supply));
+        return new Route(code, new Copy(zh, en), new Copy(story, storyEn), need, capacity,
+                "P2_" + family + "_T" + tier + "_WORK_ITEM", Map.of(supply, (long) tier),
+                Map.of("P2_DRINK_T" + tier + "_2", (long) tier + 1),
+                new Scene(new Copy(zh, en), new Copy(story, storyEn), safe, risk, help, supply), legs, downstream, pages);
+    }
 
     private static Route reeds() {
         return new Route("REEDS", new Copy("芦湾拾灯", "Lanterns in the Reeds"),
                 new Copy("上游放了百盏河灯，只回来九十九盏。帮掌灯人找找最后那一点光。",
                         "A hundred lanterns went upstream. Only ninety-nine returned. Find the last light."),
-                0, 7, "P2_WOOD_T1_WORK_ITEM", Map.of("SMALL_TIMBER", 4L), Map.of("P2_DRINK_T1_2", 2L),
+                1, 7, "P2_WOOD_T1_WORK_ITEM", Map.of("SMALL_TIMBER", 4L), Map.of("P2_DRINK_T1_2", 2L),
                 new Scene(new Copy("两道浮光", "Two trails of light"),
                         new Copy("一串烛泪漂向芦丛。远处有尾红鲤，背上也驮着一团光。桥头的孩子拼命招手。",
                                 "Wax beads drift into the reeds. A carp carries a glow on its back. A child waves from the bridge."),

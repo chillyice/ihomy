@@ -76,7 +76,10 @@ public final class HomesteadRiver {
         if (action.startsWith("QUAY_")) change = HomesteadRiverside.act(attempt, action, target, quantity);
         else if (action.startsWith("VOY_")) change = HomesteadVoyage.act(attempt, action, target, quantity);
         else change = switch (action) {
-            case "WATER_SOLVE" -> HomesteadWaterway.act(attempt, action, target, quantity);
+            case "WATER_SOLVE" -> {
+                if (!HomesteadVoyage.atStop(attempt)) throw new IllegalArgumentException("请在行舟第二段引灯过闸");
+                yield HomesteadWaterway.act(attempt, action, target, quantity);
+            }
             case "FERRY_SEND" -> ship(attempt, target, quantity);
             case "FERRY_BUY" -> purchase(attempt, target, quantity);
             case "FERRY_STAMP" -> stamp(attempt, target, quantity);
@@ -147,7 +150,8 @@ public final class HomesteadRiver {
         int index = FAMILIES.indexOf(skill);
         if (index < 0 || quantity != 1) throw new IllegalArgumentException("请选择一枚印记");
         Stamp stamp = STAMPS.get(index);
-        if (ctx.value("QUAY_" + skill) < 1 || ctx.value("VOY_PAGES") < stamp.pages())
+        if ((ctx.value("VOY_FINISHED_REEDS") == 0 && ctx.value("FERRY_STAMP_" + skill) == 0)
+                || ctx.value("QUAY_" + skill) < 1 || ctx.value("VOY_PAGES") < stamp.pages())
             throw new IllegalArgumentException("先修缮对应铺子并收集足够手记");
         String owned = "FERRY_STAMP_" + skill;
         if (ctx.value(owned) == 0) {

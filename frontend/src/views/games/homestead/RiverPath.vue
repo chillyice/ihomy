@@ -79,18 +79,17 @@ function milestone({ id, route }) {
 }
 
 const title = computed(() => {
-  const { action, site, route, stamp, trip, cargo, lights } = plan.value
+  const { action, site, route, stamp, trip, cargo } = plan.value
   if (action === 'repair') return trailText('titles.repair', { site: name(site), level: site.level + 1 })
   if (action === 'depart') return trailText('titles.depart', { route: name(route) })
   if (action === 'resume') return trailText('titles.resume', { route: name(route), step: trip.step, steps: trip.steps })
-  if (action === 'light') return trailText('titles.light', { n: lights })
   if (action === 'ship') return trailText('titles.ship', { item: props.itemName(cargo.item), size: cargo.size })
   if (action === 'unlock') return trailText('titles.unlock', { price: stamp.price, stamp: name(stamp) })
   return trailText('titles.' + action)
 })
 const why = computed(() => {
   const { action, goal, site, stamp, route, cargo } = plan.value
-  const { quay, voyage, water, tickets } = props.river
+  const { quay, voyage, tickets } = props.river
   if (action === 'repair') {
     if (stamp) return trailText('why.meetStamp', { stamp: name(stamp) })
     if (route) return trailText('why.explore', { n: route.required - quay.total, route: name(route) })
@@ -98,16 +97,13 @@ const why = computed(() => {
       const resident = name({ name: site.resident, nameEn: site.residentEn })
       return trailText('why.meet', { resident, route: name(voyage.routes[0]) })
     }
+    if (!site.level) return trailText('why.street', { resident: name({ name: site.resident, nameEn: site.residentEn }) })
     if (goal.id === 'port') return trailText('why.port', { n: site.level })
     return trailText('why.fair', { n: quay.places.reduce((sum, row) => sum + row.stages.length - row.level, 0) })
   }
   if (action === 'unlock') {
     const benefit = label(stamp.kind) + ' · ' + label(stamp.effect) + ' +' + stamp.bp / 100 + '%'
     return trailText('why.unlock', { benefit })
-  }
-  if (action === 'light' && stamp) {
-    if (water.best >= 0) return trailText('why.relight', { stamp: name(stamp), n: stamp.price - tickets })
-    return trailText('why.firstLight', { stamp: name(stamp), price: stamp.price, n: 3 + plan.value.lights * 2 })
   }
   if (action === 'ship') {
     if (stamp) return trailText('why.shipStamp', { stamp: name(stamp), n: cargo.price, left: stamp.price - tickets })

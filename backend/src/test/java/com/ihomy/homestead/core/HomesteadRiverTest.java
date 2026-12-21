@@ -76,6 +76,7 @@ class HomesteadRiverTest {
 
     @Test
     void stampsRequireBothStoriesAndJournalPagesAndOnlyOneApplies() {
+        progress.put("VOY_FINISHED_REEDS", 1);
         progress.put("FERRY_TICKETS", 24);
         assertThrows(IllegalArgumentException.class, () -> act(0, "FERRY_STAMP", "WOOD"));
         progress.put("QUAY_WOOD", 2);

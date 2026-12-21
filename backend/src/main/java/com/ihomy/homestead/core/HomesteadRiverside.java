@@ -52,6 +52,14 @@ public final class HomesteadRiverside {
         Place place = PLACES.stream().filter(row -> row.skill().equals(target)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("河街没有这间铺子"));
         int current = level(ctx, place);
+        if (current == 1 && "WOOD".equals(target) && ctx.value("VOY_FINISHED_REEDS") == 0)
+            throw new IllegalArgumentException("先走完芦湾拾灯，带回修街的消息");
+        if (current == 0) {
+            Place next = PLACES.stream().filter(row -> level(ctx, row) == 0).findFirst().orElseThrow();
+            if (next != place) throw new IllegalArgumentException("请先修好" + next.name());
+            if (!"WOOD".equals(target) && ctx.value("VOY_FINISHED_REEDS") == 0)
+                throw new IllegalArgumentException("先走完芦湾拾灯，带回修街的消息");
+        }
         if (current == place.stages().size() || quantity != current + 1) {
             throw new IllegalArgumentException("修缮进度已变，请查看下一道工序");
         }

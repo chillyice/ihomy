@@ -16,9 +16,10 @@ class HomesteadRiversideTest {
     private static final HomesteadContent CONTENT = new HomesteadContent();
 
     @Test
-    void everyFirstRepairCanLaunchABoatWithOnlyThatSkillsStartingMaterials() {
+    void eachShopOpensInOrderWithOnlyThatSkillsStartingMaterials() {
         assertEquals(List.of("WOOD", "STONE", "RANCH", "FORAGE", "FISHING", "FARM"),
                 HomesteadRiverside.places().stream().map(Place::skill).toList());
+        var progress = new HashMap<String, Integer>();
         for (var place : HomesteadRiverside.places()) {
             var cost = place.stages().getFirst().cost();
             cost.forEach((code, qty) -> {
@@ -27,8 +28,12 @@ class HomesteadRiversideTest {
                 assertEquals(1, material.tier());
                 assertTrue(qty > 0 && qty <= 12);
             });
-            var ctx = new Context(CONTENT, new HashMap<>(), cost, 73L, 20000);
-            var change = HomesteadRiver.act(ctx, 0, ctx.day(), "QUAY_RESTORE", place.skill(), 1);
+            var ctx = new Context(CONTENT, progress, cost, 73L, 20000);
+            if ("STONE".equals(place.skill())) {
+                assertThrows(IllegalArgumentException.class, () -> HomesteadRiver.act(ctx, 1, ctx.day(), "QUAY_RESTORE", "STONE", 1));
+                progress.put("VOY_FINISHED_REEDS", 1);
+            }
+            var change = HomesteadRiver.act(ctx, HomesteadRiver.revision(progress), ctx.day(), "QUAY_RESTORE", place.skill(), 1);
             assertEquals(4L, change.reward().get("SMALL_TIMBER"));
             assertEquals(1L, change.reward().get("P2_" + place.skill() + "_T1_FIELD_ITEM"));
             assertEquals(1, ctx.value("QUAY_" + place.skill()));
@@ -37,7 +42,7 @@ class HomesteadRiversideTest {
 
     @Test
     void allStagesMatchTheirBilingualPreviewsAndTheFairCanOnlyBeClaimedOnce() {
-        Map<String, Integer> progress = new HashMap<>(Map.of("SPAWN", 3, "VOY_PAGES", 2));
+        Map<String, Integer> progress = new HashMap<>(Map.of("SPAWN", 3, "VOY_PAGES", 2, "VOY_FINISHED_REEDS", 1));
         int revision = 0;
         for (var place : HomesteadRiverside.places()) {
             assertEquals(4, place.stages().size());

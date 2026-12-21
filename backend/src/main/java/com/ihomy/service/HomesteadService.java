@@ -1049,7 +1049,35 @@ public class HomesteadService {
 
     @Transactional
     public Map<String, Object> wild(Long userId, Long familyId) {
-        return wildView(load(userId, familyId));
+        return wildView(expansionProfile(userId, familyId, "WILD"));
+    }
+
+    private Profile expansionProfile(Long userId, Long familyId, String code) {
+        var profile = load(userId, familyId);
+        int power = HomesteadBonus.powerOf(content, wornList(profile), crownedSets(profile));
+        if (!expansions(profile, power).get(code).get("open").equals(true))
+            throw new BizException(ResultCode.BAD_REQUEST, "尚未达到游历条件");
+        return profile;
+    }
+
+    private Map<String, Map<String, Object>> expansions(Profile profile, int power) {
+        int lowest = content.skills().stream().filter(def -> "gather".equals(def.group()) || "process".equals(def.group()))
+                .mapToInt(def -> skillOf(profile, def.code()).getLevel()).min().orElse(0);
+        var progress = profile.upgrades;
+        // 日常采集、战斗和探险也会推进手札或探路版本，不能据此判定已进入玩法。
+        boolean trail = HomesteadTrailBook.delivered(progress) > 0 || progress.keySet().stream().anyMatch(key ->
+                key.startsWith("TRAIL_LEFT_") || key.startsWith("TRAIL_SPENT_") || key.startsWith("TRAIL_CAMP_")
+                        || key.startsWith("TRAIL_RANK_"));
+        boolean wild = progress.keySet().stream().anyMatch(key -> key.startsWith("WILD_")
+                && !key.startsWith("WILD_SCOUT_") && !"WILD_REV".equals(key));
+        return Map.of("TRAIL", gate(progress, "TRAIL", power, 30, trail),
+                "WILD", gate(progress, "WILD", power, 150, wild),
+                "RIVER", gate(progress, "RIVER", lowest, 5, HomesteadRiver.revision(progress) > 0));
+    }
+
+    private Map<String, Object> gate(Map<String, Integer> progress, String code, int value, int need, boolean started) {
+        return Map.of("open", started || value >= need || progress.containsKey("OPEN_" + code),
+                "value", value, "need", need);
     }
 
     private Set<String> wildGear(Profile profile) {
@@ -1087,7 +1115,7 @@ public class HomesteadService {
 
     @Transactional
     public Map<String, Object> visitWild(Long userId, Long familyId, HomesteadWildDTO dto, String opId) {
-        var profile = load(userId, familyId);
+        var profile = expansionProfile(userId, familyId, "WILD");
         boolean current = dto.version() == HomesteadWild.version(profile.upgrades);
         var settle = advance(profile, familyId);
         HomesteadCampaign.Report report = null;
@@ -1274,13 +1302,13 @@ public class HomesteadService {
 
     @Transactional
     public Map<String, Object> trail(Long userId, Long familyId) {
-        var profile = load(userId, familyId);
+        var profile = expansionProfile(userId, familyId, "TRAIL");
         return HomesteadTrail.view(content, profile.upgrades, trailGear(profile));
     }
 
     @Transactional
     public Map<String, Object> visitTrail(Long userId, Long familyId, HomesteadTrailDTO dto, String opId) {
-        var profile = load(userId, familyId);
+        var profile = expansionProfile(userId, familyId, "TRAIL");
         // 对照加锁时的版本。当前请求补结的工作不应使它自己的交付失效。
         boolean current = dto.version() == HomesteadTrail.version(profile.upgrades);
         var settle = advance(profile, familyId);
@@ -1335,7 +1363,7 @@ public class HomesteadService {
 
     @Transactional
     public Map<String, Object> river(Long userId, Long familyId) {
-        return HomesteadRiver.view(riverContext(load(userId, familyId)));
+        return HomesteadRiver.view(riverContext(expansionProfile(userId, familyId, "RIVER")));
     }
 
     private HomesteadRiver.Context riverContext(Profile profile) {
@@ -1345,7 +1373,7 @@ public class HomesteadService {
 
     @Transactional
     public Map<String, Object> visitRiver(Long userId, Long familyId, HomesteadRiverDTO dto, String opId) {
-        Profile profile = load(userId, familyId);
+        Profile profile = expansionProfile(userId, familyId, "RIVER");
         var settle = advance(profile, familyId);
         var context = riverContext(profile);
         HomesteadRiver.Change receipt = null;
@@ -10386,6 +10414,18 @@ public class HomesteadService {
         out.put("gear", gear);
         out.put("wear", wear);
         out.put("power", power);
+        var gates = expansions(profile, power);
+        out.put("expansions", gates);
+        // 达标后换装不收回入口。只有初次达标需要写回。
+        boolean unlocked = false;
+        for (var entry : gates.entrySet()) {
+            if (Boolean.TRUE.equals(entry.getValue().get("open"))
+                    && profile.upgrades.putIfAbsent("OPEN_" + entry.getKey(), 1) == null) unlocked = true;
+        }
+        if (unlocked) {
+            profile.questMeta.setUpgrades(objectMapper.writeValueAsString(profile.upgrades));
+            questMetaMapper.updateById(profile.questMeta);
+        }
         out.put("stats", HomesteadBonus.statsOf(content, worn, crownedSets(profile)));
         AttackType weapon = equippedWeapon(profile);
         out.put("activeHand", activeHand(profile));
