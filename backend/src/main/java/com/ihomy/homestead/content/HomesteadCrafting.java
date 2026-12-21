@@ -317,7 +317,7 @@ public final class HomesteadCrafting {
         String type = merge ? MERGE : CRAFT;
         var base = baseCost(workshop, tier);
         var materials = new ArrayList<ActionDef.ItemAmount>();
-        if (merge) materials.add(ActionDef.ItemAmount.of(materialAt(tier, line.joinLine(), line.skill()), 2));
+        if (merge) materials.add(ActionDef.ItemAmount.of(materialAt(tier, line.joinLine(), line.skill()), 2L * tier * tier));
         else materials.addAll(base.materials());
         materials.add(ActionDef.ItemAmount.of(special, 1));
         var cost = new EquipmentDef.EquipmentStep(base.coins(), materials);
@@ -357,7 +357,7 @@ public final class HomesteadCrafting {
         };
         String second = materialAt(tier, workshop.equals("SEWING") ? "E" : "F", null);
         return new EquipmentDef.EquipmentStep(15L * tier * tier,
-                List.of(ActionDef.ItemAmount.of(first, 3), ActionDef.ItemAmount.of(second, 2)));
+                List.of(ActionDef.ItemAmount.of(first, 3L * tier * tier), ActionDef.ItemAmount.of(second, 2L * tier * tier)));
     }
 
     private String materialAt(int tier, String line, String skill) {

@@ -40,8 +40,9 @@ public final class HomesteadVoyage {
         String food = "P2_FOOD_T" + tier + "_1";
         String drink = "P2_DRINK_T" + tier + "_1";
         var cost = new LinkedHashMap<>(supply);
-        cost.put(food, 2L);
-        cost.put(drink, 1L);
+        long meals = (long) tier * tier;
+        cost.put(food, 2 * meals);
+        cost.put(drink, meals);
         return cost;
     }
 

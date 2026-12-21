@@ -27,7 +27,15 @@
           "materials": [
             {
               "item": "PINE_TWIG",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "SMALL_TIMBER",
+              "qty": 1500
+            },
+            {
+              "item": "P2_WOOD_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -36,11 +44,19 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "M2_WOOD_T2_MAIN",
+              "qty": 3000
+            },
+            {
+              "item": "P2_WOOD_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -49,11 +65,19 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "BAMBOO",
+              "qty": 6000
+            },
+            {
+              "item": "P2_WOOD_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -62,15 +86,23 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "PINE_TWIG",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "CAMPHOR_WOOD",
+              "qty": 12000
+            },
+            {
+              "item": "P2_WOOD_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -79,15 +111,23 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "DRY_WOOD",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "REDWOOD",
+              "qty": 24000
+            },
+            {
+              "item": "P2_WOOD_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -96,15 +136,23 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "DRY_WOOD",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "FIR",
+              "qty": 48000
+            },
+            {
+              "item": "P2_WOOD_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -113,19 +161,27 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "PINE_LOG",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "M2_WOOD_T7_MAIN",
+              "qty": 96000
+            },
+            {
+              "item": "P2_WOOD_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -134,19 +190,27 @@
           "materials": [
             {
               "item": "REDWOOD",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "BLACK_EBONY",
+              "qty": 144000
+            },
+            {
+              "item": "P2_WOOD_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -155,19 +219,27 @@
           "materials": [
             {
               "item": "SUNKEN_WOOD",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "REDWOOD",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "IRON_BIRCH",
+              "qty": 192000
+            },
+            {
+              "item": "P2_WOOD_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -176,19 +248,27 @@
           "materials": [
             {
               "item": "AGARWOOD",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "SUNKEN_WOOD",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "IRON_BIRCH",
+              "qty": 240000
+            },
+            {
+              "item": "P2_WOOD_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -221,7 +301,11 @@
           "materials": [
             {
               "item": "WILD_BERRY",
-              "qty": 40
+              "qty": 1580
+            },
+            {
+              "item": "P2_FORAGE_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -230,11 +314,19 @@
           "materials": [
             {
               "item": "MINT",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "M2_FORAGE_T2_MAIN",
+              "qty": 3000
+            },
+            {
+              "item": "P2_FORAGE_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -243,11 +335,19 @@
           "materials": [
             {
               "item": "MINT",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "M2_FORAGE_T3_MAIN",
+              "qty": 6000
+            },
+            {
+              "item": "P2_FORAGE_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -256,15 +356,23 @@
           "materials": [
             {
               "item": "MUSHROOM",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "WILD_BERRY",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "WILD_HONEY",
+              "qty": 12000
+            },
+            {
+              "item": "P2_FORAGE_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -273,15 +381,23 @@
           "materials": [
             {
               "item": "MUSHROOM",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "MINT",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "GINSENG",
+              "qty": 24000
+            },
+            {
+              "item": "P2_FORAGE_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -290,15 +406,23 @@
           "materials": [
             {
               "item": "MUSHROOM",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "MINT",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "DENDROBIUM",
+              "qty": 48000
+            },
+            {
+              "item": "P2_FORAGE_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -307,19 +431,27 @@
           "materials": [
             {
               "item": "WILD_HONEY",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "MUSHROOM",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "LINGZHI",
+              "qty": 96000
+            },
+            {
+              "item": "P2_FORAGE_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -328,19 +460,27 @@
           "materials": [
             {
               "item": "GINSENG",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "WILD_HONEY",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "SNOW_LOTUS",
+              "qty": 144000
+            },
+            {
+              "item": "P2_FORAGE_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -349,19 +489,27 @@
           "materials": [
             {
               "item": "DENDROBIUM",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "GINSENG",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "CLOUDBERRY",
+              "qty": 192000
+            },
+            {
+              "item": "P2_FORAGE_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -370,19 +518,27 @@
           "materials": [
             {
               "item": "LINGZHI",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "DENDROBIUM",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "CLOUDBERRY",
+              "qty": 240000
+            },
+            {
+              "item": "P2_FORAGE_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -415,7 +571,11 @@
           "materials": [
             {
               "item": "STREAM_FISH",
-              "qty": 40
+              "qty": 1580
+            },
+            {
+              "item": "P2_FISHING_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -424,11 +584,15 @@
           "materials": [
             {
               "item": "RIVER_SHRIMP",
-              "qty": 200
+              "qty": 3600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FISHING_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -437,11 +601,19 @@
           "materials": [
             {
               "item": "RIVER_SHRIMP",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "ROCK_FISH",
+              "qty": 6000
+            },
+            {
+              "item": "P2_FISHING_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -450,15 +622,23 @@
           "materials": [
             {
               "item": "ROCK_FISH",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "STREAM_FISH",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "SILVER_FISH",
+              "qty": 12000
+            },
+            {
+              "item": "P2_FISHING_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -467,15 +647,23 @@
           "materials": [
             {
               "item": "ROCK_FISH",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "RIVER_SHRIMP",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "STURGEON",
+              "qty": 24000
+            },
+            {
+              "item": "P2_FISHING_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -484,15 +672,23 @@
           "materials": [
             {
               "item": "ROCK_FISH",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "RIVER_SHRIMP",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "SEA_BASS",
+              "qty": 48000
+            },
+            {
+              "item": "P2_FISHING_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -501,19 +697,27 @@
           "materials": [
             {
               "item": "SILVER_FISH",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "ROCK_FISH",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "EEL",
+              "qty": 96000
+            },
+            {
+              "item": "P2_FISHING_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -522,19 +726,27 @@
           "materials": [
             {
               "item": "STURGEON",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "SILVER_FISH",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "SAILFISH",
+              "qty": 144000
+            },
+            {
+              "item": "P2_FISHING_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -543,19 +755,27 @@
           "materials": [
             {
               "item": "KOI",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "STURGEON",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "DRAGON_FISH",
+              "qty": 192000
+            },
+            {
+              "item": "P2_FISHING_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -564,19 +784,27 @@
           "materials": [
             {
               "item": "EEL",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "KOI",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "DRAGON_FISH",
+              "qty": 240000
+            },
+            {
+              "item": "P2_FISHING_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -609,7 +837,15 @@
           "materials": [
             {
               "item": "PEBBLE",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "IRON_ORE",
+              "qty": 1500
+            },
+            {
+              "item": "P2_STONE_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -618,11 +854,19 @@
           "materials": [
             {
               "item": "BLUESTONE",
-              "qty": 280
+              "qty": 840
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "M2_STONE_T2_MAIN",
+              "qty": 3000
+            },
+            {
+              "item": "P2_STONE_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -631,11 +875,19 @@
           "materials": [
             {
               "item": "BLUESTONE",
-              "qty": 630
+              "qty": 2520
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "M2_STONE_T3_MAIN",
+              "qty": 6000
+            },
+            {
+              "item": "P2_STONE_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -644,15 +896,23 @@
           "materials": [
             {
               "item": "WHETSTONE",
-              "qty": 200
+              "qty": 1200
             },
             {
               "item": "PEBBLE",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "M2_STONE_T4_MAIN",
+              "qty": 12000
+            },
+            {
+              "item": "P2_STONE_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -661,15 +921,23 @@
           "materials": [
             {
               "item": "WHETSTONE",
-              "qty": 375
+              "qty": 3000
             },
             {
               "item": "BLUESTONE",
-              "qty": 263
+              "qty": 2104
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "COPPER_ORE",
+              "qty": 24000
+            },
+            {
+              "item": "P2_STONE_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -678,15 +946,23 @@
           "materials": [
             {
               "item": "WHETSTONE",
-              "qty": 600
+              "qty": 7200
             },
             {
               "item": "BLUESTONE",
-              "qty": 420
+              "qty": 5040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "TIN_ORE",
+              "qty": 48000
+            },
+            {
+              "item": "P2_STONE_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -695,19 +971,27 @@
           "materials": [
             {
               "item": "INKSTONE",
-              "qty": 420
+              "qty": 6720
             },
             {
               "item": "WHETSTONE",
-              "qty": 500
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "METEOR_IRON",
+              "qty": 96000
+            },
+            {
+              "item": "P2_STONE_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -716,19 +1000,27 @@
           "materials": [
             {
               "item": "JADE_ORE",
-              "qty": 800
+              "qty": 19200
             },
             {
               "item": "INKSTONE",
-              "qty": 1050
+              "qty": 25200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "M2_STONE_T8_MAIN",
+              "qty": 144000
+            },
+            {
+              "item": "P2_STONE_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -737,19 +1029,27 @@
           "materials": [
             {
               "item": "QUARTZ",
-              "qty": 1500
+              "qty": 48000
             },
             {
               "item": "JADE_ORE",
-              "qty": 1680
+              "qty": 53760
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "TUNGSTEN_ORE",
+              "qty": 192000
+            },
+            {
+              "item": "P2_STONE_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -758,19 +1058,27 @@
           "materials": [
             {
               "item": "INK_JADE",
-              "qty": 3300
+              "qty": 132000
             },
             {
               "item": "QUARTZ",
-              "qty": 4000
+              "qty": 160000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "TUNGSTEN_ORE",
+              "qty": 240000
+            },
+            {
+              "item": "P2_STONE_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -803,7 +1111,11 @@
           "materials": [
             {
               "item": "MILK",
-              "qty": 40
+              "qty": 1580
+            },
+            {
+              "item": "P2_RANCH_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -812,11 +1124,19 @@
           "materials": [
             {
               "item": "EGG",
-              "qty": 160
+              "qty": 480
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "M2_RANCH_T2_MAIN",
+              "qty": 3000
+            },
+            {
+              "item": "P2_RANCH_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -825,11 +1145,19 @@
           "materials": [
             {
               "item": "EGG",
-              "qty": 360
+              "qty": 1440
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "EWE_MILK",
+              "qty": 6000
+            },
+            {
+              "item": "P2_RANCH_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -838,15 +1166,23 @@
           "materials": [
             {
               "item": "WOOL",
-              "qty": 200
+              "qty": 1200
             },
             {
               "item": "MILK",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "BUFFALO_MILK",
+              "qty": 12000
+            },
+            {
+              "item": "P2_RANCH_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -855,15 +1191,23 @@
           "materials": [
             {
               "item": "WOOL",
-              "qty": 375
+              "qty": 3000
             },
             {
               "item": "EGG",
-              "qty": 150
+              "qty": 1200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "YAK_MILK",
+              "qty": 24000
+            },
+            {
+              "item": "P2_RANCH_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -872,15 +1216,23 @@
           "materials": [
             {
               "item": "WOOL",
-              "qty": 600
+              "qty": 7200
             },
             {
               "item": "EGG",
-              "qty": 240
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "CAMEL_MILK",
+              "qty": 48000
+            },
+            {
+              "item": "P2_RANCH_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -889,19 +1241,27 @@
           "materials": [
             {
               "item": "CREAM",
-              "qty": 300
+              "qty": 4800
             },
             {
               "item": "WOOL",
-              "qty": 500
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "DEER_MILK",
+              "qty": 96000
+            },
+            {
+              "item": "P2_RANCH_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -910,19 +1270,27 @@
           "materials": [
             {
               "item": "CASHMERE",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "CREAM",
-              "qty": 750
+              "qty": 18000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "MARE_MILK",
+              "qty": 144000
+            },
+            {
+              "item": "P2_RANCH_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -931,19 +1299,27 @@
           "materials": [
             {
               "item": "CAMEL_WOOL",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "CASHMERE",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "QILIN_MILK",
+              "qty": 192000
+            },
+            {
+              "item": "P2_RANCH_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -952,19 +1328,27 @@
           "materials": [
             {
               "item": "MUSK",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "CAMEL_WOOL",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "QILIN_MILK",
+              "qty": 240000
+            },
+            {
+              "item": "P2_RANCH_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -997,7 +1381,11 @@
           "materials": [
             {
               "item": "BEAN",
-              "qty": 40
+              "qty": 1580
+            },
+            {
+              "item": "P2_FARM_T1_FIELD_ITEM",
+              "qty": 75
             }
           ]
         },
@@ -1006,11 +1394,15 @@
           "materials": [
             {
               "item": "WHEAT",
-              "qty": 200
+              "qty": 3600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FARM_T2_FIELD_ITEM",
+              "qty": 150
             }
           ]
         },
@@ -1019,11 +1411,19 @@
           "materials": [
             {
               "item": "WHEAT",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "MILLET",
+              "qty": 6000
+            },
+            {
+              "item": "P2_FARM_T3_FIELD_ITEM",
+              "qty": 300
             }
           ]
         },
@@ -1032,15 +1432,23 @@
           "materials": [
             {
               "item": "MILLET",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "BEAN",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
+            },
+            {
+              "item": "BARLEY",
+              "qty": 12000
+            },
+            {
+              "item": "P2_FARM_T4_FIELD_ITEM",
+              "qty": 600
             }
           ]
         },
@@ -1049,15 +1457,23 @@
           "materials": [
             {
               "item": "MILLET",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "WHEAT",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
+            },
+            {
+              "item": "BUCKWHEAT",
+              "qty": 24000
+            },
+            {
+              "item": "P2_FARM_T5_FIELD_ITEM",
+              "qty": 1200
             }
           ]
         },
@@ -1066,15 +1482,23 @@
           "materials": [
             {
               "item": "MILLET",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "WHEAT",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
+            },
+            {
+              "item": "RICE",
+              "qty": 48000
+            },
+            {
+              "item": "P2_FARM_T6_FIELD_ITEM",
+              "qty": 2400
             }
           ]
         },
@@ -1083,19 +1507,27 @@
           "materials": [
             {
               "item": "BARLEY",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "MILLET",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
+            },
+            {
+              "item": "PROSO_MILLET",
+              "qty": 96000
+            },
+            {
+              "item": "P2_FARM_T7_FIELD_ITEM",
+              "qty": 4800
             }
           ]
         },
@@ -1104,19 +1536,27 @@
           "materials": [
             {
               "item": "BUCKWHEAT",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "BARLEY",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "BLOOD_RICE",
+              "qty": 144000
+            },
+            {
+              "item": "P2_FARM_T8_FIELD_ITEM",
+              "qty": 7200
             }
           ]
         },
@@ -1125,19 +1565,27 @@
           "materials": [
             {
               "item": "RICE",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "BUCKWHEAT",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "COLD_RICE",
+              "qty": 192000
+            },
+            {
+              "item": "P2_FARM_T9_FIELD_ITEM",
+              "qty": 9600
             }
           ]
         },
@@ -1146,19 +1594,27 @@
           "materials": [
             {
               "item": "SESAME",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "RICE",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "COLD_RICE",
+              "qty": 240000
+            },
+            {
+              "item": "P2_FARM_T9_FIELD_ITEM",
+              "qty": 12000
             }
           ]
         }
@@ -1191,7 +1647,7 @@
           "materials": [
             {
               "item": "RICE_MEAL",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -1200,11 +1656,11 @@
           "materials": [
             {
               "item": "FISH_SOUP",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -1213,11 +1669,11 @@
           "materials": [
             {
               "item": "FISH_SOUP",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -1226,15 +1682,15 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "RICE_MEAL",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -1243,15 +1699,15 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "FISH_SOUP",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -1260,15 +1716,15 @@
           "materials": [
             {
               "item": "MUSHROOM_STEW",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "FISH_SOUP",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -1277,19 +1733,19 @@
           "materials": [
             {
               "item": "HONEY_FRUIT",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "MUSHROOM_STEW",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -1298,19 +1754,19 @@
           "materials": [
             {
               "item": "HERBAL_FEAST",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "HONEY_FRUIT",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -1319,19 +1775,19 @@
           "materials": [
             {
               "item": "BUDDHA_JUMP",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "HERBAL_FEAST",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -1340,19 +1796,19 @@
           "materials": [
             {
               "item": "EIGHT_TREASURE",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "BUDDHA_JUMP",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -1385,7 +1841,7 @@
           "materials": [
             {
               "item": "BERRY_WINE",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -1394,11 +1850,11 @@
           "materials": [
             {
               "item": "MINT_DEW",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -1407,11 +1863,11 @@
           "materials": [
             {
               "item": "MINT_DEW",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -1420,15 +1876,15 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "BERRY_WINE",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -1437,15 +1893,15 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "MINT_DEW",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -1454,15 +1910,15 @@
           "materials": [
             {
               "item": "SPRING_BREW",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "MINT_DEW",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -1471,19 +1927,19 @@
           "materials": [
             {
               "item": "AGED_WINE",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "SPRING_BREW",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -1492,19 +1948,19 @@
           "materials": [
             {
               "item": "GINSENG_BREW",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "AGED_WINE",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -1513,19 +1969,19 @@
           "materials": [
             {
               "item": "HUA_DIAO",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "GINSENG_BREW",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -1534,19 +1990,19 @@
           "materials": [
             {
               "item": "NU_ER_HONG",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "HUA_DIAO",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -1579,7 +2035,7 @@
           "materials": [
             {
               "item": "FRESH_CHEESE",
-              "qty": 16
+              "qty": 32
             }
           ]
         },
@@ -1588,11 +2044,11 @@
           "materials": [
             {
               "item": "BUTTER",
-              "qty": 32
+              "qty": 96
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -1601,11 +2057,11 @@
           "materials": [
             {
               "item": "BUTTER",
-              "qty": 48
+              "qty": 192
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -1614,15 +2070,15 @@
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 72
+              "qty": 432
             },
             {
               "item": "FRESH_CHEESE",
-              "qty": 36
+              "qty": 216
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -1631,15 +2087,15 @@
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 108
+              "qty": 864
             },
             {
               "item": "BUTTER",
-              "qty": 54
+              "qty": 432
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -1648,15 +2104,15 @@
           "materials": [
             {
               "item": "AGED_CHEESE",
-              "qty": 144
+              "qty": 1728
             },
             {
               "item": "BUTTER",
-              "qty": 72
+              "qty": 864
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -1665,19 +2121,19 @@
           "materials": [
             {
               "item": "CREAM_CAKE",
-              "qty": 210
+              "qty": 3360
             },
             {
               "item": "AGED_CHEESE",
-              "qty": 105
+              "qty": 1680
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -1686,19 +2142,19 @@
           "materials": [
             {
               "item": "CASHMERE_CHEESE",
-              "qty": 300
+              "qty": 7200
             },
             {
               "item": "CREAM_CAKE",
-              "qty": 150
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -1707,19 +2163,19 @@
           "materials": [
             {
               "item": "GHEE",
-              "qty": 420
+              "qty": 13440
             },
             {
               "item": "CASHMERE_CHEESE",
-              "qty": 210
+              "qty": 6720
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -1728,19 +2184,19 @@
           "materials": [
             {
               "item": "MILK_TEA",
-              "qty": 600
+              "qty": 24000
             },
             {
               "item": "GHEE",
-              "qty": 300
+              "qty": 12000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -1780,7 +2236,7 @@
           "materials": [
             {
               "item": "LINEN_CLOTH",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -1789,11 +2245,11 @@
           "materials": [
             {
               "item": "WOOL_CLOTH",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -1802,11 +2258,11 @@
           "materials": [
             {
               "item": "WOOL_CLOTH",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -1815,15 +2271,15 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "LINEN_CLOTH",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -1832,15 +2288,15 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "WOOL_CLOTH",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -1849,15 +2305,15 @@
           "materials": [
             {
               "item": "SILK_BOLT",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "WOOL_CLOTH",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -1866,19 +2322,19 @@
           "materials": [
             {
               "item": "PADDED_COAT",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "SILK_BOLT",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -1887,19 +2343,19 @@
           "materials": [
             {
               "item": "BROCADE",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "PADDED_COAT",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -1908,19 +2364,19 @@
           "materials": [
             {
               "item": "SHU_BROCADE",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "BROCADE",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -1929,19 +2385,19 @@
           "materials": [
             {
               "item": "MERMAID_SILK",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "SHU_BROCADE",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -1974,7 +2430,7 @@
           "materials": [
             {
               "item": "WOODEN_BASIN",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -1983,11 +2439,11 @@
           "materials": [
             {
               "item": "WOODEN_STOOL",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -1996,11 +2452,11 @@
           "materials": [
             {
               "item": "WOODEN_STOOL",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2009,15 +2465,15 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "WOODEN_BASIN",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2026,15 +2482,15 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "WOODEN_STOOL",
-              "qty": 188
+              "qty": 1504
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -2043,15 +2499,15 @@
           "materials": [
             {
               "item": "STONE_MILL",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "WOODEN_STOOL",
-              "qty": 300
+              "qty": 3600
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -2060,19 +2516,19 @@
           "materials": [
             {
               "item": "WOODEN_BOX",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "STONE_MILL",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -2081,19 +2537,19 @@
           "materials": [
             {
               "item": "REDWOOD_CABINET",
-              "qty": 1000
+              "qty": 24000
             },
             {
               "item": "WOODEN_BOX",
-              "qty": 1200
+              "qty": 28800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -2102,19 +2558,19 @@
           "materials": [
             {
               "item": "CARVED_SHELF",
-              "qty": 1650
+              "qty": 52800
             },
             {
               "item": "REDWOOD_CABINET",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -2123,19 +2579,19 @@
           "materials": [
             {
               "item": "SANDALWOOD_SCREEN",
-              "qty": 4200
+              "qty": 168000
             },
             {
               "item": "CARVED_SHELF",
-              "qty": 4400
+              "qty": 176000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -2163,7 +2619,7 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -2172,11 +2628,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -2185,11 +2641,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2198,15 +2654,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "BLUESTONE",
-              "qty": 140
+              "qty": 840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2215,15 +2671,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "BLUESTONE",
-              "qty": 263
+              "qty": 2104
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -2232,15 +2688,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "BLUESTONE",
-              "qty": 420
+              "qty": 5040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -2249,19 +2705,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "BLUESTONE",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -2270,19 +2726,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 800
+              "qty": 19200
             },
             {
               "item": "BLUESTONE",
-              "qty": 1050
+              "qty": 25200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -2291,19 +2747,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "BLUESTONE",
-              "qty": 1470
+              "qty": 47040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -2312,19 +2768,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 2400
+              "qty": 96000
             },
             {
               "item": "BLUESTONE",
-              "qty": 2800
+              "qty": 112000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -2351,7 +2807,7 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -2360,11 +2816,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -2373,11 +2829,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2386,15 +2842,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "BLUESTONE",
-              "qty": 140
+              "qty": 840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2403,15 +2859,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "BLUESTONE",
-              "qty": 263
+              "qty": 2104
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -2420,15 +2876,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "BLUESTONE",
-              "qty": 420
+              "qty": 5040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -2437,19 +2893,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "BLUESTONE",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -2458,19 +2914,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 800
+              "qty": 19200
             },
             {
               "item": "BLUESTONE",
-              "qty": 1050
+              "qty": 25200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -2479,19 +2935,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "BLUESTONE",
-              "qty": 1470
+              "qty": 47040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -2500,19 +2956,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 2400
+              "qty": 96000
             },
             {
               "item": "BLUESTONE",
-              "qty": 2800
+              "qty": 112000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -2539,7 +2995,7 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -2548,11 +3004,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 200
+              "qty": 600
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -2561,11 +3017,11 @@
           "materials": [
             {
               "item": "DRY_WOOD",
-              "qty": 450
+              "qty": 1800
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2574,15 +3030,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 280
+              "qty": 1680
             },
             {
               "item": "BLUESTONE",
-              "qty": 140
+              "qty": 840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2591,15 +3047,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "BLUESTONE",
-              "qty": 263
+              "qty": 2104
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -2608,15 +3064,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 840
+              "qty": 10080
             },
             {
               "item": "BLUESTONE",
-              "qty": 420
+              "qty": 5040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -2625,19 +3081,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 480
+              "qty": 7680
             },
             {
               "item": "BLUESTONE",
-              "qty": 700
+              "qty": 11200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -2646,19 +3102,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 800
+              "qty": 19200
             },
             {
               "item": "BLUESTONE",
-              "qty": 1050
+              "qty": 25200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -2667,19 +3123,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "BLUESTONE",
-              "qty": 1470
+              "qty": 47040
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -2688,19 +3144,19 @@
           "materials": [
             {
               "item": "CAMPHOR_WOOD",
-              "qty": 2400
+              "qty": 96000
             },
             {
               "item": "BLUESTONE",
-              "qty": 2800
+              "qty": 112000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -2732,7 +3188,7 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -2741,11 +3197,11 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 160
+              "qty": 480
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -2754,11 +3210,11 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 360
+              "qty": 1440
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2767,15 +3223,15 @@
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 200
+              "qty": 1200
             },
             {
               "item": "STOP_BLEED",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2784,15 +3240,15 @@
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 375
+              "qty": 3000
             },
             {
               "item": "STOP_BLEED",
-              "qty": 150
+              "qty": 1200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -2801,15 +3257,15 @@
           "materials": [
             {
               "item": "EYE_DEW",
-              "qty": 600
+              "qty": 7200
             },
             {
               "item": "STOP_BLEED",
-              "qty": 240
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -2818,19 +3274,19 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 420
+              "qty": 6720
             },
             {
               "item": "EYE_DEW",
-              "qty": 500
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -2839,23 +3295,23 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 700
+              "qty": 16800
             },
             {
               "item": "EYE_DEW",
-              "qty": 750
+              "qty": 18000
             },
             {
               "item": "STOP_BLEED",
-              "qty": 600
+              "qty": 14400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -2864,23 +3320,23 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 1050
+              "qty": 33600
             },
             {
               "item": "EYE_DEW",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "STOP_BLEED",
-              "qty": 960
+              "qty": 30720
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -2889,23 +3345,23 @@
           "materials": [
             {
               "item": "LIGHT_BODY",
-              "qty": 2100
+              "qty": 84000
             },
             {
               "item": "EYE_DEW",
-              "qty": 2500
+              "qty": 100000
             },
             {
               "item": "STOP_BLEED",
-              "qty": 2000
+              "qty": 80000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -2938,7 +3394,7 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -2947,11 +3403,11 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 160
+              "qty": 480
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -2960,11 +3416,11 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 360
+              "qty": 1440
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -2973,15 +3429,15 @@
           "materials": [
             {
               "item": "IRON_SAND",
-              "qty": 200
+              "qty": 1200
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -2990,15 +3446,15 @@
           "materials": [
             {
               "item": "IRON_SAND",
-              "qty": 375
+              "qty": 3000
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 150
+              "qty": 1200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -3007,15 +3463,15 @@
           "materials": [
             {
               "item": "IRON_SAND",
-              "qty": 600
+              "qty": 7200
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 240
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -3024,19 +3480,19 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 420
+              "qty": 6720
             },
             {
               "item": "IRON_SAND",
-              "qty": 500
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -3045,23 +3501,23 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 700
+              "qty": 16800
             },
             {
               "item": "IRON_SAND",
-              "qty": 750
+              "qty": 18000
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 600
+              "qty": 14400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -3070,23 +3526,23 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 1050
+              "qty": 33600
             },
             {
               "item": "IRON_SAND",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 960
+              "qty": 30720
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -3095,23 +3551,23 @@
           "materials": [
             {
               "item": "QUENCH_OIL",
-              "qty": 2100
+              "qty": 84000
             },
             {
               "item": "IRON_SAND",
-              "qty": 2500
+              "qty": 100000
             },
             {
               "item": "ROUGH_GRIND",
-              "qty": 2000
+              "qty": 80000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -3149,7 +3605,7 @@
           "materials": [
             {
               "item": "WOOD_SCRAP",
-              "qty": 40
+              "qty": 80
             }
           ]
         },
@@ -3158,11 +3614,11 @@
           "materials": [
             {
               "item": "WOOD_SCRAP",
-              "qty": 160
+              "qty": 480
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -3171,11 +3627,11 @@
           "materials": [
             {
               "item": "WOOD_SCRAP",
-              "qty": 360
+              "qty": 1440
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -3184,15 +3640,15 @@
           "materials": [
             {
               "item": "OLD_NAIL",
-              "qty": 200
+              "qty": 1200
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -3201,15 +3657,15 @@
           "materials": [
             {
               "item": "OLD_NAIL",
-              "qty": 375
+              "qty": 3000
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 150
+              "qty": 1200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -3218,15 +3674,15 @@
           "materials": [
             {
               "item": "OLD_NAIL",
-              "qty": 600
+              "qty": 7200
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 240
+              "qty": 2880
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -3235,19 +3691,19 @@
           "materials": [
             {
               "item": "RAG_SCRAP",
-              "qty": 420
+              "qty": 6720
             },
             {
               "item": "OLD_NAIL",
-              "qty": 500
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -3256,23 +3712,23 @@
           "materials": [
             {
               "item": "RAG_SCRAP",
-              "qty": 700
+              "qty": 16800
             },
             {
               "item": "OLD_NAIL",
-              "qty": 750
+              "qty": 18000
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 600
+              "qty": 14400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -3281,23 +3737,23 @@
           "materials": [
             {
               "item": "RAG_SCRAP",
-              "qty": 1050
+              "qty": 33600
             },
             {
               "item": "OLD_NAIL",
-              "qty": 1200
+              "qty": 38400
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 960
+              "qty": 30720
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -3306,23 +3762,23 @@
           "materials": [
             {
               "item": "RAG_SCRAP",
-              "qty": 2100
+              "qty": 84000
             },
             {
               "item": "OLD_NAIL",
-              "qty": 2500
+              "qty": 100000
             },
             {
               "item": "WOOD_SCRAP",
-              "qty": 2000
+              "qty": 80000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -3345,7 +3801,7 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 20
+              "qty": 40
             }
           ]
         },
@@ -3354,11 +3810,11 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 60
+              "qty": 180
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -3367,11 +3823,11 @@
           "materials": [
             {
               "item": "SMALL_TIMBER",
-              "qty": 120
+              "qty": 480
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -3380,11 +3836,11 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 350
+              "qty": 2100
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -3393,11 +3849,11 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 525
+              "qty": 4200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -3406,11 +3862,11 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 735
+              "qty": 8820
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -3419,15 +3875,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 1120
+              "qty": 17920
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -3436,15 +3892,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 1575
+              "qty": 37800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -3453,15 +3909,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 2100
+              "qty": 67200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -3470,15 +3926,15 @@
           "materials": [
             {
               "item": "PINE_LOG",
-              "qty": 3850
+              "qty": 154000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -3507,11 +3963,19 @@
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -3520,11 +3984,19 @@
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -3533,11 +4005,19 @@
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -3546,15 +4026,23 @@
           "materials": [
             {
               "item": "WOLF_FANG",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -3563,15 +4051,23 @@
           "materials": [
             {
               "item": "BEAR_GALL",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -3580,15 +4076,23 @@
           "materials": [
             {
               "item": "TIGER_BONE",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -3597,15 +4101,23 @@
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -3614,15 +4126,23 @@
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -3631,15 +4151,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -3648,15 +4176,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -3684,11 +4220,19 @@
           "materials": [
             {
               "item": "NIGHT_DEW",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -3697,11 +4241,19 @@
           "materials": [
             {
               "item": "LAMP_FLOWER",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -3710,11 +4262,19 @@
           "materials": [
             {
               "item": "WATCH_TALISMAN",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -3723,15 +4283,23 @@
           "materials": [
             {
               "item": "BRONZE_BELL",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -3740,15 +4308,23 @@
           "materials": [
             {
               "item": "CINNABAR",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -3757,15 +4333,23 @@
           "materials": [
             {
               "item": "PEACH_NAIL",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -3774,15 +4358,23 @@
           "materials": [
             {
               "item": "SOUL_NAIL",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -3791,15 +4383,23 @@
           "materials": [
             {
               "item": "QILIN_LAMP",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -3808,15 +4408,23 @@
           "materials": [
             {
               "item": "ETERNAL_WICK",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -3825,15 +4433,23 @@
           "materials": [
             {
               "item": "ETERNAL_WICK",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -3861,11 +4477,19 @@
           "materials": [
             {
               "item": "TALISMAN_ASH",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -3874,11 +4498,19 @@
           "materials": [
             {
               "item": "YIN_JADE",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -3887,11 +4519,19 @@
           "materials": [
             {
               "item": "DEMON_CRYSTAL",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -3900,15 +4540,23 @@
           "materials": [
             {
               "item": "GHOST_ORCHID",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -3917,15 +4565,23 @@
           "materials": [
             {
               "item": "SOUL_FIRE",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -3934,15 +4590,23 @@
           "materials": [
             {
               "item": "DEMON_SEAL",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -3951,15 +4615,23 @@
           "materials": [
             {
               "item": "PURE_LOTUS",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -3968,15 +4640,23 @@
           "materials": [
             {
               "item": "MOONSTONE",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -3985,15 +4665,23 @@
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -4002,15 +4690,23 @@
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -4038,11 +4734,19 @@
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -4051,11 +4755,19 @@
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -4064,11 +4776,19 @@
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -4077,15 +4797,23 @@
           "materials": [
             {
               "item": "WOLF_FANG",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -4094,15 +4822,23 @@
           "materials": [
             {
               "item": "BEAR_GALL",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -4111,15 +4847,23 @@
           "materials": [
             {
               "item": "TIGER_BONE",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -4128,15 +4872,23 @@
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -4145,15 +4897,23 @@
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -4162,15 +4922,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -4179,15 +4947,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -4215,11 +4991,19 @@
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -4228,11 +5012,19 @@
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -4241,11 +5033,19 @@
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -4254,15 +5054,23 @@
           "materials": [
             {
               "item": "WOLF_FANG",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -4271,15 +5079,23 @@
           "materials": [
             {
               "item": "BEAR_GALL",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -4288,15 +5104,23 @@
           "materials": [
             {
               "item": "TIGER_BONE",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -4305,15 +5129,23 @@
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -4322,15 +5154,23 @@
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -4339,15 +5179,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -4356,15 +5204,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -4392,11 +5248,19 @@
           "materials": [
             {
               "item": "RABBIT_FUR",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -4405,11 +5269,19 @@
           "materials": [
             {
               "item": "PHEASANT_FEATHER",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -4418,11 +5290,19 @@
           "materials": [
             {
               "item": "DEER_ANTLER",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -4431,15 +5311,23 @@
           "materials": [
             {
               "item": "WOLF_FANG",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -4448,15 +5336,23 @@
           "materials": [
             {
               "item": "BEAR_GALL",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -4465,15 +5361,23 @@
           "materials": [
             {
               "item": "TIGER_BONE",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -4482,15 +5386,23 @@
           "materials": [
             {
               "item": "LEOPARD_HIDE",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -4499,15 +5411,23 @@
           "materials": [
             {
               "item": "JIAO_SINEW",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -4516,15 +5436,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -4533,15 +5461,23 @@
           "materials": [
             {
               "item": "DRAGON_SCALE",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -4569,11 +5505,19 @@
           "materials": [
             {
               "item": "TALISMAN_ASH",
-              "qty": 8
+              "qty": 16
             },
             {
               "item": "SMALL_TIMBER",
-              "qty": 40
+              "qty": 80
+            },
+            {
+              "item": "P2_FOOD_T1_1",
+              "qty": 125
+            },
+            {
+              "item": "P2_DRINK_T1_1",
+              "qty": 125
             }
           ]
         },
@@ -4582,11 +5526,19 @@
           "materials": [
             {
               "item": "YIN_JADE",
-              "qty": 12
+              "qty": 36
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
+            },
+            {
+              "item": "P2_FOOD_T2_1",
+              "qty": 250
+            },
+            {
+              "item": "P2_DRINK_T2_1",
+              "qty": 250
             }
           ]
         },
@@ -4595,11 +5547,19 @@
           "materials": [
             {
               "item": "DEMON_CRYSTAL",
-              "qty": 16
+              "qty": 64
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
+            },
+            {
+              "item": "P2_FOOD_T3_1",
+              "qty": 500
+            },
+            {
+              "item": "P2_DRINK_T3_1",
+              "qty": 500
             }
           ]
         },
@@ -4608,15 +5568,23 @@
           "materials": [
             {
               "item": "GHOST_ORCHID",
-              "qty": 24
+              "qty": 144
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 60
+              "qty": 360
+            },
+            {
+              "item": "P2_FOOD_T4_1",
+              "qty": 1000
+            },
+            {
+              "item": "P2_DRINK_T4_1",
+              "qty": 1000
             }
           ]
         },
@@ -4625,15 +5593,23 @@
           "materials": [
             {
               "item": "SOUL_FIRE",
-              "qty": 36
+              "qty": 288
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 80
+              "qty": 640
+            },
+            {
+              "item": "P2_FOOD_T5_1",
+              "qty": 2000
+            },
+            {
+              "item": "P2_DRINK_T5_1",
+              "qty": 2000
             }
           ]
         },
@@ -4642,15 +5618,23 @@
           "materials": [
             {
               "item": "DEMON_SEAL",
-              "qty": 52
+              "qty": 624
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1200
+            },
+            {
+              "item": "P2_FOOD_T6_1",
+              "qty": 4000
+            },
+            {
+              "item": "P2_DRINK_T6_1",
+              "qty": 4000
             }
           ]
         },
@@ -4659,15 +5643,23 @@
           "materials": [
             {
               "item": "PURE_LOTUS",
-              "qty": 72
+              "qty": 1152
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 120
+              "qty": 1920
+            },
+            {
+              "item": "P2_FOOD_T7_1",
+              "qty": 8000
+            },
+            {
+              "item": "P2_DRINK_T7_1",
+              "qty": 8000
             }
           ]
         },
@@ -4676,15 +5668,23 @@
           "materials": [
             {
               "item": "MOONSTONE",
-              "qty": 100
+              "qty": 2400
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
+            },
+            {
+              "item": "P2_FOOD_T8_1",
+              "qty": 12000
+            },
+            {
+              "item": "P2_DRINK_T8_1",
+              "qty": 12000
             }
           ]
         },
@@ -4693,15 +5693,23 @@
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 140
+              "qty": 4480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 16000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 16000
             }
           ]
         },
@@ -4710,15 +5718,23 @@
           "materials": [
             {
               "item": "NINE_NETHER_PEARL",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
+            },
+            {
+              "item": "P2_FOOD_T9_1",
+              "qty": 20000
+            },
+            {
+              "item": "P2_DRINK_T9_1",
+              "qty": 20000
             }
           ]
         }
@@ -4756,7 +5772,7 @@
           "materials": [
             {
               "item": "BEAN_MEAL",
-              "qty": 16
+              "qty": 32
             }
           ]
         },
@@ -4765,11 +5781,11 @@
           "materials": [
             {
               "item": "WHEAT_FLOUR",
-              "qty": 32
+              "qty": 96
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -4778,11 +5794,11 @@
           "materials": [
             {
               "item": "MILLET_FLOUR",
-              "qty": 48
+              "qty": 192
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -4791,11 +5807,11 @@
           "materials": [
             {
               "item": "BARLEY_GRITS",
-              "qty": 72
+              "qty": 432
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -4804,11 +5820,11 @@
           "materials": [
             {
               "item": "BUCKWHEAT_FLOUR",
-              "qty": 108
+              "qty": 864
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -4817,11 +5833,11 @@
           "materials": [
             {
               "item": "RICE_FLOUR",
-              "qty": 144
+              "qty": 1728
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -4830,15 +5846,15 @@
           "materials": [
             {
               "item": "SESAME_OIL",
-              "qty": 210
+              "qty": 3360
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -4847,15 +5863,15 @@
           "materials": [
             {
               "item": "SESAME_PASTE",
-              "qty": 300
+              "qty": 7200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -4864,15 +5880,15 @@
           "materials": [
             {
               "item": "FINE_RICE_FLOUR",
-              "qty": 420
+              "qty": 13440
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -4881,15 +5897,15 @@
           "materials": [
             {
               "item": "PEACH_RICE_CAKE",
-              "qty": 600
+              "qty": 24000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -4934,7 +5950,7 @@
           "materials": [
             {
               "item": "SALTED_MINNOW",
-              "qty": 16
+              "qty": 32
             }
           ]
         },
@@ -4943,11 +5959,11 @@
           "materials": [
             {
               "item": "SHRIMP_PASTE",
-              "qty": 32
+              "qty": 96
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 60
             }
           ]
         },
@@ -4956,11 +5972,11 @@
           "materials": [
             {
               "item": "ROCKFISH_FILLET",
-              "qty": 48
+              "qty": 192
             },
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 160
             }
           ]
         },
@@ -4969,11 +5985,11 @@
           "materials": [
             {
               "item": "SILVER_FISH_SAUCE",
-              "qty": 72
+              "qty": 432
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -4982,11 +5998,11 @@
           "materials": [
             {
               "item": "CURED_STURGEON",
-              "qty": 108
+              "qty": 864
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -4995,11 +6011,11 @@
           "materials": [
             {
               "item": "KOI_BROTH",
-              "qty": 144
+              "qty": 1728
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -5008,15 +6024,15 @@
           "materials": [
             {
               "item": "BUTTERFLIED_EEL",
-              "qty": 210
+              "qty": 3360
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -5025,15 +6041,15 @@
           "materials": [
             {
               "item": "SHARK_FLAKES",
-              "qty": 300
+              "qty": 7200
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -5042,15 +6058,15 @@
           "materials": [
             {
               "item": "CURED_DRAGON_ROE",
-              "qty": 420
+              "qty": 13440
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -5059,15 +6075,15 @@
           "materials": [
             {
               "item": "CURED_DRAGON_ROE",
-              "qty": 600
+              "qty": 24000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -5112,7 +6128,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 40
             }
           ]
         },
@@ -5121,7 +6137,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 120
             }
           ]
         },
@@ -5130,7 +6146,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 60
+              "qty": 240
             }
           ]
         },
@@ -5139,11 +6155,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -5152,11 +6168,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 100
+              "qty": 800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -5165,11 +6181,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 120
+              "qty": 1440
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -5178,15 +6194,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 140
+              "qty": 2240
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -5195,15 +6211,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 160
+              "qty": 3840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -5212,15 +6228,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 180
+              "qty": 5760
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -5229,15 +6245,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -5275,7 +6291,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 20
+              "qty": 40
             }
           ]
         },
@@ -5284,7 +6300,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 40
+              "qty": 120
             }
           ]
         },
@@ -5293,7 +6309,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 60
+              "qty": 240
             }
           ]
         },
@@ -5302,11 +6318,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -5315,11 +6331,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 100
+              "qty": 800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -5328,11 +6344,11 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 120
+              "qty": 1440
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -5341,15 +6357,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 140
+              "qty": 2240
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -5358,15 +6374,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 160
+              "qty": 3840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -5375,15 +6391,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 180
+              "qty": 5760
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -5392,15 +6408,15 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -5438,7 +6454,7 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 20
+              "qty": 40
             }
           ]
         },
@@ -5447,7 +6463,7 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 40
+              "qty": 120
             }
           ]
         },
@@ -5456,7 +6472,7 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 60
+              "qty": 240
             }
           ]
         },
@@ -5465,11 +6481,11 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 80
+              "qty": 480
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 20
+              "qty": 120
             }
           ]
         },
@@ -5478,11 +6494,11 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 100
+              "qty": 800
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 40
+              "qty": 320
             }
           ]
         },
@@ -5491,11 +6507,11 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 120
+              "qty": 1440
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 60
+              "qty": 720
             }
           ]
         },
@@ -5504,15 +6520,15 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 140
+              "qty": 2240
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 80
+              "qty": 1280
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 100
+              "qty": 1600
             }
           ]
         },
@@ -5521,15 +6537,15 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 160
+              "qty": 3840
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 120
+              "qty": 2880
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 160
+              "qty": 3840
             }
           ]
         },
@@ -5538,15 +6554,15 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 180
+              "qty": 5760
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 160
+              "qty": 5120
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 240
+              "qty": 7680
             }
           ]
         },
@@ -5555,15 +6571,15 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 200
+              "qty": 8000
             },
             {
               "item": "TIMBER_TRUSS",
-              "qty": 240
+              "qty": 9600
             },
             {
               "item": "IRON_BRACKET",
-              "qty": 360
+              "qty": 14400
             }
           ]
         }
@@ -5592,7 +6608,7 @@
           "materials": [
             {
               "item": "PINE_TWIG",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5621,7 +6637,7 @@
           "materials": [
             {
               "item": "WILD_BERRY",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5650,7 +6666,7 @@
           "materials": [
             {
               "item": "STREAM_FISH",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5679,7 +6695,7 @@
           "materials": [
             {
               "item": "PEBBLE",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5708,7 +6724,7 @@
           "materials": [
             {
               "item": "MILK",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5737,7 +6753,7 @@
           "materials": [
             {
               "item": "BEAN",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5766,7 +6782,7 @@
           "materials": [
             {
               "item": "RICE_MEAL",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5795,7 +6811,7 @@
           "materials": [
             {
               "item": "BERRY_WINE",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5824,7 +6840,7 @@
           "materials": [
             {
               "item": "FRESH_CHEESE",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5860,7 +6876,7 @@
           "materials": [
             {
               "item": "SALTED_MINNOW",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5896,7 +6912,7 @@
           "materials": [
             {
               "item": "BEAN_MEAL",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5932,7 +6948,7 @@
           "materials": [
             {
               "item": "LINEN_CLOTH",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5961,7 +6977,7 @@
           "materials": [
             {
               "item": "WOODEN_BASIN",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -5990,7 +7006,7 @@
           "materials": [
             {
               "item": "STOP_BLEED",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -6019,7 +7035,7 @@
           "materials": [
             {
               "item": "ROUGH_GRIND",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -6048,7 +7064,7 @@
           "materials": [
             {
               "item": "WOOD_SCRAP",
-              "qty": 20
+              "qty": 160
             }
           ]
         }
@@ -6077,7 +7093,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 10
+              "qty": 80
             }
           ]
         }
@@ -6106,7 +7122,7 @@
           "materials": [
             {
               "item": "WOOD_PLANK",
-              "qty": 10
+              "qty": 80
             }
           ]
         }
@@ -6135,7 +7151,7 @@
           "materials": [
             {
               "item": "IRON_INGOT",
-              "qty": 10
+              "qty": 80
             }
           ]
         }

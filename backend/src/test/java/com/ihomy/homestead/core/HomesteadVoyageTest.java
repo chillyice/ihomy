@@ -329,7 +329,7 @@ class HomesteadVoyageTest {
     private static Context context() {
         var ctx = new Context(CONTENT, new HashMap<>(), new HashMap<>(), 8L, 20000);
         for (var place : HomesteadRiverside.places()) ctx.progress().put("QUAY_" + place.skill(), 4);
-        for (var route : HomesteadVoyageAtlas.ROUTES) route.cost().forEach((item, qty) -> ctx.stock().put(item, 100L));
+        for (var route : HomesteadVoyageAtlas.ROUTES) route.cost().forEach((item, qty) -> ctx.stock().put(item, qty * 100));
         return ctx;
     }
 

@@ -17,6 +17,16 @@ public final class HomesteadRiverside {
             var gifts = new LinkedHashMap<>(reward);
             gifts.merge("REPAIR_STONE", (long) Math.sqrt(units / 48), Math::addExact);
             reward = Map.copyOf(gifts);
+            // 首次开渡仍可用入门采集完成，扩建按阶段加量，补贴沿用原基数。
+            int batches = switch (level) {
+                case 1 -> 1;
+                case 2 -> 5;
+                case 3 -> 10;
+                default -> 20;
+            };
+            var required = new LinkedHashMap<>(cost);
+            required.replaceAll((item, qty) -> Math.multiplyExact(qty, batches));
+            cost = Map.copyOf(required);
         }
     }
 

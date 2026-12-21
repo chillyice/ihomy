@@ -68,7 +68,7 @@ final class HomesteadVoyageAtlas {
                 "Someone waves. How will you land the " + relicEn + "?"),
                 new Copy("靠岸交还", "Hand it over"), new Copy("飞索送抵", "Use a flying line"), new Copy("搭浮桥相送", "Build a pontoon"), supply));
         return new Route(code, new Copy(zh, en), new Copy(story, storyEn), need, capacity,
-                "P2_" + family + "_T" + tier + "_WORK_ITEM", Map.of(supply, (long) tier),
+                "P2_" + family + "_T" + tier + "_WORK_ITEM", Map.of(supply, 8L * tier * tier),
                 Map.of("P2_DRINK_T" + tier + "_2", (long) tier + 1),
                 new Scene(new Copy(zh, en), new Copy(story, storyEn), safe, risk, help, supply), legs, downstream, pages);
     }
@@ -125,7 +125,7 @@ final class HomesteadVoyageAtlas {
         return new Route("KILN", new Copy("回声窑峡", "Echo Kiln Gorge"),
                 new Copy("歇火三十年的老窑忽然传出碗碟声。循声入峡，给失散的瓷片找个归处。",
                         "A kiln cold for thirty years rings with the sound of crockery. Trace the missing pieces."),
-                4, 10, "P2_STONE_T4_WORK_ITEM", Map.of("P2_STONE_T4_FIELD_ITEM", 2L), Map.of("P2_DRINK_T4_2", 3L),
+                4, 10, "P2_STONE_T4_WORK_ITEM", Map.of("P2_STONE_T4_FIELD_ITEM", 64L), Map.of("P2_DRINK_T4_2", 3L),
                 new Scene(new Copy("三声开窑", "Three kiln bells"),
                         new Copy("左岸传来敲碗声，右边石隙传来回音。岸上守窑的老人正收拾空饭盒。",
                                 "A bowl chimes on the left. The cliffs answer on the right. An old kiln tender packs an empty lunch box."),
@@ -180,7 +180,7 @@ final class HomesteadVoyageAtlas {
         return new Route("STARS", new Copy("星潮外海", "Sea of Falling Stars"),
                 new Copy("海上多出一颗逆行的星。带上远行观测录，找出它每夜偏离航线的缘由。",
                         "A new star moves against the tide. Take a travel log and follow its nightly detour."),
-                10, 13, "P2_FORAGE_T7_WORK_ITEM", Map.of("P2_WOOD_T7_CARE_ITEM", 4L, "STAR_TRAVEL_LOG", 1L),
+                10, 13, "P2_FORAGE_T7_WORK_ITEM", Map.of("P2_WOOD_T7_CARE_ITEM", 192L, "STAR_TRAVEL_LOG", 1L),
                 Map.of("P2_STONE_T7_FIELD_ITEM", 4L),
                 new Scene(new Copy("逆星", "The wandering star"),
                         new Copy("观测录上的航线通往灯塔。那颗星却朝海沟沉下去，身后跟着一条小船。",

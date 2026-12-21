@@ -877,19 +877,22 @@ class HomesteadContentTest {
             BuildingDef site = CONTENT.building(code);
             long previousPayment = 0;
             long previousQty = 0;
+            int[] batches = {2, 3, 4, 6, 8, 12, 16, 24, 32, 40};
+            int level = 0;
             for (var step : site.steps()) {
                 var main = step.materials().getFirst();
                 assertTrue(step.coins() > previousPayment && main.qty() > previousQty, code);
-                long value = step.materials().stream().mapToLong(m -> m.qty() * CONTENT.sellPrice(m.item())).sum();
-                assertEquals(Math.round(value * 0.6), step.coins(), code);
+                long value = step.materials().stream().filter(m -> !m.item().startsWith("P2_"))
+                        .mapToLong(m -> m.qty() * CONTENT.sellPrice(m.item())).sum();
+                assertEquals(Math.round(value / batches[level++] * 0.6), step.coins(), code);
                 previousPayment = step.coins();
                 previousQty = main.qty();
             }
             if (site.productionEffects().isEmpty()) {
-                assertEquals(200L, previousQty, code);
+                assertEquals(8000L, previousQty, code);
                 assertEquals(21_646_824L, previousPayment, code);
             } else {
-                assertEquals(600L, previousQty, code);
+                assertEquals(24000L, previousQty, code);
                 assertTrue(previousPayment < 30_000_000L, code);
             }
         }
@@ -933,7 +936,8 @@ class HomesteadContentTest {
         assertEquals(start + 76 * day, CONTENT.constructionSchedule(9).finishAt(start));
         var step = CONTENT.building("LUMBER_YARD").nextStep(9);
         assertEquals(4054824L, step.coins());
-        assertEquals(Map.of("AGARWOOD", 4200L, "SUNKEN_WOOD", 4400L, "TIMBER_TRUSS", 240L, "IRON_BRACKET", 360L),
+        assertEquals(Map.of("AGARWOOD", 168000L, "SUNKEN_WOOD", 176000L, "TIMBER_TRUSS", 9600L, "IRON_BRACKET", 14400L,
+                        "IRON_BIRCH", 240000L, "P2_WOOD_T9_FIELD_ITEM", 12000L),
                 step.materials().stream().collect(java.util.stream.Collectors.toMap(ActionDef.ItemAmount::item, ActionDef.ItemAmount::qty)));
         for (BuildingDef site : CONTENT.buildings()) {
             for (int level = 0; level < site.maxLevel(); level++) {
