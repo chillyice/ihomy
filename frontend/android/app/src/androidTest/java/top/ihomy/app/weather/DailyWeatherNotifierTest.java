@@ -51,13 +51,7 @@ public class DailyWeatherNotifierTest {
         Context context = ctx();
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         assertNotNull(nm);
-        // 全新安装的 debug 包默认没给通知权限(Android 13+),测试里以 shell 身份补上,避免依赖手工准备
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            UiAutomation ua = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-            ua.grantRuntimePermission(context.getPackageName(), "android.permission.POST_NOTIFICATIONS");
-            Thread.sleep(300);
-        }
-        assertTrue("通知权限未开", nm.areNotificationsEnabled());
+        ensureNotificationPermission(context, nm);
         nm.cancel(NOTIFY_ID);
         // 通道参数一旦创建就被系统冻结,删掉重建才能验证「首次创建」这一版参数
         nm.deleteNotificationChannel(DailyWeatherNotifier.CHANNEL_ID);
@@ -76,11 +70,14 @@ public class DailyWeatherNotifierTest {
         assertEquals("城市应作副标题", "杭州", String.valueOf(n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)));
 
         String big = String.valueOf(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
-        assertTrue("展开应带实况: " + big, big.contains(context.getString(R.string.notify_weather_now, 24, 23)));
-        assertTrue("展开应带最高最低与降水: " + big,
-                big.contains(context.getString(R.string.notify_weather_range_pop, 28, 18, 20)));
-        assertTrue("展开应带风力与空气: " + big, big.contains(context.getString(R.string.notify_weather_air, "优")));
         assertTrue("首行是建议: " + big, big.startsWith(context.getString(R.string.notify_weather_advice_big_diff)));
+        String sep = context.getString(R.string.notify_weather_sep);
+        assertTrue("展开应把实况、风力和空气合并一行: " + big,
+                big.contains(context.getString(R.string.notify_weather_now, 24, 23)
+                        + sep + context.getString(R.string.notify_weather_wind, "东南", "2")
+                        + sep + context.getString(R.string.notify_weather_air, "优")));
+        assertFalse("不再显示最高最低: " + big, big.contains("最高") || big.contains("最低"));
+        assertFalse("降水概率不超过 50% 不显示: " + big, big.contains("降水"));
 
         // 有通道时通知自身的 visibility 可能被置为 NO_OVERRIDE(@hide 的 -1000,交给通道决定),
         // 这里只保证「不是私密/机密」,锁屏可见性最终看系统策略与通道设置
@@ -97,6 +94,39 @@ public class DailyWeatherNotifierTest {
         assertFalse("不显角标", ch.canShowBadge());
 
         nm.cancel(NOTIFY_ID);
+    }
+
+    @Test
+    public void showsRainChanceAfterAirOnlyAboveHalf() throws Exception {
+        Context context = ctx();
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        assertNotNull(nm);
+        ensureNotificationPermission(context, nm);
+        nm.cancel(NOTIFY_ID);
+
+        WeatherSnapshot s = snapshot();
+        s.pop = 60;
+        DailyWeatherNotifier.show(context, s, WeatherAdvice.Kind.BIG_DIFF);
+
+        StatusBarNotification sbn = find(nm);
+        assertNotNull("应贴出每日天气通知", sbn);
+        String big = String.valueOf(sbn.getNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        String sep = context.getString(R.string.notify_weather_sep);
+        assertTrue("降水概率超过 50% 应跟在空气后面: " + big,
+                big.contains(context.getString(R.string.notify_weather_air, "优")
+                        + sep + context.getString(R.string.notify_weather_pop, 60)));
+        assertFalse("仍不显示最高最低: " + big, big.contains("最高") || big.contains("最低"));
+        nm.cancel(NOTIFY_ID);
+    }
+
+    private static void ensureNotificationPermission(Context context, NotificationManager nm) throws Exception {
+        // 全新安装的 debug 包默认没给通知权限(Android 13+),测试里以 shell 身份补上,避免依赖手工准备
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            UiAutomation ua = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            ua.grantRuntimePermission(context.getPackageName(), "android.permission.POST_NOTIFICATIONS");
+            Thread.sleep(300);
+        }
+        assertTrue("通知权限未开", nm.areNotificationsEnabled());
     }
 
     private static WeatherSnapshot snapshot() {

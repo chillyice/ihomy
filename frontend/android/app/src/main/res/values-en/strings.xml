@@ -65,10 +65,10 @@
     <string name="notify_weather_title_fallback">Today\'s weather</string>
     <string name="notify_weather_now">Now %1$d°, feels like %2$d°</string>
     <string name="notify_weather_now_only">Now %1$d°</string>
-    <string name="notify_weather_range">High %1$d° · Low %2$d°</string>
-    <string name="notify_weather_range_pop">High %1$d° · Low %2$d° · Rain %3$d%%</string>
     <string name="notify_weather_wind">Wind %1$s %2$s</string>
     <string name="notify_weather_air">Air %1$s</string>
+    <string name="notify_weather_sep"> · </string>
+    <string name="notify_weather_pop">Rain %1$d%%</string>
     <string name="notify_weather_advice_warning">%1$s %2$s alert, take care outside</string>
     <string name="notify_weather_advice_warning_plain">%1$s alert, take care outside</string>
     <string name="notify_weather_advice_thunder">Thunderstorms possible, stay indoors when you can</string>

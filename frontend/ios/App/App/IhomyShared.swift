@@ -738,24 +738,22 @@ enum IhomyWeather {
 
     static func body(_ snapshot: IhomyWeatherSnapshot) -> String {
         var lines: [String] = [IhomyWeatherAdvice.of(snapshot).text]
+        var details: [String] = []
         if let now = snapshot.nowTemp {
-            lines.append(snapshot.feelsLike != nil
-                ? IhomyL10n.t("现在 \(now)°,体感 \(snapshot.feelsLike!)°", "Now \(now)°, feels like \(snapshot.feelsLike!)°")
-                : IhomyL10n.t("现在 \(now)°", "Now \(now)°"))
+            details.append(snapshot.feelsLike != nil
+                ? IhomyL10n.t("现在\(now)/体感\(snapshot.feelsLike!)°", "Now \(now)°, feels like \(snapshot.feelsLike!)°")
+                : IhomyL10n.t("现在\(now)°", "Now \(now)°"))
         }
-        if let max = snapshot.tempMax, let min = snapshot.tempMin {
-            lines.append(snapshot.pop != nil
-                ? IhomyL10n.t("最高 \(max)° · 最低 \(min)° · 降水 \(snapshot.pop!)%", "High \(max)° · Low \(min)° · Rain \(snapshot.pop!)%")
-                : IhomyL10n.t("最高 \(max)° · 最低 \(min)°", "High \(max)° · Low \(min)°"))
-        }
-        var extra: [String] = []
         if !snapshot.windDir.isEmpty, !snapshot.windScale.isEmpty {
-            extra.append(IhomyL10n.t("\(snapshot.windDir) \(snapshot.windScale) 级", "Wind \(snapshot.windDir) \(snapshot.windScale)"))
+            details.append(IhomyL10n.t("\(snapshot.windDir)\(snapshot.windScale)级", "Wind \(snapshot.windDir) \(snapshot.windScale)"))
         }
         if !snapshot.aqiCategory.isEmpty {
-            extra.append(IhomyL10n.t("空气\(snapshot.aqiCategory)", "Air \(snapshot.aqiCategory)"))
+            details.append(IhomyL10n.t("空气\(snapshot.aqiCategory)", "Air \(snapshot.aqiCategory)"))
         }
-        if !extra.isEmpty { lines.append(extra.joined(separator: " · ")) }
+        if let pop = snapshot.pop, pop > 50 {
+            details.append(IhomyL10n.t("降水\(pop)%", "Rain \(pop)%"))
+        }
+        if !details.isEmpty { lines.append(details.joined(separator: IhomyL10n.t("·", " · "))) }
         return lines.joined(separator: "\n")
     }
 }

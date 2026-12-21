@@ -20,7 +20,7 @@ import top.ihomy.app.R;
  *
  * <p>形态刻意保持「一条干净的系统通知」而不是自定义 RemoteViews 卡片:自定义布局在锁屏折叠态
  * 会被系统裁高,反而看不到关键信息;标准模板用标题(今天什么天、几度)+ 正文一句建议固定占住锁屏,
- * 展开后才给实况/最高最低/空气风力这些细节。大图标按天气分档上色,是这条通知唯一的「设计感」来源。
+ * 展开后把实况、风力、空气和降水概率合并成一行。大图标按天气分档上色,是这条通知唯一的「设计感」来源。
  */
 public final class DailyWeatherNotifier {
 
@@ -89,29 +89,32 @@ public final class DailyWeatherNotifier {
         return isBlank(condition) ? context.getString(R.string.notify_weather_title_fallback) : condition;
     }
 
-    /** 正文 = 一句建议;展开后再补实况、最高最低与空气/风力 */
+    /** 正文 = 一句建议 + 一行实况(现在/体感、风力、空气,降水概率超过 50% 才跟在空气后面) */
     private static String bigText(Context context, WeatherSnapshot s, String advice) {
         StringBuilder sb = new StringBuilder(advice);
+        String sep = context.getString(R.string.notify_weather_sep);
+        StringBuilder detail = new StringBuilder();
         if (s.nowTemp != null) {
-            sb.append('\n').append(s.feelsLike != null
+            detail.append(s.feelsLike != null
                     ? context.getString(R.string.notify_weather_now, s.nowTemp, s.feelsLike)
                     : context.getString(R.string.notify_weather_now_only, s.nowTemp));
         }
-        if (s.tempMax != null && s.tempMin != null) {
-            sb.append('\n').append(s.pop != null
-                    ? context.getString(R.string.notify_weather_range_pop, s.tempMax, s.tempMin, s.pop)
-                    : context.getString(R.string.notify_weather_range, s.tempMax, s.tempMin));
-        }
-        StringBuilder extra = new StringBuilder();
         if (!isBlank(s.windDir) && !isBlank(s.windScale)) {
-            extra.append(context.getString(R.string.notify_weather_wind, s.windDir, s.windScale));
+            appendPart(detail, context.getString(R.string.notify_weather_wind, s.windDir, s.windScale), sep);
         }
         if (!isBlank(s.aqiCategory)) {
-            if (extra.length() > 0) extra.append(" · ");
-            extra.append(context.getString(R.string.notify_weather_air, s.aqiCategory));
+            appendPart(detail, context.getString(R.string.notify_weather_air, s.aqiCategory), sep);
         }
-        if (extra.length() > 0) sb.append('\n').append(extra);
+        if (s.pop != null && s.pop > 50) {
+            appendPart(detail, context.getString(R.string.notify_weather_pop, s.pop), sep);
+        }
+        if (detail.length() > 0) sb.append('\n').append(detail);
         return sb.toString();
+    }
+
+    private static void appendPart(StringBuilder sb, String part, String sep) {
+        if (sb.length() > 0) sb.append(sep);
+        sb.append(part);
     }
 
     /** 建议资源:只出一条,文案跟着类型走;预警带上类型与等级 */
